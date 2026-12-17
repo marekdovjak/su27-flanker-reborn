@@ -1,0 +1,13 @@
+; The M0 hello world's package. makesis runs with -d<EPOCROOT>, so the epoc32 paths are found under the SDK.
+&EN
+
+#{"Reborn hello"},(0xE5270001),1,0,0
+
+%{"Su-27 Flanker Reborn"}
+:"Su-27 Flanker Reborn"
+
+; Symbian^3, which Anna and Belle phones accept too.
+[0x20022E6D], 0, 0, 0, {"Symbian3ProductID"}
+
+"epoc32\release\armv5\urel\reborn_hello.exe" - "!:\sys\bin\reborn_hello.exe"
+"epoc32\data\z\private\10003a3f\apps\reborn_hello_reg.rsc" - "!:\private\10003a3f\import\apps\reborn_hello_reg.rsc"

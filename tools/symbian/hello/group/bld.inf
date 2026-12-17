@@ -1,0 +1,8 @@
+// The M0 hello world for Symbian Belle: the known-good path of the official toolchain (.claude/docs/architecture.md
+// "Building for Symbian").
+
+PRJ_PLATFORMS
+ARMV5 GCCE WINSCW
+
+PRJ_MMPFILES
+reborn_hello.mmp

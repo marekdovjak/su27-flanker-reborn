@@ -16,7 +16,10 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 
 ## Key Files
 
-None yet. Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
+- `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`) and the VM's
+  setup and command runner (`vm/`): "Building for Symbian".
+
+Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
 ## The layers
 
@@ -145,6 +148,49 @@ and the build. Hence M0, before the core has code.
   partial).
 - **The phones**: E7 (keyboard), N8, 808 PureView, X7 and others; all Anna/Belle, 640x360.
 
+#### The official toolchain in its VM (M0 step 1)
+
+**Verified** 2026-12-17 on the E7 (Belle): built, signed, installed, run and debugged.
+
+- **Where**: a VirtualBox VM with Windows 7 (x64) that has the Nokia Symbian Belle SDK 1.0 (the default device of
+  `devices`), the Symbian^3 and S60 5th Edition SDKs, Perl in `C:\Perl`, Carbide.c++ 2.7 and 3.x, Nokia PC Suite and
+  the App TRK packages (`s60_tb_9_2_app_trk_3_2_8.sisx` for Symbian^3/Anna/Belle). The SDK is installed under
+  `C:\Nokia\devices\Nokia_Symbian_Belle_SDK_v1.0`. The VM and the SDK stay on the developer's machine.
+- **Setting it up on a PC**: `tools/symbian/vm/setup-vm.ps1 -Vbox <the VM's .vbox> [-DevTools <folder>]` (the VM
+  shut down): registers the VM (dropping the `<inaccessible>` registration a moved folder leaves; a registration of
+  the same machine from another file stops it), 16 GB and 6 CPUs, shares this
+  repository as `R:` and the folder of the Symbian dev tools as `T:` (read only). Then start the VM and once in it:
+  Win+R, `R:\tools\symbian\vm\runner.cmd`; leave its window open.
+- **Commands from the host**: `tools/symbian/vm/send.sh <name> [timeout] < commands` drops a `.cmd` into
+  `build/vm/in` under a name of its own (`<name>-<time>-<pid>`); the runner runs it in the VM and writes
+  `build/vm/out/<that name>.log` and `.done` (the exit code; any code outside 0..255 comes back as 1). No password is needed
+  (`VBoxManage guestcontrol` would need the VM user's). A command must not wait for input: the runner's window is its
+  console, and a prompt stops the runner until someone answers it in the VM.
+- **The build**: the SDK has no `abld`; it builds with **Raptor** (`sbs` 2.15.1) and the configuration
+  `armv5_urel_gcce4_4_1`, the compiler **GCCE 4.4.1** (Sourcery G++ Lite 4.4-172, `C:\Program Files
+  (x86)\CodeSourcery`; an older GCC 3.4.3 in `CSL Arm Toolchain` is also on the `PATH`). `tools/symbian/build-hello.cmd`
+  copies the project to `C:\reborn-build` (the SDK's tools want the sources on the SDK's drive; Carbide's `.project`, `.cproject` and `.settings` there are
+  kept, so the same folder can be imported into Carbide with the SBSv2 builder), builds, packs with
+  `makesis -d<SDK>\` and signs with `signsis`; the result is `build/symbian/reborn_hello.sisx`.
+- **Traps met**: Raptor writes the GCCE build to `epoc32\release\armv5\urel` (not `gcce`); `makekeys` asks
+  interactively for a password when none is given (answered "n" by the script: the self-signed key of this machine,
+  `C:\reborn-keys` in the VM, has none and is never in the repository); the SDK's headers give warnings with GCCE 4.4
+  (`offsetof` on non-POD, strict aliasing) and the linker warns that `usrt3_1.lib` uses variable-size enums.
+- **On the phone**: the self-signed `.sisx` installs after the phone's warning about an untrusted supplier (no
+  capabilities, a UID of the test range); installed through Nokia PC Suite in the VM or copied to the phone and opened
+  in its file manager. While the VM runs, VirtualBox's USB filters take the E7 (and the 808, N8) from the host. The
+  file manager's "Phone memory" is `C:\Data`.
+- **Debugging**: Belle's on-phone agent is **CODA** (Carbide.c++ 3.2's successor of App TRK),
+  `public_coda_installer_1-0-6_build1_signed.sis`, signed by Nokia; App TRK 3.2.8 for Symbian^3 is the fallback. In
+  Carbide 3.2: File, Import, Symbian OS Bld.inf file, `C:\reborn-build\hello\group\bld.inf`, the **SBSv2** builder
+  (the SDK has no `abld`, SBSv1 fails), the configuration Phone Debug (GCCE) (Emulator Debug (WINSCW) as well if
+  wanted); a debug configuration with the CODA connection over USB; breakpoints and stepping work. Marek prefers
+  working without the debugger: the log first, a debugger the agents can drive from the console looked at in M0 step 6.
+- **The hello world** (`tools/symbian/hello/`): an EXE with no UI of its own and no capabilities, UID `0xE5270001`
+  (the range for unsigned test programs), registered in the menu, built for ARMV5/GCCE and, in Carbide, for the emulator (WINSCW); it writes `C:\data\reborn-hello.txt`, prints to
+  `RDebug` and shows a note with the sum of squares 1..1000 (333,833,500). The SIS declares the Symbian^3 platform
+  (`0x20022E6D`), which Anna and Belle accept.
+
 ## The language and the rules of the code
 
 - **C++20** everywhere (**provisional**: reopened together with Symbian's toolchain, `decisions.md`): MSVC 2022, Apple
@@ -189,7 +235,7 @@ src/render/gl  src/render/classic  src/render/modern
 src/platform/sdl  src/platform/symbian
 src/editor  src/app
 tests/unit  tests/data  tests/tracks
-tools/
+tools/symbian/      the M0 hello world, the Symbian VM's build, setup and runner
 third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```

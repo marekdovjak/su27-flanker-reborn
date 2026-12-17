@@ -4,6 +4,17 @@ What is still to do, milestone by milestone; each ends with something to run. Th
 later ones get their detail (and a plan of their own) when they come. What was learned goes into `.claude/docs`,
 never here. Design: `.claude/docs/architecture.md`; checks and the gate of each stage: `.claude/docs/verification.md`.
 
+## Status
+_Last updated: 2026-12-17_
+
+- **M0 step 1 — the known-good path**: ✅ Done. A hello world (`tools/symbian/hello/`) built with the Belle SDK 1.0,
+  Raptor and GCCE 4.4.1 in the Windows 7 VM, self-signed, installed on the E7, run (the note and
+  `C:\Data\reborn-hello.txt` right) and debugged in Carbide 3.2 through CODA (not App TRK: Belle's agent is CODA).
+  Diverged: the toolchain runs in the existing VM, driven from the host through a runner in it
+  (`tools/symbian/vm/`, set up on another PC by `setup-vm.ps1`); the emulator (WINSCW) added for Carbide. Decided
+  (Marek): the work should not depend on a debugger; a debugger the agents can drive from the console is for step 6.
+  The how-to: `architecture.md` "The official toolchain in its VM". Tests: on the phone by hand; no automated tests.
+
 ## Now
 
 - M0, before any code of the core: Symbian's toolchain decides the language standard, the core's rules and the build.
@@ -36,8 +47,9 @@ The steps:
 5. **The budgets** measured on both phones: the core's fixed-point math in a loop as a stand-in for a 1/16 s step,
    the free heap, the stack a thread gets (Symbian's default is small: the probe finds what the core needs and the
    build sets it), GLES fill rate at 640x360.
-6. **Debugging**: App TRK with Carbide, or the emulator's. A debugger that fails does not reject a compiler: a log
-   file is the fallback.
+6. **Debugging**: CODA (or App TRK) with Carbide, or the emulator's. A debugger that fails does not reject a compiler:
+   a log file is the fallback. Marek's wish: a way for the agents to debug from the console (no GUI), or the work
+   kept independent of a debugger.
 7. **EKA2L1** with the same SIS, as a phone-less way to run it.
 
 Judged separately: the compiler, the standard library, running on the phones, GLES, the debugger, the emulator.

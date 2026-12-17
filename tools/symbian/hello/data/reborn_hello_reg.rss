@@ -1,0 +1,13 @@
+// Registers the hello world in the phone's menu.
+
+#include <appinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE5270001
+
+RESOURCE APP_REGISTRATION_INFO
+{
+    app_file = "reborn_hello";
+    embeddability = KAppNotEmbeddable;
+    newfile = KAppDoesNotSupportNewFile;
+}

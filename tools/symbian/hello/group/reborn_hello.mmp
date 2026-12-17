@@ -1,0 +1,25 @@
+// The M0 hello world: a program with no UI of its own, started from the phone's menu or by the debugger.
+
+TARGET          reborn_hello.exe
+TARGETTYPE      exe
+UID             0 0xE5270001
+SECUREID        0xE5270001
+VENDORID        0
+CAPABILITY      None
+EPOCSTACKSIZE   0x10000
+
+SOURCEPATH      ../src
+SOURCE          hello.cpp
+
+SOURCEPATH      ../data
+START RESOURCE  reborn_hello_reg.rss
+TARGETPATH      /private/10003a3f/apps
+END
+
+USERINCLUDE     ../src
+APP_LAYER_SYSTEMINCLUDE
+
+LIBRARY         euser.lib
+LIBRARY         efsrv.lib
+
+DEBUGGABLE_UDEBONLY
