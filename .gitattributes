@@ -1,2 +1,4 @@
 *.sh text eol=lf
 *.cmd text eol=crlf
+# read by the probe's CMake and bash in WSL
+tools/symbian/probe/headers/headers.txt text eol=lf

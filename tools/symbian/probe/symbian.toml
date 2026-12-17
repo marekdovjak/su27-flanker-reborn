@@ -1,0 +1,16 @@
+# symbian-platform's description of the probe built with compiler B (build-clang.sh packs it with this).
+[project]
+name = "reborn_probe_clang"
+kind = "e32-import"
+uid3 = 0xE5270003
+
+[package]
+uid = 0xE5270003
+name = "Reborn probe clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_probe_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn probe clang"
+short_caption = "Probe clang"

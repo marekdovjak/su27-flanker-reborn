@@ -16,8 +16,9 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 
 ## Key Files
 
-- `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`) and the VM's
-  setup and command runner (`vm/`): "Building for Symbian".
+- `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`), the VM's
+  setup and command runner (`vm/`) and the M0 probe with the builds of compilers A and B (`probe/`): "Building for
+  Symbian".
 
 Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
@@ -160,7 +161,9 @@ and the build. Hence M0, before the core has code.
   shut down): registers the VM (dropping the `<inaccessible>` registration a moved folder leaves; a registration of
   the same machine from another file stops it), 16 GB and 6 CPUs, shares this
   repository as `R:` and the folder of the Symbian dev tools as `T:` (read only). Then start the VM and once in it:
-  Win+R, `R:\tools\symbian\vm\runner.cmd`; leave its window open.
+  Win+R, `R:\tools\symbian\vm\runner.cmd`; leave its window open. Once, through the runner:
+  `tools/symbian/vm/install-autostart.cmd` puts a starter into the VM user's Startup folder, so the runner opens by
+  itself after every restart of the VM (it waits up to two minutes for `R:`).
 - **Commands from the host**: `tools/symbian/vm/send.sh <name> [timeout] < commands` drops a `.cmd` into
   `build/vm/in` under a name of its own (`<name>-<time>-<pid>`); the runner runs it in the VM and writes
   `build/vm/out/<that name>.log` and `.done` (the exit code; any code outside 0..255 comes back as 1). No password is needed
@@ -190,6 +193,41 @@ and the build. Hence M0, before the core has code.
   (the range for unsigned test programs), registered in the menu, built for ARMV5/GCCE and, in Carbide, for the emulator (WINSCW); it writes `C:\data\reborn-hello.txt`, prints to
   `RDebug` and shows a note with the sum of squares 1..1000 (333,833,500). The SIS declares the Symbian^3 platform
   (`0x20022E6D`), which Anna and Belle accept.
+
+#### The community toolchains and the probe (M0 step 2)
+
+**Verified** 2026-12-17: both build the probe; it has not run on a phone yet (M0 step 3).
+
+- **The probe** (`tools/symbian/probe/`): `core/` the portable checks (allow-list headers only, results as
+  `name=value` lines, floating-point values as bits), `symbian/` runs them, the faulting divisions each in an `RThread`
+  of its own, a 1/16 s timer over 5 s, and writes `C:\Data\reborn-probe-<gcc14|clang>.txt`; no leaves, so no C++
+  exceptions; `host/` the same checks with MSVC x64 as the reference (`build/probe/host/msvc-x64.txt`); `headers/` one
+  program per standard header (`headers.txt`), the tables in `build/probe/<gcc14|clang>-headers.txt`.
+- **A, GCCE4Symbian GCC 14.2** (SourceForge `gcc-14.2.0_win32.zip`, Windows only; copied once to `C:\gcc-14.2.0` in
+  the VM) with the Belle SDK: `tools/symbian/probe/build-gcc14.cmd`. It does not plug into Raptor: the script runs the
+  commands Raptor runs for GCCE 4.4.1 (`g++ -mthumb -march=armv5t -mfloat-abi=soft`, the link with `eexe.lib`,
+  `usrt3_1.lib` and the `.dso`s, `elf2e32`, `cpp` and `rcomp` for the registration). Its C++ library is
+  **freestanding** (47 headers): no `<cstring>`, `<cmath>`, `<cstdio>`, `<cstdlib>`, `<vector>`, `<string>`,
+  `<memory>`, `<functional>`, `<chrono>`, threads; `<atomic>` compiles but does not link. The SDK's Open C headers
+  cannot fill the gap: they shadow GCC's `stddef.h`/`stdint.h`, need the SDK's `gcce.h`, whose `std::nothrow_t`
+  clashes with libstdc++'s `<new>`; the core then declares the few C functions itself and links Open C's
+  `libm.dso`/`libc.dso`. Its replacement `e32cmn.h`/`gcce.h` do not compile as shipped:
+  `fix-gcce4symbian-headers.ps1` fixes a copy (the SDK is never written): the platform check (`||` for `&&`),
+  `__SYMBIAN3_ONWARD__`/`__SYMBIAN2_ONWARD__` defined empty but tested with `#if`, an empty sized `operator delete`
+  (twice) against `gcce.h`'s, `__sync_synchronize` defined without `inline`.
+- **B, symbian-platform 0.3.0** (Apache-2.0) in WSL Ubuntu 24.04: the Python CLI in `~/symbian/venv`
+  (`pip install symbian-platform`), the native SDK `symbian-sdk-0.3.0-linux-x86_64.tar.gz` (326 MB, GitHub release)
+  in `~/symbian/sdk` with its own **Clang/LLD 23.1.2**, CMake and Ninja (a source build would need Clang 23 on the
+  host). `tools/symbian/probe/build-clang.sh`: CMake with `cmake/symbian-arm.cmake`, `SYMBIAN_TARGET_ARCH=armv5t`,
+  the targets `<name>` and `<name>_e32`, `symbian package` with `symbian.toml` (it makes the menu registration), then
+  `symbian signing sign` with the identity `reborn-dev` (`~/.symbian/signing`). Its work folder
+  (`~/reborn-build/probe-clang`, or `PROBE_WORK`) is emptied only when it carries the script's mark
+  `.reborn-probe-work`; `headers.txt` stays LF in git (`.gitattributes`), as CMake and bash read it in WSL. Programs start at `main()`; the
+  classic API is there (`Symbian::EUser`, `proxies/efsrv/efsrv.dso`). libc++ is nearly whole: every header of the list
+  compiles and links except `<algorithm>`'s `std::sort` (its compiled `__sort` instantiation is missing).
+  Traps: `symbian_add_executable` takes every source of the folder (the probe's `CMakeLists.txt` keeps each program's
+  own); thread-safe local statics need `Symbian::CxxAbi`; it compiles `-O3 -fno-exceptions -fno-rtti -mthumb`.
+- **Sizes**: the probe's package is 7 KB with A, 133 KB with B (its runtime, mimalloc and libc++ parts linked in).
 
 ## The language and the rules of the code
 

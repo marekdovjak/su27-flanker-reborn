@@ -1,0 +1,14 @@
+// Registers a build of the probe in the phone's menu. The build passes PROBE_APP_FILE (the EXE's name, quoted) and
+// PROBE_UID3, so each compiler's probe is an application of its own.
+
+#include <appinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 PROBE_UID3
+
+RESOURCE APP_REGISTRATION_INFO
+{
+    app_file = PROBE_APP_FILE;
+    embeddability = KAppNotEmbeddable;
+    newfile = KAppDoesNotSupportNewFile;
+}

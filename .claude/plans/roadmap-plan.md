@@ -9,6 +9,8 @@ _Last updated: 2026-12-17_
 
 - **M0 step 1 — the known-good path**: ✅ Done. Hello world built in the Win7 VM, run on the E7, debugged with CODA
   (Belle's agent, not App TRK). How-to: `architecture.md` "The official toolchain in its VM".
+- **M0 step 2 — the probe built with A and B**: ✅ Done (not run yet). A has only a freestanding C++ library; B has
+  nearly all of libc++. `architecture.md` "The community toolchains and the probe".
 
 ## Now
 

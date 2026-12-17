@@ -1,0 +1,42 @@
+# The standard headers the probe tries, one per line. The first group is the core's allow list
+# (.claude/docs/architecture.md "The language and the rules of the code"); the rest are candidates.
+cstdint
+cstddef
+cstring
+cmath
+type_traits
+limits
+bit
+new
+utility
+array
+initializer_list
+# candidates
+climits
+cfloat
+cstdarg
+cstdio
+cstdlib
+algorithm
+numeric
+iterator
+tuple
+compare
+concepts
+optional
+variant
+span
+string_view
+bitset
+functional
+memory
+vector
+string
+charconv
+random
+ranges
+source_location
+atomic
+chrono
+mutex
+thread
