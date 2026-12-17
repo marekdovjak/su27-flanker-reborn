@@ -8,3 +8,8 @@ build/
 out/
 .vs/
 *.vcxproj.user
+
+# This machine's own notes and settings for agents, never in git
+.claude/settings.local.json
+.claude/rules/local-*.md
+.claude/local/

@@ -1,0 +1,41 @@
+# Decisions
+
+## Overview
+
+Marek's decisions that shape the project, with their dates, and what still waits for him. A decision is a rule the
+work keeps until Marek changes it; the details live in the docs linked.
+
+## Scope
+
+Owns: what was decided, when and why, and what is still open. Does not own: the details of each area (the area docs).
+
+## Key Files
+
+None.
+
+## Decided
+
+| Date | Decision |
+|---|---|
+| 2026-12-17 | **Public under MIT; no code of the original program in the repository.** This project's code has its own names, structure and layouts, written to the original's behaviour; the original's tables are read from the player's `FSIM.LBB`; the game's files are never committed. The README says only what is true: "No code of the original program is in this repository." (`.claude/rules/original.md`) |
+| 2026-12-17 | **The facts the code implements are documented here**, publicly, as facts about the original program. |
+| 2026-12-17 | **The reference is SCE 1.5**: `FSIM.LBB` and `SU27.EXE` with the SHA-256s of the shim's README. |
+| 2026-12-17 | **The simulation faithful, the picture modern.** The original's rates and precision are kept (`brief.md` point 1). |
+| 2026-12-17 | **Both of the original's looks** as classic modes: flat (software) and smooth (OpenGL 1.1). F12 cycles modern, classic flat, classic smooth. Smooth after flat. |
+| 2026-12-17 | **Classic flat before modern**: it proves the 3D pipeline against the original's frames and runs without GL. |
+| 2026-12-17 | **One application** for the simulator and the editor; the mission editor later; first a flight started from the command line. |
+| 2026-12-17 | **Platforms**: Windows 11 first; then macOS, iPadOS, iOS; Symbian Anna/Belle; Android after Apple and Symbian. |
+| 2026-12-17 | **The original's formats** read and written through packed structures, turned into the program's own where a platform needs it, no forced hacks. |
+| 2026-12-17 | **Static libraries** by area, one executable; no DLLs. |
+| 2026-12-17 | **The GL base of OpenGL ES 2.0** (GLSL ES 1.00): desktop GL 3.3 core on Windows, GL 4.1 on macOS while Apple keeps it, then ANGLE over Metal; ANGLE on iOS; GLES 2.0 on Symbian. |
+| 2026-12-17 | **The cockpit in 16:9**: the panel scaled to the height and centred, the world on the sides, the HUD and the instruments as vectors at full resolution; the classic modes stay 4:3. |
+| 2026-12-17 | **The original's bugs whose fix changes the simulation**: the faithful game by default; each fix later only as an option, off by default, recorded in the track's head. |
+| 2026-12-17 | **The AI setup**: the knowledge base in `.claude/docs`, the rules in `.claude/rules`, the plans in `.claude/plans`, hooks that name a file's docs and ask for the docs after a change of the sources, `CLAUDE.md` for Claude and `AGENTS.md` for Codex. Repository files in English, the conversation in Slovak. |
+| 2026-12-17 | **Agents commit locally after each finished step**; never a push, never a change of remotes. |
+
+## Waiting for Marek
+
+1. **Symbian's toolchain and with it the language standard**, decided by M0 before the core has code (Marek,
+   2026-12-17: it decides too much to wait). C++20 with the restricted core is provisional until then
+   (`architecture.md` "The language", "Building for Symbian").
+2. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time").

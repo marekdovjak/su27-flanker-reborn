@@ -4,8 +4,7 @@ An open reimplementation of the flight simulator **Su-27 Flanker** (SSI / Eagle 
 Commanders Edition* 1.5, 1997): the simulator and the mission editor in one application, written anew.
 
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
-known about how the original works, not on its code. No code of the original program is in this repository, and none
-is derived from it.
+known about how the original works. No code of the original program is in this repository.
 
 **Status: planning.** There is no code yet.
 

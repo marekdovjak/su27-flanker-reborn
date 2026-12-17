@@ -1,0 +1,189 @@
+# Architecture
+
+## Overview
+
+How the program is built: its layers and libraries, the line between the simulation and the picture, time, the
+renderers and OpenGL, the platforms and their toolchains, the rules of the code, how the game's data are read.
+Status: **design draft of 2026-12-17**, nothing built yet; every part is **planned**. What it must do:
+`brief.md`; what waits for Marek: `decisions.md`.
+
+## Scope
+
+Owns: the layers, the libraries and their dependencies, the boundary between simulation and picture, the time model,
+the renderer and GL strategy, the platforms and toolchains, the language's rules, data loading, the folders. Does not
+own: the brief (`brief.md`), the checks (`verification.md`), the facts about the original (this project's docs per
+format and system, as they come), the order of the work (`.claude/plans/roadmap-plan.md`).
+
+## Key Files
+
+None yet. Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
+
+## The layers
+
+```
+app          command line, modes, main loop, F12, settings
+ ├ editor    (later) the mission editor, debug UI                 not on Symbian
+ ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
+ ├ scene     views and cameras, the frame snapshot, the 2D overlay list
+ ├ audio     the original's mixer
+ ├ sim       world, objects, flight model, AI, weapons, avionics, mission, tracks
+ ├ data      game folder, libraries, file structs and their converters
+ └ core      types, x86 integer arithmetic, fixed-point math, random numbers, log, containers
+platform     window, GL context, input, time, files, sound output          (sdl │ symbian)
+```
+
+A library depends only on those below it. `platform` knows nothing of the game; `app` ties everything together.
+
+## The libraries
+
+| Library | What | Depends on |
+|---|---|---|
+| `core` | fixed-width types; the x86 integer layer; the fixed-point math (sine, atan2, square root, products with shifts) with the original's results; the original's random number generators; log, asserts; small containers | - |
+| `data` | the game folder and its check; the `*.LBB` libraries; `FSIM.LBB` as a data source; the file structs and their converters: palettes, pictures, fonts, models, the map, missions, tracks, HUD layouts, `su27.ini`, `joywin.ini`; writing what the original writes | `core` |
+| `sim` | the world and the object list, the player's flight model, the other objects' movement, AI, weapons, damage, avionics (fire control, radar, EOS), the mission's events, tracks recorded and played, the time of 1/16 s and 1/128 s steps. Deterministic, no platform, no drawing | `core`, `data` |
+| `scene` | the views F1..F11 and their cameras, the frame snapshot, the 2D overlay list (HUD, cockpit instruments, texts, the map's symbols) | `sim` |
+| `audio` | the original's sound effects and mixer; samples out to the platform | `sim` |
+| `render/classic` | the original's 3D pipeline and its two drivers: the software rasteriser (8-bit) and the smooth one | `scene`, `render/gl` (smooth only) |
+| `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
+| `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
+| `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
+| `editor` | later: the mission editor, the debug tools (Dear ImGui) | all but the `platform` backends |
+| `app` | the executable | all |
+
+## The simulation and the picture
+
+The simulation never draws. After each step it holds its state, and the picture is made from it:
+
+- **The frame snapshot** (`scene`): the camera of the current view, each drawn object's pose at the two latest steps,
+  the time of day, the sun, the effects. The modern renderer places everything at the picture's moment; the classic
+  one takes the latest step, as the original.
+- **The 2D overlay list** (`scene`): the HUD, the cockpit's instruments, texts, the map's symbols as 2D primitives
+  (lines, polygons, glyphs, pictures, palette colours) in the original's 640x480 coordinates with sub-pixel precision.
+  The classic modes rasterise it into the 8-bit frame exactly as the original; the modern one draws it at the window's
+  resolution with antialiasing.
+- **The 3D world**: the two paths part at the camera. Classic is the original's pipeline (16-bit camera space, the
+  choice of detail, clipping, projection, the draw list sorted far to near, then the driver). Modern draws the same
+  models and terrain in 3D with a z-buffer. Both read the same loaded data.
+
+F12 takes effect at the next picture and changes nothing in the simulation. To check early: that the original's
+simulation reads nothing from its drawing (the drawing has a random generator of its own, a good sign, **read**).
+
+## Time
+
+- **The simulation** as the original: the real time gives the steps due, each 1/16 s step with its 128 Hz
+  flight-model steps, catching up after a slow picture, pause and accelerated time as the original (**verified**:
+  the same flight at 32, 60 and 120 pictures a second gives the same clock, speed and height).
+- **The pictures** as often as the display allows (vsync, 60..240 Hz). The classic modes can optionally keep the
+  original's pacing (at most 32 pictures a second) for the full 1997 feel.
+- **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated between the two latest 128 Hz states (at most
+  7.8 ms behind); the other objects, which step at 16 Hz, predicted from their latest state by their speed and turn
+  (the original itself predicts drawn positions this way while playing a track) and eased into the next state when it
+  comes. Interpolating everything one 1/16 s step late would be smoother, but would shift the others against the player
+  by up to 62.5 ms (19 m at 300 m/s): bad for formation flying and the gunsight. Measured in M5.
+- **Precision**: the modern renderer takes positions as the simulation's integers and makes them relative to the
+  camera before going to `float`; orientations are interpolated as quaternions. The simulation's precision stays the
+  original's; only the picture becomes finer.
+
+## The renderer and OpenGL
+
+- **One thin GL layer** on the feature set of OpenGL ES 2.0, shaders in GLSL ES 1.00 with a version header per
+  platform. Windows: desktop GL 3.3 core. macOS: GL 4.1 core while Apple keeps it, ANGLE over Metal as the planned path.
+  iOS/iPadOS: ANGLE (or GLES 3 while it works). Android: GLES 3. Symbian: GLES 2.0 through EGL. Anything above ES 2.0
+  (MSAA, anisotropic filtering, more draw distance) is optional.
+- **Classic flat needs no 3D API**: the 8-bit frame goes through the palette into a texture (or a plain blit). So it
+  is also the fallback wherever GL fails.
+- **Classic smooth**: the original's OpenGL 1.1 driver draws the same 2D polygons with shading; here they go through
+  the GL layer into a 640x480 texture, then scaled into the window like classic flat.
+- The shim's renderer (MIT, Marek's own code) already draws the original's picture at high resolution, widescreen and
+  4x finer: its ideas and code can be reused in the modern and the smooth paths.
+
+## Platforms
+
+| Platform | Window, input, sound | GL | Notes |
+|---|---|---|---|
+| Windows 11 x64 (ARM64) | SDL3 | GL 3.3 core | first; MSVC |
+| macOS, universal | SDL3 | GL 4.1 core, then ANGLE/Metal | built remotely on a Mac over SSH; signing and notarisation to give it to others |
+| iPadOS, iOS | SDL3 | ANGLE/Metal | touch and gamepad; the data through the Files app; built on the Mac |
+| Android (maybe) | SDL3 | GLES 3 | the data through the Storage Access Framework |
+| Symbian Anna/Belle | native: a CONE window, EGL, key events, the audio output stream | GLES 2.0 | 640x360 (16:9); ARM11 at 680 MHz..1.3 GHz; 256..512 MB; the E7 first (keyboard), then the touch phones |
+
+### Building for the Mac and the Apple devices
+
+The agents run on a Windows PC; a Mac on the network builds: the working tree streamed over SSH (`git ls-files`
+through `tar`) into a build folder on the Mac, CMake with the Xcode or Ninja generator there, the results and the logs
+back. The Mac's address and user live outside the repository. A skill of this project does it when macOS comes (M7).
+
+### Building for Symbian (decided by M0, `.claude/plans/roadmap-plan.md`)
+
+The compiler that builds the shared core for Symbian decides its language standard, its standard library allow list
+and the build. Hence M0, before the core has code.
+
+- **The official toolchain** (Windows, the Nokia SDKs): the Nokia Symbian Belle SDK 1.0 (and the Symbian^3 and
+  S60 5th Edition SDKs); the compilers GCCE (CodeSourcery's GCC 4.4.1) and RVCT; Carbide.c++; App TRK for debugging
+  on the phone over USB. The Belle SDK has `libGLESv2`, `libEGL`, Open C (`libc`) and Open C++ (`libstdcpp`,
+  STLport). A hello world built and debugged this way is the known-good starting point.
+- **Its compilers stop at C++03**: GCC 4.4 has only a part of C++0x (no lambdas, `constexpr`, range-for or `nullptr`),
+  RVCT none. With them the shared core would be written at about C++03 on every platform.
+- **The community's GCC 14.2** for `arm-none-symbianelf` (GCCE4Symbian; built in Docker by other projects) takes the
+  same SDK's headers and libraries and gives C++20. Not proven on these phones yet: the SDK needs two patched headers,
+  the C++ library with it is uncertain, and old debuggers may need DWARF 2 or 4.
+- **Where it runs**: on Linux (Docker or WSL), as the Windows build, or on the Windows machine with the official
+  SDK. The SDK (headers, libraries, tools) is Nokia's and stays on the developer's machine: never in the repository,
+  never in a published image.
+- **The SDK's emulator** (WINSCW, CodeWarrior's x86 compiler) can run only C++03-level code. EKA2L1, an emulator of
+  Symbian that runs the real ARM build, is the other way to run without a phone (its support of Belle-era apps is
+  partial).
+- **The phones**: E7 (keyboard), N8, 808 PureView, X7 and others; all Anna/Belle, 640x360.
+
+## The language and the rules of the code
+
+- **C++20** everywhere (**provisional**: reopened together with Symbian's toolchain, `decisions.md`): MSVC 2022, Apple Clang, the NDK's Clang, GCC 14.2 for Symbian. C++20 also helps the
+  faithfulness: the conversion to signed and `>>` of a negative number are defined as two's complement.
+- **`core`, `data`, `sim`, `scene`, `audio`, `render`**: no exceptions, no RTTI, no iostreams, standard headers only
+  from the allow list: `<cstdint>`, `<cstddef>`, `<cstring>`, `<cmath>`, `<type_traits>`, `<limits>`, `<bit>`,
+  `<new>`, `<utility>`, `<array>`, `<initializer_list>`. Small containers of our own. Reason: the C++ library on
+  Symbian with the new compiler is unknown; M0 decides the standard and whether the list can grow.
+- **`platform`, `app`, `editor`**: whatever their platform offers.
+- Anything of the original in fixed-width types (`int32_t`, never `long`: it is 64-bit on macOS).
+- clang-format; tests with doctest. The rules in short: `.claude/rules/core-code.md`.
+
+## Data
+
+- **The game folder**: the player's copy of the CD's files, given by `--game`, by the settings or found next to the
+  program. At the start `FSIM.LBB` and `SU27.EXE` are checked by SHA-256 (the same as the shim's README): exactly SCE
+  1.5, or a clear message.
+- **The libraries** (`MAP.LBB`, `MAP0.LBB`, `FS.LBB`, `SHPLIB.LBB`): their format is known (**read**): a
+  head, a directory XORed with the CRC-16 table, a CRC check of each file; it gets its own doc with the reader.
+- **`FSIM.LBB` as data**: the tables the original carries in its image (the flight model's constants, the engines,
+  the object kinds, ...) are read from the player's file at their known places. Nothing of it is copied into the
+  repository.
+- **File structs**: `#pragma pack(push, 1)`, fixed-width types, the original's pointers as `uint32_t`, no bit-fields,
+  `static_assert` on the size and on each offset. Read with `memcpy`, never through a pointer to a packed member (code
+  for ARMv5, as on Symbian, reads an unaligned word wrong). All the targets are little-endian: no byte swapping.
+  Converted into the program's structures where it needs something else (64-bit pointers, arrays, strings); where the
+  file struct serves as it is, it stays.
+- **Writing** (missions, tracks, `su27.ini`, the debriefing): back through the file structs, byte for byte as the
+  original writes.
+
+## The folders
+
+```
+CMakeLists.txt, CMakePresets.json
+src/core  src/data  src/sim  src/scene  src/audio
+src/render/gl  src/render/classic  src/render/modern
+src/platform/sdl  src/platform/symbian
+src/editor  src/app
+tests/unit  tests/data  tests/tracks
+tools/
+third_party/        SDL3, doctest; later Dear ImGui, ANGLE
+.claude/            the knowledge base, rules, plans, hooks
+```
+
+## Risks
+
+- **Bit-exact from facts alone is slow.** The faithful simulation is the bulk of the work, and its knowledge is still
+  partial. The oracle at least says exactly where and when a difference starts.
+- **Apple and OpenGL.** If Apple drops OpenGL, ANGLE carries the GL layer, and classic flat runs without GL anyway.
+- **The Symbian toolchain** is a community one (GCC 14.2 with patched SDK headers), its C++ library uncertain. Hence
+  the restricted core and the compile check early, before the code grows.
+- **The scope.** The editor, the network game, the videos and the help wait until the flight is whole.
