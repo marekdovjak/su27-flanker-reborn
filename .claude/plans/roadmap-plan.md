@@ -7,13 +7,8 @@ never here. Design: `.claude/docs/architecture.md`; checks and the gate of each 
 ## Status
 _Last updated: 2026-12-17_
 
-- **M0 step 1 — the known-good path**: ✅ Done. A hello world (`tools/symbian/hello/`) built with the Belle SDK 1.0,
-  Raptor and GCCE 4.4.1 in the Windows 7 VM, self-signed, installed on the E7, run (the note and
-  `C:\Data\reborn-hello.txt` right) and debugged in Carbide 3.2 through CODA (not App TRK: Belle's agent is CODA).
-  Diverged: the toolchain runs in the existing VM, driven from the host through a runner in it
-  (`tools/symbian/vm/`, set up on another PC by `setup-vm.ps1`); the emulator (WINSCW) added for Carbide. Decided
-  (Marek): the work should not depend on a debugger; a debugger the agents can drive from the console is for step 6.
-  The how-to: `architecture.md` "The official toolchain in its VM". Tests: on the phone by hand; no automated tests.
+- **M0 step 1 — the known-good path**: ✅ Done. Hello world built in the Win7 VM, run on the E7, debugged with CODA
+  (Belle's agent, not App TRK). How-to: `architecture.md` "The official toolchain in its VM".
 
 ## Now
 
