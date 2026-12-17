@@ -13,6 +13,8 @@ _Last updated: 2026-12-17_
   nearly all of libc++. `architecture.md` "The community toolchains and the probe".
 - **M0 step 3 — the probe on the E7 and 808**: ✅ Done. A and B match the PC in everything that must match; run
   without hands through CODA over WLAN (`tools/symbian/coda`). `architecture.md` "Running on the phone without hands".
+- **M0 step 4 — window, EGL, GLES 2.0**: ⏳ In progress. A and B draw at 61 fps on both phones, follow the screen's
+  turn; keys and touch work on the E7. Left: by hand on the 808, review. `architecture.md` "A window with EGL".
 
 ## Now
 

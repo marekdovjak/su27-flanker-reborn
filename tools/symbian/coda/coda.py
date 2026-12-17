@@ -11,7 +11,9 @@ client answers with its own Hello. Facts: .claude/docs/architecture.md "Running 
     python coda.py HOST:PORT get PHONE_PATH [LOCAL]                copy a file from the phone (or print it)
     python coda.py HOST:PORT remove PHONE_PATH [--missing-ok]      delete a file on the phone
     python coda.py HOST:PORT install PACKAGE.sisx [DRIVE]          copy to C:\Data and install, no questions asked
-    python coda.py HOST:PORT run EXE [ARG ...] [--timeout S]       start a program in \sys\bin, wait for its end
+    python coda.py HOST:PORT run EXE [ARG ...] [--timeout S] [--after S] [--poll S]
+                                                                   start a program in \sys\bin, wait for its end
+                                                                   (asks nothing for --after s, then every --poll s)
     python coda.py HOST:PORT call SERVICE COMMAND [JSON ...]      one raw command, its answer and events printed
 
 The address is the one CODA shows on the phone when its connection is WLAN. Add -v to see every message.
@@ -62,6 +64,9 @@ class Coda:
         message, self.buffer = self.buffer.split(END, 1)
         if self.verbose:
             print("recv", message.replace(b"\x00", b"|")[:300], file=sys.stderr)
+        # 03 02: the phone could not read the last message; it closes the connection after this.
+        if message[:2] == b"\x03\x02":
+            raise CodaError("the phone rejected the message: " + message[2:].rstrip(b"\x00").decode("utf-8", "replace"))
         return message
 
     @staticmethod
@@ -116,7 +121,8 @@ class Coda:
         self.token += 1
         token = str(self.token).encode()
         body = b"C\x00" + token + b"\x00" + service.encode() + b"\x00" + name.encode() + b"\x00"
-        body += b"".join(json.dumps(argument).encode() + b"\x00" for argument in arguments)
+        # Compact JSON: CODA's parser rejects the space json.dumps puts after a comma ("JSON syntax error").
+        body += b"".join(json.dumps(argument, separators=(",", ":")).encode() + b"\x00" for argument in arguments)
         self.socket.settimeout(self.timeout)
         self.send(body)
         while True:
@@ -207,18 +213,21 @@ def install(coda, package, drive="C"):
     return remote
 
 
-def run(coda, executable, arguments, timeout=60.0):
+def run(coda, executable, arguments, timeout=60.0, after=0.0, poll=2.0):
     """Starts a program and waits for its end; returns (process id, True when it ended, False on timeout).
 
     CODA sends no "exited" event for a process it does not debug, and keeps an ended process's context while the
     connection that started it is open; so the client asks for the system's threads (SymbianOSData getThreads)
-    until none belongs to the process. The exit code is not known this way."""
+    until none belongs to the process. The exit code is not known this way. Asking stalls the phone for tens of
+    milliseconds, which shows in a program's timing: nothing is asked for the first `after` seconds, then every `poll`
+    seconds."""
     values = check(coda.command("Processes", "start", "", executable, arguments, [], False), f"start {executable}")
     process = values[1]["ID"]
     os_id = int(values[1]["OSID"])
     deadline = time.monotonic() + timeout
+    time.sleep(min(after, timeout))
     while time.monotonic() < deadline:
-        time.sleep(min(0.5, max(0.0, deadline - time.monotonic())))
+        time.sleep(min(poll, max(0.0, deadline - time.monotonic())))
         threads = check(coda.command("SymbianOSData", "getThreads"), "getThreads")[1] or []
         if not any(thread.get("p_os_id") == os_id for thread in threads):
             return process, True
@@ -251,13 +260,15 @@ def main(arguments):
         print("installed", install(coda, arguments[2], arguments[3] if len(arguments) > 3 else "C"))
     elif action == "run":
         rest = arguments[3:]
-        timeout = 60.0
-        if "--timeout" in rest:
-            index = rest.index("--timeout")
-            timeout = float(rest[index + 1])
-            del rest[index:index + 2]
+        options = {"--timeout": 60.0, "--after": 0.0, "--poll": 2.0}
+        for option in options:
+            if option in rest:
+                index = rest.index(option)
+                options[option] = float(rest[index + 1])
+                del rest[index:index + 2]
+        timeout = options["--timeout"]
         started = time.monotonic()
-        process, ended = run(coda, arguments[2], rest, timeout)
+        process, ended = run(coda, arguments[2], rest, timeout, options["--after"], options["--poll"])
         if not ended:
             print(process, "still running after", timeout, "s")
             coda.close()

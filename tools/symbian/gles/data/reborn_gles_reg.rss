@@ -1,0 +1,14 @@
+// Registers a build of the M0 window test in the phone's menu. The build passes GLES_APP_FILE (the EXE's name,
+// quoted) and GLES_UID3, so each compiler's build is an application of its own.
+
+#include <appinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 GLES_UID3
+
+RESOURCE APP_REGISTRATION_INFO
+{
+    app_file = GLES_APP_FILE;
+    embeddability = KAppNotEmbeddable;
+    newfile = KAppDoesNotSupportNewFile;
+}

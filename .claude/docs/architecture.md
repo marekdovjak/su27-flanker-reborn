@@ -17,8 +17,8 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 ## Key Files
 
 - `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`), the VM's
-  setup and command runner (`vm/`), the M0 probe with the builds of compilers A and B (`probe/`) and the console
-  client for the phone's debug agent CODA (`coda/`): "Building for Symbian".
+  setup and command runner (`vm/`), the M0 probe with the builds of compilers A and B (`probe/`), the M0 window
+  test with EGL and OpenGL ES 2.0 (`gles/`) and the console client for the phone's debug agent CODA (`coda/`): "Building for Symbian".
 
 Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
@@ -240,8 +240,9 @@ and the build. Hence M0, before the core has code.
 
 - **CODA**, Belle's debug agent (installed in step 1), speaks TCF and installs, starts and reads files without a
   question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|get|remove|install|run|call>`
-  is this project's client; `tools/symbian/probe/run-on-phone.sh HOST:PORT <name>` installs both probes, runs each
-  with `-quiet` (no end note), fetches the reports into `build/probe/phone/<name>/` and runs `compare.py`, which
+  is this project's client; `tools/symbian/probe/run-on-phone.sh HOST:PORT <name>` installs both probes, waits 10 s
+  (an installation keeps the phone busy afterwards), runs each with `-quiet` (no end note) asking CODA nothing while
+  it times its steps, fetches the reports into `build/probe/phone/<name>/` and runs `compare.py`, which
   refuses a report without `probe.end=ok` and `probe.report_overflowed=no`. The client ends with 1 on any error the
   phone reports (`remove --missing-ok` lets a file that is not there pass: Symbian's `KErrNotFound` arrives as
   `AltCode` 0xFFFFFFFF); only `R` and `N` end a command, `P` and `F` do not.
@@ -260,7 +261,11 @@ and the build. Hence M0, before the core has code.
 - **Traps**: CODA sends no `exited` event for a process started without debug control, and keeps an ended
   process's context while the connection that started it is open; `RunControl getChildren` shows no threads of a
   process it does not debug. `run` therefore asks `getThreads` until no thread belongs to the process; the exit code
-  is not known this way. File handles belong to one connection. `install` copies the package to `C:\Data`, installs it and deletes the
+  is not known this way. **Each `getThreads` stalls the phone for 40 to 100 ms**: asked every 0.5 s it made the window
+  test stutter (42 of 1766 frames over 40 ms; none without it) and the probe's timer late; so `run` asks nothing for
+  `--after` seconds, then every `--poll` seconds (default 2), and timing runs wait past their end. File handles belong to one connection. CODA's JSON parser rejects a space after a comma
+  (`["a", "b"]`): the client sends compact JSON; a message it cannot read is answered with `03 02` and an error,
+  then the connection is closed. `install` copies the package to `C:\Data`, installs it and deletes the
   copy, also when the installation fails. A phone that installs only signed software refuses the self-signed
   packages ("Certificate is invalid or expired ..."): the 808 did until ROMPatcher's InstallServer patch was on;
   the E7 needed nothing.
@@ -275,10 +280,48 @@ x64):
 - Different by design: plain `char` is unsigned on ARM (the core uses `int8_t`/`uint8_t`); pointers are 4 bytes.
 - Integer division by zero panics the thread (`USER-EXEC 3`), 32- and 64-bit; `INT_MIN / -1` gives `INT_MIN` and
   `INT_MIN % -1` gives 0, with no fault (on x86 both fault). The core guards both itself.
-- The timer: 80 steps of 1/16 s with `User::After` take 5.8 to 6.8 s instead of 5 s (each wait ends on a later system
-  tick); waiting until each step's fixed deadline (`User::After` for the time left) takes 5.01 to 5.03 s, with one
-  step up to 58 to 75 ms late. The
-  simulation's clock must run by deadlines, not by relative waits.
+- The timer, measured undisturbed (no CODA questions, no installation just before; E7): 80 steps of 1/16 s with
+  `User::After` take 5.01 to 5.14 s instead of 5 s (each wait ends on a later tick); waiting until each step's fixed
+  deadline (`User::After` for the time left) takes 5.000 s, no step more than 2 ms late. The simulation's clock runs by
+  deadlines. (The first runs, disturbed, gave 5.8 to 6.8 s and 60 to 90 ms late steps.)
+
+#### A window with EGL and OpenGL ES 2.0 (M0 step 4)
+
+**In progress** 2026-12-17: built with A and B, run on the E7 and the 808 (quiet, 30 s) and by hand on the E7.
+Still to do: by hand on the 808, the review.
+
+- **The window test** (`tools/symbian/gles/`): `src/gles_symbian.cpp`, one source for both compilers: a full-screen
+  `RWindow` in its own `RWindowGroup` straight from the window server (no Avkon, no application framework), EGL on it
+  (`eglCreateWindowSurface` with the `RWindow*` as the native window), a GLES 2.0 context and a turning flat green
+  triangle on blue. Every 60th frame it reads back the centre and a corner pixel before the swap and checks their
+  colours; it logs the window server's events with their time and calls `User::ResetInactivityTime()` every 30
+  frames, so the phone neither dims nor locks while it runs. Report `C:\Data\reborn-gles-<gcc14|clang>.txt` (and
+  `E:\Data`): EGL and GL strings, every matching EGL configuration, limits, frames, the slowest frame, how many took over 25, 40
+  and 100 ms and the first 20 over 40 ms (with their time), the checks,
+  the events. `-quiet`: 10 s, then the end; otherwise until Escape, the red key, a tap in the top-right corner or
+  60 s; `-seconds=N` sets another limit (1 to 600 s). Builds: `build-gcc14.cmd` (A, in the VM, the probe's steps plus `ws32`, `hal`, `libegl`, `libglesv2`) and
+  `build-clang.sh` (B, `Symbian::WindowServer`, `Symbian::Hal`, `Symbian::EGL`, `Symbian::GLES2`); packages
+  `build/symbian/reborn_gles_<gcc14|clang>.sisx` (UIDs 0xE5270004, 0xE5270005).
+- **The E7's GPU**: Broadcom VideoCore III, EGL 1.4 (OpenGL ES and OpenVG), OpenGL ES 2.0 with GLSL ES 1.00;
+  twelve window configurations (RGB888, RGBA8888 and RGB565, depth 16 or 24 with stencil 8, with or without 4x
+  multisampling); the screen 360x640 in portrait; largest texture 2048.
+- **The screen turns**: the E7 turns to landscape when its keyboard slides out, the 808 by its sensor. The window
+  server then hides a window group whose screen mode is not the current one and takes its focus (the E7 showed black
+  and white, and its keys went elsewhere). The test enables screen change events on its group and, on
+  `EEventScreenDeviceChanged`, sets the application's screen mode to the current one (`SetAppScreenMode`), gives the
+  window the mode's size and makes a new EGL surface. On the E7 (screen modes 0 and 1: 360x640 and 640x360) this
+  worked both ways; the frame of the change took up to 868 ms.
+- **Measured** (30 s, nothing asked of CODA meanwhile): A and B alike, 61 frames per second on the E7 and 61.6 on
+  the 808 (VideoCore IV, six configurations: RGB888, RGBA8888, RGB565, each with depth 16 or 24 and stencil 8; the
+  screen 360x640); no frame over 40 ms on the E7, one or two around 5 s after the start on the 808; every pixel
+  check right. Locked, the E7 drew 2.6 frames per second and the window got no focus.
+- **Input on the E7** (by hand): pointer down, drag (one event per frame, about every 16 ms) and up; with the
+  keyboard out (landscape) every key: the arrows (codes 63495 to 63498, scan codes 14 to 17), Backspace (8),
+  Enter (13), digits, letters and shifted signs. Keys arrive only while the window has the focus.
+- **Traps**: the window server's and EGL's code uses the cleanup stack, so a thread started at `E32Main` needs a
+  `CTrapCleanup` and a `TRAP` around the run (without them: panic `E32USER-CBase 69`); symbian-platform's `main()`
+  start-up makes its own, and B has no `TTrap` to link. B's headers mangle `VA_LIST` unlike the phone's `euser`, so
+  `TDes8::FormatList` does not link with B; `Format(...)` does.
 
 ## The language and the rules of the code
 

@@ -1,0 +1,16 @@
+# symbian-platform's description of the M0 window test built with compiler B (build-clang.sh packs it with this).
+[project]
+name = "reborn_gles_clang"
+kind = "e32-import"
+uid3 = 0xE5270005
+
+[package]
+uid = 0xE5270005
+name = "Reborn GLES clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_gles_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn GLES clang"
+short_caption = "GLES clang"
