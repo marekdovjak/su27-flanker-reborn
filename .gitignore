@@ -1,0 +1,10 @@
+# Original game files (copyrighted, everyone needs their own copy) - never commit
+original/
+game/
+*.log
+
+# Build output
+build/
+out/
+.vs/
+*.vcxproj.user
