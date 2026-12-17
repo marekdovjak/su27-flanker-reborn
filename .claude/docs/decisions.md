@@ -40,6 +40,9 @@ None.
    (`architecture.md` "The language", "Building for Symbian").
 2. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time").
 3. **Exact replay of our own live flights.** The original's `FM15` tracks do not replay exactly: the wall clock
-   splits the 128 Hz steps and the track does not record it (`verification.md`). Proposal: this program writes the
-   split into a small file of its own beside the `.TRK`, which the original never reads; with it our flights replay
-   exactly, without it (a track from the original) they play as in the original. Needed by M6g.
+   splits the 128 Hz steps and the track does not record it (`verification.md`). The ways: (1) split by the wall clock
+   as the original and write the split into a small file of our own beside the `.TRK`; (2) a fixed split in live
+   flight, as the original on a perfectly regular clock, so every track replays exactly with no extra file and the
+   simulation does not depend on the picture rate (the wall-clock split as an option); (3) nothing, as the original.
+   **Leaning to (2)** (Marek, 2026-12-17), not decided: confirmed or changed in M3, once the exact rule of the split is
+   known.

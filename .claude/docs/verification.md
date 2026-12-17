@@ -104,7 +104,8 @@ traces must be equal.
 ## Record and replay
 
 A flight recorded by this program and played back by it gives the same trace. In the older modes the track is enough.
-For `FM15` the split must be kept too (`decisions.md` "Waiting for Marek").
+For `FM15` the split must be the same too: how, `decisions.md` "Waiting for Marek" (leaning to a fixed split in live
+flight, confirmed in M3).
 
 ## The gate by stage
 
