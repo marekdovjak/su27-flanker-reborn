@@ -17,8 +17,8 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 ## Key Files
 
 - `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`), the VM's
-  setup and command runner (`vm/`) and the M0 probe with the builds of compilers A and B (`probe/`): "Building for
-  Symbian".
+  setup and command runner (`vm/`), the M0 probe with the builds of compilers A and B (`probe/`) and the console
+  client for the phone's debug agent CODA (`coda/`): "Building for Symbian".
 
 Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
@@ -200,9 +200,14 @@ and the build. Hence M0, before the core has code.
 
 - **The probe** (`tools/symbian/probe/`): `core/` the portable checks (allow-list headers only, results as
   `name=value` lines, floating-point values as bits), `symbian/` runs them, the faulting divisions each in an `RThread`
-  of its own, a 1/16 s timer over 5 s, and writes `C:\Data\reborn-probe-<gcc14|clang>.txt`; no leaves, so no C++
+  of its own, a 1/16 s timer over 5 s, and writes `C:\Data\reborn-probe-<gcc14|clang>.txt` and the same into `E:\Data` (the mass memory, readable
+  over USB), its note naming both results; no leaves, so no C++
   exceptions; `host/` the same checks with MSVC x64 as the reference (`build/probe/host/msvc-x64.txt`); `headers/` one
   program per standard header (`headers.txt`), the tables in `build/probe/<gcc14|clang>-headers.txt`.
+  `compare.py <reference> <reports...>` sets the phones' reports against the reference, line by line, in groups:
+  what must match (integers, the bits of `+ - * /` and `sqrt`, statics, packed records, C++20; exit 1 when one
+  differs), the C library's functions (the core will have its own), the faulting divisions, the timer, and what
+  differs by design (the compiler, the pointer size, `long double`).
 - **A, GCCE4Symbian GCC 14.2** (SourceForge `gcc-14.2.0_win32.zip`, Windows only; copied once to `C:\gcc-14.2.0` in
   the VM) with the Belle SDK: `tools/symbian/probe/build-gcc14.cmd`. It does not plug into Raptor: the script runs the
   commands Raptor runs for GCCE 4.4.1 (`g++ -mthumb -march=armv5t -mfloat-abi=soft`, the link with `eexe.lib`,
@@ -228,6 +233,52 @@ and the build. Hence M0, before the core has code.
   Traps: `symbian_add_executable` takes every source of the folder (the probe's `CMakeLists.txt` keeps each program's
   own); thread-safe local statics need `Symbian::CxxAbi`; it compiles `-O3 -fno-exceptions -fno-rtti -mthumb`.
 - **Sizes**: the probe's package is 7 KB with A, 133 KB with B (its runtime, mimalloc and libc++ parts linked in).
+
+#### Running on the phone without hands: CODA (M0 step 3)
+
+**Verified** 2026-12-17 on the E7 (Belle Refresh) and the 808 (Belle FP1).
+
+- **CODA**, Belle's debug agent (installed in step 1), speaks TCF and installs, starts and reads files without a
+  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|get|remove|install|run|call>`
+  is this project's client; `tools/symbian/probe/run-on-phone.sh HOST:PORT <name>` installs both probes, runs each
+  with `-quiet` (no end note), fetches the reports into `build/probe/phone/<name>/` and runs `compare.py`, which
+  refuses a report without `probe.end=ok` and `probe.report_overflowed=no`. The client ends with 1 on any error the
+  phone reports (`remove --missing-ok` lets a file that is not there pass: Symbian's `KErrNotFound` arrives as
+  `AltCode` 0xFFFFFFFF); only `R` and `N` end a command, `P` and `F` do not.
+- **Connection: WLAN.** In CODA on the phone the connection is set to WLAN; it shows the address and port (the E7
+  and the 808 both listen on port 1534). Over USB Windows 11 binds the phone in "Nokia Suite" mode to its MTP driver alone (`wpdmtp`), so
+  no serial port appears: the configuration with serial interfaces is selected only by Nokia's cable driver, which is
+  in the VM, not on the host. The VM's USB filters for the phones are then off (`VBoxManage usbfilter modify
+  <n> --target W7 --active no`), so they stay with the host.
+- **TCF as CODA speaks it**: a message is fields separated by NUL and ends with the bytes `03 01`; a command is `C`,
+  token, service, command, then each argument as JSON; the answer `R`, token, JSON values (the first an error object
+  or empty); an event `E`, service, name, values; `N` means an unknown command. The phone greets with
+  `Locator Hello` and its services; the client answers with its own `Hello`. Used: `FileSystem` `open` (flags read
+  1, write 2, create 8, truncate 0x10), `read` (data in base64, error, end of file), `write` (base64), `close`,
+  `remove`, `fstat`; `SymbianInstall install <file> <drive>` (silent); `Processes start "" <exe> [args] [] false`
+  (answer: the process's `ID` and `OSID`); `SymbianOSData getThreads` (every thread with its process's `p_os_id`).
+- **Traps**: CODA sends no `exited` event for a process started without debug control, and keeps an ended
+  process's context while the connection that started it is open; `RunControl getChildren` shows no threads of a
+  process it does not debug. `run` therefore asks `getThreads` until no thread belongs to the process; the exit code
+  is not known this way. File handles belong to one connection. `install` copies the package to `C:\Data`, installs it and deletes the
+  copy, also when the installation fails. A phone that installs only signed software refuses the self-signed
+  packages ("Certificate is invalid or expired ..."): the 808 did until ROMPatcher's InstallServer patch was on;
+  the E7 needed nothing.
+
+**What the probe found on the E7 and the 808** (both A and B, the same on both phones; `compare.py` against MSVC
+x64):
+
+- Every value that must match matches bit for bit: 32- and 64-bit integer arithmetic, `float`/`double` `+ - * /`
+  and `sqrt` with no fused multiply-add, static constructors and local statics, packed records read with `memcpy`,
+  the C++20 checks. Open C's `sin`, `cos`, `atan2`, `exp`, `pow`, `fmod` gave MSVC's bits for the one input each
+  (the core will still use its own).
+- Different by design: plain `char` is unsigned on ARM (the core uses `int8_t`/`uint8_t`); pointers are 4 bytes.
+- Integer division by zero panics the thread (`USER-EXEC 3`), 32- and 64-bit; `INT_MIN / -1` gives `INT_MIN` and
+  `INT_MIN % -1` gives 0, with no fault (on x86 both fault). The core guards both itself.
+- The timer: 80 steps of 1/16 s with `User::After` take 5.8 to 6.8 s instead of 5 s (each wait ends on a later system
+  tick); waiting until each step's fixed deadline (`User::After` for the time left) takes 5.01 to 5.03 s, with one
+  step up to 58 to 75 ms late. The
+  simulation's clock must run by deadlines, not by relative waits.
 
 ## The language and the rules of the code
 

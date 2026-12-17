@@ -1,7 +1,8 @@
 // The M0 probe's Symbian part: runs the portable checks, the faulting divisions each in a thread of its own (a fault
 // ends that thread, not the probe), times a fixed 1/16 s step, and writes everything into
-// C:\Data\reborn-probe-<PROBE_TAG>.txt. No leaves and no cleanup stack, so it needs no C++ exceptions: the same file
-// builds with the SDK's toolchains (E32Main) and with symbian-platform (main()).
+// C:\Data\reborn-probe-<PROBE_TAG>.txt and, to read it back over USB, into E:\Data (the mass memory) when the phone
+// has one. No leaves and no cleanup stack, so it needs no C++ exceptions: the same file builds with the SDK's
+// toolchains (E32Main) and with symbian-platform (main()).
 
 #include "../core/probe_core.h"
 
@@ -17,6 +18,7 @@
 namespace
 {
 _LIT(KResultFile, "C:\\Data\\reborn-probe-" PROBE_TAG ".txt");
+_LIT(KMassMemoryFile, "E:\\Data\\reborn-probe-" PROBE_TAG ".txt");
 
 enum class Operation : TInt
 {
@@ -197,7 +199,7 @@ void RunTimer(probe::Report& report)
     report.i64("timer.deadline_longest_late_us", longestLate);
 }
 
-TInt WriteReport(const probe::Report& report)
+TInt WriteReport(const probe::Report& report, const TDesC& path)
 {
     RFs fs;
     TInt error = fs.Connect();
@@ -207,13 +209,13 @@ TInt WriteReport(const probe::Report& report)
         return error;
     }
 
-    error = fs.MkDirAll(KResultFile);
+    error = fs.MkDirAll(path);
 
     if (error == KErrNone || error == KErrAlreadyExists)
     {
         RFile file;
 
-        error = file.Replace(fs, KResultFile, EFileWrite);
+        error = file.Replace(fs, path, EFileWrite);
 
         if (error == KErrNone)
         {
@@ -234,7 +236,7 @@ TInt WriteReport(const probe::Report& report)
     return error;
 }
 
-void ShowNote(TInt error, TInt bytes)
+void ShowNote(TInt error, TInt massMemoryError, TInt bytes)
 {
     RNotifier notifier;
 
@@ -245,14 +247,7 @@ void ShowNote(TInt error, TInt bytes)
 
     TBuf<64> line2;
 
-    if (error == KErrNone)
-    {
-        line2.Format(_L("%d bytes written"), bytes);
-    }
-    else
-    {
-        line2.Format(_L("write failed: %d"), error);
-    }
+    line2.Format(_L("%d bytes, C: %d, E: %d"), bytes, error, massMemoryError);
 
     TInt button = 0;
     TRequestStatus status;
@@ -260,6 +255,20 @@ void ShowNote(TInt error, TInt bytes)
     notifier.Notify(_L("Reborn probe " PROBE_TAG), line2, _L("OK"), KNullDesC, button, status);
     User::WaitForRequest(status);
     notifier.Close();
+}
+
+// "-quiet" on the command line (as a CODA run gives it): no note at the end, so the probe ends without a hand.
+TBool IsQuiet()
+{
+    TBuf<64> line;
+
+    if (User::CommandLineLength() > line.MaxLength())
+    {
+        return EFalse;
+    }
+
+    User::CommandLine(line);
+    return line.Find(_L("-quiet")) != KErrNotFound;
 }
 
 // One report for the whole run: the buffer is large, so it lives in the heap, not on the small stack.
@@ -279,10 +288,16 @@ TInt RunProbe()
     report->flag("probe.report_overflowed", report->overflowed());
     report->text("probe.end", "ok");
 
-    const TInt error = WriteReport(*report);
+    const TInt error = WriteReport(*report, KResultFile);
+    const TInt massMemoryError = WriteReport(*report, KMassMemoryFile);
 
-    RDebug::Printf("reborn_probe %s: %d bytes, write %d", PROBE_TAG, static_cast<TInt>(report->size()), error);
-    ShowNote(error, static_cast<TInt>(report->size()));
+    RDebug::Printf("reborn_probe %s: %d bytes, write C: %d, E: %d", PROBE_TAG, static_cast<TInt>(report->size()), error,
+                   massMemoryError);
+    if (!IsQuiet())
+    {
+        ShowNote(error, massMemoryError, static_cast<TInt>(report->size()));
+    }
+
     delete report;
     return error;
 }

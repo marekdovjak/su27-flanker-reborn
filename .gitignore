@@ -13,3 +13,4 @@ out/
 .claude/settings.local.json
 .claude/rules/local-*.md
 .claude/local/
+__pycache__/
