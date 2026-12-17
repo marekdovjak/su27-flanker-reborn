@@ -75,8 +75,8 @@ reference traces agree with themselves.
 - Missions (`*.MIS`, every version), the time loop in both modes, the object list, the player's flight model (the
   older 1/16 s step and the 128 Hz step), the controls; tracks played; the `FM15` split taken from the trace.
 - `--trace`, `tools/trace-diff`.
-- The split of the 128 Hz steps in live flight: its exact rule read, then `decisions.md` item 3 confirmed with Marek
-  (leaning to a fixed split).
+- The split of the 128 Hz steps in live flight as the original computes it (`verification.md`), then `decisions.md`
+  item 3 confirmed with Marek (leaning to a fixed split).
 - The headless simulation built for the phones; the same trace there.
 - The facts of the flight model and the missions written into this project's docs as they are implemented.
 

@@ -44,5 +44,5 @@ None.
    as the original and write the split into a small file of our own beside the `.TRK`; (2) a fixed split in live
    flight, as the original on a perfectly regular clock, so every track replays exactly with no extra file and the
    simulation does not depend on the picture rate (the wall-clock split as an option); (3) nothing, as the original.
-   **Leaning to (2)** (Marek, 2026-12-17), not decided: confirmed or changed in M3, once the exact rule of the split is
-   known.
+   The original's own split is the same at every run while no picture is late (**verified** 2026-12-17): way (2) is
+   that case. **Leaning to (2)** (Marek, 2026-12-17), not decided: confirmed or changed in M3.

@@ -56,9 +56,11 @@ run on the same input (`verification.md`). No code of the original is in the rep
    layer in `core` gives the x86 results exactly, faults included. The few floating-point places use `double` with no
    fused multiply-add, in the original's order of operations; no track is known to depend on the x87's 80-bit
    intermediates (**verified** on the demo tracks).
-5. **The original's bugs.** Some of the original's bugs are such that their fix changes the simulation.
-   The default here stays the faithful game; each fix can later become an option, off by default and written into a
-   track's head so the track plays back the same. Where the original survives a fault, the faithful game does too.
+5. **The original's bugs.** Some of the original's bugs are such that their fix changes the simulation. The default here
+   stays the faithful game; each fix can later become an option, off by default and written into a track's head so the
+   track plays back the same. Where the original survives a fault, the faithful game does too: an AI that ends its climb
+   to an attack with no weapon selected makes the original fault in live flight and end the flight with its crash
+   message (**verified** 2026-12-17), and so does the faithful game.
 6. **Input.** Tracks record the keyboard's scan codes and the controls' values. So every input (keyboard, joystick,
    HOTAS, gamepad, touch, tilt, Symbian's keypad) becomes the original's scan codes and control values. Keyboard
    first, then joystick; touch and tilt need a design of their own. The Nokia E7 has a keyboard: the natural first

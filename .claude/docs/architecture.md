@@ -74,8 +74,9 @@ simulation reads nothing from its drawing (the drawing has a random generator of
   flight-model steps, catching up after a slow picture, pause and accelerated time as the original (**verified**:
   the same flight at 32, 60 and 120 pictures a second gives the same clock, speed and height).
 - **The two modes of time**: the file's version picks how motion is integrated; tracks older than `FM15` (the demos)
-  move once per 1/16 s, live flight (`FM15`) eight times. In `FM15` the wall clock decides how many of a step's 128 Hz
-  steps run before its objects' step (**read**; `verification.md` "The original's two modes of time").
+  move once per 1/16 s, live flight (`FM15`) eight times. In `FM15` the clock decides how many of a step's 128 Hz
+  steps run before its objects' step: the same at every run while no picture is late (**verified** 2026-12-17;
+  `verification.md` "The original's two modes of time").
 - **The clock is an input**: the simulation never reads the time itself. The app gives it the clock's advances, so a
   recorded sequence of advances replays the same state, headless or drawn by any renderer.
 - **The pictures** as often as the display allows (vsync, 60..240 Hz). The classic modes can optionally keep the
@@ -200,6 +201,6 @@ third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by versi
 - **Apple and OpenGL.** If Apple drops OpenGL, ANGLE carries the GL layer, and classic flat runs without GL anyway.
 - **The Symbian toolchain**: the official compilers stop at C++03 and both community toolchains are unproven on the
   phones. Hence M0 before the core has code, and the restricted core.
-- **Live flight cannot be compared run against run**: the original's `FM15` flights depend on the wall clock, so the
-  oracle records the split of the 128 Hz steps and the replay takes it (`verification.md`).
+- **Live flight compares only with the split fixed**: a late picture of the original moves the split of the 128 Hz
+  steps, so the oracle forces it and the replay takes it (`verification.md`).
 - **The scope.** The editor, the network game, the videos and the help wait until the flight is whole.

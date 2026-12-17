@@ -30,15 +30,25 @@ aircraft the atmosphere, the flight regimes (lift, drag, thrust, the angle of at
 
   | Version | The aircraft and the other moving objects | Replays exactly |
   |---|---|---|
-  | `FM10`, `FM11`, `FM12` | one older-style move per 1/16 s; no 128 Hz steps | yes (**verified** 2026-12-15, the 22 demo tracks) |
-  | `FM15` (every live flight) | 8 moves of 1/128 s per 1/16 s step | no: two runs of one track differ (**verified** 2026-12-14) |
+  | `FM10`, `FM11`, `FM12` | one older-style move per 1/16 s; no 128 Hz steps | the demos yes (**verified** 2026-12-15); on most `FM11` tracks of `New missions` only the player (below) |
+  | `FM15` (every live flight) | 8 moves of 1/128 s per 1/16 s step | only with the split fixed (below; **verified** 2026-12-17) |
 
 - **Branches that check the version**: parts of the AI (an AI fighter's use of its own radar), of the air defence,
   of the radar's lock and of the mission's reading behave differently from `FM11`, `FM12` or `FM15` on.
 
-- **Why `FM15` does not replay**: the 128 Hz steps that the wall clock has made due run before the objects' 1/16 s
-  step and the rest after it, so how the pictures fall on the steps changes the state (**read**). A track records the
-  controls, not this split.
+- **The split of the 128 Hz steps**: between two objects' 1/16 s steps there are always 8 flight-model steps; how many
+  of them run before the objects' step is the 1/128 s part of the time past the last whole step (**read**). With every
+  picture on time the clock moves by whole picture periods and two runs of the original split alike at every step; a
+  late picture moves the split, and from that step the world differs (**verified** 2026-12-17). A track records the
+  controls, not the split.
+- **A live flight that replays exactly**: the split forced, the random seed fixed (a live mission takes it from the
+  system clock, **read**) and the keys given per step: two runs of the original agree at every step, also with the
+  machine loaded (**verified** 2026-12-17, calm flight, AI combat, ships and air defence, AI landing).
+- **`New missions`' world differs from itself**: on most `FM11` tracks there two runs of the original differ in the
+  other objects' state (effects and projectiles first); the player's state never (**verified** 2026-12-17, the cause
+  not known).
+- **A track cut short** (the game ended during the recording) plays back only part of its steps in the original
+  (**verified** 2026-12-17).
 - **The pictures of older files**: below `FM15` the original draws every object up to 20 ms ahead of the simulation by
   the wall clock (**read**). The simulation is not touched; frames are compared with that prediction off on both
   sides.
@@ -54,8 +64,8 @@ All local: they need the game's data and the original. Never committed.
 | Set | What it is | Mode |
 |---|---|---|
 | Demos | the 22 demo tracks of the CD | older (`FM10`) |
-| New missions | the 96 tracks of the CD's `New missions` folder | older (`FM10`..`FM12`) |
-| Live | flights recorded from the original under the harness: missions flown with scripted controls, each recorded with the split of its 128 Hz steps | `FM15` |
+| New missions | the 96 tracks of the CD's `New missions` folder: the player's state; the other objects only where two runs of the original agree | older (`FM10`..`FM12`) |
+| Live | missions flown by the original under the harness with keys per step, a fixed seed and a forced split | `FM15` |
 | Vectors | single routines of the original, input to output, recorded while the original runs (the 128 Hz step first, recorded in live flight); exact whatever the wall clock does | both |
 
 The live set grows with the simulation: a few calm flights first (take-off, cruise, turns, landing), then combat.
@@ -74,8 +84,8 @@ never a doubt about the measurement.
   damage, ...). Named fields, not raw bytes: this program's data layouts are its own.
 - **The generators**: their seeding is part of the flight's start (the mission head's time stamp, **read**) and is
   checked in the first record.
-- **The `FM15` split**: each record also holds how many of the step's 128 Hz steps ran before the objects' step. The
-  replay takes it as input.
+- **The `FM15` split**: each record also holds how many of the step's 128 Hz steps ran before the objects' step; the
+  references are recorded with it forced. The replay takes it as input.
 - **An incomplete run** (it ends early, faults out, hangs) fails at the last step it reached; a trace shorter than the
   reference differs at its end.
 - **The original's repeatability**: every reference is recorded twice. A field that differs between the two runs is
