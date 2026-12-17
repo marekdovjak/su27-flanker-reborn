@@ -39,3 +39,7 @@ None.
    2026-12-17: it decides too much to wait). C++20 with the restricted core is provisional until then
    (`architecture.md` "The language", "Building for Symbian").
 2. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time").
+3. **Exact replay of our own live flights.** The original's `FM15` tracks do not replay exactly: the wall clock
+   splits the 128 Hz steps and the track does not record it (`verification.md`). Proposal: this program writes the
+   split into a small file of its own beside the `.TRK`, which the original never reads; with it our flights replay
+   exactly, without it (a track from the original) they play as in the original. Needed by M6g.

@@ -2,46 +2,149 @@
 
 ## Overview
 
-The simulation is faithful when it gives the original's results on the same input, step by step. The judge is the
-original program itself, run on a recorded track by a harness on the developer's machine (the oracle; not part of
-this repository). Status: **planned** (M3 of `.claude/plans/roadmap-plan.md`).
+The simulation is faithful when it gives the original's results on the same input, step by step, in both of the
+original's modes of time. The judge is the original program itself, run by a harness on the developer's machine (the
+oracle; not part of this repository). Status: **planned**; the oracle is defined in M2, before the simulation's code
+(`.claude/plans/roadmap-plan.md`).
 
 ## Scope
 
-Owns: the oracle, the neutral state trace and its comparison, frame and debriefing comparisons, the track gate, the
-unit tests' sources of truth. Does not own: what the simulation computes (the area docs), the libraries
-(`architecture.md`).
+Owns: the original's two modes of time as far as checking goes, the reference flights, the oracle and its trace,
+frames and the debriefing, the independence of the simulation, record and replay, the gate by stage, determinism
+across builds, CI and local tests, performance. Does not own: what the simulation computes (the area docs), the
+libraries and the time loop's design (`architecture.md`).
 
 ## Key Files
 
-None yet. Planned: `tools/trace-diff` (the comparison), `tests/tracks/` (the gate).
+None yet. Planned: `tools/trace-diff` (the comparison), `tests/tracks/` (the reference flights), `tests/unit/`,
+`tests/data/`.
+
+## The original's two modes of time
+
+A mission or track file starts with its version: `FM10`, `FM11`, `FM12` or `FM15`. A mission started live is `FM15`
+whatever its file's version (**read**). The 1/16 s step of every object runs in every version: for the player's
+aircraft the atmosphere, the flight regimes (lift, drag, thrust, the angle of attack), the engines and the controls
+(**read**). The version changes two things (**read**):
+
+- **How motion is integrated**:
+
+  | Version | The aircraft and the other moving objects | Replays exactly |
+  |---|---|---|
+  | `FM10`, `FM11`, `FM12` | one older-style move per 1/16 s; no 128 Hz steps | yes (**verified** 2026-12-15, the 22 demo tracks) |
+  | `FM15` (every live flight) | 8 moves of 1/128 s per 1/16 s step | no: two runs of one track differ (**verified** 2026-12-14) |
+
+- **Branches that check the version**: parts of the AI (an AI fighter's use of its own radar), of the air defence,
+  of the radar's lock and of the mission's reading behave differently from `FM11`, `FM12` or `FM15` on.
+
+- **Why `FM15` does not replay**: the 128 Hz steps that the wall clock has made due run before the objects' 1/16 s
+  step and the rest after it, so how the pictures fall on the steps changes the state (**read**). A track records the
+  controls, not this split.
+- **The pictures of older files**: below `FM15` the original draws every object up to 20 ms ahead of the simulation by
+  the wall clock (**read**). The simulation is not touched; frames are compared with that prediction off on both
+  sides.
+- **The files on the CD** (checked 2026-12-17): the 22 demo tracks are `FM10`; the `New missions` folder holds 96
+  tracks (7 `FM10`, 87 `FM11`, 2 `FM12`) and 208 missions (205 `FM10`, 3 `FM15`). **No track on the CD tests the 128 Hz
+  motion of live flight nor the branches only `FM15` takes**: the demos alone can pass while live flight is wrong. The
+  demos do test the 1/16 s step, the flight regimes included.
+
+## The reference flights
+
+All local: they need the game's data and the original. Never committed.
+
+| Set | What it is | Mode |
+|---|---|---|
+| Demos | the 22 demo tracks of the CD | older (`FM10`) |
+| New missions | the 96 tracks of the CD's `New missions` folder | older (`FM10`..`FM12`) |
+| Live | flights recorded from the original under the harness: missions flown with scripted controls, each recorded with the split of its 128 Hz steps | `FM15` |
+| Vectors | single routines of the original, input to output, recorded while the original runs (the 128 Hz step first, recorded in live flight); exact whatever the wall clock does | both |
+
+The live set grows with the simulation: a few calm flights first (take-off, cruise, turns, landing), then combat.
 
 ## The oracle
 
-- The original `FSIM.LBB` plays a track under a harness that writes a **neutral state trace**: for each 1/16 s step
-  the random generators, the object list and, for each object, a defined set of fields (id, kind, flags, position,
-  pose, speed, damage, ...).
-- The format is ours and is defined here (a section of this doc, M3). Reborn writes the same with
-  `reborn --game <folder> --play <track> --headless --trace <file>`, and `tools/trace-diff` names the first step and
-  field that differ.
-- The fields are named, not raw bytes: this program's data layouts are its own. The traces are made from the game and
-  are never committed.
+Defined in M2 (a section of this doc with the format), before any simulation code, so that a first difference is
+never a doubt about the measurement.
+
+- **A neutral state trace**, versioned: a head with the trace format's version, the flight (track or mission and the
+  scripted controls), the mode and the program that wrote it. Then one record per 1/16 s step.
+- **When**: at the end of each 1/16 s step, after the objects' steps, the removals, the messages and the step's
+  remaining 128 Hz steps; before anything is drawn.
+- **What**: the step number, the simulation's random generators, the object list in its own order (an order that
+  differs is a difference), and for each object a named set of fields (id, kind, side, flags, position, pose, speed,
+  damage, ...). Named fields, not raw bytes: this program's data layouts are its own.
+- **The generators**: their seeding is part of the flight's start (the mission head's time stamp, **read**) and is
+  checked in the first record.
+- **The `FM15` split**: each record also holds how many of the step's 128 Hz steps ran before the objects' step. The
+  replay takes it as input.
+- **An incomplete run** (it ends early, faults out, hangs) fails at the last step it reached; a trace shorter than the
+  reference differs at its end.
+- **The original's repeatability**: every reference is recorded twice. A field that differs between the two runs is
+  that flight's noise and is not compared; a flight whose state differs between the two is not a reference.
+- `reborn --game <folder> --play <track> --headless --trace <file>` writes the same trace; `tools/trace-diff` names the
+  first step, object and field that differ, with both values.
 
 ## Frames and the debriefing
 
 - Classic flat makes 8-bit frames; they are compared pixel by pixel with the original's frames at the same steps,
-  within the original's own noise (two runs of the original differ slightly in a few frames).
+  wherever two runs of the original agree with each other. The count of differing pixels is reported, not only "equal
+  or not".
+- The chase view moves by the wall clock between pictures (**read**): its frames are compared only where the two
+  originals agree.
+- What is compared grows with the milestones: in M4 the 3D world (terrain, models, sky) with the cockpit and the HUD
+  masked; whole frames once M6 has drawn everything.
 - The debriefing (`debrf.tmp`) is compared byte by byte.
 
-## The gate
+## The independence of the simulation
 
-- The 22 demo tracks of the CD, every one the same as the original (state, end, debriefing), before a change of the
-  simulation lands. Local only: they need the game's data.
-- CI builds every platform and runs the tests that need no data.
+The simulation's input is the mission, the controls of each step and the clock: when the program advances it and by
+how much. With the same input the state is the same whatever draws it. A permanent test replays one recorded clock
+sequence through: headless; each renderer; F12 switched during the flight; sound off; irregular drawing times. All
+traces must be equal.
+
+## Record and replay
+
+A flight recorded by this program and played back by it gives the same trace. In the older modes the track is enough.
+For `FM15` the split must be kept too (`decisions.md` "Waiting for Marek").
+
+## The gate by stage
+
+A change that can move the simulation's state lands only after the gate of the current stage passes. What once
+passed stays in the gate.
+
+| From | The gate |
+|---|---|
+| M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), fixed-point math against recorded vectors |
+| M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves |
+| M3 | the first demo track and the first live flight: the state at every step, on x64 and on ARM |
+| M4 | the frames of M4's comparison |
+| M5 | the independence tests |
+| M6 | each part's reference flights as it ends; at the end every set |
+
+## Determinism across builds
+
+The vectors and the headless traces give the same results in Debug and Release, with MSVC, Clang and GCC, on x64 and
+ARM: ARM64 in CI, the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M6.
+
+## CI and local tests
+
+- **CI** (public, no game data): the builds and the unit tests on Windows (MSVC x64), Linux (Clang and GCC, x64 and
+  ARM64), the Symbian build of the core once M0 has decided the toolchain, macOS from M7. The data tests there use
+  only files the tests write themselves.
+- **Local** (needs the game): the reference flights, the frames, the recorded vectors, performance. The tests that
+  need them are skipped without them.
 
 ## Unit tests
 
 - Tests first: the expected values of a routine (`core`'s fixed-point math, a converter, a step of the simulation)
   are recorded from the original, input to output, and the new code is written to pass them. The recorded values are
-  local material of the developer's machine; the tests that need them are skipped without them.
-- Format readers against small files written by the tests themselves; the real files only in the data tests.
+  local material of the developer's machine.
+- Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
+  of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
+  the local data tests.
+
+## Performance
+
+- **Reference machines**: the slowest target phone (an ARM11 at 680 MHz), a faster one (1.3 GHz), a Windows PC.
+- **Measured**: the time of one 1/16 s step of the simulation (the worst over a flight, headless), the frame time of
+  each renderer, the peak memory.
+- **Budgets** for the phones are set in M0 from measurements there and checked at M3, M4, M6 and M8.

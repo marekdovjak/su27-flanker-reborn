@@ -21,7 +21,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | Sound | `src/audio/` | `architecture.md` |
 | Window, input, files, sound output | `src/platform/` | `architecture.md` "Platforms" |
 | The executable | `src/app/` | `architecture.md` |
-| Tests, the track gate | `tests/` | `verification.md` |
+| Tests, the reference flights, the gate | `tests/` | `verification.md` |
 
 ## Working rules
 
@@ -29,7 +29,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
   repository; the original's tables read from the player's files; the game's files never committed; the facts the
   code implements documented here.
 - **The simulation stays faithful**: the original's numbers and order of operations; a change that can move a track's
-  state runs the track gate; a deliberate deviation only behind an option (`.claude/rules/core-code.md`).
+  state runs the gate of the current stage; a deliberate deviation only behind an option (`.claude/rules/core-code.md`).
 - **The docs stay true**: a change of the code updates its docs in the same step. The hooks name a file's docs when
   you open it and stop the end of a turn once when sources changed and no doc did.
 - **Repository files in English**; the conversation with Marek in Slovak.

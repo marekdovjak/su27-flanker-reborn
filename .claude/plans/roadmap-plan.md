@@ -2,7 +2,7 @@
 
 What is still to do, milestone by milestone; each ends with something to run. The first milestones in detail, the
 later ones get their detail (and a plan of their own) when they come. What was learned goes into `.claude/docs`,
-never here. Design: `.claude/docs/architecture.md`; checks: `.claude/docs/verification.md`.
+never here. Design: `.claude/docs/architecture.md`; checks and the gate of each stage: `.claude/docs/verification.md`.
 
 ## Now
 
@@ -11,81 +11,113 @@ never here. Design: `.claude/docs/architecture.md`; checks: `.claude/docs/verifi
 ## M0: the Symbian question
 
 Why first: the compiler that builds the shared core for Symbian decides its language standard, its standard library
-allow list and the build; changing those after the core has code is expensive. What is known and the candidates:
-`architecture.md` "Building for Symbian".
+allow list and the build; changing those after the core has code is expensive. What is known: `architecture.md`
+"Building for Symbian".
+
+The candidates:
+
+- **A: GCC 14.2** for `arm-none-symbianelf` with the Belle SDK's `epoc32` (headers, ARMV5 libraries, `elf2e32`,
+  `makesis`/`signsis`), on Linux or as the Windows build.
+- **B: symbian-platform** (Apache-2.0): Clang and LLD, C++20 with libc++, CMake and Ninja, ARMv5T/ARMv6, its own
+  headers, import libraries, E32 conversion and SIS packaging; hosts Linux or macOS; no C++ exceptions (the core uses
+  none). Its own guide warns that a package copied to a phone proves nothing about running.
+- **C, the fallback**: the SDK's own GCCE 4.4 or RVCT, a core at about C++03.
+
+The steps:
 
 1. **The known-good path, written down**: a hello world for Belle (ARMV5) built with the official toolchain,
    installed on a phone and debugged with App TRK once more; how each step is done goes into `architecture.md`.
-2. **GCC 14.2 for `arm-none-symbianelf`** (on Linux or the Windows build), with the Belle SDK's `epoc32` (headers,
-   ARMV5 libraries, `elf2e32`, `makesis`/`signsis`) from the official SDK, kept local.
-3. **A probe program**: the C++20 the core would use, every header of the allow list (and which others exist),
-   64-bit multiply and divide, static constructors, packed structs read with `memcpy`, `float`/`double` with no
-   fused multiply-add, a fixed-step timer; it writes its results into a file on the phone. Built, converted
-   (`elf2e32`), packaged (self-signed SIS), installed and run on the E7 and the 808.
+2. **A probe program** built with A and with B: the C++20 the core would use, every header of the allow list (and
+   which others work), 64-bit multiply and divide, division by zero and `INT_MIN / -1`, static constructors, packed
+   structs read with `memcpy`, `float`/`double` with no fused multiply-add, a fixed-step timer; it writes its results
+   into a file.
+3. **On the phones** (the E7 and the 808): installed, run, the results file read back.
 4. **A native window with EGL and OpenGL ES 2.0** drawing a triangle; key and touch events logged.
-5. **Debugging the GCC 14.2 binary** with Carbide and App TRK (old debuggers may need DWARF 2 or 4).
-6. **EKA2L1** with the same SIS, as a phone-less way to run it.
+5. **The budgets** measured on both phones: the core's fixed-point math in a loop as a stand-in for a 1/16 s step,
+   the free heap, the stack a thread gets (Symbian's default is small: the probe finds what the core needs and the
+   build sets it), GLES fill rate at 640x360.
+6. **Debugging**: App TRK with Carbide, or the emulator's. A debugger that fails does not reject a compiler: a log
+   file is the fallback.
+7. **EKA2L1** with the same SIS, as a phone-less way to run it.
 
-Done when `decisions.md` records: the toolchain and where it runs, the language standard, the header allow list, how
-CMake builds a SIS, and how to debug on the phone. If GCC 14.2 fails, the fallback is the SDK's own compilers and a
-core at about C++03: decided then, with what failed.
+Judged separately: the compiler, the standard library, running on the phones, GLES, the debugger, the emulator.
+
+Done when `decisions.md` records: the toolchain and its host, the language standard, the header allow list, how
+CMake builds a SIS, how to debug, the phones' budgets. The order of retreat: A or B at C++20; C++20 with fewer
+standard headers (our own containers are the plan anyway); C last, with what failed written down.
 
 ## M1: the skeleton (Windows)
 
-- CMake and presets (`windows-msvc-x64`), the libraries as empty static targets with the dependency rules, SDL3 and
-  doctest pinned (FetchContent or submodules); the Symbian build of the core libraries as M0 decided.
+- CMake and presets (`windows-msvc-x64`), the libraries as empty static targets with the dependency rules; SDL3 and
+  doctest pinned by version and hash, their licences listed; the Symbian build of the core libraries as M0 decided.
 - `app`: a window, a GL 3.3 context, a clear colour, F12 logged; `--game <folder>` with the SHA-256 check.
-- `core`: the types and the x86 integer layer, with unit tests.
-- CI: GitHub Actions, the Windows build and the unit tests (and the Symbian compile if M0 put it in Linux).
+- `core`: the types and the x86 integer layer, with unit tests at the limits.
+- CI: the matrix of `verification.md` "CI and local tests" as far as it exists.
 - clang-format; the docs of `core` and `app` with their Key Files.
 
-Done when `reborn --game <folder>` opens a window and says it found SCE 1.5.
+Done when `reborn --game <folder>` opens a window and says it found SCE 1.5, and M1's gate passes.
 
-## M2: the data
+## M2: the data and the oracle
 
 - The `*.LBB` libraries, palettes, PCX and IMG pictures, fonts, `FSIM.LBB` as a data source (the PE sections to file
-  offsets).
+  offsets); every reader checks sizes and offsets; the damaged-file tests.
+- The game folder read only; written files go to the user's folder (`architecture.md` "Data").
 - A data viewer mode in the app: pictures, palettes, fonts (models in M4).
+- **The oracle defined** (`verification.md` "The oracle"): the trace's format, the moment of the record, the
+  generators, the order, the `FM15` split, incomplete runs. Then the reference traces recorded twice on the developer's
+  machine: two demo tracks and two calm live flights with scripted controls.
 
-Done when the viewer shows a cockpit picture in the original's palette and `core` and `data` build for Symbian.
+Done when the viewer shows a cockpit picture in the original's palette, `core` and `data` build for Symbian, and the
+reference traces agree with themselves.
 
-## M3: the headless simulation and the oracle
+## M3: the headless simulation
 
-- Missions (`*.MIS`), the time loop, the object list, the player's flight model, the controls; tracks played.
-- The neutral state trace (`verification.md`), `--trace`, `tools/trace-diff`; the recording of the original's traces
-  on the developer's machine.
+- Missions (`*.MIS`, every version), the time loop in both modes, the object list, the player's flight model (the
+  older 1/16 s step and the 128 Hz step), the controls; tracks played; the `FM15` split taken from the trace.
+- `--trace`, `tools/trace-diff`.
+- The headless simulation built for the phones; the same trace there.
 - The facts of the flight model and the missions written into this project's docs as they are implemented.
 
-Done when the simplest of the 22 demo tracks gives the original's player state at every step.
+Done when the simplest demo track and one live flight give the original's state at every step, on x64 and on ARM, and
+a step fits the phones' budget.
 
 ## M4: the classic renderer (flat)
 
 - Models, terrain, the original's 3D pipeline, the software rasteriser, palette and time of day, the 2D overlay list
   with the HUD's basics.
 
-Done when that track's frames match the original's within its noise and a mission flies live with the keyboard.
+Done when, in the chosen frames of that track, the 3D world (cockpit and HUD masked) matches the original's pixel for
+pixel wherever two runs of the original agree, and a mission flies live with the keyboard.
 
 ## M5: the modern renderer
 
 - The GL layer, 3D at full resolution, 16:9, the cockpit panel centred, the HUD as vectors; F12 cycles modern and
   classic flat.
 - Smooth motion: both ways measured (`architecture.md` "Time"), one chosen and recorded in `decisions.md`.
+- The independence tests (`verification.md`), permanent from here.
 
-Done when the same mission runs smooth at 144 Hz and F12 switches without a hitch.
+Done when the same mission runs smooth at 144 Hz, F12 switches without a hitch and the independence tests pass.
 
-## M6: the whole flight
+## M6: the whole flight, in parts
 
-- The cockpit and its instruments, the views F1..F11, the map, weapons, AI, ground units, damage, the debriefing;
-  sound; joystick; classic smooth.
+Each part ends when no reference flight's first difference lies in its systems (`tools/trace-diff` names the object
+and the field) and the frames compare wherever it draws; its flights join the gate.
 
-Done when all 22 tracks give the original's results and every mission of the game flies.
+- M6a: the world: the objects, the mission's events, ground units and ships moving.
+- M6b: AI: aircraft, air defence, their decisions.
+- M6c: avionics and weapons: radar, EOS, fire control, missiles, guns, bombs.
+- M6d: hits, damage, crashes, the end of the flight, the debriefing byte for byte.
+- M6e: the cockpit and its instruments, the views F1..F11, the map; whole frames compared.
+- M6f: sound, joystick, classic smooth.
+- M6g: every set of reference flights the same (the demos, the New missions tracks, the live flights) and every
+  mission of the game flies; record and replay of our own flights.
 
 ## Later, each with its own plan
 
 - M7: macOS, iPadOS, iOS (the remote build on a Mac, ANGLE, touch and gamepad, the data through the Files app).
   First the build Mac's tools (CMake).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
-  touch.
+  touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
 - M9: the menu and the mission editor (`SU27.EXE`'s part), once its behaviour is known well enough.
 - The network game; the fixes of the original's simulation bugs as options; videos; help.

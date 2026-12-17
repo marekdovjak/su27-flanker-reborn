@@ -73,13 +73,19 @@ simulation reads nothing from its drawing (the drawing has a random generator of
 - **The simulation** as the original: the real time gives the steps due, each 1/16 s step with its 128 Hz
   flight-model steps, catching up after a slow picture, pause and accelerated time as the original (**verified**:
   the same flight at 32, 60 and 120 pictures a second gives the same clock, speed and height).
+- **The two modes of time**: the file's version picks how motion is integrated; tracks older than `FM15` (the demos)
+  move once per 1/16 s, live flight (`FM15`) eight times. In `FM15` the wall clock decides how many of a step's 128 Hz
+  steps run before its objects' step (**read**; `verification.md` "The original's two modes of time").
+- **The clock is an input**: the simulation never reads the time itself. The app gives it the clock's advances, so a
+  recorded sequence of advances replays the same state, headless or drawn by any renderer.
 - **The pictures** as often as the display allows (vsync, 60..240 Hz). The classic modes can optionally keep the
   original's pacing (at most 32 pictures a second) for the full 1997 feel.
-- **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated between the two latest 128 Hz states (at most
-  7.8 ms behind); the other objects, which step at 16 Hz, predicted from their latest state by their speed and turn
-  (the original itself predicts drawn positions this way while playing a track) and eased into the next state when it
-  comes. Interpolating everything one 1/16 s step late would be smoother, but would shift the others against the player
-  by up to 62.5 ms (19 m at 300 m/s): bad for formation flying and the gunsight. Measured in M5.
+- **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated
+  between the two latest 128 Hz states (at most 7.8 ms behind); the other objects, which step at 16 Hz, predicted from
+  their latest state by their speed and turn (the original itself predicts drawn positions this way while playing a
+  track) and eased into the next state when it comes. Interpolating everything one 1/16 s step late would be smoother,
+  but would shift the others against the player by up to 62.5 ms (19 m at 300 m/s): bad for formation flying and the
+  gunsight. Measured in M5.
 - **Precision**: the modern renderer takes positions as the simulation's integers and makes them relative to the
   camera before going to `float`; orientations are interpolated as quaternions. The simulation's precision stays the
   original's; only the picture becomes finer.
@@ -127,6 +133,9 @@ and the build. Hence M0, before the core has code.
 - **The community's GCC 14.2** for `arm-none-symbianelf` (GCCE4Symbian; built in Docker by other projects) takes the
   same SDK's headers and libraries and gives C++20. Not proven on these phones yet: the SDK needs two patched headers,
   the C++ library with it is uncertain, and old debuggers may need DWARF 2 or 4.
+- **symbian-platform** (Apache-2.0), a second community toolchain: Clang and LLD, C++20 with libc++, CMake and Ninja,
+  ARMv5T/ARMv6, its own Symbian headers and import libraries, its own E32 conversion and SIS packaging; hosts Linux or
+  macOS; no thrown C++ exceptions (the core uses none). Not proven on these phones either.
 - **Where it runs**: on Linux (Docker or WSL), as the Windows build, or on the Windows machine with the official
   SDK. The SDK (headers, libraries, tools) is Nokia's and stays on the developer's machine: never in the repository,
   never in a published image.
@@ -137,8 +146,9 @@ and the build. Hence M0, before the core has code.
 
 ## The language and the rules of the code
 
-- **C++20** everywhere (**provisional**: reopened together with Symbian's toolchain, `decisions.md`): MSVC 2022, Apple Clang, the NDK's Clang, GCC 14.2 for Symbian. C++20 also helps the
-  faithfulness: the conversion to signed and `>>` of a negative number are defined as two's complement.
+- **C++20** everywhere (**provisional**: reopened together with Symbian's toolchain, `decisions.md`): MSVC 2022, Apple
+  Clang, the NDK's Clang, the Symbian toolchain M0 picks. C++20 also helps the faithfulness: the conversion to signed
+  and `>>` of a negative number are defined as two's complement.
 - **`core`, `data`, `sim`, `scene`, `audio`, `render`**: no exceptions, no RTTI, no iostreams, standard headers only
   from the allow list: `<cstdint>`, `<cstddef>`, `<cstring>`, `<cmath>`, `<type_traits>`, `<limits>`, `<bit>`,
   `<new>`, `<utility>`, `<array>`, `<initializer_list>`. Small containers of our own. Reason: the C++ library on
@@ -162,8 +172,12 @@ and the build. Hence M0, before the core has code.
   for ARMv5, as on Symbian, reads an unaligned word wrong). All the targets are little-endian: no byte swapping.
   Converted into the program's structures where it needs something else (64-bit pointers, arrays, strings); where the
   file struct serves as it is, it stays.
+- **Reading safely**: every reader checks sizes, counts and offsets against the file and its own limits before it
+  uses them; a damaged file gives a clear error, never a read out of bounds.
 - **Writing** (missions, tracks, `su27.ini`, the debriefing): back through the file structs, byte for byte as the
-  original writes.
+  original writes. The game folder is only read; written files go to the user's folder of the platform (Windows: the
+  user's application data; iOS and Android: the app's documents; Symbian: a folder on the memory card). The player may
+  set both to one folder.
 
 ## The folders
 
@@ -175,7 +189,7 @@ src/platform/sdl  src/platform/symbian
 src/editor  src/app
 tests/unit  tests/data  tests/tracks
 tools/
-third_party/        SDL3, doctest; later Dear ImGui, ANGLE
+third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```
 
@@ -184,6 +198,8 @@ third_party/        SDL3, doctest; later Dear ImGui, ANGLE
 - **Bit-exact from facts alone is slow.** The faithful simulation is the bulk of the work, and its knowledge is still
   partial. The oracle at least says exactly where and when a difference starts.
 - **Apple and OpenGL.** If Apple drops OpenGL, ANGLE carries the GL layer, and classic flat runs without GL anyway.
-- **The Symbian toolchain** is a community one (GCC 14.2 with patched SDK headers), its C++ library uncertain. Hence
-  the restricted core and the compile check early, before the code grows.
+- **The Symbian toolchain**: the official compilers stop at C++03 and both community toolchains are unproven on the
+  phones. Hence M0 before the core has code, and the restricted core.
+- **Live flight cannot be compared run against run**: the original's `FM15` flights depend on the wall clock, so the
+  oracle records the split of the 128 Hz steps and the replay takes it (`verification.md`).
 - **The scope.** The editor, the network game, the videos and the help wait until the flight is whole.
