@@ -36,8 +36,10 @@ _Last updated: 2026-12-18_
   both pass in EKA2L1 and on the E7 and the 808. `build.md` "Building for Symbian".
 - **M1 step 5 — the local check**: ✅ Done. `tools/check.sh` in place of CI; every part passes. `build.md` "The
   local check".
-- **M1 is not closed**: its gate (`verification.md`) also asks for `core`'s fixed-point math against recorded
-  vectors, which no step has yet. Waiting for Marek: a step 6 in M1, or the gate's line moved to a later stage.
+- **M1 step 6 — the fixed-point math**: ✅ Done. `core`'s math the same as the original's routines over every angle
+  and millions of arguments (Windows x86, the original's code run from `FSIM.LBB`); its tables read by `data`; the
+  local check has an x86 part. `core.md`, `data.md`.
+- **M1 is done** (2026-12-18). Next: M2.
 
 ## M0: the Symbian question
 
@@ -95,6 +97,10 @@ The steps:
    run in EKA2L1 (and once on a phone).
 5. **The local check** (no CI for now, `decisions.md` 2026-12-18): `tools/check.sh` runs Windows MSVC, Linux GCC
    and Clang, Symbian B in EKA2L1, with options Symbian A and the phones.
+6. **`core`'s fixed-point math**: the original's routines (sine and cosine from its table, atan2, the square root,
+   lengths, normalising, the products and quotients with shifts, the dot product, the bit scans) with the same
+   results; the tables read from the player's `FSIM.LBB` by `data`; checked against the original's own routines run
+   from the player's `FSIM.LBB` in a 32-bit Windows test (a new preset `windows-msvc-x86`).
 
 Each step updates the docs of what it builds (`core` and `app` get docs of their own with their Key Files).
 

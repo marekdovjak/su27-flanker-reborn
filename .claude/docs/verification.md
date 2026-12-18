@@ -126,7 +126,7 @@ passed stays in the gate.
 
 | From | The gate |
 |---|---|
-| M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), fixed-point math against recorded vectors |
+| M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves |
 | M3 | the first demo track and the first live flight: the state at every step, on x64 and on ARM |
 | M4 | the frames of M4's comparison |
@@ -160,6 +160,10 @@ code.
   local material of the developer's machine.
 - Where a routine stands for the CPU's own arithmetic (`core`'s x86 layer), the CPU itself is the reference: on
   Windows x64 the tests run the same instructions in assembly and compare (`core.md` "Tests").
+- Where a routine of the original stands alone (no state, no calls into the rest), the original itself is the
+  reference: on Windows x86 the test maps the player's `FSIM.LBB` into its process (sections and relocations, no
+  entry point, no imports), calls the routine with the same arguments and compares, over every input or millions of
+  them (`tests/unit/fsimcode/`; `core.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
 - Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
   of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
   the local data tests.

@@ -3,10 +3,10 @@
 ## Overview
 
 The library under every other one: the types and what the portable code assumes of a platform, and the x86 integer
-layer, the original's integer arithmetic as its 32-bit x86 code computes it. Planned: the fixed-point math (sine,
-atan2, square root, products with shifts) with the original's results, the original's random number generators,
-log and asserts, byte copying for the file structs, small containers. State (M1 step 2): the types and the x86
-layer, header only, so the target is still an interface library (`build.md`).
+layer, the original's integer arithmetic as its 32-bit x86 code computes it, and the original's fixed-point math.
+Planned: the original's random number generators, log and asserts, byte copying for the file structs, small
+containers. State (M1): the types, the x86 layer and the fixed-point math, header only, so the target is still an
+interface library (`build.md`).
 
 ## Scope
 
@@ -18,10 +18,14 @@ the gate (`verification.md`).
 
 - `src/core/Types.h` — the fixed-width types in `reborn::core` and the platform's assumptions as `static_assert`s.
 - `src/core/X86.h` — the x86 integer layer (`reborn::core::x86`).
+- `src/core/FixedMath.h` — the original's fixed-point math (`reborn::core::fixed`).
 - `src/core/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/core/X86Tests.cpp` — the layer at its limits, on every platform.
 - `tests/unit/core/X86CpuTests.cpp`, `tests/unit/core/X86Cpu.asm` — the layer against the CPU's own instructions
   (Windows x64, MSVC).
+- `tests/unit/core/FixedMathTests.cpp` — the fixed-point math at its limits and on tables made by the test.
+- `tests/unit/fsimcode/` — the fixed-point math against the original's own routines (Windows x86, MSVC, with the
+  game).
 
 ## What every platform must be
 
@@ -65,6 +69,38 @@ CPU by the tests; not facts about the original.
   type (`idiv(d, int32_t{0})`, not `idiv(d, 0)`). The desktop compilers cannot see such a mistake (there
   `int32_t` is `int`); A's build does (`build.md` "Building for Symbian").
 
+## The fixed-point math
+
+The original's own math routines, as `constexpr` functions of `reborn::core::fixed` built on the x86 layer, with
+the same results bit for bit (**verified** 2026-12-18: every one compared with the original's routine; "Tests"
+below). The facts below are the original's behaviour (**verified** by that comparison).
+
+- **Angles** are binary: `0x1000` is a quarter turn, `0x4000` a whole one. **Fractions** are 1.14 (`0x4000` is 1)
+  unless the name says 12.
+- **The tables**: a quarter of the sine in 256 steps of 16 angle units (258 entries, the last two `0x4000`) and the
+  arctangent of 0 to 1 in 256 steps (257 entries, the last `0x800`, 45 degrees), unsigned 16-bit values. They are
+  not exactly a formula, so `data` reads them from the player's `FSIM.LBB` (`data.md` "FSIM.LBB as data") and
+  `core` takes them as `TrigTables`.
+
+| Function | What it computes |
+|---|---|
+| `sine`, `cosine` | the angle's low 16 bits sign-extended; the second and fourth quarters mirrored (`0x2000 - a`), the entry `(a & 0x1FF0) >> 4` and the next one interpolated by the low 4 bits (`(next - entry) * (a & 15) >> 4`, the shift logical), negated in the second half (bit `0x2000`). Only the low 14 bits count. `cosine` adds `0x1000` in 16 bits first |
+| `arctangent(y, x)` | the low 16 bits of each; -32768 is taken as -32767; magnitudes, the smaller divided by the larger as a 16-bit fraction (`div` of `smaller << 16`), its high byte the entry, its low byte the interpolation, but only with the **low byte** of the two entries' difference; then the octant from the signs and the swap. Equal magnitudes give `0x800` without the table, (0, 0) gives 0. A 16-bit angle, sign-extended |
+| `mulShift14`, `mulShift12` | the low 32 bits of `a * b`, shifted right arithmetically |
+| `mulShift14Wide` | the whole 64-bit product shifted right by 14, its low 32 bits |
+| `divShift14Short`, `divShift12Short` | the low 32 bits of `a << 14` (`<< 12`) divided by the low 16 bits of `b` (`idiv` of `dx:ax`): a 16-bit quotient, sign-extended; faults when it does not fit |
+| `divShift14Wide`, `divShift14WideShortDivisor` | `a * 0x4000` as 64 bits divided by `b` (32 bits, or its low 16 sign-extended); faults as `idiv` |
+| `mulDivShort`, `mulDiv` | `a * b / c`: of the low 16 bits each, quotient in 16 bits; or with the 64-bit product, quotient in 32 bits |
+| `approxLength2`, `approxLength3` | no root: the longest + the middle / 3 (+ the shortest / 4, a logical shift). Magnitudes by `neg` (-2^31 stays negative and sorts as the smallest); the thirds divide the bits as unsigned |
+| `squareRoot` | Newton's steps from `2^(bsr / 2)`, `g = (g + v / g) / 2`, until the step's change `v / g - g` is 0 or its low 16 bits are 1; the result is the guess's low 16 bits. It can round up (`squareRoot(3)` is 2) |
+| `length2`, `length` | the root of the sum of squares, the sum's low 32 bits |
+| `dot14` | the dot product of two 16-bit vectors, its low 32 bits shifted right by 14 |
+| `normalize` | the largest magnitude (signed 16-bit compares) brought into `0x2000..0x3FFF` by shifting the components (right once, or left), each component times `0x4000` divided by the shifted length (16-bit `idiv`); returns the length before, shifted back. A largest magnitude of 0 or less sets only `x` to `0x4000` and returns it |
+| `lowestSetBit`, `highestSetBit` | `bsf`, `bsr`; -1 for 0 |
+
+A division that faults returns its `DivisionFault` and 0, as the x86 layer does; where the original calls one that
+can fault, the caller decides once its behaviour is known.
+
 ## Tests
 
 - `tests/unit/core/X86Tests.cpp`, everywhere: each operation at the limits (the extremes, the counts 0, 31, 32, 33,
@@ -75,5 +111,15 @@ CPU by the tests; not facts about the original.
   from a fixed random sequence. The faults are caught as the CPU raises them (structured
   exceptions). A deliberate fault in the layer (a count masked to 6 bits, a quotient one too large accepted) fails
   them with hundreds of differences.
+- `tests/unit/core/FixedMathTests.cpp`, everywhere: the fixed-point math at its limits, on straight-line tables made by
+  the test (so a quirk shows: the arctangent's low byte, the octants, the root's rounding up).
+- `tests/unit/fsimcode/FixedMathOriginalTests.cpp`, Windows x86 with MSVC and the game folder (`REBORN_GAME_DIR`):
+  the player's `FSIM.LBB` mapped into the test as its loader would (sections, relocations; nothing of it run but the
+  routines), each of the original's math routines called through `OriginalCall.asm` with its arguments in
+  registers or on the stack, the division faults caught as exceptions, and the result compared with this library's:
+  the sine and cosine of every 16-bit angle, the arctangent on a grid of -300..300, the square root of every value
+  below 2^22 and around every square, the rest on the edges of 16 and 32 bits and millions of random arguments (about
+  30 million calls, 30 s in Release). Without the game the cases pass with a message. A deliberate fault (the
+  root's first guess, one octant) fails them with hundreds of thousands of differences.
 - The same portable tests run on Symbian, built with both compilers (`build.md` "Building for Symbian").
 - Part of M1's gate (`verification.md` "The gate by stage").

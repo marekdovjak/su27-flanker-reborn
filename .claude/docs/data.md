@@ -3,8 +3,8 @@
 ## Overview
 
 The library of the game's files: the game folder and its check, later the `*.LBB` libraries, `FSIM.LBB` as a data
-source, the file structs and their converters (`architecture.md` "Data"). State (M1 step 3): SHA-256 and the list
-of files that say a folder holds SCE 1.5. It reads no file itself: the program reads them through the platform and
+source, the file structs and their converters (`architecture.md` "Data"). State (M1): SHA-256 and the list of
+files that say a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math. It reads no file itself: the program reads them through the platform and
 gives `data` the bytes.
 
 ## Scope
@@ -18,6 +18,9 @@ own: reading files from the system (`platform.md`), the program's messages (`app
 - `src/data/Sha256.h`, `src/data/Sha256.cpp` — SHA-256 (FIPS 180-4) of bytes given in parts; digests to and from
   hexadecimal.
 - `src/data/GameFiles.h`, `src/data/GameFiles.cpp` — the game's name and the files of SCE 1.5 with their SHA-256s.
+- `src/data/PeImage.h`, `src/data/PeImage.cpp` — a 32-bit PE file's headers: where an address of its image lies in
+  the file.
+- `src/data/FsimTables.h`, `src/data/FsimTables.cpp` — the sine and arctangent tables from `FSIM.LBB`.
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files.
 
@@ -34,6 +37,26 @@ The player's copy of the CD's files. This program needs exactly Su-27 Flanker SC
 The names are as on the CD, upper case; the Windows file system finds them in any case. **Planned**: a case-sensitive
 file system (macOS, iOS, Android) gets a search that ignores case. The check reads each file whole in parts (the
 program's `GameCheck`); a wrong copy is refused with both hashes, so a player can see which file differs.
+
+## FSIM.LBB as data
+
+`FSIM.LBB` is a 32-bit PE image (i386, image base `0x400000`, sections `.text`, `.rdata`, `.data`, `.idata`,
+`.rsrc`, `.reloc`; **verified** 2026-12-18). Its tables are found by the address they have in the loaded image:
+`PeImage::parse` checks the headers (`MZ`, `PE`, i386, PE32, at most 32 sections, each section's data inside the
+file), `bytesAt(address, size)` gives the file's bytes of that address range when they lie in one section's data in
+the file (the smaller of its virtual and raw sizes), otherwise nothing. No section is loaded, nothing is run.
+
+| Table | Address in SCE 1.5 | Entries | Read by |
+|---|---|---|---|
+| the sine's first quarter | `0x462454` | 258 unsigned 16-bit | `readTrigTables` |
+| the arctangent of 0 to 1 | `0x462658` | 257 unsigned 16-bit | `readTrigTables` |
+
+What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
+original's own routines read them and give the same results as `core` given what `readTrigTables` read).
+
+Tests (`tests/unit/data/FsimTablesTests.cpp`): a small PE file written by the test, addresses at and past each
+edge, files that are not PE32 or are cut short, the tables read from it; the player's own file in the x86
+comparison (`core.md` "Tests").
 
 ## SHA-256
 

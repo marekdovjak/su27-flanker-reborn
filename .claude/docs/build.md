@@ -17,7 +17,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 ## Key Files
 
 - `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
-- `CMakePresets.json` — the presets (`windows-msvc-x64`, its Debug and Release builds and tests).
+- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, their Debug and Release builds and
+  tests).
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
 - `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
@@ -30,7 +31,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
-- `tools/msvc.cmd` — runs a command in the Visual Studio x64 tools' environment.
+- `tools/msvc.cmd`, `tools/msvc-x86.cmd` — run a command in the Visual Studio x64 (x86) tools' environment.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `.clang-format` — the style.
@@ -51,6 +52,11 @@ tools\msvc.cmd ctest --preset windows-msvc-x64-debug
 builds into `build/windows-msvc-x64` (the program: `src/app/<config>/reborn.exe`, the tests:
 `tests/<config>/reborn_unit_tests.exe`). The first configure downloads SDL3 and doctest; the first build compiles
 SDL3 (a few minutes).
+
+**x86**: `tools\msvc-x86.cmd` with the preset `windows-msvc-x86` (`build/windows-msvc-x86`) builds the portable
+libraries and their tests in 32 bits, without the app. Configured with `-DREBORN_GAME_DIR=<the game folder>` its
+tests also compare `core`'s fixed-point math with the original's own routines (`core.md` "Tests"); in Release,
+about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
@@ -96,7 +102,8 @@ checks"; there is no CI):
 
 | Part | What it does |
 |---|---|
-| `windows-msvc` | the preset's Debug and Release builds and their `ctest` (configures first when the build folder is new) |
+| `windows-msvc` | the x64 preset's Debug and Release builds and their `ctest` (configures first when the build folder is new) |
+| `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` |
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the package in EKA2L1 (its window shows for a moment) |
 | `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then EKA2L1 |
@@ -153,17 +160,19 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 
 ## The tests
 
-The portable libraries' tests (`tests/unit/core/X86Tests.cpp`, `tests/unit/data/Sha256Tests.cpp`,
-`tests/unit/BuildTests.cpp`) are written with `tests/unit/Test.h` (`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`)
+The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/` and `tests/unit/BuildTests.cpp`, but
+`X86CpuTests.cpp`) are written with `tests/unit/Test.h` (`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`)
 and only the portable libraries' headers, so the same files also run on Symbian. On the desktop the macros are
 doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner (`tests/unit/TestRunner.cpp`: cases
 registered by static objects, run in their order, the report as lines; `REQUIRE` ends a case by `return`). Tests
-only for the desktop (`X86CpuTests.cpp`) use doctest directly.
+only for the desktop (`X86CpuTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file
+also goes into `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`.
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
-through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU
-(`core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` run the program without a window, `app-game` with
+through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
+on x86 those that compare `core`'s fixed-point math with the original's routines (`OriginalCall.asm` assembled with
+`/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` run the program without a window, `app-game` with
 the game folder when `REBORN_GAME_DIR` names it (`app.md` "Tests"). Which tests exist
 and what they prove: `verification.md`.
 

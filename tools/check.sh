@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The local check before a commit that changes code: every build and test this machine can run, in one go. Run from
 # Git Bash on the Windows development machine (setup.md); WSL does the Linux and Symbian parts.
-#   tools/check.sh                    Windows MSVC (Debug and Release), Linux GCC and Clang, Symbian B in EKA2L1
+#   tools/check.sh                    Windows MSVC x64 (Debug and Release) and x86, Linux GCC and Clang,
+#                                     Symbian B in EKA2L1
 #   tools/check.sh --vm               also Symbian A, built in the VM (its runner must be open) and run in EKA2L1
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
@@ -32,12 +33,21 @@ msvc() { cmd.exe //c "tools\\msvc.cmd $*"; }
 # A Symbian report passes with every case passed and its end written.
 report_ok() { grep -qx 'unit.failures=0' "$1" && grep -qx 'unit.end=ok' "$1"; }
 
+msvc_x86() { cmd.exe //c "tools\\msvc-x86.cmd $*"; }
+
 part_windows() {
     [ -f build/windows-msvc-x64/CMakeCache.txt ] || msvc cmake --preset windows-msvc-x64 || return 1
     for config in debug release; do
         msvc cmake --build --preset windows-msvc-x64-$config || return 1
         msvc ctest --preset windows-msvc-x64-$config || return 1
     done
+}
+# x86: the portable libraries in 32 bits, and core's math against the original's routines when the build folder was
+# configured with REBORN_GAME_DIR (build.md "The local check"). Release only: the comparison runs millions of calls.
+part_windows_x86() {
+    [ -f build/windows-msvc-x86/CMakeCache.txt ] || msvc_x86 cmake --preset windows-msvc-x86 || return 1
+    msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
+    msvc_x86 ctest --preset windows-msvc-x86-release
 }
 part_linux_gcc() { in_wsl "bash tools/check-linux.sh gcc"; }
 part_linux_clang() { in_wsl "bash tools/check-linux.sh clang"; }
@@ -71,6 +81,7 @@ run() { # NAME FUNCTION [ARGS]: one part, its log, its line in the table
 wanted() { [ -z "$only" ] || [ "$only" = "$1" ]; }
 
 wanted windows && run windows-msvc part_windows
+wanted windows && run windows-msvc-x86 part_windows_x86
 wanted linux && run linux-gcc part_linux_gcc
 wanted linux && run linux-clang part_linux_clang
 wanted symbian && run symbian-b-emulator part_symbian_b
