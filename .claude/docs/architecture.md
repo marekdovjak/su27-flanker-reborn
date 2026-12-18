@@ -4,7 +4,8 @@
 
 How the program is built: its layers and libraries, the line between the simulation and the picture, time, the
 renderers and OpenGL, the platforms and their toolchains, the rules of the code, how the game's data are read.
-Status: **design draft of 2026-12-17**, nothing built yet; every part is **planned**. What it must do:
+Status: **design draft of 2026-12-17**; the build and the libraries' targets stand (M1, `build.md`), every other
+part is **planned**. What it must do:
 `brief.md`; what waits for Marek: `decisions.md`.
 
 ## Scope
@@ -21,7 +22,8 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
   test with EGL and OpenGL ES 2.0 (`gles/`), the M0 budget program (`budget/`), the M0 debugging test (`crash/`), the console client and debugger for the
   phone's debug agent CODA (`coda/`), the emulator runner (`emu/`) and the marker of debuggable images (`e32_debuggable.py`): "Building for Symbian".
 
-Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
+The CMake files, the presets and the rules between the libraries as the build enforces them: `build.md`. Each
+library's folder gets its own doc when it gets code.
 
 ## The layers
 
@@ -468,15 +470,16 @@ breakpoints, from the console; Carbide is not needed.
   `<compare>`, `<tuple>`, `<iterator>`. Small containers of our own. Reason: the list is what both Symbian
   compilers have (M0 step 2): A's library is freestanding, without `<cstring>` and `<cmath>`, so the core copies
   bytes with its own function (`std::bit_cast`, or the compiler's `__builtin_memcpy`) and has its own math, which
-  faithfulness needs anyway; B lacks `std::sort`, so `<algorithm>` stays out too.
+  faithfulness needs anyway; B lacks `std::sort`, so `<algorithm>` stays out too. The build checks the list
+  (`cmake/RebornLibraries.cmake`, `build.md` "The libraries and their rules"): a new header goes into both.
 - **`platform`, `app`, `editor`**: whatever their platform offers.
 - Anything of the original in fixed-width types (`int32_t`, never `long`: it is 64-bit on macOS).
-- clang-format; tests with doctest. The rules in short: `.claude/rules/core-code.md`.
+- clang-format; tests with doctest (`build.md`). The rules in short: `.claude/rules/core-code.md`.
 
 ## Data
 
 - **The game folder**: the player's copy of the CD's files, given by `--game`, by the settings or found next to the
-  program. At the start `FSIM.LBB` and `SU27.EXE` are checked by SHA-256 (the same as the shim's README): exactly SCE
+  program. At the start `FSIM.LBB` and `SU27.EXE` are checked by SHA-256 (the same as the shim's knowledge base): exactly SCE
   1.5, or a clear message.
 - **The libraries** (`MAP.LBB`, `MAP0.LBB`, `FS.LBB`, `SHPLIB.LBB`): their format is known (**read**): a
   head, a directory XORed with the CRC-16 table, a CRC check of each file; it gets its own doc with the reader.
@@ -498,13 +501,15 @@ breakpoints, from the console; Carbide is not needed.
 ## The folders
 
 ```
-CMakeLists.txt, CMakePresets.json
+CMakeLists.txt, CMakePresets.json, .clang-format
+cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio
 src/render/gl  src/render/classic  src/render/modern
 src/platform/sdl  src/platform/symbian
 src/editor  src/app
 tests/unit  tests/data  tests/tracks
-tools/symbian/      the M0 hello world, the Symbian VM's build, setup and runner
+tools/symbian/      the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
+tools/msvc.cmd      a command in the Visual Studio tools' environment
 third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```

@@ -6,7 +6,14 @@ Commanders Edition* 1.5, 1997): the simulator and the mission editor in one appl
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
 known about how the original works. No code of the original program is in this repository.
 
-**Status: planning.** There is no code yet.
+**Status: the skeleton.** The build stands (CMake, Windows with MSVC); the simulator itself is not written yet.
+
+Building on Windows (Visual Studio 2022 or later with C++):
+
+```
+tools\msvc.cmd cmake --preset windows-msvc-x64
+tools\msvc.cmd cmake --build --preset windows-msvc-x64-release
+```
 
 ## The game's data
 

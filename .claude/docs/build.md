@@ -1,0 +1,112 @@
+# The build
+
+## Overview
+
+CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
+State (M1 step 1): every library exists as a target with its rules; `platform` has its first source (the SDL3
+backend's name), `app` prints the program's name and version; the unit test runner and the check of the includes
+run in `ctest`. The Symbian build of the core libraries and CI come later in M1 (`.claude/plans/roadmap-plan.md`).
+
+## Scope
+
+Owns: the CMake files and presets, how the rules between the libraries are enforced, the compiler's settings, the
+third-party code and its pinning, the style, how to build and test. Does not own: what each library does and why the
+layers are so (`architecture.md` "The layers", "The libraries"), the Symbian toolchains and the M0 programs
+(`architecture.md` "Building for Symbian"), what the tests must prove (`verification.md`).
+
+## Key Files
+
+- `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
+- `CMakePresets.json` — the presets (`windows-msvc-x64`, its Debug and Release builds and tests).
+- `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
+  standard headers; `reborn_add_library` and `reborn_compile_options`.
+- `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
+- `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
+- `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
+  `src/audio/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`,
+  `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
+- `src/platform/Platform.h`, `src/platform/sdl/Platform.cpp`, `src/app/Main.cpp` — the skeleton's first code: the
+  executable linked with every library and SDL3.
+- `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
+  settings (`tests/unit/`).
+- `tools/msvc.cmd` — runs a command in the Visual Studio x64 tools' environment.
+- `.clang-format` — the style.
+
+## Building on Windows
+
+Visual Studio 2022 or later with the C++ desktop workload (its CMake and Ninja are used; nothing else needs
+installing). `tools/msvc.cmd` finds the newest Visual Studio with the x64 C++ tools (`vswhere`), sets up its
+environment (`vcvars64.bat`) and runs the command given; from the repository's root:
+
+```
+tools\msvc.cmd cmake --preset windows-msvc-x64
+tools\msvc.cmd cmake --build --preset windows-msvc-x64-debug
+tools\msvc.cmd ctest --preset windows-msvc-x64-debug
+```
+
+`-release` in place of `-debug` for the Release build. The preset uses Ninja Multi-Config (Debug and Release) and
+builds into `build/windows-msvc-x64` (the program: `src/app/<config>/reborn.exe`, the tests:
+`tests/<config>/reborn_unit_tests.exe`). The first configure downloads SDL3 and doctest; the first build compiles
+SDL3 (a few minutes).
+
+Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
+`REBORN_WARNINGS_AS_ERRORS` (default off). With the first two off only the portable libraries are configured, which
+is what a Symbian build of the core needs.
+
+## The libraries and their rules
+
+- **A library** is made by `reborn_add_library(<name> DEPENDS <library>... LIBRARIES <other target>... SOURCES
+  <file>...)` in its folder's `CMakeLists.txt`: the target `reborn_<name>` (alias `reborn::<name>`), its headers
+  included from `src/` (`"core/Types.h"`). A library without sources yet is an interface target with the same
+  dependencies; it becomes a static library with its first source. No DLLs.
+- **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
+  `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
+  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl`; `platform` nothing of
+  the game. A `DEPENDS` outside the table stops the configure.
+- **The includes** are checked by the test `includes` (`cmake/CheckIncludes.cmake`): an include in quotes is written
+  from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform` and
+  `app`) includes in angle brackets only the standard headers of the allow list. The list there is the one of
+  `architecture.md` "The language and the rules of the code"; a new header goes into both, with why. Includes of
+  third-party code in the renderers (the GL headers) will need a list of their own when `render_gl` gets code.
+- **Tests** are not libraries: `tests/` may include anything.
+
+## The compiler's settings
+
+Set by `reborn_compile_options` on this project's targets (SDL3 and doctest keep their own):
+
+- C++20 without extensions, everywhere.
+- **No fused multiply-add**: `-ffp-contract=off` with Clang and GCC; MSVC's `/fp:precise` does not contract (2022
+  and later). The test `build: a * b + c is two roundings` (`tests/unit/BuildTests.cpp`) fails where it does.
+- **No exceptions and no RTTI in the portable libraries** (`/EHs-c- /GR-`, `-fno-exceptions -fno-rtti`); the
+  others (`platform`, `app`, the tests) have exceptions. MSVC's default `/EHsc` and `/GR` are taken out of
+  `CMAKE_CXX_FLAGS` so that each target sets its own.
+- Warnings: `/W4 /permissive-` or `-Wall -Wextra -Wpedantic`; errors with `REBORN_WARNINGS_AS_ERRORS`.
+- MSVC: `/utf-8`, `/Zc:__cplusplus`, `/Zc:preprocessor`; the static run-time library (`/MT`, `/MTd`), so the program
+  is one file.
+
+## The third-party code
+
+Pinned in `third_party/CMakeLists.txt` by URL and SHA-256 and listed with its licence in `third_party/README.md`;
+FetchContent downloads it into the build folder, never into the repository. A new version changes both files.
+
+- **SDL3**, static (`SDL3::SDL3-static`), its tests, examples and install off; linked by `platform` only.
+- **doctest**, its header only (`reborn::doctest`): its own `CMakeLists.txt` is not run (`SOURCE_SUBDIR` names a
+  folder it does not have).
+
+## The tests
+
+`ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
+(`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` pass through). Which tests exist
+and what they prove: `verification.md`.
+
+## The style
+
+`.clang-format` (clang-format comes with Visual Studio, `VC\Tools\Llvm\x64\bin`): braces on their own lines, four
+spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCase`, constants `kName`, files
+`PascalCase.cpp`/`.h`; namespaces `reborn::<library>`.
+
+## Traps
+
+- `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
+- `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
+- `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.

@@ -19,7 +19,7 @@ None.
 |---|---|
 | 2026-12-17 | **Public under MIT; no code of the original program in the repository.** This project's code has its own names, structure and layouts, written to the original's behaviour; the original's tables are read from the player's `FSIM.LBB`; the game's files are never committed. The README says only what is true: "No code of the original program is in this repository." (`.claude/rules/original.md`) |
 | 2026-12-17 | **The facts the code implements are documented here**, publicly, as facts about the original program. |
-| 2026-12-17 | **The reference is SCE 1.5**: `FSIM.LBB` and `SU27.EXE` with the SHA-256s of the shim's README. |
+| 2026-12-17 | **The reference is SCE 1.5**: `FSIM.LBB` and `SU27.EXE` with the SHA-256s of the shim's knowledge base (`docs/knowledge-base.md`). |
 | 2026-12-17 | **The simulation faithful, the picture modern.** The original's rates and precision are kept (`brief.md` point 1). |
 | 2026-12-17 | **Both of the original's looks** as classic modes: flat (software) and smooth (OpenGL 1.1). F12 cycles modern, classic flat, classic smooth. Smooth after flat. |
 | 2026-12-17 | **Classic flat before modern**: it proves the 3D pipeline against the original's frames and runs without GL. |

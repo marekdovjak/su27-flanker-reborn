@@ -1,0 +1,45 @@
+cmake_minimum_required(VERSION 3.28)
+
+project(Su27FlankerReborn VERSION 0.1.0 DESCRIPTION "Su-27 Flanker Reborn" LANGUAGES C CXX)
+
+option(REBORN_BUILD_APP "The executable and its platform backend (SDL3)" ON)
+option(REBORN_BUILD_TESTS "The unit tests (doctest) and the checks of the rules" ON)
+option(REBORN_WARNINGS_AS_ERRORS "Warnings of this project's code are errors" OFF)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+# One executable with everything in it: the C and C++ run-time libraries too.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(MSVC)
+  # Exceptions are set per target (reborn_compile_options): none in the portable libraries.
+  string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+  string(REPLACE "/GR" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
+list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+include(RebornLibraries)
+
+if(REBORN_BUILD_TESTS)
+  enable_testing()
+endif()
+
+add_subdirectory(third_party)
+
+add_subdirectory(src/core)
+add_subdirectory(src/data)
+add_subdirectory(src/sim)
+add_subdirectory(src/scene)
+add_subdirectory(src/audio)
+if(REBORN_BUILD_APP)
+  # The renderers need the platform for their GL context; for Symbian it comes with its backend (M8).
+  add_subdirectory(src/platform)
+  add_subdirectory(src/render/gl)
+  add_subdirectory(src/render/classic)
+  add_subdirectory(src/render/modern)
+  add_subdirectory(src/app)
+endif()
+
+if(REBORN_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()

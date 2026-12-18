@@ -24,8 +24,11 @@ _Last updated: 2026-12-18_
 
 ## Now
 
-- M0 is done (2026-12-18): the decisions are in `decisions.md`. Next: M1, the skeleton (Windows). Left from M0 for
-  later: an N8 (Symbian Anna) run once Marek has the phone; B's leaves out of system code; A on Linux, without the VM.
+- M0 is done (2026-12-18): the decisions are in `decisions.md`. Left from M0 for later: an N8 (Symbian Anna) run
+  once Marek has the phone; B's leaves out of system code; A on Linux, without the VM.
+- **M1 step 1 — the build**: ✅ Done. CMake, the `windows-msvc-x64` preset, the libraries' rules checked, SDL3 and
+  doctest pinned; `ctest` passes in Debug and Release. `build.md`.
+- Next: M1 step 2, `core`'s types and the x86 integer layer.
 
 ## M0: the Symbian question
 
@@ -68,12 +71,23 @@ standard headers (our own containers are the plan anyway); C last, with what fai
 
 ## M1: the skeleton (Windows)
 
-- CMake and presets (`windows-msvc-x64`), the libraries as empty static targets with the dependency rules; SDL3 and
-  doctest pinned by version and hash, their licences listed; the Symbian build of the core libraries as M0 decided.
-- `app`: a window, a GL 3.3 context, a clear colour, F12 logged; `--game <folder>` with the SHA-256 check.
-- `core`: the types and the x86 integer layer, with unit tests at the limits.
-- CI: the matrix of `verification.md` "CI and local tests" as far as it exists.
-- clang-format; the docs of `core` and `app` with their Key Files.
+The steps:
+
+1. **The build**: CMake and presets (`windows-msvc-x64`), the libraries as empty static targets with the dependency
+   rules (checked at configure time, and the includes of each library by a test: other libraries only as allowed,
+   standard headers of the portable ones only from the allow list); SDL3 and doctest pinned by version and hash,
+   their licences listed; the compiler's flags (C++20, no fused multiply-add, no exceptions or RTTI in the portable
+   libraries); clang-format; a unit test runner that runs in `ctest`.
+2. **`core`**: the types and the x86 integer layer (wrapping, shifts, 32x32->64 products, division with its faults),
+   with unit tests at the limits.
+3. **`app`**: a window, a GL 3.3 context, a clear colour, F12 logged; `--game <folder>` with the SHA-256 check of
+   `FSIM.LBB` and `SU27.EXE` (the hash in `data`, tested on the standard's vectors; the real files only locally).
+4. **The Symbian build** of the core libraries as M0 decided: B through CMake in WSL, A in the VM; `core`'s tests
+   run in EKA2L1 (and once on a phone).
+5. **CI**: the matrix of `verification.md` "CI and local tests" as far as it exists (Windows MSVC, Linux Clang and
+   GCC on x64 and ARM64, Symbian B).
+
+Each step updates the docs of what it builds (`core` and `app` get docs of their own with their Key Files).
 
 Done when `reborn --game <folder>` opens a window and says it found SCE 1.5, and M1's gate passes.
 

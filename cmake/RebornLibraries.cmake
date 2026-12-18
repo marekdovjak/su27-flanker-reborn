@@ -1,0 +1,99 @@
+# The libraries, the rules between them and the compiler's settings (.claude/docs/build.md).
+# Included by the top CMakeLists.txt and by CheckIncludes.cmake (script mode): the part above the functions must not
+# need a project.
+
+# Each library: its folder under src/ and the libraries it may use directly (architecture.md "The libraries": a
+# library depends only on those below it; platform knows nothing of the game).
+set(REBORN_LIBRARIES core data sim scene audio render_gl render_classic render_modern platform)
+
+set(REBORN_FOLDER_core core)
+set(REBORN_FOLDER_data data)
+set(REBORN_FOLDER_sim sim)
+set(REBORN_FOLDER_scene scene)
+set(REBORN_FOLDER_audio audio)
+set(REBORN_FOLDER_render_gl render/gl)
+set(REBORN_FOLDER_render_classic render/classic)
+set(REBORN_FOLDER_render_modern render/modern)
+set(REBORN_FOLDER_platform platform)
+
+set(REBORN_ALLOWED_core "")
+set(REBORN_ALLOWED_data core)
+set(REBORN_ALLOWED_sim core data)
+set(REBORN_ALLOWED_scene core data sim)
+set(REBORN_ALLOWED_audio core data sim)
+set(REBORN_ALLOWED_render_gl core platform)
+set(REBORN_ALLOWED_render_classic core data sim scene render_gl)
+set(REBORN_ALLOWED_render_modern core data sim scene render_gl)
+set(REBORN_ALLOWED_platform "")
+
+# The portable libraries build for every platform, Symbian included: no exceptions, no RTTI, and of the standard
+# library only the headers both Symbian compilers have (architecture.md "The language and the rules of the code").
+# A new header goes here first, with why, in that section.
+set(REBORN_PORTABLE_LIBRARIES core data sim scene audio render_gl render_classic render_modern)
+set(REBORN_PORTABLE_HEADERS
+    cstdint cstddef climits cfloat type_traits limits bit new utility array initializer_list span optional
+    string_view concepts compare tuple iterator)
+
+if(CMAKE_SCRIPT_MODE_FILE)
+  return()
+endif()
+
+# The compiler's settings of every target of this project (not of the third-party code).
+function(reborn_compile_options target)
+  cmake_parse_arguments(arg "PORTABLE" "" "" ${ARGN})
+  if(MSVC)
+    # /fp:precise does not contract a * b + c (MSVC 2022 and later); the original's results need it so.
+    target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /fp:precise)
+    if(arg_PORTABLE)
+      target_compile_options(${target} PRIVATE /EHs-c- /GR-)
+    else()
+      target_compile_options(${target} PRIVATE /EHsc)
+    endif()
+    if(REBORN_WARNINGS_AS_ERRORS)
+      target_compile_options(${target} PRIVATE /WX)
+    endif()
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
+    if(arg_PORTABLE)
+      target_compile_options(${target} PRIVATE -fno-exceptions -fno-rtti)
+    endif()
+    if(REBORN_WARNINGS_AS_ERRORS)
+      target_compile_options(${target} PRIVATE -Werror)
+    endif()
+  endif()
+endfunction()
+
+# reborn_add_library(<name> [DEPENDS <library>...] [LIBRARIES <other target>...] [SOURCES <file>...])
+# Makes the target reborn_<name> (alias reborn::<name>) from the sources of src/<folder>, linked to the libraries of
+# this project it uses (each must be allowed above) and to other targets (third-party code). A library without
+# sources yet is an interface target with the same rules; it becomes a static library with its first source.
+function(reborn_add_library name)
+  cmake_parse_arguments(arg "" "" "DEPENDS;LIBRARIES;SOURCES" ${ARGN})
+  if(NOT name IN_LIST REBORN_LIBRARIES)
+    message(FATAL_ERROR "reborn_add_library: '${name}' is not in REBORN_LIBRARIES (cmake/RebornLibraries.cmake)")
+  endif()
+  foreach(dependency IN LISTS arg_DEPENDS)
+    if(NOT dependency IN_LIST REBORN_ALLOWED_${name})
+      message(FATAL_ERROR "The library '${name}' may not use '${dependency}': it may use only "
+                          "'${REBORN_ALLOWED_${name}}' (cmake/RebornLibraries.cmake)")
+    endif()
+  endforeach()
+
+  set(target reborn_${name})
+  list(TRANSFORM arg_DEPENDS PREPEND reborn_ OUTPUT_VARIABLE dependency_targets)
+  if(arg_SOURCES)
+    add_library(${target} STATIC ${arg_SOURCES})
+    target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/src)
+    target_link_libraries(${target} PUBLIC ${dependency_targets} ${arg_LIBRARIES})
+    if(name IN_LIST REBORN_PORTABLE_LIBRARIES)
+      reborn_compile_options(${target} PORTABLE)
+    else()
+      reborn_compile_options(${target})
+    endif()
+  else()
+    add_library(${target} INTERFACE)
+    target_include_directories(${target} INTERFACE ${PROJECT_SOURCE_DIR}/src)
+    target_link_libraries(${target} INTERFACE ${dependency_targets} ${arg_LIBRARIES})
+  endif()
+  add_library(reborn::${name} ALIAS ${target})
+endfunction()

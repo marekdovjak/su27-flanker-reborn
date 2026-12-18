@@ -1,0 +1,1 @@
+reborn_add_library(render_classic DEPENDS scene render_gl)
