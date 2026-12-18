@@ -3,9 +3,9 @@
 ## Overview
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
-State (M1 step 1): every library exists as a target with its rules; `platform` has its first source (the SDL3
-backend's name), `app` prints the program's name and version; the unit test runner and the check of the includes
-run in `ctest`. The Symbian build of the core libraries and CI come later in M1 (`.claude/plans/roadmap-plan.md`).
+State (M1 step 2): every library exists as a target with its rules; `core` has its first headers (`core.md`),
+`platform` its first source (the SDL3 backend's name), `app` prints the program's name and version; the unit tests
+and the check of the includes run in `ctest`. The Symbian build of the core libraries and CI come later in M1 (`.claude/plans/roadmap-plan.md`).
 
 ## Scope
 
@@ -72,7 +72,8 @@ is what a Symbian build of the core needs.
 
 ## The compiler's settings
 
-Set by `reborn_compile_options` on this project's targets (SDL3 and doctest keep their own):
+Set by `reborn_compile_options` on this project's targets (SDL3 and doctest keep their own), for their C++ sources
+only (MASM would take MSVC's C++ options as errors):
 
 - C++20 without extensions, everywhere.
 - **No fused multiply-add**: `-ffp-contract=off` with Clang and GCC; MSVC's `/fp:precise` does not contract (2022
@@ -96,7 +97,9 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 ## The tests
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
-(`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` pass through). Which tests exist
+(`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
+through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU
+(`core.md` "Tests"). Which tests exist
 and what they prove: `verification.md`.
 
 ## The style
@@ -110,3 +113,5 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
 - `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.
+- The first run of a newly built test program can take seconds longer than the tests themselves (the virus scanner
+  reads the new file); `--duration=true` gives the tests' own times.

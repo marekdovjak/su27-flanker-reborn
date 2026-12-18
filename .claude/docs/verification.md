@@ -16,8 +16,10 @@ libraries and the time loop's design (`architecture.md`).
 
 ## Key Files
 
-None yet. Planned: `tools/trace-diff` (the comparison), `tests/tracks/` (the reference flights), `tests/unit/`,
-`tests/data/`.
+- `tests/unit/` — the unit tests (doctest), one program for every library; each library's tests in its doc
+  (`core.md`), the build of them in `build.md`.
+
+Planned: `tools/trace-diff` (the comparison), `tests/tracks/` (the reference flights), `tests/data/`.
 
 ## The original's two modes of time
 
@@ -149,6 +151,8 @@ ARM: ARM64 in CI, the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M
 - Tests first: the expected values of a routine (`core`'s fixed-point math, a converter, a step of the simulation)
   are recorded from the original, input to output, and the new code is written to pass them. The recorded values are
   local material of the developer's machine.
+- Where a routine stands for the CPU's own arithmetic (`core`'s x86 layer), the CPU itself is the reference: on
+  Windows x64 the tests run the same instructions in assembly and compare (`core.md` "Tests").
 - Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
   of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
   the local data tests.

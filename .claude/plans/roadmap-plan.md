@@ -28,7 +28,9 @@ _Last updated: 2026-12-18_
   once Marek has the phone; B's leaves out of system code; A on Linux, without the VM.
 - **M1 step 1 — the build**: ✅ Done. CMake, the `windows-msvc-x64` preset, the libraries' rules checked, SDL3 and
   doctest pinned; `ctest` passes in Debug and Release. `build.md`.
-- Next: M1 step 2, `core`'s types and the x86 integer layer.
+- **M1 step 2 — `core`'s types and x86 layer**: ✅ Done. Wrapping, shifts, wide products, divisions with their faults;
+  tested at the limits and against the CPU itself on x64 (MASM), GCC 13 too. `core.md`.
+- Next: M1 step 3, `app`: the window, GL 3.3, F12, `--game` with the SHA-256 check.
 
 ## M0: the Symbian question
 

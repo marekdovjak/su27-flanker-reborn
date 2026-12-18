@@ -8,7 +8,13 @@ add_test(NAME includes
 add_executable(reborn_unit_tests
   unit/Main.cpp
   unit/BuildTests.cpp
+  unit/core/X86Tests.cpp
 )
+# On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
+  enable_language(ASM_MASM)
+  target_sources(reborn_unit_tests PRIVATE unit/core/X86CpuTests.cpp unit/core/X86Cpu.asm)
+endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::doctest)
 reborn_compile_options(reborn_unit_tests)
 add_test(NAME unit COMMAND reborn_unit_tests)
