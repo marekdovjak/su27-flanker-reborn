@@ -33,7 +33,7 @@ _Last updated: 2026-12-18_
 - **M1 step 3 — the window and `--game`**: ✅ Done. `reborn --game <folder>` finds SCE 1.5 by SHA-256, opens a window
   with OpenGL 3.3 and logs F12; `ctest` with the real game locally. `app.md`, `data.md`, `platform.md`, `render-gl.md`.
 - **M1 step 4 — the Symbian build**: core, data and their tests built with B (the project's CMake) and A (the VM);
-  both pass in EKA2L1. Waiting: one run on a phone (CODA over WLAN). `build.md` "Building for Symbian".
+  both pass in EKA2L1 and on the E7 and the 808. `build.md` "Building for Symbian".
 
 ## M0: the Symbian question
 

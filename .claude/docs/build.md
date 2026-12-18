@@ -81,10 +81,11 @@ Symbian"); the platform backend and the app for Symbian come with M8.
   of the portable tests and writes `C:\Data\reborn-unit-<gcc14|clang>.txt` and the same into `E:\Data`: a
   `unit.case=` line per case, `unit.fail=<file>:<line> <case>: <expression>` per false check (also to `RDebug`),
   `unit.cases`, `unit.checks`, `unit.failures`, `unit.end=ok`. It ends with the number of failed checks; `-quiet`
-  leaves out the note at the end. Run in EKA2L1 with `tools/symbian/emu/run-in-emulator.sh`, on a phone with
-  `tools/symbian/coda/coda.py` (`architecture.md`).
-- **Verified** 2026-12-18 in EKA2L1 with the E7's firmware: A's and B's builds pass every case. **Not yet** on a
-  phone.
+  leaves out the note at the end. Run in EKA2L1 with `tools/symbian/emu/run-in-emulator.sh`; on a phone
+  `tests/symbian/run-on-phone.sh HOST:PORT NAME` installs both packages through CODA, runs each with `-quiet`, fetches
+  the reports into `build/unit/phone/<name>/` and ends with 1 unless both passed (CODA: `architecture.md`).
+- **Verified** 2026-12-18: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
+  the 808.
 
 ## The libraries and their rules
 
