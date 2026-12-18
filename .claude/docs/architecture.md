@@ -179,9 +179,13 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   copies the project to `C:\reborn-build` (the SDK's tools want the sources on the SDK's drive; Carbide's `.project`, `.cproject` and `.settings` there are
   kept, so the same folder can be imported into Carbide with the SBSv2 builder), builds, packs with
   `makesis -d<SDK>\` and signs with `signsis`; the result is `build/symbian/reborn_hello.sisx`.
-- **The VM and the web**: its network works (bridged, DHCP), but its Windows 7 is nearly unpatched, with PowerShell 2.0
-  and .NET 2.0: HTTPS speaks only TLS 1.0, so most sites refuse it (**verified** 2026-12-18). Nothing of the build
-  needs the web: whatever the VM needs is downloaded on the host and reaches it through `R:` or `T:`.
+- **The VM and the web**: its network works (bridged, DHCP). Its Windows 7 SP1 spoke only TLS 1.0 until it got
+  KB3004394 (root certificate updates), KB3140245 (TLS 1.1 and 1.2 for WinHTTP) and the registry values that turn
+  TLS 1.1 and 1.2 on for Schannel's clients, WinHTTP (`DefaultSecureProtocols`) and Internet Explorer
+  (`SecureProtocols`): since then WinHTTP and IE reach GitHub and microsoft.com (**verified** 2026-12-18).
+  PowerShell 2.0 on .NET 2.0 still speaks TLS 1.0 only. Nothing of the build needs the web: whatever the VM needs
+  is downloaded on the host and reaches it through `R:` or `T:`. Snapshots of the VM: none unless Marek asks (a
+  live one of its 16 GB froze it).
 - **Traps met**: Raptor writes the GCCE build to `epoc32\release\armv5\urel` (not `gcce`); `makekeys` asks
   interactively for a password when none is given (answered "n" by the script: the self-signed key of this machine,
   `C:\reborn-keys` in the VM, has none and is never in the repository); the SDK's headers give warnings with GCCE 4.4
