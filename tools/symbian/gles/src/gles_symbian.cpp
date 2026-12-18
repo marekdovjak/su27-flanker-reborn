@@ -3,9 +3,10 @@
 // one in the corner, read back before each check frame is shown), logs every window server event, and writes
 // everything into C:\Data\reborn-gles-<GLES_TAG>.txt and E:\Data. "-quiet" on the command line (a CODA run): draws for
 // 10 s and ends. Otherwise it runs until Escape, the red key, a tap in the top-right corner, or 60 s. "-seconds=N"
-// sets another limit (1 to 600 s). This code never leaves, but the system code it calls uses the cleanup stack:
-// E32Main makes one and a trap; symbian-platform's main() start-up has its own. The same file builds with the SDK's
-// toolchain (E32Main) and with symbian-platform (main()).
+// sets another limit (1 to 600 s). "-fill": measures the fill rate (whole-screen textured layers) instead. This code
+// never leaves, but the system code it calls uses the cleanup stack: E32Main makes one and a trap; symbian-platform's
+// main() start-up has its own. The same file builds with the SDK's toolchain (E32Main) and with symbian-platform
+// (main()).
 
 #include <apgwgnam.h>
 #include <e32base.h>
@@ -299,6 +300,238 @@ void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged, T
     }
 }
 
+// "-fill" on the command line: measure the fill rate instead of the turning triangle.
+TBool IsFill()
+{
+    TBuf<64> line;
+
+    if (User::CommandLineLength() > line.MaxLength())
+    {
+        return EFalse;
+    }
+
+    User::CommandLine(line);
+    return line.Find(_L("-fill")) != KErrNotFound;
+}
+
+// The fast counter's frequency, read once; 0 when HAL does not give it (spans are then reported as 0, not guessed).
+TInt FastCounterFrequency()
+{
+    static TInt frequency = -1;
+
+    if (frequency < 0 && (HAL::Get(HAL::EFastCounterFrequency, frequency) != KErrNone || frequency <= 0))
+    {
+        frequency = 0;
+    }
+
+    return frequency;
+}
+
+// Microseconds since a FastCounter() value: the raw ticks are subtracted first, so the counter's wrap does no harm.
+TUint32 MicrosecondsSince(TUint32 ticks)
+{
+    const TInt frequency = FastCounterFrequency();
+    const TUint32 elapsed = User::FastCounter() - ticks;
+    return frequency > 0 ? static_cast<TUint32>((static_cast<TUint64>(elapsed) * 1000000u) / frequency) : 0u;
+}
+
+const char kFillVertexShader[] =
+    "attribute vec2 a_position;\n"
+    "attribute vec2 a_uv;\n"
+    "varying vec2 v_uv;\n"
+    "void main() {\n"
+    "  gl_Position = vec4(a_position, 0.0, 1.0);\n"
+    "  v_uv = a_uv;\n"
+    "}\n";
+
+const char kFillFragmentShader[] =
+    "precision mediump float;\n"
+    "uniform sampler2D u_texture;\n"
+    "varying vec2 v_uv;\n"
+    "void main() {\n"
+    "  gl_FragColor = texture2D(u_texture, v_uv);\n"
+    "}\n";
+
+GLuint CompileShader(Report& report, GLenum kind, const char* source, const char* name);
+
+// The fill rate: whole-screen layers of a repeated 256x256 texture, drawn and finished (glFinish, no swap, so the
+// display's refresh does not cap it); RGB565, RGBA8888, and RGBA8888 blended. The time of one whole screen, and how
+// many fit in a 60 Hz frame.
+void RunFill(Report& report, EGLint width, EGLint height)
+{
+    const TInt side = 256;
+    TUint16* rgb565 = static_cast<TUint16*>(User::Alloc(side * side * 2));
+    TUint32* rgba = static_cast<TUint32*>(User::Alloc(side * side * 4));
+
+    if (rgb565 == nullptr || rgba == nullptr)
+    {
+        report.Line("fill.error=no memory");
+        User::Free(rgb565);
+        User::Free(rgba);
+        return;
+    }
+
+    for (TInt y = 0; y < side; ++y)
+    {
+        for (TInt x = 0; x < side; ++x)
+        {
+            const TUint32 r = x & 0xFF;
+            const TUint32 g = y & 0xFF;
+            const TUint32 b = (x ^ y) & 0xFF;
+            rgb565[y * side + x] = static_cast<TUint16>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+            rgba[y * side + x] = r | (g << 8) | (b << 16) | (0x80u << 24);
+        }
+    }
+
+    GLuint textures[2];
+    glGenTextures(2, textures);
+    glBindTexture(GL_TEXTURE_2D, textures[0]);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, side, side, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, rgb565);
+    glBindTexture(GL_TEXTURE_2D, textures[1]);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, side, side, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    User::Free(rgb565);
+    User::Free(rgba);
+
+    for (TInt i = 0; i < 2; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    }
+
+    const GLuint vertex = CompileShader(report, GL_VERTEX_SHADER, kFillVertexShader, "fill.vertex_shader");
+    const GLuint fragment = CompileShader(report, GL_FRAGMENT_SHADER, kFillFragmentShader, "fill.fragment_shader");
+    const GLuint program = glCreateProgram();
+    glAttachShader(program, vertex);
+    glAttachShader(program, fragment);
+    glBindAttribLocation(program, 0, "a_position");
+    glBindAttribLocation(program, 1, "a_uv");
+    glLinkProgram(program);
+    GLint linked = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    report.Line("fill.program_linked=%d", linked);
+
+    if (linked)
+    {
+        glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "u_texture"), 0);
+        static const GLfloat positions[] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
+        static const GLfloat uvs[] = {0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 3.0f, 2.0f, 3.0f};
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, positions);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, uvs);
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+        report.Line("fill.counter_hz=%d", FastCounterFrequency());
+
+        struct Case
+        {
+            const char* name;
+            TInt texture;
+            TBool blend;
+        };
+
+        const Case cases[] = {{"rgb565", 0, EFalse}, {"rgba8888", 1, EFalse}, {"rgba8888_blend", 1, ETrue}};
+        const TInt layerCounts[] = {1, 4, 16};
+
+        // Every case on one target of the given size (the current framebuffer).
+        const auto measure = [&](const char* target, TInt targetWidth, TInt targetHeight) {
+            glViewport(0, 0, targetWidth, targetHeight);
+            report.Line("fill.%s.size=%dx%d", target, targetWidth, targetHeight);
+
+            for (const Case& c : cases)
+            {
+                glBindTexture(GL_TEXTURE_2D, textures[c.texture]);
+
+                if (c.blend)
+                {
+                    glEnable(GL_BLEND);
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                }
+                else
+                {
+                    glDisable(GL_BLEND);
+                }
+
+                TUint32 perFrame16 = 0;
+
+                for (TInt layers : layerCounts)
+                {
+                    TUint32 start = 0;
+
+                    // Two frames to warm up, then ten timed.
+                    for (TInt frame = 0; frame < 12; ++frame)
+                    {
+                        if (frame == 2)
+                        {
+                            start = User::FastCounter();
+                        }
+
+                        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+                        for (TInt layer = 0; layer < layers; ++layer)
+                        {
+                            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                        }
+
+                        glFinish();
+                    }
+
+                    const TUint32 perFrame = MicrosecondsSince(start) / 10;
+                    report.Line("fill.%s.%s.%d_layers_us=%u", target, c.name, layers, perFrame);
+                    perFrame16 = perFrame;
+                }
+
+                // One whole target from the 16-layer frames (the clear and the finish shared out), and how many fit
+                // in the 16.7 ms of a 60 Hz frame.
+                const TUint32 perScreen = perFrame16 / 16;
+                report.Line("fill.%s.%s.us_per_screen=%u", target, c.name, perScreen);
+                report.Line("fill.%s.%s.screens_per_60hz_frame_x10=%u", target, c.name,
+                            perScreen ? 166667u / perScreen : 0u);
+                report.Line("fill.%s.%s.megapixels_per_s=%u", target, c.name,
+                            perScreen ? static_cast<TUint32>(targetWidth * targetHeight) / perScreen : 0u);
+            }
+
+            glDisable(GL_BLEND);
+        };
+
+        measure("window", width, height);
+
+        // The game's 640x360 in landscape, whatever the window's orientation: an RGB565 texture as the target.
+        GLuint target = 0;
+        GLuint framebuffer = 0;
+        glGenTextures(1, &target);
+        glBindTexture(GL_TEXTURE_2D, target);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 640, 360, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glGenFramebuffers(1, &framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+        const GLenum complete = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        report.Line("fill.texture640x360.status=0x%x", complete);
+
+        if (complete == GL_FRAMEBUFFER_COMPLETE)
+        {
+            measure("texture640x360", 640, 360);
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(1, &framebuffer);
+        glDeleteTextures(1, &target);
+        glViewport(0, 0, width, height);
+    }
+
+    report.Line("fill.gl_error=0x%x", glGetError());
+    glDeleteProgram(program);
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    glDeleteTextures(2, textures);
+}
+
 // Everything after the window exists; returns how the run ended (for the report).
 const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RWindow& window, TInt groupId,
                      TBool quiet)
@@ -442,7 +675,9 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     // group whose screen mode is not the current one and takes its focus, so the application follows the mode, the
     // window takes the new size and EGL gets a new surface for it.
     TBool current = ETrue;    // the context is current on a valid surface
+    TBool timeNextSwap = EFalse;    // the first swap after a screen change is timed
     const auto followScreen = [&](TUint32 ms) -> TBool {
+        const TUint32 began = User::FastCounter();
         const TInt mode = screen.CurrentScreenMode();
         screen.SetAppScreenMode(mode);
         TPixelsAndRotation sizeAndRotation;
@@ -450,10 +685,14 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
         size = sizeAndRotation.iPixelSize;
         window.SetExtent(TPoint(0, 0), size);
         ws.Flush();
+        const TUint32 extentUs = MicrosecondsSince(began);
+        const TUint32 extentDone = User::FastCounter();
         eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         current = EFalse;
         eglDestroySurface(display, surface);
         surface = eglCreateWindowSurface(display, configs[0], &window, nullptr);
+        const TUint32 surfaceUs = MicrosecondsSince(extentDone);
+        const TUint32 surfaceDone = User::FastCounter();
 
         if (surface == EGL_NO_SURFACE || !eglMakeCurrent(display, surface, surface, context))
         {
@@ -462,6 +701,9 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
         }
 
         current = ETrue;
+        report.Line("screen.timing=mode and extent %u us, new surface %u us, make current %u us", extentUs, surfaceUs,
+                    MicrosecondsSince(surfaceDone));
+        timeNextSwap = ETrue;
 
         eglQuerySurface(display, surface, EGL_WIDTH, &width);
         eglQuerySurface(display, surface, EGL_HEIGHT, &height);
@@ -474,13 +716,23 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
     report.Line("gl.error_after_setup=0x%x", glGetError());
 
+    // -fill: the fill rate instead of the triangle; the loop below then does not run.
+    const TBool fill = IsFill();
+
+    if (fill)
+    {
+        RunFill(report, width, height);
+        glUseProgram(program);
+    }
+
     TRequestStatus eventStatus;
     ws.EventReady(&eventStatus);
     TBool armed = ETrue;    // an EventReady request is outstanding (or completed and not yet consumed)
     const TUint32 start = User::NTickCount();
     const TInt seconds = SecondsAsked();
-    const TUint32 limit = seconds > 0 ? static_cast<TUint32>(seconds) * 1000u
-                                      : static_cast<TUint32>((quiet ? kQuietMicroseconds : kInteractiveMicroseconds) / 1000);
+    const TUint32 limit = fill          ? 0u
+                          : seconds > 0 ? static_cast<TUint32>(seconds) * 1000u
+                                        : static_cast<TUint32>((quiet ? kQuietMicroseconds : kInteractiveMicroseconds) / 1000);
     report.Line("run.limit_ms=%u", limit);
     static const char kTimeLimit[] = "time limit";
     const char* ending = kTimeLimit;    // anything else: the run ends now
@@ -538,7 +790,16 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
 
             // A failed swap (EGL_CONTEXT_LOST after a power event, a bad surface) ends the run: nothing after it
             // would be a measurement. Only shown frames are counted.
-            if (!eglSwapBuffers(display, surface))
+            const TUint32 swapBegan = User::FastCounter();
+            const TBool swapped = eglSwapBuffers(display, surface);
+
+            if (timeNextSwap)
+            {
+                report.Line("screen.first_swap_us=%u", MicrosecondsSince(swapBegan));
+                timeNextSwap = EFalse;
+            }
+
+            if (!swapped)
             {
                 ++swapFailures;
                 report.Line("egl.swap_error=0x%x at frame %d", eglGetError(), frames);

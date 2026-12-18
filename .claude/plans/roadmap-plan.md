@@ -15,6 +15,8 @@ _Last updated: 2026-12-18_
   without hands through CODA over WLAN (`tools/symbian/coda`). `architecture.md` "Running on the phone without hands".
 - **M0 step 4 — window, EGL, GLES 2.0**: ✅ Done. A and B draw at 61 fps on both phones, follow the screen's turn,
   pause without focus; keys and touch work. `architecture.md` "A window with EGL and OpenGL ES 2.0".
+- **M0 step 5 — the budgets**: ✅ Done. A step costs 6.4 us per object on the E7, 3.5 on the 808 (B 20 % faster);
+  heap and stack only as the EXE allows, so the simulation goes into its own thread. `architecture.md` "The budgets".
 
 ## Now
 

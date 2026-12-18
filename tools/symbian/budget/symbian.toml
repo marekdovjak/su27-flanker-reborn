@@ -1,0 +1,16 @@
+# symbian-platform's description of the M0 budget program built with compiler B (build-clang.sh packs it with this).
+[project]
+name = "reborn_budget_clang"
+kind = "e32-import"
+uid3 = 0xE5270007
+
+[package]
+uid = 0xE5270007
+name = "Reborn budget clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_budget_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn budget clang"
+short_caption = "Budget clang"

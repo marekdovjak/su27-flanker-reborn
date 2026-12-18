@@ -18,7 +18,7 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 
 - `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`), the VM's
   setup and command runner (`vm/`), the M0 probe with the builds of compilers A and B (`probe/`), the M0 window
-  test with EGL and OpenGL ES 2.0 (`gles/`) and the console client for the phone's debug agent CODA (`coda/`): "Building for Symbian".
+  test with EGL and OpenGL ES 2.0 (`gles/`), the M0 budget program (`budget/`) and the console client for the phone's debug agent CODA (`coda/`): "Building for Symbian".
 
 Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
@@ -299,7 +299,8 @@ x64):
   `E:\Data`): EGL and GL strings, every matching EGL configuration, limits, frames, the slowest frame, how many took over 25, 40
   and 100 ms and the first 20 over 40 ms (with their time), the checks,
   the events. `-quiet`: 10 s, then the end; otherwise until Escape, the red key, a tap in the top-right corner or
-  60 s; `-seconds=N` sets another limit (1 to 600 s). Builds: `build-gcc14.cmd` (A, in the VM, the probe's steps plus `ws32`, `hal`, `libegl`, `libglesv2`) and
+  60 s; `-seconds=N` sets another limit (1 to 600 s); `-fill`
+  measures the fill rate instead (M0 step 5). Builds: `build-gcc14.cmd` (A, in the VM, the probe's steps plus `ws32`, `hal`, `libegl`, `libglesv2`) and
   `build-clang.sh` (B, `Symbian::WindowServer`, `Symbian::Hal`, `Symbian::EGL`, `Symbian::GLES2`); packages
   `build/symbian/reborn_gles_<gcc14|clang>.sisx` (UIDs 0xE5270004, 0xE5270005).
 - **The E7's GPU**: Broadcom VideoCore III, EGL 1.4 (OpenGL ES and OpenVG), OpenGL ES 2.0 with GLSL ES 1.00;
@@ -339,6 +340,42 @@ x64):
   that does not link ends it before drawing; A names its group under a TRAP of its own, so a leave there loses only
   the name. It also logs visibility changes, and
   only every 10th drag (a drag sends one event per frame).
+
+#### The budgets (M0 step 5)
+
+**Measured** 2026-12-18 on the E7 and the 808 with A and B.
+
+- **The budget program** (`tools/symbian/budget/`): `core/budget_core.*` a stand-in for one 1/16 s step in the core's
+  style (fixed point only, allow-list headers only; not the original's simulation): per body a rotation from sines
+  of a table built from integers, 32x32->64 products with shifts, a 64-bit square root, an integer atan2, the nearest
+  of four neighbours; a checksum after 160 steps that every compiler must give alike. `host/budget_host.cpp` the same
+  on the PC (MSVC x64, `build/budget/host/msvc-x64.txt`); `symbian/budget_symbian.cpp` times it with the fast
+  counter (32768 Hz), probes the heap (`User::Alloc` and `operator new` in 256 KB blocks, at most 128 MB) in the main
+  thread and in a thread made with a 64 MB heap, the stack of the main thread, which stack a new thread may get, and
+  the stack one step uses (the world made first, the stack painted, one step, the paint scanned; "at most" when the
+  step stayed above the paint). Without the counter's frequency from HAL it reports no times. Report `C:\Data\reborn-budget-<gcc14|clang>.txt` and `E:\Data`.
+  Builds as the window test's (`build-gcc14.cmd`, `build-clang.sh`; UIDs 0xE5270006, 0xE5270007). With A,
+  libstdc++'s `<new>` clashes with the SDK's `gcce.h`, so the Symbian part uses the SDK's `operator new` (null when
+  there is no memory).
+- **CPU** (time per body and step; PC 0.2 us): the E7 6.4 us with B, 8.0 with A; the 808 3.5 with B, 4.4 with A.
+  B is about 20 % faster (`-O3` against `-O2`). A quarter of a 62.5 ms step (15.6 ms) holds about 2400 bodies on
+  the E7 with B, 1950 with A; 4400 and 3500 on the 808. The checksums match the PC's on both phones with both.
+- **Memory**: the E7 has 257 MB of RAM, 141 MB free; the 808 525 MB, 301 MB free. The EXE's heap is 1 MB at most
+  with B and 2 MB with A (their defaults); a thread made with a 64 MB heap gets it all through `User::Alloc` (68 MB
+  in blocks). A's `operator new` takes from the thread's heap; B's (mimalloc) gives 16 MB at most, in any thread.
+- **Stack**: the main thread has 64 KB with both (B has no setting for it); a new thread gets 64 KB, 256 KB or 1 MB,
+  not 4 MB (`KErrTooBig`). One step of 256 bodies stayed within the 512-byte reserve the probe leaves below its own
+  frame: at most 0.9 KB of stack with A, 0.7 KB with B. The simulation can
+  run in a thread of its own with the stack and heap it asks for, whatever the EXE's header says.
+- **Fill rate** (the window test's `-fill`: whole-screen layers of a 256x256 texture, `glFinish` without a swap,
+  into the window and into a 640x360 RGB565 texture through a framebuffer; spans from raw counter ticks, so the
+  counter's wrap does no harm; the same with A and B). Into the window: one whole screen (360x640) takes 3.2 ms in RGB565 and 4.2 ms in RGBA8888 on the E7 (70 and 54
+  megapixels per second, about 5 and 4 screens in a 60 Hz frame); 0.8 and 1.2 ms on the 808 (290 and 199 megapixels
+  per second, about 21 and 14 screens). Into the 640x360 texture: 2.6 and 3.1 ms on the E7 (87 and 72
+  megapixels per second), 0.9 and 1.2 ms on the 808 (258 and 185). Blending costs nothing measurable.
+- **A screen turn** (808, by hand, four turns): setting the mode and the window 5 to 7 ms, the new EGL surface 95 to
+  145 ms, the first swap under 4 ms; three frames later one frame of 510 to 575 ms, which is not the test's own work
+  (the system's turn, as it seems). The simulation's clock by deadlines carries it.
 
 ## The language and the rules of the code
 

@@ -5,7 +5,7 @@ simulator first, the menu and the mission editor later. Windows 11 first, then m
 Anna/Belle, later Android. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
-**Status: M0, the Symbian question; steps 1 to 4 done (known-good path, the probe with A and B on the E7 and 808, a GLES 2.0 window).** Start with `.claude/docs/brief.md` and
+**Status: M0, the Symbian question; steps 1 to 5 done (known-good path, the probe with A and B on the E7 and 808, a GLES 2.0 window, the budgets).** Start with `.claude/docs/brief.md` and
 `.claude/docs/architecture.md`; the order of the work: `.claude/plans/roadmap-plan.md`; decisions and what waits for
 Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 
