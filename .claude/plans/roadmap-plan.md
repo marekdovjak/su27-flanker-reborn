@@ -5,11 +5,11 @@ later ones get their detail (and a plan of their own) when they come. What was l
 never here. Design: `.claude/docs/architecture.md`; checks and the gate of each stage: `.claude/docs/verification.md`.
 
 ## Status
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 - **M0 step 1 — the known-good path**: ✅ Done. Hello world built in the Win7 VM, run on the E7, debugged with CODA
   (Belle's agent, not App TRK). How-to: `architecture.md` "The official toolchain in its VM".
-- **M0 step 2 — the probe built with A and B**: ✅ Done (not run yet). A has only a freestanding C++ library; B has
+- **M0 step 2 — the probe built with A and B**: ✅ Done. A has only a freestanding C++ library; B has
   nearly all of libc++. `architecture.md` "The community toolchains and the probe".
 - **M0 step 3 — the probe on the E7 and 808**: ✅ Done. A and B match the PC in everything that must match; run
   without hands through CODA over WLAN (`tools/symbian/coda`). `architecture.md` "Running on the phone without hands".
