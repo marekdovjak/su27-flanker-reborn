@@ -21,6 +21,7 @@ The address is the one CODA shows on the phone when its connection is WLAN. Add 
 
 import base64
 import json
+import math
 import socket
 import sys
 import time
@@ -226,12 +227,15 @@ def run(coda, executable, arguments, timeout=60.0, after=0.0, poll=2.0):
     os_id = int(values[1]["OSID"])
     deadline = time.monotonic() + timeout
     time.sleep(min(after, timeout))
-    while time.monotonic() < deadline:
-        time.sleep(min(poll, max(0.0, deadline - time.monotonic())))
+    # Asks right after the quiet time (also when it reached the deadline), then every `poll` seconds.
+    while True:
         threads = check(coda.command("SymbianOSData", "getThreads"), "getThreads")[1] or []
         if not any(thread.get("p_os_id") == os_id for thread in threads):
             return process, True
-    return process, False
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return process, False
+        time.sleep(min(poll, left))
 
 
 def main(arguments):
@@ -262,10 +266,24 @@ def main(arguments):
         rest = arguments[3:]
         options = {"--timeout": 60.0, "--after": 0.0, "--poll": 2.0}
         for option in options:
+            if rest.count(option) > 1:
+                raise CodaError(f"{option} given twice")
             if option in rest:
                 index = rest.index(option)
-                options[option] = float(rest[index + 1])
+                if index + 1 >= len(rest):
+                    raise CodaError(f"{option} needs a number of seconds")
+                try:
+                    options[option] = float(rest[index + 1])
+                except ValueError:
+                    raise CodaError(f"{option} {rest[index + 1]}: not a number")
                 del rest[index:index + 2]
+        # Checked before anything starts on the phone.
+        if not (math.isfinite(options["--timeout"]) and options["--timeout"] > 0):
+            raise CodaError("--timeout must be a positive number")
+        if not (math.isfinite(options["--after"]) and options["--after"] >= 0):
+            raise CodaError("--after must be zero or more")
+        if not (math.isfinite(options["--poll"]) and options["--poll"] > 0):
+            raise CodaError("--poll must be a positive number")
         timeout = options["--timeout"]
         started = time.monotonic()
         process, ended = run(coda, arguments[2], rest, timeout, options["--after"], options["--poll"])

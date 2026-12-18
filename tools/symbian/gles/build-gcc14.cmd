@@ -38,11 +38,11 @@ set PREINC=-include %WORK%/fix/gcce/gcce.h
 set CXX=arm-none-symbianelf-g++ -std=c++20 -O2 -Wall -Wno-unknown-pragmas -ffp-contract=off %ARCH% %DEFS%
 
 rem All of it is Symbian code, compiled as Raptor compiles user code (exceptions on, the SDK's gcce.h first).
-%CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ -DGLES_TAG=\"%TAG%\" %PREINC% %SYSINC% -c "%WORK%\src\src\gles_symbian.cpp" -o "%WORK%\obj\gles_symbian.o"
+%CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ -DGLES_TAG=\"%TAG%\" -DGLES_UID3=%UID3% %PREINC% %SYSINC% -c "%WORK%\src\src\gles_symbian.cpp" -o "%WORK%\obj\gles_symbian.o"
 if not "%errorlevel%"=="0" (echo compiling failed & exit /b 1)
 
 set R=%E%/release/armv5
-arm-none-symbianelf-g++ %ARCH% -Wl,-Ttext,0x8000 -Wl,--no-undefined -nodefaultlibs -Wl,--strip-debug -Wl,-shared -Wl,-Tdata,0x400000 -Wl,--default-symver "-Wl,-soname=%NAME%{000a0000}[%UID3:~2%].exe" -Wl,--entry=_E32Startup -Wl,-u,_E32Startup,%R%/urel/eexe.lib -o "%WORK%\%NAME%.exe.sym" "-Wl,-Map=%WORK%\%NAME%.exe.map" "%WORK%\obj\gles_symbian.o" -Wl,--start-group %R%/urel/usrt3_1.lib -Wl,--end-group %R%/lib/euser.dso %R%/lib/efsrv.dso %R%/lib/ws32.dso %R%/lib/hal.dso %R%/lib/libegl.dso %R%/lib/libglesv2.dso %R%/lib/scppnwdl.dso %R%/lib/drtaeabi.dso %R%/lib/dfpaeabi.dso -lsupc++ -lgcc
+arm-none-symbianelf-g++ %ARCH% -Wl,-Ttext,0x8000 -Wl,--no-undefined -nodefaultlibs -Wl,--strip-debug -Wl,-shared -Wl,-Tdata,0x400000 -Wl,--default-symver "-Wl,-soname=%NAME%{000a0000}[%UID3:~2%].exe" -Wl,--entry=_E32Startup -Wl,-u,_E32Startup,%R%/urel/eexe.lib -o "%WORK%\%NAME%.exe.sym" "-Wl,-Map=%WORK%\%NAME%.exe.map" "%WORK%\obj\gles_symbian.o" -Wl,--start-group %R%/urel/usrt3_1.lib -Wl,--end-group %R%/lib/euser.dso %R%/lib/efsrv.dso %R%/lib/ws32.dso %R%/lib/hal.dso %R%/lib/libegl.dso %R%/lib/libglesv2.dso %R%/lib/apgrfx.dso %R%/lib/scppnwdl.dso %R%/lib/drtaeabi.dso %R%/lib/dfpaeabi.dso -lsupc++ -lgcc
 if not "%errorlevel%"=="0" (echo linking failed & exit /b 1)
 
 %SDK%\epoc32\tools\elf2e32.exe --sid=%UID3% --version=10.0 --capability=+none "--linkas=%NAME%{000a0000}[%UID3:~2%].exe" --fpu=softvfp --targettype=EXE "--output=%WORK%\%NAME%.exe" "--elfinput=%WORK%\%NAME%.exe.sym" --uid1=0x1000007a --uid2=0x00000000 --uid3=%UID3% --vid=0x00000000 --stack=0x10000 --codepaging=default --datapaging=default --compressionmethod=inflate --libpath=%R%/lib

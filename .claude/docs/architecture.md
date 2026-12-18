@@ -263,7 +263,8 @@ and the build. Hence M0, before the core has code.
   process it does not debug. `run` therefore asks `getThreads` until no thread belongs to the process; the exit code
   is not known this way. **Each `getThreads` stalls the phone for 40 to 100 ms**: asked every 0.5 s it made the window
   test stutter (42 of 1766 frames over 40 ms; none without it) and the probe's timer late; so `run` asks nothing for
-  `--after` seconds, then every `--poll` seconds (default 2), and timing runs wait past their end. File handles belong to one connection. CODA's JSON parser rejects a space after a comma
+  `--after` seconds, then every `--poll` seconds (default 2), and timing runs wait past their end. The options are checked
+  before anything starts on the phone (positive numbers, each given once). File handles belong to one connection. CODA's JSON parser rejects a space after a comma
   (`["a", "b"]`): the client sends compact JSON; a message it cannot read is answered with `03 02` and an error,
   then the connection is closed. `install` copies the package to `C:\Data`, installs it and deletes the
   copy, also when the installation fails. A phone that installs only signed software refuses the self-signed
@@ -287,8 +288,7 @@ x64):
 
 #### A window with EGL and OpenGL ES 2.0 (M0 step 4)
 
-**In progress** 2026-12-17: built with A and B, run on the E7 and the 808 (quiet, 30 s) and by hand on the E7.
-Still to do: by hand on the 808, the review.
+**Verified** 2026-12-18: built with A and B, run on the E7 and the 808 without hands (30 s) and by hand on both.
 
 - **The window test** (`tools/symbian/gles/`): `src/gles_symbian.cpp`, one source for both compilers: a full-screen
   `RWindow` in its own `RWindowGroup` straight from the window server (no Avkon, no application framework), EGL on it
@@ -318,10 +318,27 @@ Still to do: by hand on the 808, the review.
 - **Input on the E7** (by hand): pointer down, drag (one event per frame, about every 16 ms) and up; with the
   keyboard out (landscape) every key: the arrows (codes 63495 to 63498, scan codes 14 to 17), Backspace (8),
   Enter (13), digits, letters and shifted signs. Keys arrive only while the window has the focus.
+- **Input on the 808** (by hand, compiler A): touch as on the E7; the volume key (code 63616, scan 226, repeating
+  while held), the green key (63586), the menu key (63570); the camera key did not arrive. The menu key and the red
+  key send the application to the background (the red key itself never reaches it): focus lost, visibility 0x2, no
+  drawing; back from the task list or the menu, focus and visibility 0x5 return and drawing goes on in the same
+  instance. The frame of a screen turn took about 560 ms.
 - **Traps**: the window server's and EGL's code uses the cleanup stack, so a thread started at `E32Main` needs a
   `CTrapCleanup` and a `TRAP` around the run (without them: panic `E32USER-CBase 69`); symbian-platform's `main()`
   start-up makes its own, and B has no `TTrap` to link. B's headers mangle `VA_LIST` unlike the phone's `euser`, so
   `TDes8::FormatList` does not link with B; `Format(...)` does.
+- **The task list**: a window group gets into the task switcher, and a start from the menu brings it to the front,
+  only when named as applications are (`CApaWindowGroupName` with the application's UID). That call can leave; B's
+  plain start-up does not survive a leave from system code (the test ended without a report on the 808), so only A
+  names its group; B's leave support comes with its "native surface" profile (`native_leave_personality`), not
+  looked at yet.
+- **Without the focus** the window server lets a window's swaps through only about every 800 ms; the test stops
+  drawing on `EEventFocusLost` and waits for `EEventFocusGained`, as a game must; it starts paused when its group
+  is not the focused one (`GetFocusWindowGroup`; a locked phone gives no focus and no event at all). A failed swap,
+  a failed screen change or an event error ends the run; GL is called only while the context is current; a shader
+  that does not link ends it before drawing; A names its group under a TRAP of its own, so a leave there loses only
+  the name. It also logs visibility changes, and
+  only every 10th drag (a drag sends one event per frame).
 
 ## The language and the rules of the code
 

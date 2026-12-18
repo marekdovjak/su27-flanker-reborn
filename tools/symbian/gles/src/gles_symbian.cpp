@@ -7,6 +7,7 @@
 // E32Main makes one and a trap; symbian-platform's main() start-up has its own. The same file builds with the SDK's
 // toolchain (E32Main) and with symbian-platform (main()).
 
+#include <apgwgnam.h>
 #include <e32base.h>
 #include <e32debug.h>
 #include <e32keys.h>
@@ -22,6 +23,10 @@
 #define GLES_TAG "unknown"
 #endif
 
+#ifndef GLES_UID3
+#define GLES_UID3 0
+#endif
+
 namespace
 {
 _LIT(KResultFile, "C:\\Data\\reborn-gles-" GLES_TAG ".txt");
@@ -31,7 +36,8 @@ const TInt kReportSize = 32 * 1024;
 const TInt kQuietMicroseconds = 10 * 1000 * 1000;
 const TInt kInteractiveMicroseconds = 60 * 1000 * 1000;
 const TInt kExitCorner = 80;     // pixels: a tap in the top-right square of this size ends an interactive run
-const TInt kMaxEventsLogged = 200;
+const TInt kMaxEventsLogged = 400;
+const TInt kDragsPerLoggedDrag = 10;    // a drag sends one event per frame: only every 10th is logged
 
 // The report: "name=value" lines in an 8-bit buffer. A line that does not fit is dropped and counted, never a panic.
 class Report
@@ -81,6 +87,19 @@ private:
     RBuf8 iText;
     TInt iDropped = 0;
 };
+
+// Names the window group as applications do (its application's UID and caption), so the task switcher lists it and
+// starting it again from the menu brings this one to the front instead of a second copy. Leaves on no memory.
+void NameForTaskList(RWsSession& ws, RWindowGroup& group)
+{
+    CApaWindowGroupName* name = CApaWindowGroupName::NewLC(ws);
+    name->SetAppUid(TUid::Uid(GLES_UID3));
+    name->SetCaptionL(_L("Reborn GLES " GLES_TAG));
+    name->SetHidden(EFalse);
+    name->SetSystem(EFalse);
+    name->SetWindowGroupName(group);
+    CleanupStack::PopAndDestroy(name);
+}
 
 TBool IsQuiet()
 {
@@ -231,8 +250,14 @@ TBool Near(const Pixel& pixel, TInt r, TInt g, TInt b)
     return Abs(pixel.r - r) < 16 && Abs(pixel.g - g) < 16 && Abs(pixel.b - b) < 16;
 }
 
-void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged)
+void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged, TInt& drags)
 {
+    if (event.Type() == EEventPointer && event.Pointer()->iType == TPointerEvent::EDrag &&
+        drags++ % kDragsPerLoggedDrag != 0)
+    {
+        return;
+    }
+
     if (logged >= kMaxEventsLogged)
     {
         return;
@@ -265,6 +290,9 @@ void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged)
     case EEventScreenDeviceChanged:
         report.Line("event=%u ms screen device changed", ms);
         break;
+    case EEventWindowVisibilityChanged:
+        report.Line("event=%u ms visibility flags 0x%x", ms, event.VisibilityChanged()->iFlags);
+        break;
     default:
         report.Line("event=%u ms type %d", ms, event.Type());
         break;
@@ -272,7 +300,8 @@ void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged)
 }
 
 // Everything after the window exists; returns how the run ended (for the report).
-const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RWindow& window, TBool quiet)
+const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RWindow& window, TInt groupId,
+                     TBool quiet)
 {
     TSize size = window.Size();
     EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -374,6 +403,22 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     GLint linked = 0;
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
     report.Line("gl.program_linked=%d", linked);
+
+    if (!linked)
+    {
+        char log[256] = {};
+        glGetProgramInfoLog(program, sizeof(log) - 1, nullptr, log);
+        report.Text("gl.program_log", log);
+        glDeleteProgram(program);
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
+        eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        eglDestroyContext(display, context);
+        eglDestroySurface(display, surface);
+        eglTerminate(display);
+        return "shaders failed";
+    }
+
     glUseProgram(program);
     const GLint angleLocation = glGetUniformLocation(program, "u_angle");
     const GLint scaleLocation = glGetUniformLocation(program, "u_scale");
@@ -396,6 +441,7 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     // The screen turned (the E7's keyboard slid out, the 808 turned on its side): the window server hides a window
     // group whose screen mode is not the current one and takes its focus, so the application follows the mode, the
     // window takes the new size and EGL gets a new surface for it.
+    TBool current = ETrue;    // the context is current on a valid surface
     const auto followScreen = [&](TUint32 ms) -> TBool {
         const TInt mode = screen.CurrentScreenMode();
         screen.SetAppScreenMode(mode);
@@ -405,6 +451,7 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
         window.SetExtent(TPoint(0, 0), size);
         ws.Flush();
         eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        current = EFalse;
         eglDestroySurface(display, surface);
         surface = eglCreateWindowSurface(display, configs[0], &window, nullptr);
 
@@ -413,6 +460,8 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
             report.Line("screen.error=%u ms egl 0x%x", ms, eglGetError());
             return EFalse;
         }
+
+        current = ETrue;
 
         eglQuerySurface(display, surface, EGL_WIDTH, &width);
         eglQuerySurface(display, surface, EGL_HEIGHT, &height);
@@ -427,12 +476,14 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
 
     TRequestStatus eventStatus;
     ws.EventReady(&eventStatus);
+    TBool armed = ETrue;    // an EventReady request is outstanding (or completed and not yet consumed)
     const TUint32 start = User::NTickCount();
     const TInt seconds = SecondsAsked();
     const TUint32 limit = seconds > 0 ? static_cast<TUint32>(seconds) * 1000u
                                       : static_cast<TUint32>((quiet ? kQuietMicroseconds : kInteractiveMicroseconds) / 1000);
     report.Line("run.limit_ms=%u", limit);
-    const char* ending = "time limit";
+    static const char kTimeLimit[] = "time limit";
+    const char* ending = kTimeLimit;    // anything else: the run ends now
     TInt frames = 0;
     TInt checks = 0;
     TInt checksPassed = 0;
@@ -446,72 +497,112 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     TInt over100 = 0;
     TInt slowLogged = 0;
 
+    // Without the focus (sent to the background, a system dialog on top) nothing is drawn: the window server
+    // throttles a hidden window's swaps to one in about 800 ms, and a game must not burn the battery there.
+    // Started on a locked phone or behind another application, the window has no focus and gets no FocusLost.
+    TBool paused = ws.GetFocusWindowGroup() != groupId;
+    TUint32 pausedAt = 0;
+    TUint32 pausedMs = 0;
+    TInt pauses = paused ? 1 : 0;
+    report.Line("run.focused_at_start=%s", paused ? "no" : "yes");
+    TInt drags = 0;
+
     while (Milliseconds(start) < limit)
     {
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glUniform1f(angleLocation, static_cast<GLfloat>(frames) * 0.02f);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-
-        // Every 60th frame: the centre must be the triangle's green, the corner the clear blue.
-        if (frames % 60 == 0)
+        if (paused)
         {
-            const Pixel centre = ReadPixel(width / 2, height / 2);
-            const Pixel corner = ReadPixel(2, 2);
-            const TBool passed = Near(centre, 0, 255, 0) && Near(corner, 0, 0, 255);
-            ++checks;
-            checksPassed += passed ? 1 : 0;
-
-            if (checks <= 3)
-            {
-                report.Line("check.%d=frame %d centre %d,%d,%d corner %d,%d,%d %s", checks, frames, centre.r, centre.g,
-                            centre.b, corner.r, corner.g, corner.b, passed ? "ok" : "WRONG");
-            }
+            User::After(50000);
+            previous = Milliseconds(start);
         }
-
-        if (!eglSwapBuffers(display, surface))
+        else
         {
-            ++swapFailures;
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glUniform1f(angleLocation, static_cast<GLfloat>(frames) * 0.02f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
 
-            if (swapFailures <= 3)
+            // Every 60th frame: the centre must be the triangle's green, the corner the clear blue.
+            if (frames % 60 == 0)
             {
+                const Pixel centre = ReadPixel(width / 2, height / 2);
+                const Pixel corner = ReadPixel(2, 2);
+                const TBool passed = Near(centre, 0, 255, 0) && Near(corner, 0, 0, 255);
+                ++checks;
+                checksPassed += passed ? 1 : 0;
+
+                if (checks <= 3)
+                {
+                    report.Line("check.%d=frame %d centre %d,%d,%d corner %d,%d,%d %s", checks, frames, centre.r, centre.g,
+                                centre.b, corner.r, corner.g, corner.b, passed ? "ok" : "WRONG");
+                }
+            }
+
+            // A failed swap (EGL_CONTEXT_LOST after a power event, a bad surface) ends the run: nothing after it
+            // would be a measurement. Only shown frames are counted.
+            if (!eglSwapBuffers(display, surface))
+            {
+                ++swapFailures;
                 report.Line("egl.swap_error=0x%x at frame %d", eglGetError(), frames);
+                ending = "swap failed";
+                break;
             }
-        }
 
-        ++frames;
-        const TUint32 now = Milliseconds(start);
+            ++frames;
+            const TUint32 now = Milliseconds(start);
 
-        // Keeps the screen lit and the phone from locking itself while the test runs (as a game must).
-        if (frames % 30 == 0)
-        {
-            User::ResetInactivityTime();
-        }
-
-        if (frames > 1)
-        {
-            const TUint32 frameMs = now - previous;
-            slowestFrame = frameMs > slowestFrame ? frameMs : slowestFrame;
-            over25 += frameMs > 25 ? 1 : 0;
-            over40 += frameMs > 40 ? 1 : 0;
-            over100 += frameMs > 100 ? 1 : 0;
-
-            if (frameMs > 40 && slowLogged < 20)
+            // Keeps the screen lit and the phone from locking itself while the test runs (as a game must).
+            if (frames % 30 == 0)
             {
-                ++slowLogged;
-                report.Line("slow.%d=frame %d at %u ms took %u ms%s", slowLogged, frames, now, frameMs,
-                            (frames - 1) % 60 == 0 ? " (pixel check)" : "");
+                User::ResetInactivityTime();
             }
+
+            if (frames > 1)
+            {
+                const TUint32 frameMs = now - previous;
+                slowestFrame = frameMs > slowestFrame ? frameMs : slowestFrame;
+                over25 += frameMs > 25 ? 1 : 0;
+                over40 += frameMs > 40 ? 1 : 0;
+                over100 += frameMs > 100 ? 1 : 0;
+
+                if (frameMs > 40 && slowLogged < 20)
+                {
+                    ++slowLogged;
+                    report.Line("slow.%d=frame %d at %u ms took %u ms%s", slowLogged, frames, now, frameMs,
+                                (frames - 1) % 60 == 0 ? " (pixel check)" : "");
+                }
+            }
+
+            previous = now;
         }
 
-        previous = now;
-
-        while (eventStatus != KRequestPending)
+        while (armed && eventStatus != KRequestPending && ending == kTimeLimit)
         {
             User::WaitForRequest(eventStatus);
+
+            if (eventStatus.Int() != KErrNone)
+            {
+                report.Line("ws.event_error=%d", eventStatus.Int());
+                armed = EFalse;
+                ending = "event error";
+                break;
+            }
+
             TWsEvent event;
             ws.GetEvent(event);
-            LogEvent(report, Milliseconds(start), event, logged);
+            LogEvent(report, Milliseconds(start), event, logged, drags);
             ws.EventReady(&eventStatus);
+
+            if (event.Type() == EEventFocusLost && !paused)
+            {
+                paused = ETrue;
+                pausedAt = Milliseconds(start);
+                ++pauses;
+            }
+            else if (event.Type() == EEventFocusGained && paused)
+            {
+                paused = EFalse;
+                pausedMs += Milliseconds(start) - pausedAt;
+                previous = Milliseconds(start);
+            }
 
             if (event.Type() == EEventScreenDeviceChanged && !followScreen(Milliseconds(start)))
             {
@@ -530,17 +621,30 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
             }
         }
 
-        if (ending[0] != 't')
+        if (ending != kTimeLimit)
         {
             break;
         }
     }
 
     const TUint32 elapsed = Milliseconds(start);
-    ws.EventReadyCancel();
-    User::WaitForRequest(eventStatus);
+
+    if (armed)
+    {
+        ws.EventReadyCancel();
+        User::WaitForRequest(eventStatus);
+    }
+
+    if (paused)
+    {
+        pausedMs += elapsed - pausedAt;
+    }
+
     report.Line("run.frames=%d", frames);
     report.Line("run.ms=%u", elapsed);
+    report.Line("run.pauses=%d", pauses);
+    report.Line("run.paused_ms=%u", pausedMs);
+    report.Line("run.drags=%d", drags);
     report.Line("run.fps_x10=%u", elapsed ? static_cast<TUint32>(frames) * 10000u / elapsed : 0u);
     report.Line("run.slowest_frame_ms=%u", slowestFrame);
     report.Line("run.frames_over_25ms=%d", over25);
@@ -549,14 +653,23 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     report.Line("run.swap_failures=%d", swapFailures);
     report.Line("run.events_logged=%d", logged);
     report.Line("check.passed=%d of %d", checksPassed, checks);
-    report.Line("gl.error_at_end=0x%x", glGetError());
+    // GL calls only with the context current: a failed screen change leaves it without a surface.
+    if (current)
+    {
+        report.Line("gl.error_at_end=0x%x", glGetError());
+        glDeleteProgram(program);
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
+    }
 
-    glDeleteProgram(program);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroyContext(display, context);
-    eglDestroySurface(display, surface);
+
+    if (surface != EGL_NO_SURFACE)
+    {
+        eglDestroySurface(display, surface);
+    }
+
     eglTerminate(display);
     return ending;
 }
@@ -595,7 +708,15 @@ TInt Run()
         }
         else
         {
+#if !defined(GLES_ENTRY_MAIN)
+            // Without memory for the name the test goes on unnamed: a leave must not skip the report.
+            TRAPD(nameError, NameForTaskList(ws, group));
+            report.Line("ws.task_list_name=%d", nameError);
+#else
+            // symbian-platform's plain start-up does not survive a leave from system code (it ended the test without
+            // a report on the 808): no task list name with compiler B for now.
             group.SetName(_L("Reborn GLES " GLES_TAG));
+#endif
             group.SetOrdinalPosition(0);
             group.EnableScreenChangeEvents();
             screen->SetAppScreenMode(screen->CurrentScreenMode());
@@ -613,9 +734,10 @@ TInt Run()
             {
                 window.SetExtent(TPoint(0, 0), size);
                 window.PointerFilter(EPointerFilterDrag, 0);
+                window.EnableVisibilityChangeEvents();
                 window.Activate();
                 ws.Flush();
-                ending = DrawLoop(report, ws, *screen, window, quiet);
+                ending = DrawLoop(report, ws, *screen, window, group.Identifier(), quiet);
                 window.Close();
             }
 
