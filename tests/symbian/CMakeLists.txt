@@ -1,0 +1,17 @@
+# The portable unit tests as a Symbian program, built with compiler B (symbian-platform) through this project's own
+# CMake: tests/symbian/build-clang.sh configures the whole project with the SDK's toolchain. Compiler A builds the
+# same sources in the VM (build-gcc14.cmd). symbian_add_executable also takes every source of this folder (it has
+# symbian.toml with an [application]): only this program's own are here.
+symbian_add_executable(reborn_unit_clang
+  ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestsSymbian.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/TestRunner.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/BuildTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/core/X86Tests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/Sha256Tests.cpp
+)
+target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_UNIT_TAG="clang" REBORN_ENTRY_MAIN)
+target_compile_options(reborn_unit_clang PRIVATE -ffp-contract=off)
+target_link_libraries(reborn_unit_clang PRIVATE reborn::core reborn::data
+  Symbian::EUser Symbian::CxxAbi "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso")
+symbian_publish_executable(reborn_unit_clang UID3 0xE527000B)

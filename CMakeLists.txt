@@ -6,6 +6,17 @@ option(REBORN_BUILD_APP "The executable and its platform backend (SDL3)" ON)
 option(REBORN_BUILD_TESTS "The unit tests (doctest) and the checks of the rules" ON)
 option(REBORN_WARNINGS_AS_ERRORS "Warnings of this project's code are errors" OFF)
 
+# Symbian: symbian-platform's toolchain file (tests/symbian/build-clang.sh) sets SYMBIAN_TARGET_ARCH. Only the portable
+# libraries and their tests as a Symbian program; the app's platform backend for Symbian comes with M8.
+if(DEFINED SYMBIAN_TARGET_ARCH)
+  set(REBORN_SYMBIAN ON)
+  enable_language(ASM) # the startup code of symbian-platform's executables
+  set(REBORN_BUILD_APP OFF CACHE BOOL "" FORCE)
+  include(SymbianApp)
+else()
+  set(REBORN_SYMBIAN OFF)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

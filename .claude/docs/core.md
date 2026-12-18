@@ -59,6 +59,11 @@ CPU by the tests; not facts about the original.
 - The value types are those of the registers: `int8_t` to `uint32_t` (`Register`), for `add`, `sub`, `neg`, `mul`
   also `int64_t` and `uint64_t`. Signed and unsigned give the same bits; `sar` treats the bits as signed, `shr` as
   unsigned, whatever the type.
+- **`int32_t` is not always `int`**: with GCC for Symbian (compiler A) it is `long`, so a plain `int` is no
+  `Register` there. The type of `add`, `sub`, `mul` is their first operand's and the second converts to it
+  (`add(x, 1)` works everywhere); `idiv` and `div` take their type from the divisor, which must be of a register
+  type (`idiv(d, int32_t{0})`, not `idiv(d, 0)`). The desktop compilers cannot see such a mistake (there
+  `int32_t` is `int`); A's build does (`build.md` "Building for Symbian").
 
 ## Tests
 
@@ -70,4 +75,5 @@ CPU by the tests; not facts about the original.
   from a fixed random sequence. The faults are caught as the CPU raises them (structured
   exceptions). A deliberate fault in the layer (a count masked to 6 bits, a quotient one too large accepted) fails
   them with hundreds of differences.
+- The same portable tests run on Symbian, built with both compilers (`build.md` "Building for Symbian").
 - Part of M1's gate (`verification.md` "The gate by stage").

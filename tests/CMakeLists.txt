@@ -2,17 +2,26 @@
 # game run only where REBORN_GAME_DIR names its folder (local material, never in CI).
 set(REBORN_GAME_DIR "" CACHE PATH "The folder of Su-27 Flanker SCE 1.5 for the local tests; empty: they are left out")
 
+# On Symbian the portable unit tests are a Symbian program of their own (tests/symbian/), run on the phone or in
+# the emulator, not by ctest.
+if(REBORN_SYMBIAN)
+  add_subdirectory(symbian)
+  return()
+endif()
+
 # The rules between the libraries: each library's includes (cmake/CheckIncludes.cmake).
 add_test(NAME includes
   COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/CheckIncludes.cmake)
 
-# The unit tests (doctest), one program for every library.
+# The unit tests (doctest), one program for every library. Those of the portable libraries use tests/unit/Test.h and
+# also run on Symbian (tests/symbian/).
 add_executable(reborn_unit_tests
   unit/Main.cpp
   unit/BuildTests.cpp
   unit/core/X86Tests.cpp
   unit/data/Sha256Tests.cpp
 )
+target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
   enable_language(ASM_MASM)

@@ -1,5 +1,5 @@
 // What the compiler's settings must give every library (cmake/RebornLibraries.cmake, reborn_compile_options).
-#include <doctest/doctest.h>
+#include "unit/Test.h"
 
 static_assert(__cplusplus >= 202002L, "C++20 (MSVC reports it only with /Zc:__cplusplus)");
 

@@ -1,0 +1,14 @@
+// Registers a build of the unit tests in the phone's menu. The build passes REBORN_UNIT_APP_FILE (the EXE's name,
+// quoted) and REBORN_UNIT_UID3, so each compiler's build is an application of its own.
+
+#include <appinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 REBORN_UNIT_UID3
+
+RESOURCE APP_REGISTRATION_INFO
+{
+    app_file = REBORN_UNIT_APP_FILE;
+    embeddability = KAppNotEmbeddable;
+    newfile = KAppDoesNotSupportNewFile;
+}

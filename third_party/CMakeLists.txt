@@ -2,7 +2,7 @@
 # Downloaded at configure time into the build folder; never copied into the repository.
 include(FetchContent)
 
-if(REBORN_BUILD_TESTS)
+if(REBORN_BUILD_TESTS AND NOT REBORN_SYMBIAN)
   # Only its header is used: SOURCE_SUBDIR names a folder it does not have, so its own CMakeLists.txt is not run.
   FetchContent_Declare(doctest
     URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.3.tar.gz

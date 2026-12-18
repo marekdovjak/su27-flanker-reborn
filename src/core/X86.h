@@ -1,7 +1,8 @@
 // The x86 integer layer: the original's integer arithmetic as its 32-bit x86 code computes it, with no undefined
 // behaviour of C++ (.claude/docs/core.md "The x86 integer layer"). Every function is constexpr.
 //
-// - add, sub, neg, mul: wrap around at the register's width (add, sub, neg, the low half of imul and mul).
+// - add, sub, neg, mul: wrap around at the register's width (add, sub, neg, the low half of imul and mul). The type
+//   is the first operand's; the second converts to it, so add(x, 1) works where int32_t is long (GCC for Symbian).
 // - mulWide, mulWideUnsigned: imul and mul of two 32-bit registers, the whole 64-bit product (edx:eax).
 // - shl, shr, sar, rol, ror: the count masked to its low 5 bits as the CPU does, for 8, 16 and 32-bit registers.
 // - shld, shrd: the double shifts of 32-bit registers.
@@ -43,7 +44,7 @@ constexpr uint32_t maskedCount(int32_t count)
 } // namespace detail
 
 template <WrappingValue T>
-constexpr T add(T a, T b)
+constexpr T add(T a, std::type_identity_t<T> b)
 {
     using W = detail::Wide<T>;
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) +
@@ -51,7 +52,7 @@ constexpr T add(T a, T b)
 }
 
 template <WrappingValue T>
-constexpr T sub(T a, T b)
+constexpr T sub(T a, std::type_identity_t<T> b)
 {
     using W = detail::Wide<T>;
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) -
@@ -67,7 +68,7 @@ constexpr T neg(T a)
 
 // The low half of the product: imul with two or three operands, the low half of mul.
 template <WrappingValue T>
-constexpr T mul(T a, T b)
+constexpr T mul(T a, std::type_identity_t<T> b)
 {
     using W = detail::Wide<T>;
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) *

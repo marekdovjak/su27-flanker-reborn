@@ -1,7 +1,7 @@
 // The x86 integer layer of core (src/core/X86.h) at its limits; every platform.
 #include "core/X86.h"
 
-#include <doctest/doctest.h>
+#include "unit/Test.h"
 
 #include <cstdint>
 #include <limits>
@@ -199,7 +199,7 @@ TEST_CASE("x86: idiv's faults")
     CHECK(fault(kMin64, kMin32) == DivisionFault::QuotientTooLarge); // 2^32
     CHECK(fault(kMax64, kMax32) == DivisionFault::QuotientTooLarge);
 
-    const Division<int32_t> faulted = idiv(int64_t{5}, 0);
+    const Division<int32_t> faulted = idiv(int64_t{5}, int32_t{0});
     CHECK(faulted.faulted());
     CHECK(faulted.quotient == 0);
     CHECK(faulted.remainder == 0);

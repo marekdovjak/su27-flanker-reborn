@@ -27,6 +27,9 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
+- `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
+  the desktop, the small runner where doctest cannot run.
+- `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
 - `tools/msvc.cmd` — runs a command in the Visual Studio x64 tools' environment.
 - `.clang-format` — the style.
 
@@ -51,6 +54,37 @@ Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3)
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it. With the first two off only the portable libraries are configured, which
 is what a Symbian build of the core needs.
+
+## Building for Symbian
+
+The portable libraries and their unit tests, as M0 decided (`decisions.md`, `architecture.md` "Building for
+Symbian"); the platform backend and the app for Symbian come with M8.
+
+- **B, symbian-platform** (in WSL): `tests/symbian/build-clang.sh` configures this project's own `CMakeLists.txt`
+  with the SDK's toolchain file (`symbian-arm.cmake`, ARMv5T, Release, warnings as errors), builds
+  `reborn_unit_clang`, packs it with `tests/symbian/symbian.toml` and self-signs it:
+  `build/symbian/reborn_unit_clang.sisx` and `.elf`. The toolchain file sets `SYMBIAN_TARGET_ARCH`; the project
+  then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each library
+  with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` in place of the
+  doctest tests. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`), emptied only when it carries the
+  script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
+  through each, and over `/mnt/c` that made the configure take minutes instead of seconds.
+- **A, GCC 14.2 with the Belle SDK** (in the Symbian VM): `tests/symbian/build-gcc14.cmd`, sent with
+  `tools/symbian/vm/send.sh`, compiles the same sources by the commands of the M0 programs (no CMake): the
+  portable ones with only the compiler's freestanding headers, the Symbian part with the SDK's;
+  `build/symbian/reborn_unit_gcc14.sisx` and `.elf`. A's freestanding library is the strict check of the allow list:
+  a standard header outside it does not compile there. A is also where `int32_t` is `long`, not `int` (`core.md`):
+  code that mixes them compiles on the desktop and fails here. Warnings are errors for the portable sources only
+  (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
+  for comparisons and copies (`std::array ==`, `std::string_view ==`).
+- **The program** (`tests/symbian/UnitTestsSymbian.cpp`; UIDs 0xE527000A for A, 0xE527000B for B): runs every case
+  of the portable tests and writes `C:\Data\reborn-unit-<gcc14|clang>.txt` and the same into `E:\Data`: a
+  `unit.case=` line per case, `unit.fail=<file>:<line> <case>: <expression>` per false check (also to `RDebug`),
+  `unit.cases`, `unit.checks`, `unit.failures`, `unit.end=ok`. It ends with the number of failed checks; `-quiet`
+  leaves out the note at the end. Run in EKA2L1 with `tools/symbian/emu/run-in-emulator.sh`, on a phone with
+  `tools/symbian/coda/coda.py` (`architecture.md`).
+- **Verified** 2026-12-18 in EKA2L1 with the E7's firmware: A's and B's builds pass every case. **Not yet** on a
+  phone.
 
 ## The libraries and their rules
 
@@ -95,6 +129,13 @@ FetchContent downloads it into the build folder, never into the repository. A ne
   break MSVC's `<string_view>` when a check compares strings.
 
 ## The tests
+
+The portable libraries' tests (`tests/unit/core/X86Tests.cpp`, `tests/unit/data/Sha256Tests.cpp`,
+`tests/unit/BuildTests.cpp`) are written with `tests/unit/Test.h` (`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`)
+and only the portable libraries' headers, so the same files also run on Symbian. On the desktop the macros are
+doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner (`tests/unit/TestRunner.cpp`: cases
+registered by static objects, run in their order, the report as lines; `REQUIRE` ends a case by `return`). Tests
+only for the desktop (`X86CpuTests.cpp`) use doctest directly.
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass

@@ -9,7 +9,8 @@
 #   run-in-emulator.sh FIRMWARE PACKAGE.sis[x] EXE SECONDS OUT_DIR [ARGUMENTS]
 #
 # FIRMWARE is an alias or sha256:ID of symbian firmware list. OUT_DIR's old reborn-* reports are deleted first. The
-# window shows on the desktop (WSLg); with REBORN_EMU_OFFSCREEN=1 it is drawn off screen. Ends with 0 when the
+# window shows on the desktop (WSLg); with REBORN_EMU_OFFSCREEN=1 it is drawn off screen, but then the emulator does
+# not start the program at all (seen 2026-12-18): leave it off. Ends with 0 when the
 # program ran to its end or to the time limit and the results were copied out.
 set -euo pipefail
 

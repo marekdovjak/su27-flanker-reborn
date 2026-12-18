@@ -216,7 +216,7 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   the VM) with the Belle SDK: `tools/symbian/probe/build-gcc14.cmd`. It does not plug into Raptor: the script runs the
   commands Raptor runs for GCCE 4.4.1 (`g++ -mthumb -march=armv5t -mfloat-abi=soft`, the link with `eexe.lib`,
   `usrt3_1.lib` and the `.dso`s, `elf2e32`, `cpp` and `rcomp` for the registration). Its C++ library is
-  **freestanding** (47 headers): no `<cstring>`, `<cmath>`, `<cstdio>`, `<cstdlib>`, `<vector>`, `<string>`,
+  **freestanding** (47 headers; its `int32_t` is `long`, not `int`, `core.md`): no `<cstring>`, `<cmath>`, `<cstdio>`, `<cstdlib>`, `<vector>`, `<string>`,
   `<memory>`, `<functional>`, `<chrono>`, threads; `<atomic>` compiles but does not link. The SDK's Open C headers
   cannot fill the gap: they shadow GCC's `stddef.h`/`stdint.h`, need the SDK's `gcce.h`, whose `std::nothrow_t`
   clashes with libstdc++'s `<new>`; the core then declares the few C functions itself and links Open C's
@@ -455,6 +455,9 @@ breakpoints, from the console; Carbide is not needed.
   `Text()`, which prints `(null)`. Then it runs: EGL 1.4 (vendor EKA2L1, client APIs null), three configurations,
   OpenGL ES 2.0 ("POWERVR EKA2L1"), a 360x640 surface, about 55 frames a second, every pixel check right; the
   first frames take up to half a second.
+- **Off screen it runs nothing**: with `REBORN_EMU_OFFSCREEN=1` (Qt's offscreen platform) the emulator loads the
+  program's libraries but never runs its first instruction, so no report and no log line come (**verified**
+  2026-12-18 with the unit tests): the runner is used with the window on the desktop.
 - **What the emulator is for**: running and checking a build without a phone (start, logs, reports, the picture,
   the arithmetic); not the phones' budgets or timing, and not debugging through CODA (it has its own GDB stub, not
   tried). A run takes 5 to 15 s.
