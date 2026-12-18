@@ -300,6 +300,17 @@ void LogEvent(Report& report, TUint32 ms, const TWsEvent& event, TInt& logged, T
     }
 }
 
+// A string from EGL or GL for the report: they may give null (an error, or an emulator that does not fill them in).
+const char* Text(const char* text)
+{
+    return text != nullptr ? text : "(null)";
+}
+
+const char* Text(const GLubyte* text)
+{
+    return Text(reinterpret_cast<const char*>(text));
+}
+
 // "-fill" on the command line: measure the fill rate instead of the turning triangle.
 TBool IsFill()
 {
@@ -548,9 +559,9 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     }
 
     report.Line("egl.version=%d.%d", major, minor);
-    report.Line("egl.vendor=%s", eglQueryString(display, EGL_VENDOR));
-    report.Line("egl.version_string=%s", eglQueryString(display, EGL_VERSION));
-    report.Line("egl.client_apis=%s", eglQueryString(display, EGL_CLIENT_APIS));
+    report.Line("egl.vendor=%s", Text(eglQueryString(display, EGL_VENDOR)));
+    report.Line("egl.version_string=%s", Text(eglQueryString(display, EGL_VERSION)));
+    report.Line("egl.client_apis=%s", Text(eglQueryString(display, EGL_CLIENT_APIS)));
     report.Text("egl.extensions", eglQueryString(display, EGL_EXTENSIONS));
 
     const EGLint wanted[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
@@ -608,11 +619,11 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     eglQuerySurface(display, surface, EGL_WIDTH, &width);
     eglQuerySurface(display, surface, EGL_HEIGHT, &height);
     report.Line("egl.surface=%dx%d", width, height);
-    report.Line("gl.vendor=%s", glGetString(GL_VENDOR));
-    report.Line("gl.renderer=%s", glGetString(GL_RENDERER));
-    report.Line("gl.version=%s", glGetString(GL_VERSION));
-    report.Line("gl.shading_language=%s", glGetString(GL_SHADING_LANGUAGE_VERSION));
-    report.Text("gl.extensions", reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS)));
+    report.Line("gl.vendor=%s", Text(glGetString(GL_VENDOR)));
+    report.Line("gl.renderer=%s", Text(glGetString(GL_RENDERER)));
+    report.Line("gl.version=%s", Text(glGetString(GL_VERSION)));
+    report.Line("gl.shading_language=%s", Text(glGetString(GL_SHADING_LANGUAGE_VERSION)));
+    report.Text("gl.extensions", Text(glGetString(GL_EXTENSIONS)));
     GLint value = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &value);
     report.Line("gl.max_texture_size=%d", value);

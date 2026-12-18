@@ -19,7 +19,7 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 - `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`), the VM's
   setup and command runner (`vm/`), the M0 probe with the builds of compilers A and B (`probe/`), the M0 window
   test with EGL and OpenGL ES 2.0 (`gles/`), the M0 budget program (`budget/`), the M0 debugging test (`crash/`), the console client and debugger for the
-  phone's debug agent CODA (`coda/`) and the marker of debuggable images (`e32_debuggable.py`): "Building for Symbian".
+  phone's debug agent CODA (`coda/`), the emulator runner (`emu/`) and the marker of debuggable images (`e32_debuggable.py`): "Building for Symbian".
 
 Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
@@ -422,6 +422,39 @@ breakpoints, from the console; Carbide is not needed.
   `reborn_crash_clang_debug.sis` with the copy marked, which installs only where the install server takes unsigned
   packages (the 808 with ROMPatcher's InstallServer patch). A signed debuggable package from B would need the
   signing done by this project's own code; not needed so far.
+
+#### EKA2L1, running without a phone (M0 step 7)
+
+**Verified** 2026-12-18 with the E7's firmware: every test program of M0 runs, with A and B.
+
+- **The emulator**: symbian-platform's EKA2L1 build (0.1.0, `symbian emu install`; it needs `libopengl0` in WSL),
+  shown on the Windows desktop through WSLg. **Firmware**: the player's own phone's, never in the repository; the E7's
+  official RM-626 111.040.1511 (VPL and fpsx) imported with `symbian firmware import --vpl ... --name
+  e7-belle-refresh`. symbian-platform also has a profile for the 808 (RM-807 113.010.1508). CODA cannot read drive Z:
+  on the phone ("not allowed to modify files in this area"), so a phone's ROM is not copied that way.
+- **`tools/symbian/emu/run-in-emulator.sh FIRMWARE PACKAGE EXE SECONDS OUT_DIR [ARGUMENTS]`** gives each run a fresh
+  whole copy of the firmware's instance (the emulator writes into its files: hard links changed the imported
+  original, and `symbian firmware inspect` then reports an integrity mismatch), installs the package (`eka2l1_qt --install`),
+  starts the program (`--run C:\sys\bin\EXE "ARGUMENTS"`), ends it after SECONDS and copies the `reborn-*` files from
+  C:\Data (the folder `Data` in the instance's drive C) and the logs to OUT_DIR, then deletes the copy
+  (`REBORN_EMU_KEEP=1` keeps it, and so does a failed copy of the results). OUT_DIR's old `reborn-*` reports are
+  deleted first; it ends with 0 when the program ran to its end or to the limit and the results were copied, and
+  leaves no emulator running whatever happens (the emulator does not always end on SIGTERM: `timeout -k`). The emulator installs a package's `!:` files on its drive E:; the runner starts the
+  program from where it was put. `symbian app run` is not used: it builds the project itself and wants
+  CMakePresets.json.
+- **What runs** (E7 firmware, A and B): the probe, every must-match value equal to the PC and the phones, and the
+  timer (deadlines 5.000 s); its division-by-zero panics come without the category. The budget program, the same
+  checksums; it reports 2.5 to 3 us per body and 256 MB of RAM, all free, and gives a thread 4 MB and 16 MB stacks
+  (the phones refuse them), so the emulator's budgets are not the phones'. The crash test: `RDebug` lines in the
+  log (`Emulated.Stdout`), panics with category and reason, a data abort as KERN-EXEC 3 with the registers.
+- **The window test** first died reading address 0 after its first EGL calls: it formatted `eglQueryString`'s
+  null with `%s` (the phones give strings; the specification allows null), so EGL and GL strings now go through
+  `Text()`, which prints `(null)`. Then it runs: EGL 1.4 (vendor EKA2L1, client APIs null), three configurations,
+  OpenGL ES 2.0 ("POWERVR EKA2L1"), a 360x640 surface, about 55 frames a second, every pixel check right; the
+  first frames take up to half a second.
+- **What the emulator is for**: running and checking a build without a phone (start, logs, reports, the picture,
+  the arithmetic); not the phones' budgets or timing, and not debugging through CODA (it has its own GDB stub, not
+  tried). A run takes 5 to 15 s.
 
 ## The language and the rules of the code
 

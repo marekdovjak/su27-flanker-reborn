@@ -19,6 +19,8 @@ _Last updated: 2026-12-18_
   heap and stack only as the EXE allows, so the simulation goes into its own thread. `architecture.md` "The budgets".
 - **M0 step 6 — debugging**: ✅ Done. `coda.py debug` from the console (logs, breakpoints, registers, callers, panics) on
   both phones with A and B; Carbide not used. B debuggable on the 808 only as an unsigned package. `architecture.md`.
+- **M0 step 7 — EKA2L1**: ✅ Done. symbian-platform's EKA2L1 with the E7's own firmware runs every M0 program with A and
+  B (GLES 2.0 too); not for budgets. `tools/symbian/emu/run-in-emulator.sh`; `architecture.md` "EKA2L1".
 
 ## Now
 
