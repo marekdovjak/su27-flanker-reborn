@@ -32,8 +32,12 @@ _Last updated: 2026-12-18_
   tested at the limits and against the CPU itself on x64 (MASM), GCC 13 too. `core.md`.
 - **M1 step 3 — the window and `--game`**: ✅ Done. `reborn --game <folder>` finds SCE 1.5 by SHA-256, opens a window
   with OpenGL 3.3 and logs F12; `ctest` with the real game locally. `app.md`, `data.md`, `platform.md`, `render-gl.md`.
-- **M1 step 4 — the Symbian build**: core, data and their tests built with B (the project's CMake) and A (the VM);
+- **M1 step 4 — the Symbian build**: ✅ Done. core, data and their tests built with B (the project's CMake) and A (the VM);
   both pass in EKA2L1 and on the E7 and the 808. `build.md` "Building for Symbian".
+- **M1 step 5 — the local check**: ✅ Done. `tools/check.sh` in place of CI; every part passes. `build.md` "The
+  local check".
+- **M1 is not closed**: its gate (`verification.md`) also asks for `core`'s fixed-point math against recorded
+  vectors, which no step has yet. Waiting for Marek: a step 6 in M1, or the gate's line moved to a later stage.
 
 ## M0: the Symbian question
 
@@ -89,8 +93,8 @@ The steps:
    `FSIM.LBB` and `SU27.EXE` (the hash in `data`, tested on the standard's vectors; the real files only locally).
 4. **The Symbian build** of the core libraries as M0 decided: B through CMake in WSL, A in the VM; `core`'s tests
    run in EKA2L1 (and once on a phone).
-5. **CI**: the matrix of `verification.md` "CI and local tests" as far as it exists (Windows MSVC, Linux Clang and
-   GCC on x64 and ARM64, Symbian B).
+5. **The local check** (no CI for now, `decisions.md` 2026-12-18): `tools/check.sh` runs Windows MSVC, Linux GCC
+   and Clang, Symbian B in EKA2L1, with options Symbian A and the phones.
 
 Each step updates the docs of what it builds (`core` and `app` get docs of their own with their Key Files).
 

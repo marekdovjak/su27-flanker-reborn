@@ -136,15 +136,22 @@ passed stays in the gate.
 ## Determinism across builds
 
 The vectors and the headless traces give the same results in Debug and Release, with MSVC, Clang and GCC, on x64 and
-ARM: ARM64 in CI, the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M6.
+ARM: the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M6, ARM64 on the Mac from M7.
 
-## CI and local tests
+## Local checks
 
-- **CI** (public, no game data): the builds and the unit tests on Windows (MSVC x64), Linux (Clang and GCC, x64 and
-  ARM64), the Symbian build of the core once M0 has decided the toolchain, macOS from M7. The data tests there use
-  only files the tests write themselves.
-- **Local** (needs the game): the reference flights, the frames, the recorded vectors, performance. The tests that
-  need them are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR` (`build.md`).
+No CI for now (`decisions.md`, 2026-12-18): the development machine runs every check before a commit that changes
+code.
+
+- **`tools/check.sh`** (Git Bash on Windows; `build.md` "The local check"): the builds and the unit tests on
+  Windows (MSVC x64, Debug and Release), Linux in WSL (GCC and Clang, x64) and Symbian B in EKA2L1; with `--vm` also
+  Symbian A. The phones (`--phone`) only after large steps, such as the end of a milestone, or when only a phone can
+  show it.
+- **Needs the game**: the reference flights, the frames, the recorded vectors, performance. The tests that need them
+  are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR` (`build.md`). Tests without the
+  game use only files they write themselves.
+- **CI later** (GitHub Actions, public, no game data): when others send pull requests or a platform needs machines
+  this one has not.
 
 ## Unit tests
 

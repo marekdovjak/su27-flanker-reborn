@@ -3,9 +3,9 @@
 ## Overview
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
-State (M1 step 3): every library exists as a target with its rules; `core`, `data`, `render_gl`, `platform` and
-`app` have code (each its doc); the unit tests, the check of the includes and the program's own tests run in
-`ctest`. The Symbian build of the core libraries and CI come later in M1 (`.claude/plans/roadmap-plan.md`).
+State (M1): every library exists as a target with its rules; `core`, `data`, `render_gl`, `platform` and `app` have
+code (each its doc); the unit tests, the check of the includes and the program's own tests run in `ctest`; the
+portable libraries and their tests also build on Linux and for Symbian; `tools/check.sh` runs them all.
 
 ## Scope
 
@@ -31,6 +31,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
 - `tools/msvc.cmd` — runs a command in the Visual Studio x64 tools' environment.
+- `tools/check.sh` — the local check: every build and test of the development machine in one run.
+- `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `.clang-format` — the style.
 
 ## Building on Windows
@@ -86,6 +88,26 @@ Symbian"); the platform backend and the app for Symbian come with M8.
   the reports into `build/unit/phone/<name>/` and ends with 1 unless both passed (CODA: `architecture.md`).
 - **Verified** 2026-12-18: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
   the 808.
+
+## The local check
+
+`tools/check.sh`, from Git Bash in the repository, before every commit that changes code (`verification.md` "Local
+checks"; there is no CI):
+
+| Part | What it does |
+|---|---|
+| `windows-msvc` | the preset's Debug and Release builds and their `ctest` (configures first when the build folder is new) |
+| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` |
+| `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the package in EKA2L1 (its window shows for a moment) |
+| `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then EKA2L1 |
+| `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, after large steps only |
+
+`--only windows|linux|symbian|vm|phones` runs one group. Each part writes `build/check/<part>.log`; the script prints
+a line per part and ends with 1 when one failed.
+
+`tools/check-linux.sh gcc|clang` also runs alone on a Linux machine. Its Clang is `REBORN_CLANG`, else `clang++` on
+the `PATH`, else symbian-platform's (`~/symbian/sdk/bin/clang++`, which also builds for Linux when given the
+host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt/c`.
 
 ## The libraries and their rules
 
