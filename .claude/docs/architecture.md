@@ -128,7 +128,8 @@ back. The Mac's address and user live outside the repository. A skill of this pr
 ### Building for Symbian (decided by M0, `.claude/plans/roadmap-plan.md`)
 
 The compiler that builds the shared core for Symbian decides its language standard, its standard library allow list
-and the build. Hence M0, before the core has code.
+and the build. Hence M0, before the core has code. **Decided** 2026-12-18 (`decisions.md`): B, symbian-platform,
+builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps the core free of one compiler; C++20.
 
 - **The official toolchain** (Windows, the Nokia SDKs): the Nokia Symbian Belle SDK 1.0 (and the Symbian^3 and
   S60 5th Edition SDKs); the compilers GCCE (CodeSourcery's GCC 4.4.1) and RVCT; Carbide.c++; App TRK for debugging
@@ -458,13 +459,16 @@ breakpoints, from the console; Carbide is not needed.
 
 ## The language and the rules of the code
 
-- **C++20** everywhere (**provisional**: reopened together with Symbian's toolchain, `decisions.md`): MSVC 2022, Apple
-  Clang, the NDK's Clang, the Symbian toolchain M0 picks. C++20 also helps the faithfulness: the conversion to signed
+- **C++20** everywhere (decided 2026-12-18 by M0, `decisions.md`): MSVC 2022, Apple Clang, the NDK's Clang,
+  symbian-platform's Clang 23 and GCC 14.2 for Symbian. C++20 also helps the faithfulness: the conversion to signed
   and `>>` of a negative number are defined as two's complement.
 - **`core`, `data`, `sim`, `scene`, `audio`, `render`**: no exceptions, no RTTI, no iostreams, standard headers only
-  from the allow list: `<cstdint>`, `<cstddef>`, `<cstring>`, `<cmath>`, `<type_traits>`, `<limits>`, `<bit>`,
-  `<new>`, `<utility>`, `<array>`, `<initializer_list>`. Small containers of our own. Reason: the C++ library on
-  Symbian with the new compiler is unknown; M0 decides the standard and whether the list can grow.
+  from the allow list: `<cstdint>`, `<cstddef>`, `<climits>`, `<cfloat>`, `<type_traits>`, `<limits>`, `<bit>`,
+  `<new>`, `<utility>`, `<array>`, `<initializer_list>`, `<span>`, `<optional>`, `<string_view>`, `<concepts>`,
+  `<compare>`, `<tuple>`, `<iterator>`. Small containers of our own. Reason: the list is what both Symbian
+  compilers have (M0 step 2): A's library is freestanding, without `<cstring>` and `<cmath>`, so the core copies
+  bytes with its own function (`std::bit_cast`, or the compiler's `__builtin_memcpy`) and has its own math, which
+  faithfulness needs anyway; B lacks `std::sort`, so `<algorithm>` stays out too.
 - **`platform`, `app`, `editor`**: whatever their platform offers.
 - Anything of the original in fixed-width types (`int32_t`, never `long`: it is 64-bit on macOS).
 - clang-format; tests with doctest. The rules in short: `.claude/rules/core-code.md`.

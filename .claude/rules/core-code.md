@@ -10,10 +10,10 @@ paths:
 
 # The portable core: rules for its code
 
-These libraries build for every platform, Symbian included (its toolchain and C++ library decided by M0). Details
+These libraries build for every platform, Symbian included (with both of its compilers, decided by M0). Details
 and reasons: `.claude/docs/architecture.md` "The language and the rules of the code".
 
-- C++20 (**provisional** until M0 decides Symbian's toolchain, `decisions.md`); no exceptions, no RTTI, no iostreams;
+- C++20 (decided by M0, `decisions.md`); no exceptions, no RTTI, no iostreams; no `<cstring>`, no `<cmath>`;
   standard headers only from the allow list in `architecture.md`; small containers of our own. A new standard header
   goes into the list first, with why.
 - Anything of the original in fixed-width types (`int32_t`, `uint16_t`); never `long` (64-bit on macOS).

@@ -32,14 +32,15 @@ None.
 | 2026-12-17 | **The original's bugs whose fix changes the simulation**: the faithful game by default; each fix later only as an option, off by default, recorded in the track's head. |
 | 2026-12-17 | **The AI setup**: the knowledge base in `.claude/docs`, the rules in `.claude/rules`, the plans in `.claude/plans`, hooks that name a file's docs and ask for the docs after a change of the sources, `CLAUDE.md` for Claude and `AGENTS.md` for Codex. Repository files in English, the conversation in Slovak. |
 | 2026-12-17 | **Agents commit locally after each finished step**; never a push, never a change of remotes. |
+| 2026-12-18 | **Symbian's toolchain** (M0): **B, symbian-platform** (Clang 23, libc++, CMake, in WSL or on Linux) builds the game for Symbian; **A, GCC 14.2 with the Belle SDK** (the Windows 7 VM) stays as the second build that keeps the core free of one compiler. Reasons: B needs no VM, builds through CMake, has nearly all of libc++, runs about 20 % faster and brings EKA2L1. Its known limits: young (0.3.0), `operator new` at most 16 MB, the 808 debugs it only from an unsigned package, no `std::sort`, larger packages, leaves out of system code not yet examined (`architecture.md` "Building for Symbian"). |
+| 2026-12-18 | **The language: C++20** everywhere; the core's standard headers only those both A and B have (the allow list in `architecture.md` "The language and the rules of the code"); no `<cstring>` and no `<cmath>` in the core: its own copy and its own math. |
+| 2026-12-18 | **Debugging on Symbian** from the console: `coda.py debug` (CODA over WLAN) and `RDebug` logs; EKA2L1 with the player's own phone's firmware for runs without a phone. |
+| 2026-12-18 | **The phones' budgets**: the simulation in a thread of its own with the stack and heap it asks for (about 256 KB of stack, the heap it needs up to 64 MB); the CPU is plentiful (thousands of objects a step); the E7's GPU is the limit (about 4 whole screens in a 60 Hz frame): little overdraw there, or 30 frames a second (`architecture.md` "The budgets"). |
 
 ## Waiting for Marek
 
-1. **Symbian's toolchain and with it the language standard**, decided by M0 before the core has code (Marek,
-   2026-12-17: it decides too much to wait). C++20 with the restricted core is provisional until then
-   (`architecture.md` "The language", "Building for Symbian").
-2. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time").
-3. **Exact replay of our own live flights.** The original's `FM15` tracks do not replay exactly: the wall clock
+1. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time").
+2. **Exact replay of our own live flights.** The original's `FM15` tracks do not replay exactly: the wall clock
    splits the 128 Hz steps and the track does not record it (`verification.md`). The ways: (1) split by the wall clock
    as the original and write the split into a small file of our own beside the `.TRK`; (2) a fixed split in live
    flight, as the original on a perfectly regular clock, so every track replays exactly with no extra file and the

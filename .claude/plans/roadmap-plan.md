@@ -24,7 +24,8 @@ _Last updated: 2026-12-18_
 
 ## Now
 
-- M0, before any code of the core: Symbian's toolchain decides the language standard, the core's rules and the build.
+- M0 is done (2026-12-18): the decisions are in `decisions.md`. Next: M1, the skeleton (Windows). Left from M0 for
+  later: an N8 (Symbian Anna) run once Marek has the phone; B's leaves out of system code; A on Linux, without the VM.
 
 ## M0: the Symbian question
 
