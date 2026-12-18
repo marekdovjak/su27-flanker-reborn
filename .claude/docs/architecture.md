@@ -179,6 +179,9 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   copies the project to `C:\reborn-build` (the SDK's tools want the sources on the SDK's drive; Carbide's `.project`, `.cproject` and `.settings` there are
   kept, so the same folder can be imported into Carbide with the SBSv2 builder), builds, packs with
   `makesis -d<SDK>\` and signs with `signsis`; the result is `build/symbian/reborn_hello.sisx`.
+- **The VM and the web**: its network works (bridged, DHCP), but its Windows 7 is nearly unpatched, with PowerShell 2.0
+  and .NET 2.0: HTTPS speaks only TLS 1.0, so most sites refuse it (**verified** 2026-12-18). Nothing of the build
+  needs the web: whatever the VM needs is downloaded on the host and reaches it through `R:` or `T:`.
 - **Traps met**: Raptor writes the GCCE build to `epoc32\release\armv5\urel` (not `gcce`); `makekeys` asks
   interactively for a password when none is given (answered "n" by the script: the self-signed key of this machine,
   `C:\reborn-keys` in the VM, has none and is never in the repository); the SDK's headers give warnings with GCCE 4.4
