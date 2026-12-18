@@ -1,0 +1,119 @@
+# Setting up a machine
+
+## Overview
+
+What a development PC needs, in order, with a check after each part: the Windows host (the game's build, the
+agents' tools), Symbian's two compilers (B in WSL, A in the Windows 7 VM), the phones over CODA, the emulator, and
+later the Mac for macOS and the Apple devices (**planned**, M7). State: Windows and Symbian as used in M0 and M1;
+macOS, iOS and Android not yet.
+
+## Scope
+
+Owns: what to install on a machine, where it goes, what is copied from another machine and what never leaves one,
+and how to check each part. Does not own: how to build and test the game (`build.md`), how the Symbian toolchains,
+CODA and the emulator work and their traps (`architecture.md` "Building for Symbian"), the decisions behind them
+(`decisions.md`).
+
+## Key Files
+
+- `tools/msvc.cmd` — the Visual Studio environment for a command (`build.md`).
+- `tools/symbian/vm/setup-vm.ps1` — registers and prepares the Symbian VM on a PC.
+- `tools/symbian/vm/install-autostart.cmd` — starts the VM's command runner at every logon.
+
+## What never goes into the repository or to anyone
+
+- The game's files and anything made from them (`.claude/rules/original.md`).
+- Nokia's SDKs, the Windows 7 VM, Carbide, PC Suite: Nokia's and Microsoft's; they move from one of Marek's machines
+  to another, never into the repository or a published image.
+- The phones' firmware (the emulator's input) and its imports in `~/.symbian/firmware`.
+- The signing keys: A's self-signed key in the VM (`C:\reborn-keys`), B's identity `reborn-dev` in WSL
+  (`~/.symbian/signing`). Each machine makes its own: a phone takes any self-signed package. An update of a program
+  installed with another machine's key may be refused (**guess**, not tried): then the old one is removed first.
+- The machine's own notes for agents: `.claude/rules/local-*.md`, `.claude/local/`, `.claude/settings.local.json`.
+
+## Windows: the host
+
+1. **Git**, and the repository cloned (Marek pushes; agents never do).
+2. **Visual Studio 2022 or later** with the C++ desktop workload (its CMake and Ninja are used). Building and testing:
+   `build.md` "Building on Windows". Check: `tools\msvc.cmd ctest --preset windows-msvc-x64-debug` passes.
+3. **Python 3** (the Microsoft Store's or python.org's) for the tools in `tools/symbian/` (`coda.py`, `compare.py`,
+   `e32_debuggable.py`); run with `-I`.
+4. **Git Bash** (comes with Git) for the `.sh` tools run from Windows (`tools/symbian/vm/send.sh`,
+   `run-on-phone.sh`).
+5. **For the agents** (optional): Claude Code; the Codex CLI (`codex`) for the reviews of the implement-plan skill.
+
+## Symbian, compiler B: symbian-platform in WSL
+
+The main Symbian build (`decisions.md`). Everything lives in the WSL user's home, nothing in the repository.
+
+1. **WSL 2 with Ubuntu** (24.04 in M0): `wsl --install -d Ubuntu`; the scripts call the distribution `Ubuntu`
+   (`wsl.exe -d Ubuntu`), so not `Ubuntu-24.04`. A user with a password (sudo asks for it; agents do
+   not type it: the commands with `sudo` are Marek's).
+2. **Python's venv**: `sudo apt-get install -y python3-venv`, then `python3 -m venv ~/symbian/venv` and
+   `~/symbian/venv/bin/pip install symbian-platform` (the version the M0 work used: 0.3.0).
+3. **Its native SDK**: the release asset `symbian-sdk-<version>-linux-x86_64.tar.gz` of
+   github.com/hpnkv/symbian-platform (about 330 MB) unpacked into `~/symbian/sdk`, so that `~/symbian/sdk/bin/cmake`,
+   `~/symbian/sdk/bin/ninja` and `~/symbian/sdk/cmake/symbian-arm.cmake` exist (the build scripts expect these paths;
+   `SYMBIAN_SDK` and `SYMBIAN_VENV` point elsewhere).
+4. **Signing**: nothing to do; the first build makes the identity `reborn-dev` (`symbian signing create`).
+5. **Check**: `wsl.exe -d Ubuntu -- bash tools/symbian/probe/build-clang.sh` (from Git Bash with
+   `MSYS_NO_PATHCONV=1`, the path as `/mnt/c/...`) ends with `built .../build/symbian/reborn_probe_clang.sisx`.
+
+### The emulator, EKA2L1
+
+1. `sudo apt-get install -y libopengl0` (its Qt front end needs `libOpenGL.so.0`; without it the install fails
+   with exit status 127). Its window shows on the Windows desktop through WSLg (Windows 11 has it).
+2. `symbian emu install`. If it fails, the same file by hand: the release asset
+   `symbian-emulator-<version>-linux-x86_64.tar.gz` of github.com/hpnkv/symbian-platform (about 126 MB), then
+   `symbian emu install --archive <file> --sha256 <its digest from the release>`. Check: `symbian emu doctor` says
+   "Sdk compatible: Yes".
+3. **Firmware**: the official firmware files of one of the player's own phones (the `.vpl` with its `.fpsx`, `.dcp`
+   and `_signature.bin`, as Nokia's flashing tools had them), unpacked in WSL (for example `~/reborn-firmware/e7`),
+   then `symbian firmware import --vpl <the .vpl> --name e7-belle-refresh --use global --timeout 1800`. M0 used the
+   E7's RM-626 111.040.1511; symbian-platform also knows the 808 (RM-807 113.010.1508). CODA cannot copy a phone's
+   drive Z:, so a phone is no source of firmware.
+4. **Check**: `tools/symbian/emu/run-in-emulator.sh e7-belle-refresh build/symbian/reborn_crash_clang.sisx
+   reborn_crash_clang.exe 30 build/emu/check log` (in WSL, from the repository) shows the five `RDebug` lines in
+   `build/emu/check/run.log` and ends with 0.
+
+## Symbian, compiler A: GCC 14.2 in the Windows 7 VM
+
+The second build; the official toolchain (GCCE 4.4, Carbide) lives in the same VM.
+
+1. **VirtualBox** on the PC.
+2. **The VM**: its folder (`W7.vbox` and the disks, with the Nokia Belle, Symbian^3 and S60 5th Edition SDKs, Perl,
+   Carbide, PC Suite) copied from Marek's other machine; the folder of the Symbian dev tools too, if wanted.
+3. The VM shut down: `tools\symbian\vm\setup-vm.ps1 -Vbox <W7.vbox> [-DevTools <folder>]` (16 GB, 6 CPUs; the
+   repository as `R:`, the dev tools as `T:`). Then in the VM once: Win+R, `R:\tools\symbian\vm\runner.cmd`, and
+   through the runner `R:\tools\symbian\vm\install-autostart.cmd`, so the runner starts at every logon.
+4. **GCC 14.2**: GCCE4Symbian's `gcc-14.2.0_win32.zip` (SourceForge) unpacked into a folder the VM sees (a shared
+   folder); the build scripts copy it once to `C:\gcc-14.2.0` from `GCC14_SOURCE` (default
+   `Z:\gcce4symbian\gcc-14.2.0`; set `GCC14_SOURCE` in the command for another place).
+5. **The signing key**: `tools/symbian/build-hello.cmd` through the runner once makes `C:\reborn-keys`.
+6. **USB**: the VM's USB filters for the phones off (`VBoxManage usbfilter modify <n> --target W7 --active no`), so
+   the phones stay with the host; the work goes over WLAN.
+7. **Check**: `printf 'call R:\\tools\\symbian\\probe\\build-gcc14.cmd\n' | tools/symbian/vm/send.sh probe 600`
+   ends with 0 and leaves `build/symbian/reborn_probe_gcc14.sisx`. The runner takes a command within seconds; when it
+   does not for a minute, its window in the VM has stopped: close it and start `runner.cmd` again.
+
+## The phones
+
+1. **CODA** on each phone (`public_coda_installer_1-0-6_build1_signed.sis`, Nokia-signed), its connection set to
+   WLAN; it shows the address, the port is 1534. The PC and the phone on the same network.
+2. **Self-signed packages**: the E7 takes them after a warning; the 808 needs ROMPatcher with the InstallServer patch
+   on (it also lets the 808 install the unsigned debuggable packages of B).
+3. **The display lock** at its longest (5 minutes): a locked phone gives the program no focus (the window tests stop).
+4. **Check**: `python -I tools/symbian/coda/coda.py <address>:1534 hello` lists the phone's services;
+   `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with
+   the PC (`build/probe/host/msvc-x64.txt` first, from the probe's host build).
+
+## macOS, iPadOS, iOS (planned, M7)
+
+A Mac on the network builds; the agents stay on the Windows PC (`architecture.md` "Building for the Mac and the Apple
+devices"). Needed then: Xcode with its command-line tools, CMake, SSH access from the PC with a key, the Mac's address
+and user in the machine's local notes (never in the repository), an Apple developer account for signing. Written in
+detail when M7 starts.
+
+## Android (maybe, later)
+
+Nothing yet.
