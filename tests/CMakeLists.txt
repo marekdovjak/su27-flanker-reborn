@@ -1,4 +1,6 @@
-# The tests that need no game data (verification.md "CI and local tests"); run with ctest.
+# The tests that need no game data (verification.md "CI and local tests"); run with ctest. The ones that need the
+# game run only where REBORN_GAME_DIR names its folder (local material, never in CI).
+set(REBORN_GAME_DIR "" CACHE PATH "The folder of Su-27 Flanker SCE 1.5 for the local tests; empty: they are left out")
 
 # The rules between the libraries: each library's includes (cmake/CheckIncludes.cmake).
 add_test(NAME includes
@@ -9,12 +11,32 @@ add_executable(reborn_unit_tests
   unit/Main.cpp
   unit/BuildTests.cpp
   unit/core/X86Tests.cpp
+  unit/data/Sha256Tests.cpp
 )
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
   enable_language(ASM_MASM)
   target_sources(reborn_unit_tests PRIVATE unit/core/X86CpuTests.cpp unit/core/X86Cpu.asm)
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::doctest)
 reborn_compile_options(reborn_unit_tests)
 add_test(NAME unit COMMAND reborn_unit_tests)
+
+# The program's command line and the game check: none of these opens a window.
+if(REBORN_BUILD_APP)
+  add_test(NAME app-help COMMAND reborn --help)
+  set_tests_properties(app-help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: reborn")
+  add_test(NAME app-wrong-option COMMAND reborn --no-such-option)
+  set_tests_properties(app-wrong-option PROPERTIES WILL_FAIL TRUE)
+  # A folder without the game: a clear message, no window, exit 1.
+  add_test(NAME app-no-game COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --frames 0)
+  set_tests_properties(app-no-game PROPERTIES
+    PASS_REGULAR_EXPRESSION "FSIM.LBB: cannot be opened.*SU27.EXE: cannot be opened.*was not found")
+
+  if(REBORN_GAME_DIR)
+    # Local: the real game folder is found and a window draws a few pictures.
+    add_test(NAME app-game COMMAND reborn --game ${REBORN_GAME_DIR} --frames 30)
+    set_tests_properties(app-game PROPERTIES
+      PASS_REGULAR_EXPRESSION "Found Su-27 Flanker SCE 1\\.5.*OpenGL [3-9]\\..*Ended after 30 pictures")
+  endif()
+endif()

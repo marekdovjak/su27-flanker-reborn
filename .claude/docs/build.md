@@ -3,9 +3,9 @@
 ## Overview
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
-State (M1 step 2): every library exists as a target with its rules; `core` has its first headers (`core.md`),
-`platform` its first source (the SDL3 backend's name), `app` prints the program's name and version; the unit tests
-and the check of the includes run in `ctest`. The Symbian build of the core libraries and CI come later in M1 (`.claude/plans/roadmap-plan.md`).
+State (M1 step 3): every library exists as a target with its rules; `core`, `data`, `render_gl`, `platform` and
+`app` have code (each its doc); the unit tests, the check of the includes and the program's own tests run in
+`ctest`. The Symbian build of the core libraries and CI come later in M1 (`.claude/plans/roadmap-plan.md`).
 
 ## Scope
 
@@ -25,8 +25,6 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
   `src/audio/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`,
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
-- `src/platform/Platform.h`, `src/platform/sdl/Platform.cpp`, `src/app/Main.cpp` — the skeleton's first code: the
-  executable linked with every library and SDL3.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
 - `tools/msvc.cmd` — runs a command in the Visual Studio x64 tools' environment.
@@ -50,7 +48,8 @@ builds into `build/windows-msvc-x64` (the program: `src/app/<config>/reborn.exe`
 SDL3 (a few minutes).
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_WARNINGS_AS_ERRORS` (default off). With the first two off only the portable libraries are configured, which
+`REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
+local tests that need it. With the first two off only the portable libraries are configured, which
 is what a Symbian build of the core needs.
 
 ## The libraries and their rules
@@ -92,14 +91,16 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 
 - **SDL3**, static (`SDL3::SDL3-static`), its tests, examples and install off; linked by `platform` only.
 - **doctest**, its header only (`reborn::doctest`): its own `CMakeLists.txt` is not run (`SOURCE_SUBDIR` names a
-  folder it does not have).
+  folder it does not have). With `DOCTEST_CONFIG_USE_STD_HEADERS`: its own forward declarations of the streams
+  break MSVC's `<string_view>` when a check compares strings.
 
 ## The tests
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU
-(`core.md` "Tests"). Which tests exist
+(`core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` run the program without a window, `app-game` with
+the game folder when `REBORN_GAME_DIR` names it (`app.md` "Tests"). Which tests exist
 and what they prove: `verification.md`.
 
 ## The style

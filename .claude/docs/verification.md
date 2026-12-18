@@ -144,7 +144,7 @@ ARM: ARM64 in CI, the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M
   ARM64), the Symbian build of the core once M0 has decided the toolchain, macOS from M7. The data tests there use
   only files the tests write themselves.
 - **Local** (needs the game): the reference flights, the frames, the recorded vectors, performance. The tests that
-  need them are skipped without them.
+  need them are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR` (`build.md`).
 
 ## Unit tests
 

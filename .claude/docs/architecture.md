@@ -480,7 +480,7 @@ breakpoints, from the console; Carbide is not needed.
 
 - **The game folder**: the player's copy of the CD's files, given by `--game`, by the settings or found next to the
   program. At the start `FSIM.LBB` and `SU27.EXE` are checked by SHA-256 (the same as the shim's knowledge base): exactly SCE
-  1.5, or a clear message.
+  1.5, or a clear message (`data.md` "The game folder", `app.md` "The command line").
 - **The libraries** (`MAP.LBB`, `MAP0.LBB`, `FS.LBB`, `SHPLIB.LBB`): their format is known (**read**): a
   head, a directory XORed with the CRC-16 table, a CRC check of each file; it gets its own doc with the reader.
 - **`FSIM.LBB` as data**: the tables the original carries in its image (the flight model's constants, the engines,

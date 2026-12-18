@@ -12,6 +12,8 @@ if(REBORN_BUILD_TESTS)
   FetchContent_MakeAvailable(doctest)
   add_library(reborn_doctest INTERFACE)
   target_include_directories(reborn_doctest SYSTEM INTERFACE "${doctest_SOURCE_DIR}")
+  # The standard headers instead of doctest's forward declarations: MSVC's <string_view> needs the whole <ostream>.
+  target_compile_definitions(reborn_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADERS)
   add_library(reborn::doctest ALIAS reborn_doctest)
 endif()
 

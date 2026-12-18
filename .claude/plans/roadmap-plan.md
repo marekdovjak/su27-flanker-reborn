@@ -30,7 +30,9 @@ _Last updated: 2026-12-18_
   doctest pinned; `ctest` passes in Debug and Release. `build.md`.
 - **M1 step 2 — `core`'s types and x86 layer**: ✅ Done. Wrapping, shifts, wide products, divisions with their faults;
   tested at the limits and against the CPU itself on x64 (MASM), GCC 13 too. `core.md`.
-- Next: M1 step 3, `app`: the window, GL 3.3, F12, `--game` with the SHA-256 check.
+- **M1 step 3 — the window and `--game`**: ✅ Done. `reborn --game <folder>` finds SCE 1.5 by SHA-256, opens a window
+  with OpenGL 3.3 and logs F12; `ctest` with the real game locally. `app.md`, `data.md`, `platform.md`, `render-gl.md`.
+- Next: M1 step 4, the Symbian build of the core libraries.
 
 ## M0: the Symbian question
 

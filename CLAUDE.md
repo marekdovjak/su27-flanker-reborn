@@ -5,7 +5,7 @@ simulator first, the menu and the mission editor later. Windows 11 first, then m
 Anna/Belle, later Android. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
-**Status: M1, the skeleton (Windows), in progress: steps 1 (the build) and 2 (`core`'s x86 layer) done (2026-12-18). M0 decided: Symbian builds with symbian-platform (B), GCC 14.2 (A) as the second build, C++20.** Start with `.claude/docs/brief.md` and
+**Status: M1, the skeleton (Windows), in progress: steps 1 to 3 done (2026-12-18): the build, `core`'s x86 layer, the window and `--game`. M0 decided: Symbian builds with symbian-platform (B), GCC 14.2 (A) as the second build, C++20.** Start with `.claude/docs/brief.md` and
 `.claude/docs/architecture.md`; the order of the work: `.claude/plans/roadmap-plan.md`; decisions and what waits for
 Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 
@@ -14,13 +14,13 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | Area | Folder | Doc |
 |---|---|---|
 | Types, x86 arithmetic, fixed-point math | `src/core/` | `core.md` |
-| The game's files and formats | `src/data/` | `architecture.md` "Data" |
+| The game's files and formats | `src/data/` | `data.md` |
 | The simulation | `src/sim/` | `architecture.md`, `verification.md` |
 | Views, frame snapshot, 2D overlay | `src/scene/` | `architecture.md` "The simulation and the picture" |
-| Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL" |
+| Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL", `render-gl.md` |
 | Sound | `src/audio/` | `architecture.md` |
-| Window, input, files, sound output | `src/platform/` | `architecture.md` "Platforms" |
-| The executable | `src/app/` | `architecture.md` |
+| Window, input, files, sound output | `src/platform/` | `platform.md` |
+| The executable | `src/app/` | `app.md` |
 | Tests, the reference flights, the gate | `tests/` | `verification.md`, `build.md` |
 | CMake, presets, third-party code, style | `CMakeLists.txt`, `cmake/`, `third_party/` | `build.md` |
 

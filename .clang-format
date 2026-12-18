@@ -17,3 +17,4 @@ ReferenceAlignment: Left
 IncludeBlocks: Preserve
 SortIncludes: CaseSensitive
 SpacesBeforeTrailingComments: 1
+BreakTemplateDeclarations: Yes

@@ -29,9 +29,11 @@ concept WrappingValue = Register<T> || std::same_as<T, int64_t> || std::same_as<
 namespace detail
 {
 // The unsigned type in which T's arithmetic wraps without promotion to int: never narrower than 32 bits.
-template <typename T> using Wide = std::conditional_t<sizeof(T) == 8, uint64_t, uint32_t>;
+template <typename T>
+using Wide = std::conditional_t<sizeof(T) == 8, uint64_t, uint32_t>;
 
-template <typename T> inline constexpr uint32_t kBits = sizeof(T) * 8;
+template <typename T>
+inline constexpr uint32_t kBits = sizeof(T) * 8;
 
 // The shift count as the CPU takes it: the low 5 bits of CL (also for 8 and 16-bit registers).
 constexpr uint32_t maskedCount(int32_t count)
@@ -40,14 +42,16 @@ constexpr uint32_t maskedCount(int32_t count)
 }
 } // namespace detail
 
-template <WrappingValue T> constexpr T add(T a, T b)
+template <WrappingValue T>
+constexpr T add(T a, T b)
 {
     using W = detail::Wide<T>;
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) +
                                          static_cast<W>(static_cast<std::make_unsigned_t<T>>(b))));
 }
 
-template <WrappingValue T> constexpr T sub(T a, T b)
+template <WrappingValue T>
+constexpr T sub(T a, T b)
 {
     using W = detail::Wide<T>;
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) -
@@ -55,13 +59,15 @@ template <WrappingValue T> constexpr T sub(T a, T b)
 }
 
 // neg: the most negative value stays itself.
-template <WrappingValue T> constexpr T neg(T a)
+template <WrappingValue T>
+constexpr T neg(T a)
 {
     return sub(T{0}, a);
 }
 
 // The low half of the product: imul with two or three operands, the low half of mul.
-template <WrappingValue T> constexpr T mul(T a, T b)
+template <WrappingValue T>
+constexpr T mul(T a, T b)
 {
     using W = detail::Wide<T>;
     return static_cast<T>(static_cast<W>(static_cast<W>(static_cast<std::make_unsigned_t<T>>(a)) *
@@ -98,7 +104,8 @@ constexpr int64_t join64(uint32_t high, uint32_t low)
 }
 
 // shl (sal): bits shifted out at the top; a masked count at or over the width leaves 0 (8 and 16-bit registers).
-template <Register T> constexpr T shl(T value, int32_t count)
+template <Register T>
+constexpr T shl(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count);
     if (n >= detail::kBits<T>)
@@ -110,7 +117,8 @@ template <Register T> constexpr T shl(T value, int32_t count)
 }
 
 // shr: the register's bits as unsigned, zeros shifted in at the top.
-template <Register T> constexpr T shr(T value, int32_t count)
+template <Register T>
+constexpr T shr(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count);
     if (n >= detail::kBits<T>)
@@ -122,7 +130,8 @@ template <Register T> constexpr T shr(T value, int32_t count)
 }
 
 // sar: the register's bits as signed, the sign shifted in at the top.
-template <Register T> constexpr T sar(T value, int32_t count)
+template <Register T>
+constexpr T sar(T value, int32_t count)
 {
     using S = std::make_signed_t<T>;
     const uint32_t n = detail::maskedCount(count);
@@ -135,7 +144,8 @@ template <Register T> constexpr T sar(T value, int32_t count)
 }
 
 // rol: the masked count taken modulo the width (8 and 16-bit registers).
-template <Register T> constexpr T rol(T value, int32_t count)
+template <Register T>
+constexpr T rol(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count) % detail::kBits<T>;
     const uint32_t bits = static_cast<std::make_unsigned_t<T>>(value);
@@ -146,7 +156,8 @@ template <Register T> constexpr T rol(T value, int32_t count)
     return static_cast<T>(static_cast<std::make_unsigned_t<T>>((bits << n) | (bits >> (detail::kBits<T> - n))));
 }
 
-template <Register T> constexpr T ror(T value, int32_t count)
+template <Register T>
+constexpr T ror(T value, int32_t count)
 {
     const uint32_t n = detail::maskedCount(count) % detail::kBits<T>;
     const uint32_t bits = static_cast<std::make_unsigned_t<T>>(value);
@@ -191,7 +202,8 @@ enum class DivisionFault : uint8_t
 
 // The result of idiv or div: quotient and remainder, both 0 after a fault. The quotient is truncated toward zero,
 // the remainder has the dividend's sign.
-template <Register T> struct Division
+template <Register T>
+struct Division
 {
     T quotient;
     T remainder;
@@ -212,7 +224,8 @@ using DoubleWidth =
                                           std::conditional_t<std::is_signed_v<T>, int64_t, uint64_t>>>;
 }
 
-template <Register T> using Dividend = detail::DoubleWidth<T>;
+template <Register T>
+using Dividend = detail::DoubleWidth<T>;
 
 // idiv r/m8, r/m16, r/m32: ax, dx:ax or edx:eax divided by a signed register.
 template <Register T>

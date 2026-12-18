@@ -7,7 +7,11 @@ request names an area, read that doc first. A new doc gets its line in the same 
 
 - `brief.md` — Marek's brief, what it means here, what it did not say yet; aliases: zadanie, brief, requirements, požiadavky
 - `architecture.md` — the layers and libraries, the simulation and the picture, time, renderers and OpenGL, platforms, the language's rules, data loading, folders, risks; aliases: architecture, design, architektúra, modules, libraries
+- `platform.md` — the system behind one interface: the entry point, window and GL context, keys, files, log; the SDL3 backend, later Symbian's; aliases: platform, SDL, window, input, okno, vstup
+- `render-gl.md` — the thin OpenGL layer: its own GL declarations and loader; aliases: GL, OpenGL, render/gl, loader
 - `verification.md` — how "faithful" is measured: the original's two modes of time, the reference flights, the oracle and its trace, frames, the gate by stage, CI, performance; aliases: verification, oracle, tracks, state trace, testy, overenie
+- `app.md` — the executable `reborn`: the command line (`--game`, `--frames`), the check of the game folder, the main loop, messages and exit codes; aliases: app, program, executable, command line, main loop, príkazový riadok
 - `build.md` — CMake and the presets, the libraries' rules as the build enforces them, the compiler's settings, the third-party code (SDL3, doctest), the style, how to build and test; aliases: build, CMake, presets, third party, clang-format, zostavenie
 - `core.md` — the library under all others: the types and the platform's assumptions, the x86 integer layer (wrapping, shifts, wide products, division faults), later the fixed-point math and the random generators; aliases: core, x86 layer, integer arithmetic, typy, aritmetika
+- `data.md` — the game's files: the game folder and its SHA-256 check (SCE 1.5), later the libraries, `FSIM.LBB` as data, the file structs; aliases: data, game folder, game files, SHA-256, formats, súbory hry
 - `decisions.md` — Marek's decisions with dates and what waits for him; aliases: decisions, rozhodnutia, open questions

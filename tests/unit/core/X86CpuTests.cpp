@@ -257,7 +257,8 @@ TEST_CASE("x86 against the CPU: 32-bit shifts, rotates, shld and shrd")
 
 namespace
 {
-template <typename T> void checkDivisions(Kind kind, const std::string& name, int cases)
+template <typename T>
+void checkDivisions(Kind kind, const std::string& name, int cases)
 {
     using D = Dividend<T>;
     Random random;

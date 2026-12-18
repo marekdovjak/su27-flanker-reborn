@@ -1,5 +1,10 @@
-# The executable: ties every library together (architecture.md "The layers").
-add_executable(reborn Main.cpp)
+# The executable: ties every library together (architecture.md "The layers"). Its entry point is the platform's
+# (src/platform/sdl/Main.cpp), which calls programMain (Main.cpp).
+add_executable(reborn
+  Main.cpp
+  CommandLine.h CommandLine.cpp
+  GameCheck.h GameCheck.cpp
+)
 target_link_libraries(reborn PRIVATE
   reborn::core reborn::data reborn::sim reborn::scene reborn::audio
   reborn::render_gl reborn::render_classic reborn::render_modern reborn::platform
