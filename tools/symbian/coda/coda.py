@@ -14,6 +14,9 @@ client answers with its own Hello. Facts: .claude/docs/architecture.md "Running 
     python coda.py HOST:PORT run EXE [ARG ...] [--timeout S] [--after S] [--poll S]
                                                                    start a program in \sys\bin, wait for its end
                                                                    (asks nothing for --after s, then every --poll s)
+    python coda.py HOST:PORT debug EXE [ARG ...] [--symbols ELF] [--break FUNCTION ...] [--timeout S] [--stack N]
+                                                                   run a program under the debugger: its RDebug lines,
+                                                                   breakpoints, a crash's registers and stack, its end
     python coda.py HOST:PORT call SERVICE COMMAND [JSON ...]      one raw command, its answer and events printed
 
 The address is the one CODA shows on the phone when its connection is WLAN. Add -v to see every message.
@@ -22,9 +25,13 @@ The address is the one CODA shows on the phone when its connection is WLAN. Add 
 import base64
 import json
 import math
+import os
 import socket
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from symbols import Symbols  # noqa: E402
 
 END = b"\x03\x01"
 
@@ -238,6 +245,275 @@ def run(coda, executable, arguments, timeout=60.0, after=0.0, poll=2.0):
         time.sleep(min(poll, left))
 
 
+REGISTER_NAMES = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "SP", "LR", "PC",
+                  "CPSR"]
+
+
+class Debugger:
+    """One program run under CODA's debugger. CODA stops the program at its start and at each module it loads (the
+    program's own tells where its code is), at breakpoints, at a CPU exception (a data abort, an undefined
+    instruction, a division by zero) and at a panic. Registers come as big-endian bytes. Resuming after an exception
+    runs the faulting instruction again, so the debugger ends the program there itself."""
+
+    EXIT_GRACE = 2.0    # after Processes exited, how long SymbianOSData processExited (the panic's details) may take
+
+    def __init__(self, coda, executable, symbols=None, out=print):
+        self.coda = coda
+        self.executable = executable
+        self.symbols = symbols
+        self.out = out
+        self.process = None
+        self.code_base = None
+        self.breakpoints = []
+
+    def where(self, address):
+        if self.code_base is None or self.symbols is None:
+            return f"0x{address:08x}"
+        offset = address - self.code_base
+        if 0 <= offset < self.symbols.text_size:
+            name = self.symbols.name(self.symbols.text_start + offset)
+            return f"0x{address:08x} {name or '(no function)'}"
+        return f"0x{address:08x} (outside the program)"
+
+    def registers(self, thread):
+        """The thread's registers by name; a register that could not be read is left out."""
+        groups = check(self.coda.command("Registers", "getChildren", thread), "registers")[1] or []
+        if not groups:
+            return {}
+        ids = check(self.coda.command("Registers", "getChildren", groups[0]), "registers")[1] or []
+        words = None
+        values = self.coda.command("Registers", "getm", [[register, 0, 4] for register in ids])
+        if values and values[0] is None and len(values) > 1 and values[1]:
+            raw = base64.b64decode(values[1])
+            if len(raw) == 4 * len(ids):
+                words = [int.from_bytes(raw[index:index + 4], "big") for index in range(0, len(raw), 4)]
+        result = {}
+        for index, register in enumerate(ids):
+            name = register.rsplit(".r", 1)[-1]
+            if words is not None:
+                result[name] = words[index]
+                continue
+            value = self.coda.command("Registers", "get", register)
+            if value and value[0] is None and len(value) > 1 and value[1]:
+                raw = base64.b64decode(value[1])
+                if len(raw) == 4:
+                    result[name] = int.from_bytes(raw, "big")
+        return result
+
+    def memory(self, address, size):
+        """Up to `size` bytes from `address`, in pieces of 256, until the first that cannot be read."""
+        data = b""
+        while len(data) < size:
+            values = self.coda.command("Memory", "get", self.process, address + len(data), 1, min(256, size - len(data)), 0)
+            if not values or values[1] is not None or not values[0]:
+                break
+            data += base64.b64decode(values[0])
+        return data
+
+    def report_stop(self, thread, stack_bytes):
+        registers = self.registers(thread)
+        if not registers:
+            self.out("  (no registers)")
+            return
+        for row in range(0, len(REGISTER_NAMES), 6):
+            names = [name for name in REGISTER_NAMES[row:row + 6] if name in registers]
+            if names:
+                self.out("  " + "  ".join(f"{name}={registers[name]:08x}" for name in names))
+        for name in ("PC", "LR"):
+            self.out(f"  {name.lower()} " + (self.where(registers[name]) if name in registers else "not read"))
+        if self.code_base is None or self.symbols is None or stack_bytes <= 0 or "SP" not in registers:
+            return
+        # A guess at the callers: the words on the stack that point into the program's functions (not to their first
+        # instruction, which is a function's address, not a return address).
+        stack = self.memory(registers["SP"], stack_bytes)
+        shown = 0
+        for index in range(0, len(stack) - 3, 4):
+            word = int.from_bytes(stack[index:index + 4], "little")
+            offset = word - self.code_base
+            if not 0 < offset < self.symbols.text_size:
+                continue
+            name = self.symbols.name(self.symbols.text_start + offset)
+            if name is None or "+0x" not in name:
+                continue
+            if shown == 0:
+                self.out(f"  return addresses on the stack (the callers, as a guess; {len(stack)} bytes read):")
+            self.out(f"    sp+0x{index:03x} {self.where(word)}")
+            shown += 1
+
+    def set_breakpoints(self, names):
+        for name in names:
+            address = self.symbols.find(name) if self.symbols else None
+            if address is None:
+                self.out(f"break {name}: no such function in the program's symbols")
+                continue
+            identifier = f"reborn{len(self.breakpoints) + 1}"
+            # A Thumb function's breakpoint is set at its address with the lowest bit on (the ELF's own convention).
+            location = self.code_base - self.symbols.text_start + address
+            check(self.coda.command("Breakpoints", "add", {"ID": identifier, "Enabled": True, "Location": str(location),
+                                                           "ContextIds": [self.process]}), f"break {name}")
+            self.breakpoints.append(identifier)
+            self.out(f"break {name} at {self.where(location & ~1)}")
+
+    def resume(self, thread):
+        check(self.coda.command("RunControl", "resume", thread, 0, 1), f"resume {thread}")
+
+    def terminate(self):
+        # Just after its start CODA may not know the process yet ("Invalid context ID"): asked once more a second later.
+        try:
+            check(self.coda.command("Processes", "terminate", self.process), f"terminate {self.process}")
+        except CodaError:
+            time.sleep(1.0)
+            check(self.coda.command("Processes", "terminate", self.process), f"terminate {self.process}")
+
+    def run(self, arguments, breaks=(), timeout=60.0, stack_bytes=512):
+        """Runs the program to its end (or the timeout); returns how it ended, as a line."""
+        coda = self.coda
+        # The program's RDebug output, as Logging writeln events.
+        check(coda.command("Logging", "addListener", "ProgramOutputConsoleLogger"), "the log listener")
+        values = check(coda.command("Processes", "start", "", self.executable, arguments, [], True),
+                       f"start {self.executable} for debugging")
+        self.process = values[1]["ID"]
+        self.out(f"started {self.process}")
+        try:
+            ending = self.follow(breaks, time.monotonic() + timeout, timeout, stack_bytes)
+        except BaseException:
+            # Leaves nothing stopped behind: the program is ended (a failed command, Ctrl+C).
+            try:
+                self.terminate()
+                self.out("ended by the debugger after an error of its own")
+            except (CodaError, OSError):
+                pass
+            raise
+        finally:
+            for identifier in self.breakpoints:
+                try:
+                    check(coda.command("Breakpoints", "remove", [identifier]), f"remove {identifier}")
+                except (CodaError, OSError) as error:
+                    self.out(f"warning: {error}")
+        self.out(f"end: {ending}")
+        return ending
+
+    def follow(self, breaks, deadline, timeout, stack_bytes):
+        terminated = False
+        exited_at = None       # when Processes exited came; the details may still follow
+        exit_code = None
+        while True:
+            now = time.monotonic()
+            if exited_at is not None and now - exited_at >= self.EXIT_GRACE:
+                return "ended by the debugger" if terminated else f"exit code {exit_code}"
+            if now >= deadline and exited_at is None:
+                # The program's end may already wait among the events.
+                event = self.next_event(0.2)
+                if event is None:
+                    self.out(f"still running after {timeout} s: ended by the debugger")
+                    self.terminate()
+                    return "timeout"
+            else:
+                event = self.next_event(0.5 if exited_at is not None else min(max(deadline - now, 0.1), 1.0))
+            if event is None:
+                continue
+            service, name, values = event
+            if service == "Logging" and name == "writeln" and len(values) > 1:
+                self.out(f"log: {values[1]}")
+            elif service == "RunControl" and name == "contextSuspended" and values:
+                thread = str(values[0])
+                if not thread.startswith(self.process + "."):
+                    continue    # another process's thread: not this run's to resume
+                pc = (values[1] if len(values) > 1 and isinstance(values[1], int) else 0) & 0xFFFFFFFF
+                reason = values[2] if len(values) > 2 else ""
+                info = values[3] if len(values) > 3 and isinstance(values[3], dict) else {}
+                if reason == "Shared Library":
+                    module = str(info.get("Name", ""))
+                    if module.lower() == self.executable.lower() and self.code_base is None:
+                        self.code_base = info.get("CodeAddress")
+                        self.out(f"loaded {module}: code at 0x{self.code_base:08x}")
+                        self.set_breakpoints(breaks)
+                elif reason == "Breakpoint":
+                    self.out(f"stopped at a breakpoint in {thread}:")
+                    self.report_stop(thread, stack_bytes)
+                elif reason == "Exception":
+                    self.out(f"exception in {thread}: {info.get('message', '')}")
+                    self.report_stop(thread, stack_bytes)
+                    self.terminate()
+                    terminated = True
+                    self.out("ended by the debugger (without it, the system would end the thread with a panic)")
+                    continue
+                elif reason == "Error":
+                    # A panic: the thread stops in the kernel's code; resuming lets the system end it.
+                    self.out(f"error in {thread}: {info.get('message', '')}")
+                    self.report_stop(thread, stack_bytes)
+                else:
+                    self.out(f"stopped in {thread}: {reason} {json.dumps(info)} at {self.where(pc)}")
+                self.resume(thread)
+            elif service == "SymbianOSData" and name == "processExited" and values and values[0] == self.process:
+                kind, category, reason = (list(values[1:4]) + ["", "", ""])[:3]
+                if kind == "panic":
+                    return f"panic {category} {reason}"
+                if terminated:
+                    return "ended by the debugger"
+                if kind == "kill":
+                    return f"exit code {reason}"
+                return f"{kind} {category} {reason}".replace("  ", " ").strip()
+            elif service == "Processes" and name == "exited" and values and values[0] == self.process:
+                exited_at = time.monotonic()
+                exit_code = values[1] if len(values) > 1 else None
+
+    def next_event(self, wait):
+        coda = self.coda
+        if coda.events:
+            return coda.events.pop(0)
+        coda.socket.settimeout(wait)
+        try:
+            message = coda.receive()
+        except socket.timeout:
+            return None
+        finally:
+            coda.socket.settimeout(coda.timeout)
+        if message[:1] != b"E":
+            return None
+        event = coda.handle_event(message)
+        coda.events.remove(event)
+        return event
+
+
+def debug_options(rest):
+    """Takes the debug command's options out of `rest` (what is left are the program's arguments)."""
+    options = {"--symbols": None, "--timeout": 60.0, "--stack": 512, "--break": []}
+    seen = set()
+    index = 0
+    while index < len(rest):
+        name = rest[index]
+        if name not in options:
+            index += 1
+            continue
+        if index + 1 >= len(rest) or rest[index + 1].startswith("--"):
+            raise CodaError(f"{name} needs a value")
+        value = rest[index + 1]
+        del rest[index:index + 2]
+        if name == "--break":
+            options[name].append(value)
+            continue
+        if name in seen:
+            raise CodaError(f"{name} given twice")
+        seen.add(name)
+        if name == "--symbols":
+            options[name] = value
+        elif name == "--timeout":
+            try:
+                options[name] = float(value)
+            except ValueError:
+                raise CodaError(f"--timeout {value}: not a number")
+            if not (math.isfinite(options[name]) and options[name] > 0):
+                raise CodaError("--timeout must be a positive number")
+        else:
+            if not value.isascii() or not value.isdigit() or not 0 <= int(value) <= 4096:
+                raise CodaError("--stack must be a whole number of bytes, 0 to 4096")
+            options[name] = int(value)
+    if options["--break"] and options["--symbols"] is None:
+        raise CodaError("--break needs --symbols")
+    return options
+
+
 def main(arguments):
     if len(arguments) < 2:
         print(__doc__)
@@ -292,6 +568,19 @@ def main(arguments):
             coda.close()
             return 1
         print(process, "ended after about", round(time.monotonic() - started, 1), "s")
+    elif action == "debug":
+        if len(arguments) < 3 or arguments[2].startswith("--"):
+            raise CodaError("debug needs the program's name")
+        rest = arguments[3:]
+        options = debug_options(rest)
+        try:
+            symbols = Symbols(options["--symbols"]) if options["--symbols"] else None
+        except (OSError, ValueError) as error:
+            raise CodaError(f"symbols: {error}")
+        ending = Debugger(coda, arguments[2], symbols).run(rest, options["--break"], options["--timeout"],
+                                                           options["--stack"])
+        coda.close()
+        return 0 if ending == "exit code 0" else 1
     elif action == "call":
         values = coda.command(arguments[2], arguments[3], *[json.loads(a) for a in arguments[4:]])
         print(json.dumps(values, indent=1))

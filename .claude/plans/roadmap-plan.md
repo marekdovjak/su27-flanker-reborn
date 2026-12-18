@@ -17,6 +17,8 @@ _Last updated: 2026-12-18_
   pause without focus; keys and touch work. `architecture.md` "A window with EGL and OpenGL ES 2.0".
 - **M0 step 5 — the budgets**: ✅ Done. A step costs 6.4 us per object on the E7, 3.5 on the 808 (B 20 % faster);
   heap and stack only as the EXE allows, so the simulation goes into its own thread. `architecture.md` "The budgets".
+- **M0 step 6 — debugging**: ✅ Done. `coda.py debug` from the console (logs, breakpoints, registers, callers, panics) on
+  both phones with A and B; Carbide not used. B debuggable on the 808 only as an unsigned package. `architecture.md`.
 
 ## Now
 

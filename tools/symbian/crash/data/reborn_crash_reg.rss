@@ -1,0 +1,14 @@
+// Registers a build of the M0 debugging test in the phone's menu. The build passes CRASH_APP_FILE (the EXE's name,
+// quoted) and CRASH_UID3, so each compiler's build is an application of its own.
+
+#include <appinfo.rh>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 CRASH_UID3
+
+RESOURCE APP_REGISTRATION_INFO
+{
+    app_file = CRASH_APP_FILE;
+    embeddability = KAppNotEmbeddable;
+    newfile = KAppDoesNotSupportNewFile;
+}

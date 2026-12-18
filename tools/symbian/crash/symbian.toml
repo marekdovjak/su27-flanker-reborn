@@ -1,0 +1,16 @@
+# symbian-platform's description of the M0 debugging test built with compiler B (build-clang.sh packs it with this).
+[project]
+name = "reborn_crash_clang"
+kind = "e32-import"
+uid3 = 0xE5270009
+
+[package]
+uid = 0xE5270009
+name = "Reborn crash clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_crash_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn crash clang"
+short_caption = "Crash clang"

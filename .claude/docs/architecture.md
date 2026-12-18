@@ -18,7 +18,8 @@ format and system, as they come), the order of the work (`.claude/plans/roadmap-
 
 - `tools/symbian/` — the M0 hello world (`hello/`), its build in the Symbian VM (`build-hello.cmd`), the VM's
   setup and command runner (`vm/`), the M0 probe with the builds of compilers A and B (`probe/`), the M0 window
-  test with EGL and OpenGL ES 2.0 (`gles/`), the M0 budget program (`budget/`) and the console client for the phone's debug agent CODA (`coda/`): "Building for Symbian".
+  test with EGL and OpenGL ES 2.0 (`gles/`), the M0 budget program (`budget/`), the M0 debugging test (`crash/`), the console client and debugger for the
+  phone's debug agent CODA (`coda/`) and the marker of debuggable images (`e32_debuggable.py`): "Building for Symbian".
 
 Planned: `CMakeLists.txt`, `CMakePresets.json`; each library's folder gets its own doc.
 
@@ -239,7 +240,7 @@ and the build. Hence M0, before the core has code.
 **Verified** 2026-12-17 on the E7 (Belle Refresh) and the 808 (Belle FP1).
 
 - **CODA**, Belle's debug agent (installed in step 1), speaks TCF and installs, starts and reads files without a
-  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|get|remove|install|run|call>`
+  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|get|remove|install|run|debug|call>`
   is this project's client; `tools/symbian/probe/run-on-phone.sh HOST:PORT <name>` installs both probes, waits 10 s
   (an installation keeps the phone busy afterwards), runs each with `-quiet` (no end note) asking CODA nothing while
   it times its steps, fetches the reports into `build/probe/phone/<name>/` and runs `compare.py`, which
@@ -376,6 +377,51 @@ x64):
 - **A screen turn** (808, by hand, four turns): setting the mode and the window 5 to 7 ms, the new EGL surface 95 to
   145 ms, the first swap under 4 ms; three frames later one frame of 510 to 575 ms, which is not the test's own work
   (the system's turn, as it seems). The simulation's clock by deadlines carries it.
+
+#### Debugging from the console (M0 step 6)
+
+**Verified** 2026-12-18 on the E7 and the 808 with A and B: every kind of failure of the test below, and
+breakpoints, from the console; Carbide is not needed.
+
+- **`coda.py HOST:PORT debug EXE [ARG ...] --symbols ELF [--break FUNCTION ...] [--timeout S] [--stack BYTES]`**
+  starts a program under CODA's debugger and prints: its `RDebug` lines (`log: ...`); where its code was loaded; at a
+  breakpoint or a CPU exception the registers, `pc` and `lr` as function+offset, and the words on the stack that
+  point into the program's functions (the callers, as a guess: the client reads no DWARF); a panic's category and
+  reason; how it ended. It ends with 0 only on exit code 0. `--stack` reads 0 to 4096 bytes (default 512); events
+  of other processes are left alone; after any error of its own the debugger ends the program and removes its
+  breakpoints, so nothing stays stopped on the phone. `tools/symbian/coda/symbols.py` reads the ELF's symbol
+  table and demangles names as far as a trace needs. The builds leave the ELF next to the package
+  (`build/symbian/<name>.elf`).
+- **The test** `tools/symbian/crash/` (A and B; UIDs 0xE5270008, 0xE5270009): `log` (five `RDebug` lines through
+  `BreakHere`), `panic` (`REBORN-TEST 42`), `null` (a write to 0), `div0`, `stack` (recursion until the stack ends),
+  `leave` (no trap: panic `E32USER-CBase 65`), `exit` (code 7), each three calls deep. What the debugger shows:
+  a data abort at `CrashInner` with `CrashMiddle`, `CrashOuter` and `E32Main` (B: `main`) on the stack; a divide by
+  zero as a CPU exception in the run-time library with the callers on the stack; a stack overflow as a data abort in
+  `Recurse`; panics with their category and reason and the callers.
+- **CODA's debugger as it behaves**: the program starts stopped; `RunControl contextSuspended` comes for each module
+  loaded (reason `Shared Library`, with `CodeAddress`; the program's own tells where its code is: the address on the
+  phone minus `CodeAddress` plus the ELF's executable segment start, 0x8000 with both compilers, is the ELF's
+  address), at a breakpoint (`Breakpoint`), at a CPU exception (`Exception`, with a message) and at a panic
+  (`Error`); each is resumed with `RunControl resume <thread> 0 1`. Resuming after an exception runs the faulting
+  instruction again, so the debugger ends the program there (`Processes terminate`); after a panic resuming lets the
+  system end it. `SymbianOSData processExited` gives the end: `kill` and the exit code, or `panic`, category, reason;
+  `Processes exited` (the code only) may come first, so the client waits 2 s more for the details.
+  Registers: `Registers getChildren <thread>` gives the group `rgGPR`, its children R0 to R12, SP, LR, PC, CPSR;
+  `getm` reads them all, **big-endian**. `Memory get <process> <address> 1 <size> 0` reads memory (base64).
+  `Breakpoints add {"ID", "Enabled", "Location": "<address>", "ContextIds": [<process>]}`: a Thumb function's
+  breakpoint needs the address with the lowest bit set (a Thumb function at an even address corrupts the code).
+  `Logging addListener ProgramOutputConsoleLogger` brings `RDebug` output as `Logging writeln` events. The 808's
+  CODA setting "breakpoint mode" was left as it was; breakpoints stop with it.
+- **DEBUGGABLE**: the 808's CODA refuses an image without the header flag 0x800 (KImageDebuggable: "ensure the
+  DEBUGGABLE flag is set in its MMP"); the E7's debugs any. A sets it with elf2e32's `--debuggable` (the crash test's
+  build does). symbian-platform has no setting, and its packager and signer refuse an image with the flag
+  ("Unsupported E32 image profile"), so `tools/symbian/e32_debuggable.py` marks it: in an image (the flag and the
+  header's CRC) or in the copy inside an unsigned SIS (also the file's SHA-1 in the controller and the package's two
+  CRC-16 checksums; its docstring gives the formats). It refuses a signed package (a signature would no longer
+  match), a compressed controller, and any layout it does not expect; files are replaced whole, never half-written. B's crash build makes the signed package and an unsigned
+  `reborn_crash_clang_debug.sis` with the copy marked, which installs only where the install server takes unsigned
+  packages (the 808 with ROMPatcher's InstallServer patch). A signed debuggable package from B would need the
+  signing done by this project's own code; not needed so far.
 
 ## The language and the rules of the code
 
