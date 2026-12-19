@@ -5,6 +5,6 @@ reborn_add_library(sim
     Airfields.h Airfields.cpp Stations.h Stations.cpp FlightGroup.h FlightGroup.cpp
     Atmosphere.h Atmosphere.cpp Engines.h Engines.cpp Controls.h Controls.cpp
     PlayerAircraft.h PlayerAircraft.cpp PlayerStep.cpp PlayerRegimes.cpp PlayerCommand.cpp
-    Input.h Input.cpp Keys.h Keys.cpp TrackPlayer.h TrackPlayer.cpp World.h World.cpp
+    Input.h Input.cpp Keys.h Keys.cpp TrackPlayer.h TrackPlayer.cpp Rates.h FrameClock.h FrameClock.cpp World.h World.cpp
     TraceRecorder.h TraceRecorder.cpp
 )

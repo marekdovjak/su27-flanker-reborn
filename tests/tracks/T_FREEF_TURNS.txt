@@ -1,4 +1,5 @@
 # T_FREEF_TURNS: the mission T_FREEF.MIS flown live (FM15, the split forced 0, seed 1234), in the air from the start,
-# its keys scripted in the reference's head. 3200: the whole flight (the flight model's 128 Hz steps, M3 step 7).
-args --mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference
+# its keys given as the recorder's script (the same scripted controls as the reference's head). 3200: the whole flight
+# (the flight model's 128 Hz steps, M3 step 7).
+args --mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,Right@700+10,Right@1100+10,Left@1500+10,Left@1900+10,Right@2300+10,Right@2600+10,Left@3000+10
 until 3200

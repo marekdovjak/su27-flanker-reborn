@@ -145,6 +145,25 @@ TEST_CASE("keys: the master modes, the buttons, the radar's zoom and the ground 
     CHECK(world.keys.groundRadarStep == 0);
 }
 
+TEST_CASE("keys: S stops the clock or goes back to the normal speed; Ctrl+A accelerates it")
+{
+    World& world = freshWorld();
+    world.frameClock.speed = 1;
+    world.handleKey(kKeyS);
+    CHECK(world.frameClock.speed == 0);
+    world.handleKey(kKeyS);
+    CHECK(world.frameClock.speed == 1);
+    world.handleKey(kKeyCtrl);
+    world.handleKey(kKeyA);
+    world.handleKey(kKeyA);
+    CHECK(world.frameClock.speed == 4);
+    world.handleKey(kKeyS); // with Ctrl: the sound, not the pause
+    CHECK(world.frameClock.speed == 4);
+    world.handleKey(static_cast<uint8_t>(kKeyCtrl | kKeyReleased));
+    world.handleKey(kKeyS); // any speed but 1: back to the normal speed
+    CHECK(world.frameClock.speed == 1);
+}
+
 TEST_CASE("keys: the throttle's detents")
 {
     World& world = freshWorld();

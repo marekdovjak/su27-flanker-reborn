@@ -40,3 +40,41 @@ TEST_CASE("trace keys: a name that is none")
     CHECK_FALSE(data::traceKeyCode("0xg1").has_value());
     CHECK_FALSE(data::traceKeyCode("0x123").has_value());
 }
+
+TEST_CASE("trace keys: the recorder's key script, its CTRL steps one after its steps, sorted")
+{
+    std::array<data::ScriptedKey, 16> keys{};
+    size_t badAt = 0;
+    const std::optional<size_t> count = data::parseKeyScript("PageUp@16,Down@280+24,h@8,Add@3+2,0x1d@5,NumPad5@1", keys, badAt);
+    REQUIRE(count.has_value());
+    REQUIRE(*count == 12u);
+    CHECK(keys[0].step == 2u); // NumPad5@1 pressed: handled after step 1
+    CHECK(keys[0].code == 0x4C);
+    CHECK(keys[0].pressed);
+    CHECK(keys[1].step == 3u); // and let go one step later
+    CHECK_FALSE(keys[1].pressed);
+    CHECK(keys[2].step == 4u); // Add@3+2: numpad +
+    CHECK(keys[2].code == 0x4E);
+    CHECK(keys[3].step == 6u); // Add let go, before 0x1d@5 pressed at the same step (the script's order)
+    CHECK(keys[3].code == 0x4E);
+    CHECK_FALSE(keys[3].pressed);
+    CHECK(keys[4].step == 6u);
+    CHECK(keys[4].code == 0x1D);
+    CHECK(keys[4].pressed);
+    CHECK(keys[6].code == 0x23); // h@8
+    CHECK(keys[8].code == 0x69); // PageUp
+    CHECK(keys[8].step == 17u);
+    CHECK(keys[10].code == 0x70); // Down@280+24
+    CHECK(keys[10].step == 281u);
+    CHECK(keys[11].step == 305u);
+    CHECK(data::parseKeyScript("", keys, badAt) == size_t{0});
+    CHECK(data::parseKeyScript("Divide@1", keys, badAt) == size_t{2});
+    CHECK(keys[0].code == 0x55); // the recorder's numpad /: its scan code + 0x20
+    CHECK_FALSE(data::parseKeyScript("H@8,Nothing@9", keys, badAt).has_value());
+    CHECK(badAt == 4u);
+    CHECK_FALSE(data::parseKeyScript("H8", keys, badAt).has_value());
+    CHECK_FALSE(data::parseKeyScript("H@8+", keys, badAt).has_value());
+    CHECK_FALSE(data::parseKeyScript("0x80@1", keys, badAt).has_value());
+    std::array<data::ScriptedKey, 3> few{};
+    CHECK_FALSE(data::parseKeyScript("H@1,J@2", few, badAt).has_value());
+}

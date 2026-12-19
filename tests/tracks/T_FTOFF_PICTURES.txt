@@ -1,0 +1,5 @@
+# T_FTOFF_PICTURES: T_FTOFF_CLOCK's advances again, with pictures that move no step put between the frames by chance
+# (the time between two steps): the same trace as the original's (M3 step 10, the clock an input).
+reference ../clock/T_FTOFF_CLOCK-a.trace
+args --mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference --irregular-pictures 7
+until 3200

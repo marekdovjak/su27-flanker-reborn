@@ -36,8 +36,10 @@ std::string_view loadErrorText(LoadError error)
     return "unknown error";
 }
 
-World::World(const GameData& gameData) : game(gameData)
+World::World(const GameData& gameData, const SimRates& simRates) : game(gameData), rates(simRates)
 {
+    frameClock.setRates(rates);
+    frameClock.setTables(game.tables.frameLevels, game.tables.fastTimeStep);
     airfields.reset(game.tables);
     clouds.seed(game.tables.cloudGenerator);
     // The atmosphere and the engines as FSIM.LBB holds them before any flight (the original keeps both from one flight
@@ -65,9 +67,7 @@ FailureEvent* World::newFailure()
 
 void World::setClock(uint32_t steps)
 {
-    const uint64_t ms = static_cast<uint64_t>(steps) * 1000 / 16;
-    const int32_t sixteenths = x86::shl(static_cast<int32_t>(static_cast<uint32_t>(ms / 125)), 4);
-    clock = static_cast<uint32_t>(x86::sar(sixteenths, 3));
+    clock = frameClock.set(steps);
 }
 
 void World::applyHeader(const data::MissionHeadRecord& missionHead)
@@ -140,7 +140,9 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     playing = options.start == data::MissionStart::Play;
     version = mission.readAs();
     data::MissionHeadRecord missionHead = mission.head();
-    split = version == data::MissionVersion::FM15 ? static_cast<uint8_t>(options.split & 7) : uint8_t{0};
+    // The files below FM15 have no split: the part is 0 there (the pictures predict between the steps).
+    forcedSplit = version == data::MissionVersion::FM15 ? options.split : int8_t{0};
+    split = forcedSplit > 0 ? static_cast<uint8_t>(forcedSplit % rates.flightModelSubSteps) : uint8_t{0};
     if (!playing)
     {
         missionHead.stamp = options.seed;
@@ -161,9 +163,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         {
             airfields.useOlderAirfield(game.tables);
             predictOn = true;
+            forcedSplit = 0;
             split = 0;
         }
     }
+    frameClock.predict = predictOn;
     applyHeader(missionHead);
 
     data::MissionRecordCursor cursor = mission.records();
@@ -265,6 +269,85 @@ bool World::endFrame()
     }
     flightEnd = kFlightOn;
     return false;
+}
+
+void KeyQueue::push(uint8_t key)
+{
+    slots_[write_] = key;
+    const size_t next = (write_ + 1) % kSlots;
+    if (next != read_)
+    {
+        write_ = next;
+    }
+}
+
+uint8_t KeyQueue::pop()
+{
+    if (read_ == write_)
+    {
+        return 0;
+    }
+    const uint8_t key = slots_[read_];
+    read_ = (read_ + 1) % kSlots;
+    return key;
+}
+
+void World::catchUpSubSteps()
+{
+    // The step the time reached: the sub-steps its part has grown by since its steps ran.
+    const int32_t subSteps = rates.flightModelSubSteps;
+    if (split != 0 && fmStepsDue != 0 && subSteps - split < fmStepsDue)
+    {
+        fmStepsLeft = static_cast<int16_t>(fmStepsDue + split - subSteps);
+        fmStepsDue = static_cast<int16_t>(subSteps - split);
+        if (version > data::MissionVersion::FM12)
+        {
+            flightModelSteps(fmStepsLeft);
+        }
+    }
+}
+
+FrameEnd World::runFrame(int64_t advanceMs, FrameListener* listener)
+{
+    beginFrame();
+    return runSteps(advanceMs, listener);
+}
+
+FrameEnd World::runSteps(int64_t advanceMs, FrameListener* listener)
+{
+    frameClock.advance(advanceMs);
+    // The part the steps use: the clock's, or the one forced (the references); always 0 below FM15.
+    if (!predictOn)
+    {
+        split = forcedSplit >= 0 ? static_cast<uint8_t>(forcedSplit % rates.flightModelSubSteps)
+                                 : static_cast<uint8_t>(frameClock.part);
+    }
+    const uint32_t target = frameClock.steps;
+    for (;;)
+    {
+        for (uint8_t key = keyQueue.pop(); key != 0; key = keyQueue.pop())
+        {
+            handleKey(key);
+        }
+        if (target < clock)
+        {
+            break;
+        }
+        if (target == clock)
+        {
+            catchUpSubSteps();
+            break;
+        }
+        if (!step())
+        {
+            return FrameEnd::FlightEnded;
+        }
+        if (listener != nullptr && !listener->afterStep(*this))
+        {
+            return FrameEnd::Stopped;
+        }
+    }
+    return endFrame() ? FrameEnd::FlightEnded : FrameEnd::Going;
 }
 
 void World::flightModelSteps(int16_t& count)
@@ -384,9 +467,10 @@ bool World::step()
             }
         }
     }
-    fmStepsLeft = static_cast<int16_t>(fmStepsLeft + 8);
+    const int16_t subSteps = rates.flightModelSubSteps;
+    fmStepsLeft = static_cast<int16_t>(fmStepsLeft + subSteps);
     clock = x86::add(clock, 1u);
-    fmStepsDue = static_cast<int16_t>(8 - split);
+    fmStepsDue = static_cast<int16_t>(subSteps - split);
     fmStepsLeft = static_cast<int16_t>(fmStepsLeft - fmStepsDue);
     if (version > data::MissionVersion::FM12)
     {

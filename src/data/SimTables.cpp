@@ -234,6 +234,24 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         return std::nullopt;
     }
     tables.atmosphere = *atmosphere;
+    for (size_t i = 0; i < kFrameLevels; ++i)
+    {
+        const uint32_t at = kFrameLevelsAddress + static_cast<uint32_t>(i * 12);
+        const std::optional<int32_t> period = intAt(*image, at);
+        const std::optional<int32_t> spare = intAt(*image, at + 4);
+        const std::optional<int32_t> times = intAt(*image, at + 8);
+        if (!period || !spare || !times)
+        {
+            return std::nullopt;
+        }
+        tables.frameLevels[i] = {*period, *spare, *times};
+    }
+    const std::optional<uint32_t> fastTimeStep = wordAt(*image, kFastTimeStepAddress);
+    if (!fastTimeStep)
+    {
+        return std::nullopt;
+    }
+    tables.fastTimeStep = *fastTimeStep;
     return tables;
 }
 

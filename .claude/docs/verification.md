@@ -46,7 +46,8 @@ aircraft the atmosphere, the flight regimes (lift, drag, thrust, the angle of at
 
 - **The split of the 128 Hz steps**: between two objects' 1/16 s steps there are always 8 flight-model steps; how many
   of them run at a step's end, after its objects' step, is the 1/128 s part of the time past the last whole step, and
-  the other 8 minus it run before the next step's objects (**read**). With every
+  the other 8 minus it run before the next step's objects, those a later picture's time reaches before then at that
+  picture (**read**; `sim.md` "The time loop"). With every
   picture on time the clock moves by whole picture periods and two runs of the original split alike at every step; a
   late picture moves the split, and from that step the world differs (**verified** 2026-12-17). A track records the
   controls, not the split.
@@ -185,9 +186,15 @@ repository's own writer (`trace.md` "The recorder writes this format"). The proc
    the normal speed and at 8 times). A live flight's can: `GENERAL5` (seed 1234, the autopilot) flown at 4 and 8 times
    differs from the normal speed from about step 3,840 in one missile's pose, and its two runs at 4 or 8 times differ
    from each other there too, while its two runs at the normal speed agree for 4,000 steps; `T_FREEF` and `S_LEAD_1`
-   (1,600 steps) and M2's two live flights (3,200 steps) are the same at both speeds (**verified** 2026-12-19; the
-   cause not found, **guess**: a value the original's drawing writes once a picture is read by the simulation). So
-   tracks are recorded at 8 times, live flights at the normal speed.
+   (1,600 steps) and M2's two live flights (3,200 steps) are the same at both speeds (**verified** 2026-12-19). The
+   cause (**read** 2026-12-19, its check M6c): an infrared missile's step reads the sun's direction and light, which
+   the picture sets every 8th picture from the time of day (`sim.md` "What the simulation reads from the picture"): at
+   the normal speed that is every few steps, at 8 times every 16 or more and at moments the wall clock picks, so a
+   missile near the sun's cone is lost to the sun (or not) at another step. So tracks are recorded at 8 times, live
+   flights at the normal speed.
+8. **The clock's time**: the recorder writes each step's `time.ms`, the time its picture set (`trace.md`). Without the
+   split forced (the harness's `split=clock`) a live flight flies with the split the wall clock gives; two runs then
+   differ (from step 0, in the split) and each is replayed from its own times ("The simulation's gate").
 
 What the first recordings gave (**verified** 2026-12-19, the original under the harness, two runs each): all 22 demo
 tracks at 8 times and the live `T_FREEF` and `S_LEAD_1` (1,600 steps, seed 1234, the autopilot on at step 8) the same
@@ -214,15 +221,19 @@ and differs from the whole flight at step 600. The time: all 22 demos and the tw
 ## The independence of the simulation
 
 The simulation's input is the mission, the controls of each step and the clock: when the program advances it and by
-how much. With the same input the state is the same whatever draws it. A permanent test replays one recorded clock
-sequence through: headless; each renderer; F12 switched during the flight; sound off; irregular drawing times. All
-traces must be equal.
+how much (each picture's advance, `sim.md` "The time loop"; where the simulation reads what the picture writes, the
+pictures' moments are those advances, `sim.md` "What the simulation reads from the picture"). With the same input the
+state is the same whatever draws it. A permanent test replays one recorded clock sequence through: headless; each
+renderer; F12 switched during the flight; sound off; irregular drawing times. All traces must be equal. The first
+(M3 step 10): `sim-T_FTOFF_PICTURES`, a recorded clock flown headless with about 3,200 pictures more put between at
+random moments: the same trace as the original's.
 
 ## Record and replay
 
 A flight recorded by this program and played back by it gives the same trace. In the older modes the track is enough.
 For `FM15` the split must be the same too: how, `decisions.md` "Waiting for Marek" (leaning to a fixed split in live
-flight, confirmed in M3).
+flight, confirmed in M3). Either way works (M3 step 10): a forced split replays by itself, and a flight flown by the
+clock replays from each step's time (`--clock-from`).
 
 ## The simulation's gate
 
@@ -230,7 +241,8 @@ Each reference flight is run by this program's simulation and compared with the 
 trace `a`, with the flight's noise list): `ctest` `sim-<flight>` runs `reborn --game <folder> --headless --trace <file>`
 with the flight's arguments and then `trace-diff --until <step>`. `tests/tracks/<flight>.txt` holds two lines: `args`
 (the flight's arguments; `@reference` stands for the reference trace's path, for its scripted controls) and `until`
-(the steps before it must agree). The test passes while the first difference is not before that step, so what once
+(the steps before it must agree), and may name a recording of its own (`reference <path>` from the references' folder,
+no noise list) in place of the manifest's. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 
@@ -239,9 +251,18 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
 | `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the ground unit (M6a) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
-| `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
+| `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
+| `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |
+| `T_FREEF_CLOCK` | the same with `T_FREEF.MIS` | the whole flight (3,200 steps) | none |
+| `T_FTOFF_PICTURES` | `T_FTOFF_CLOCK`'s and `--irregular-pictures 7` | the whole flight (3,200 steps) | none |
 
-The heads agree for all four (the flight, the file and its SHA-256, the mode, the split, the seed, the scripted
+The `*_CLOCK` flights (**verified** 2026-12-19) are the original's live flights with the split its clock gave (the
+harness at the normal speed, the same seed and keys as `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, each step's `time.ms`
+recorded; their splits 0..7, about half 0 and half 1; 11 late pictures that ran two steps in `T_FTOFF_CLOCK`),
+recorded once (two runs differ, by the clock; both runs of each replay whole) beside the references in `../clock/`
+(`tests/tracks/<flight>.txt`'s `reference` line); without them their tests are skipped.
+
+The heads agree for all (the flight, the file and its SHA-256, the mode, the split, the seed, the scripted
 controls). The fields the simulation does not write yet are noted by `trace-diff` and not compared (`sim.md` "The
 trace").
 

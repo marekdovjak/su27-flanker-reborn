@@ -10,6 +10,8 @@
 #include "sim/GameData.h"
 #include "sim/TraceRecorder.h"
 #include "sim/World.h"
+#include "core/Random.h"
+#include "core/X86.h"
 
 #include <array>
 #include <cstdarg>
@@ -142,11 +144,58 @@ bool readFlightFile(const Options& options, const std::string& name, std::string
     return false;
 }
 
-// A scripted key: before the step it is given in, pressed or let go.
-struct ScriptedKey
+// The frame loop's listener: after each step the trace's record, the script's keys of the next step into the key queue
+// (the original reads them at the loop's top), the end at the quit (the end dialog) or at the step limit.
+class HeadlessRun final : public sim::FrameListener
 {
-    uint32_t step = 0;
-    uint8_t code = 0;
+public:
+    HeadlessRun(sim::TraceRecorder* recorder, const std::vector<data::ScriptedKey>& keys, uint32_t steps)
+        : recorder_(recorder), keys_(keys), steps_(steps)
+    {
+    }
+
+    void pushKeys(sim::World& world)
+    {
+        for (; nextKey_ < keys_.size() && keys_[nextKey_].step <= done; ++nextKey_)
+        {
+            const data::ScriptedKey& key = keys_[nextKey_];
+            world.keyQueue.push(key.pressed ? key.code : static_cast<uint8_t>(key.code | sim::kKeyReleased));
+        }
+    }
+
+    bool afterStep(sim::World& world) override
+    {
+        if (recorder_ != nullptr)
+        {
+            error = recorder_->record(world, done);
+            if (error != data::TraceWriteError::None)
+            {
+                return false;
+            }
+        }
+        ++done;
+        if (world.flightEnd == sim::kFlightQuit)
+        {
+            quit = true; // the end dialog: the next key read ends the flight
+            return false;
+        }
+        if (done >= steps_)
+        {
+            return false;
+        }
+        pushKeys(world);
+        return true;
+    }
+
+    uint32_t done = 0;
+    bool quit = false;
+    data::TraceWriteError error = data::TraceWriteError::None;
+
+private:
+    sim::TraceRecorder* recorder_;
+    const std::vector<data::ScriptedKey>& keys_;
+    uint32_t steps_;
+    size_t nextKey_ = 0;
 };
 
 std::string baseName(const std::string& path)
@@ -224,10 +273,12 @@ int runHeadlessFlight(const Options& options)
         }
     }
 
-    // The scripted controls of another trace (a mission flown by a script).
+    // The scripted controls: another trace's (a mission flown by a script) or a key script.
     std::vector<uint8_t> controlsBytes;
     data::TraceReader controlsTrace;
     std::vector<data::TraceControl> controls;
+    std::vector<data::ScriptedKey> scriptedKeys;
+    std::vector<std::string> controlNames;
     if (!options.controlsFrom.empty())
     {
         std::string error;
@@ -246,24 +297,77 @@ int runHeadlessFlight(const Options& options)
         {
             controls.push_back(controlsTrace.control(i));
         }
-    }
-    // The scripted controls as keys of the frame before their step (version 1 knows only keys).
-    std::vector<ScriptedKey> scriptedKeys;
-    for (const data::TraceControl& control : controls)
-    {
-        const std::string_view controlName = control.control;
-        std::optional<uint8_t> code;
-        if (controlName.substr(0, data::kTraceKeyPrefix.size()) == data::kTraceKeyPrefix)
+        // Version 1 knows only keys: each a key of the frame before its step.
+        for (const data::TraceControl& control : controls)
         {
-            code = data::traceKeyCode(controlName.substr(data::kTraceKeyPrefix.size()));
+            const std::string_view controlName = control.control;
+            std::optional<uint8_t> code;
+            if (controlName.substr(0, data::kTraceKeyPrefix.size()) == data::kTraceKeyPrefix)
+            {
+                code = data::traceKeyCode(controlName.substr(data::kTraceKeyPrefix.size()));
+            }
+            if (!code || (control.value != 0 && control.value != 1))
+            {
+                logf("%s: the scripted control %s = %d is no key pressed (1) or let go (0)",
+                     options.controlsFrom.c_str(), text(controlName).c_str(), static_cast<int>(control.value));
+                return kExitFailed;
+            }
+            scriptedKeys.push_back({control.step, *code, control.value != 0});
         }
-        if (!code || (control.value != 0 && control.value != 1))
+    }
+    else if (!options.keys.empty())
+    {
+        std::vector<data::ScriptedKey> parsed(2 * (options.keys.size() / 3 + 1));
+        size_t badAt = 0;
+        const std::optional<size_t> count = data::parseKeyScript(options.keys, parsed, badAt);
+        if (!count)
         {
-            logf("%s: the scripted control %s = %d is no key pressed (1) or let go (0)", options.controlsFrom.c_str(),
-                 text(controlName).c_str(), static_cast<int>(control.value));
+            logf("--keys: '%s' is no key Name@step[+held] (at character %zu)", options.keys.c_str(), badAt + 1);
             return kExitFailed;
         }
-        scriptedKeys.push_back({control.step, static_cast<uint8_t>(control.value != 0 ? *code : *code | 0x80)});
+        parsed.resize(*count);
+        scriptedKeys = parsed;
+        controlNames.reserve(scriptedKeys.size());
+        for (const data::ScriptedKey& key : scriptedKeys)
+        {
+            std::array<char, 4> nameScratch{};
+            controlNames.push_back(std::string(data::kTraceKeyPrefix) +
+                                   text(data::traceKeyName(key.code, nameScratch)));
+            controls.push_back({key.step, controlNames.back(), key.pressed ? 1 : 0});
+        }
+    }
+
+    // The clock's input: each step's time from another trace (its frames as the original's clock gave them).
+    std::vector<uint8_t> clockBytes;
+    data::TraceReader clockTrace;
+    std::vector<int64_t> stepTimes;
+    if (!options.clockFrom.empty())
+    {
+        std::string error;
+        if (!readWholeFile(options.clockFrom, clockBytes, error))
+        {
+            logf("%s", error.c_str());
+            return kExitFailed;
+        }
+        const data::TraceError traceError = clockTrace.open(clockBytes);
+        if (traceError != data::TraceError::None)
+        {
+            logf("%s: %s", options.clockFrom.c_str(), text(data::traceErrorText(traceError)).c_str());
+            return kExitFailed;
+        }
+        const std::optional<size_t> timeField = clockTrace.stepFields().find("time.ms");
+        if (!timeField)
+        {
+            logf("%s: no step field time.ms: no clock to fly by", options.clockFrom.c_str());
+            return kExitFailed;
+        }
+        const data::TraceField& field = clockTrace.stepFields().field(*timeField);
+        data::TraceCursor cursor = clockTrace.steps();
+        data::TraceStep step;
+        while (cursor.next(step))
+        {
+            stepTimes.push_back(data::traceValue(field, step.values).asInt());
+        }
     }
 
     // The world.
@@ -271,7 +375,8 @@ int runHeadlessFlight(const Options& options)
     sim::LoadOptions load;
     load.start = playing ? data::MissionStart::Play : data::MissionStart::Fly;
     load.seed = options.seed;
-    load.split = static_cast<uint8_t>(options.split < 0 ? 0 : options.split);
+    load.split = !options.clockFrom.empty() ? sim::LoadOptions::kSplitFromClock
+                                            : static_cast<int8_t>(options.split < 0 ? 0 : options.split);
     load.track = isTrack ? &track : nullptr;
     const sim::LoadResult result = world->load(mission, load);
     if (result.error != sim::LoadError::None)
@@ -300,9 +405,10 @@ int runHeadlessFlight(const Options& options)
     std::array<char, 65> sha{};
     data::sha256ToHex(data::Sha256::of(bytes), sha);
     const std::string mode = text(data::missionVersionText(world->version));
-    const std::string split = world->version == data::MissionVersion::FM15
-                                  ? "forced " + std::to_string(static_cast<unsigned>(world->split))
-                                  : std::string("none");
+    const bool clockSplit = world->version == data::MissionVersion::FM15 && world->forcedSplit < 0;
+    const std::string split = world->version != data::MissionVersion::FM15 ? std::string("none")
+                              : clockSplit ? std::string("clock")
+                                           : "forced " + std::to_string(static_cast<unsigned>(world->split));
     const std::string seed = std::to_string(world->head.stamp);
     if (tracing)
     {
@@ -315,6 +421,7 @@ int runHeadlessFlight(const Options& options)
         info.split = split;
         info.seed = seed;
         info.controls = controls;
+        info.timeField = clockSplit;
         const data::TraceWriteError error = recorder.begin(info);
         if (error != data::TraceWriteError::None)
         {
@@ -323,39 +430,65 @@ int runHeadlessFlight(const Options& options)
         }
     }
 
-    // The steps, a frame each: the frame's start, the script's keys of the step, the step, the frame's end.
-    uint32_t done = 0;
-    size_t nextKey = 0;
+    // The frames: headless a picture after each step (its time the next step's first ms), or each step's frame at the
+    // time the clock trace gives; with --irregular-pictures, pictures that move no step put between by chance.
+    if (!stepTimes.empty() && stepTimes.size() < steps)
+    {
+        steps = static_cast<uint32_t>(stepTimes.size());
+    }
+    HeadlessRun run(tracing ? &recorder : nullptr, scriptedKeys, steps);
+    core::random::SimRandom pictureChance;
+    pictureChance.seed(static_cast<uint32_t>(options.irregularPictures < 0 ? 0 : options.irregularPictures));
+    run.pushKeys(*world);
     bool ended = false;
-    for (; done < steps; ++done)
+    uint32_t pictures = 0;
+    uint32_t emptyPictures = 0;
+    while (run.done < steps)
     {
         world->beginFrame();
-        for (; nextKey < scriptedKeys.size() && scriptedKeys[nextKey].step <= done; ++nextKey)
+        sim::FrameClock& time = world->frameClock;
+        const int64_t frameTime = stepTimes.empty() ? time.firstMsOfStep(core::x86::add(world->clock, 1u))
+                                                    : stepTimes[run.done];
+        if (options.irregularPictures >= 0)
         {
-            world->handleKey(scriptedKeys[nextKey].code);
-        }
-        if (!world->step())
-        {
-            ended = true;
-            break;
-        }
-        if (tracing)
-        {
-            const data::TraceWriteError error = recorder.record(*world, done);
-            if (error != data::TraceWriteError::None)
+            // Up to two pictures before it, each at a time before the next step's start.
+            const int64_t before = time.firstMsOfStep(core::x86::add(world->clock, 1u)) - 1;
+            for (int16_t extra = static_cast<int16_t>(pictureChance.draw(3)); extra > 0 && time.timeMs < before; --extra)
             {
-                logf("The trace's step %u: %s", static_cast<unsigned>(done),
-                     text(data::traceWriteErrorText(error)).c_str());
-                return kExitFailed;
+                const int64_t at = time.timeMs + static_cast<int64_t>(pictureChance.draw(static_cast<int32_t>(
+                                                     before - time.timeMs < 0x7FFF ? before - time.timeMs : 0x7FFF))) + 1;
+                const uint32_t stepsBefore = run.done;
+                ++pictures;
+                if (world->runSteps(at - time.timeMs, &run) != sim::FrameEnd::Going)
+                {
+                    break;
+                }
+                emptyPictures += run.done == stepsBefore ? 1u : 0u;
+                world->beginFrame();
             }
         }
-        if (world->endFrame())
+        const uint32_t before = run.done;
+        ++pictures;
+        const sim::FrameEnd end = world->runSteps(frameTime - time.timeMs, &run);
+        if (run.error != data::TraceWriteError::None)
+        {
+            logf("The trace's step %u: %s", static_cast<unsigned>(run.done),
+                 text(data::traceWriteErrorText(run.error)).c_str());
+            return kExitFailed;
+        }
+        if (end == sim::FrameEnd::FlightEnded || run.quit)
         {
             ended = true;
-            ++done;
             break;
         }
+        if (run.done == before && end == sim::FrameEnd::Going)
+        {
+            logf("%s: the time %lld of step %u reaches no step: the clock trace is not this flight's",
+                 options.clockFrom.c_str(), static_cast<long long>(frameTime), static_cast<unsigned>(run.done));
+            return kExitFailed;
+        }
     }
+    const uint32_t done = run.done;
 
     // A track's end and its own quit finish it, as the script's last step finishes a mission flown; the game's quit
     // in a mission flown and a step limit before a track's end cut it short.
@@ -369,6 +502,11 @@ int runHeadlessFlight(const Options& options)
                                             : std::string();
     logf("%s %s: %s, %u steps%s%s", playing ? "Played" : "Flew", fileName.c_str(), mode.c_str(),
          static_cast<unsigned>(done), endText.empty() ? "" : ", ended by ", endText.c_str());
+    if (options.irregularPictures >= 0 || !stepTimes.empty())
+    {
+        logf("Pictures: %u, %u of them put between without a step", static_cast<unsigned>(pictures),
+             static_cast<unsigned>(emptyPictures));
+    }
     if (isTrack)
     {
         logf("The track's records read: %u of %u", static_cast<unsigned>(world->track.recordsRead()),

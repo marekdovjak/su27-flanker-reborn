@@ -1,0 +1,6 @@
+# T_FTOFF_CLOCK: the mission T_FTOFF.MIS flown live (FM15, seed 1234) with the split as the original's clock gave it, its
+# keys scripted and each step's time (time.ms) in its recording, made once beside the references (no noise list). Flown
+# from that time: the same splits and state at every step (M3 step 10, verification.md "The simulation's gate").
+reference ../clock/T_FTOFF_CLOCK-a.trace
+args --mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference
+until 3200
