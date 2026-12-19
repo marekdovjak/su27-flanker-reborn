@@ -84,6 +84,7 @@ _Last updated: 2026-12-19_
 - **M3 steps 8, 9, 10 — live flight and the clock**: ✅ Done. `--keys`, the time loop from the clock's advances
   (`FrameClock`, the rates as parameters); two live flights the original flew by its own clock replayed the same at
   every step; GENERAL5's cause named (the sun, refreshed per picture). The live split decided: fixed 0. `sim.md`.
+- **M4's steps written** (2026-12-19, below).
 
 ## M0: the Symbian question
 
@@ -316,11 +317,157 @@ step of those flights on the E7 fits the budget; and the `sim-*` tests run in th
 
 ## M4: the classic renderer (flat)
 
-- Models, terrain, the original's 3D pipeline, the software rasteriser, palette and time of day, the 2D overlay list
-  with the HUD's basics.
+What is there from M3: the player's flight the same as the original's at every step, headless in every program
+(`sim.md`); `World::runFrame` with the clock's advances as its input and the pictures' pacing (`FrameClock`); the
+palette, the pictures (the cockpit's, `sun.img`, `htan.img`) and the fonts converted (`pictures.md`); the map's blocks
+read whole with their tiles' items and meshes (`map.md`); the object kinds and their models' names (`data.md` "The
+object kinds"); `render/classic`'s frame presenter and the data viewer's capture (`render-gl.md`, `app.md`); the
+recorder on this machine and the references in `REBORN_TRACES_DIR`. What the picture needs that the simulation does not
+(**read**): the models of `SHPLIB.LBB`, the time of day's keys in `FS.LBB`, the sky's and the ground's colour tables, the
+cells' objects of the map blocks (the buildings, the airfields), the HUD's layout `hsu27hud.dat`. What the reference
+flights meet: all three by day with the player alone; `AIR1` over `MAP0.LBB` in the older mode, whose drawn poses the
+original predicts up to 20 ms ahead by the wall clock (so its frames are recorded with the prediction off); the live
+flights over `MAP.LBB`, `T_FTOFF_CLIMB` from a runway among the airfield's buildings.
 
-Done when, in the chosen frames of that track, the 3D world (cockpit and HUD masked) matches the original's pixel for
-pixel wherever two runs of the original agree, and a mission flies live with the keyboard.
+How the frames are compared (`verification.md` "Frames and the debriefing"): 8-bit frames index for index at chosen
+steps, each reference frame recorded twice and the pixels the two runs disagree on left out (the frame's noise); in M4
+the 3D world inside the view's rectangle, not the cockpit, the HUD and the status line drawn over it; the frame's
+palette on its own. Two layers place a difference: the 2D primitives the 3D pipeline gives the rasteriser (the
+polygons with their corners, colours and fill modes, in the original's order) and the pixels the rasteriser makes of
+them.
+
+The steps (1, 3, 4 and 6 do not depend on each other and can go at once; 2 needs 1, and 3 closes with 2's frames; 5
+needs 2 and 4; 7 needs 3, 5 and 6; 8 needs 7; 9 needs 3, 4 and 5 and can go beside 7 and 8; 10 needs 8 and 9; 11 needs
+8):
+
+1. **The frames' files and `tools/frame-diff`** (`data`, `tools/`): a reference frame's format: the 8-bit frame (640 x
+   480 frame indices) and its 256 colours; the picture's inputs (the flight's step and time, the picture's number since
+   the flight began, the view and its rectangle, the camera's pose and corners, the time of day's state the picture
+   drew with: the sun's direction and light, the ambient light, the camera's flags and the step they were refreshed
+   at; the drawn poses' prediction); optionally the 3D world's frame before the 2D overlay and the 2D primitives the
+   scene gave the rasteriser (each call with its arguments and the drawing state: the colours, the fill mode, the
+   pattern, the clip rectangle, the view centre); a manifest per flight naming its frames. The reader and writer as
+   portable code in `data` (the recorder, `reborn` and the Symbian program share them); the frame as an 8-bit BMP with
+   its palette, so any viewer shows it. `tools/frame-diff` compares two frames, or a frame with the original's pair:
+   the pixels that differ inside a rectangle and beyond the pair's noise, their count, the first, a picture of them;
+   and two primitive lists item by item (the first that differs, with both). Tests: frames and lists written by the
+   tests (equal, a pixel changed, a corner moved, an item missing, cut short, a wrong version, damaged). Docs:
+   `frames.md` (new, its line in `docs-index.md`), `verification.md` "Frames and the debriefing", `data.md`, `build.md`.
+2. **The reference frames** (the harness on this machine, not in this repository; what it records is Marek's choice,
+   `decisions.md` once made): the recorder writes step 1's frames at the steps a manifest gives, the original as
+   shipped in its software driver (classic flat, none of the shim's changes to the picture), the trace beside them as
+   before. Recorded twice each: `AIR1` (the prediction off), `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, every 80th step (5
+   s), in the views they fly in, and the same again in the outside view (F2 from the first step; a view changes no
+   state). Checked: each flight's trace still equals its reference (neither the shim nor the view moves a step); each
+   pair under `frame-diff`: every frame's noise counted, and a frame whose two runs differ in more than a few pixels
+   looked into before it is a reference; kept beside the traces in `REBORN_TRACES_DIR` (never committed);
+   `reference-frames-*` in `ctest` compare each pair. Docs: `verification.md` "Recording a reference", "The reference
+   flights" (without the harness's code).
+3. **The rasteriser** (`render/classic`, portable code): the original's 8-bit target (its size, stride, view centre and
+   clip rectangle), the colours (the engine's colour + 10), the fill modes (solid, the two-colour patterns of 4 x 4 and
+   8 x 8 anchored to the screen, the same with their clear bits transparent, the recolour), the polygon's fill (its
+   edges' steps and rows, the 16-bit division's fault), the lines (clipped, both ends drawn), polylines and thick
+   lines, pixels and markers, symbols and glyphs (the bits' order, the hot spot), text in a font, the pictures with
+   their transparent runs (`pictures.md`'s forms), rectangles; the original's slips that change a pixel kept. It builds
+   without GL (the frame presenter beside it, `build.md`). Checked: against the original's own routines run from the
+   player's `FSIM.LBB` (x86, as M1 step 6), each with its drawing state set by the test, over millions of random calls
+   (polygons of every shape, size and clip; every fill mode and pattern; symbols, texts, pictures); then each
+   reference frame's primitives (step 2) drawn by this rasteriser give the original's 3D world's frame pixel for pixel
+   (`frame-replay-*`): the first frames of this program compared. Docs: `render-classic.md` (new, its line in
+   `docs-index.md`; the frame presenter moves there from `render-gl.md`), `build.md`.
+4. **The picture's data** (`data`): the models (`SHPLIB.LBB`'s and the game folder's: the head, the vertices and their
+   scale, the faces of each kind, the parts and their commands, the levels of detail, the shadow, the colours); the
+   cells' objects of the map blocks (each entry's kind, place and heading; `map.md`'s class `0x2004`); the time of
+   day's keys (`FS.LBB`'s `c*.bin`: the sun's light, the ambient, the sun's azimuth and elevation, the day's colours)
+   and their table of times, the time windows of the camera's flags; the sky's bands, the ground's styles, the
+   shading's colour ramps and the colours' brightness, the dots' symbols, the HUD's layout `hsu27hud.dat` (its places
+   and glyphs); each from `FSIM.LBB` at its place or from `FS.LBB`. Tests: files written by the tests, damaged ones
+   too; locally every model and key file of the game reads, and the cells' objects of both maps. Docs: `models.md`
+   (new, its line in `docs-index.md`), `map.md`, `data.md` "FSIM.LBB as data", `pictures.md`.
+5. **The views' cameras and the time of day** (`scene`, `sim`): the time of day as the original computes it every 8th
+   picture (the keys interpolated, the sun's direction and light, the ambient, the day's colours in the frame's
+   palette, the camera's flags by the time windows, the sun's fade and glare, the fade by the player's g, the cockpit's
+   light and its pictures mapped again), kept in the simulation's frame, since the simulation reads the sun
+   (`sim.md` "What the simulation reads from the picture"); headless from the refresh step a reference frame names.
+   The frame snapshot (`architecture.md` "The simulation and the picture"); the drawn poses (predicted below `FM15`);
+   the cockpit view F1 (the camera at the player's drawn pose and eye, its look angles from a track or the numpad's
+   pan, kept for the simulation; its view rectangle and corners) and the outside view F2 (the object followed, its
+   distance and direction, the numpad's commands, the camera kept above the ground); the other views M6e. Checked: at
+   every reference frame the camera's pose, rectangle and corners, the time of day's state and the frame's palette
+   equal the recorded ones; the data viewer's cockpit pages get the original's RGB in the kept colours too (M2's
+   open point). Docs: `scene.md` (new, its line in `docs-index.md`), `sim.md`, `pictures.md`, `architecture.md` "The
+   simulation and the picture".
+6. **The camera and the 3D pipeline** (`render/classic`): the camera (its view, scale, half sizes and corners from the
+   view's rectangle, its own transform from the pose's inverse, the distance and sphere tests), the transforms (a pose
+   into camera space with its shift and unit, the eye in the model's frame, the vertices into 16-bit camera space,
+   projected or not), the clipping and the projection (the outcodes, the edges cut against the planes in 16 bits, the
+   corners projected), the draw pool and the draw list (its limits, the sort far to near as the original sorts, so
+   items of equal depth keep its order), the draw items' kinds. A polygon the original would loop on for ever (fewer
+   than 3 corners) is dropped and logged. Checked: each routine against the original's own (x86) over millions of
+   inputs: the camera's preparation, a transform's, the vertices, the clipper with every outcode, the sort with equal
+   depths. Docs: `render-classic.md`, `core.md` (math added there).
+7. **The sky, the sun and the ground** (`render/classic`, `app`): the sky's and the ground's bands from the altitude and
+   the horizon's dip, the sun's picture and glare, the tiles' tree around the camera (the levels, their reaches by the
+   altitude, the culling), the tiles' polygons by their styles (the depth by the style, outline or fill by the detail),
+   points, the meshes' near, far and low faces, the ground's dots; the map blocks the drawing reads kept apart from the
+   simulation's (their shared cache's effect is M6's, `sim.md`). The first pictures of the simulation: `reborn --game
+   <folder> --play <track> | --mission <file> --headless --pictures <folder> --picture-steps <manifest> [--view
+   outside]` writes step 1's frames at the manifest's steps; `ctest`'s `frame-<flight>` (with the game and the
+   references) draws them and compares them with `frame-diff`; it passes while no frame differs in more pixels beyond
+   the noise than `tests/frames/<flight>.txt` allows, lowered as the steps land and never raised. Checked: every
+   reference frame's primitives of the sky, the sun and the ground equal the recorded ones in their order (the
+   objects' left out), and the frames with no object in view pixel for pixel. Docs: `render-classic.md`, `map.md`,
+   `app.md`, `verification.md`, `build.md`.
+8. **The models and the objects** (`render/classic`, `scene`): a model drawn (the level of detail by the distance, the
+   faces of each kind, the colour word, the sun's and the ambient light into the ramps' shades, the shadow along the
+   sun by day, the parts' tree with its commands and the moving parts from the object's state words: the player's
+   gear, flaps and surfaces from `sim`; the nested shapes, the mirrored halves); an object near as its model, farther
+   as a glyph, farthest as a pixel; the cells' objects at their places; the world's order of drawing (the objects, the
+   sky and the sun, the ground, the objects drawn last). Checked: every reference frame's primitives equal the recorded
+   ones; every reference frame's 3D world pixel for pixel wherever the two originals agree, in both views (`frame-*`
+   with 0 allowed): M4's gate. Docs: `render-classic.md`, `models.md`, `scene.md`, `verification.md` "The gate by
+   stage".
+9. **The 2D overlay: the cockpit's picture, the HUD's basics, the status line** (`scene`, `render/classic`): the overlay
+   list (lines, polygons, glyphs, texts and pictures in palette colours, in the original's 640 x 480 coordinates) drawn
+   by step 3's rasteriser; the cockpit's picture by the look's pan, the world showing through its gaps; the HUD in the
+   navigation mode from `hsu27hud.dat` (the mode's name, the heading tape, the speed, the altitude or the height above
+   the ground, the pitch line, the aircraft symbol by the bank, the fixed symbols, the waypoint's circle and distance;
+   none with the HUD's failure; the weapons' elements with M6c); the outside views' status line (the view, the side,
+   speed, heading, altitude, climb, the time). Checked: the outside view's reference frames whole, pixel for pixel (the
+   world and the status line); in the cockpit view the HUD's pixels (where the original's whole frame differs from its
+   3D world's) and the cockpit picture's where no instrument lies (the instruments M6e). Docs: `scene.md`,
+   `render-classic.md`, `pictures.md`.
+10. **A flight in the window** (`app`, `platform`): `reborn --game <folder> --mission <file>` (or `--play <track>`)
+    without `--headless`: the main loop gives `World::runFrame` the wall clock's advances paced as the original (its
+    levels, at most 32 pictures a second; the pause when the window is left), the keys into the key queue by the
+    original's key codes, one classic flat picture a frame shown at every refresh of the display (4:3, letterboxed),
+    F1, F2 and the numpad, Escape and the end, F12 logged (modern comes in M5). `--trace` also writes the keys the
+    window gave each step as the trace's scripted controls. Checked: a flight flown by hand replays headless from its
+    trace (`--controls-from`) to the same trace (our live split 0, `decisions.md`); a window flight given a key script
+    (`--keys`, `--frames`) gives the same trace as headless (`verification.md` "The independence of the simulation");
+    `T_FREEF.MIS` and `T_FTOFF.MIS` flown by hand (the take-off, turns, F1 and F2) and their captures looked at beside
+    the original's. Docs: `app.md`, `platform.md`, `architecture.md` "Time", `verification.md`.
+11. **The same frames everywhere, and the phones' time**: the headless pictures on Windows x64 (Debug and Release),
+    Linux (GCC, Clang) and Symbian B and A (the Symbian headless program writes its frames to the memory card; EKA2L1,
+    the E7, the 808), and once on the Mac when it is connected: every frame equal to the reference's; the classic
+    frame's time (the 3D world, the overlay) on the E7 and the 808, the slowest and the average over the reference
+    frames, recorded beside the simulation's step (what classic flat costs there decides how it runs on Symbian in
+    M8); the `frame-*` tests in `tools/check.sh`. Docs: `build.md`, `verification.md` "Determinism across builds",
+    "Performance", `architecture.md` "The budgets".
+
+Each step updates the docs of what it builds, the facts of the original it implements included (the rasteriser, the
+pipeline, the models, the time of day, the views; `.claude/rules/original.md`); each new portable test also runs on
+Symbian (`build.md` "The tests"); a change in `sim` runs the `sim-*` tests, a change in `scene` or `render/classic` the
+`frame-*` tests, before it lands.
+
+Done when the reference frames of `AIR1`, `T_FTOFF_CLIMB` and `T_FREEF_TURNS` (every 80th step, in the views they fly
+in and in the outside view, each recorded twice), drawn headless by classic flat, have the original's 3D world pixel
+for pixel inside the view's rectangle wherever the two runs of the original agree (`frame-diff`: no pixel beyond the
+noise; the cockpit and the HUD drawn over it not compared), with the frame's palette and the outside view's status
+line the same; the same frames on Windows x64, Linux and Symbian (B and A in EKA2L1 and on the E7 and the 808), the
+classic frame's time on the phones measured; `reborn --game <folder> --mission T_FREEF.MIS` flies live in a window
+with the keyboard in classic flat (F1 with the cockpit's picture and the HUD's basics, F2) and its trace replays the
+same headless; and the `frame-*` tests run in the local check (M4's gate).
 
 ## M5: the modern renderer
 
