@@ -160,7 +160,7 @@ TEST_CASE("map: a sub-block with its mesh, cells and objects reads whole")
     const TerrainMesh mesh = item.mesh();
     const TerrainMeshRecord& head = mesh.head();
     CHECK(head.classId == 0x2006);
-    CHECK(head.bytes + 2 == item.bytes.size());
+    CHECK(size_t{head.bytes} + 2 == item.bytes.size());
     CHECK(head.boxMin[0] == 0);
     CHECK(head.boxMin[1] == 0);
     CHECK(head.boxMin[2] == 10);

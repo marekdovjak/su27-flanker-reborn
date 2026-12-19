@@ -228,6 +228,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   - `-Warray-bounds` on a helper template whose body does not depend on its size: GCC folds the instances of two
     sizes into one and checks the bounds with the other's size. A check of the place against the size in the body
     (the tests' `Bytes<N>`) keeps them apart.
+  - `-Wsign-compare` in a `CHECK` of the portable tests: Symbian's own `CHECK` compiles the comparison as written,
+    where doctest's takes it apart and hides it; an unsigned 16-bit field plus a number is an `int` (written
+    `size_t{field} + 2 == span.size()`).
   - `-Wunused-value` on `T value;` of an aggregate with default member initialisers of `std::string_view`: written
     `T value{};` (the tests' `SampleFlight`).
 - Clang (Linux, the Mac) refuses deleting a class with virtual functions and no virtual destructor
