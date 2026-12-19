@@ -5,7 +5,7 @@ simulator first, the menu and the mission editor later. Windows 11 first, then m
 Anna/Belle, later Android. The simulation faithful to the original step by step; the picture modern, with the
 original's look at F12. The player's own game data are required and never in the repository.
 
-**Status: M2, the data and the oracle, done (2026-12-19): the libraries, the palette, the pictures and the fonts read as the original reads them, the data viewer `--view`, the trace and `tools/trace-diff`, four reference flights of the original recorded twice and the same; every part passing on Windows, Linux, Symbian A and B and both phones. M1, the skeleton, done 2026-12-18. Next: M3, the headless simulation. M0 decided: Symbian builds with symbian-platform (B), GCC 14.2 (A) as the second build, C++20.** Start with `.claude/docs/brief.md` and
+**Status: M3, the headless simulation, done (2026-12-19): missions and tracks read, the world, the player's flight model, the keys and the clock as the original's; `AIR1` and two live flights the same as the original at every step and field on Windows, Linux, the Mac, Symbian A and B and both phones, the worst step a sixth of the phones' budget. M2, the data and the oracle, and M1, the skeleton, done before. Next: M4, the classic flat renderer. M0 decided: Symbian builds with symbian-platform (B), GCC 14.2 (A) as the second build, C++20.** Start with `.claude/docs/brief.md` and
 `.claude/docs/architecture.md`; the order of the work: `.claude/plans/roadmap-plan.md`; decisions and what waits for
 Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/rules/where-to-look.md` (always loaded).
 
