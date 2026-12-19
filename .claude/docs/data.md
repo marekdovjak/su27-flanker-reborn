@@ -3,17 +3,18 @@
 ## Overview
 
 The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source, the
-file structs and their converters (`architecture.md` "Data"). State (M2 step 4): SHA-256 and the list of files that say
+file structs and their converters (`architecture.md` "Data"). State (M2 step 5): SHA-256 and the list of files that say
 a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette; the
 libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
 their colours mapped to the game's palette, the frame's palette with the system's colours, the `*.fnt` fonts converted
-into the form the original draws text from (`pictures.md`). It reads no file itself: the program reads them through the platform and gives `data` the bytes.
+into the form the original draws text from (`pictures.md`); this project's state trace written, read and compared
+(`trace.md`). It reads no file itself: the program reads them through the platform and gives `data` the bytes.
 
 ## Scope
 
 Owns: `src/data/`, what the game folder must hold, the formats of the game's files as they are implemented. Does not
 own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`), the
-palette, the pictures and the fonts (`pictures.md`), the program's messages (`app.md`), the rules of portable code
+palette, the pictures and the fonts (`pictures.md`), the state trace and its comparison (`trace.md`), the program's messages (`app.md`), the rules of portable code
 (`.claude/rules/core-code.md`).
 
 ## Key Files
@@ -29,9 +30,11 @@ palette, the pictures and the fonts (`pictures.md`), the program's messages (`ap
 - `src/data/Palette.h`, `src/data/Palette.cpp`, `src/data/Pcx.h`, `src/data/Pcx.cpp`, `src/data/Picture.h`,
   `src/data/Picture.cpp`, `src/data/Font.h`, `src/data/Font.cpp` — the game's palette, the PCX picture, the `*.IMG`
   pictures and their colours, the fonts (`pictures.md`).
+- `src/data/Trace.h`, `src/data/Trace.cpp`, `src/data/TraceCompare.h`, `src/data/TraceCompare.cpp` — the state trace:
+  its writer and reader, the noise list and the comparison (`trace.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
-  libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`.
+  libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`.
 
 ## The game folder
 

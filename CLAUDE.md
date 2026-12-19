@@ -14,7 +14,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | Area | Folder | Doc |
 |---|---|---|
 | Types, x86 arithmetic, fixed-point math | `src/core/` | `core.md` |
-| The game's files and formats | `src/data/` | `data.md`, `lbb.md`, `pictures.md` |
+| The game's files and formats; the state trace | `src/data/` | `data.md`, `lbb.md`, `pictures.md`, `trace.md` |
 | The simulation | `src/sim/` | `architecture.md`, `verification.md` |
 | Views, frame snapshot, 2D overlay | `src/scene/` | `architecture.md` "The simulation and the picture" |
 | Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL", `render-gl.md` |
@@ -22,6 +22,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | Window, input, files, sound output | `src/platform/` | `platform.md` |
 | The executable | `src/app/` | `app.md` |
 | Tests, the reference flights, the gate | `tests/` | `verification.md`, `build.md` |
+| The comparison of two traces | `tools/trace-diff/` | `trace.md` |
 | CMake, presets, third-party code, style | `CMakeLists.txt`, `cmake/`, `third_party/` | `build.md` |
 
 ## Working rules

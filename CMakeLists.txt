@@ -5,6 +5,7 @@ project(Su27FlankerReborn VERSION 0.1.0 DESCRIPTION "Su-27 Flanker Reborn" LANGU
 option(REBORN_BUILD_APP "The executable and its platform backend (SDL3)" ON)
 option(REBORN_BUILD_TESTS "The unit tests (doctest) and the checks of the rules" ON)
 option(REBORN_WARNINGS_AS_ERRORS "Warnings of this project's code are errors" OFF)
+option(REBORN_BUILD_TOOLS "The desktop tools (tools/trace-diff)" ON)
 
 # Symbian: symbian-platform's toolchain file (tests/symbian/build-clang.sh) sets SYMBIAN_TARGET_ARCH. Only the portable
 # libraries and their tests as a Symbian program; the app's platform backend for Symbian comes with M8.
@@ -12,6 +13,7 @@ if(DEFINED SYMBIAN_TARGET_ARCH)
   set(REBORN_SYMBIAN ON)
   enable_language(ASM) # the startup code of symbian-platform's executables
   set(REBORN_BUILD_APP OFF CACHE BOOL "" FORCE)
+  set(REBORN_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
   include(SymbianApp)
 else()
   set(REBORN_SYMBIAN OFF)
@@ -49,6 +51,11 @@ if(REBORN_BUILD_APP)
   add_subdirectory(src/render/classic)
   add_subdirectory(src/render/modern)
   add_subdirectory(src/app)
+endif()
+
+# The desktop tools: programs of their own on the portable libraries, with the whole standard library (build.md).
+if(REBORN_BUILD_TOOLS)
+  add_subdirectory(tools/trace-diff)
 endif()
 
 if(REBORN_BUILD_TESTS)

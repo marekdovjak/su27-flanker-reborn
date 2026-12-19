@@ -52,6 +52,8 @@ _Last updated: 2026-12-19_
 - **M2 step 4 — the data viewer**: ✅ Done. `reborn --view` pages through the palette, pictures and fonts through a GLES 2.0
   shader; `--capture` writes a BMP, equal to the converted picture in `ctest`. SU27.PCX and SW00.IMG verified against
   the original's 8-bit frame (the cockpit's kept colours take the time of day's RGB). `app.md`, `pictures.md`.
+- **M2 step 5 — the trace and `tools/trace-diff`**: ✅ Done. Version 1 of the trace (binary, fields by name), its writer,
+  reader, noise list and comparison in `data`; `trace-diff` names the first difference, `--dump` prints steps. `trace.md`.
 
 ## M0: the Symbian question
 

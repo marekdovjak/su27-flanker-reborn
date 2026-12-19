@@ -46,7 +46,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | Library | What | Depends on |
 |---|---|---|
 | `core` | fixed-width types; the x86 integer layer; the fixed-point math (sine, atan2, square root, products with shifts) with the original's results; the original's random number generators; log, asserts; small containers | - |
-| `data` | the game folder and its check; the `*.LBB` libraries; `FSIM.LBB` as a data source; the file structs and their converters: palettes, pictures, fonts, models, the map, missions, tracks, HUD layouts, `su27.ini`, `joywin.ini`; writing what the original writes | `core` |
+| `data` | the game folder and its check; the `*.LBB` libraries; `FSIM.LBB` as a data source; the file structs and their converters: palettes, pictures, fonts, models, the map, missions, tracks, HUD layouts, `su27.ini`, `joywin.ini`; writing what the original writes; this project's state trace (`trace.md`) | `core` |
 | `sim` | the world and the object list, the player's flight model, the other objects' movement, AI, weapons, damage, avionics (fire control, radar, EOS), the mission's events, tracks recorded and played, the time of 1/16 s and 1/128 s steps. Deterministic, no platform, no drawing | `core`, `data` |
 | `scene` | the views F1..F11 and their cameras, the frame snapshot, the 2D overlay list (HUD, cockpit instruments, texts, the map's symbols) | `sim` |
 | `audio` | the original's sound effects and mixer; samples out to the platform | `sim` |
@@ -527,6 +527,7 @@ src/editor  src/app
 tests/unit  tests/data  tests/tracks
 tools/symbian/      the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
 tools/msvc.cmd      a command in the Visual Studio tools' environment
+tools/trace-diff/   the comparison of two state traces, a desktop program (trace.md)
 third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```

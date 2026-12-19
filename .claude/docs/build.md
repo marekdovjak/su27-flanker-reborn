@@ -4,8 +4,9 @@
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M2): every library exists as a target with its rules; `core`, `data`, `render_gl`, `render_classic`, `platform`
-and `app` have code (each its doc); the unit tests, the check of the includes and the program's own tests run in `ctest`; the
-portable libraries and their tests also build on Linux and for Symbian; `tools/check.sh` runs them all.
+and `app` have code (each its doc); the desktop tool `tools/trace-diff`; the unit tests, the check of the includes and the
+program's and the tool's own tests run in `ctest`; the portable libraries and their tests also build on Linux and for
+Symbian; `tools/check.sh` runs them all.
 
 ## Scope
 
@@ -29,6 +30,9 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
 - `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture (`app.md` "Tests").
+- `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
+  exit code and output checked (`trace.md` "Tests").
+- `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
@@ -60,9 +64,9 @@ tests also compare `core`'s fixed-point math with the original's own routines (`
 about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
-local tests that need it. With the first two off only the portable libraries are configured, which
-is what a Symbian build of the core needs.
+`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`), `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
+local tests that need it. With the first three off only the portable libraries are configured, which
+is what a Symbian build of the core needs (the Symbian build turns the app and the tools off itself).
 
 ## Building for Symbian
 
@@ -133,6 +137,10 @@ host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt
   `architecture.md` "The language and the rules of the code"; a new header goes into both, with why. Includes of
   third-party code in the renderers (the GL headers) will need a list of their own when `render_gl` gets code.
 - **Tests** are not libraries: `tests/` may include anything.
+- **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
+  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` uses `data`)
+  and the whole standard library, never `platform` or SDL3, so they also build on Linux without the app. Not built
+  for Symbian. The check of the includes does not look at them.
 
 ## The compiler's settings
 
@@ -181,8 +189,9 @@ on x86 those that compare `core`'s fixed-point math and `data`'s pictures and fo
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
 `reborn_capture_check` (`app-capture-cockpit`, `app-capture-pcx` and their `-equal`, ordered by fixtures; `app.md`
-"Tests"). Which tests exist
-and what they prove: `verification.md`.
+"Tests"). The cases of `tools/trace-diff`, also on Linux: `trace-samples` writes the traces into the build folder,
+then each `trace-diff-*` runs the program through `tests/tools/ExpectExit.cmake`, which checks its exit code and a line
+of its output (`trace.md` "Tests"). Which tests exist and what they prove: `verification.md`.
 
 ## The style
 

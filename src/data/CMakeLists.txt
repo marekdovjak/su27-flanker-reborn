@@ -3,4 +3,5 @@ reborn_add_library(data
   SOURCES Sha256.h Sha256.cpp GameFiles.h GameFiles.cpp PeImage.h PeImage.cpp FsimTables.h FsimTables.cpp
     Crc16.h Library.h Library.cpp FileLookup.h FileLookup.cpp
     Palette.h Palette.cpp Pcx.h Pcx.cpp Picture.h Picture.cpp Font.h Font.cpp
+    Trace.h Trace.cpp TraceCompare.h TraceCompare.cpp
 )

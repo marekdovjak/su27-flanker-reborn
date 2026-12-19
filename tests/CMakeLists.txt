@@ -28,6 +28,8 @@ add_executable(reborn_unit_tests
   unit/data/PictureGameTests.cpp
   unit/data/FontTests.cpp
   unit/data/FontGameTests.cpp
+  unit/data/TraceTests.cpp
+  unit/data/TraceCompareTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -59,6 +61,69 @@ endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::doctest)
 reborn_compile_options(reborn_unit_tests)
 add_test(NAME unit COMMAND reborn_unit_tests)
+
+# tools/trace-diff on traces and noise lists written by reborn_trace_samples (the fixture), each case with its exit code
+# and the line it must print (tools/ExpectExit.cmake; .claude/docs/trace.md "trace-diff").
+if(TARGET trace-diff)
+  add_executable(reborn_trace_samples tools/TraceSamples.cpp)
+  target_include_directories(reborn_trace_samples PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(reborn_trace_samples PRIVATE reborn::data)
+  reborn_compile_options(reborn_trace_samples)
+  set(traces ${CMAKE_CURRENT_BINARY_DIR}/traces)
+  add_test(NAME trace-samples COMMAND reborn_trace_samples ${traces})
+  set_tests_properties(trace-samples PROPERTIES FIXTURES_SETUP trace-samples)
+
+  # trace_diff_test(<name> <exit code> <regex of the output> <argument>...): the arguments' files in the samples' folder.
+  function(trace_diff_test name exit output)
+    list(JOIN ARGN "|" arguments)
+    add_test(NAME trace-diff-${name}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DARGS=${arguments}" -DEXIT=${exit}
+        "-DOUTPUT=${output}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ExpectExit.cmake
+      WORKING_DIRECTORY ${traces})
+    set_tests_properties(trace-diff-${name} PROPERTIES FIXTURES_REQUIRED trace-samples)
+  endfunction()
+
+  trace_diff_test(help 0 "Usage: trace-diff" --help)
+  trace_diff_test(wrong-option 2 "unknown option --frobnicate" --frobnicate a.trace same.trace)
+  trace_diff_test(one-trace 2 "two traces needed" a.trace)
+  trace_diff_test(steps-without-dump 2 "--steps needs --dump" --steps 3 a.trace same.trace)
+  trace_diff_test(no-file 3 "nosuch.trace: cannot be read" a.trace nosuch.trace)
+  trace_diff_test(same 0 "The same: 10 steps, 520 values compared" a.trace same.trace)
+  trace_diff_test(field 1
+    "First difference: step 6, object 1 .id 11., field position.x: A 1060 .0x00000424., B 1061 .0x00000425."
+    a.trace field.trace)
+  trace_diff_test(order 1
+    "First difference: step 4, A's object 1 .id 11., B's object 1 .id 12., field id: A 11 .0x0000000B., B 12 .*order or members differ"
+    a.trace order.trace)
+  trace_diff_test(shorter 1 "step 7 .record 7.: only in A. A has 10 steps .finished., B 7 steps .finished." a.trace
+    short.trace)
+  trace_diff_test(cut-short 1 "only in A. A has 10 steps .finished., B 7 steps .cut short: the game ended the flight."
+    a.trace cut.trace)
+  trace_diff_test(extra-object 1 "step 8, the object lists: A 3 objects, B 4 objects. only in B: object 3 .id 99."
+    a.trace extra.trace)
+  trace_diff_test(head 1
+    "property mode: A 'FM15', B 'FM11'.*scripted control 1: A step 16: stick.x = -200, B step 16: stick.x = -201.*field damage of another type: A i8 .1 bytes., B i16 .2 bytes.*3 differences"
+    --max 5 a.trace head.trace)
+  trace_diff_test(max 1 "They differ .3 differences" --max 3 a.trace order.trace)
+  trace_diff_test(newer 0 "Note: the step field wind only in B.*Note: the object field ammo only in B.*The same: 10 steps"
+    a.trace newer.trace)
+  trace_diff_test(version 3 "version.trace: a trace of version 2. this program reads version 1" a.trace version.trace)
+  trace_diff_test(damaged 3 "damaged.trace: a block is cut short .at byte [0-9]+." damaged.trace a.trace)
+  trace_diff_test(noise-field 0 "The same: 10 steps.*the noise left out 30 values" --noise noise-field.txt a.trace
+    field.trace)
+  trace_diff_test(noise-order 0 "The same: 10 steps.*12 objects" --noise noise-order.txt a.trace order.trace)
+  trace_diff_test(noise-not-enough 1 "First difference: step 4" --noise noise-field.txt a.trace order.trace)
+  trace_diff_test(noise-bad 3 "noise-bad.txt:1: a word that is not field, where or steps" --noise noise-bad.txt a.trace
+    field.trace)
+  trace_diff_test(noise-unknown 3 "noise-unknown.txt:2: no field positon.y in either trace" --noise noise-unknown.txt
+    a.trace field.trace)
+  trace_diff_test(dump-head 0 "note.newer = a later writer.*Object fields: id u32, kind u16, side u8, ammo u16.*extra.blob .3.*Steps: .*10 steps .0..9., finished"
+    --dump newer.trace)
+  trace_diff_test(dump-step 0
+    "step 6: split=0 random.sim=86415 clock=3749 ticks=17293822569102704646.*object 0: id=10.*  object 1: id=11 kind=101 side=1 flags=2147483649 position.x=1060 .* fuel=999 mass=18001.125"
+    --dump a.trace --steps 6)
+  trace_diff_test(dump-cut 0 "Steps: .*7 steps .0..6., cut short: the game ended the flight" --dump cut.trace)
+endif()
 
 # The program's command line and the game check: none of these opens a window.
 if(REBORN_BUILD_APP)

@@ -9,8 +9,8 @@ oracle; not part of this repository). Status: **planned**; the oracle is defined
 
 ## Scope
 
-Owns: the original's two modes of time as far as checking goes, the reference flights, the oracle and its trace,
-frames and the debriefing, the independence of the simulation, record and replay, the gate by stage, determinism
+Owns: the original's two modes of time as far as checking goes, the reference flights, the oracle (its trace's format
+and `tools/trace-diff`: `trace.md`), frames and the debriefing, the independence of the simulation, record and replay, the gate by stage, determinism
 across builds, CI and local tests, performance. Does not own: what the simulation computes (the area docs), the
 libraries and the time loop's design (`architecture.md`).
 
@@ -19,7 +19,8 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/unit/` — the unit tests (doctest), one program for every library; each library's tests in its doc
   (`core.md`, `data.md`, `lbb.md`, `pictures.md`), the build of them in `build.md`.
 
-Planned: `tools/trace-diff` (the comparison), `tests/tracks/` (the reference flights), `tests/data/`.
+The trace's format, its code and `tools/trace-diff`: `trace.md`. Planned: `tests/tracks/` (the reference flights),
+`tests/data/`.
 
 ## The original's two modes of time
 
@@ -74,11 +75,13 @@ The live set grows with the simulation: a few calm flights first (take-off, crui
 
 ## The oracle
 
-Defined in M2 (a section of this doc with the format), before any simulation code, so that a first difference is
-never a doubt about the measurement.
+Defined in M2 before any simulation code, so that a first difference is never a doubt about the measurement. The
+format is specified in `trace.md` (version 1, M2 step 5); the recorder writes it from step 6.
 
 - **A neutral state trace**, versioned: a head with the trace format's version, the flight (track or mission and the
-  scripted controls), the mode and the program that wrote it. Then one record per 1/16 s step.
+  scripted controls), the mode and the program that wrote it. Then one record per 1/16 s step. Binary, the fields'
+  names and types listed once in the head, so a field is found by its name and new ones can be added
+  (`trace.md`).
 - **When**: at the end of each 1/16 s step, after the objects' steps, the removals, the messages and the step's
   remaining 128 Hz steps; before anything is drawn.
 - **What**: the step number, the simulation's random generators, the object list in its own order (an order that
@@ -91,9 +94,10 @@ never a doubt about the measurement.
 - **An incomplete run** (it ends early, faults out, hangs) fails at the last step it reached; a trace shorter than the
   reference differs at its end.
 - **The original's repeatability**: every reference is recorded twice. A field that differs between the two runs is
-  that flight's noise and is not compared; a flight whose state differs between the two is not a reference.
-- `reborn --game <folder> --play <track> --headless --trace <file>` writes the same trace; `tools/trace-diff` names the
-  first step, object and field that differ, with both values.
+  that flight's noise and is not compared (the flight's noise list, `trace.md` "The noise list"); a flight whose state
+  differs between the two is not a reference.
+- `reborn --game <folder> --play <track> --headless --trace <file>` (**planned**, M3) writes the same trace;
+  `tools/trace-diff` names the first step, object and field that differ, with both values (`trace.md` "trace-diff").
 
 ## Frames and the debriefing
 
