@@ -231,6 +231,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   - `-Wsign-compare` in a `CHECK` of the portable tests: Symbian's own `CHECK` compiles the comparison as written,
     where doctest's takes it apart and hides it; an unsigned 16-bit field plus a number is an `int` (written
     `size_t{field} + 2 == span.size()`).
+  - A plain literal first in a call of the x86 layer (`mul(3, x)`): `int32_t` is `long` there, so the literal's
+    `int` is not one of the layer's types (written `mul(int32_t{3}, x)`).
   - `-Wunused-value` on `T value;` of an aggregate with default member initialisers of `std::string_view`: written
     `T value{};` (the tests' `SampleFlight`).
 - Clang (Linux, the Mac) refuses deleting a class with virtual functions and no virtual destructor

@@ -78,6 +78,9 @@ _Last updated: 2026-12-19_
   (13 million calls) and at all 1,136 looks of the references. `map.md`.
 - **M3 step 5 — the track played**: ✅ Done. The key handler, the controls each step, the track's end: `AIR1` 1,500 steps
   and its own quit; the controls and lamps the same in all four references. `sim.md`.
+- **M3 step 7 — the player's flight model**: ✅ Done. `AIR1` the same as the original at every step and field (228,000
+  values), M3's first gate; both live flights whole too (the 128 Hz move came with it); the routines the same as the
+  original's over about 20 million calls. `flight-model.md`. Steps 8 and 9's checks pass; their other items to review.
 
 ## M0: the Symbian question
 

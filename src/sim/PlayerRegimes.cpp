@@ -601,7 +601,7 @@ int32_t PlayerAircraft::departure(World& world)
     {
         yaw = sub(yaw, sar(mul(int32_t{controls.pitch}, yaw), 14));
     }
-    yaw = add(yaw, mul(3, sar(mul(int32_t{static_cast<int16_t>(controls.roll >> 3)}, spin), 13)));
+    yaw = add(yaw, mul(int32_t{3}, sar(mul(int32_t{static_cast<int16_t>(controls.roll >> 3)}, spin), 13)));
     const int32_t asymmetric = engineAsymmetry(failures);
     if (asymmetric != 0)
     {
