@@ -2,18 +2,19 @@
 
 ## Overview
 
-The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source,
-the file structs and their converters (`architecture.md` "Data"). State (M2 step 2): SHA-256 and the list of files
-that say a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette;
-the libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures
-read and their colours mapped to the game's palette (`pictures.md`). It reads no file itself: the program reads them
-through the platform and gives `data` the bytes.
+The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source, the
+file structs and their converters (`architecture.md` "Data"). State (M2 step 3): SHA-256 and the list of files that say
+a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette; the
+libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
+their colours mapped to the game's palette, the `*.fnt` fonts converted into the form the original draws text from
+(`pictures.md`). It reads no file itself: the program reads them through the platform and gives `data` the bytes.
 
 ## Scope
 
 Owns: `src/data/`, what the game folder must hold, the formats of the game's files as they are implemented. Does not
-own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`),
-the palette and the pictures (`pictures.md`), the program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
+own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`), the
+palette, the pictures and the fonts (`pictures.md`), the program's messages (`app.md`), the rules of portable code
+(`.claude/rules/core-code.md`).
 
 ## Key Files
 
@@ -26,11 +27,11 @@ the palette and the pictures (`pictures.md`), the program's messages (`app.md`),
 - `src/data/Crc16.h`, `src/data/Library.h`, `src/data/Library.cpp`, `src/data/FileLookup.h`,
   `src/data/FileLookup.cpp` — the CRC-16, the libraries and the lookup of a data file (`lbb.md`).
 - `src/data/Palette.h`, `src/data/Palette.cpp`, `src/data/Pcx.h`, `src/data/Pcx.cpp`, `src/data/Picture.h`,
-  `src/data/Picture.cpp` — the game's palette, the PCX picture, the `*.IMG` pictures and their colours
-  (`pictures.md`).
+  `src/data/Picture.cpp`, `src/data/Font.h`, `src/data/Font.cpp` — the game's palette, the PCX picture, the `*.IMG`
+  pictures and their colours, the fonts (`pictures.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
-  libraries' tests are in `lbb.md`, the pictures' in `pictures.md`.
+  libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`.
 
 ## The game folder
 

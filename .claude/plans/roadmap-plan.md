@@ -47,6 +47,8 @@ _Last updated: 2026-12-19_
 - **M2 step 2 — the palette and the pictures**: ✅ Done. `data` reads the palette from FSIM.LBB, SU27.PCX and the
   `*.IMG` pictures and maps their colours as the original's own routines (x86); the PCX waits for step 4's frame.
   `pictures.md`, `data.md`.
+- **M2 step 3 — the fonts**: ✅ Done. `data` converts the five `*.fnt` of FS.LBB (both forms) byte for byte as the
+  original's own conversion (x86); damaged fonts refused. `pictures.md`, `data.md`.
 
 ## M0: the Symbian question
 

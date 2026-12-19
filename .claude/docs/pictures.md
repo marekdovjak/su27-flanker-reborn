@@ -1,21 +1,22 @@
-# The palette and the pictures
+# The palette, the pictures and the fonts
 
 ## Overview
 
 The game's 8-bit picture and what it is drawn from: the game's palette (236 colours in `FSIM.LBB`), the start picture
 `SU27.PCX` with its own palette, and the `*.IMG` pictures (the cockpit's `sw00.img`..`sw07.img` in the game folder,
-`htan.img` and `sun.img` in `FS.LBB`) whose colours are mapped to the game's palette as the original maps them. State
-(M2 step 2): `data` reads the palette, decodes the PCX picture, reads the pictures in their three forms and maps their
-colours, the same as the original's own routines (**verified** 2026-12-19, the x86 test below). Nothing of the
-program shows them yet (planned: the data viewer, M2 step 4). The fonts are planned here too (M2 step 3).
+`htan.img` and `sun.img` in `FS.LBB`) whose colours are mapped to the game's palette as the original maps them, and
+the fonts (`*.fnt` in `FS.LBB`) the original draws its text with. State (M2 step 3): `data` reads the palette, decodes
+the PCX picture, reads the pictures in their three forms and maps their colours, and converts the fonts into the form
+the original draws from, the same as the original's own routines (**verified** 2026-12-19, the x86 tests below).
+Nothing of the program shows them yet (planned: the data viewer, M2 step 4).
 
 ## Scope
 
-Owns: the game's palette and the frame's indices, the nearest colour, the cockpit's light as far as the mapping uses
-it, the PCX picture, the `*.IMG` format and the mapping. Does not own: where a file is found (`lbb.md`), `FSIM.LBB` as
-a PE file (`data.md` "FSIM.LBB as data"), drawing a picture into a frame and showing it (`architecture.md` "The
-renderer and OpenGL"; the viewer: `app.md`, planned), the time of day that sets the day's colours and the cockpit's
-light (planned with the scene).
+Owns: the game's palette and the frame's indices, the nearest colour, the cockpit's light as far as the mapping uses it,
+the PCX picture, the `*.IMG` format and the mapping, the `*.fnt` format and its conversion. Does not own: where a file
+is found (`lbb.md`), `FSIM.LBB` as a PE file (`data.md` "FSIM.LBB as data"), drawing a picture into a frame and showing
+it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`, planned), drawing a text with a font (planned
+with the renderer), the time of day that sets the day's colours and the cockpit's light (planned with the scene).
 
 ## Key Files
 
@@ -23,9 +24,13 @@ light (planned with the scene).
   picture's colour with the cockpit's light.
 - `src/data/Pcx.h`, `src/data/Pcx.cpp` — the PCX picture: its head, runs and palette.
 - `src/data/Picture.h`, `src/data/Picture.cpp` — the `*.IMG` pictures: the head, the forms, the mapping, the pixels.
+- `src/data/Font.h`, `src/data/Font.cpp` — the `*.fnt` fonts: their two forms, the conversion, a glyph's pixel.
 - `tests/unit/data/PictureTests.cpp` — palettes and pictures written by the test, whole and damaged; every platform.
 - `tests/unit/data/PictureGameTests.cpp` — the game's palette and pictures (the desktop, with the game).
 - `tests/unit/fsimcode/PicturesOriginalTests.cpp` — against the original's own routines (Windows x86, with the game).
+- `tests/unit/data/FontTests.cpp` — fonts written by the test, whole and damaged; every platform.
+- `tests/unit/data/FontGameTests.cpp` — the game's fonts (the desktop, with the game).
+- `tests/unit/fsimcode/FontsOriginalTests.cpp` — against the original's conversion (Windows x86, with the game).
 
 ## The frame and the game's palette
 
@@ -135,6 +140,67 @@ value. So a pixel whose index no record names becomes 0, and of two records with
 (the cockpit's light), the records' indices are the frame's from the first mapping, so the pixels follow them: the
 result depends on the mapping before, as in the original; `remap` on the mapped picture gives the same.
 
+## The fonts
+
+The original draws its text with bitmap fonts of 256 glyphs, one per byte of a text, all of one width and height.
+`FS.LBB` holds five (**verified** 2026-12-19):
+
+| File | Form | Glyphs | Bytes | Loaded by the original (**read**) |
+|---|---|---|---|---|
+| `fint8x16.fnt` | drawing | 8 x 16 | 4102 | at the start, the western font: the radio's messages at the top, the status line at the bottom; a missing one is fatal error 5 |
+| `font8x16.fnt` | older | 8 x 16 | 4099 | as the drawing starts: the large text (the HUD's) |
+| `font8x8.fnt` | older | 8 x 8 | 2051 | as the drawing starts: the text's default (the cockpit, the map, the views) |
+| `fint8x8.fnt` | drawing | 8 x 8 | 2054 | never: `FSIM.LBB` does not name it |
+| `font6x8.fnt` | drawing | 6 x 8 | 2054 | never: `FSIM.LBB` does not name it |
+
+A font is read as any data file (`lbb.md` "Finding a game file") and converted at once into the form its text is drawn
+from; `kWesternFontName`, `kFont8x8Name` and `kFont8x16Name` (`Font.h`) are the names it loads.
+
+### The two forms
+
+All little-endian. **Read**, and **verified** 2026-12-19 on every font of SCE 1.5 and on thousands made by the test
+(the original's conversion, byte for byte, the x86 test).
+
+The **drawing form** (byte 0 not 0):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 2 | the kind: 1 in the game's fonts; the conversion does not look past byte 0, the text drawing not at all |
+| 2 | 2 | the width of a glyph in pixels (unsigned) |
+| 4 | 2 | the height in rows (unsigned) |
+| 6 | | the 256 glyphs one after another, glyph *c* at `6 + c * height * rowBytes`; a glyph's rows top to bottom, each `rowBytes = (width + 7) / 8` bytes |
+
+The **older form** (byte 0 is 0): the height as 16 bits **signed** at byte 1, then the rows: row *r* is 256 bytes, the
+byte of glyph *c* at `3 + c + 256 * r`. Its glyphs are 8 pixels wide.
+
+In the file a row's leftmost pixel is the high bit of its first byte (**read**; the game's glyphs read so are letters).
+
+### The conversion
+
+What the original does to a font file as it loads it (`Font::convert` writes the same bytes into the caller's buffer):
+
+- Byte 0 is 0 and the size is `height * 256 + 3` (the height signed, so a negative one fits no file): the older form. A
+  new block of the file's size + 3 gets the head {1 (16 bits), 8, the height} and the glyphs transposed (glyph after
+  glyph, row after row), every byte's bits reversed; the file is freed.
+- Byte 0 is not 0 and the size is `(height * rowBytes << 8) + 6`, computed in 32 bits: the drawing form. Every byte
+  from 6 on has its bits reversed, in place; the head stays as it is.
+- Any other: the file is freed, no font (for the western font, fatal error 5).
+
+So in the converted font a row's leftmost pixel is bit 0 of its first byte, pixel *x* bit `x % 8` of byte `x / 8`
+(`fontPixel`): the text drawing blits a row as little-endian words (**read**). The bits past the width are never shown;
+in the game's fonts they are 0 (**verified** 2026-12-19).
+
+`Font::open` takes the file's bytes and refuses what the original refuses (`FontError::WrongSize`), and more, since the
+original takes these and then draws from bytes the font does not have:
+
+| Error | When | The original |
+|---|---|---|
+| `NoHead` | fewer than 3 bytes, or fewer than 6 with byte 0 not 0 | reads its head past the file; no size fits, so no font |
+| `Empty` | a height of 0, or a width of 0 (the older form's 3 bytes, the drawing form's 6) | takes it; its text drawing divides by the width |
+| `WrongSize` | also a drawing form whose 32-bit size wraps to the file's (a width of 65,529 or more with a height of 2,048 fits 6 bytes) | takes it and draws from past its end |
+
+None of the game's fonts is refused; nothing else changes what a font gives.
+
 ## Tests
 
 - `tests/unit/data/PictureTests.cpp` (every platform, Symbian with A and B included): the palette read from a PE file
@@ -162,3 +228,17 @@ result depends on the mapping before, as in the original; `remap` on the mapped 
   300 random pictures of form 1 made by the test (indices repeated and unnamed, kept colours among the RGBs), each
   mapped with the first light and then with every cockpit light in turn, byte for byte. About 7 s in Release. A
   deliberate fault (the last of equal sums winning) fails every case.
+- `tests/unit/data/FontTests.cpp` (every platform, Symbian with A and B included): bits reversed; the older form
+  transposed under its head {1, 8, height}, a glyph's pixels from the file's high bit; the drawing form 12 and 6 pixels
+  wide, its head kept, each byte reversed, pixels past the width and the bytes; damaged ones (0..2 bytes, the drawing
+  form's head cut, either form a byte short and long, a negative height, no rows, no columns, the wrapped head, a
+  drawing form's size with byte 0 of 0, a buffer a byte short, not open, an open that failed after one that did not).
+- `tests/unit/data/FontGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the five fonts of `FS.LBB` open in their
+  forms and sizes and convert (the space empty, every letter and digit drawn, no bit past the width); no other file
+  of the four libraries reads as a font; the three names the original loads are found in `FS.LBB` by the lookup.
+- `tests/unit/fsimcode/FontsOriginalTests.cpp` (Windows x86 with MSVC and the game folder): the original's conversion
+  run from the player's `FSIM.LBB`, its operator new and delete pointed at the test's allocator; every font of the
+  game, 3,000 files made by the test (both forms whole, sizes a few bytes off, the forms' byte 0 swapped, random
+  bytes), every size up to 8 bytes, and the files it takes but `data` refuses (no rows, no columns, the wrapped heads,
+  one of 2 MB); the same refusals, the same bytes of every converted font, and the file freed where the original
+  frees it. A deliberate fault (the older form's glyphs not transposed) fails it.

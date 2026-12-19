@@ -26,6 +26,8 @@ add_executable(reborn_unit_tests
   unit/data/LibraryGameTests.cpp
   unit/data/PictureTests.cpp
   unit/data/PictureGameTests.cpp
+  unit/data/FontTests.cpp
+  unit/data/FontGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -40,16 +42,18 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   set_source_files_properties(unit/fsimcode/OriginalCall.asm PROPERTIES COMPILE_OPTIONS /safeseh)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
-    unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp)
+    unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp
+    unit/fsimcode/FontsOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
   endif()
 endif()
-# The game's own libraries and pictures, read from the game folder when REBORN_GAME_DIR names it (the cases pass with a
+# The game's own libraries, pictures and fonts, read from the game folder when REBORN_GAME_DIR names it (the cases pass with a
 # message without it).
 if(REBORN_GAME_DIR)
-  set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp PROPERTIES
+  set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
+    PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::doctest)
