@@ -170,8 +170,9 @@ The steps:
 
 Each step updates the docs of what it builds; each new portable test also runs on Symbian (`build.md` "The tests").
 
-Done when `reborn --game <folder> --view` shows a cockpit picture in the original's palette, the same pixels as the
-original's frame; every library, picture and font of the game folder reads and every damaged-file test passes, on
+Done when `reborn --game <folder> --view` shows a cockpit picture with the same colour indices as the original's
+frame wherever nothing covers it (the RGB of the colours the time of day sets comes with M4's palette, Marek
+2026-12-19); every library, picture and font of the game folder reads and every damaged-file test passes, on
 Windows, Linux and Symbian (A and B); and the four reference traces, each recorded twice, agree with themselves under
 `tools/trace-diff` (M2's gate).
 
