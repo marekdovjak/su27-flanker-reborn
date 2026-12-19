@@ -45,6 +45,10 @@ struct FlightSetup
     std::span<const uint8_t> file;     // its bytes
     std::string_view controlsPath;     // --controls-from's file, for messages
     std::span<const uint8_t> controls; // its bytes; empty: no scripted controls
+    std::string_view keys;             // --keys: a key script (Name@step[+held],...); empty: none
+    std::string_view clockPath;        // --clock-from's file, for messages
+    std::span<const uint8_t> clock;    // its bytes: each step's frame at its time.ms; empty: a picture after each step
+    int64_t irregularPictures = -1;    // --irregular-pictures: the seed of the pictures put between; -1: none
     int64_t steps = -1;                // --steps; -1: a track's own
     uint32_t seed = 0;                 // --seed
     int32_t split = -1;                // --split; -1: 0
@@ -71,7 +75,8 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 
 // The command line of a headless flight (reborn-headless and the Symbian program; reborn's own takes the same):
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
-//   [--split <n>] [--controls-from <trace>] [--time]
+//   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
+//   [--time]
 struct FlightArguments
 {
     std::string_view game;
@@ -79,6 +84,9 @@ struct FlightArguments
     std::string_view mission;
     std::string_view trace;
     std::string_view controlsFrom;
+    std::string_view keys;
+    std::string_view clockFrom;
+    int64_t irregularPictures = -1;
     int64_t steps = -1;
     uint32_t seed = 0;
     int32_t split = -1;

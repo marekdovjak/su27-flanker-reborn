@@ -110,11 +110,14 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
 - **The program** (`tests/symbian/UnitTestsSymbian.cpp`; UIDs 0xE527000A for A, 0xE527000B for B): runs every case
   of the portable tests and writes `C:\Data\reborn-unit-<gcc14|clang>.txt` and the same into `E:\Data`: a
   `unit.case=` line per case, `unit.fail=<file>:<line> <case>: <expression>` per false check (also to `RDebug`),
-  `unit.cases`, `unit.checks`, `unit.failures`, `unit.end=ok`. It ends with the number of failed checks; `-quiet`
-  leaves out the note at the end. Run in EKA2L1 with `tools/symbian/emu/run-in-emulator.sh`; on a phone
-  `tests/symbian/run-on-phone.sh HOST:PORT NAME` installs both packages through CODA, runs each with `-quiet`, fetches
-  the reports into `build/unit/phone/<name>/` and ends with 1 unless both passed (CODA: `architecture.md`).
-- **Verified** 2026-12-18: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
+  `unit.cases`, `unit.checks`, `unit.failures`, `unit.end=ok`. The cases run in a thread of their own with the
+  budgets' stack and heap (256 KB, up to 64 MB; a program's main thread has a heap of 1 MB by default, too little for
+  the cases' worlds); a panic there is written as the report (`unit.panic=<category> <reason>`). It ends with the
+  number of failed checks; `-quiet` leaves out the note at the end. Run in EKA2L1 with
+  `tools/symbian/emu/run-in-emulator.sh`; on a phone `tests/symbian/run-on-phone.sh HOST:PORT NAME` installs both
+  packages through CODA, runs each with `-quiet`, fetches the reports into `build/unit/phone/<name>/` and ends with
+  1 unless both passed (CODA: `architecture.md`).
+- **Verified** 2026-12-19: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
   the 808.
 - **The headless simulation** (`tools/symbian/headless/`; UIDs 0xE527000C for A, 0xE527000D for B):
   `HeadlessSymbian.cpp` (the Symbian part: files, the log, the counter, the thread) and `HeadlessRun.cpp` (the
@@ -123,9 +126,9 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   part sees the other's headers). The flights run in a thread of their own with 256 KB of stack and a heap of up to
   64 MB (`architecture.md` "The budgets"); every file and block comes from that heap (`User::Alloc`) and is freed after
   each flight. Its folders are `architecture.md` "Data"'s on drive E:: the game from `Game\` when a line names no
-  `--game`, a relative `--trace`, `--controls-from` or `@` file in `Test\`, `User\` made. Its command line is one
-  flight's (`reborn-headless`'s), or `@<file>` with a flight per line (`#` a comment), or nothing: `@flights.txt`. The
-  log, `Test\reborn-headless-<gcc14|clang>.txt` (and `RDebug`), rewritten after each flight: `headless.flight=` and
+  `--game`, a relative `--trace`, `--controls-from`, `--clock-from` or `@` file in `Test\`, `User\` made. Its command
+  line is one flight's (`reborn-headless`'s), or `@<file>` with a flight per line (`#` a comment), or nothing:
+  `@flights.txt`. The log, `Test\reborn-headless-<gcc14|clang>.txt` (and `RDebug`), rewritten after each flight: `headless.flight=` and
   the runner's lines (with `--time` the slowest step), `headless.result=` with the heap's size, then
   `headless.flights=`, `headless.failures=`, `headless.end=ok` (`headless.panic=` when the thread died). It ends with
   the number of flights that failed.
@@ -158,7 +161,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
-| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights (`setup.md` "A Mac") |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights (`setup.md` "A Mac") |
 
 `--only windows|linux|symbian|vm|phones|mac` runs one group. Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.

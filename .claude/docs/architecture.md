@@ -72,8 +72,11 @@ The simulation never draws. After each step it holds its state, and the picture 
   choice of detail, clipping, projection, the draw list sorted far to near, then the driver). Modern draws the same
   models and terrain in 3D with a z-buffer. Both read the same loaded data.
 
-F12 takes effect at the next picture and changes nothing in the simulation. To check early: that the original's
-simulation reads nothing from its drawing (the drawing has a random generator of its own, a good sign, **read**).
+F12 takes effect at the next picture and changes nothing in the simulation. The original's simulation does read a few
+values its picture writes (**read** 2026-12-19, M3 step 10): the sun's direction (infrared missiles), the look angles
+and the padlock's target (the fire control), the radar screen's ground point, the end code cleared each frame, objects
+a view keeps (`sim.md` "What the simulation reads from the picture"). Those parts of the picture belong to the
+simulation's frame, not to a renderer ("Time").
 
 ## Time
 
@@ -84,8 +87,16 @@ simulation reads nothing from its drawing (the drawing has a random generator of
   move once per 1/16 s, live flight (`FM15`) eight times. In `FM15` the clock decides how many of the 8 128 Hz
   steps between two objects' steps run before the second (the split): the same at every run while no picture is late (**verified** 2026-12-17;
   `verification.md` "The original's two modes of time").
-- **The clock is an input**: the simulation never reads the time itself. The app gives it the clock's advances, so a
-  recorded sequence of advances replays the same state, headless or drawn by any renderer.
+- **The clock is an input** (built, M3 step 10: `sim`'s `World::runFrame` and `FrameClock`, `sim.md` "The time
+  loop"): the simulation never reads the time itself. The app gives it each frame's advance in ms (paced from the wall
+  clock as the original paces its pictures: the levels, a late picture's lateness, the speed, the pause), so a
+  recorded sequence of advances replays the same state, headless or drawn by any renderer (**verified** 2026-12-19:
+  the original's live flights flown by its own clock replay whole from each step's time).
+- **The simulation's frames are the original's pictures**: the values the original's simulation reads from its
+  picture (the sun every 8th picture, the look angles, the end code cleared) are made once per simulation frame, at the
+  original's pacing (at most 32 a second), whatever the display draws; a renderer drawing at 60..240 Hz draws between
+  them and writes nothing the simulation reads. So the frames' advances are the whole clock input, and a faster
+  display changes no flight (**planned** with the views and M6c).
 - **The pictures** as often as the display allows (vsync, 60..240 Hz). The classic modes can optionally keep the
   original's pacing (at most 32 pictures a second) for the full 1997 feel.
 - **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated

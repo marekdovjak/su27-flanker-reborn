@@ -5,10 +5,10 @@
 #   tools/check-mac.sh USER@HOST [TRACES [GAME]]
 # The Mac needs Xcode (or its command line tools), CMake and Ninja on the login shell's PATH and this machine's key
 # (setup.md "A Mac"). The repository's files (tracked and changed, not ignored) go to ~/reborn-check/src on the Mac,
-# the build to ~/reborn-check/build; TRACES, a folder of reference traces (local material), to ~/reborn-check/traces;
-# GAME, the game folder, to ~/reborn-check/game (the game's own files: without the shim's, the logs, the debugging
-# files, the CD's music and the intro; sent again only when changed), so the tests that need it run there too (the
-# sim-* flights among them).
+# the build to ~/reborn-check/build; TRACES, a folder of reference traces (local material), to ~/reborn-check/traces
+# (the folders beside it that tests/tracks/*.txt name, the flights' own recordings, beside it there); GAME, the game
+# folder, to ~/reborn-check/game (the game's own files: without the shim's, the logs, the debugging files, the CD's
+# music and the intro; sent again only when changed), so the tests that need it run there too (the sim-* flights).
 set -euo pipefail
 host=${1:?USER@HOST}
 traces=${2:-}
@@ -23,6 +23,12 @@ traces_arg=""
 if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
     tar c -C "$traces" . | ssh_ 'rm -rf ~/reborn-check/traces && mkdir -p ~/reborn-check/traces && tar x -C ~/reborn-check/traces'
     traces_arg='-DREBORN_TRACES_DIR=$HOME/reborn-check/traces'
+    # The flights' own recordings next to the references (a track's `reference ../<folder>/<file>` line).
+    for name in $(sed -n 's|^reference \.\./\([^/]*\)/.*|\1|p' tests/tracks/*.txt | tr -d '\r' | sort -u); do
+        [ -d "$traces/../$name" ] || continue
+        tar c -C "$traces/../$name" . |
+            ssh_ "rm -rf ~/reborn-check/$name && mkdir -p ~/reborn-check/$name && tar x -C ~/reborn-check/$name"
+    done
 fi
 game_arg=""
 if [ -n "$game" ] && [ -f "$game/FSIM.LBB" ]; then

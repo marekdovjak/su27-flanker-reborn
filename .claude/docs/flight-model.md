@@ -81,6 +81,11 @@ by height bands, the wind high up, blended down to the low wind, and scaled down
 The thrust table's row follows the Mach number; the thrust lapses as `1 - (h / 20000)²` and is scaled by the
 weather's; the fuel burnt by each engine's thrust (with the afterburner its own rate). Out of fuel no thrust.
 
+**The throttle's detents** (**read**; **verified** 2026-12-19 by `T_FTOFF_CLIMB`, two Page Up from idle to military
+power): Page Up sets the throttle to the next of `0x333` (idle), `0xDE8` (military power), `0xEA6` (the afterburner's
+start) and `0x1000` above it, Page Down to the one below (`0` under idle); the numpad's + and - move it by `0x20` a step
+(`sim.md` "The keys", "The pilot's controls").
+
 ## The controls and the autopilot
 
 **Read**, **verified** 2026-12-19. Each step the autopilot's allowed and running functions run in the original's order
@@ -91,6 +96,9 @@ key lit. Release takes the roll and rudder trims off at once and the pitch trim 
 holds move the roll and pitch trims by their errors and rates, a step at most `0x40` and `0x30`; the altitude hold
 aims the pitch by the height's error and the climb (a product with two bits cleared: the original's slip, kept),
 within `-0x222` (lower with speed) .. `0x555`.
+
+The pilot's controls are read at the step's start (the keyboard's and the joystick's, `sim.md` "The pilot's
+controls"), never per picture; the flight model reads them only in its 1/16 s step, the 128 Hz moves not at all.
 
 ## The switches
 
@@ -122,7 +130,14 @@ key K in flight within its pressure and Mach limits, without the autopilot or a 
 **Read**, **verified** 2026-12-19. Both turn the path by the rates (on the wheels the yaw from the rudder; else the
 side force, the lift less the gravity) and move the position by the path's step, the speed changed by the
 acceleration less the gravity along the path; then the pose from the path. The older modes (below FM15) once a step
-after the objects with the short axes; live flight (FM15) eight times a step with the fine axes, an eighth each.
+after the objects with the short axes; live flight (FM15) eight times a step with the fine axes, an eighth each (the
+sub-steps of `sim.md` "The rates": a count other than 8 would have to scale that eighth). How many of the eight run
+before the objects' step is the clock's (`sim.md` "The time loop"): the 1/16 s step reads the position they left
+(the altitude, the ground below), so another split is another flight.
+
+**The live take-off** (**verified** 2026-12-19, `T_FTOFF_CLIMB` and `T_FTOFF_CLOCK`): placed on the runway at rest
+(`sim.md` "The airfields"), two detents to military power, the wheels' regime, the rotation and the lift-off at about step 350, the gear raised (G) at 400, the climb and the altitude held (H) from
+640.
 
 ## Not yet
 

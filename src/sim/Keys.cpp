@@ -96,7 +96,12 @@ bool commandKey(World& world, uint8_t key, bool mayCommand)
     case kKeyI:
         // The radar's cursor or its contacts cleared: the fire control's (M6c).
         return true;
-    case kKeyA: // the time accelerated: the clock's, not the simulation's
+    case kKeyA: // the time accelerated: the clock's (only its advances change), not the steps'
+        if (world.frameClock.speed < FrameClock::kAccelerateBelowSpeed)
+        {
+            world.frameClock.accelerate();
+        }
+        return true;
     case kKeyS: // the sound
     case kKeyJ: // the controls' indicator shown
         return true;
@@ -443,8 +448,12 @@ void handleKey(World& world, uint8_t key)
     {
         cockpitKey(world, key);
     }
-    // 4. The keys that always act: the smoke trails (T: objects of the effects, M6), the pause (S: the clock's), the
-    // views (the picture's).
+    // 4. The keys that always act: the smoke trails (T: objects of the effects, M6), the pause (S: the clock's speed,
+    // stopped or the normal speed again; only its advances change), the views (the picture's).
+    if (key == kKeyS)
+    {
+        world.frameClock.togglePause();
+    }
 }
 
 } // namespace reborn::sim

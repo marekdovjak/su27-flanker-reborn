@@ -112,7 +112,7 @@ int runHeadlessFlight(const Options& options)
     FolderFiles files(options.gameFolder);
     AppHost host;
 
-    // The flight's file and the scripted controls' trace; the rest is the simulation's headless run (sim.md "A
+    // The flight's file, the scripted controls' and the clock's traces; the rest is sim's headless run (sim.md "A
     // flight run headless"), the same in reborn-headless.
     std::string path;
     std::vector<uint8_t> bytes;
@@ -130,6 +130,16 @@ int runHeadlessFlight(const Options& options)
             return kExitFailed;
         }
     }
+    std::vector<uint8_t> clock;
+    if (!options.clockFrom.empty())
+    {
+        std::string error;
+        if (!readWholeFile(options.clockFrom, clock, error))
+        {
+            platform::log(error.c_str());
+            return kExitFailed;
+        }
+    }
     MemorySink sink;
     const std::string writer = std::string("reborn ") + REBORN_VERSION;
     sim::FlightSetup setup;
@@ -138,6 +148,10 @@ int runHeadlessFlight(const Options& options)
     setup.file = bytes;
     setup.controlsPath = options.controlsFrom;
     setup.controls = controls;
+    setup.keys = options.keys;
+    setup.clockPath = options.clockFrom;
+    setup.clock = clock;
+    setup.irregularPictures = options.irregularPictures;
     setup.steps = options.steps;
     setup.seed = options.seed;
     setup.split = options.split;

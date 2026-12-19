@@ -37,6 +37,10 @@ inline constexpr uint32_t kLimitTableAddress = 0x463B98;     // the roll gain an
 inline constexpr uint32_t kFlightDataAddress = 0x463C50;     // the engines' and the aerodynamics' state
 inline constexpr uint32_t kAtmosphereAddress = 0x465770;     // the atmosphere before any weather record
 
+// The pictures' pacing (.claude/docs/sim.md "The time loop").
+inline constexpr uint32_t kFrameLevelsAddress = 0x462BB0;   // 18 levels {period, spare, times} (32-bit ms and counts)
+inline constexpr uint32_t kFastTimeStepAddress = 0x462BA4;  // the fast time's first advance a picture (ms)
+
 inline constexpr size_t kAircraftTypes = 14;
 inline constexpr size_t kAirfieldSlots = 6;
 inline constexpr size_t kWeaponTypes = 70;
@@ -46,6 +50,7 @@ inline constexpr size_t kSwitchEffects = 4; // the gear, the flaps, the air brak
 inline constexpr size_t kThrustRows = 8;    // the rows up to the next table; the last one's Mach above any flight's
 inline constexpr size_t kDragRows = 15;
 inline constexpr size_t kLimitRows = 9;
+inline constexpr size_t kFrameLevels = 18;
 
 #pragma pack(push, 1)
 
@@ -308,6 +313,15 @@ struct FlightModelTables
     int32_t groundPitch = 0;
 };
 
+// A level of the pictures' pacing: the period from one picture to the next, and when to go a level faster: more than
+// `times` pictures in a row with more than `spare` ms left.
+struct FrameLevel
+{
+    int32_t period = 0;
+    int32_t spare = 0;
+    int32_t times = 0;
+};
+
 struct SimTables
 {
     std::array<AircraftTypeData, kAircraftTypes> aircraftTypes{};
@@ -320,6 +334,8 @@ struct SimTables
     std::array<uint32_t, kCloudKinds> cloudKinds{};
     FlightModelTables flight{};
     WeatherRecord atmosphere{}; // the atmosphere of a flight without a weather record
+    std::array<FrameLevel, kFrameLevels> frameLevels{};
+    uint32_t fastTimeStep = 0; // ms
 };
 
 // The tables from the bytes of FSIM.LBB; nothing when the file is not a PE file holding them all (an address of a

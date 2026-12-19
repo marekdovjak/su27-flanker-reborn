@@ -10,9 +10,12 @@ and the clouds' generator); the player's aircraft made by its flight group and p
 flying by its flight model (M3 step 7, `flight-model.md`); a track's step records played at their clock (M3 step 5): the keys through the key handler (the
 modifiers, the game's commands, the cockpit's keys, the aircraft's commands), the controls and the look angles each
 step, the flight ended at the track's end or by its own quit; without a track the pilot's controls read each step from
-the keys (the keyboard's); the state trace written after every step; a flight run headless, the same in every program
-(M3 step 11: `reborn`, `reborn-headless`, the Symbian program). Not yet: the time loop from the clock (M3 step
-10), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects on those.
+the keys (the keyboard's); the time loop as the original's main loop runs it from the clock (M3 step 10: a picture's
+advance in ms its input, the steps and the 128 Hz part it reaches, the pictures' pacing); the state trace written after
+every step; a flight run headless, the same in every program (M3 step 11: `reborn`, `reborn-headless`, the Symbian
+program). Not yet: what the picture writes for the simulation (the sun, the look angles: "What the simulation reads
+from the picture"), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects
+on those.
 
 ## Scope
 
@@ -38,7 +41,11 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   the keys held, the keyboard's controls each step.
 - `src/sim/Keys.h`, `src/sim/Keys.cpp` — the key codes and the key handler, the key state beside the controls.
 - `src/sim/TrackPlayer.h`, `src/sim/TrackPlayer.cpp` — a track's step records played at their clock, its end.
-- `src/sim/World.h`, `src/sim/World.cpp` — the world: the mission loaded, the frame's start, the step.
+- `src/sim/World.h`, `src/sim/World.cpp` — the world: the mission loaded, the frame (its key queue, its steps), the
+  step.
+- `src/sim/FrameClock.h`, `src/sim/FrameClock.cpp` — the time in ms, the steps and the part it reaches, the pictures'
+  pacing.
+- `src/sim/Rates.h` — the simulation's rates as parameters, the original's by default.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
 - `src/sim/HeadlessFlight.h`, `src/sim/HeadlessFlight.cpp` — a flight run headless, the same in every program; the
   headless command line ("A flight run headless").
@@ -116,10 +123,7 @@ original's time (**read**, **verified** 2026-12-19 on `AIR1`): milliseconds = cl
 ## The step
 
 **Read**, and the order **verified** 2026-12-19 as far as the references show it (the player's place and the clock).
-A frame (the main loop once a picture; headless a frame a step): with no object left the clock jumps to the step
-before the mission's next event, or the end code is 8 when nothing of the mission is to come (the steps run all the
-same); the frame's keys through the key handler ("The keys"; a track's viewer's keys: none headless); the steps due;
-then the frame's end ("The flight's end"). One step:
+A frame runs the steps its time reaches ("The time loop"). One step:
 
 1. A track played: its records due ("A track played"; at its end nothing more of the step runs), then the pilot's six
    controls and the look angles as the records last gave them. Else, while the player's health is above 0 and it has
@@ -134,11 +138,99 @@ then the frame's end ("The flight's end"). One step:
 7. The messages delivered.
 8. Files below `FM15`: the older step of every object with `0x4000`.
 9. `fmStepsLeft += 8`, the clock + 1, `fmStepsDue = 8 - split`, `fmStepsLeft -= fmStepsDue`; above `FM12` the 128 Hz
-   steps left run now.
+   steps left run now (8: the sub-steps, "The rates").
 
-The split is an input (`verification.md` "The original's two modes of time"): `LoadOptions::split` for `FM15`, 0 below
-(the original predicts the pictures there). Both counters start at 0, so the first step runs no 128 Hz step before its
-objects.
+The split is the frame's part of the time past its last whole step ("The time loop"), or forced (`LoadOptions::split`,
+`forced N`: the references), 0 below `FM15` (the original predicts the pictures there). Both counters start at 0, so
+the first step runs no 128 Hz step before its objects.
+
+## The time loop
+
+**Read**; **verified** 2026-12-19: four live flights the original flew with its own split (the harness at the normal
+speed, 16 ms pictures, 3,200 steps each, two of them with late pictures that ran two steps) flown from each step's
+recorded time give the same split and state at every step (`verification.md` "The simulation's gate").
+
+`World::runFrame(advance)`, the original's main loop once a picture:
+
+1. With no object left the clock jumps to the step before the mission's next event (the time set there), or the end
+   code is 8 when nothing of the mission is to come (the steps run all the same).
+2. The time on by the picture's advance (ms, the clock's input, below): the steps it reaches (the target) and its part,
+   the 1/128 s past the last whole step (`FrameClock::advance`). The part is the steps' split unless one is forced; below
+   `FM15` it is 0 and the drawn poses are predicted the ms past the step's start ahead, at most 20 (the picture's).
+3. A loop: the key queue read through the key handler ("The keys"); the target behind the clock: done; the target
+   reached: the 128 Hz steps the part has grown by since the step's end run now (when the part is not 0, some are due
+   and `8 - part < fmStepsDue`: `fmStepsLeft = fmStepsDue + part - 8`, `fmStepsDue = 8 - part`), done; else one step
+   ("The step") and the loop again. So between two objects' steps there are always 8 128 Hz steps; the clock decides
+   only how many come before the second, and a picture between them runs those its time has reached.
+4. The frame's end ("The flight's end").
+
+The keys are read at the loop's top, before each step: the window's keys arrive between pictures, so a picture's keys
+are read before its first step; a key a script gives at a step is read after it (the recorder's, `verification.md`
+"Recording a reference"). A track played ends inside a step (its records): the loop and the frame end at once.
+
+**The time** (`FrameClock`): the original's milliseconds since the day began (64-bit); the steps
+`(ms × 16 / 125) >> 3`, the part its low 3 bits. Set to a step (the head's clock, an empty world's jump): ms = steps ×
+1000 / 16, back to steps through whole 1/8 s (`(ms / 125) × 16 >> 3`, an even step and part 0: the original's slip,
+harmless, the next advance computes them anew).
+
+**The pacing** (**read**; the app's, from the wall clock; never the steps'): a picture's advance is the level's period
+× the speed + the last picture's lateness (at most 1,000 ms; none while stopped), and the next picture is due a period
+(and the lateness) later. At the picture's end it waits until due; a late picture goes a level slower and keeps its
+lateness for the next advance; more than `times` pictures in a row with more than `spare` ms left go a level faster.
+The 18 levels (period, spare, times) are `FSIM.LBB`'s (`data.md`), 31 ms first: at most 32 pictures a second. The flight
+starts at level 5 and the speed 1 (`resume`). The speed: S toggles 0 and 1 (from any other speed back to 1), Ctrl+A
+adds the speed itself, at most 4, below level 15 and below the speed `0x80`. Fast time (the clock view's, the picture's)
+advances its own ms a picture, a second more while the picture's lateness leaves more than 100 ms of a second, a second
+less when it is over by more than 100. The window left pauses the flight (no picture runs, the speed kept); back, the
+speed returns and the first picture's lateness (up to a second) catches up. Setting the time (an empty world's jump)
+drops the lateness and makes the next picture due a period on.
+
+**The key queue** (`KeyQueue`, **read**): 64 slots, 63 keys; a key pushed into a full queue is dropped; a key 0 reads as
+its end.
+
+**Headless** (`app.md`): a picture after each step (its time the next step's first whole ms, so part 0), the split
+forced (0 by default); or each step's frame at a recorded time (`--clock-from`: the split the clock's); or with pictures
+that move no step put between (`--irregular-pictures`): the same trace.
+
+## What the simulation reads from the picture
+
+**Read** 2026-12-19 (the original's per-picture code against what its steps and its key handler read). The simulation
+reads no time itself; but the picture, once a picture, writes values the steps read, so a flight's state can depend on
+the pictures' moments: there the frames (the advances) are the clock's input whole, and a replay keeps them (headless
+a picture after each step: the original at the normal speed, where every step is followed by a picture).
+
+| Value | The picture writes it | The simulation reads it | When it matters |
+|---|---|---|---|
+| the sun's direction and light | every 8th picture, from the time's step (the time of day); frozen in the map and clock views | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
+| the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet (M6c); a track records them each step, so it replays them |
+| the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
+| the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown (M6c) |
+| the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
+| removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
+| the map blocks' cache | the terrain's drawing loads blocks and evicts others | the ground's hits on a block are lost with it | long flights over much ground (M6); its effect not followed yet |
+
+Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
+cockpit's needles and the sound are the picture's own. The keyboard's and the joystick's controls are read in each
+step ("The pilot's controls").
+
+## The rates
+
+`SimRates` (`src/sim/Rates.h`; decided 2026-12-19, `decisions.md`): the world's steps a second (16: the objects, the
+AI, the older modes' move, the player's 1/16 s step, the clock) and the player's flight-model sub-steps in each (8:
+`FM15`'s 128 Hz move); the time's units are their product. The defaults are the original's and every reference and
+test runs on them; another value is a back door, no option yet. What assumes them and a change would have to scale:
+
+- **Speeds per step**: an object's velocity (1/8 unit per 128 Hz step; the older modes add it once a step), an
+  aircraft's velocity and speed (units per 1/16 s), the fine speed and the path's step (an eighth of it a sub-step: the
+  fine forms' `<< 3`).
+- **Timers in steps**: the events' delays (the flight groups' `0x1E0`, `0x1F0`, `0x200`, the failures, the runway busy
+  `0x1E0`), the clock as the time of day (`0x151800` a day), the switches' travel (a unit a clock tick), the ground's
+  look (2 or 16 steps), the regimes' counts, the cockpit's flags every 8th step, the tables by Mach, the fuel and the
+  wind every 16th, a track's steps between its records.
+- **Rates a step**: the engines' rpm (a 32nd or 16th of the gap) and temperature, the leading edge and the pitch moment
+  (a 16th), the smoothed altitude, the autopilot's trims (`0x40`, `0x30`, release 3), the keyboard's controls (the
+  pitch step and its growth, the roll and rudder `0x80`, the throttle `0x20`, the trims `0x10`), the gust by the
+  clock.
 
 ## The flight's end
 
@@ -195,8 +287,9 @@ the events:
    `0x1000`; down to 0); F (with a Shift only while the flaps are up), B (with a Shift only while the air brake is in)
    and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
    warnings: **planned** with the avionics (M6c).
-4. **Always**: T the two smoke trails (objects: **planned** with the effects, M6), S the pause (the clock's), the
-   views (F1..F11, the numpad, F9: the picture's).
+4. **Always**: T the two smoke trails (objects: **planned** with the effects, M6), S the pause (the clock's speed: 0,
+   or 1 from any other; "The time loop"), the views (F1..F11, the numpad, F9: the picture's). Ctrl+A (2.) accelerates
+   the clock; both change only the advances, never a step.
 
 The fire control's part the keys set (the master mode, the radar's zoom, the ground radar's step, the cursor) is kept
 in `KeyState` until the fire control comes (M6c).
@@ -205,6 +298,12 @@ in `KeyState` until the fire control comes (M6c).
 
 `PlayerInput` (**read**; **verified** 2026-12-19: every step of the four references' `player.input.*`): the six
 controls a track records, the three trims, the keys held, the keyboard's pitch step and its growth, the look angles.
+
+**Where they are read** (**read**): in each step, at its start (step 1 of "The step"), from the keys held; the key
+handler sets and clears those at the frame loop's top, so in a live flight a key changes them between pictures and every
+step of a picture reads the same. A stick key pressed and let go within one picture's keys moves nothing. The
+joystick (**planned** with the platform's input) is read in each step too, at the moment the step runs; its buttons
+pressed and let go between two steps are lost (copied once a step). Nothing of the controls is read per picture.
 The placing of the player's aircraft clears the six, the trims and the keys held (not the pitch step); in the air the
 throttle starts at `0xDE8`. Each step of a flight not played from a track (`updateTrims`):
 
@@ -291,7 +390,9 @@ effects (`flight-model.md` "The switches").
 
 ## The airfields
 
-Six slots from `FSIM.LBB` (`data.md`), the sixth replaced for the files below `FM15` (**read**). The nearest to a
+Six slots from `FSIM.LBB` (`data.md`), the sixth replaced for the files below `FM15` (**read**). A mission flown live
+(`FM15`) keeps all six of `FSIM.LBB`: `T_FTOFF`'s player is placed on its runway's touchdown, its heading the runway's
+reversed, the gear down, at rest (**verified** 2026-12-19, `T_FTOFF_CLIMB` from step 0). The nearest to a
 point: the slots in order, the original's rough distance (`approxLength3`); one nearer than 48,000 is taken at once,
 else the strictly nearest. The touchdown is the reference point less the length along the runway's heading (64-bit
 products). A group is placed when the runway's time has come (`clock - busyUntil` not negative) and no moving object
@@ -333,21 +434,23 @@ field from step 0 on):
 `runFlight` (`src/sim/HeadlessFlight.h`) is a flight without a window, the same in every program that runs one:
 `reborn --headless` (`app.md` "A flight without a window"), `reborn-headless` (the desktop's program of its own,
 `tools/headless/`) and the headless program on Symbian (`tools/symbian/headless/`, `build.md` "Building for Symbian").
-The program gives it the flight's file and the scripted controls' trace as bytes, the game's files (`GameFiles`), the
-trace's output (`data::TraceSink`) and a `FlightHost`: the log's lines, memory kept until the run ends, a counter for
-the steps' times. It does what `app.md` "A flight without a window" describes (the game's data loaded, the file read
-and loaded into a world, the ground from the map's slot, the steps a frame each, the trace's head and end, the log's
-lines) and allocates nothing itself: the game's data, the world, the ground, the readers and every map block read come
-from the host's memory (each map block read once and kept, at most 2,048; one more ends the run with an error, never a
-different flight). With `--time` each step is timed (the frame's start, its scripted keys, the step and the frame's
-end; not the trace's record) and the log says the slowest step, its number, the average and the sum.
+The program gives it the flight's file, the scripted controls' and the clock's traces and the key script as bytes and
+text, the game's files (`GameFiles`), the trace's output (`data::TraceSink`) and a `FlightHost`: the log's lines,
+memory kept until the run ends, a counter for the steps' times. It does what `app.md` "A flight without a window"
+describes (the game's data loaded, the file read and loaded into a world, the ground from the map's slot, the frames by
+"The time loop", the trace's head and end, the log's lines) and allocates nothing itself: the game's data, the world,
+the ground, the readers, the keys, the clock's times and every map block read come from the host's memory (each map
+block read once and kept, at most 2,048; one more ends the run with an error, never a different flight). With `--time`
+each step is timed (from its frame's start or the step before, without the trace's record) and the log says the
+slowest step, its number, the average and the sum.
 
 `parseFlightArguments` reads the command line of `reborn-headless` and of the Symbian program, the flight's part of
-`reborn`'s (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission <file>` (with
-`--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` as `reborn` takes them; `--time`;
-`--headless` taken and ignored. The flight's file is found as `reborn` finds it (the path, the game folder, its
-`MISSION` folder). `reborn-headless` writes the trace as it goes (`Wrote <file>: <n> steps`), its log to the error
-stream, its trace's writer `reborn-headless <version>`; its exit codes are `reborn`'s (0, 1, 2).
+`reborn`'s with its rules (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission
+<file>` (with `--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` or `--keys`, `--clock-from`,
+`--irregular-pictures` as `reborn` takes them; `--time`; `--headless` taken and ignored. The flight's file is found as
+`reborn` finds it (the path, the game folder, its `MISSION` folder). `reborn-headless` writes the trace as it goes
+(`Wrote <file>: <n> steps`), its log to the error stream, its trace's writer `reborn-headless <version>`; its exit codes
+are `reborn`'s (0, 1, 2).
 
 ## The trace
 
@@ -363,11 +466,15 @@ only the reference has and does not compare them: none in the four references.
 - `tests/unit/sim/WorldTests.cpp` (every platform, Symbian with A and B included): the object list's ids, buckets, two
   lists, wrap and removing; the events' order; the clock's rounding; a step of each mode with objects of the test's own
   (the order, the objects made during it, the finished, the messages, the older step, the 128 Hz split); the frame's
-  start with no object; the stations; the nearest airfield.
+  start with no object; the time in ms, its steps and part, the prediction below `FM15`; the pacing (the first picture,
+  a late one, the spare time, the lateness's limit, the speed, Ctrl+A's limits, S, the window's pause, fast time); the
+  frame loop (the steps its time reaches, the 128 Hz steps of a growing part, a late picture's steps, a forced split,
+  the keys read before each step, the listener's stop, the key queue full); the rates as parameters; the stations; the
+  nearest airfield.
 - `tests/unit/sim/KeysTests.cpp` (every platform): each part of the key handler (the modifiers, the quit, the master
   modes and buttons, the radar's keys, the throttle's detents, the trim keys), the keyboard's controls and the buttons
-  copied each step, the switches' moves, the aircraft's commands (the flaps, air brake, wheel brakes, refuelling, the
-  autopilot's holds, the gear, the chute, the ejection), the frame's end, a track's records at their clock and its two
+  copied each step, S and Ctrl+A on the clock's speed, the switches' moves, the aircraft's commands (the flaps, air
+  brake, wheel brakes, refuelling, the autopilot's holds, the gear, the chute, the ejection), the frame's end, a track's records at their clock and its two
   ends.
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
   loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,

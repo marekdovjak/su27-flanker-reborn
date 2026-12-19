@@ -30,8 +30,8 @@ struct Io
 };
 
 // One flight's command line (sim's flightArgumentsUsage, words split at spaces; without --game the game folder of
-// Io, a relative --trace or --controls-from in its test folder); 0 when it ran and its trace was written, else 1 (2: a
-// wrong command line).
+// Io, a relative --trace, --controls-from or --clock-from in its test folder); 0 when it ran and its trace was written,
+// else 1 (2: a wrong command line).
 int runFlightLine(Io& io, const char* line, unsigned length);
 
 } // namespace reborn::headless

@@ -99,7 +99,9 @@ key queue holds (the PC keyboard's scan code, an extended key's code plus `0x20`
 | `0x67`..`0x74` | `0x67` `home`, `0x68` `up`, `0x69` `pageup`, `0x6B` `left`, `0x6D` `right`, `0x6F` `end`, `0x70` `down`, `0x71` `pagedown`, `0x72` `insert`, `0x73` `delete`, `0x74` `numslash` (the numpad's /) |
 
 Any other code is `key.0xNN` (two hexadecimal digits; `traceKeyName` and `traceKeyCode` turn a code into its name and
-back). The numpad's Enter has the code of `f2`, the right Alt that of
+back). The recorder's key script (`Name@step[+held],...`: a key pressed at the start of the flight's step and let
+go `held` steps later) becomes these controls at one step more, each pressed and let go, sorted by step
+(`parseKeyScript`; its names the trace's, the recorder's own where they differ, or `0x<code>`). The numpad's Enter has the code of `f2`, the right Alt that of
 `f12`: the original cannot tell them apart, nor can the trace.
 
 ### FLDS: the fields
@@ -146,10 +148,11 @@ Step fields:
 
 | Name | Type | What |
 |---|---|---|
-| `split` | `u8` | the step's 1/128 s part (`HEAD` `split`): how many of its 8 128 Hz steps the step ran after its objects' step; the next step runs the rest before its own. 0 in the older modes |
+| `split` | `u8` | the step's 1/128 s part (`HEAD` `split`): how many of its 8 128 Hz steps the step ran after its objects' step; the next step runs the rest before its own (those a later picture's time reaches, at that picture). 0 in the older modes |
 | `clock` | `u32` | the simulation's clock after the step, in 1/16 s steps (the mission's time of day; a track's own count) |
 | `random.sim` | `u32` | the simulation's random generator, its state after the step (the AI, the hits, the effects, the air defence, ...) |
 | `random.clouds` | `u32` | the clouds' generator: seeded with the flight and used while the cloud layer is made, so the same at every step |
+| `time.ms` | `u64` | the time in ms as the picture that ran the step set it (the clock's input, `sim.md` "The time loop"): the recorder writes it always, this program with the split `clock`; a step's split follows from it |
 
 The drawing's own generator is not the simulation's and not recorded.
 
@@ -339,7 +342,8 @@ not built for Symbian (a phone's trace is compared on the PC).
 The developer's own harness compiles `src/data/Trace.h`, `src/data/Trace.cpp` and `src/core/Types.h` from this
 repository (C++20, nothing else of this project, no other library), gives a `TraceSink` of its own (a file) and per
 step sets the values by the names of "The fields of version 1", the player's fields included: `writer`
-`reference-recorder 1`, `split` as forced, `seed` as applied, the keys of a live flight as scripted controls. How a reference is recorded and what its two runs gave:
+`reference-recorder 1`, `split` as forced (or `clock`), `seed` as applied, the keys of a live flight as scripted
+controls, each step's `time.ms`. How a reference is recorded and what its two runs gave:
 `verification.md` "Recording a reference".
 
 ## Tests

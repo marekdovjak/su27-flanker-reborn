@@ -290,6 +290,219 @@ TEST_CASE("world: FM15's 128 Hz steps split around the objects' step")
     CHECK(gLog.is("f1f1f1f1f1s1f1f1f1"));
 }
 
+// A listener that keeps the speed each step saw after it and pushes the pause key after the first.
+class SpeedListener final : public FrameListener
+{
+public:
+    bool afterStep(World& world) override
+    {
+        speeds[count++] = world.frameClock.speed;
+        if (count == 1)
+        {
+            world.keyQueue.push(kKeyS);
+        }
+        return count < stopAfter;
+    }
+
+    std::array<uint16_t, 8> speeds{};
+    size_t count = 0;
+    size_t stopAfter = 8;
+};
+
+// The pacing's levels for the tests: the period 31 + 8 a level, spare 10 + the level, times 2.
+std::array<data::FrameLevel, data::kFrameLevels> testLevels()
+{
+    std::array<data::FrameLevel, data::kFrameLevels> levels{};
+    for (size_t i = 0; i < levels.size(); ++i)
+    {
+        levels[i] = {static_cast<int32_t>(31 + 8 * i), static_cast<int32_t>(10 + i), 2};
+    }
+    return levels;
+}
+
+TEST_CASE("frame clock: the time in ms, the steps and the 1/128 s part it reaches")
+{
+    FrameClock clock;
+    CHECK(clock.set(739200) == 739200u);
+    CHECK(clock.timeMs == 46200000);
+    CHECK(clock.part == 0);
+    clock.advance(80); // 46200080 ms: 5913610 128ths
+    CHECK(clock.steps == 739201u);
+    CHECK(clock.part == 2);
+    clock.advance(44);
+    CHECK(clock.steps == 739201u);
+    CHECK(clock.part == 7);
+    clock.advance(1);
+    CHECK(clock.steps == 739202u);
+    CHECK(clock.part == 0);
+    // set's slip: through whole 1/8 s, an even step
+    CHECK(clock.set(739201) == 739200u);
+    CHECK(clock.timeMs == 46200062);
+    CHECK(clock.part == 0);
+    CHECK(clock.firstMsOfStep(739201) == 46200063);
+    CHECK(clock.stepStartMs(739201) == 46200062);
+    // the files below FM15: no part, the drawn poses up to 20 ms ahead
+    clock.predict = true;
+    clock.set(10);
+    clock.advance(12);
+    CHECK(clock.steps == 10u);
+    CHECK(clock.part == 0);
+    CHECK(clock.predictAheadMs == 12);
+    clock.advance(30);
+    CHECK(clock.predictAheadMs == 20);
+}
+
+TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast time")
+{
+    FrameClock clock;
+    clock.setTables(testLevels(), 1000);
+    clock.resume();
+    CHECK(clock.level == 5);
+    CHECK(clock.speed == 1);
+    CHECK(clock.pace(1000) == 71); // the first: due a period from now
+    CHECK(clock.nextDueMs == 1071u);
+    CHECK(clock.present(1050) == 21u); // early: more than the spare 15 ms left once
+    CHECK(clock.quietPictures == 1);
+    CHECK(clock.pace(1071) == 71);
+    CHECK(clock.present(1150) == 0u); // 8 ms late: a level slower, the lateness kept
+    CHECK(clock.level == 6);
+    CHECK(clock.lateness == 8);
+    CHECK(clock.pace(1150) == 79 + 8);
+    CHECK(clock.nextDueMs == 1142u + 79 + 8);
+    CHECK(clock.lateness == 0);
+    // more than `times` (2) pictures in a row with spare time: a level faster
+    clock.present(clock.nextDueMs - 50);
+    clock.present(clock.nextDueMs - 50);
+    clock.present(clock.nextDueMs - 50);
+    CHECK(clock.level == 5);
+    // a lateness of more than a second counts as one; stopped, none
+    clock.lateness = 5000;
+    CHECK(clock.pace(2000) == 71 + 1000);
+    clock.speed = 0;
+    clock.lateness = 300;
+    CHECK(clock.pace(2100) == 0);
+    // the time set: the next picture due a period after the next pacing
+    clock.speed = 1;
+    clock.set(16);
+    CHECK(clock.pace(5000) == 71);
+    CHECK(clock.nextDueMs == 5000u + 71 + 71);
+    // Ctrl+A doubles up to 4 more a time, not from level 15; S stops or goes back to the normal speed
+    clock.accelerate();
+    CHECK(clock.speed == 2);
+    clock.accelerate();
+    clock.accelerate();
+    clock.accelerate();
+    CHECK(clock.speed == 12);
+    clock.setLevel(15);
+    clock.accelerate();
+    CHECK(clock.speed == 12);
+    clock.togglePause();
+    CHECK(clock.speed == 1);
+    clock.togglePause();
+    CHECK(clock.speed == 0);
+    clock.togglePause();
+    CHECK(clock.speed == 1);
+    clock.setLevel(40);
+    CHECK(clock.level == 17);
+    clock.setLevel(-1);
+    CHECK(clock.level == 0);
+    // the window left: stopped, the speed kept
+    clock.speed = 4;
+    clock.pause();
+    CHECK(clock.speed == 0);
+    clock.resumeAfterPause();
+    CHECK(clock.speed == 4);
+    // fast time: its own advance, a second more while the pictures keep up; the level stays
+    clock.fastTime = true;
+    CHECK(clock.pace(9000) == 2000);
+    clock.lateness = 1200;
+    CHECK(clock.pace(9100) == 1000);
+    clock.setLevel(3);
+    CHECK(clock.level == 0);
+}
+
+TEST_CASE("world: a frame runs the steps its time reaches, the 128 Hz steps by the clock's part")
+{
+    World& world = freshWorld(data::MissionVersion::FM15);
+    world.forcedSplit = LoadOptions::kSplitFromClock;
+    world.setClock(0);
+    Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+    world.objects.add(aircraft);
+    CHECK(world.runFrame(70) == FrameEnd::Going); // 70 ms: step 1, part 0
+    CHECK(gLog.is("s1"));
+    CHECK(world.clock == 1u);
+    gLog = Log();
+    world.runFrame(10); // 80 ms: part 2, no new step: the 128 Hz steps up to it
+    CHECK(gLog.is("f1f1"));
+    CHECK(world.split == 2);
+    gLog = Log();
+    world.runFrame(20); // 100 ms: part 4
+    CHECK(gLog.is("f1f1"));
+    gLog = Log();
+    world.runFrame(-5); // back in the part: nothing
+    CHECK(gLog.is(""));
+    gLog = Log();
+    world.runFrame(45); // 140 ms: step 2, part 1: the rest of the 8 before its objects, 1 after
+    CHECK(gLog.is("f1f1f1f1s1f1"));
+    CHECK(world.fmStepsDue == 7);
+    gLog = Log();
+    world.runFrame(200); // a late picture, 340 ms: steps 3..5 at once, each with the part 3
+    CHECK(gLog.is("f1f1f1f1f1f1f1s1f1f1f1f1f1f1f1f1s1f1f1f1f1f1f1f1f1s1f1f1f1"));
+    CHECK(world.clock == 5u);
+    // forced: the part whatever the time
+    world.forcedSplit = 6;
+    gLog = Log();
+    world.runFrame(60); // 400 ms: step 6
+    CHECK(gLog.is("f1f1f1f1f1s1f1f1f1f1f1f1"));
+}
+
+TEST_CASE("world: the frame's keys read before each step; the listener stops the frame")
+{
+    World& world = freshWorld(data::MissionVersion::FM15);
+    world.setClock(0);
+    world.frameClock.speed = 1;
+    Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+    world.objects.add(aircraft);
+    SpeedListener listener;
+    listener.stopAfter = 2;
+    // four steps due; the pause key the listener pushes after the first is read before the second; it stops after two
+    CHECK(world.runFrame(260, &listener) == FrameEnd::Stopped);
+    CHECK(listener.count == 2);
+    CHECK(listener.speeds[0] == 1);
+    CHECK(listener.speeds[1] == 0);
+    CHECK(world.clock == 2u);
+    // a full key queue drops the key pushed into it
+    KeyQueue queue;
+    for (uint8_t key = 1; key <= KeyQueue::kSlots; ++key)
+    {
+        queue.push(key);
+    }
+    for (uint8_t key = 1; key < KeyQueue::kSlots; ++key)
+    {
+        CHECK(queue.pop() == key);
+    }
+    CHECK(queue.pop() == 0);
+    CHECK(queue.empty());
+}
+
+TEST_CASE("world: the rates as parameters: the split follows the flight model's sub-steps")
+{
+    static World* world = nullptr;
+    if (world == nullptr)
+    {
+        world = new World(emptyGame(), SimRates{16, 4});
+    }
+    world->version = data::MissionVersion::FM15;
+    world->forcedSplit = 1;
+    gLog = Log();
+    Probe aircraft(1, kObjectSteps | kObjectFlightModel);
+    world->objects.add(aircraft);
+    world->runFrame(70);
+    world->runFrame(62);
+    CHECK(gLog.is("s1f1f1f1f1s1f1"));
+    world->objects.remove(aircraft);
+}
+
 TEST_CASE("world: no object left: the clock jumps to the mission's next event, or the end code 8")
 {
     World& world = freshWorld(data::MissionVersion::FM10);

@@ -179,17 +179,18 @@ int runFlightLine(Io& io, const char* line, unsigned length)
             words[count++] = text.substr(start, at - start);
         }
     }
-    // The program's folders (sim.md "A flight run headless"): the game folder when none is named, a relative trace
-    // or scripted controls' file in the test folder.
+    // The program's folders (sim.md "A flight run headless"): the game folder when none is named, a relative trace,
+    // scripted controls' or clock's file in the test folder.
     bool hasGame = false;
-    std::array<Path, 2> resolved{};
+    std::array<Path, 3> resolved{};
     size_t resolvedCount = 0;
     for (size_t i = 0; i + 1 < count; ++i)
     {
         hasGame = hasGame || words[i] == "--game";
         const std::string_view value = words[i + 1];
         const bool relative = !(value.size() > 1 && value[1] == ':') && !value.empty() && value[0] != '\\';
-        if ((words[i] == "--trace" || words[i] == "--controls-from") && relative && resolvedCount < resolved.size())
+        if ((words[i] == "--trace" || words[i] == "--controls-from" || words[i] == "--clock-from") && relative &&
+            resolvedCount < resolved.size())
         {
             Path& path = resolved[resolvedCount++];
             path.add(io.testFolder).add(value);
@@ -253,6 +254,14 @@ int runFlightLine(Io& io, const char* line, unsigned length)
         log(io, message.view());
         return 1;
     }
+    std::span<const uint8_t> clock;
+    if (!arguments.clockFrom.empty() && !readFile(io, arguments.clockFrom, clock))
+    {
+        Path message;
+        message.add(arguments.clockFrom).add(": cannot be read");
+        log(io, message.view());
+        return 1;
+    }
     const bool tracing = !arguments.trace.empty();
     if (tracing && !io.openTrace(io.context, arguments.trace.data(), static_cast<unsigned>(arguments.trace.size())))
     {
@@ -271,6 +280,10 @@ int runFlightLine(Io& io, const char* line, unsigned length)
     setup.file = file;
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
+    setup.keys = arguments.keys;
+    setup.clockPath = arguments.clockFrom;
+    setup.clock = clock;
+    setup.irregularPictures = arguments.irregularPictures;
     setup.steps = arguments.steps;
     setup.seed = arguments.seed;
     setup.split = arguments.split;

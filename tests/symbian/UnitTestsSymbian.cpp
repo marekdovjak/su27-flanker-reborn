@@ -1,8 +1,9 @@
 // The portable unit tests on Symbian (.claude/docs/build.md "Symbian"): runs every case of tests/unit/Test.h with
 // the small runner and writes the report to C:\Data\reborn-unit-<REBORN_UNIT_TAG>.txt and E:\Data (the mass memory,
 // readable over USB); every line also goes to RDebug. "-quiet": no note at the end; "-list": the cases'
-// names only, none run. Ends with the number of
-// failed checks (0: all passed). No leaves: the same file builds with compiler A (E32Main) and B (main()).
+// names only, none run. The cases run in a thread with 256 KB of stack and a heap of up to 64 MB; a panic there is
+// written as the report (unit.panic=<category> <reason>). Ends with the number of failed checks (0: all passed). No
+// leaves: the same file builds with compiler A (E32Main) and B (main()).
 #include "unit/TestRunner.h"
 
 #include <e32base.h>
@@ -150,18 +151,66 @@ TInt Run()
     report.Close();
     return summary.failures;
 }
+
+// The cases run in a thread of their own: the stack and the heap of the budgets (architecture.md "The budgets"), more
+// than a program's main thread has (the cases keep their worlds to the end).
+_LIT(KThreadName, "reborn-unit");
+const TInt kStack = 256 * 1024;
+const TInt kHeapMax = 64 * 1024 * 1024;
+
+TInt RunThread(TAny*)
+{
+    return Run();
+}
+
+// A panic of the cases' thread: said in the report's place (the report itself is lost with the thread's heap).
+void ReportPanic(const TDesC8& category, TInt reason)
+{
+    TBuf8<KMaxExitCategoryName + 64> text;
+    text.Format(_L8("unit.tag=%s\nunit.panic=%S %d\n"), REBORN_UNIT_TAG, &category, reason);
+    WriteFile(text, KResultFile);
+    WriteFile(text, KMassMemoryFile);
+}
+
+TInt Main()
+{
+    RDebug::Printf("reborn_unit %s: main", REBORN_UNIT_TAG);
+    RThread thread;
+    const TInt created = thread.Create(KThreadName, RunThread, kStack, KMinHeapSize, kHeapMax, nullptr, EOwnerThread);
+    if (created != KErrNone)
+    {
+        RDebug::Printf("reborn_unit %s: the thread cannot be made: %d", REBORN_UNIT_TAG, created);
+        return created;
+    }
+    TRequestStatus status;
+    thread.Logon(status);
+    thread.Resume();
+    User::WaitForRequest(status);
+    const TExitType type = thread.ExitType();
+    const TInt reason = thread.ExitReason();
+    TBuf8<KMaxExitCategoryName + 1> category;
+    category.Copy(thread.ExitCategory());
+    thread.Close();
+    if (type != EExitKill)
+    {
+        category.ZeroTerminate();
+        RDebug::Printf("reborn_unit %s: the thread ended with %d, '%s' %d", REBORN_UNIT_TAG, type, category.Ptr(),
+                       reason);
+        ReportPanic(category, reason);
+        return KErrGeneral;
+    }
+    return reason;
+}
 } // namespace
 
 #if defined(REBORN_ENTRY_MAIN)
 int main()
 {
-    RDebug::Printf("reborn_unit %s: main", REBORN_UNIT_TAG);
-    return Run();
+    return Main();
 }
 #else
 GLDEF_C TInt E32Main()
 {
-    RDebug::Printf("reborn_unit %s: main", REBORN_UNIT_TAG);
-    return Run();
+    return Main();
 }
 #endif

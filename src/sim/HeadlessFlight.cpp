@@ -1,16 +1,21 @@
 #include "sim/HeadlessFlight.h"
 
+#include "core/Random.h"
+#include "core/X86.h"
 #include "data/Library.h"
 #include "data/Map.h"
 #include "data/Mission.h"
 #include "data/Sha256.h"
 #include "data/TraceKeys.h"
 #include "data/TrackSteps.h"
+#include "sim/FrameClock.h"
 #include "sim/Ground.h"
+#include "sim/Keys.h"
 #include "sim/TraceRecorder.h"
 #include "sim/World.h"
 
 #include <array>
+#include <initializer_list>
 #include <new>
 #include <optional>
 #include <utility>
@@ -202,15 +207,105 @@ std::string_view baseName(std::string_view path)
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
-// A scripted key: before the step it is given in, pressed or let go.
-struct ScriptedKey
-{
-    uint32_t step = 0;
-    uint8_t code = 0;
-};
-
-// The scripted keys of a trace's controls, at most this many (a reference flight has a few hundred).
+// The scripted keys of a trace's controls or a key script, at most this many (a reference flight has a few hundred).
 constexpr size_t kMaxScriptedKeys = 16384;
+// The steps a clock trace gives times for, at most this many (an hour at 16 steps a second, and more).
+constexpr size_t kMaxClockSteps = 1u << 20;
+// A key's control name, `key.` and its name.
+constexpr size_t kControlName = 32;
+
+// An array of T in the host's memory (T trivially destructible), empty when there is none.
+template <typename T>
+std::span<T> array(FlightHost& host, size_t count)
+{
+    const std::span<uint8_t> memory = host.memory(count * sizeof(T) + 1);
+    if (memory.size() <= count * sizeof(T) || reinterpret_cast<uintptr_t>(memory.data()) % alignof(T) != 0)
+    {
+        return {};
+    }
+    T* const first = reinterpret_cast<T*>(memory.data());
+    for (size_t i = 0; i < count; ++i)
+    {
+        new (first + i) T();
+    }
+    return std::span<T>(first, count);
+}
+
+// The frame loop's listener: after each step the trace's record, the script's keys of the next step into the key queue
+// (the original reads them at the loop's top), the end at the quit (the end dialog) or at the step limit; with timing,
+// each step's ticks from the frame's start or the step before (its record left out).
+class HeadlessRun final : public FrameListener
+{
+public:
+    HeadlessRun(TraceRecorder* recorder, std::span<const data::ScriptedKey> keys, uint32_t steps, FlightHost* timer,
+                FlightOutcome& outcome)
+        : recorder_(recorder), keys_(keys), steps_(steps), timer_(timer), outcome_(outcome)
+    {
+    }
+
+    void pushKeys(World& world)
+    {
+        for (; nextKey_ < keys_.size() && keys_[nextKey_].step <= done; ++nextKey_)
+        {
+            const data::ScriptedKey& key = keys_[nextKey_];
+            world.keyQueue.push(key.pressed ? key.code : static_cast<uint8_t>(key.code | kKeyReleased));
+        }
+    }
+
+    // A frame starts: its time counts to its first step.
+    void frameStarts()
+    {
+        mark_ = timer_ != nullptr ? timer_->ticks() : 0;
+    }
+
+    bool afterStep(World& world) override
+    {
+        if (timer_ != nullptr)
+        {
+            const uint64_t spent = timer_->ticks() - mark_;
+            outcome_.allTicks += spent;
+            if (spent > outcome_.slowestTicks || done == 0)
+            {
+                outcome_.slowestTicks = spent;
+                outcome_.slowestStep = done;
+            }
+        }
+        if (recorder_ != nullptr)
+        {
+            error = recorder_->record(world, done);
+            if (error != data::TraceWriteError::None)
+            {
+                return false;
+            }
+        }
+        ++done;
+        if (world.flightEnd == kFlightQuit)
+        {
+            quit = true; // the end dialog: the next key read ends the flight
+            return false;
+        }
+        if (done >= steps_)
+        {
+            return false;
+        }
+        pushKeys(world);
+        frameStarts();
+        return true;
+    }
+
+    uint32_t done = 0;
+    bool quit = false;
+    data::TraceWriteError error = data::TraceWriteError::None;
+
+private:
+    TraceRecorder* recorder_;
+    std::span<const data::ScriptedKey> keys_;
+    uint32_t steps_;
+    FlightHost* timer_;
+    FlightOutcome& outcome_;
+    size_t nextKey_ = 0;
+    uint64_t mark_ = 0;
+};
 
 FlightOutcome failed(FlightOutcome outcome)
 {
@@ -307,16 +402,17 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
         }
     }
 
-    // The scripted controls of another trace (a mission flown by a script), as keys of the frame before their step
-    // (version 1 knows only keys).
+    // The scripted controls: another trace's (a mission flown by a script; version 1 knows only keys, each a key of
+    // the frame before its step) or a key script.
     Made<data::TraceReader> controlsTrace;
-    if (!controlsTrace.make(host))
+    Made<data::TraceReader> clockTrace;
+    if (!controlsTrace.make(host) || !clockTrace.make(host))
     {
         logNoMemory(host);
         return failed(outcome);
     }
     std::span<data::TraceControl> controls;
-    std::span<ScriptedKey> scriptedKeys;
+    std::span<data::ScriptedKey> scriptedKeys;
     if (!setup.controls.empty())
     {
         const data::TraceError traceError = controlsTrace->open(setup.controls);
@@ -334,22 +430,17 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
                          .view());
             return failed(outcome);
         }
-        const std::span<uint8_t> controlsMemory = host.memory(count * sizeof(data::TraceControl) + 1);
-        const std::span<uint8_t> keysMemory = host.memory(count * sizeof(ScriptedKey) + 1);
-        if (controlsMemory.size() <= count * sizeof(data::TraceControl) ||
-            keysMemory.size() <= count * sizeof(ScriptedKey) ||
-            reinterpret_cast<uintptr_t>(controlsMemory.data()) % alignof(data::TraceControl) != 0 ||
-            reinterpret_cast<uintptr_t>(keysMemory.data()) % alignof(ScriptedKey) != 0)
+        controls = array<data::TraceControl>(host, count);
+        scriptedKeys = array<data::ScriptedKey>(host, count);
+        if (controls.size() != count || scriptedKeys.size() != count)
         {
             logNoMemory(host);
             return failed(outcome);
         }
-        controls = std::span<data::TraceControl>(reinterpret_cast<data::TraceControl*>(controlsMemory.data()), count);
-        scriptedKeys = std::span<ScriptedKey>(reinterpret_cast<ScriptedKey*>(keysMemory.data()), count);
         for (uint32_t i = 0; i < count; ++i)
         {
             const data::TraceControl control = controlsTrace->control(i);
-            new (&controls[i]) data::TraceControl(control);
+            controls[i] = control;
             const std::string_view controlName = control.control;
             std::optional<uint8_t> code;
             if (controlName.substr(0, data::kTraceKeyPrefix.size()) == data::kTraceKeyPrefix)
@@ -364,8 +455,93 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
                              .view());
                 return failed(outcome);
             }
-            new (&scriptedKeys[i])
-                ScriptedKey{control.step, static_cast<uint8_t>(control.value != 0 ? *code : *code | 0x80)};
+            scriptedKeys[i] = data::ScriptedKey{control.step, *code, control.value != 0};
+        }
+    }
+    else if (!setup.keys.empty())
+    {
+        const size_t capacity = 2 * (setup.keys.size() / 3 + 1);
+        const std::span<data::ScriptedKey> parsed = capacity <= 2 * kMaxScriptedKeys
+                                                        ? array<data::ScriptedKey>(host, capacity)
+                                                        : std::span<data::ScriptedKey>();
+        if (parsed.size() != capacity)
+        {
+            logNoMemory(host);
+            return failed(outcome);
+        }
+        size_t badAt = 0;
+        const std::optional<size_t> count = data::parseKeyScript(setup.keys, parsed, badAt);
+        if (!count)
+        {
+            host.log((Line() << std::string_view("--keys: '") << setup.keys
+                             << std::string_view("' is no key Name@step[+held] (at character ")
+                             << static_cast<uint64_t>(badAt + 1) << std::string_view(")"))
+                         .view());
+            return failed(outcome);
+        }
+        scriptedKeys = parsed.first(*count);
+        controls = array<data::TraceControl>(host, *count);
+        const std::span<char> names = array<char>(host, *count * kControlName);
+        if (controls.size() != *count || names.size() != *count * kControlName)
+        {
+            logNoMemory(host);
+            return failed(outcome);
+        }
+        for (size_t i = 0; i < *count; ++i)
+        {
+            std::array<char, 4> nameScratch{};
+            const std::string_view keyName = data::traceKeyName(scriptedKeys[i].code, nameScratch);
+            char* const name = names.data() + i * kControlName;
+            size_t length = 0;
+            for (const std::string_view part : {data::kTraceKeyPrefix, keyName})
+            {
+                for (const char c : part)
+                {
+                    if (length < kControlName)
+                    {
+                        name[length++] = c;
+                    }
+                }
+            }
+            controls[i] = data::TraceControl{scriptedKeys[i].step, std::string_view(name, length),
+                                             scriptedKeys[i].pressed ? 1 : 0};
+        }
+    }
+
+    // The clock's input: each step's time from another trace (its frames as the original's clock gave them).
+    std::span<int64_t> stepTimes;
+    if (!setup.clock.empty())
+    {
+        const data::TraceError traceError = clockTrace->open(setup.clock);
+        if (traceError != data::TraceError::None)
+        {
+            host.log((Line() << setup.clockPath << std::string_view(": ") << data::traceErrorText(traceError)).view());
+            return failed(outcome);
+        }
+        const std::optional<size_t> timeField = clockTrace->stepFields().find("time.ms");
+        if (!timeField)
+        {
+            host.log(
+                (Line() << setup.clockPath << std::string_view(": no step field time.ms: no clock to fly by")).view());
+            return failed(outcome);
+        }
+        const data::TraceField& field = clockTrace->stepFields().field(*timeField);
+        size_t count = 0;
+        data::TraceStep step;
+        for (data::TraceCursor cursor = clockTrace->steps(); cursor.next(step) && count <= kMaxClockSteps;)
+        {
+            ++count;
+        }
+        stepTimes = count <= kMaxClockSteps ? array<int64_t>(host, count) : std::span<int64_t>();
+        if (stepTimes.size() != count)
+        {
+            logNoMemory(host);
+            return failed(outcome);
+        }
+        size_t at = 0;
+        for (data::TraceCursor cursor = clockTrace->steps(); at < count && cursor.next(step); ++at)
+        {
+            stepTimes[at] = data::traceValue(field, step.values).asInt();
         }
     }
 
@@ -379,7 +555,8 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
     LoadOptions load;
     load.start = playing ? data::MissionStart::Play : data::MissionStart::Fly;
     load.seed = setup.seed;
-    load.split = static_cast<uint8_t>(setup.split < 0 ? 0 : setup.split);
+    load.split =
+        !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
     load.track = isTrack ? &*track : nullptr;
     const LoadResult result = world->load(*mission, load);
     if (result.error != LoadError::None)
@@ -417,14 +594,19 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
     std::array<char, 65> sha{};
     data::sha256ToHex(data::Sha256::of(setup.file), sha);
     const std::string_view mode = data::missionVersionText(world->version);
+    const bool clockSplit = world->version == data::MissionVersion::FM15 && world->forcedSplit < 0;
     Line split;
-    if (world->version == data::MissionVersion::FM15)
+    if (world->version != data::MissionVersion::FM15)
     {
-        split << std::string_view("forced ") << static_cast<uint32_t>(world->split);
+        split << std::string_view("none");
+    }
+    else if (clockSplit)
+    {
+        split << std::string_view("clock");
     }
     else
     {
-        split << std::string_view("none");
+        split << std::string_view("forced ") << static_cast<uint32_t>(world->split);
     }
     Line seed;
     seed << world->head.stamp;
@@ -439,6 +621,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
         info.split = split.view();
         info.seed = seed.view();
         info.controls = controls;
+        info.timeField = clockSplit;
         const data::TraceWriteError error = recorder->begin(info);
         if (error != data::TraceWriteError::None)
         {
@@ -447,65 +630,74 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
         }
     }
 
-    // The steps, a frame each: the frame's start, the script's keys of the step, the step, the frame's end. Timed:
-    // all of it but the trace's record.
-    const bool timing = setup.time && host.ticksPerSecond() != 0;
-    uint32_t done = 0;
-    size_t nextKey = 0;
-    bool ended = false;
-    for (; done < steps; ++done)
+    // The frames: headless a picture after each step (its time the next step's first ms), or each step's frame at the
+    // time the clock trace gives; with irregular pictures, pictures that move no step put between by chance.
+    if (!stepTimes.empty() && stepTimes.size() < steps)
     {
-        const uint64_t start = timing ? host.ticks() : 0;
+        steps = static_cast<uint32_t>(stepTimes.size());
+    }
+    const bool timing = setup.time && host.ticksPerSecond() != 0;
+    HeadlessRun run(tracing ? &*recorder : nullptr, scriptedKeys, steps, timing ? &host : nullptr, outcome);
+    core::random::SimRandom pictureChance;
+    pictureChance.seed(static_cast<uint32_t>(setup.irregularPictures < 0 ? 0 : setup.irregularPictures));
+    run.pushKeys(*world);
+    bool ended = false;
+    uint32_t pictures = 0;
+    uint32_t emptyPictures = 0;
+    while (run.done < steps)
+    {
+        run.frameStarts();
         world->beginFrame();
-        for (; nextKey < scriptedKeys.size() && scriptedKeys[nextKey].step <= done; ++nextKey)
+        FrameClock& time = world->frameClock;
+        const int64_t frameTime =
+            stepTimes.empty() ? time.firstMsOfStep(core::x86::add(world->clock, 1u)) : stepTimes[run.done];
+        if (setup.irregularPictures >= 0)
         {
-            world->handleKey(scriptedKeys[nextKey].code);
+            // Up to two pictures before it, each at a time before the next step's start.
+            const int64_t before = time.firstMsOfStep(core::x86::add(world->clock, 1u)) - 1;
+            for (int16_t extra = static_cast<int16_t>(pictureChance.draw(3)); extra > 0 && time.timeMs < before;
+                 --extra)
+            {
+                const int64_t at = time.timeMs +
+                                   static_cast<int64_t>(pictureChance.draw(static_cast<int32_t>(
+                                       before - time.timeMs < 0x7FFF ? before - time.timeMs : 0x7FFF))) +
+                                   1;
+                const uint32_t stepsBefore = run.done;
+                ++pictures;
+                if (world->runSteps(at - time.timeMs, &run) != FrameEnd::Going)
+                {
+                    break;
+                }
+                emptyPictures += run.done == stepsBefore ? 1u : 0u;
+                run.frameStarts();
+                world->beginFrame();
+            }
         }
-        const bool stepped = world->step();
-        uint64_t spent = timing ? host.ticks() - start : 0;
-        if (!stepped)
+        const uint32_t stepsBefore = run.done;
+        ++pictures;
+        const FrameEnd end = world->runSteps(frameTime - time.timeMs, &run);
+        if (run.error != data::TraceWriteError::None)
+        {
+            host.log((Line() << std::string_view("The trace's step ") << run.done << std::string_view(": ")
+                             << data::traceWriteErrorText(run.error))
+                         .view());
+            return failed(outcome);
+        }
+        if (end == FrameEnd::FlightEnded || run.quit)
         {
             ended = true;
-        }
-        else
-        {
-            if (tracing)
-            {
-                const data::TraceWriteError error = recorder->record(*world, done);
-                if (error != data::TraceWriteError::None)
-                {
-                    host.log((Line() << std::string_view("The trace's step ") << done << std::string_view(": ")
-                                     << data::traceWriteErrorText(error))
-                                 .view());
-                    return failed(outcome);
-                }
-            }
-            const uint64_t endStart = timing ? host.ticks() : 0;
-            const bool frameEnded = world->endFrame();
-            spent += timing ? host.ticks() - endStart : 0;
-            if (frameEnded)
-            {
-                ended = true;
-            }
-        }
-        if (timing)
-        {
-            outcome.allTicks += spent;
-            if (spent > outcome.slowestTicks || done == 0)
-            {
-                outcome.slowestTicks = spent;
-                outcome.slowestStep = done;
-            }
-        }
-        if (ended)
-        {
-            if (stepped)
-            {
-                ++done;
-            }
             break;
         }
+        if (run.done == stepsBefore && end == FrameEnd::Going)
+        {
+            host.log((Line() << setup.clockPath << std::string_view(": the time ")
+                             << static_cast<uint64_t>(frameTime < 0 ? 0 : frameTime) << std::string_view(" of step ")
+                             << run.done << std::string_view(" reaches no step: the clock trace is not this flight's"))
+                         .view());
+            return failed(outcome);
+        }
     }
+    const uint32_t done = run.done;
     outcome.steps = done;
 
     // A track's end and its own quit finish it, as the script's last step finishes a mission flown; the game's quit
@@ -538,6 +730,12 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
         played << std::string_view(", ended by ") << endText.view();
     }
     host.log(played.view());
+    if (setup.irregularPictures >= 0 || !stepTimes.empty())
+    {
+        host.log((Line() << std::string_view("Pictures: ") << pictures << std::string_view(", ") << emptyPictures
+                         << std::string_view(" of them put between without a step"))
+                     .view());
+    }
     if (isTrack)
     {
         host.log((Line() << std::string_view("The track's records read: ")
@@ -630,8 +828,9 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             continue;
         }
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
-                          word == "--controls-from";
-        const bool number = word == "--steps" || word == "--seed" || word == "--split";
+                          word == "--controls-from" || word == "--keys" || word == "--clock-from";
+        const bool number =
+            word == "--steps" || word == "--seed" || word == "--split" || word == "--irregular-pictures";
         if (!text && !number)
         {
             return {"unknown option: ", word};
@@ -643,11 +842,17 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
         const std::string_view value = words[++i];
         if (text)
         {
-            std::string_view& target = word == "--game"      ? arguments.game
-                                       : word == "--play"    ? arguments.play
-                                       : word == "--mission" ? arguments.mission
-                                       : word == "--trace"   ? arguments.trace
-                                                             : arguments.controlsFrom;
+            if (value.empty())
+            {
+                return {"a value is missing after ", word};
+            }
+            std::string_view& target = word == "--game"         ? arguments.game
+                                       : word == "--play"       ? arguments.play
+                                       : word == "--mission"    ? arguments.mission
+                                       : word == "--trace"      ? arguments.trace
+                                       : word == "--keys"       ? arguments.keys
+                                       : word == "--clock-from" ? arguments.clockFrom
+                                                                : arguments.controlsFrom;
             target = value;
             continue;
         }
@@ -668,6 +873,10 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             }
             arguments.seed = static_cast<uint32_t>(read);
         }
+        else if (word == "--irregular-pictures")
+        {
+            arguments.irregularPictures = read;
+        }
         else
         {
             if (read > 7)
@@ -686,9 +895,19 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     {
         return {"one flight: --play <track> or --mission <file>", {}};
     }
-    if (arguments.mission.empty() && (arguments.seed != 0 || arguments.split >= 0 || !arguments.controlsFrom.empty()))
+    if (arguments.mission.empty() && (arguments.seed != 0 || arguments.split >= 0 || !arguments.controlsFrom.empty() ||
+                                      !arguments.keys.empty() || !arguments.clockFrom.empty()))
     {
-        return {"--seed, --split and --controls-from need --mission: a track carries its own", {}};
+        return {"--seed, --split, --controls-from, --keys and --clock-from need --mission: a track carries its own",
+                {}};
+    }
+    if (!arguments.keys.empty() && !arguments.controlsFrom.empty())
+    {
+        return {"--keys and --controls-from: one script at a time", {}};
+    }
+    if (!arguments.clockFrom.empty() && arguments.split >= 0)
+    {
+        return {"--clock-from and --split: the split is the clock's", {}};
     }
     if (!arguments.mission.empty() && arguments.steps < 0)
     {
@@ -700,7 +919,8 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
 std::string_view flightArgumentsUsage()
 {
     return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--time]\n"
-           "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>] [--controls-from <trace>]\n"
+           "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>]\n"
+           "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
@@ -710,6 +930,9 @@ std::string_view flightArgumentsUsage()
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
+           "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
+           "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
+           "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --time            every step timed, the slowest logged\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";
 }

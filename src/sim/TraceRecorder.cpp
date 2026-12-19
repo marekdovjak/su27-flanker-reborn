@@ -11,7 +11,8 @@ using data::TraceType;
 namespace
 {
 // The step fields, in this order: the clock and the generators, then the player's (trace.md "The player's fields").
-constexpr std::array<TraceFieldSpec, 128> kStepFields{{
+// The last, time.ms, only in a run whose split the clock gives.
+constexpr std::array<TraceFieldSpec, 129> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
@@ -140,7 +141,9 @@ constexpr std::array<TraceFieldSpec, 128> kStepFields{{
     {"player.path.axis2.x", TraceType::I16},
     {"player.path.axis2.y", TraceType::I16},
     {"player.path.axis2.z", TraceType::I16},
+    {"time.ms", TraceType::U64},
 }};
+constexpr size_t kStepFieldsWithoutTime = kStepFields.size() - 1;
 
 // The object fields.
 enum ObjectField : size_t
@@ -186,11 +189,12 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
 }};
 
 // The step's values in kStepFields' order.
-void setStepValues(data::TraceRecordValues& s, const World& world)
+void setStepValues(data::TraceRecordValues& s, const World& world, bool timeField)
 {
     const PlayerAircraft& p = world.player;
     size_t i = 0;
-    s.setInt(i++, world.split);
+    // The sub-steps the step ran after its objects (the part its frame's time gave, or the one forced).
+    s.setInt(i++, world.rates.flightModelSubSteps - world.fmStepsDue);
     s.setInt(i++, world.clock);
     s.setInt(i++, world.random.state());
     s.setInt(i++, world.clouds.state());
@@ -319,6 +323,10 @@ void setStepValues(data::TraceRecordValues& s, const World& world)
     s.setInt(i++, p.path.axis[2].x);
     s.setInt(i++, p.path.axis[2].y);
     s.setInt(i++, p.path.axis[2].z);
+    if (timeField)
+    {
+        s.setInt(i++, world.frameClock.timeMs);
+    }
 }
 
 void setVector(data::TraceRecordValues& values, size_t first, const core::fixed::Vector3i& v)
@@ -351,14 +359,16 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
     data::TraceHeadSpec head;
     head.properties = properties;
     head.controls = info.controls;
-    head.stepFields = kStepFields;
+    timeField_ = info.timeField;
+    head.stepFields = std::span<const TraceFieldSpec>(kStepFields).first(timeField_ ? kStepFields.size()
+                                                                                    : kStepFieldsWithoutTime);
     head.objectFields = kObjectFields;
     return writer_.begin(head);
 }
 
 data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
 {
-    setStepValues(writer_.stepValues(), world);
+    setStepValues(writer_.stepValues(), world, timeField_);
 
     const uint32_t count = static_cast<uint32_t>(world.objects.count());
     data::TraceWriteError error = writer_.beginStep(step, count);

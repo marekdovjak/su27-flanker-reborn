@@ -177,6 +177,12 @@ int main(int argc, char** argv)
         logLine(std::string(arguments.controlsFrom) + ": cannot be read");
         return 1;
     }
+    std::vector<uint8_t> clock;
+    if (!arguments.clockFrom.empty() && !readFile(std::string(arguments.clockFrom), clock))
+    {
+        logLine(std::string(arguments.clockFrom) + ": cannot be read");
+        return 1;
+    }
     std::FILE* traceFile = nullptr;
     if (!arguments.trace.empty())
     {
@@ -197,6 +203,10 @@ int main(int argc, char** argv)
     setup.file = bytes;
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
+    setup.keys = arguments.keys;
+    setup.clockPath = arguments.clockFrom;
+    setup.clock = clock;
+    setup.irregularPictures = arguments.irregularPictures;
     setup.steps = arguments.steps;
     setup.seed = arguments.seed;
     setup.split = arguments.split;

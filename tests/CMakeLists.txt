@@ -171,7 +171,7 @@ endif()
 # simulation's gate"); with the app the same flight by reborn --headless too (app-sim-<flight>: the same runner, the
 # app's files and log). Without the game or the references each test is reported as skipped.
 if(TARGET reborn-headless AND TARGET trace-diff)
-  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS)
+  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
@@ -238,6 +238,12 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-split-range
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 8)
   set_tests_properties(app-split-range PROPERTIES PASS_REGULAR_EXPRESSION "--split needs a number from 0 to 7")
+  add_test(NAME app-clock-and-split
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 0 --clock-from a.trace)
+  set_tests_properties(app-clock-and-split PROPERTIES PASS_REGULAR_EXPRESSION "--clock-from and --split: the split is the clock's")
+  add_test(NAME app-keys-and-controls
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --keys H@8 --controls-from a.trace)
+  set_tests_properties(app-keys-and-controls PROPERTIES PASS_REGULAR_EXPRESSION "--keys and --controls-from: one script at a time")
 
   # The check of a capture against the picture as data converts it (its own BMP reader).
   add_executable(reborn_capture_check app/CaptureCheck.cpp)

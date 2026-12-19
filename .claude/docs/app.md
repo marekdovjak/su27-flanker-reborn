@@ -35,8 +35,8 @@ the 8-bit picture drawn through its palette (`render-gl.md`), the build (`build.
 ```
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
-reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--controls-from <trace>]
-       [--trace <file>]
+reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
+       [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
 ```
 
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
@@ -66,28 +66,42 @@ reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--s
   controls copied from another trace's head into this one's (a reference flight's keys: each `key.<name>` pressed (1) or
   let go (0) through the key handler before the step it is given in, as a frame's key; any other control is refused,
   exit 1). A track carries its own: with `--play` they are refused.
+- `--keys <script>`: the scripted keys as the recorder's script gives them (`Name@step[+held],...`: pressed at the
+  start of the flight's step, let go `held` steps later, 1 when not given; the names the trace's or the recorder's,
+  `data::parseKeyScript`, `trace.md` "CTRL"): the same scripted controls in the head as the recorder writes, each read
+  after its step. A wrong entry: its place, exit 1. Not with `--controls-from`.
+- `--clock-from <trace>`: the split from the clock (`clock` in the head, the step field `time.ms` written): each step's
+  frame at the time that trace's `time.ms` gives (a live flight the original flew with its own split); a time that
+  reaches no step: exit 1. Not with `--split`.
+- `--irregular-pictures <seed>`: before each frame up to two pictures more by chance, each at a time before the next
+  step's start (they run no step, only the 128 Hz steps their part has reached): the same trace (`verification.md`
+  "The independence of the simulation"). The log counts the pictures.
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
 
 The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
 
 ## A flight without a window
 
-`runHeadlessFlight` (after the game folder's check) reads the flight's file and the scripted controls' trace through the
-platform and hands them with the game folder's files to `sim`'s `runFlight` (`sim.md` "A flight run headless"; the same
-run as `reborn-headless`'s and the Symbian program's), which loads the game's data (`sim.md` "The game's data"; a
-missing or damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` named, exit 1), reads the flight's file (`mission.md`; refused with its
-reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded"), gives the world its ground from the map
-in the map's slot (`MAP0.LBB` for an `FM10` track, else `MAP.LBB`; each block read once and kept, `map.md`) and runs
-its steps, a frame each (`sim.md`
-"The step"): a track's with its records to its end or its own quit (`sim.md` "A track played") or `--steps`, a mission's
+`runHeadlessFlight` (after the game folder's check) reads the flight's file and the scripted controls' and the clock's
+traces through the platform and hands them with the game folder's files to `sim`'s `runFlight` (`sim.md` "A flight run
+headless"; the same run as `reborn-headless`'s and the Symbian program's), which loads the game's data (`sim.md` "The
+game's data"; a missing or damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` named, exit 1), reads the flight's file
+(`mission.md`; refused with its reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded"), gives
+the world its ground from the map in the map's slot (`MAP0.LBB` for an `FM10` track, else `MAP.LBB`; each block read
+once and kept, `map.md`) and runs its frames (`sim.md` "The time loop"): a picture after each step, its time the next
+step's first whole ms, or each step's frame at the time `--clock-from` gives (a late picture's frame runs two steps),
+with `--irregular-pictures` pictures between. After each step the trace's record, then the script's keys of the next
+step into the key queue; the quit (7) ends the flight after its step's record (the end dialog), the step limit at
+once. A track's with its records to its end or its own quit (`sim.md` "A track played") or `--steps`, a mission's
 `--steps` (the scripted keys before their steps), earlier when the game ends the flight (`sim.md` "The flight's end").
 With `--trace` the trace's head names this program (`reborn <version>`), the flight (`track` or `mission`), the file's
-name and SHA-256, the mode, the split (`none` below `FM15`, else `forced N`), the seed (the head's stamp, or `--seed`)
-and the scripted controls; after every step the simulation's state; the end `finished` (a mission's `--steps`, "the
-track's end", "the track's own quit"), or cut short by "a step limit" (a track stopped before its end) or "the game
-ended the flight (<code>)". The log: "Played <file>: <mode>, <n> steps" (or "Flew") with the end, for a track "The
-track's records read: <n> of <m>", what the simulation did not make yet (AI aircraft, units), "Wrote <trace>: <n>
-steps".
+name and SHA-256, the mode, the split (`none` below `FM15`, else `forced N`, or `clock` with `--clock-from`), the seed
+(the head's stamp, or `--seed`) and the scripted controls; after every step the simulation's state; the end
+`finished` (a mission's `--steps`, "the track's end", "the track's own quit"), or cut short by "a step limit" (a track
+stopped before its end) or "the game ended the flight (<code>)". The log: "Played <file>: <mode>, <n> steps" (or
+"Flew") with the end, with a clock or irregular pictures "Pictures: <n>, <m> of them put between without a step", for
+a track "The track's records read: <n> of <m>", what the simulation did not make yet (AI aircraft, units), "Wrote
+<trace>: <n> steps".
 
 Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records
 run past the file's end ("a record runs past the file's end", the four `HMASP` missions of `mission.md`) and a track
@@ -101,7 +115,8 @@ context, loads the GL functions it uses (`render-gl.md`) and logs the context's 
 picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode" to the
 log, where the renderers' cycle will be), the viewport to the window's pixel size, the clear colour, the swap
 (vsync where the display has it, adaptive first). At the end it logs how many pictures it drew. **Planned**: the
-simulation's clock and steps (`architecture.md` "Time"), the renderers, F12's cycle.
+simulation's clock and steps (`architecture.md` "Time": the frames paced by `sim::FrameClock`, `sim.md` "The time
+loop"), the renderers, F12's cycle.
 
 With `--view` the loop draws the page in place of the clear colour, and the keys page through the pages: Right or
 Page Down the next, Left or Page Up the one before (both round), Home the first, End the last, Escape ends the
@@ -150,7 +165,8 @@ In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-play-no-headless`, `app-trace-no-flight`,
-`app-mission-no-steps`, `app-play-seed` (a track with `--seed`), `app-split-range`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
+`app-mission-no-steps`, `app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`,
+`app-keys-and-controls`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:

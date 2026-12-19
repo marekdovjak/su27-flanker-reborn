@@ -26,6 +26,9 @@ struct Options
     uint32_t seed = 0;        // --seed <n>: a mission's stamp (the original takes the system's time)
     int32_t split = -1;       // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
     std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
+    std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
+    std::string clockFrom;    // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
+    int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

@@ -7,12 +7,14 @@
 #include "sim/Airfields.h"
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
+#include "sim/FrameClock.h"
 #include "sim/GameData.h"
 #include "sim/Ground.h"
 #include "sim/Input.h"
 #include "sim/Keys.h"
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/Rates.h"
 #include "sim/TrackPlayer.h"
 
 #include <array>
@@ -42,7 +44,10 @@ struct LoadOptions
 {
     data::MissionStart start = data::MissionStart::Play;
     uint32_t seed = 0; // a mission flown: the stamp the original takes from the system's time
-    uint8_t split = 0; // FM15: the 1/128 s part of every step, 0..7 (`forced N`)
+    // FM15: the flight-model sub-steps every step runs after its objects, 0 .. the sub-steps - 1 (`forced N`, as the
+    // references are recorded); kSplitFromClock: the part of the time past the step, as the clock gives it.
+    int8_t split = 0;
+    static constexpr int8_t kSplitFromClock = -1;
     // A track played: its step records (TrackSteps::open on the mission's file from Mission::stepsOffset()). The
     // bytes must live while the world is used. Without them the flight has no records (the keys and controls are the
     // pilot's: handleKey and the keyboard's controls).
@@ -71,6 +76,45 @@ struct LoadResult
     uint32_t cloudLayers = 0;
 };
 
+// What runs between a frame's steps: told after each step (the trace's record, the script's keys of the next step into
+// the key queue); false stops the frame and the flight there (a step limit).
+class FrameListener
+{
+public:
+    virtual bool afterStep(World& world) = 0;
+
+protected:
+    ~FrameListener() = default;
+};
+
+// How a frame ended.
+enum class FrameEnd : uint8_t
+{
+    Going,       // the flight goes on
+    FlightEnded, // the frame's end ended it (the quit's end dialog, a track's end)
+    Stopped,     // the listener stopped it
+};
+
+// The original's key queue: the keys of the window between two pictures, read at the top of the frame's loop (a key
+// pushed into a full queue is dropped; a key 0 reads as the queue's end).
+class KeyQueue
+{
+public:
+    static constexpr size_t kSlots = 64;
+
+    void push(uint8_t key);
+    uint8_t pop(); // 0: empty
+    bool empty() const
+    {
+        return read_ == write_;
+    }
+
+private:
+    std::array<uint8_t, kSlots> slots_{};
+    size_t read_ = 0;
+    size_t write_ = 0;
+};
+
 class World
 {
 public:
@@ -79,7 +123,7 @@ public:
     static constexpr size_t kClouds = 7;
     static constexpr size_t kSystems = 15;
 
-    explicit World(const GameData& gameData);
+    explicit World(const GameData& gameData, const SimRates& simRates = {});
     World(const World&) = delete;
     World& operator=(const World&) = delete;
 
@@ -87,6 +131,15 @@ public:
     // records read (the flight groups scheduled, the player's made when its time has come). The mission's bytes must
     // live while the world is used.
     LoadResult load(const data::Mission& mission, const LoadOptions& options);
+
+    // A frame of the original's main loop, once a picture (.claude/docs/sim.md "The time loop"): the part before its
+    // steps (beginFrame), the time on by the picture's advance (ms; the clock's input), then while the steps the time
+    // reaches are not all run: the key queue read through the key handler, one step, the listener; at the step the time
+    // reached, the flight-model sub-steps its part has grown by; then the frame's end (endFrame).
+    FrameEnd runFrame(int64_t advanceMs, FrameListener* listener = nullptr);
+    // runFrame after its beginFrame: for a caller that makes the advance after the frame's start (an empty world's jump
+    // sets the time).
+    FrameEnd runSteps(int64_t advanceMs, FrameListener* listener = nullptr);
 
     // The main loop's part before its steps: with no object left the clock jumps to the step before the mission's
     // next event, or kFlightMissionDone when nothing of the mission is to come (the steps run all the same).
@@ -108,6 +161,8 @@ public:
 
     // The game's data.
     const GameData& game;
+    // The rates (the original's by default).
+    const SimRates rates;
 
     // The flight.
     data::MissionVersion version = data::MissionVersion::FM15;
@@ -115,7 +170,8 @@ public:
     bool demoMap = false;   // MAP0.LBB in the map's slot (FM10 tracks)
     bool predictOn = false; // the files below FM15: the pictures predict between the steps
     uint32_t clock = 0;
-    uint8_t split = 0;
+    uint8_t split = 0; // the sub-steps the steps run after their objects: the clock's part, or forced
+    int8_t forcedSplit = 0; // LoadOptions::split
     int16_t fmStepsDue = 0;
     int16_t fmStepsLeft = 0;
     core::random::SimRandom random;
@@ -156,6 +212,8 @@ public:
     PlayerAircraft player;
     PlayerInput input;
     KeyState keys;
+    KeyQueue keyQueue;
+    FrameClock frameClock; // the time and the pictures' pacing: never read by the steps
     TrackPlayer track;
 
     // What the load and the steps could not do yet (this code's, not the original's).
@@ -172,6 +230,7 @@ private:
     void readUnit(const data::UnitRecord& unit);
     void createCloudLayer(uint32_t seed);
     void flightModelSteps(int16_t& count);
+    void catchUpSubSteps();
 
     std::array<FlightGroup, kMaxFlightGroups> groups_{};
     size_t groupCount_ = 0;

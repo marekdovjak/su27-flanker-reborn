@@ -1,0 +1,6 @@
+# T_FREEF_CLOCK: the mission T_FREEF.MIS flown live (FM15, seed 1234) with the split as the original's clock gave it, its
+# keys scripted and each step's time (time.ms) in its recording, made once beside the references (no noise list). Flown
+# from that time: the same splits and state at every step (M3 step 10).
+reference ../clock/T_FREEF_CLOCK-a.trace
+args --mission T_FREEF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference
+until 3200

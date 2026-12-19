@@ -2,7 +2,7 @@
 // flights run by sim's runner in a thread of its own (256 KB of stack, a heap up to 64 MB: architecture.md "The
 // budgets"). The program's folders on the memory card (architecture.md "Data"): the game's files in
 // E:\Data\Su27FlankerReborn\Game\ (the default --game), the user's folder User\ (made; nothing in it yet), the
-// development's Test\ (where a relative --trace, --controls-from or @ file is, and the log).
+// development's Test\ (where a relative --trace, --controls-from, --clock-from or @ file is, and the log).
 //   reborn_headless_<tag>.exe <a flight's command line>      one flight
 //   reborn_headless_<tag>.exe @<file>                        each line of the file a flight ('#' starts a comment)
 //   reborn_headless_<tag>.exe                                @flights.txt

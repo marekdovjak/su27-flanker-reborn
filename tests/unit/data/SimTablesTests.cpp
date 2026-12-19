@@ -21,11 +21,11 @@ struct Section
     uint32_t offset; // in the file
 };
 constexpr std::array<Section, 3> kSections{{
-    {0x463000, 0x1000, 0x400},
-    {0x465000, 0x3000, 0x1400},
-    {0x47B000, 0x1000, 0x4400},
+    {0x462000, 0x2000, 0x400},
+    {0x465000, 0x3000, 0x2400},
+    {0x47B000, 0x1000, 0x5400},
 }};
-constexpr size_t kFileSize = 0x5400;
+constexpr size_t kFileSize = 0x6400;
 
 using File = std::array<uint8_t, kFileSize>;
 
@@ -161,6 +161,13 @@ void makeFile()
     {
         put32(at(kCloudKindsAddress) + 4 * i, 0x150 + i);
     }
+    for (uint32_t i = 0; i < kFrameLevels; ++i)
+    {
+        put32(at(kFrameLevelsAddress) + 12 * i, 31 + 8 * i);
+        put32(at(kFrameLevelsAddress) + 12 * i + 4, 10 + i);
+        put32(at(kFrameLevelsAddress) + 12 * i + 8, 20 + i);
+    }
+    put32(at(kFastTimeStepAddress), 1000);
 }
 } // namespace
 
@@ -213,6 +220,11 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(flight.betaSideForce == -0x171C);
     CHECK(flight.pitchDamping == -0x660B);
     CHECK(tables->atmosphere.density == 16384);
+    CHECK(tables->frameLevels[0].period == 31);
+    CHECK(tables->frameLevels[17].period == 31 + 8 * 17);
+    CHECK(tables->frameLevels[5].spare == 15);
+    CHECK(tables->frameLevels[5].times == 25);
+    CHECK(tables->fastTimeStep == 1000u);
 }
 
 TEST_CASE("sim tables: the engines' first row not a row of the thrust table")
@@ -236,6 +248,6 @@ TEST_CASE("sim tables: an airfield or a weapon type outside the image, a file cu
     CHECK_FALSE(readSimTables(gFile).has_value());
 
     makeFile();
-    CHECK_FALSE(readSimTables(std::span<const uint8_t>(gFile).first(0x4400)).has_value()); // no third section
+    CHECK_FALSE(readSimTables(std::span<const uint8_t>(gFile).first(0x5400)).has_value()); // no third section
     CHECK_FALSE(readSimTables(std::span<const uint8_t>(gFile).first(0x40)).has_value());   // no PE header
 }

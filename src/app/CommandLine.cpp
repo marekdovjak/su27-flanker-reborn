@@ -70,7 +70,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             options.headless = true;
         }
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
-                 argument == "--controls-from")
+                 argument == "--controls-from" || argument == "--keys" || argument == "--clock-from")
         {
             std::string_view text;
             if (!value(text))
@@ -79,16 +79,19 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             if (text.empty())
             {
-                error = std::string(argument) + " needs a file";
+                error = std::string(argument) + (argument == "--keys" ? " needs a script" : " needs a file");
                 return false;
             }
-            std::string& target = argument == "--play"      ? options.play
-                                  : argument == "--mission" ? options.mission
-                                  : argument == "--trace"   ? options.trace
-                                                            : options.controlsFrom;
+            std::string& target = argument == "--play"         ? options.play
+                                  : argument == "--mission"    ? options.mission
+                                  : argument == "--trace"      ? options.trace
+                                  : argument == "--keys"       ? options.keys
+                                  : argument == "--clock-from" ? options.clockFrom
+                                                               : options.controlsFrom;
             target = text;
         }
-        else if (argument == "--steps" || argument == "--seed" || argument == "--split")
+        else if (argument == "--steps" || argument == "--seed" || argument == "--split" ||
+                 argument == "--irregular-pictures")
         {
             std::string_view text;
             if (!value(text))
@@ -115,6 +118,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             else if (argument == "--seed")
             {
                 options.seed = number;
+            }
+            else if (argument == "--irregular-pictures")
+            {
+                options.irregularPictures = number;
             }
             else
             {
@@ -177,9 +184,25 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--headless, --trace and --steps need a flight: --play <track> or --mission <file>";
         return false;
     }
-    if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty()))
+    if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() ||
+                                    !options.keys.empty() || !options.clockFrom.empty()))
     {
-        error = "--seed, --split and --controls-from need --mission: a track carries its own";
+        error = "--seed, --split, --controls-from, --keys and --clock-from need --mission: a track carries its own";
+        return false;
+    }
+    if (!options.keys.empty() && !options.controlsFrom.empty())
+    {
+        error = "--keys and --controls-from: one script at a time";
+        return false;
+    }
+    if (!options.clockFrom.empty() && options.split >= 0)
+    {
+        error = "--clock-from and --split: the split is the clock's";
+        return false;
+    }
+    if (!flight && options.irregularPictures >= 0)
+    {
+        error = "--irregular-pictures needs a flight";
         return false;
     }
     if (!options.mission.empty() && options.steps < 0)
@@ -195,7 +218,8 @@ const char* usage()
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
-           "              [--controls-from <trace>] [--trace <file>]\n"
+           "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
+           "              [--irregular-pictures <seed>] [--trace <file>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
            "  --view [<file>]   the data viewer: the game's palette, pictures and fonts, from the page of the file\n"
            "                    (sw00.img, SU27.PCX, fint8x16.fnt, palette, ...); keys: Right, Left, Page Down,\n"
@@ -212,6 +236,9 @@ const char* usage()
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
+           "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
+           "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
+           "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --help, -h        this text\n";
 }
 
