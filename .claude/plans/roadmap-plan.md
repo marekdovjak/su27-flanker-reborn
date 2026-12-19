@@ -60,8 +60,8 @@ _Last updated: 2026-12-19_
   flights (a take-off and climb from `T_FTOFF`, a cruise with four turns over `T_FREEF`), each recorded twice: the same
   at every step, no noise; in `REBORN_TRACES_DIR`, compared by `ctest`'s `reference-*` (M2's gate). `verification.md`
   "The reference flights".
-- **M2's end**: `tools/check.sh` passes (2026-12-19), B's tests also on the phone that answered; waiting for Marek:
-  `--vm` (the VM's runner did not answer) and the other phone, so Symbian A has not run M2's tests yet.
+- **M2 is done** (2026-12-19): `tools/check.sh --vm` and both phones pass (A and B: 68 cases, 13,336 checks, on the
+  E7 and the 808 too).
 - **M3's steps written** (2026-12-19, below).
 
 ## M0: the Symbian question

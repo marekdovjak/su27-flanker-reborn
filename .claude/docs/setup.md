@@ -100,8 +100,9 @@ The second build; the official toolchain (GCCE 4.4, Carbide) lives in the same V
 
 1. **CODA** on each phone (`public_coda_installer_1-0-6_build1_signed.sis`, Nokia-signed), its connection set to
    WLAN; it shows the address, the port is 1534. The PC and the phone on the same network.
-2. **Self-signed packages**: the E7 takes them after a warning; the 808 needs ROMPatcher with the InstallServer patch
-   on (it also lets the 808 install the unsigned debuggable packages of B).
+2. **Self-signed packages**: both phones need ROMPatcher with the InstallServer patch on (on the 808 it also lets the
+   unsigned debuggable packages of B install). A phone that restarted (an empty battery) has it off until ROMPatcher
+   applies it again: set the patch to apply at start, or the install fails with "Certificate is invalid or expired".
 3. **The display lock** at its longest (5 minutes): a locked phone gives the program no focus (the window tests stop).
 4. **Check**: `python -I tools/symbian/coda/coda.py <address>:1534 hello` lists the phone's services;
    `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with

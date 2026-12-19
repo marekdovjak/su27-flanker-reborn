@@ -280,8 +280,8 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   (`["a", "b"]`): the client sends compact JSON; a message it cannot read is answered with `03 02` and an error,
   then the connection is closed. `install` copies the package to `C:\Data`, installs it and deletes the
   copy, also when the installation fails. A phone that installs only signed software refuses the self-signed
-  packages ("Certificate is invalid or expired ..."): the 808 did until ROMPatcher's InstallServer patch was on;
-  the E7 needed nothing.
+  packages ("Certificate is invalid or expired ..."): both phones do whenever ROMPatcher's InstallServer patch is
+  off (after a restart, unless it applies at start; `setup.md`).
 
 **What the probe found on the E7 and the 808** (both A and B, the same on both phones; `compare.py` against MSVC
 x64):
