@@ -147,7 +147,7 @@ side and ends the row at a gap reaching it.
 
 Where the original's routines would fault, run away or write outside their frame, this rasteriser does what the
 original does inside the frame and drops the rest; each case is counted (`Anomaly`) and the first of each kind logged.
-Deliberate deviations, none of which a picture of the game shows (recommended 2026-12-19, not yet decided by Marek,
+Deliberate deviations, none of which a picture of the game shows (decided 2026-12-19,
 `decisions.md`):
 
 | The original | Here |
