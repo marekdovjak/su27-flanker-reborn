@@ -182,7 +182,8 @@ CMake (empty: the tests that need them are skipped).
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
   `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
-  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl`; `platform` nothing of
+  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
+  built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app); `platform` nothing of
   the game. A `DEPENDS` outside the table stops the configure.
 - **The includes** are checked by the test `includes` (`cmake/CheckIncludes.cmake`): an include in quotes is written
   from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform` and
@@ -231,8 +232,8 @@ The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/`, `tests/un
 on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
-`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `GroundGameTests.cpp`,
-`WorldGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
+`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
+`GroundGameTests.cpp`, `WorldGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
 set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp` and `GroundGameTests.cpp` also get
 the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
@@ -240,8 +241,8 @@ the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_D
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
-on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures and fonts and
-`sim`'s ground with the original's routines (`OriginalCall.asm` assembled with
+on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures, fonts and
+time windows, `sim`'s ground and `render/classic`'s rasteriser (`render-classic.md` "Tests") with the original's routines (`OriginalCall.asm` assembled with
 `/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
@@ -270,6 +271,7 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 
 ## Traps
 
+- **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
 - `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.

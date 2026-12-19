@@ -10,10 +10,11 @@ their colours mapped to the game's palette, the frame's palette with the system'
 into the form the original draws text from (`pictures.md`); this project's state trace written, read and compared
 (`trace.md`); this project's recorded frames and their manifests written, read and compared (`frames.md`, M4 step 1);
 the mission and track files read with their records and a track's step records (`mission.md`); the map's blocks read
-with their heights, tiles and meshes (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
+with their heights, tiles, meshes and cells' objects (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
 airfields, weapon types, the gear's contact, the moving parts, the clouds) and the object kinds of `SHPLIB.LBB`'s
-`shplib.bin` (M3 step 4). It reads no file itself: the program reads them through the platform and gives `data` the
-bytes.
+`shplib.bin` (M3 step 4); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
+keys of the time of day and the HUD's layout (`models.md`, M4 step 4). It reads no file itself: the program reads them
+through the platform and gives `data` the bytes.
 
 ## Scope
 
@@ -21,7 +22,8 @@ Owns: `src/data/`, what the game folder must hold, the formats of the game's fil
 own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`), the
 palette, the pictures and the fonts (`pictures.md`), the state trace and its comparison (`trace.md`), the recorded
 frames, their manifests and their comparison (`frames.md`), the mission and track files (`mission.md`), the map's blocks
-(`map.md`), the program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
+(`map.md`), the models, the symbols, the picture's and the time of day's tables and the HUD's layout (`models.md`), the
+program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
 
 ## Key Files
 
@@ -47,10 +49,14 @@ frames, their manifests and their comparison (`frames.md`), the mission and trac
 - `src/data/Map.h`, `src/data/Map.cpp` — the map's blocks (`map.md`).
 - `src/data/SimTables.h`, `src/data/SimTables.cpp` — the simulation's tables of `FSIM.LBB` ("FSIM.LBB as data").
 - `src/data/ObjectKinds.h`, `src/data/ObjectKinds.cpp` — the object kinds of `shplib.bin` ("The object kinds").
+- `src/data/Model.h`, `src/data/Model.cpp`, `src/data/Symbol.h`, `src/data/Symbol.cpp`, `src/data/PictureTables.h`,
+  `src/data/PictureTables.cpp`, `src/data/TimeOfDay.h`, `src/data/TimeOfDay.cpp`, `src/data/HudLayout.h`,
+  `src/data/HudLayout.cpp` — the picture's data (`models.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
   libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`, the
-  frames' in `frames.md`, the missions' and tracks' in `mission.md`, the map's in `map.md`.
+  frames' in `frames.md`, the missions' and tracks' in `mission.md`, the map's in `map.md`, the picture's data's in
+  `models.md`.
 
 ## The game folder
 
@@ -95,6 +101,8 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the limits by Mach | `0x463B98` | 9 rows of `0x14` bytes: the Mach number, the roll gain, the alpha limit, each a value and its slope | `readSimTables` |
 | the flight data | `0x463C50` | a record of `0x9C` bytes: the engines' row (an address in the thrust table), fuel flows, the dead engine's drag, the engines' first state (thrusts, rpm, temperatures), the aerodynamic constants (the sideslip's force, the rudder's yaw, the pitch stability and damping, the ground effect's lift and pitch) | `readSimTables` |
 | the default weather | `0x465770` | a weather record (`mission.md`) | `readSimTables` |
+| the picture's tables: the bands, the styles, the colour ramps, the default brightness, the dots, the fill patterns, the models' colours | `0x47BAC8`, `0x464830`, ... | `models.md` "The picture's tables" | `readPictureTables` |
+| the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
 
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
 original's own routines read them and give the same results as `core` given what `readTrigTables` read).

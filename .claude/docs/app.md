@@ -13,7 +13,7 @@ fonts and writes a capture of a page; a track played or a mission flown without 
 Owns: `src/app/`, the command line, the main loop, the data viewer's pages, the capture's format, the program's
 messages and exit codes. Does not own: what the game folder must hold (`data.md` "The game folder"), the game's
 formats and colours (`pictures.md`, `lbb.md`), the window, input, files and the user's folder (`platform.md`), GL and
-the 8-bit picture drawn through its palette (`render-gl.md`), the build (`build.md`).
+the 8-bit picture drawn through its palette (`render-classic.md`), the build (`build.md`).
 
 ## Key Files
 
@@ -141,7 +141,7 @@ FS.LBB in their slots). The pages, in order:
 
 A page that cannot be read or converted is left out with a line "Left out: <file>: <reason>"; the palette or a
 library that cannot be had ends the program (exit 1). The drawing through the palette is `render/classic`'s frame
-presenter (`render-gl.md` "The frame presenter"): scaled to the window with its shape kept, by a whole factor when it
+presenter (`render-classic.md` "The frame presenter"): scaled to the window with its shape kept, by a whole factor when it
 fits at least once.
 
 The colours of the frame indices the cockpit keeps (its kept colours lie among the day's colours) come from the time of

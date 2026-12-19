@@ -8,4 +8,6 @@ reborn_add_library(data
     Mission.h Mission.cpp TrackSteps.h TrackSteps.cpp
     Map.h Map.cpp
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp
+    Model.h Model.cpp Symbol.h Symbol.cpp PictureTables.h PictureTables.cpp TimeOfDay.h TimeOfDay.cpp
+    HudLayout.h HudLayout.cpp
 )

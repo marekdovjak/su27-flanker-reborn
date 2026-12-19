@@ -463,8 +463,9 @@ TEST_CASE("frame: the writer's refusals")
     {
         TraceBufferSink sink(buffer);
         FrameWriter writer(sink);
-        REQUIRE(writer.begin(head) == FrameWriteError::None);
-        REQUIRE(writer.writeKinds(kinds) == FrameWriteError::None);
+        // CHECK, not REQUIRE: the minimal framework's REQUIRE returns, which a lambda returning a value cannot.
+        CHECK(writer.begin(head) == FrameWriteError::None);
+        CHECK(writer.writeKinds(kinds) == FrameWriteError::None);
         const FrameWriteError error = writer.writeItem(kind, itemRecord, points);
         if (error == FrameWriteError::None)
         {
@@ -486,7 +487,7 @@ TEST_CASE("frame: the writer's refusals")
     {
         TraceBufferSink sink(buffer);
         FrameWriter writer(sink);
-        REQUIRE(writer.begin(head) == FrameWriteError::None);
+        CHECK(writer.begin(head) == FrameWriteError::None);
         return writer.writeKinds(list);
     };
     const std::array<FrameKindSpec, 2> sameName = {{{"line", kColour, kPoint}, {"line", kColour, {}}}};

@@ -17,7 +17,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | The game's files and formats; the state trace | `src/data/` | `data.md`, `lbb.md`, `pictures.md`, `trace.md` |
 | The simulation | `src/sim/` | `architecture.md`, `verification.md` |
 | Views, frame snapshot, 2D overlay | `src/scene/` | `architecture.md` "The simulation and the picture" |
-| Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL", `render-gl.md` |
+| Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL", `render-classic.md`, `render-gl.md` |
 | Sound | `src/audio/` | `architecture.md` |
 | Window, input, files, sound output | `src/platform/` | `platform.md` |
 | The executable | `src/app/` | `app.md` |

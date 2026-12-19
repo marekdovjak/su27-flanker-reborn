@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <span>
 #include <string>
@@ -73,6 +74,10 @@ struct MapCounts
     size_t meshes = 0;
     size_t points = 0;
     size_t cellObjects = 0;
+    size_t objects = 0;
+    int32_t mostInCell = 0;
+    int32_t farthest = 0; // the largest |z| or |x| of a cell's object
+    uint16_t highestKind = 0;
     size_t meshesOutsideSubBlockTile = 0;
     size_t boxNotVertices = 0;
     size_t nearVertical = 0;
@@ -175,6 +180,19 @@ TEST_CASE("map game: every block of both maps reads, named by its coordinates")
                 {
                     countTile(block.cell(c).tile, false, counts);
                     counts.cellObjects += block.cell(c).hasObjects ? 1 : 0;
+                    if (block.cell(c).hasObjects)
+                    {
+                        const CellObjectList list = block.cell(c).objectList();
+                        counts.objects += static_cast<size_t>(list.count());
+                        counts.mostInCell = std::max<int32_t>(counts.mostInCell, list.count());
+                        for (int32_t k = 0; k < list.count(); ++k)
+                        {
+                            const CellObjectRecord object = list.entry(k);
+                            counts.farthest =
+                                std::max({counts.farthest, std::abs(int32_t{object.z}), std::abs(int32_t{object.x})});
+                            counts.highestKind = std::max(counts.highestKind, object.kind);
+                        }
+                    }
                 }
             }
         }
@@ -186,8 +204,16 @@ TEST_CASE("map game: every block of both maps reads, named by its coordinates")
         CHECK(counts.meshesOutsideSubBlockTile == 0); // the meshes lie only in the sub-blocks' own tiles
         CHECK(counts.boxNotVertices == 0);            // a mesh's box is its vertices' bounds
         CHECK(counts.nearVertical == 0);              // no near face divides by 0
+        // The cells' objects (verified 2026-12-19): within half a cell of its centre (8,192 << 3 units), no kind
+        // with high bits, at most 378 in a cell.
+        const bool demo = libraryName == kDemoMapLibraryName;
+        CHECK(counts.cellObjects == (demo ? 1773u : 1782u));
+        CHECK(counts.objects == (demo ? 82882u : 83459u));
+        CHECK(counts.mostInCell == 378);
+        CHECK(counts.farthest == 8192);
+        CHECK(counts.highestKind == 328);
         MESSAGE(std::string(libraryName), ": ", counts.regions, " regions (", counts.withHeights, " with heights), ",
                 counts.subBlocks, " sub-blocks; ", counts.polygons, " polygons, ", counts.meshes, " meshes, ",
-                counts.points, " points; ", counts.cellObjects, " cells with objects");
+                counts.points, " points; ", counts.cellObjects, " cells with ", counts.objects, " objects");
     }
 }
