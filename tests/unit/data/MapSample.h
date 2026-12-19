@@ -263,6 +263,10 @@ public:
     // Where a region's (flags & 1) coarse heights start: the quarters' at +2, the cells' at +0x22 from it.
     static constexpr size_t kHeightsAt = 2;
 
+    // Cell 5's two objects: z, x, y, kind (the first with a high bit the reader drops), heading.
+    static constexpr std::array<uint16_t, 10> kCellObjects{100,    0xFF38, 30, 0x203, 0x1000,
+                                                           0xE000, 0x2000, 0,  5,     0xFFFF};
+
     // A sub-block: its word, a tile of the meshes given, then 16 cells (cell 5 with a tile and objects, the others
     // absent).
     void subBlock(std::span<const SampleMesh> meshes)
@@ -284,8 +288,11 @@ public:
                 points(7, 2);
                 endTile(cellTile);
                 const size_t objects = beginRecord(0x2004);
-                u16(1);
-                u16(0x1234);
+                u16(2);
+                for (const uint16_t value : kCellObjects)
+                {
+                    u16(value);
+                }
                 endRecord(objects);
             }
             else

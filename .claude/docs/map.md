@@ -6,23 +6,25 @@ The map of the Crimea is a set of blocks, each a file `*.map` in `MAP.LBB` (and 
 regions of 16 x 16 cells of 4 km with their coarse heights and sub-blocks of 4 x 4 cells with the meshes of the
 ground, the polygons and points the picture draws and each cell's objects. The simulation asks the blocks directly
 for the ground's height under a point and the coarse height of a region; it never asks the drawn tiles. State (M3
-step 6): `data` reads both levels of block whole, every damaged case refused with its reason; `sim`'s `Ground` gives
+step 6, M4 step 4): `data` reads both levels of block whole, the cells' objects and the polygons' and points' items
+included, every damaged case refused with its reason; `sim`'s `Ground` gives
 the ground's height and a region's coarse height as the original computes them, the same as the original's own
 routines over millions of points (Windows x86) and as the references' recorded height under the player. Planned: the
-line of sight and a segment's hit on the ground (the AI, the radar, the weapons; M6), the cells' objects
-(`CellObjects`, M6), the picture of the map (M4).
+line of sight and a segment's hit on the ground (the AI, the radar, the weapons; M6), the cells' objects as the
+simulation keeps them (the ground objects in their cells, M6), the picture of the map (M4).
 
 ## Scope
 
-Owns: the map blocks' format and names, the coordinates of blocks, the ground's height and the regions' coarse
-heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
+Owns: the map blocks' format and names, the coordinates of blocks, the cells' objects as the files hold them, the
+ground's height and the regions' coarse heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
 of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height
 (`flight-model.md`), the drawing of the map (M4).
 
 ## Key Files
 
 - `src/data/Map.h`, `src/data/Map.cpp` — the block records, a block's name and coordinates, `MapRegion`,
-  `MapSubBlock`, their tiles' items and the meshes, `MapError`.
+  `MapSubBlock`, their tiles' items (the meshes, the polygons, the points), the cells' objects (`CellObjectList`,
+  `cellObjectKept`), `MapError`.
 - `src/sim/Ground.h`, `src/sim/Ground.cpp` — `meshHeightAt`, `meshFaceHolds`, `Ground` (the height, the coarse
   height, the blocks kept), `MapFiles` (where the blocks come from).
 - `tests/unit/data/MapSample.h` — blocks, tiles and meshes written by the tests.
@@ -63,7 +65,7 @@ bits), the body. The original checks that a record read exactly its length (else
 | Class | What |
 |---|---|
 | `0x2003` | a tile: a list of items |
-| `0x2004` | a cell's objects (`CellObjects`: the buildings and units placed in the cell; **planned**, M6) |
+| `0x2004` | a cell's objects: the buildings and units placed in the cell ("The cells' objects") |
 | `0x2005` | a polygon item: style, a word, a detail size, the count of points, the points (z, x: 16 bits each) |
 | `0x2006` | a mesh item: the ground's faces (below) |
 | `0x200E` | a points item: a colour (8 bits), the count of points, the points |
@@ -102,8 +104,29 @@ record of another class than its place (`WrongClass`), an item no tile holds (`U
 error 5), a tile's count below 0 (`TileCount`) or its items' bytes not theirs (`TileBytes`), a polygon or points item
 whose length is not its points' (`ItemLength`), and a mesh whose head, face offsets or vertices run past it
 (`MeshCutShort`), whose byte count is not its item's (`MeshSize`), whose counts are negative or out of order
-(`MeshCounts`), with a face past it or of fewer than 3 corners (`MeshFace`) or naming no vertex (`MeshCorner`). The
-game's files meet every check; the original reads such damage past its buffers.
+(`MeshCounts`), with a face past it or of fewer than 3 corners (`MeshFace`) or naming no vertex (`MeshCorner`), and a
+cell's objects that are not a list ("The cells' objects", `CellObjects`). The game's files meet every check; the
+original reads such damage past its buffers.
+
+A polygon item after its class number: its style (the ground's styles, `models.md` "The picture's tables"), a word
+copied and never read, its detail size, the count of points, the points (z, x: 16 bits each, metres from the block's
+centre); a points item: its colour (8 bits, its low 5 a colour ramp), the count, the points. `TerrainItem::polygon()`
+and `points()` give their heads and points.
+
+## The cells' objects
+
+**Read**, and **verified** 2026-12-19 on SCE 1.5's maps. A cell's objects record (class `0x2004`) is a count (16 bits)
+and that many entries of 10 bytes: the place from the cell's centre (z, x, y, 16 bits each, world units `>> 3`), the
+kind (16 bits; the original keeps its low 9 bits) and the heading (16 bits). The original reads the entries into room
+for 512 (a larger count runs over it: its bound test can never hold) and keeps an entry only when its kind has a model
+and the kind's detail level (its flags' bits 12..13) is not above the object detail (its low 2 bits; 3 in `FSIM.LBB`,
+the start sets it from the settings): `cellObjectKept`. A kept entry starts with its kind's health and no object.
+
+`CellObjectList::open` (called by `MapSubBlock::open` for each cell) refuses a count below 0 or above 512, a record
+whose length is not its count's, and a kind (its low 9 bits) beyond the 363 kinds (the original reads past its kinds'
+table): `MapError::CellObjects` at the record. In SCE 1.5's `MAP.LBB` 1,782 cells hold 83,459 objects (`MAP0.LBB`:
+1,773 and 82,882), at most 378 in a cell, every place within 8,192 (half a cell), every kind at most 328 with no high
+bits; all of them are kept at the detail 3, 24,590 at 2, 6,789 at 1, 5,487 at 0.
 
 ## The ground's heights
 
@@ -146,16 +169,18 @@ file"). The flight model itself: `flight-model.md`.
 ## Tests
 
 - `tests/unit/data/MapTests.cpp` (every platform): the block coordinates, centres (the 32-bit wrap) and names; a
-  region with and without heights and a sub-block with a mesh, cells, points and objects read whole; damaged blocks:
-  cut at every length, a byte after the end, every error above at its offset; every byte of a sub-block changed: each
-  refused or read, never read past.
+  region with and without heights and a sub-block with a mesh, cells, polygons, points and objects read whole;
+  damaged blocks: cut at every length, a byte after the end, every error above at its offset (the cells' objects'
+  counts, lengths and kinds included); every byte of a sub-block changed: each refused or read, never read past; a
+  list of 512 objects and of 513, which entries are kept by their kinds' models and detail levels.
 - `tests/unit/sim/GroundTests.cpp` (every platform): a mesh's heights on its planes, the box, the quotient truncated
   both ways, the 16-bit sum; a point on the line of an edge; the far faces, the groups and the face radius (0, below
   0); the 16-bit distance; a vertical face's fault; `Ground` over blocks written by the test: a mesh's height, the sea,
   absent regions and sub-blocks, a region without heights, negative coordinates, a damaged block (taken as absent, its
   error and name kept), the coarse heights and their clamps, the blocks kept.
 - `tests/unit/data/MapGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): every block of `MAP.LBB` and `MAP0.LBB`
-  reads at its name's level, every name is its coordinates', the counts above.
+  reads at its name's level, every name is its coordinates', the counts above, the cells' objects' included; which
+  objects are kept at each detail: `tests/unit/data/PictureDataGameTests.cpp` (`models.md`).
 - `tests/unit/sim/GroundGameTests.cpp` (the desktop, with `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`): each look at the
   ground in the four references' eight runs gives the recorded `player.ground.height` and `check_in`.
 - `tests/unit/fsimcode/GroundOriginalTests.cpp` (Windows x86, with the game): the original's own routines run from the

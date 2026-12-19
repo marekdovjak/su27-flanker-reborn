@@ -1,0 +1,274 @@
+# The recorded frames
+
+## Overview
+
+The picture's measurement, as the state trace is the simulation's (`trace.md`): a frame of the picture written as a
+file of this project's own, by the recorder of the references (the original, M4 step 2) and by this program (M4
+step 7), and compared by `tools/frame-diff`, which counts the pixels that differ beyond the noise of the reference's
+two runs and names the first input or 2D primitive that differs. A frame's file is an 8-bit BMP any viewer shows (the
+final picture and its 256 colours), followed by this project's own part in versioned, tagged blocks: the picture's
+inputs, the 3D world's picture before the cockpit and the HUD, the 2D primitives the scene gave the rasteriser. A
+manifest per flight names its frames. State: version 1 specified here; the writer, the reader, the comparison and the
+manifest in `data`; `tools/frame-diff` with its ctest cases (M4 step 1). The references record all three pictures'
+parts (`decisions.md` 2026-12-19): the final picture, the 3D world's and the primitives; the format keeps the last two
+optional so that a frame of the data viewer or of a later stage can leave them out.
+
+## Scope
+
+Owns: the frame's file and its versions, the inputs' names of version 1, the manifest, the rules of the comparison,
+`tools/frame-diff`. Does not own: which flights and steps are recorded and how (`verification.md` "Frames and the
+debriefing", "Recording a reference"), the frame's palette and the game's colours (`pictures.md`), what the
+primitives' fields mean to the rasteriser (`render-classic.md`, M4 step 3), the build of the tool (`build.md`), the
+value types and names shared with the trace (`trace.md`).
+
+## Key Files
+
+- `src/data/Frame.h`, `src/data/Frame.cpp` — the BMP's and the frame part's records, `readBmp8` and `writeBmp8`,
+  `FrameWriter` (into a `TraceSink`) with `FrameInputs` and `FrameValues`, `FrameReader` and `FrameItemCursor`.
+- `src/data/FrameCompare.h`, `src/data/FrameCompare.cpp` — the mask, `compareFramePixels`, `compareFrames` and its
+  differences.
+- `src/data/FrameManifest.h`, `src/data/FrameManifest.cpp` — the manifest and a frame's default file name.
+- `tools/frame-diff/` — the program `frame-diff` and its target.
+- `tests/unit/data/FrameTests.cpp`, `tests/unit/data/FrameCompareTests.cpp` — the format, the manifest and the
+  comparison on frames the tests write; every platform.
+- `tests/unit/data/FrameSample.h` — the made-up frame the tests write, with its variations.
+- `tests/tools/FrameSamples.cpp` — `reborn_frame_samples`, the frames, masks and manifests of `frame-diff`'s ctest
+  cases.
+
+## The file
+
+All numbers little-endian. A **string** is a 16-bit length and that many bytes; a **name** (of a property, an input, a
+kind or a field) is 1 to 63 of `A-Z a-z 0-9 . _ -`; a **type** is the trace's (`trace.md` "FLDS: the fields": codes
+1..10, `i8` .. `f64`; another code is a later addition, walked past by its size and compared byte by byte).
+
+| Part | Bytes | What it holds |
+|---|---|---|
+| the BMP's file head | 14 | `BM`, the BMP part's size (where the frame part starts), 0, 0, `1078` (where the rows start) |
+| the BMP's info head | 40 | 40, the width, the height (positive: the rows bottom up), 1 plane, 8 bits, no compression, the rows' size, 0, 0, 256 colours, 0 |
+| the colours | 1024 | the frame's 256 colours as the picture showed them: blue, green, red, 0 each |
+| the rows | stride × height | the final frame's indices, the bottom row first, each row padded to 4 bytes |
+| the frame part's head | 12 | `REBORNFR` (8 bytes), the format's version (16 bits; this is version **1**), 16 bits written 0 and not read |
+| blocks | | one after another to `END ` |
+
+A width and a height are 1 to 4096 (`kFrameMaxSide`); the original's frame is 640 x 480. A viewer shows the final
+picture; the rest of the file is this format's.
+
+A block: a tag of 4 bytes, the size of what follows (32 bits), then that many bytes. The blocks of version 1, in their
+order:
+
+| Tag | How many | What it holds |
+|---|---|---|
+| `HEAD` | 1, the first | the flight and the writer: the properties |
+| `INPT` | 1, before the rest | the picture's inputs |
+| `WRLD` | 0 or 1 | the 3D world's picture: width × height indices, the top row first, no padding |
+| `KIND` | 0 or 1, after `WRLD` | the kinds of the 2D primitives and their fields |
+| `ITEM` | one per primitive, after `KIND` | a primitive: its kind, its record, its points |
+| `END ` | 1, the last | the count of `ITEM` blocks (32 bits), a check |
+
+A block of another tag is walked past by a reader (a later addition), anywhere after `HEAD`. Nothing follows `END `;
+a file without it is cut short and refused (a frame is written whole or not at all).
+
+### HEAD: the properties
+
+A 16-bit count, then each property: its key (a name, each key once) and its value (a string). Required: `writer` (the
+program that wrote the frame), `flight` (`track` or `mission`), `flight.file`, `mode` (`FM10`, `FM11`, `FM12` or
+`FM15`), with the trace's meanings (`trace.md` "HEAD: the properties"). Keys starting `writer.` or `note.` are free and
+not compared; any other key is compared.
+
+### INPT: the picture's inputs
+
+A 16-bit count, then each input: its name (each once), its type (8 bits), its size in bytes (8 bits), its value (that
+many bytes). At most 256 (`kFrameMaxInputs`). Required: `step` and `picture`, both `u32`. A writer may write more; an
+input only one of two frames has is named by `frame-diff` and not compared, and its type is the file's own, so a
+recorder that finds another width changes nothing of the format.
+
+The inputs of version 1 (**planned**: the recorder and this program write them from M4 steps 2 and 5; the types are
+those the original keeps and each file states them):
+
+| Name | What |
+|---|---|
+| `step` | the flight's step whose state the picture drew (the trace's step number) |
+| `picture` | the picture's number since the flight began, from 0 |
+| `time.ms` | the clock's time of the picture, as the trace's `time.ms` |
+| `view` | the view: the function key that chooses it (1 the cockpit F1, 2 the outside view F2, ...) |
+| `view.left`, `view.top`, `view.right`, `view.bottom` | the view's rectangle in the frame: its first and last column and row (`frame-diff --view`) |
+| `view.centre.x`, `view.centre.y` | the view's centre, where the projection puts the axis |
+| `camera.position.x`, `.y`, `.z` | the camera's place in the world's units |
+| `camera.pose.axis0.x` .. `camera.pose.axis2.z` | the camera's rotation, as the trace's `pose.*` |
+| `camera.corner0.x` .. `camera.corner3.z` | the view's four corners as the camera keeps them |
+| `sun.direction.x`, `.y`, `.z`, `sun.light`, `ambient` | the time of day's state the picture drew with |
+| `camera.flags`, `camera.flags.step` | the camera's flags by the time windows and the step they were refreshed at |
+| `prediction`, `prediction.ms` | the drawn poses' prediction: on (1) or off (0), and how far ahead it moved them |
+
+### WRLD: the 3D world's picture
+
+The frame as it was right after the 3D world was drawn, before the cockpit, the HUD and the status line: the frame's
+size, its palette. The references hold it (`decisions.md` 2026-12-19), so a difference in the final picture is told
+apart as the world's or the overlay's.
+
+### KIND and ITEM: the 2D primitives
+
+The calls the 3D pipeline (and the overlay) made to the rasteriser, in their order, each with its arguments and the
+drawing state it drew with. The format does not fix the kinds: the file names them. `KIND`: a 16-bit count of kinds
+(at most 64), then each: its name (each once), its fields (a 16-bit count, then each field's name, type and size),
+its point fields (the same). A kind has at most 32 fields and 32 point fields (`kFrameMaxKindFields`); its record and
+its point at most 256 bytes (`kFrameMaxRecord`). `ITEM`: the kind (16 bits, its place in `KIND`), the kind's record
+(its fields' values one after another, no padding), the count of points (16 bits), the points' records. A kind
+without point fields has no points. The size of the block is exactly that.
+
+The kinds of version 1 (**planned**, settled by M4 steps 2 and 3 as the rasteriser's calls are known): `polygon`
+(the colour, the fill mode, the pattern, the clip rectangle `clip.left` .. `clip.bottom`, the view's centre
+`centre.x`, `centre.y`; points `x`, `y`), `line`, `polyline`, `pixel`, `glyph`, `text`, `picture`, `rectangle`, each
+with the state it draws with, so an item is compared whole without the ones before it.
+
+## Versions and how the format grows
+
+The version in the frame part's head is the only one a reader reads (`kFrameVersion`); a frame of another version is
+refused with both versions named. What an older reader walks past keeps the version: a property, an input, a field
+of a kind (matched by name), a type of a new code, a block of a new tag. A change it cannot walk past (a block's
+structure, the meaning of a field, the BMP part) takes a new version.
+
+## Writing and reading
+
+Portable code of `data` (no file of its own; the rules of `.claude/rules/core-code.md`), so the recorder, this
+program, its Symbian build and the tests write the same bytes.
+
+- **`FrameWriter`** writes into a `TraceSink` (`trace.md`) as it goes: `begin(head)` (the BMP, the frame part's head,
+  `HEAD`, `INPT`; the head is checked first and nothing is written for one the reader would refuse), then optionally
+  `writeWorld(pixels)`, then optionally `writeKinds(kinds)` and `writeItem(kind, record, points)` per primitive, then
+  `finish()`. The first error stays: every later call returns it. `FrameHeadSpec` gives the size, the final frame's
+  indices (top down, no padding), the 256 colours (`FramePalette`, `pictures.md`), the properties and the inputs.
+- **`FrameInputs`** collects the inputs: `add(name, type, value)` for an integer (wrapped to its type), `addFloat`,
+  `addDouble`, `addBytes` for a type this code does not know; a name twice, a name that is no name or more than 256
+  fail and the first failure stays (`ok()`).
+- **`FrameValues`** lays a record out from a kind's fields (`layOut`) and sets its values by index (`setInt`,
+  `setFloat`, `setDouble`, `setBytes`); its `bytes()` are an item's record, or one point's (a writer puts its points'
+  bytes one after another).
+- **`FrameReader::open`** takes the file whole as bytes and checks every part before anything is used: a damaged file
+  is refused with its reason (`FrameError`) and the byte where its part or block starts, never read out of bounds.
+  Then the size, the final frame (`frame()`, `FramePixels::at(x, y)` with y from the top) and its colours, the
+  properties, the inputs by index or name, the world (`hasWorld`, `world()`), the kinds (`FrameKind`: its fields by
+  index or name) and the items (`items()`, a cursor; `traceValue` a field's value in a record).
+- **`readBmp8`** reads any uncompressed 8-bit BMP (top down or bottom up, 1 to 256 colours, a gap before its rows), for
+  a mask from an editor; `writeBmp8` writes the frame's BMP part (also a plain picture).
+
+**From another program** (the recorder of the references): compile `src/data/Frame.cpp` and `src/data/Trace.cpp`
+with `src/data/Frame.h`, `src/data/Trace.h`, `src/data/Palette.h` and `src/core/Types.h` from this repository (C++20,
+nothing else of this project, no other library); give a `TraceSink` of its own (a file); per frame:
+
+```cpp
+reborn::data::FrameInputs inputs;
+inputs.add("step", reborn::data::TraceType::U32, step);
+inputs.add("picture", reborn::data::TraceType::U32, picture);
+// ... the inputs of "INPT: the picture's inputs"
+reborn::data::FrameHeadSpec head{640, 480, finalPixels, &palette, properties, &inputs};
+reborn::data::FrameWriter writer(sink);
+writer.begin(head);
+writer.writeWorld(worldPixels);
+writer.writeKinds(kinds); // FrameKindSpec: a name, its fields, its point fields
+reborn::data::FrameValues record;
+record.layOut(kinds[0].fields);
+record.setInt(0, colour); // ... then the points' records into a buffer
+writer.writeItem(0, record.bytes(), points);
+writer.finish(); // error() names the first refusal
+```
+
+This code's limits: a reader holds 64 kinds and walks the rest from the bytes (a few KB, on Symbian's 64 KB stack
+too); `FrameInputs` holds 8 KB.
+
+## The manifest
+
+A flight's frames: a text file, a line per frame; `#` starts a comment; blank lines are skipped. A line is words with
+their values, each word at most once:
+
+| Word | Value |
+|---|---|
+| `step` | the flight's step (required) |
+| `view` | a name: the view the frame was drawn in (`outside`, ...); none: the view the flight flies in |
+| `file` | the frame's file in the manifest's folder; none: `frameFileName`'s, the step in five digits or more and the view after a dash (`00080.bmp`, `00080-outside.bmp`) |
+
+A step and view twice is refused, as a file name with a folder. The same text asks a writer for its frames (the
+steps, `reborn --picture-steps`, M4 step 7) and names the frames written. This code's limit: 512 frames.
+
+```
+# AIR1's reference frames
+step 80
+step 80 view outside
+step 160 file AIR1-a-00160.bmp
+```
+
+## Comparing two frames
+
+`compareFrames(a, b, options, sink)` gives every difference in order to the sink until it says stop, and counts the
+pixels; `frame-diff` prints them. A is usually the reference; its **pair** is A's second run, and what the two runs
+disagree on is the noise, left out (`verification.md` "Frames and the debriefing").
+
+1. **The properties** but `writer`, `writer.*` and `note.*`, both ways.
+2. **The size**: another size is a difference, and the pixels are not compared.
+3. **The pixels** of the final frame and, when both hold it, of the 3D world's, each with the mask (a byte per pixel, 0
+   left out; `frameMaskRect` sets a rectangle, `frameViewRect` gives the view's from the inputs): a pixel the mask
+   leaves out is not compared, nor one where A and its pair differ; the rest are counted, those that differ and the
+   first of them (row by row from the top). Counted, never given to the sink; a picture of each pixel's state on
+   request.
+4. **The palette**: the 256 colours, those where A and its pair differ left out.
+5. **The inputs** both name, in A's order: another type is a difference and the value is not compared; where A and
+   its pair differ the input is left out.
+6. **The primitives**, when both hold them: item *n* of A against item *n* of B: the kind's name; the fields both
+   kinds name, in A's order; the count of points; each point's fields both name. Where A's pair has another kind or
+   count of points at *n*, or no item *n*, the item is left out whole; a field where A and its pair differ is left
+   out. Then a count of items that differs (not when A and its pair differ in theirs). An item missing in B shows as
+   the first item whose kind or fields differ, then the count.
+
+`FrameParts` chooses the parts compared.
+
+## frame-diff
+
+```
+frame-diff [options] <A> <B>
+frame-diff --manifest [options] <A's manifest> <B's manifest>
+frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
+```
+
+- **Options**: `--pair <A2>` (A's second run; with `--manifest` its manifest), `--rect <l,t,r,b>` (compare only the
+  pixels inside; several add up), `--view` (the same with A's view rectangle), `--exclude <l,t,r,b>` (leave out;
+  several), `--mask <bmp>` (leave out where an 8-bit BMP of the frame's size has index 0), `--only <parts>`
+  (`frame`, `world`, `palette`, `inputs`, `items`, comma-separated), `--allow <n>` (up to n differing pixels in a
+  picture still count as the same), `--max <n>` (name up to n differences; default 1), `--picture <bmp>` (A's
+  picture in dim grey, red where it differs, amber the pair's noise, blue left out; of the world's with `--only`
+  naming `world` and not `frame`).
+- **Two frames**: both summaries (the writer, the flight, the step, the picture, the size, the parts held), a note for
+  each input, field or part only one holds, each picture's count (compared, differing with the first and both values,
+  left out by the mask, the pair's noise), the first difference (or the first `--max`) of the palette, the inputs and
+  the primitives, with a primitive's both items printed whole; then "They differ" or "The same" with the counts.
+- **Two manifests**: each frame of A's manifest against B's of the same step and view (and A's pair's when given):
+  each compared as above; a frame only in A differs, one only in B is named; then the count of frames compared and
+  of those that differ.
+- `--dump` prints the size, the properties, the inputs with their types, whether the world's picture is there, the
+  kinds with their fields and, with `--items`, those items as text; `--export-world` writes the world's picture as a
+  BMP with the frame's colours.
+- **Exit codes**: 0 the same (no difference, no picture with more differing pixels than `--allow`), 1 they differ, 2
+  a wrong command line, 3 a file that cannot be read or is no valid frame, manifest or mask (with the reason and the
+  byte, or the manifest's line), a pair or a mask of another size than A.
+
+A desktop program in `tools/frame-diff/` built by CMake (`build.md`): it uses `data` and the whole standard library;
+not built for Symbian (a phone's frames are compared on the PC).
+
+## Tests
+
+- **Unit tests** (`tests/unit/data/FrameTests.cpp`, `FrameCompareTests.cpp`; every platform, Symbian too): a frame
+  written and read back with every part and type; its BMP read as a plain BMP, a width that is no multiple of 4, a
+  mask written by hand (top down, 2 colours, a gap); a frame without the world and the primitives; the writer's
+  refusals and order of calls, the sink failing; `FrameValues`; a wrong version; damaged frames refused with their
+  reason, each case (the BMP's form, no frame part, a missing, misplaced or twice block, damaged properties, inputs,
+  kinds, items, world and end, bytes after it); the frame cut at every length (always refused) and every byte changed
+  (refused or read whole); a newer frame with an unknown block, an input of an unknown type and more fields of a kind;
+  the manifest, its errors and the default names. The comparison: equal frames, a pixel changed (and its picture), the
+  world's pixel, the pair's noise (pixels, colours, inputs, a corner) and a difference beside it, a pair of another
+  size, masks (the view's rectangle, rectangles clipped, a mask of another size), the palette, an input changed and of
+  another type, a property, another size, a corner moved, an item missing, the list cut short, the sink stopping.
+- **ctest** (`frame-samples` writes the frames; `frame-diff-*` run the program, each with its exit code and the line
+  it must print): the command line's errors, a missing file, equal, a pixel, `--allow`, the world's pixel, `--only`,
+  the pair's noise (enough and not), a pair of another size, the overlay changed with and without `--view`, `--rect`,
+  `--exclude`, `--mask` (and of another size, not a BMP), a corner moved, an item missing (and `--max`), a colour, an
+  input, another size, a newer frame, another version, a damaged frame, a plain BMP, `--picture`, `--dump` (with
+  `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one).

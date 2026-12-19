@@ -559,6 +559,7 @@ tests/unit  tests/data  tests/tracks
 tools/symbian/      the M0 programs, the Symbian VM's build, setup and runner, CODA, the emulator
 tools/msvc.cmd      a command in the Visual Studio tools' environment
 tools/trace-diff/   the comparison of two state traces, a desktop program (trace.md)
+tools/frame-diff/   the comparison of two recorded frames, a desktop program (frames.md)
 third_party/        SDL3, doctest; later Dear ImGui, ANGLE: each pinned by version and hash, its licence listed
 .claude/            the knowledge base, rules, plans, hooks
 ```

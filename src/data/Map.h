@@ -6,6 +6,7 @@
 
 #include "core/Types.h"
 #include "core/X86.h"
+#include "data/ObjectKinds.h"
 
 #include <array>
 #include <bit>
@@ -74,6 +75,42 @@ struct REBORN_PACKED MapVertexRecord
     int16_t x;
     int16_t y;
 };
+
+// A polygon item from its class number; its points (MapPointRecord) follow.
+struct REBORN_PACKED TerrainPolygonHead
+{
+    uint16_t classId;
+    int16_t style;      // the camera's style of the ground (.claude/docs/models.md "The picture's tables")
+    int16_t word;       // copied, never read
+    int16_t detailSize; // against the ground's detail: filled, or the outline of its first half of points
+    int16_t count;
+};
+
+// A points item from its class number; its points follow.
+struct REBORN_PACKED TerrainPointsHead
+{
+    uint16_t classId;
+    uint8_t colour; // its low 5 bits: a colour ramp
+    int16_t count;
+};
+
+// A polygon's or points' point, in metres from the block's centre (the polygons' z first).
+struct REBORN_PACKED MapPointRecord
+{
+    int16_t z;
+    int16_t x;
+};
+
+// An object placed in a cell (10 bytes): its place from the cell's centre (z, x, y in world units >> 3), its kind
+// (the low 9 bits) and its heading.
+struct REBORN_PACKED CellObjectRecord
+{
+    int16_t z;
+    int16_t x;
+    int16_t y;
+    uint16_t kind;
+    int16_t heading;
+};
 #pragma pack(pop)
 
 static_assert(sizeof(RegionHeightsRecord) == 0x222);
@@ -108,6 +145,25 @@ static_assert(sizeof(MapVertexRecord) == 6);
 static_assert(offsetof(MapVertexRecord, z) == 0);
 static_assert(offsetof(MapVertexRecord, x) == 2);
 static_assert(offsetof(MapVertexRecord, y) == 4);
+static_assert(sizeof(TerrainPolygonHead) == 10);
+static_assert(offsetof(TerrainPolygonHead, classId) == 0);
+static_assert(offsetof(TerrainPolygonHead, style) == 2);
+static_assert(offsetof(TerrainPolygonHead, word) == 4);
+static_assert(offsetof(TerrainPolygonHead, detailSize) == 6);
+static_assert(offsetof(TerrainPolygonHead, count) == 8);
+static_assert(sizeof(TerrainPointsHead) == 5);
+static_assert(offsetof(TerrainPointsHead, classId) == 0);
+static_assert(offsetof(TerrainPointsHead, colour) == 2);
+static_assert(offsetof(TerrainPointsHead, count) == 3);
+static_assert(sizeof(MapPointRecord) == 4);
+static_assert(offsetof(MapPointRecord, z) == 0);
+static_assert(offsetof(MapPointRecord, x) == 2);
+static_assert(sizeof(CellObjectRecord) == 10);
+static_assert(offsetof(CellObjectRecord, z) == 0);
+static_assert(offsetof(CellObjectRecord, x) == 2);
+static_assert(offsetof(CellObjectRecord, y) == 4);
+static_assert(offsetof(CellObjectRecord, kind) == 6);
+static_assert(offsetof(CellObjectRecord, heading) == 8);
 
 // The class numbers of the map's objects.
 enum class MapClass : uint16_t
@@ -188,7 +244,14 @@ enum class MapError : uint8_t
     MeshCounts,   // a mesh's counts of vertices or face ends below 0 or out of order
     MeshFace,     // a mesh's face past the item's end, or with fewer than 3 corners
     MeshCorner,   // a face's corner names no vertex of the mesh
+    CellObjects,  // a cell's objects: a count below 0 or above kCellObjectsMax, a length not the count's, a kind
+                  // (its low 9 bits) beyond the object kinds
 };
+
+// The most objects a cell's list holds: the original reads a list into room for this many (more would run over it).
+inline constexpr int16_t kCellObjectsMax = 512;
+// The bits of a cell object's kind that name the kind (the original drops the others as it reads the list).
+inline constexpr uint16_t kCellObjectKindBits = 0x1FF;
 
 // The error in words, for a message.
 std::string_view mapErrorText(MapError error);
@@ -230,6 +293,46 @@ private:
     TerrainMeshRecord head_{};
 };
 
+// A polygon or a points item of a tile: its head and its points (checked by the tile).
+template <typename Head>
+class TerrainPointItem
+{
+public:
+    static TerrainPointItem ofChecked(std::span<const uint8_t> item)
+    {
+        TerrainPointItem result;
+        result.item_ = item;
+        std::array<uint8_t, sizeof(Head)> plain;
+        for (size_t i = 0; i < plain.size(); ++i)
+        {
+            plain[i] = item[i];
+        }
+        result.head_ = std::bit_cast<Head>(plain);
+        return result;
+    }
+    const Head& head() const
+    {
+        return head_;
+    }
+    MapPointRecord point(int32_t index) const // index < head().count
+    {
+        const size_t at = sizeof(Head) + sizeof(MapPointRecord) * static_cast<size_t>(index);
+        std::array<uint8_t, sizeof(MapPointRecord)> plain;
+        for (size_t i = 0; i < plain.size(); ++i)
+        {
+            plain[i] = item_[at + i];
+        }
+        return std::bit_cast<MapPointRecord>(plain);
+    }
+
+private:
+    std::span<const uint8_t> item_;
+    Head head_{};
+};
+
+using TerrainPolygon = TerrainPointItem<TerrainPolygonHead>;
+using TerrainPoints = TerrainPointItem<TerrainPointsHead>;
+
 // An item of a tile: its class number and its bytes from the class number (its record's length).
 struct TerrainItem
 {
@@ -240,7 +343,40 @@ struct TerrainItem
     {
         return TerrainMesh::ofChecked(bytes);
     }
+    TerrainPolygon polygon() const // classId == Polygon
+    {
+        return TerrainPolygon::ofChecked(bytes);
+    }
+    TerrainPoints points() const // classId == Points
+    {
+        return TerrainPoints::ofChecked(bytes);
+    }
 };
+
+// A cell's objects (the body of a CellObjects record after its class number): a count (16 bits) and the records.
+class CellObjectList
+{
+public:
+    // The body; checked: the count from 0 to kCellObjectsMax, the length the count's, every kind (its low 9 bits)
+    // below kObjectKinds.
+    MapError open(std::span<const uint8_t> body);
+
+    int16_t count() const
+    {
+        return count_;
+    }
+    // An entry as the file holds it (the kind with its high bits).
+    CellObjectRecord entry(int32_t index) const; // index < count()
+
+private:
+    std::span<const uint8_t> body_;
+    int16_t count_ = 0;
+};
+
+// Whether the original keeps a cell's object as it reads the list (.claude/docs/map.md "The cells' objects"): its
+// kind (the low 9 bits) has a model and the kind's detail level (its flags' bits 12..13) is not above the object
+// detail (& 3).
+bool cellObjectKept(const CellObjectRecord& entry, const ObjectKindTable& kinds, int32_t objectDetail);
 
 class TerrainItemCursor
 {
@@ -312,12 +448,14 @@ private:
 };
 
 // A cell of a sub-block: its tile and its objects' record (CellObjects: the body after the class number, empty when
-// absent; .claude/docs/map.md).
+// absent; .claude/docs/map.md), checked.
 struct MapCell
 {
     TerrainTile tile;
     bool hasObjects = false;
     std::span<const uint8_t> objects;
+
+    CellObjectList objectList() const; // hasObjects
 };
 
 // A sub-block's file (level 2): a 16-bit word, its tile, then its 16 cells, by (x & 3) << 2 | (z & 3).

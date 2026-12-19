@@ -47,6 +47,11 @@ add_executable(reborn_unit_tests
   unit/sim/KeysTests.cpp
   unit/sim/FlightModelTests.cpp
   unit/data/TraceKeysTests.cpp
+  unit/data/FrameTests.cpp
+  unit/data/FrameCompareTests.cpp
+  unit/data/ModelTests.cpp
+  unit/data/PictureDataTests.cpp
+  unit/data/PictureDataGameTests.cpp
   unit/render/CameraTests.cpp
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
@@ -67,6 +72,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp
     unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
     unit/fsimcode/GroundOriginalTests.cpp unit/fsimcode/FlightModelOriginalTests.cpp
+    unit/fsimcode/TimeOfDayOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
@@ -78,6 +84,7 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
+    unit/data/PictureDataGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -169,6 +176,94 @@ if(TARGET trace-diff)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferencePair.cmake)
     set_tests_properties(reference-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Reference skipped:")
   endforeach()
+endif()
+
+# tools/frame-diff on frames, masks and manifests written by reborn_frame_samples (the fixture), each case with its exit
+# code and the line it must print (tools/ExpectExit.cmake; .claude/docs/frames.md "frame-diff").
+if(TARGET frame-diff)
+  add_executable(reborn_frame_samples tools/FrameSamples.cpp)
+  target_include_directories(reborn_frame_samples PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(reborn_frame_samples PRIVATE reborn::data)
+  reborn_compile_options(reborn_frame_samples)
+  set(frames ${CMAKE_CURRENT_BINARY_DIR}/frames)
+  add_test(NAME frame-samples COMMAND reborn_frame_samples ${frames})
+  set_tests_properties(frame-samples PROPERTIES FIXTURES_SETUP frame-samples)
+
+  # frame_diff_test(<name> <exit code> <regex of the output> <argument>...): the arguments' files in the samples' folder.
+  function(frame_diff_test name exit output)
+    list(JOIN ARGN "|" arguments)
+    add_test(NAME frame-diff-${name}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DARGS=${arguments}" -DEXIT=${exit}
+        "-DOUTPUT=${output}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ExpectExit.cmake
+      WORKING_DIRECTORY ${frames})
+    set_tests_properties(frame-diff-${name} PROPERTIES FIXTURES_REQUIRED frame-samples TIMEOUT 60)
+  endfunction()
+
+  frame_diff_test(help 0 "Usage: frame-diff" --help)
+  frame_diff_test(wrong-option 2 "unknown option --frobnicate" --frobnicate a.bmp same.bmp)
+  frame_diff_test(one-frame 2 "two frames needed" a.bmp)
+  frame_diff_test(items-without-dump 2 "--items and --export-world need --dump" --items 3 a.bmp same.bmp)
+  frame_diff_test(bad-rect 2 "--rect needs <left>,<top>,<right>,<bottom>" --rect 1,2,3 a.bmp same.bmp)
+  frame_diff_test(bad-only 2 "--only needs frame, world, palette, inputs or items" --only pixels a.bmp same.bmp)
+  frame_diff_test(picture-manifest 2 "--picture needs two frames" --manifest --picture d.bmp a.txt b-same.txt)
+  frame_diff_test(no-file 3 "nosuch.bmp: cannot be read" a.bmp nosuch.bmp)
+  frame_diff_test(same 0 "Frame: 3072 pixels compared, 0 differ.*World: 3072 pixels compared, 0 differ.*The same: 256 colours, 14 inputs, 6 primitives"
+    a.bmp same.bmp)
+  frame_diff_test(pixel 1 "Frame: 3072 pixels compared, 1 differ .the first at 20,7: A 131, B 132.*They differ" a.bmp
+    pixel.bmp)
+  frame_diff_test(allow 0 "1 differ .the first at 20,7: A 131, B 132., 1 allowed.*The same" --allow 1 a.bmp pixel.bmp)
+  frame_diff_test(world 1 "World: 3072 pixels compared, 1 differ .the first at 3,3: A 34, B 35." a.bmp world.bmp)
+  frame_diff_test(only-world 0 "World: 3072 pixels compared, 0 differ.*The same" --only world a.bmp pixel.bmp)
+  frame_diff_test(noise 0
+    "Frame: 3071 pixels compared, 0 differ.*1 the pair's noise.*The same.*the pair's noise left out 1 colours, 1 inputs, 0 primitives and 1 values"
+    --pair pair.bmp a.bmp noisy.bmp)
+  frame_diff_test(noise-not-enough 1 "Frame: 3071 pixels compared, 1 differ .the first at 20,7" --pair pair.bmp a.bmp
+    pixel.bmp)
+  frame_diff_test(pair-size 3 "size.bmp: 32 x 48, A 64 x 48: not A's pair" --pair size.bmp a.bmp same.bmp)
+  frame_diff_test(overlay 1 "Frame: 3072 pixels compared, 512 differ" a.bmp overlay.bmp)
+  frame_diff_test(view 0 "Frame: 2560 pixels compared, 0 differ. 512 left out by the mask.*The same" --view a.bmp
+    overlay.bmp)
+  frame_diff_test(rect 0 "Frame: 2560 pixels compared, 0 differ.*The same" --rect 0,0,63,39 a.bmp overlay.bmp)
+  frame_diff_test(exclude 0 "Frame: 3024 pixels compared, 0 differ. 48 left out by the mask.*The same"
+    --exclude 16,4,23,9 a.bmp pixel.bmp)
+  frame_diff_test(mask 0 "Frame: 3024 pixels compared, 0 differ. 48 left out by the mask.*The same" --mask mask.bmp
+    a.bmp pixel.bmp)
+  frame_diff_test(mask-size 3 "mask.bmp: a mask of 64 x 48 for a frame of 32 x 48" --mask mask.bmp size.bmp a.bmp)
+  frame_diff_test(mask-not-bmp 3 "a.txt: not a BMP" --mask a.txt a.bmp same.bmp)
+  frame_diff_test(corner 1
+    "First difference: item 4 .polygon., point 1, field x: A i16 13 .0x000D., B i16 11 .0x000B.*A's item 4: polygon colour=24 fill=1 .*4 points: .x=12 y=-4. .x=13 y=1.*B's item 4: polygon .*.x=11 y=1."
+    a.bmp corner.bmp)
+  frame_diff_test(missing 1 "First difference: item 2: A line, B pixel.*A's item 2: line colour=22.*B's item 2: pixel colour=23"
+    a.bmp missing.bmp)
+  frame_diff_test(missing-max 1 "First difference: item 2: A line, B pixel.*the primitives: A 6 items, B 5 items. item 5 only in A.*4 differences" --max 10 a.bmp
+    missing.bmp)
+  frame_diff_test(colour 1 "First difference: colour 77: A 77, 178, 231, B 77, 242, 231" a.bmp colour.bmp)
+  frame_diff_test(input 1 "First difference: input camera.position.x: A -123456 .0xFFFE1DC0., B -123457 .0xFFFE1DBF."
+    a.bmp input.bmp)
+  frame_diff_test(size 1 "First difference: the size: A 64 x 48, B 32 x 48" a.bmp size.bmp)
+  frame_diff_test(newer 0
+    "Note: the input extra.blob only in B.*Note: the field shade of polygon only in B.*Note: the point field z of polygon only in B.*The same"
+    a.bmp newer.bmp)
+  frame_diff_test(version 3 "version.bmp: a frame of version 2. this program reads version 1" a.bmp version.bmp)
+  frame_diff_test(damaged 3 "damaged.bmp: a block is cut short .at byte [0-9]+." damaged.bmp a.bmp)
+  frame_diff_test(plain 3 "plain.bmp: a plain BMP, not a frame" a.bmp plain.bmp)
+  frame_diff_test(picture 1 "Wrote difference.bmp.*They differ" --picture difference.bmp a.bmp pixel.bmp)
+  frame_diff_test(dump 0
+    "format version 1, 64 x 48.*flight.file = AIR1.TRK.*step u32 = 80.*The world's frame: yes.*Primitives: 6, of 3 kinds.*polygon: colour u8, fill u8, pattern u32.*points: x i16, y i16"
+    --dump a.bmp)
+  frame_diff_test(dump-items 0 "item 2: line colour=22. 2 points: .x=6 y=-2. .x=7 y=3..item 3: pixel colour=23 x=3 y=6"
+    --dump a.bmp --items 2-3)
+  frame_diff_test(dump-export 0 "Wrote world-out.bmp" --dump a.bmp --export-world world-out.bmp)
+  frame_diff_test(manifest-same 0 "Frame step 80:.*Frame step 80 .outside.:.*2 frames compared, 0 differ" --manifest
+    a.txt b-same.txt)
+  frame_diff_test(manifest-differ 1
+    "Frame step 80:.*1 differ .the first at 20,7.*Frame step 80 .outside.:.*The same.*frame step 160 only in B.*2 frames compared, 1 differs"
+    --manifest a.txt b-differ.txt)
+  frame_diff_test(manifest-missing 1 "Only in A: .*a-outside.bmp.*1 frame compared, 1 differs" --manifest a.txt
+    b-missing.txt)
+  frame_diff_test(manifest-noise 0 "Note: not in A's pair.*2 frames compared, 0 differ" --manifest --pair pair.txt a.txt
+    b-noisy.txt)
+  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view or file" --manifest bad.txt a.txt)
 endif()
 
 # M3's gate: each reference flight run by this program's simulation (reborn-headless --trace, also without the app) and

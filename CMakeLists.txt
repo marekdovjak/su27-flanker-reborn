@@ -5,7 +5,7 @@ project(Su27FlankerReborn VERSION 0.1.0 DESCRIPTION "Su-27 Flanker Reborn" LANGU
 option(REBORN_BUILD_APP "The executable and its platform backend (SDL3)" ON)
 option(REBORN_BUILD_TESTS "The unit tests (doctest) and the checks of the rules" ON)
 option(REBORN_WARNINGS_AS_ERRORS "Warnings of this project's code are errors" OFF)
-option(REBORN_BUILD_TOOLS "The desktop tools (tools/trace-diff, tools/headless)" ON)
+option(REBORN_BUILD_TOOLS "The desktop tools (tools/trace-diff, tools/frame-diff, tools/headless)" ON)
 
 # Symbian: symbian-platform's toolchain file (tests/symbian/build-clang.sh) sets SYMBIAN_TARGET_ARCH. Only the portable
 # libraries and their tests as a Symbian program; the app's platform backend for Symbian comes with M8.
@@ -60,6 +60,7 @@ endif()
 # The desktop tools: programs of their own on the portable libraries, with the whole standard library (build.md).
 if(REBORN_BUILD_TOOLS)
   add_subdirectory(tools/trace-diff)
+  add_subdirectory(tools/frame-diff)
   add_subdirectory(tools/headless)
 endif()
 # On Symbian the headless simulation is a Symbian program of its own (build.md "Building for Symbian").
