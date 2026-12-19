@@ -4,4 +4,5 @@ reborn_add_library(data
     Crc16.h Library.h Library.cpp FileLookup.h FileLookup.cpp
     Palette.h Palette.cpp Pcx.h Pcx.cpp Picture.h Picture.cpp Font.h Font.cpp
     Trace.h Trace.cpp TraceCompare.h TraceCompare.cpp
+    Mission.h Mission.cpp TrackSteps.h TrackSteps.cpp
 )

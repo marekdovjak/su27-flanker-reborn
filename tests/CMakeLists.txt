@@ -32,6 +32,8 @@ add_executable(reborn_unit_tests
   unit/data/FontGameTests.cpp
   unit/data/TraceTests.cpp
   unit/data/TraceCompareTests.cpp
+  unit/data/MissionTests.cpp
+  unit/data/MissionGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -57,8 +59,14 @@ endif()
 # message without it).
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
+    unit/data/MissionGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
+endif()
+# The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
+if(REBORN_TRACES_DIR)
+  set_property(SOURCE unit/data/MissionGameTests.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::doctest)
 reborn_compile_options(reborn_unit_tests)

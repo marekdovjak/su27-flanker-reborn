@@ -18,7 +18,7 @@ libraries and the time loop's design (`architecture.md`).
 ## Key Files
 
 - `tests/unit/` — the unit tests (doctest), one program for every library; each library's tests in its doc
-  (`core.md`, `data.md`, `lbb.md`, `pictures.md`), the build of them in `build.md`.
+  (`core.md`, `data.md`, `lbb.md`, `pictures.md`, `mission.md`), the build of them in `build.md`.
 - `tests/tools/ReferencePair.cmake` — a reference flight's two recordings compared by `trace-diff` with the flight's
   noise list (the `ctest` tests `reference-*`, "The reference flights").
 
