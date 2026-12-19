@@ -6,7 +6,8 @@
 #   tools/check.sh --vm               also Symbian A, built in the VM (its runner must be open) and run in EKA2L1
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
-#   tools/check.sh --only windows|linux|symbian|vm|phones
+#   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
+#   tools/check.sh --only windows|linux|symbian|vm|phones|mac
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
 set -uo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,10 +18,12 @@ mkdir -p "$logs"
 with_vm=0
 only=""
 phones=()
+mac=""
 while [ $# -gt 0 ]; do
     case "$1" in
     --vm) with_vm=1; shift ;;
     --phone) phones+=("$2 $3"); shift 3 ;;
+    --mac) mac=$2; shift 2 ;;
     --only) only=$2; shift 2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
     esac
@@ -71,6 +74,7 @@ part_symbian_a() {
     emulate gcc14
 }
 part_phone() { in_wsl "bash tests/symbian/run-on-phone.sh $1 $2"; }
+part_mac() { bash tools/check-mac.sh "$1" "$traces"; }
 
 names=()
 results=()
@@ -100,6 +104,7 @@ if [ ${#phones[@]} -gt 0 ] && { [ -z "$only" ] || [ "$only" = phones ]; }; then
         run "phone-$2" part_phone "$1" "$2"
     done
 fi
+[ -n "$mac" ] && { [ -z "$only" ] || [ "$only" = mac ]; } && run mac-apple-clang part_mac "$mac"
 
 failed=0
 for status in "${results[@]}"; do [ "$status" -eq 0 ] || failed=1; done

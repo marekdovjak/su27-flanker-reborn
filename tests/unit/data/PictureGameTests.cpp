@@ -28,6 +28,10 @@ const char* const kGameDir = nullptr;
 
 std::optional<std::vector<uint8_t>> readGameFile(std::string_view name)
 {
+    if (kGameDir == nullptr)
+    {
+        return std::nullopt;
+    }
     const std::string path = std::string(kGameDir) + "/" + std::string(name);
     std::FILE* file = std::fopen(path.c_str(), "rb");
     if (file == nullptr)

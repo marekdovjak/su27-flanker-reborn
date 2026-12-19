@@ -63,6 +63,8 @@ _Last updated: 2026-12-19_
 - **M2 is done** (2026-12-19): `tools/check.sh --vm` and both phones pass (A and B: 68 cases, 13,336 checks, on the
   E7 and the 808 too).
 - **M3's steps written** (2026-12-19, below).
+- **The Mac** (2026-12-19): Apple Clang (arm64) builds `core`, `data` and their tests, all pass with the references;
+  `tools/check.sh --mac` (`setup.md` "A Mac"). M3 step 12 then adds the simulation's traces.
 
 ## M0: the Symbian question
 

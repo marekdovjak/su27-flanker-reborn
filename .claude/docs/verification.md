@@ -241,8 +241,8 @@ code.
 
 - **`tools/check.sh`** (Git Bash on Windows; `build.md` "The local check"): the builds and the unit tests on
   Windows (MSVC x64, Debug and Release), Linux in WSL (GCC and Clang, x64) and Symbian B in EKA2L1; with `--vm` also
-  Symbian A. The phones (`--phone`) only after large steps, such as the end of a milestone, or when only a phone can
-  show it.
+  Symbian A; with `--mac` the portable part on a Mac with Apple Clang (arm64). The phones (`--phone`) only after
+  large steps, such as the end of a milestone, or when only a phone can show it.
 - **Needs the game**: the reference flights, the frames, the recorded vectors, performance. The tests that need them
   are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR`, the reference traces' folder as
   `REBORN_TRACES_DIR` (`build.md`). Tests without the game use only files they write themselves.

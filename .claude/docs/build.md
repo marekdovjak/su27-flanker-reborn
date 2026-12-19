@@ -40,6 +40,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/msvc.cmd`, `tools/msvc-x86.cmd` — run a command in the Visual Studio x64 (x86) tools' environment.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
+- `tools/check-mac.sh` — the same on a Mac over SSH with Apple Clang.
 - `.clang-format` — the style.
 
 ## Building on Windows
@@ -117,8 +118,9 @@ checks"; there is no CI):
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the package in EKA2L1 (its window shows for a moment) |
 | `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then EKA2L1 |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, after large steps only |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files and the reference traces copied to `~/reborn-check/` on the Mac, built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` (`setup.md` "A Mac") |
 
-`--only windows|linux|symbian|vm|phones` runs one group. Each part writes `build/check/<part>.log`; the script prints
+`--only windows|linux|symbian|vm|phones|mac` runs one group. Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
 
 `tools/check-linux.sh gcc|clang` also runs alone on a Linux machine. Its Clang is `REBORN_CLANG`, else `clang++` on

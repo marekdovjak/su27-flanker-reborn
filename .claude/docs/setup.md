@@ -108,12 +108,23 @@ The second build; the official toolchain (GCCE 4.4, Carbide) lives in the same V
    `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with
    the PC (`build/probe/host/msvc-x64.txt` first, from the probe's host build).
 
-## macOS, iPadOS, iOS (planned, M7)
+## A Mac
 
 A Mac on the network builds; the agents stay on the Windows PC (`architecture.md` "Building for the Mac and the Apple
-devices"). Needed then: Xcode with its command-line tools, CMake, SSH access from the PC with a key, the Mac's address
-and user in the machine's local notes (never in the repository), an Apple developer account for signing. Written in
-detail when M7 starts.
+devices"). Today it builds the portable part with Apple Clang (`tools/check.sh --mac`, `build.md` "The local check");
+the apps for macOS, iPadOS and iOS come with M7.
+
+1. **Remote Login** on (System Settings, General, Sharing) and the PC's key in the Mac user's
+   `~/.ssh/authorized_keys`, once with the Mac's password, typed by Marek:
+   `type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh USER@HOST "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"`.
+   The Mac's address and user go into the machine's local notes, never into the repository.
+2. **Xcode** (or only its command-line tools: `xcode-select --install`): Apple Clang.
+3. **CMake and Ninja** without administrator rights: `python3 -m pip install --user "cmake>=3.28" ninja` (Xcode's
+   Python) and the folder `$(python3 -m site --user-base)/bin` put on the `PATH` in `~/.zprofile`.
+4. **Check**: `ssh USER@HOST 'zsh -lc "clang --version; cmake --version; ninja --version"'`, then
+   `bash tools/check.sh --only mac --mac USER@HOST`.
+
+Later, for M7: an Apple developer account for signing.
 
 ## Android (maybe, later)
 
