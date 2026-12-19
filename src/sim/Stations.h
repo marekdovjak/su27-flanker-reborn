@@ -32,6 +32,8 @@ struct Stations
 
     // The drag of the stores of the first `count` stations: each weapon's drag times its count.
     int32_t storesDrag(size_t count, const data::SimTables& tables) const;
+    // The mass of the same stores, << 10 per weapon's mass times its count, summed in 32 bits.
+    int32_t storesMass(size_t count, const data::SimTables& tables) const;
 };
 
 } // namespace reborn::sim

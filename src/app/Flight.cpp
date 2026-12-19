@@ -71,6 +71,37 @@ private:
     std::map<std::string, std::vector<uint8_t>> files_;
 };
 
+// The map's blocks from a library, each read once and kept while the flight runs (the ground keeps their bytes).
+class LibraryMapFiles final : public sim::MapFiles
+{
+public:
+    explicit LibraryMapFiles(const data::Library& library) : library_(library) {}
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        const std::string key(name);
+        auto found = files_.find(key);
+        if (found == files_.end())
+        {
+            std::vector<uint8_t> bytes;
+            if (const std::optional<data::LibraryEntry> entry = library_.find(name))
+            {
+                bytes.resize(entry->size);
+                if (library_.read(*entry, bytes) != data::LibraryRead::Ok)
+                {
+                    bytes.clear();
+                }
+            }
+            found = files_.emplace(key, std::move(bytes)).first;
+        }
+        return found->second;
+    }
+
+private:
+    const data::Library& library_;
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
 // A trace written into memory, then into its file at the end.
 class MemorySink final : public data::TraceSink
 {
@@ -93,8 +124,8 @@ private:
 bool readFlightFile(const Options& options, const std::string& name, std::string& path, std::vector<uint8_t>& bytes)
 {
     std::string error;
-    const std::array<std::string, 3> candidates{
-        name, pathIn(options.gameFolder, name), pathIn(pathIn(options.gameFolder, "MISSION"), name)};
+    const std::array<std::string, 3> candidates{name, pathIn(options.gameFolder, name),
+                                                pathIn(pathIn(options.gameFolder, "MISSION"), name)};
     for (size_t i = 0; i < candidates.size(); ++i)
     {
         if (i > 0 && isAbsolutePath(name))
@@ -150,8 +181,7 @@ int runHeadlessFlight(const Options& options)
     }
     const std::string fileName = baseName(path);
     data::Mission mission;
-    const data::MissionError opened =
-        mission.open(bytes, playing ? data::MissionStart::Play : data::MissionStart::Fly);
+    const data::MissionError opened = mission.open(bytes, playing ? data::MissionStart::Play : data::MissionStart::Fly);
     if (opened != data::MissionError::None)
     {
         logf("%s: %s (at byte %zu)", path.c_str(), text(data::missionErrorText(opened)).c_str(), mission.badOffset());
@@ -249,6 +279,10 @@ int runHeadlessFlight(const Options& options)
         logf("%s: %s", fileName.c_str(), text(sim::loadErrorText(result.error)).c_str());
         return kExitFailed;
     }
+    // The ground under the flight, from the map in the map's slot.
+    LibraryMapFiles mapFiles(world->demoMap ? game->demoMapLibrary : game->mapLibrary);
+    auto ground = std::make_unique<sim::Ground>(mapFiles);
+    world->ground = ground.get();
 
     // How many steps: a track's to its end (its last record is read in the step after its last whole step, unless the
     // clock passes it by), a mission's --steps.
@@ -328,7 +362,7 @@ int runHeadlessFlight(const Options& options)
     const bool trackEnded = ended && world->flightEnd == sim::kFlightTrackEnded;
     const bool trackQuit = ended && isTrack && world->flightEnd == sim::kFlightQuit;
     const bool limited = !ended && isTrack;
-    const std::string endText = trackEnded ? std::string("the track's end")
+    const std::string endText = trackEnded  ? std::string("the track's end")
                                 : trackQuit ? std::string("the track's own quit")
                                 : ended     ? "the game ended the flight (" + std::to_string(world->flightEnd) + ")"
                                 : limited   ? std::string("a step limit")
@@ -347,10 +381,9 @@ int runHeadlessFlight(const Options& options)
     }
     if (tracing)
     {
-        const data::TraceWriteError error =
-            recorder.finish((ended && !trackEnded && !trackQuit) || limited ? data::TraceEnd::CutShort
-                                                                             : data::TraceEnd::Finished,
-                            endText);
+        const data::TraceWriteError error = recorder.finish(
+            (ended && !trackEnded && !trackQuit) || limited ? data::TraceEnd::CutShort : data::TraceEnd::Finished,
+            endText);
         std::string writeError;
         if (error != data::TraceWriteError::None)
         {

@@ -74,7 +74,9 @@ The log goes through the platform (`platform.md`): on Windows to the console's e
 
 `runHeadlessFlight` (after the game folder's check): loads the game's data (`sim.md` "The game's data"; a missing or
 damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` named, exit 1), reads the flight's file (`mission.md`; refused with its
-reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded") and runs its steps, a frame each (`sim.md`
+reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded"), gives the world its ground from the map
+in the map's slot (`MAP0.LBB` for an `FM10` track, else `MAP.LBB`; each block read once and kept, `map.md`) and runs
+its steps, a frame each (`sim.md`
 "The step"): a track's with its records to its end or its own quit (`sim.md` "A track played") or `--steps`, a mission's
 `--steps` (the scripted keys before their steps), earlier when the game ends the flight (`sim.md` "The flight's end").
 With `--trace` the trace's head names this program (`reborn <version>`), the flight (`track` or `mission`), the file's

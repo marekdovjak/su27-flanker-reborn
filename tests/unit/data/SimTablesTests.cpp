@@ -61,8 +61,8 @@ uint32_t at(uint32_t address)
     return 0;
 }
 
-constexpr uint32_t kWeaponRecords = 0x467000; // the test's weapon type records
-constexpr uint32_t kAirfieldRecords = 0x463800;
+constexpr uint32_t kWeaponRecords = 0x467000;   // the test's weapon type records
+constexpr uint32_t kAirfieldRecords = 0x466000; // clear of the flight model's tables
 
 // A PE file with every table: airfield n at (n, 2n, 3n) * 1000, aircraft type n of kind 0x40 + n, weapon types 1 and
 // 2 present (the others not).
@@ -131,6 +131,31 @@ void makeFile()
     {
         put16(at(kSwitchTravelAddress) + 2 * i, 64 + i);
     }
+    // The flight model's tables: each Mach row's first value its row's number, the engines' row the third.
+    for (uint32_t i = 0; i < kThrustRows; ++i)
+    {
+        put32(at(kThrustTableAddress + i * 0x14), 0x800 * i);
+        put32(at(kThrustTableAddress + i * 0x14 + 4), 3000 + i);
+    }
+    for (uint32_t i = 0; i < kDragRows; ++i)
+    {
+        put32(at(kDragTableAddress + i * 0x1C), 0x400 * i);
+        put32(at(kDragTableAddress + i * 0x1C + 0xC), 26000 + i);
+    }
+    for (uint32_t i = 0; i < kLimitRows; ++i)
+    {
+        put32(at(kLimitTableAddress + i * 0x14 + 0xC), 1300 + i);
+    }
+    put32(at(kSwitchEffectsAddress + 12 + 8), static_cast<uint32_t>(-327));
+    put32(at(kEmptyMassAddress), 15360000);
+    put32(at(kEmptyMassAddress + 4), 65);
+    put16(at(kGroundAlphaMaxAddress), 591);
+    const uint32_t flight = at(kFlightDataAddress);
+    put32(flight, kThrustTableAddress + 2 * 0x14);
+    put32(flight + 0x8, 0x305);
+    put32(flight + 0x58, static_cast<uint32_t>(-0x171C));
+    put32(flight + 0x68, static_cast<uint32_t>(-0x660B));
+    put16(at(kAtmosphereAddress), 16384); // the default weather's density
     put32(at(kCloudGeneratorAddress), 0x456789);
     for (uint32_t i = 0; i < kCloudKinds; ++i)
     {
@@ -173,6 +198,31 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(tables->switchTravel[6] == 70);
     CHECK(tables->cloudGenerator == 0x456789u);
     CHECK(tables->cloudKinds[7] == 0x157u);
+    const FlightModelTables& flight = tables->flight;
+    CHECK(flight.thrustRows[7].mach == 0x800 * 7);
+    CHECK(flight.thrustRows[1].maxThrust == 3001);
+    CHECK(flight.dragRows[14].mach == 0x400 * 14);
+    CHECK(flight.dragRows[2].liftSlope == 26002);
+    CHECK(flight.limitRows[8].alphaLimit == 1308);
+    CHECK(flight.switchEffects[1].pitchMoment == -327);
+    CHECK(flight.emptyMass == 15360000);
+    CHECK(flight.areaFactor == 65);
+    CHECK(flight.groundAlphaMax == 591);
+    CHECK(flight.thrustRow == 2);
+    CHECK(flight.fuelFlow == 0x305);
+    CHECK(flight.betaSideForce == -0x171C);
+    CHECK(flight.pitchDamping == -0x660B);
+    CHECK(tables->atmosphere.density == 16384);
+}
+
+TEST_CASE("sim tables: the engines' first row not a row of the thrust table")
+{
+    makeFile();
+    put32(at(kFlightDataAddress), kThrustTableAddress + 3);
+    CHECK_FALSE(readSimTables(gFile).has_value());
+    makeFile();
+    put32(at(kFlightDataAddress), kThrustTableAddress + 8 * 0x14);
+    CHECK_FALSE(readSimTables(gFile).has_value());
 }
 
 TEST_CASE("sim tables: an airfield or a weapon type outside the image, a file cut short")

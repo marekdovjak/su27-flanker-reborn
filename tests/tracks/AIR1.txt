@@ -1,5 +1,5 @@
 # AIR1: the demo track AIR1.TRK played (FM10). Its steps before `until` agree with the original's recording; the step
-# is raised as M3's steps land and never lowered (verification.md "The simulation's gate"). 235: the flaps' switch the
-# track's key moved in step 234 travels from step 235 on (the flight model's switches, M3 step 7).
+# is raised as M3's steps land and never lowered (verification.md "The simulation's gate"). 1500: the whole track
+# (the track's keys and the flight model, M3 steps 5 and 7).
 args --play AIR1.TRK
-until 235
+until 1500

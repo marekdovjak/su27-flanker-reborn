@@ -10,48 +10,89 @@ using data::TraceType;
 
 namespace
 {
-// The step fields, in this order (the values are set by these indices). Not yet written: the flight model's own fields
-// (the controls as it reads them, the autopilot's trims, gains and targets, the switches' drag, lift and pitch moment,
-// the cockpit's flags) and the short path's axes, which the older modes' first step makes again (with the flight
-// model, M3 step 7).
-enum StepField : size_t
-{
-    kSplit,
-    kClock,
-    kRandomSim,
-    kRandomClouds,
-    kRegime,
-    kSpeedFine,
-    kSwitchesOn,
-    kSwitchesMoving,
-    kSwitchesClock,
-    kTravel0, // 7 travels
-    kFailures = kTravel0 + 7,
-    kFmPosition,             // 3
-    kOldPosition = kFmPosition + 3, // 3
-    kPathFine = kOldPosition + 3,   // 9
-    kInputPitch = kPathFine + 9,
-    kInputRoll,
-    kInputRudder,
-    kInputThrottle,
-    kInputTrimPitch,
-    kInputTrimRoll,
-    kInputTrimRudder,
-    kInputPitchStep,
-    kAutopilotModes,
-    kAutopilotActive,
-    kWheelBrake,
-    kLamps,
-    kStepFieldCount,
-};
-
-constexpr std::array<TraceFieldSpec, kStepFieldCount> kStepFields{{
+// The step fields, in this order: the clock and the generators, then the player's (trace.md "The player's fields").
+constexpr std::array<TraceFieldSpec, 128> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
     {"random.clouds", TraceType::U32},
     {"player.regime", TraceType::I32},
+    {"player.slow_step_in", TraceType::I32},
+    {"player.alpha", TraceType::I16},
+    {"player.alpha.target", TraceType::I32},
+    {"player.alpha.rate", TraceType::I32},
+    {"player.beta", TraceType::I16},
+    {"player.beta.target", TraceType::I32},
+    {"player.beta.delta", TraceType::I32},
+    {"player.rates.x", TraceType::I16},
+    {"player.rates.y", TraceType::I16},
+    {"player.rates.z", TraceType::I16},
+    {"player.cobra.phase", TraceType::I32},
     {"player.speed.fine", TraceType::I32},
+    {"player.mach", TraceType::I16},
+    {"player.altitude.smoothed", TraceType::I32},
+    {"player.air.density", TraceType::I32},
+    {"player.pressure", TraceType::I32},
+    {"player.pressure.per_mass", TraceType::I32},
+    {"player.wind.x", TraceType::I16},
+    {"player.wind.y", TraceType::I16},
+    {"player.wind.z", TraceType::I16},
+    {"player.turbulence", TraceType::I32},
+    {"player.thrust", TraceType::I32},
+    {"player.accel.x", TraceType::I16},
+    {"player.accel.y", TraceType::I16},
+    {"player.accel.z", TraceType::I16},
+    {"player.aero.lift_slope", TraceType::I32},
+    {"player.aero.pitch_stability", TraceType::I32},
+    {"player.aero.pitch_moment", TraceType::I32},
+    {"player.aero.zero_lift_alpha", TraceType::I32},
+    {"player.aero.zero_lift_drag", TraceType::I32},
+    {"player.aero.induced_drag", TraceType::I32},
+    {"player.aero.stores_drag", TraceType::I32},
+    {"player.aero.roll_gain", TraceType::I32},
+    {"player.aero.alpha_limit", TraceType::I32},
+    {"player.leading_edge", TraceType::I32},
+    {"player.leading_edge.target", TraceType::I32},
+    {"player.mass.fine", TraceType::I32},
+    {"player.mass.empty_ratio", TraceType::I32},
+    {"player.fuel", TraceType::I32},
+    {"player.engine.left.state", TraceType::U8},
+    {"player.engine.left.rpm", TraceType::I32},
+    {"player.engine.left.thrust", TraceType::I32},
+    {"player.engine.left.temperature", TraceType::I32},
+    {"player.engine.left.spinning", TraceType::I16},
+    {"player.engine.left.burnt", TraceType::I16},
+    {"player.engine.right.state", TraceType::U8},
+    {"player.engine.right.rpm", TraceType::I32},
+    {"player.engine.right.thrust", TraceType::I32},
+    {"player.engine.right.temperature", TraceType::I32},
+    {"player.engine.right.spinning", TraceType::I16},
+    {"player.engine.right.burnt", TraceType::I16},
+    {"player.engine.max_thrust", TraceType::I32},
+    {"player.engine.afterburner_thrust", TraceType::I32},
+    {"player.input.pitch", TraceType::I16},
+    {"player.input.roll", TraceType::I16},
+    {"player.input.rudder", TraceType::I16},
+    {"player.input.throttle", TraceType::I16},
+    {"player.input.trim.pitch", TraceType::I16},
+    {"player.input.trim.roll", TraceType::I16},
+    {"player.input.trim.rudder", TraceType::I16},
+    {"player.input.pitch_step", TraceType::I16},
+    {"player.controls.pitch", TraceType::I16},
+    {"player.controls.roll", TraceType::I16},
+    {"player.controls.rudder", TraceType::I16},
+    {"player.controls.throttle", TraceType::I16},
+    {"player.autopilot.modes", TraceType::U16},
+    {"player.autopilot.active", TraceType::U16},
+    {"player.autopilot.trim.pitch", TraceType::I16},
+    {"player.autopilot.trim.roll", TraceType::I16},
+    {"player.autopilot.trim.rudder", TraceType::I16},
+    {"player.autopilot.trim.throttle", TraceType::I16},
+    {"player.autopilot.gain.bank", TraceType::I16},
+    {"player.autopilot.gain.pitch", TraceType::I16},
+    {"player.autopilot.target.pitch", TraceType::I16},
+    {"player.autopilot.target.bank", TraceType::I16},
+    {"player.autopilot.target.altitude", TraceType::I32},
     {"player.switches.on", TraceType::U16},
     {"player.switches.moving", TraceType::U16},
     {"player.switches.clock", TraceType::I32},
@@ -62,10 +103,22 @@ constexpr std::array<TraceFieldSpec, kStepFieldCount> kStepFields{{
     {"player.switches.travel.part4", TraceType::I16},
     {"player.switches.travel.afterburner", TraceType::I16},
     {"player.switches.travel.part6", TraceType::I16},
+    {"player.switches.drag", TraceType::I32},
+    {"player.switches.lift", TraceType::I32},
+    {"player.switches.pitch_moment", TraceType::I32},
+    {"player.switches.wheel_brake", TraceType::I32},
+    {"player.lamps", TraceType::U32},
     {"player.failures", TraceType::U32},
+    {"player.cockpit", TraceType::U16},
+    {"player.ground.height", TraceType::I32},
+    {"player.ground.above", TraceType::I32},
+    {"player.ground.check_in", TraceType::I32},
     {"player.fm.position.x", TraceType::I32},
     {"player.fm.position.y", TraceType::I32},
     {"player.fm.position.z", TraceType::I32},
+    {"player.fm.step.x", TraceType::I16},
+    {"player.fm.step.y", TraceType::I16},
+    {"player.fm.step.z", TraceType::I16},
     {"player.fm.old_position.x", TraceType::I32},
     {"player.fm.old_position.y", TraceType::I32},
     {"player.fm.old_position.z", TraceType::I32},
@@ -78,22 +131,18 @@ constexpr std::array<TraceFieldSpec, kStepFieldCount> kStepFields{{
     {"player.path.fine.axis2.x", TraceType::I32},
     {"player.path.fine.axis2.y", TraceType::I32},
     {"player.path.fine.axis2.z", TraceType::I32},
-    {"player.input.pitch", TraceType::I16},
-    {"player.input.roll", TraceType::I16},
-    {"player.input.rudder", TraceType::I16},
-    {"player.input.throttle", TraceType::I16},
-    {"player.input.trim.pitch", TraceType::I16},
-    {"player.input.trim.roll", TraceType::I16},
-    {"player.input.trim.rudder", TraceType::I16},
-    {"player.input.pitch_step", TraceType::I16},
-    {"player.autopilot.modes", TraceType::U16},
-    {"player.autopilot.active", TraceType::U16},
-    {"player.switches.wheel_brake", TraceType::I32},
-    {"player.lamps", TraceType::U32},
+    {"player.path.axis0.x", TraceType::I16},
+    {"player.path.axis0.y", TraceType::I16},
+    {"player.path.axis0.z", TraceType::I16},
+    {"player.path.axis1.x", TraceType::I16},
+    {"player.path.axis1.y", TraceType::I16},
+    {"player.path.axis1.z", TraceType::I16},
+    {"player.path.axis2.x", TraceType::I16},
+    {"player.path.axis2.y", TraceType::I16},
+    {"player.path.axis2.z", TraceType::I16},
 }};
 
-// The object fields. Not yet written: the pose's axes, which the player's first step makes from its path (with the
-// flight model, M3 step 7).
+// The object fields.
 enum ObjectField : size_t
 {
     kId,
@@ -101,8 +150,9 @@ enum ObjectField : size_t
     kSide,
     kFlags,
     kHealth,
-    kPosition,                 // 3
-    kVelocity = kPosition + 3, // 3
+    kPosition,             // 3
+    kAxes = kPosition + 3, // 9
+    kVelocity = kAxes + 9, // 3
     kSpeed = kVelocity + 3,
     kAircraftVelocity, // 3
     kObjectFieldCount = kAircraftVelocity + 3,
@@ -117,6 +167,15 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"position.x", TraceType::I32},
     {"position.y", TraceType::I32},
     {"position.z", TraceType::I32},
+    {"pose.axis0.x", TraceType::I16},
+    {"pose.axis0.y", TraceType::I16},
+    {"pose.axis0.z", TraceType::I16},
+    {"pose.axis1.x", TraceType::I16},
+    {"pose.axis1.y", TraceType::I16},
+    {"pose.axis1.z", TraceType::I16},
+    {"pose.axis2.x", TraceType::I16},
+    {"pose.axis2.y", TraceType::I16},
+    {"pose.axis2.z", TraceType::I16},
     {"velocity.x", TraceType::I16},
     {"velocity.y", TraceType::I16},
     {"velocity.z", TraceType::I16},
@@ -125,6 +184,142 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"aircraft.velocity.y", TraceType::I16},
     {"aircraft.velocity.z", TraceType::I16},
 }};
+
+// The step's values in kStepFields' order.
+void setStepValues(data::TraceRecordValues& s, const World& world)
+{
+    const PlayerAircraft& p = world.player;
+    size_t i = 0;
+    s.setInt(i++, world.split);
+    s.setInt(i++, world.clock);
+    s.setInt(i++, world.random.state());
+    s.setInt(i++, world.clouds.state());
+    s.setInt(i++, p.regime);
+    s.setInt(i++, p.slowStepIn);
+    s.setInt(i++, p.alpha);
+    s.setInt(i++, p.alphaTarget);
+    s.setInt(i++, p.alphaRate);
+    s.setInt(i++, p.beta);
+    s.setInt(i++, p.betaTarget);
+    s.setInt(i++, p.betaDelta);
+    s.setInt(i++, p.rates.x);
+    s.setInt(i++, p.rates.y);
+    s.setInt(i++, p.rates.z);
+    s.setInt(i++, p.cobraPhase);
+    s.setInt(i++, p.speedFine);
+    s.setInt(i++, p.mach);
+    s.setInt(i++, p.smoothedAltitude);
+    s.setInt(i++, p.airDensity);
+    s.setInt(i++, p.dynamicPressure);
+    s.setInt(i++, p.pressurePerMass);
+    s.setInt(i++, p.wind.x);
+    s.setInt(i++, p.wind.y);
+    s.setInt(i++, p.wind.z);
+    s.setInt(i++, p.turbulence);
+    s.setInt(i++, p.thrust);
+    s.setInt(i++, p.accel.x);
+    s.setInt(i++, p.accel.y);
+    s.setInt(i++, p.accel.z);
+    s.setInt(i++, p.aero.liftSlope);
+    s.setInt(i++, p.aero.pitchStability);
+    s.setInt(i++, p.aero.pitchMoment);
+    s.setInt(i++, p.aero.zeroLiftAlpha);
+    s.setInt(i++, p.aero.zeroLiftDrag);
+    s.setInt(i++, p.aero.inducedDrag);
+    s.setInt(i++, p.aero.storesDrag);
+    s.setInt(i++, p.aero.rollGain);
+    s.setInt(i++, p.aero.alphaLimit);
+    s.setInt(i++, p.leadingEdge);
+    s.setInt(i++, p.leadingEdgeTarget);
+    s.setInt(i++, p.massFine);
+    s.setInt(i++, p.emptyMassRatio);
+    s.setInt(i++, p.engines.fuel);
+    s.setInt(i++, static_cast<uint8_t>(p.engines.state[0]));
+    s.setInt(i++, p.engines.rpm[0]);
+    s.setInt(i++, p.engines.thrust[0]);
+    s.setInt(i++, p.engines.temperature[0]);
+    s.setInt(i++, p.engines.spinning[0]);
+    s.setInt(i++, p.engines.burnt[0]);
+    s.setInt(i++, static_cast<uint8_t>(p.engines.state[1]));
+    s.setInt(i++, p.engines.rpm[1]);
+    s.setInt(i++, p.engines.thrust[1]);
+    s.setInt(i++, p.engines.temperature[1]);
+    s.setInt(i++, p.engines.spinning[1]);
+    s.setInt(i++, p.engines.burnt[1]);
+    s.setInt(i++, p.engines.maxThrust);
+    s.setInt(i++, p.engines.afterburnerThrust);
+    const PlayerInput& input = world.input;
+    s.setInt(i++, input.pitch);
+    s.setInt(i++, input.roll);
+    s.setInt(i++, input.rudder);
+    s.setInt(i++, input.throttle);
+    s.setInt(i++, input.trimPitch);
+    s.setInt(i++, input.trimRoll);
+    s.setInt(i++, input.trimRudder);
+    s.setInt(i++, input.pitchStep);
+    s.setInt(i++, p.controls.pitch);
+    s.setInt(i++, p.controls.roll);
+    s.setInt(i++, p.controls.rudder);
+    s.setInt(i++, p.controls.throttle);
+    s.setInt(i++, p.autopilot.modes);
+    s.setInt(i++, p.autopilot.active);
+    s.setInt(i++, p.autopilot.trimPitch);
+    s.setInt(i++, p.autopilot.trimRoll);
+    s.setInt(i++, p.autopilot.trimRudder);
+    s.setInt(i++, p.autopilot.trimThrottle);
+    s.setInt(i++, p.autopilot.bankGain);
+    s.setInt(i++, p.autopilot.pitchGain);
+    s.setInt(i++, p.autopilot.targetPitch);
+    s.setInt(i++, p.autopilot.targetBank);
+    s.setInt(i++, p.autopilot.targetAltitude);
+    s.setInt(i++, p.switches.on);
+    s.setInt(i++, p.switches.moving);
+    s.setInt(i++, p.switches.clock);
+    s.setInt(i++, p.switches.travel[0]);
+    s.setInt(i++, p.switches.travel[1]);
+    s.setInt(i++, p.switches.travel[2]);
+    s.setInt(i++, p.switches.travel[3]);
+    s.setInt(i++, p.switches.travel[4]);
+    s.setInt(i++, p.switches.travel[5]);
+    s.setInt(i++, p.switches.travel[6]);
+    s.setInt(i++, p.switchEffects.drag);
+    s.setInt(i++, p.switchEffects.lift);
+    s.setInt(i++, p.switchEffects.pitchMoment);
+    s.setInt(i++, p.wheelBrake);
+    s.setInt(i++, p.lamps);
+    s.setInt(i++, p.failures);
+    s.setInt(i++, p.cockpit);
+    s.setInt(i++, p.groundHeight);
+    s.setInt(i++, p.heightAboveGround);
+    s.setInt(i++, p.groundCheckIn);
+    s.setInt(i++, p.fmPosition.x);
+    s.setInt(i++, p.fmPosition.y);
+    s.setInt(i++, p.fmPosition.z);
+    s.setInt(i++, p.fmStep.x);
+    s.setInt(i++, p.fmStep.y);
+    s.setInt(i++, p.fmStep.z);
+    s.setInt(i++, p.oldPosition.x);
+    s.setInt(i++, p.oldPosition.y);
+    s.setInt(i++, p.oldPosition.z);
+    s.setInt(i++, p.pathFine.axis[0].x);
+    s.setInt(i++, p.pathFine.axis[0].y);
+    s.setInt(i++, p.pathFine.axis[0].z);
+    s.setInt(i++, p.pathFine.axis[1].x);
+    s.setInt(i++, p.pathFine.axis[1].y);
+    s.setInt(i++, p.pathFine.axis[1].z);
+    s.setInt(i++, p.pathFine.axis[2].x);
+    s.setInt(i++, p.pathFine.axis[2].y);
+    s.setInt(i++, p.pathFine.axis[2].z);
+    s.setInt(i++, p.path.axis[0].x);
+    s.setInt(i++, p.path.axis[0].y);
+    s.setInt(i++, p.path.axis[0].z);
+    s.setInt(i++, p.path.axis[1].x);
+    s.setInt(i++, p.path.axis[1].y);
+    s.setInt(i++, p.path.axis[1].z);
+    s.setInt(i++, p.path.axis[2].x);
+    s.setInt(i++, p.path.axis[2].y);
+    s.setInt(i++, p.path.axis[2].z);
+}
 
 void setVector(data::TraceRecordValues& values, size_t first, const core::fixed::Vector3i& v)
 {
@@ -163,41 +358,7 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
 
 data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
 {
-    data::TraceRecordValues& s = writer_.stepValues();
-    const PlayerAircraft& player = world.player;
-    s.setInt(kSplit, world.split);
-    s.setInt(kClock, world.clock);
-    s.setInt(kRandomSim, world.random.state());
-    s.setInt(kRandomClouds, world.clouds.state());
-    s.setInt(kRegime, player.regime);
-    s.setInt(kSpeedFine, player.speedFine);
-    s.setInt(kSwitchesOn, player.switches.on);
-    s.setInt(kSwitchesMoving, player.switches.moving);
-    s.setInt(kSwitchesClock, player.switches.clock);
-    for (size_t i = 0; i < player.switches.travel.size(); ++i)
-    {
-        s.setInt(kTravel0 + i, player.switches.travel[i]);
-    }
-    s.setInt(kFailures, player.failures);
-    setVector(s, kFmPosition, player.fmPosition);
-    setVector(s, kOldPosition, player.oldPosition);
-    for (size_t i = 0; i < 3; ++i)
-    {
-        setVector(s, kPathFine + 3 * i, player.pathFine.axis[i]);
-    }
-    const PlayerInput& input = world.input;
-    s.setInt(kInputPitch, input.pitch);
-    s.setInt(kInputRoll, input.roll);
-    s.setInt(kInputRudder, input.rudder);
-    s.setInt(kInputThrottle, input.throttle);
-    s.setInt(kInputTrimPitch, input.trimPitch);
-    s.setInt(kInputTrimRoll, input.trimRoll);
-    s.setInt(kInputTrimRudder, input.trimRudder);
-    s.setInt(kInputPitchStep, input.pitchStep);
-    s.setInt(kAutopilotModes, player.autopilot.modes);
-    s.setInt(kAutopilotActive, player.autopilot.active);
-    s.setInt(kWheelBrake, player.wheelBrake);
-    s.setInt(kLamps, player.lamps);
+    setStepValues(writer_.stepValues(), world);
 
     const uint32_t count = static_cast<uint32_t>(world.objects.count());
     data::TraceWriteError error = writer_.beginStep(step, count);
@@ -214,6 +375,10 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         o.setInt(kFlags, object->flags);
         o.setInt(kHealth, object->health);
         setVector(o, kPosition, object->pose.position);
+        for (size_t a = 0; a < 3; ++a)
+        {
+            setVector(o, kAxes + 3 * a, object->pose.axes.axis[a]);
+        }
         setVector(o, kVelocity, object->velocity);
         o.setInt(kSpeed, object->speed);
         setVector(o, kAircraftVelocity, object->aircraftVelocity);

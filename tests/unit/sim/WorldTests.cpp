@@ -215,7 +215,7 @@ TEST_CASE("events: by their time, a new one before those of its time, a delay be
     }
     world.events.schedule(events[0], 5, world.clock);
     world.events.schedule(events[1], 2, world.clock);
-    world.events.schedule(events[2], 5, world.clock);     // before 0: the same time
+    world.events.schedule(events[2], 5, world.clock);           // before 0: the same time
     world.events.schedule(events[3], 0xFFFFFFFFu, world.clock); // "-1": the largest delay
     CHECK(world.events.first() == &events[1]);
     CHECK(world.events.firstDue() == 102u);
@@ -309,17 +309,17 @@ TEST_CASE("world: no object left: the clock jumps to the mission's next event, o
 TEST_CASE("stations: loaded from the extra values, emptied as their category leaves them")
 {
     data::SimTables tables{};
-    tables.weaponTypes[1] = {true, 0x100, 0, 0x5, 0x6, 0x6}; // a gun
-    tables.weaponTypes[2] = {true, 0x200, 4, 0x10, 0x10, 0x10}; // a bomb whose shot is the pylon's
-    tables.weaponTypes[3] = {true, 0x400, 9, 0, 0, 0};        // a missile
-    tables.weaponTypes[4] = {true, 0x500, 2, 0, 0, 0};        // another category
+    tables.weaponTypes[1] = {true, 0x100, 0, 0x5, 0x6, 0x6, 0};    // a gun
+    tables.weaponTypes[2] = {true, 0x200, 4, 0x10, 0x10, 0x10, 0}; // a bomb whose shot is the pylon's
+    tables.weaponTypes[3] = {true, 0x400, 9, 0, 0, 0, 0};          // a missile
+    tables.weaponTypes[4] = {true, 0x500, 2, 0, 0, 0, 0};          // another category
     Stations stations;
     std::array<uint32_t, Stations::kCount> extra{};
-    extra[0] = 0x10096;   // the gun, 150 rounds
-    extra[1] = 0x20000;   // a bomb station, empty
-    extra[2] = 0x30002;   // two missiles
-    extra[3] = 0x30000;   // missiles, empty
-    extra[4] = 0x40000;   // the other category, empty: kept
+    extra[0] = 0x10096; // the gun, 150 rounds
+    extra[1] = 0x20000; // a bomb station, empty
+    extra[2] = 0x30002; // two missiles
+    extra[3] = 0x30000; // missiles, empty
+    extra[4] = 0x40000; // the other category, empty: kept
     REQUIRE(stations.load(extra, tables));
     CHECK(stations.station[0].weapon == 1);
     CHECK(stations.station[0].count == 150);

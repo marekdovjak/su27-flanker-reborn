@@ -82,6 +82,14 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the gear's contact | `0x463B84` | the flight path's height on the ground, the drawn pose's height (32-bit), the contact point (3 × 16-bit) | `readSimTables` |
 | the moving parts' travel | `0x465948` | 7 × 16-bit | `readSimTables` |
 | the clouds' kinds, the clouds' generator's first state | `0x47BA80`, `0x47BAA0` | 8 × 32-bit, 32-bit | `readSimTables` |
+| the switches' effects | `0x463868` | 4 records of 3 × 32-bit: the drag, the lift and the pitch moment of the gear, the flaps, the air brake and the chute at their whole travel | `readSimTables` |
+| the thrust by Mach | `0x463928` | 8 rows of `0x14` bytes: the Mach number, then the military and the afterburner thrust, each a value and its slope per Mach (32-bit) | `readSimTables` |
+| the drag by Mach | `0x4639C8` | 15 rows of `0x1C` bytes: the Mach number, the zero-lift drag, the lift slope, the induced drag, each a value and its slope | `readSimTables` |
+| the empty mass, the pressure's area factor | `0x463B70`, `0x463B74` | 32-bit each | `readSimTables` |
+| the ground's alpha limit | `0x463B92` | 32-bit | `readSimTables` |
+| the limits by Mach | `0x463B98` | 9 rows of `0x14` bytes: the Mach number, the roll gain, the alpha limit, each a value and its slope | `readSimTables` |
+| the flight data | `0x463C50` | a record of `0x9C` bytes: the engines' row (an address in the thrust table), fuel flows, the dead engine's drag, the engines' first state (thrusts, rpm, temperatures), the aerodynamic constants (the sideslip's force, the rudder's yaw, the pitch stability and damping, the ground effect's lift and pitch) | `readSimTables` |
+| the default weather | `0x465770` | a weather record (`mission.md`) | `readSimTables` |
 
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
 original's own routines read them and give the same results as `core` given what `readTrigTables` read).
@@ -89,11 +97,16 @@ original's own routines read them and give the same results as `core` given what
 The values of SCE 1.5's tables the simulation depends on (**verified** 2026-12-19 by reading the developer's
 `FSIM.LBB` and against the reference flights, `sim.md`): the Su-27 (type 0) has kind `0x44` and stands at height 162;
 the gear's contact is 162, the pose's height 32, the point (32, -129, 0); the clouds' generator starts at `0x456789`;
-every airfield is free (0) before a flight. What each table means to the simulation: `sim.md`.
+every airfield is free (0) before a flight; the empty mass is 15,360,000 (15,000 kg `<< 10`, as the fuel), the area factor
+65, the ground's alpha limit 591; the default weather's density, speed of sound, fuel and thrust scales are all
+`0x4000` with no wind or turbulence; the engines' row starts at the thrust table's first. The engines' fire
+temperature (`0x337`) is set by the program's start, not held in the file. What each table means to the simulation:
+`sim.md`, `flight-model.md`.
 
 Tests (`tests/unit/data/FsimTablesTests.cpp`, `tests/unit/data/SimTablesTests.cpp`): small PE files written by the
 tests (the second with three sections where SCE 1.5 has the simulation's tables), addresses at and past each edge,
-files that are not PE32 or are cut short, an airfield or a weapon type outside the image, the tables read from them;
+files that are not PE32 or are cut short, an airfield or a weapon type outside the image, the engines' row not a row
+of the thrust table, the tables read from them;
 the player's own file in the x86 comparison (`core.md` "Tests") and the world's game test (`sim.md` "Tests").
 
 ## The object kinds

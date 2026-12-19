@@ -1,11 +1,13 @@
 // The simulation's tables in the player's FSIM.LBB, read at their places (.claude/docs/data.md "FSIM.LBB as data"):
 // the aircraft types, the airfields, the weapon types, the gear's contact, the moving parts' travel, the clouds'
-// generator's first state and the clouds' kinds. Only what the simulation reads of each; nothing of the original is copied.
+// generator's first state and the clouds' kinds. Only what the simulation reads of each; nothing of the original is
+// copied.
 #pragma once
 
 #include "core/FixedMath.h"
 #include "core/Pose.h"
 #include "core/Types.h"
+#include "data/Mission.h"
 
 #include <array>
 #include <cstddef>
@@ -25,11 +27,25 @@ inline constexpr uint32_t kSwitchTravelAddress = 0x465948;   // 7 16-bit travels
 inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0; // the clouds' generator's state before any flight
 inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;     // 8 object kinds a cloud is drawn from
 
+// The player's flight model's tables and its state before any flight (.claude/docs/flight-model.md).
+inline constexpr uint32_t kSwitchEffectsAddress = 0x463868;  // 4 parts' {drag, lift, pitch moment} at full travel
+inline constexpr uint32_t kThrustTableAddress = 0x463928;    // the engines' thrust by Mach
+inline constexpr uint32_t kDragTableAddress = 0x4639C8;      // the drag polar and the lift slope by Mach
+inline constexpr uint32_t kEmptyMassAddress = 0x463B70;      // the empty mass << 12, then the pressure's area factor
+inline constexpr uint32_t kGroundAlphaMaxAddress = 0x463B92; // the largest angle of attack on the wheels
+inline constexpr uint32_t kLimitTableAddress = 0x463B98;     // the roll gain and the angle of attack's limit by Mach
+inline constexpr uint32_t kFlightDataAddress = 0x463C50;     // the engines' and the aerodynamics' state
+inline constexpr uint32_t kAtmosphereAddress = 0x465770;     // the atmosphere before any weather record
+
 inline constexpr size_t kAircraftTypes = 14;
 inline constexpr size_t kAirfieldSlots = 6;
 inline constexpr size_t kWeaponTypes = 70;
 inline constexpr size_t kSwitchParts = 7;
 inline constexpr size_t kCloudKinds = 8;
+inline constexpr size_t kSwitchEffects = 4; // the gear, the flaps, the air brake, the chute
+inline constexpr size_t kThrustRows = 8;    // the rows up to the next table; the last one's Mach above any flight's
+inline constexpr size_t kDragRows = 15;
+inline constexpr size_t kLimitRows = 9;
 
 #pragma pack(push, 1)
 
@@ -56,7 +72,7 @@ struct REBORN_PACKED AirfieldRecord
     int32_t x;         // the runway's reference point
     int32_t y;
     int32_t z;
-    int32_t length;  // from the reference point to the touchdown, along the heading
+    int32_t length; // from the reference point to the touchdown, along the heading
     int32_t unused1A;
     int16_t heading; // the runway's heading (14 bits)
 };
@@ -65,7 +81,7 @@ struct REBORN_PACKED AirfieldRecord
 struct REBORN_PACKED WeaponTypeRecord
 {
     uint8_t index;
-    uint32_t kind;                   // its category in bits 8..15 (1 a gun, 2 a bomb, 3 rockets, 4 a missile, ...)
+    uint32_t kind; // its category in bits 8..15 (1 a gun, 2 a bomb, 3 rockets, 4 a missile, ...)
     std::array<char, 12> label;
     std::array<char, 12> name;
     uint8_t fireInterval;
@@ -86,6 +102,46 @@ struct REBORN_PACKED GearContactRecord
     int16_t pointX;
     int16_t pointY;
     int16_t pointZ;
+};
+
+// A row of a table by Mach: the Mach number (0x1000 = 1) it starts at, then pairs of a value there and its change per
+// 0x1000 of Mach above it.
+template <size_t Pairs>
+struct REBORN_PACKED MachRowRecord
+{
+    int32_t mach;
+    std::array<int32_t, 2 * Pairs> values;
+};
+
+// The flight model's state as FSIM.LBB holds it before any flight (0x9C bytes): the engines' part, then the
+// aerodynamics' (the addresses are the tables' rows in the loaded image).
+struct REBORN_PACKED FlightDataRecord
+{
+    uint32_t thrustRow;      // the thrust table's row the engines start from
+    int32_t afterburnerFuel; // the fuel flow per thrust with the afterburner
+    int32_t fuelFlow;        // without it, scaled by the atmosphere
+    int32_t deadEngineDrag;  // the drag of an engine without thrust
+    int32_t maxThrust;
+    int32_t afterburnerThrust;
+    std::array<int32_t, 2> engineDrag;
+    int32_t engineDragMean;
+    std::array<int32_t, 2> thrust;
+    int32_t meanThrust;
+    int32_t fuel;
+    std::array<int32_t, 2> rpm;
+    std::array<int32_t, 2> temperature;
+    std::array<uint32_t, 2> engineStep; // the engines' step routines (none before a flight)
+    int32_t unused4C;
+    uint32_t dragRow;
+    uint32_t limitRow;
+    int32_t betaSideForce;        // the side force per sideslip
+    int32_t unused5C;             // read by nothing
+    int32_t rudderYaw;            // the sideslip per rudder
+    int32_t pitchStabilityBase;   // the pitch stability away from the ground
+    int32_t pitchDamping;         // the damping of alpha's rate
+    int32_t groundLift;           // the ground effect on the lift slope
+    int32_t groundPitch;          // on the pitch stability
+    std::array<int32_t, 10> aero; // the values the flight model computes (0 before a flight)
 };
 
 #pragma pack(pop)
@@ -122,6 +178,31 @@ static_assert(offsetof(WeaponTypeRecord, shotKindHigh) == 0x2F);
 static_assert(sizeof(GearContactRecord) == 14);
 static_assert(offsetof(GearContactRecord, poseHeight) == 4);
 static_assert(offsetof(GearContactRecord, pointX) == 8);
+static_assert(sizeof(MachRowRecord<2>) == 0x14);
+static_assert(sizeof(MachRowRecord<3>) == 0x1C);
+static_assert(offsetof(MachRowRecord<2>, values) == 4);
+static_assert(sizeof(FlightDataRecord) == 0x9C);
+static_assert(offsetof(FlightDataRecord, afterburnerFuel) == 0x4);
+static_assert(offsetof(FlightDataRecord, fuelFlow) == 0x8);
+static_assert(offsetof(FlightDataRecord, deadEngineDrag) == 0xC);
+static_assert(offsetof(FlightDataRecord, maxThrust) == 0x10);
+static_assert(offsetof(FlightDataRecord, engineDrag) == 0x18);
+static_assert(offsetof(FlightDataRecord, engineDragMean) == 0x20);
+static_assert(offsetof(FlightDataRecord, thrust) == 0x24);
+static_assert(offsetof(FlightDataRecord, meanThrust) == 0x2C);
+static_assert(offsetof(FlightDataRecord, fuel) == 0x30);
+static_assert(offsetof(FlightDataRecord, rpm) == 0x34);
+static_assert(offsetof(FlightDataRecord, temperature) == 0x3C);
+static_assert(offsetof(FlightDataRecord, engineStep) == 0x44);
+static_assert(offsetof(FlightDataRecord, dragRow) == 0x50);
+static_assert(offsetof(FlightDataRecord, limitRow) == 0x54);
+static_assert(offsetof(FlightDataRecord, betaSideForce) == 0x58);
+static_assert(offsetof(FlightDataRecord, rudderYaw) == 0x60);
+static_assert(offsetof(FlightDataRecord, pitchStabilityBase) == 0x64);
+static_assert(offsetof(FlightDataRecord, pitchDamping) == 0x68);
+static_assert(offsetof(FlightDataRecord, groundLift) == 0x6C);
+static_assert(offsetof(FlightDataRecord, groundPitch) == 0x70);
+static_assert(offsetof(FlightDataRecord, aero) == 0x74);
 
 // The aircraft type flag the spawn reads: the group's aircraft are made together, each following the one before.
 inline constexpr uint32_t kAircraftTypeFlightTogether = 0x100;
@@ -149,6 +230,7 @@ struct WeaponTypeData
     int32_t pylonKind = 0;
     int16_t shotKind = 0;      // as 16 bits (guns, rockets)
     int32_t shotKindWhole = 0; // the same 2 bytes and the 2 after them as 32 bits (bombs)
+    int32_t mass = 0;          // kg
 };
 
 struct GearContact
@@ -156,6 +238,74 @@ struct GearContact
     int32_t contactHeight = 0;
     int32_t poseHeight = 0;
     core::fixed::Vector3s point{};
+};
+
+// A row of a table by Mach: its Mach number, then each value at it and its change per 0x1000 of Mach above it.
+struct ThrustRow
+{
+    int32_t mach = 0;
+    int32_t maxThrust = 0; // at military power
+    int32_t maxThrustSlope = 0;
+    int32_t afterburnerThrust = 0;
+    int32_t afterburnerThrustSlope = 0;
+};
+
+struct DragRow
+{
+    int32_t mach = 0;
+    int32_t zeroLiftDrag = 0;
+    int32_t zeroLiftDragSlope = 0;
+    int32_t liftSlope = 0;
+    int32_t liftSlopeSlope = 0;
+    int32_t inducedDrag = 0;
+    int32_t inducedDragSlope = 0;
+};
+
+struct LimitRow
+{
+    int32_t mach = 0;
+    int32_t rollGain = 0;
+    int32_t rollGainSlope = 0;
+    int32_t alphaLimit = 0;
+    int32_t alphaLimitSlope = 0;
+};
+
+// What a moving part adds at its full travel.
+struct SwitchEffect
+{
+    int32_t drag = 0;
+    int32_t lift = 0;
+    int32_t pitchMoment = 0;
+};
+
+// The player's flight model's tables, constants and the state its engines start a first flight with.
+struct FlightModelTables
+{
+    std::array<ThrustRow, kThrustRows> thrustRows{};
+    std::array<DragRow, kDragRows> dragRows{};
+    std::array<LimitRow, kLimitRows> limitRows{};
+    std::array<SwitchEffect, kSwitchEffects> switchEffects{};
+    int32_t emptyMass = 0;      // << 12, in 4 kg units
+    int32_t areaFactor = 0;     // the dynamic pressure times it is the pressure on the wing
+    int32_t groundAlphaMax = 0; // the largest angle of attack on the wheels
+    // The engines before any flight.
+    size_t thrustRow = 0; // the thrust table's row they start from
+    int32_t afterburnerFuel = 0;
+    int32_t fuelFlow = 0;
+    int32_t deadEngineDrag = 0;
+    std::array<int32_t, 2> engineDrag{};
+    int32_t engineDragMean = 0;
+    std::array<int32_t, 2> engineThrust{};
+    int32_t meanThrust = 0;
+    std::array<int32_t, 2> rpm{};
+    std::array<int32_t, 2> temperature{};
+    // The aerodynamics' constants.
+    int32_t betaSideForce = 0;
+    int32_t rudderYaw = 0;
+    int32_t pitchStabilityBase = 0;
+    int32_t pitchDamping = 0;
+    int32_t groundLift = 0;
+    int32_t groundPitch = 0;
 };
 
 struct SimTables
@@ -168,6 +318,8 @@ struct SimTables
     std::array<int16_t, kSwitchParts> switchTravel{}; // each moving part's whole travel
     uint32_t cloudGenerator = 0;
     std::array<uint32_t, kCloudKinds> cloudKinds{};
+    FlightModelTables flight{};
+    WeatherRecord atmosphere{}; // the atmosphere of a flight without a weather record
 };
 
 // The tables from the bytes of FSIM.LBB; nothing when the file is not a PE file holding them all (an address of a

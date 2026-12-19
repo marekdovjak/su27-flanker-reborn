@@ -1,5 +1,7 @@
 #include "sim/Stations.h"
 
+#include "core/X86.h"
+
 namespace reborn::sim
 {
 
@@ -78,6 +80,21 @@ int32_t Stations::storesDrag(size_t count, const data::SimTables& tables) const
         }
     }
     return drag;
+}
+
+int32_t Stations::storesMass(size_t count, const data::SimTables& tables) const
+{
+    int32_t mass = 0;
+    for (size_t i = 0; i < count && i < kCount; ++i)
+    {
+        if (station[i].weapon >= 0)
+        {
+            const int32_t weight = core::x86::mul(tables.weaponTypes[static_cast<size_t>(station[i].weapon)].mass,
+                                                  static_cast<int32_t>(static_cast<uint16_t>(station[i].count)));
+            mass = core::x86::add(mass, core::x86::shl(weight, 10));
+        }
+    }
+    return mass;
 }
 
 } // namespace reborn::sim

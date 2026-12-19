@@ -40,6 +40,10 @@ World::World(const GameData& gameData) : game(gameData)
 {
     airfields.reset(game.tables);
     clouds.seed(game.tables.cloudGenerator);
+    // The atmosphere and the engines as FSIM.LBB holds them before any flight (the original keeps both from one flight
+    // to the next; here every flight is a program's first).
+    atmosphere = game.tables.atmosphere;
+    player.engines.start(game.tables.flight);
     // The player's aircraft is made once, at the program's start, as an aircraft of type 0.
     const uint32_t kind = game.tables.aircraftTypes[0].kind;
     player.kind = kind;
@@ -168,7 +172,8 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         switch (static_cast<data::MissionRecordType>(record.type))
         {
-        case data::MissionRecordType::FlightGroup: {
+        case data::MissionRecordType::FlightGroup:
+        {
             FlightGroup* group = newFlightGroup();
             if (group == nullptr)
             {
@@ -188,7 +193,8 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             readUnit(record.as<data::UnitRecord>());
             ++result.units;
             break;
-        case data::MissionRecordType::Failure: {
+        case data::MissionRecordType::Failure:
+        {
             FailureEvent* failure = newFailure();
             if (failure == nullptr)
             {
@@ -199,7 +205,8 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             ++result.failures;
             break;
         }
-        case data::MissionRecordType::Weather: {
+        case data::MissionRecordType::Weather:
+        {
             const bool hadLayer = cloudLayer;
             atmosphere = record.as<data::WeatherRecord>();
             missionAtmosphere = atmosphere;

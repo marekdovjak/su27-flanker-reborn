@@ -8,6 +8,7 @@
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
 #include "sim/GameData.h"
+#include "sim/Ground.h"
 #include "sim/Input.h"
 #include "sim/Keys.h"
 #include "sim/ObjectList.h"
@@ -40,8 +41,8 @@ enum FlightEndCode : int32_t
 struct LoadOptions
 {
     data::MissionStart start = data::MissionStart::Play;
-    uint32_t seed = 0;  // a mission flown: the stamp the original takes from the system's time
-    uint8_t split = 0;  // FM15: the 1/128 s part of every step, 0..7 (`forced N`)
+    uint32_t seed = 0; // a mission flown: the stamp the original takes from the system's time
+    uint8_t split = 0; // FM15: the 1/128 s part of every step, 0..7 (`forced N`)
     // A track played: its step records (TrackSteps::open on the mission's file from Mission::stepsOffset()). The
     // bytes must live while the world is used. Without them the flight has no records (the keys and controls are the
     // pilot's: handleKey and the keyboard's controls).
@@ -64,7 +65,7 @@ struct LoadResult
 {
     LoadError error = LoadError::None;
     uint32_t flightGroups = 0;
-    uint32_t units = 0;       // ground and sea units and static objects: read, not made yet
+    uint32_t units = 0; // ground and sea units and static objects: read, not made yet
     uint32_t failures = 0;
     uint32_t otherRecords = 0; // target marks, map hits, craters, callsigns: read, not applied yet
     uint32_t cloudLayers = 0;
@@ -110,8 +111,8 @@ public:
 
     // The flight.
     data::MissionVersion version = data::MissionVersion::FM15;
-    bool playing = false;  // a track played
-    bool demoMap = false;  // MAP0.LBB in the map's slot (FM10 tracks)
+    bool playing = false;   // a track played
+    bool demoMap = false;   // MAP0.LBB in the map's slot (FM10 tracks)
     bool predictOn = false; // the files below FM15: the pictures predict between the steps
     uint32_t clock = 0;
     uint8_t split = 0;
@@ -143,6 +144,10 @@ public:
     };
     bool cloudLayer = false;
     std::array<Cloud, kClouds> cloudObjects{};
+
+    // The ground under the world (the map's blocks); none: the ground is 0 everywhere. The caller's, set after the
+    // load (its map is MAP0.LBB when demoMap, else MAP.LBB).
+    Ground* ground = nullptr;
 
     ObjectList objects;
     MessageQueue messages;

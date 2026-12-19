@@ -51,6 +51,95 @@ std::optional<AirfieldData> airfieldAt(const PeImage& image, uint32_t address)
     airfield.heading = record->heading;
     return airfield;
 }
+// The rows of a table by Mach, one after another from its place.
+template <size_t Pairs, typename Row, size_t Count>
+bool readMachRows(const PeImage& image, uint32_t address, std::array<Row, Count>& rows)
+{
+    for (size_t i = 0; i < Count; ++i)
+    {
+        const std::optional<MachRowRecord<Pairs>> record =
+            recordAt<MachRowRecord<Pairs>>(image, address + static_cast<uint32_t>(i * sizeof(MachRowRecord<Pairs>)));
+        if (!record)
+        {
+            return false;
+        }
+        std::array<int32_t, 1 + 2 * Pairs> values{};
+        values[0] = record->mach;
+        for (size_t j = 0; j < 2 * Pairs; ++j)
+        {
+            values[1 + j] = record->values[j];
+        }
+        rows[i] = std::bit_cast<Row>(values);
+    }
+    return true;
+}
+
+std::optional<int32_t> intAt(const PeImage& image, uint32_t address)
+{
+    const std::optional<uint32_t> word = wordAt(image, address);
+    if (!word)
+    {
+        return std::nullopt;
+    }
+    return static_cast<int32_t>(*word);
+}
+
+bool readFlightModelTables(const PeImage& image, FlightModelTables& flight)
+{
+    if (!readMachRows<2>(image, kThrustTableAddress, flight.thrustRows) ||
+        !readMachRows<3>(image, kDragTableAddress, flight.dragRows) ||
+        !readMachRows<2>(image, kLimitTableAddress, flight.limitRows))
+    {
+        return false;
+    }
+    for (size_t i = 0; i < kSwitchEffects; ++i)
+    {
+        const uint32_t at = kSwitchEffectsAddress + static_cast<uint32_t>(i * 12);
+        const std::optional<int32_t> drag = intAt(image, at);
+        const std::optional<int32_t> lift = intAt(image, at + 4);
+        const std::optional<int32_t> moment = intAt(image, at + 8);
+        if (!drag || !lift || !moment)
+        {
+            return false;
+        }
+        flight.switchEffects[i] = {*drag, *lift, *moment};
+    }
+    const std::optional<int32_t> emptyMass = intAt(image, kEmptyMassAddress);
+    const std::optional<int32_t> areaFactor = intAt(image, kEmptyMassAddress + 4);
+    const std::optional<int32_t> groundAlphaMax = intAt(image, kGroundAlphaMaxAddress);
+    const std::optional<FlightDataRecord> data = recordAt<FlightDataRecord>(image, kFlightDataAddress);
+    if (!emptyMass || !areaFactor || !groundAlphaMax || !data)
+    {
+        return false;
+    }
+    // The engines' first row is an address in the thrust table.
+    const uint32_t row = data->thrustRow - kThrustTableAddress;
+    if (data->thrustRow < kThrustTableAddress || row % sizeof(MachRowRecord<2>) != 0 ||
+        row / sizeof(MachRowRecord<2>) >= kThrustRows)
+    {
+        return false;
+    }
+    flight.emptyMass = *emptyMass;
+    flight.areaFactor = *areaFactor;
+    flight.groundAlphaMax = *groundAlphaMax;
+    flight.thrustRow = row / sizeof(MachRowRecord<2>);
+    flight.afterburnerFuel = data->afterburnerFuel;
+    flight.fuelFlow = data->fuelFlow;
+    flight.deadEngineDrag = data->deadEngineDrag;
+    flight.engineDrag = data->engineDrag;
+    flight.engineDragMean = data->engineDragMean;
+    flight.engineThrust = data->thrust;
+    flight.meanThrust = data->meanThrust;
+    flight.rpm = data->rpm;
+    flight.temperature = data->temperature;
+    flight.betaSideForce = data->betaSideForce;
+    flight.rudderYaw = data->rudderYaw;
+    flight.pitchStabilityBase = data->pitchStabilityBase;
+    flight.pitchDamping = data->pitchDamping;
+    flight.groundLift = data->groundLift;
+    flight.groundPitch = data->groundPitch;
+    return true;
+}
 } // namespace
 
 std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
@@ -106,12 +195,12 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         WeaponTypeData& weapon = tables.weaponTypes[i];
         weapon.present = true;
         weapon.kind = record->kind;
+        weapon.mass = record->mass;
         weapon.drag = record->drag;
         weapon.pylonKind = record->pylonKind;
         weapon.shotKind = record->shotKind;
-        weapon.shotKindWhole =
-            static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint16_t>(record->shotKind)) |
-                                 static_cast<uint32_t>(record->shotKindHigh) << 16);
+        weapon.shotKindWhole = static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint16_t>(record->shotKind)) |
+                                                    static_cast<uint32_t>(record->shotKindHigh) << 16);
     }
     const std::optional<GearContactRecord> gear = recordAt<GearContactRecord>(*image, kGearContactAddress);
     const std::optional<std::span<const uint8_t>> travel = image->bytesAt(kSwitchTravelAddress, 2 * kSwitchParts);
@@ -135,6 +224,16 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         }
         tables.cloudKinds[i] = *kind;
     }
+    if (!readFlightModelTables(*image, tables.flight))
+    {
+        return std::nullopt;
+    }
+    const std::optional<WeatherRecord> atmosphere = recordAt<WeatherRecord>(*image, kAtmosphereAddress);
+    if (!atmosphere)
+    {
+        return std::nullopt;
+    }
+    tables.atmosphere = *atmosphere;
     return tables;
 }
 

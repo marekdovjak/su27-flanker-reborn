@@ -1,0 +1,146 @@
+# flight-model
+
+## Overview
+
+The player's flight model: the aircraft's 1/16 s step (the controls with the autopilot, the air data, the atmosphere
+and the tables by Mach, the engines and the fuel, the mass, the switches' effects, the wind and the turbulence, the
+ground effect, the regime's own step) and its two moves, the older modes' once a step and live flight's at 128 Hz
+(`verification.md` "The original's two modes of time"). State (M3 step 7, **verified** 2026-12-19): the three
+reference flights the simulation can fly agree with the original's recordings at every step and field, `AIR1` (FM10,
+1,500 steps, the take-off, the climb, the autopilot's altitude hold), `T_FTOFF_CLIMB` (FM15 live, a take-off and climb)
+and `T_FREEF_TURNS` (FM15 live, turns in the air), each 3,200 steps; in `SWEEP1` the player's fields agree until the
+navigation changes the autopilot's modes (step 70, M6c). The regimes the references never reach (slow, falling, the
+departure, the Cobra, destroyed), the engines' failures and the autopilot's holds agree with the original's own
+routines over random states (`Tests`).
+
+## Scope
+
+Owns: what the player's aircraft does each step once placed: `PlayerAircraft::step`, the moves, the regimes, the
+atmosphere, the engines, the controls and the autopilot. Does not own: the aircraft's placing, the switches' travel
+and the keys' commands (`sim.md` "The player's aircraft", "The aircraft's commands"), the pilot's controls as given
+(`sim.md` "The pilot's controls"), the tables' places in `FSIM.LBB` (`data.md` "FSIM.LBB as data"), the ground's
+heights (`map.md`), the fixed-point math (`core.md`).
+
+## Key Files
+
+- `src/sim/PlayerStep.cpp` — the step, the aircraft's own update (the ground below, the autopilot released on the
+  wheels, the controls, the cockpit's flags), the moves and the turn rates.
+- `src/sim/PlayerRegimes.cpp` — the regimes' steps.
+- `src/sim/Atmosphere.h`, `src/sim/Atmosphere.cpp` — the Mach number and the density by the altitude, the wind and the
+  turbulence by the height.
+- `src/sim/Engines.h`, `src/sim/Engines.cpp` — the engines' three steps, their thrust and fuel, the status lamps.
+- `src/sim/Controls.h`, `src/sim/Controls.cpp` — the controls the flight model reads, the autopilot's functions.
+- `tests/unit/sim/FlightModelTests.cpp` — the parts on values worked out by hand (every platform).
+- `tests/unit/fsimcode/FlightModelOriginalTests.cpp` — the parts against the original's routines (Windows x86).
+
+## The step
+
+**Read**; the order **verified** 2026-12-19 by the references. `PlayerAircraft::step`, every 1/16 s:
+
+1. While its health is above 0, the aircraft's own update: when its count runs out it looks at the ground 16 m ahead
+   of the nose (`Ground::height`), again in 2 steps over land (the original works out 8 to `0x20` by the height, then
+   sets 2: its slip, kept), in 16 at sea; on the wheels the autopilot is released and its lamps
+   go out, and no pitch or bank is wanted; the drag chute drops below the speed `0x32` or above 200; the controls
+   ("The controls and the autopilot"); every 8th step the cockpit's flags (near the ground, on the wheels, the trims
+   centred), the afterburner's switch following the left engine's rpm above `0x1004`, refuelling or dumping fuel.
+2. The switches' moving parts on by the clock, and what the parts add ("The switches").
+3. The speed from the fine speed, the altitude (the height `>> 5`, 1..23,000 m), the height above the ground, the
+   smoothed altitude, the dynamic pressure from the density and the speed, the indicated speed, the pressure the
+   controls feel (doubled with the pitot failed), the pressure per mass, the body's acceleration and the slip ball.
+4. Every 16th step: the empty mass ratio (smoothed an eighth), the Mach number and the density ("The atmosphere"), the
+   drag and limit tables' rows at the Mach number (the limit row interpolated by the drag row's Mach: the original's
+   slip, kept), the engines' thrust at the Mach number and height and the fuel burnt off the mass, the wind and the
+   turbulence at the pose's height (over ground higher than half the aircraft's height a gust from the wind; below 2 km
+   above it a wind up from the ground), the leading edge's target by Mach, the flaps and alpha.
+5. The leading edge a sixteenth towards its target.
+6. The path's step: the fine speed along the path's nose; off the wheels the wind added and the turbulence's gust
+   (by the sine of speed × clock), which is also the zero-lift angle; the velocity, the step without the wind and the
+   aircraft's velocity.
+7. Both engines' steps ("The engines"), their mean thrust and drag, the thrust per mass, the pitch moment a sixteenth
+   towards the switches'.
+8. Below 32 m the ground effect on the lift slope and the pitch stability.
+9. Below the ground the flight ends (2); else the regime's step ("The regimes").
+
+## The atmosphere
+
+**Read**, **verified** 2026-12-19 (the references and the original's routines). The default is `FSIM.LBB`'s weather
+record; a mission's weather record replaces it. The speed of sound falls with the altitude to 11 km and stays there;
+the Mach number is the speed over it, the density falls as `(25000 - h) / (25000 + h)` of the record's. The turbulence
+by height bands, the wind high up, blended down to the low wind, and scaled down near the ground.
+
+## The engines
+
+**Read**, **verified** 2026-12-19. Each engine is in one of three steps (the trace's `player.engine.*.state`):
+
+| State | Its step |
+|---|---|
+| 0 running | rpm and thrust towards the throttle's (idle below `0x333`, military power at `0xDE8`, the afterburner from `0xEA6`): within `0x40` at once, else a 32nd (a 16th above `0x1000` rpm); the afterburner's lamp above `0x1000` rpm; the temperature from the rpm; out of fuel it stops; the fuel lamp when the fuel left is short of the way home to the approach's entry |
+| 1 burning (failed) | hotter by 2 a step, the rpm down to idle; at 900 it burns out and stops, its drag doubled |
+| 2 stopped | spinning down and cooling; at rest it restarts above `0x1D6000` of fuel unless burnt out; the fire lamp above `0x337` |
+
+The thrust table's row follows the Mach number; the thrust lapses as `1 - (h / 20000)²` and is scaled by the
+weather's; the fuel burnt by each engine's thrust (with the afterburner its own rate). Out of fuel no thrust.
+
+## The controls and the autopilot
+
+**Read**, **verified** 2026-12-19. Each step the autopilot's allowed and running functions run in the original's order
+(engage, release, the altitude, the bank, the pitch), then the controls are the pilot's plus the autopilot's trims,
+held to their ranges (the throttle to `0xDE8` with an engine failed), and the pilot's own pitch held at `0x800`.
+Engage starts the altitude hold (its target the height, at least `0x640`) or the bank and pitch hold, by the lamp the
+key lit. Release takes the roll and rudder trims off at once and the pitch trim by 3 a step, off below `0x30`. The
+holds move the roll and pitch trims by their errors and rates, a step at most `0x40` and `0x30`; the altitude hold
+aims the pitch by the height's error and the climb (a product with two bits cleared: the original's slip, kept),
+within `-0x222` (lower with speed) .. `0x555`.
+
+## The switches
+
+**Read**, **verified** 2026-12-19. Each step the moving parts go on (`sim.md` "The aircraft's commands" for the
+travel); each part's share of its whole travel scales its drag, lift and pitch moment from `FSIM.LBB`'s table (gear,
+flaps, air brake, chute). The wheel brakes add their friction while W is held.
+
+## The regimes
+
+**Read**; the wheels and flight **verified** 2026-12-19 by the references, all of them by the original's routines.
+
+| Regime | Its step |
+|---|---|
+| 0 the wheels | the lift and the thrust against the weight, rolling friction (more below the speed 10) and the brakes; above the rotation speed the stick asks for a load and alpha follows, held to the ground's alpha range; lifted off: the older positions from the pose, regime 1; still rolling 48 km or more from its airfield: the flight ends |
+| 1 flight | the stick's load as an alpha target (damped by the pitch and load rates without the autopilot), alpha towards it; the lift (halved above the stall's angle), the drag polar, the sideslip from the rudder and a failed engine, the roll; slow below the pressure `0xE1`, a departure beyond alpha's or beta's limits; the touchdown below the gear's height |
+| 2 slow | alpha towards its target weakened by the pressure; flight above `0x124`, falling below `0x46`, a departure at large alpha and beta |
+| 3 falling | the path straight down, the nose pushed by alpha; slow again above the pressure `0x46` |
+| 4 departure | alpha towards a spin's, the yaw from the rudder, the roll and a failed engine (the side reversed above `FM10`); slow again below alpha `0x4E3`; below the gear's height the flight ends |
+| 5 Cobra | alpha up to `0x1000`, back down at the Cobra's rate, flight again below `0x1C7`; the speed kept above the least for the density |
+| 6 destroyed | the path's nose dropping, alpha and beta towards their targets; below the gear's height the flight ends |
+
+The touchdown (regime 1 below the gear's contact height): too fast down, nose low, banked or the gear up ends the
+flight (with the head's lenient touchdown a steeper descent and a lower nose pass); else the path levelled onto the
+runway, regime 0, and the nearest airfield within 48 km its airfield (none: the flight ends). The Cobra starts by the
+key K in flight within its pressure and Mach limits, without the autopilot or a failed engine.
+
+## The moves
+
+**Read**, **verified** 2026-12-19. Both turn the path by the rates (on the wheels the yaw from the rudder; else the
+side force, the lift less the gravity) and move the position by the path's step, the speed changed by the
+acceleration less the gravity along the path; then the pose from the path. The older modes (below FM15) once a step
+after the objects with the short axes; live flight (FM15) eight times a step with the fine axes, an eighth each.
+
+## Not yet
+
+The collision check (M6), the warnings, the alerts, the cockpit's shaking and the g-meter (M6c), the navigation's modes
+other than none, which set the autopilot's modes and targets (M6c), the fire control, the radar warning, the radio.
+
+This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
+division the original faults on (a crash of the program) gives 0.
+
+## Tests
+
+- `tests/unit/sim/FlightModelTests.cpp` (every platform): the Mach number and the density, the wind's bands, an engine
+  from rest, burning out and restarting, the controls' limits and the autopilot's release, on values worked out by
+  hand.
+- `tests/unit/fsimcode/FlightModelOriginalTests.cpp` (Windows x86 with the game): `Atmosphere_at` and
+  `Atmosphere_windAt` (2,000,000 inputs each), the engines' three steps and `FlightData_thrustAndFuel` (2,000,000
+  each), `Controls_update` with the autopilot (2,000,000), the regimes' steps (300,000 random states each for flight,
+  slow, falling, the departure, the Cobra, destroyed and the wheels, and near the ground), the state written at its
+  places in the original's aircraft and globals. The original's division faults are skipped and counted.
+- The reference flights (`verification.md` "The simulation's gate"): `sim-AIR1`, `sim-T_FTOFF_CLIMB` and
+  `sim-T_FREEF_TURNS` whole.

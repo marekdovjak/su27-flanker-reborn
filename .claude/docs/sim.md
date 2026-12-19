@@ -7,11 +7,11 @@ The simulation: the world of one flight and its 1/16 s step, the same as the ori
 its ids and messages, the events by their time, the clock, the step loop of both modes of time with the 128 Hz split as
 an input; a mission or track loaded into it (the head applied, the flight groups as events, the failures, the weather
 and the clouds' generator); the player's aircraft made by its flight group and placed on the runway or in the air, not
-flying yet; a track's step records played at their clock (M3 step 5): the keys through the key handler (the
+flying by its flight model (M3 step 7, `flight-model.md`); a track's step records played at their clock (M3 step 5): the keys through the key handler (the
 modifiers, the game's commands, the cockpit's keys, the aircraft's commands), the controls and the look angles each
 step, the flight ended at the track's end or by its own quit; without a track the pilot's controls read each step from
-the keys (the keyboard's); the state trace written after every step. Not yet: the flight model (steps 7..10), the AI
-aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects on those.
+the keys (the keyboard's); the state trace written after every step. Not yet: the time loop from the clock (M3 step
+10), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects on those.
 
 ## Scope
 
@@ -31,7 +31,7 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values.
 - `src/sim/FlightGroup.h`, `src/sim/FlightGroup.cpp` — a flight group read and its spawn; the failure event.
 - `src/sim/PlayerAircraft.h`, `src/sim/PlayerAircraft.cpp` — the player's aircraft placed, its pose, its switches and
-  their moves, the autopilot's functions as the keys leave them.
+  their moves and effects; its flight model's step, regimes and moves are `flight-model.md`'s.
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
   the keys held, the keyboard's controls each step.
@@ -212,8 +212,8 @@ throttle starts at `0xDE8`. Each step of a flight not played from a track (`upda
 - The buttons that changed since the last copy are copied into the buttons pressed since the last step (a reader
   clears a bit it handled).
 
-What the flight model makes of them (the autopilot's trims added, clamped; the pitch held to `0x800`) is its own (M3
-step 7).
+What the flight model makes of them (the autopilot's trims added, clamped; the pitch held to `0x800`):
+`flight-model.md` "The controls and the autopilot".
 
 ## The aircraft's commands
 
@@ -227,7 +227,7 @@ step 7).
 | F, B | the flaps (2), the air brake (4) moved the other way, not with the hydraulics failed |
 | A, H | the autopilot's bank and pitch hold (lamp `0x80`), its altitude hold (lamp `0x100`): engaged (active 1) and the lamp lit, or released (active 2) and the lamp out; neither while the other's lamp is lit |
 | G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation (its landing mode, the fire control's stations: M6c) |
-| K | the Cobra: the flight model's (M3 step 7) |
+| K | the Cobra, in flight within its limits (`flight-model.md` "The regimes") |
 | E, I, O, C, V | the jammer, the radar's and the EOS's search, the gun mode, the ripple: the avionics' (M6c) |
 | Q, [, ], Home, End, Insert, Delete, in the air | the decoys (M6c), the flight's attack and orders (M6b) |
 
@@ -238,7 +238,8 @@ The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared
 clock's ticks since they last moved (none moving: the clock only taken; the clock gone back, or more than `0x50`
 ticks: every part at once where its switch puts it, and the switches above bit 6 dropped), then marks the parts of the
 switch moving and `0x8000` (a change). A moving part goes a unit a tick towards its whole travel (on) or 0 (off) and
-stops there. The switches above bit 6 have no travel. The moves each step: the flight model's (M3 step 7).
+stops there. The switches above bit 6 have no travel. Each step the flight model moves them on and takes their
+effects (`flight-model.md` "The switches").
 
 ## A mission loaded
 
@@ -295,11 +296,11 @@ heading is the runway's reversed, the first aircraft at the touchdown moved back
 ## The player's aircraft
 
 Placed by its group's spawn as the original's player and aircraft init do (**read**; **verified** 2026-12-19: `AIR1`'s
-player at (352433, 161, -1095779), kind `0x44`, flags `0x1F41F`, health 640, gear down, on every step until the flight
-model moves it; `T_FTOFF_CLIMB`'s until step 19):
+player at (352433, 161, -1095779), kind `0x44`, flags `0x1F41F`, health 640, gear down; the three flights' every
+field from step 0 on):
 
 - Made once with the world as an aircraft of type 0 (its kind the Su-27's, `0x44`).
-- No failures; its flags the kind's (bits 11..15 left out) with `0x17000`, `0x20000` above `FM12`; number, waypoint
+- No failures, no cockpit flags, the leading edge in; the aerodynamic constants from `FSIM.LBB`; its flags the kind's (bits 11..15 left out) with `0x17000`, `0x20000` above `FM12`; number, waypoint
   count and side from the group; its speed the first point's; the pose the identity turned to the heading at the
   place, the velocity along its nose.
 - Below the height `0x140` it stands on the ground: the gear down (the switches reset with the gear's whole travel
@@ -311,23 +312,25 @@ model moves it; `T_FTOFF_CLIMB`'s until step 19):
   station of count 0 keeps nothing of a missile and of categories 8 and `0x10`, of a bomb whose shot is its pylon's, of
   a gun or rockets whose shot is the pylon's or whose pylon is `0xCE`.
 - The flight path (its pose) is the pose; its axes transposed, and the fine forms; the speed `<< 14`. Regime 0 with the
-  gear down, else 1 (the engines and the angle of attack in the air need the atmosphere: **planned**, M3 step 7).
+  gear down, else 1. The atmosphere at its altitude; the engines spinning, their thrust row's first values, the fuel
+  from the group's pilot bytes 4..7 (kg `<< 10`), both running; in the air at military power (rpm `0x1000`, the
+  throttle `0xDE8`) and alpha `0x2EA7C` over the scaled pressure.
 - The drawn pose from the path (sideslip, then the angle of attack: below `0xE3` the nose pushed along the up axis by
   `(alpha << 14) / 0xA2F` and the axes made orthonormal, else turned); on the ground the path's height is the gear's
   contact height (162) and the pose's position the path's less the contact point turned, at the pose's height (32).
-- The older step's position the path's `<< 2`, live flight's that `<< 3`; the stores' drag of the record's stations;
-  with the head's "bare kind" flag and no stores' drag the kind becomes `0xFF`.
+- The older step's position the path's `<< 2`, live flight's that `<< 3`; the mass from the fuel, the empty mass and
+  the stores' masses, the stores' drag of the record's stations; the autopilot reset; the home airfield (the nearest
+  to the route's last point) and its approach's entry 20 km out along its runway; on the ground the airfield it stands
+  at; the switches' effects; with the head's "bare kind" flag and no stores' drag the kind becomes `0xFF`.
 
 ## The trace
 
 `TraceRecorder` writes the head (`trace.md` "HEAD") and after every step the step's fields and the object list by name.
-It writes the fields the simulation computes so far: `split`, `clock`, `random.sim`, `random.clouds`, the player's
-regime, speed, switches (and the wheel brakes' friction), failures, both positions and the fine path, the controls as
-given (`player.input.*`), the autopilot's modes and active functions, the status lamps; each object's id, kind, side, flags, health,
-position, velocity, speed and aircraft velocity. Not yet: the flight model's fields, the short path's axes and the
-pose's axes, which the first step's move makes again (**verified** 2026-12-19: `AIR1`'s differ in their last bit from
-step 0 on); they join with the flight model (M3 step 7). `trace-diff` notes the fields only the reference has and does
-not compare them.
+It writes every field the reference recorder writes (`trace.md` "The player's fields"): `split`, `clock`,
+`random.sim`, `random.clouds` and the player's fields (the flight model's, the controls as given and as read, the
+autopilot, the switches, the lamps, the cockpit, the ground below, the positions and both paths); each object's id,
+kind, side, flags, health, position, pose axes, velocity, speed and aircraft velocity. `trace-diff` notes the fields
+only the reference has and does not compare them: none in the four references.
 
 ## Tests
 
@@ -343,6 +346,9 @@ not compare them.
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
   loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder
-  loads and runs 32 steps (345 files, the player placed in 296); every track played with its records to its end (108
-  of 124, 13 of them by their own quit; the other 16 left empty without their AI, above; **verified** 2026-12-19).
+  loads and runs 32 steps (345 files, the player placed in 296); every track played with its records to its end (78
+  of 124, 9 of them by their own quit; the other 46 left empty without their AI and units, most after the player's
+  flight ended against what is not made yet: its stores' release, its damage, the ground, which this test has not).
+- `tests/unit/sim/FlightModelTests.cpp`, `tests/unit/fsimcode/FlightModelOriginalTests.cpp`: the flight model
+  (`flight-model.md` "Tests").
 - The reference flights run and compared: `sim-<flight>` (`verification.md` "The simulation's gate").

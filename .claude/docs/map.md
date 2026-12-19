@@ -16,8 +16,8 @@ line of sight and a segment's hit on the ground (the AI, the radar, the weapons;
 
 Owns: the map blocks' format and names, the coordinates of blocks, the ground's height and the regions' coarse
 heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
-of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height (M3 step 7,
-`flight-model.md` planned), the drawing of the map (M4).
+of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height
+(`flight-model.md`), the drawing of the map (M4).
 
 ## Key Files
 
@@ -141,7 +141,7 @@ slip, kept): 2 over the ground, 16 at 0, so the look comes every third step over
 The position is the one at the end of the step (the live flights'; the older modes' looks in the references were all
 over the sea). Over SCE 1.5's map the live
 flights fly over `MAP.LBB` (`T_FTOFF_CLIMB`'s heights are `MAP.LBB`'s, not `MAP0.LBB`'s: `lbb.md` "Finding a game
-file"). The flight model itself is M3 step 7.
+file"). The flight model itself: `flight-model.md`.
 
 ## Tests
 

@@ -80,8 +80,8 @@ void PlayerAircraft::command(World& world, uint8_t key)
     case kKeyL | kKeyReleased:
         switches.on = static_cast<uint16_t>(switches.on & ~Switches::kRefuel);
         break;
-    case kKeyK:
-        // The Cobra: the flight model's (M3 step 7).
+    case kKeyK: // the Cobra, within its limits (the flight model's)
+        startCobra();
         break;
     default:
         // E the jammer, I and O the radar's and the EOS's search, C the gun mode, V the ripple: the avionics' (M6c).

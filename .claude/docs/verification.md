@@ -236,10 +236,10 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
-| `AIR1` | `--play AIR1.TRK` | step 235 | the flaps' switch the track's key moved in step 234 travels from step 235 (the flight model's switches, M3 step 7); the count of steps (1,500), the end (the track's own quit) and the controls as given (`player.input.*`) agree at every step |
-| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the older step's move (the flight model) and the ground unit; the count of steps (1,488), the end (the track's) and `player.input.*` agree at every step |
-| `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | step 19 | the gear's height under the aircraft as the flight model moves it |
-| `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the head | step 0: the 128 Hz steps of the flight model |
+| `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
+| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the ground unit (M6a) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
+| `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 
 The heads agree for all four (the flight, the file and its SHA-256, the mode, the split, the seed, the scripted
 controls). The fields the simulation does not write yet are noted by `trace-diff` and not compared (`sim.md` "The
@@ -287,12 +287,13 @@ code.
 - Where a routine stands for the CPU's own arithmetic (`core`'s x86 layer), the CPU itself is the reference: on
   Windows x64 the tests run the same instructions in assembly and compare (`core.md` "Tests").
 - Where a routine of the original stands alone (no state but globals the test sets and reads, such as a generator's
-  state or the map blocks' cache filled beforehand; no calls into the rest but its allocator or MSVCRT's `_ftol`,
+  state, the map blocks' cache filled beforehand or the player's aircraft written at its place; no calls into the rest
+  but its allocator, small helpers of its own or MSVCRT's `_ftol`,
   which the test points at its own, or a message it turns into a plain return), the original
   itself is the reference: on Windows x86 the test maps the player's `FSIM.LBB` into its process (sections and
   relocations, no entry point, no imports), calls the routine with the same arguments and compares, over every input
   or millions of
-  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
+  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
 - Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
   of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
   the local data tests.
