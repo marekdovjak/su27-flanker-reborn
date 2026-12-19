@@ -84,6 +84,10 @@ _Last updated: 2026-12-19_
 - **M3 steps 8, 9, 10 — live flight and the clock**: ✅ Done. `--keys`, the time loop from the clock's advances
   (`FrameClock`, the rates as parameters); two live flights the original flew by its own clock replayed the same at
   every step; GENERAL5's cause named (the sun, refreshed per picture). The live split decided: fixed 0. `sim.md`.
+- **M3 steps 11, 12 — everywhere**: ✅ Done. `reborn-headless` (and its Symbian EXE, the game on the card under
+  `E:\Data\Su27FlankerReborn\Game\`): the three flights the same on Windows, Linux, the Mac, Symbian A and B in
+  EKA2L1, the E7 and the 808; the worst step 2.7 ms on the E7 (budget 15.6). `build.md`, `verification.md`.
+- **M3 is done** (2026-12-19). Next: M4.
 - **M4's steps written** (2026-12-19, below).
 
 ## M0: the Symbian question

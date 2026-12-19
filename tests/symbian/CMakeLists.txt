@@ -26,6 +26,8 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/KeysTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/FlightModelTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/TraceKeysTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/FrameTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/FrameCompareTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/ModelTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/PictureDataTests.cpp
 )

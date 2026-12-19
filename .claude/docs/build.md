@@ -4,8 +4,8 @@
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
-`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff` and `tools/headless`
-(`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff` and
+`tools/headless` (`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all.
 
@@ -34,9 +34,11 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
   compared (`verification.md` "The reference flights"); `SimFlight.cmake`, a reference flight run by the simulation and
-  compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate").
+  compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate");
+  `reborn_frame_samples`, the frames, masks and manifests `frame-diff`'s cases compare (`frames.md` "Tests").
 - `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
+- `tools/frame-diff/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-diff").
 - `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
   headless").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
@@ -73,7 +75,7 @@ tests also compare `core`'s fixed-point math with the original's own routines (`
 about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff` and `tools/headless`),
+`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff` and `tools/headless`),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine
@@ -189,8 +191,8 @@ CMake (empty: the tests that need them are skipped).
   third-party code in the renderers (the GL headers) will need a list of their own when `render_gl` gets code.
 - **Tests** are not libraries: `tests/` may include anything.
 - **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
-  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` uses `data`,
-  `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
+  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` and
+  `frame-diff` use `data`, `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
   the Mac without the app. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
   with the Symbian toolchains: "Building for Symbian"). The check of the includes does not look at them.
 
@@ -246,7 +248,8 @@ time windows and `sim`'s ground with the original's routines (`OriginalCall.asm`
 `reborn_capture_check` (`app-capture-cockpit`, `app-capture-pcx` and their `-equal`, ordered by fixtures; `app.md`
 "Tests"). The cases of `tools/trace-diff`, also on Linux: `trace-samples` writes the traces into the build folder,
 then each `trace-diff-*` runs the program through `tests/tools/ExpectExit.cmake`, which checks its exit code and a line
-of its output (`trace.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
+of its output (`trace.md` "Tests"). The cases of `tools/frame-diff` the same way: `frame-samples` writes the frames,
+masks and manifests, each `frame-diff-*` runs the program (`frames.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
 `reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
