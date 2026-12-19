@@ -233,5 +233,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - Clang (Linux, the Mac) refuses deleting a class with virtual functions and no virtual destructor
   (`-Wdelete-non-abstract-non-virtual-dtor`), as `std::unique_ptr` does: an interface with a protected destructor
   (`sim`'s `MapFiles`) is implemented by `final` classes. MSVC and GCC let it pass.
+- The portable libraries are built without RTTI, so `reborn_unit_tests` is too (`/GR-`, `-fno-rtti`): a test class
+  derived from a class of theirs with an out-of-line virtual function (`sim`'s `SimObject`) asks for the base's type
+  information, which GCC and Clang emit only with the base's own code; MSVC links it anyway.
 - The first run of a newly built test program can take seconds longer than the tests themselves (the virus scanner
   reads the new file); `--duration=true` gives the tests' own times.

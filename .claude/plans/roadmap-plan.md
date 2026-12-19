@@ -71,6 +71,11 @@ _Last updated: 2026-12-19_
   the same twice, no noise. `trace.md`.
 - **M3 step 3 — the generators and the pose math**: ✅ Done. The same as the original's routines over about 70 million
   calls (the FPU's square root in integers). `core.md`. Symbian A waits for the VM's runner.
+- **M3 step 4 — the world and `--trace`**: ✅ Done. `sim`'s object list, events, clock and step loop, a mission loaded and
+  the player on the runway; `--play --headless --trace`, the `sim-*` ratchets (`AIR1` to step 234, `T_FTOFF_CLIMB` to
+  19). `sim.md`.
+- **M3 step 6 — the ground**: ✅ Done. The map's blocks and the ground's height, the same as the original's routines
+  (13 million calls) and at all 1,136 looks of the references. `map.md`.
 
 ## M0: the Symbian question
 

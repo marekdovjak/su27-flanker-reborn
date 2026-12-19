@@ -81,6 +81,9 @@ if(REBORN_TRACES_DIR)
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::doctest)
 reborn_compile_options(reborn_unit_tests)
+# Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
+# needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.
+target_compile_options(reborn_unit_tests PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:$<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>>")
 add_test(NAME unit COMMAND reborn_unit_tests)
 
 # tools/trace-diff on traces and noise lists written by reborn_trace_samples (the fixture), each case with its exit code
