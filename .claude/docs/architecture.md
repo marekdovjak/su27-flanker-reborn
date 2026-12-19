@@ -500,9 +500,11 @@ breakpoints, from the console; Carbide is not needed.
 - **`FSIM.LBB` as data**: the tables the original carries in its image (the flight model's constants, the engines,
   the object kinds, ...) are read from the player's file at their known places. Nothing of it is copied into the
   repository.
-- **File structs**: `#pragma pack(push, 1)`, fixed-width types, the original's pointers as `uint32_t`, no bit-fields,
-  `static_assert` on the size and on each offset. Read with `memcpy`, never through a pointer to a packed member (code
-  for ARMv5, as on Symbian, reads an unaligned word wrong). All the targets are little-endian: no byte swapping.
+- **File structs**: `#pragma pack(push, 1)` and `struct REBORN_PACKED Name` (`core/Types.h`), fixed-width types, the
+  original's pointers as `uint32_t`, no bit-fields, `static_assert` on the size and on each offset. Read with `memcpy`
+  or `std::bit_cast`, never through a pointer to a packed member (code for ARMv5, as on Symbian, reads an unaligned
+  word wrong): GCC and Clang refuse `&record.field` (`-Werror=address-of-packed-member`), but only for the attribute,
+  not for the pragma alone, hence both. All the targets are little-endian: no byte swapping.
   Converted into the program's structures where it needs something else (64-bit pointers, arrays, strings); where the
   file struct serves as it is, it stays.
 - **Reading safely**: every reader checks sizes, counts and offsets against the file and its own limits before it

@@ -16,7 +16,7 @@ namespace reborn::data
 #pragma pack(push, 1)
 // The head: the kind ('I', 0x49, in the low byte, the form in the high byte), the size; forms 1 and 2 go on with the
 // hot spot and the count of colours (form 0's pixels start at kPlainHeadSize).
-struct PictureHeadRecord
+struct REBORN_PACKED PictureHeadRecord
 {
     uint16_t kind;
     uint16_t width;
@@ -28,7 +28,7 @@ struct PictureHeadRecord
 
 // A colour the picture names: its own index in the pixels and its RGB (the index becomes the game's frame index when
 // the picture is mapped).
-struct PictureColourRecord
+struct REBORN_PACKED PictureColourRecord
 {
     uint8_t index;
     uint8_t r;

@@ -16,7 +16,7 @@ namespace reborn::data
 
 #pragma pack(push, 1)
 // The head: the file's first 12 bytes, hidden from the key's byte 0.
-struct LibraryHeadRecord
+struct REBORN_PACKED LibraryHeadRecord
 {
     std::array<char, 6> magic;   // "BSGLIB"
     std::array<char, 4> version; // "1.00" (the files hidden too) or "2.00"
@@ -24,7 +24,7 @@ struct LibraryHeadRecord
 };
 
 // An entry of the directory, which follows the head; the directory is hidden from the key's byte 0 as a whole.
-struct LibraryEntryRecord
+struct REBORN_PACKED LibraryEntryRecord
 {
     std::array<char, 14> name; // lower case, ended by a 0 byte
     uint16_t size;             // the bytes the CRC covers, the file's size as the loader gives it

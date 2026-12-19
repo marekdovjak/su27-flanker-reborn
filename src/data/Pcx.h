@@ -16,7 +16,7 @@ namespace reborn::data
 #pragma pack(push, 1)
 // The head: the file's first 128 bytes (ZSoft's layout). The original reads only the bits per pixel, the top and the
 // bottom, and the bytes per line.
-struct PcxHeadRecord
+struct REBORN_PACKED PcxHeadRecord
 {
     uint8_t maker;        // 0x0A
     uint8_t version;      // 5 in SU27.PCX

@@ -176,6 +176,8 @@ Windows, Linux and Symbian (A and B); and the four reference traces, each record
 - The split of the 128 Hz steps in live flight as the original computes it (`verification.md`), then `decisions.md`
   item 3 confirmed with Marek (leaning to a fixed split).
 - The headless simulation built for the phones; the same trace there.
+- Once on a Mac: `core`, `data` and their tests built with Apple Clang for ARM64, and the same trace (the first
+  check of Apple's compiler before M7).
 - The facts of the flight model and the missions written into this project's docs as they are implemented.
 
 Done when the simplest demo track and one live flight give the original's state at every step, on x64 and on ARM, and

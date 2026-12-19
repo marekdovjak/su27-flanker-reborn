@@ -16,6 +16,16 @@ static_assert(sizeof(int) == 4, "int of 32 bits: the integer promotions of the x
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == 4, "IEEE 754 single precision");
 static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == 8, "IEEE 754 double precision");
 
+// A file record is packed twice: `#pragma pack(push, 1)` around it (MSVC's way, and GCC's and Clang's) and
+// REBORN_PACKED in its head (`struct REBORN_PACKED Name`). GCC and Clang check the address of a packed member only
+// for the attribute: with it, `&record.field` is an error (-Werror=address-of-packed-member, the build's settings),
+// since code for ARMv5 reads an unaligned word through such a pointer wrong.
+#if defined(__GNUC__) || defined(__clang__)
+#define REBORN_PACKED __attribute__((packed))
+#else
+#define REBORN_PACKED
+#endif
+
 namespace reborn::core
 {
 

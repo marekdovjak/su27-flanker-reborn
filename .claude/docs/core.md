@@ -16,7 +16,8 @@ the gate (`verification.md`).
 
 ## Key Files
 
-- `src/core/Types.h` — the fixed-width types in `reborn::core` and the platform's assumptions as `static_assert`s.
+- `src/core/Types.h` — the fixed-width types in `reborn::core`, the platform's assumptions as `static_assert`s and
+  `REBORN_PACKED`, the attribute of a file record (`architecture.md` "Data").
 - `src/core/X86.h` — the x86 integer layer (`reborn::core::x86`).
 - `src/core/FixedMath.h` — the original's fixed-point math (`reborn::core::fixed`).
 - `src/core/CMakeLists.txt` — the target (`build.md`).

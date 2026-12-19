@@ -145,6 +145,8 @@ only (MASM would take MSVC's C++ options as errors):
   others (`platform`, `app`, the tests) have exceptions. MSVC's default `/EHsc` and `/GR` are taken out of
   `CMAKE_CXX_FLAGS` so that each target sets its own.
 - Warnings: `/W4 /permissive-` or `-Wall -Wextra -Wpedantic`; errors with `REBORN_WARNINGS_AS_ERRORS`.
+  GCC and Clang (A's build too) always refuse a pointer to a packed member (`-Werror=address-of-packed-member`,
+  `architecture.md` "Data").
 - MSVC: `/utf-8`, `/Zc:__cplusplus`, `/Zc:preprocessor`; the static run-time library (`/MT`, `/MTd`), so the program
   is one file.
 

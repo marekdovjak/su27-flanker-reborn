@@ -23,7 +23,7 @@ inline constexpr uint8_t kGameColourBase = 10;
 
 #pragma pack(push, 1)
 // A cockpit colour that keeps its index while the cockpit's pictures are mapped again for its light.
-struct KeptColourRecord
+struct REBORN_PACKED KeptColourRecord
 {
     uint32_t r;
     uint32_t g;

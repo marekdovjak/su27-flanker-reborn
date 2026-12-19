@@ -38,7 +38,7 @@ set ARCH=-march=armv5t -mthumb-interwork -mthumb -mfloat-abi=soft
 set DEFS=-D__MARM_THUMB__ -D__MARM_INTERWORK__ -D_UNICODE -D__SYMBIAN32__ -D__EPOC32__ -D__MARM__ -D__EABI__ -D__MARM_ARMV5__ -D__GCCE__ -D__EXE__ -DNDEBUG -D__Nokia_Symbian_Belle_SDK_v1_0__ -D__PRODUCT_INCLUDE__=\"%E%/include/variant/Symbian_OS.hrh\"
 set SYSINC=-I%WORK%/fix -I%E%/include -I%E%/include/mw -I%E%/include/platform/mw -I%E%/include/platform -I%E%/include/variant
 set PREINC=-include %WORK%/fix/gcce/gcce.h
-set CXX=arm-none-symbianelf-g++ -std=c++20 -O2 -Wall -Wno-unknown-pragmas -ffp-contract=off %ARCH% %DEFS%
+set CXX=arm-none-symbianelf-g++ -std=c++20 -O2 -Wall -Wno-unknown-pragmas -ffp-contract=off -Werror=address-of-packed-member %ARCH% %DEFS%
 
 rem The portable libraries and their tests: no exceptions, no RTTI, only the compiler's own (freestanding) headers;
 rem warnings are errors here (not in the Symbian part: the SDK's own headers warn).
