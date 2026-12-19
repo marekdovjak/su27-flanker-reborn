@@ -12,8 +12,8 @@ data viewer (`app.md`).
 ## Scope
 
 Owns: `src/render/gl/`, and `render/classic`'s frame presenter. Does not own: the window and the context
-(`platform.md`), what an 8-bit picture holds and its palette (`pictures.md`), the rest of the renderers (their own docs
-when they come).
+(`platform.md`), what an 8-bit picture holds and its palette (`pictures.md`), the rest of the renderers (the classic renderer's 3D
+pipeline: `render-classic.md`; the others their own docs when they come).
 
 ## Key Files
 
