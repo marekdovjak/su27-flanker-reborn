@@ -65,6 +65,62 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 options.viewFile = argv[++i];
             }
         }
+        else if (argument == "--headless")
+        {
+            options.headless = true;
+        }
+        else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
+                 argument == "--controls-from")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            if (text.empty())
+            {
+                error = std::string(argument) + " needs a file";
+                return false;
+            }
+            std::string& target = argument == "--play"      ? options.play
+                                  : argument == "--mission" ? options.mission
+                                  : argument == "--trace"   ? options.trace
+                                                            : options.controlsFrom;
+            target = text;
+        }
+        else if (argument == "--steps" || argument == "--seed" || argument == "--split")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            uint32_t number = 0;
+            const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), number);
+            const bool whole = result == std::errc{} && end == text.data() + text.size();
+            if (argument == "--split" && (!whole || number > 7))
+            {
+                error = "--split needs a number from 0 to 7: " + std::string(text);
+                return false;
+            }
+            if (!whole)
+            {
+                error = std::string(argument) + " needs a number, 0 or more: " + std::string(text);
+                return false;
+            }
+            if (argument == "--steps")
+            {
+                options.steps = number;
+            }
+            else if (argument == "--seed")
+            {
+                options.seed = number;
+            }
+            else
+            {
+                options.split = static_cast<int32_t>(number);
+            }
+        }
         else if (argument == "--capture" || argument == "--user")
         {
             std::string_view text;
@@ -95,12 +151,51 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--capture needs --view: it writes the viewer's page";
         return false;
     }
+    const bool flight = !options.play.empty() || !options.mission.empty();
+    if (!options.play.empty() && !options.mission.empty())
+    {
+        error = "--play and --mission: one flight at a time";
+        return false;
+    }
+    if (flight && options.view)
+    {
+        error = "--view and a flight: one at a time";
+        return false;
+    }
+    if (flight && options.gameFolder.empty())
+    {
+        error = "a flight needs the game: --game <folder>";
+        return false;
+    }
+    if (flight && !options.headless)
+    {
+        error = "a flight needs --headless for now: the flight's picture comes later";
+        return false;
+    }
+    if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0))
+    {
+        error = "--headless, --trace and --steps need a flight: --play <track> or --mission <file>";
+        return false;
+    }
+    if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty()))
+    {
+        error = "--seed, --split and --controls-from need --mission: a track carries its own";
+        return false;
+    }
+    if (!options.mission.empty() && options.steps < 0)
+    {
+        error = "--mission needs --steps: a mission flown without a pilot has no end of its own yet";
+        return false;
+    }
     return true;
 }
 
 const char* usage()
 {
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
+           "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
+           "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
+           "              [--controls-from <trace>] [--trace <file>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
            "  --view [<file>]   the data viewer: the game's palette, pictures and fonts, from the page of the file\n"
            "                    (sw00.img, SU27.PCX, fint8x16.fnt, palette, ...); keys: Right, Left, Page Down,\n"
@@ -109,6 +204,14 @@ const char* usage()
            "                    the path given; with --frames 0 without showing it\n"
            "  --user <folder>   the user's folder, in place of the system's\n"
            "  --frames <n>      end after n pictures (for tests)\n"
+           "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
+           "  --mission <file>  a mission flown (found as --play's track)\n"
+           "  --headless        no window: the flight's steps as fast as they run\n"
+           "  --trace <file>    the flight's state trace, written after every step\n"
+           "  --steps <n>       at most n steps (a track: up to its last record)\n"
+           "  --seed <n>        a mission's seed (the original takes the system's time)\n"
+           "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
+           "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
            "  --help, -h        this text\n";
 }
 

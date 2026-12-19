@@ -20,6 +20,9 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/data/MissionTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/MapTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/GroundTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/SimTablesTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/ObjectKindsTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/sim/WorldTests.cpp
 )
 target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_UNIT_TAG="clang" REBORN_ENTRY_MAIN)

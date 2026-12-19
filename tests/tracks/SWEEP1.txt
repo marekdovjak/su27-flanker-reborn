@@ -1,0 +1,4 @@
+# SWEEP1: the demo track SWEEP1.TRK played (FM10), the player in the air beside a ground unit and an AI group. 0: the
+# flight model's first step and the ground unit (M6a) are in step 0; only the heads agree.
+args --play SWEEP1.TRK
+until 0

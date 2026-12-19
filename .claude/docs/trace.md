@@ -9,7 +9,8 @@ and field that differ. The format is this project's own: fields named by what th
 memory layout, addresses or offsets. State: version 1 specified here; the writer, the reader, the noise list and the
 comparison in `data`; `tools/trace-diff` with its ctest cases (M2 step 5). The recorder writes it (M2 step 6): its
 names of the generators, of the keys and the fields' types as the original keeps them are the ones below, the player's
-own state (`player.*`, M3 step 2) included.
+own state (`player.*`, M3 step 2) included. This program's simulation writes it (M3 step 4, `sim.md` "The trace"):
+the fields it computes so far, the rest joining as M3's steps land.
 
 ## Scope
 
@@ -268,8 +269,11 @@ recorder and the tests write the same bytes.
 
 ## Comparing two traces
 
-`compareTraces(a, b, noise, sink)` gives every difference in order to the sink until it says stop; `trace-diff`
-prints the first (or the first `--max`). A is usually the reference.
+`compareTraces(a, b, noise, sink, until)` gives every difference in order to the sink until it says stop; `trace-diff`
+prints the first (or the first `--max`). A is usually the reference. With `until` only the steps before it are
+compared (`trace-diff --until`): the records of later steps are not, nor the end when either trace reaches such a step;
+a trace that ends before `until` while the other has a record before it still differs in its length. So a flight that
+agrees up to a step is checked without its later steps (`verification.md` "The simulation's gate").
 
 1. **The heads**: each compared property (both ways), the scripted controls entry by entry, the type and size of each
    field both traces name (a field of another type is a difference, and its values are not compared).
@@ -312,14 +316,14 @@ entries.
 ## trace-diff
 
 ```
-trace-diff [--noise <file>] [--max <n>] <A> <B>
+trace-diff [--noise <file>] [--max <n>] [--until <step>] <A> <B>
 trace-diff --dump <trace> [--steps <first>[-[<last>]]]
 ```
 
 - Compares: prints both traces' summaries (writer, flight, mode, steps, end), a note for each field only one has,
   then the first difference (or the first `--max`) with the step, the object's place and `id`, the field and both
   values (integers in decimal with their bits in hexadecimal, floating values with their bits); or "The same" with the
-  counts of what was compared and what the noise left out.
+  counts of what was compared and what the noise left out (with `--until`, that the later steps were not compared).
 - `--dump` prints the head (the properties, the controls, the fields) and, with `--steps`, those steps' values as
   text, an object a line.
 - **Exit codes**: 0 the same, 1 they differ, 2 a wrong command line, 3 a file that cannot be read or is no valid trace
@@ -348,5 +352,6 @@ step sets the values by the names of "The fields of version 1", the player's fie
   difference out (each word), the noise list's text and its errors, a list naming an unknown field.
 - **ctest** (`trace-samples` writes the traces; `trace-diff-*` run the program, each with its exit code and the line it
   must print): the command line's errors, a missing file, equal, a field changed, another order, shorter, cut short,
-  one more object, another head, `--max`, a newer trace, another version, a damaged trace, noise (enough and not
-  enough), a bad and an unknown noise list, `--dump`.
+  one more object, another head, `--max`, `--until` (the same before a differing step, not before it, a shorter trace,
+  a bad number), a newer trace, another version, a damaged trace, noise (enough and not enough), a bad and an unknown
+  noise list, `--dump`.

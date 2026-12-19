@@ -355,7 +355,7 @@ bool isTraceWriterProperty(std::string_view key)
 }
 
 TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const TraceNoise& noise,
-                              TraceDifferenceSink& sink)
+                              TraceDifferenceSink& sink, uint32_t until)
 {
     TraceComparison result;
     bool going = true;
@@ -485,8 +485,16 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
     TraceStep stepB;
     for (uint32_t record = 0; going; ++record)
     {
-        const bool hasA = cursorA.next(stepA);
-        const bool hasB = cursorB.next(stepB);
+        bool hasA = cursorA.next(stepA);
+        bool hasB = cursorB.next(stepB);
+        const bool pastA = hasA && stepA.number >= until;
+        const bool pastB = hasB && stepB.number >= until;
+        hasA = hasA && !pastA;
+        hasB = hasB && !pastB;
+        if (!hasA && !hasB && (pastA || pastB))
+        {
+            break; // both reached `until` (or one ended where the other reached it): the rest is not compared
+        }
         if (!hasA || !hasB)
         {
             TraceDifference difference;

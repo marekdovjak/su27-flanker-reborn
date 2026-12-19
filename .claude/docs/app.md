@@ -5,7 +5,8 @@
 The executable `reborn`: it ties every library together, reads the command line, checks the game folder, opens the
 window and runs the main loop. State (M2 step 4): the check of the game folder, a window with an OpenGL 3.3 context
 cleared to one colour, F12 written to the log; the data viewer, which pages through the game's palette, pictures and
-fonts and writes a capture of a page; nothing of the game is flown yet.
+fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
+(M3 step 4); no flight is shown yet.
 
 ## Scope
 
@@ -24,6 +25,8 @@ the 8-bit picture drawn through its palette (`render-gl.md`), the build (`build.
   the platform.
 - `src/app/ViewerPages.h`, `src/app/ViewerPages.cpp` — the data viewer's pages from the game folder.
 - `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP.
+- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight without a window: the game's data, the flight's file, the steps
+  and the trace.
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it.
 
@@ -31,6 +34,9 @@ the 8-bit picture drawn through its palette (`render-gl.md`), the build (`build.
 
 ```
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]
+reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
+reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--controls-from <trace>]
+       [--trace <file>]
 ```
 
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
@@ -48,9 +54,37 @@ reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] 
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
 - `--frames <n>`: ends after n pictures; for the tests and the agents. 0: no window at all after the check, but with
   `--capture` a hidden one whose GL context draws only the capture.
+- `--play <track>`, `--mission <file>`: a track played, a mission flown (one of them), without a window (below). The
+  file is the path given, else the name in the game folder, else in its `MISSION` folder. Needs `--game` and
+  `--headless` (the flight's picture comes later).
+- `--headless`: no window; the flight's steps as fast as they run.
+- `--trace <file>`: the flight's state trace (`trace.md`) written there at the end.
+- `--steps <n>`: at most n steps. A track runs to its last record without it (`mission.md` "Where a track ends"); a
+  mission needs it (a flight without a pilot has no end of its own yet).
+- `--seed <n>`, `--split <n>`, `--controls-from <trace>`: a mission's stamp (the original takes the system's time;
+  default 0), `FM15`'s 1/128 s part of every step (0..7, default 0: `forced N` in the trace), and the scripted
+  controls copied from another trace's head into this one's (a reference flight's keys; applied with the key handler,
+  M3 steps 5 and 8). A track carries its own: with `--play` they are refused.
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
 
 The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
+
+## A flight without a window
+
+`runHeadlessFlight` (after the game folder's check): loads the game's data (`sim.md` "The game's data"; a missing or
+damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` named, exit 1), reads the flight's file (`mission.md`; refused with
+its reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded") and runs its steps: a track's up to
+its last record or `--steps`, a mission's `--steps`, earlier when the game ends the flight. With `--trace` the trace's
+head names this program (`reborn <version>`), the flight (`track` or `mission`), the file's name and SHA-256, the mode,
+the split (`none` below `FM15`, else `forced N`), the seed (the head's stamp, or `--seed`) and the scripted controls;
+after every step the simulation's state; the end `finished`, or cut short by "a step limit" or "the game ended the
+flight (<code>)". The log: "Played <file>: <mode>, <n> steps" (or "Flew"), what the simulation did not make yet (AI
+aircraft, units), "Wrote <trace>: <n> steps".
+
+Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records
+run past the file's end ("a record runs past the file's end", the four `HMASP` missions of `mission.md`) and a track
+that ends inside its last record. A file played that has no step records is flown as a mission without keys (it needs
+`--steps`).
 
 ## The main loop
 
@@ -107,8 +141,11 @@ The game folder is only read; a capture goes into the user's folder (`architectu
 In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong-option` (must fail),
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
-file). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
+file); a flight's command line: `app-play-no-game`, `app-play-no-headless`, `app-trace-no-flight`,
+`app-mission-no-steps`, `app-play-seed` (a track with `--seed`), `app-split-range`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
+- `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
+  that is not there. The reference flights run and compared: `sim-<flight>` (`verification.md`).
 - `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both
   show a window for a moment); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and

@@ -147,8 +147,10 @@ struct TraceComparison
 // The heads, then each record of both in order: the step number, the step fields, the objects in their order (the
 // field `id` first, then the fields in A's order; a field only one trace has is not compared), the count of objects;
 // then the length and the end. Every difference goes to the sink until it says stop. The noise must have passed
-// traceNoiseUnknownField.
+// traceNoiseUnknownField. With `until`, the records of steps from `until` on are not compared, nor the end when either
+// trace goes on to such a step (a trace that ends before `until` while the other has a record before it still
+// differs in its length).
 TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const TraceNoise& noise,
-                              TraceDifferenceSink& sink);
+                              TraceDifferenceSink& sink, uint32_t until = UINT32_MAX);
 
 } // namespace reborn::data

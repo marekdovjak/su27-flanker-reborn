@@ -16,6 +16,16 @@ struct Options
     std::string viewFile;   // the page it starts at; empty: the first
     std::string capture;    // --capture <file>: the page shown first written as BMP; empty: none
     std::string userFolder; // --user <folder>: in place of the platform's user folder; empty: the platform's
+
+    // A flight without a window (app.md "A flight without a window").
+    std::string play;         // --play <track>: a track played
+    std::string mission;      // --mission <file>: a mission flown
+    bool headless = false;    // --headless: no window, the steps as fast as they run
+    std::string trace;        // --trace <file>: the state trace written there; empty: none
+    int64_t steps = -1;       // --steps <n>: at most n steps; -1: a track's own
+    uint32_t seed = 0;        // --seed <n>: a mission's stamp (the original takes the system's time)
+    int32_t split = -1;       // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
+    std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

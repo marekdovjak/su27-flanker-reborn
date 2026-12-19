@@ -6,4 +6,5 @@ reborn_add_library(data
     Trace.h Trace.cpp TraceCompare.h TraceCompare.cpp
     Mission.h Mission.cpp TrackSteps.h TrackSteps.cpp
     Map.h Map.cpp
+    SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp
 )

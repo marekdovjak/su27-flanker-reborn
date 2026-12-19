@@ -26,7 +26,7 @@ constexpr int kWrongCommandLine = 2;
 constexpr int kBadFile = 3;
 
 constexpr std::string_view kUsage =
-    "Usage: trace-diff [--noise <file>] [--max <n>] <A> <B>\n"
+    "Usage: trace-diff [--noise <file>] [--max <n>] [--until <step>] <A> <B>\n"
     "       trace-diff --dump <trace> [--steps <first>[-[<last>]]]\n"
     "\n"
     "Compares two state traces of a flight (A, usually the reference, and B) and names the first step, object and\n"
@@ -34,6 +34,7 @@ constexpr std::string_view kUsage =
     "\n"
     "  --noise <file>    the flight's noise list: what two runs of the original disagree on is not compared\n"
     "  --max <n>         name up to n differences (default 1)\n"
+    "  --until <step>    compare only the steps before this one (a flight that agrees so far)\n"
     "  --dump <trace>    print the trace's head and, with --steps, its steps as text\n"
     "  --steps <a>[-<b>] the steps --dump prints; a- to the end\n"
     "  --help            this text\n"
@@ -48,6 +49,7 @@ struct Options
     std::string noise;
     std::string dump;
     uint32_t max = 1;
+    uint32_t until = UINT32_MAX;
     bool steps = false;
     uint32_t firstStep = 0;
     uint32_t lastStep = UINT32_MAX;
@@ -119,6 +121,14 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
                 return "--max needs a number from 1";
             }
         }
+        else if (argument == "--until")
+        {
+            std::string text;
+            if (!value(text) || !parseNumber(text, options.until))
+            {
+                return "--until needs a step number";
+            }
+        }
         else if (argument == "--steps")
         {
             std::string text;
@@ -159,9 +169,9 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     }
     if (!options.dump.empty())
     {
-        if (!files.empty() || !options.noise.empty())
+        if (!files.empty() || !options.noise.empty() || options.until != UINT32_MAX)
         {
-            return "--dump takes one trace, without --noise";
+            return "--dump takes one trace, without --noise or --until";
         }
         return std::nullopt;
     }
@@ -555,7 +565,7 @@ int compare(const Options& options)
 
     Printer printer(options.max);
     printer.ends(a.end(), b.end());
-    const TraceComparison result = compareTraces(a, b, noise, printer);
+    const TraceComparison result = compareTraces(a, b, noise, printer, options.until);
     if (result.differences != 0)
     {
         std::printf("They differ (%u difference%s named; --max sets how many).\n",
@@ -568,6 +578,10 @@ int compare(const Options& options)
     {
         std::printf("; the noise left out %" PRIu64 " values, %u steps and %" PRIu64 " objects", result.leftOut,
                     static_cast<unsigned>(result.stepsLeftOut), result.objectsTakenOut);
+    }
+    if (options.until != UINT32_MAX)
+    {
+        std::printf("; the steps from %u on not compared", static_cast<unsigned>(options.until));
     }
     std::printf(".\n");
     return kSame;
