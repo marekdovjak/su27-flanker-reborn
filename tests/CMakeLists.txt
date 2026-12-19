@@ -22,6 +22,8 @@ add_executable(reborn_unit_tests
   unit/BuildTests.cpp
   unit/core/X86Tests.cpp
   unit/core/FixedMathTests.cpp
+  unit/core/RandomTests.cpp
+  unit/core/PoseTests.cpp
   unit/data/Sha256Tests.cpp
   unit/data/FsimTablesTests.cpp
   unit/data/LibraryTests.cpp
@@ -47,7 +49,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
     unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp
-    unit/fsimcode/FontsOriginalTests.cpp)
+    unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")

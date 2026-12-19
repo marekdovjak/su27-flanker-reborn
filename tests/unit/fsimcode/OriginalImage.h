@@ -39,6 +39,8 @@ public:
     OriginalResult callRegisters(uint32_t address, uint32_t eax, uint32_t edx = 0, uint32_t ebx = 0,
                                  uint32_t ecx = 0) const;
     OriginalResult callStack(uint32_t address, const uint32_t* args, uint32_t count) const;
+    // A member routine (thiscall): this in ecx, the arguments on the stack.
+    OriginalResult callThis(uint32_t address, uint32_t self, const uint32_t* args = nullptr, uint32_t count = 0) const;
 
 private:
     uint8_t* image_ = nullptr;

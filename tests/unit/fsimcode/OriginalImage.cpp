@@ -10,6 +10,7 @@
 extern "C" uint32_t rebornCallRegisters(const void* routine, uint32_t eaxIn, uint32_t edxIn, uint32_t ebxIn,
                                         uint32_t ecxIn);
 extern "C" uint32_t rebornCallStack(const void* routine, const uint32_t* args, uint32_t count);
+extern "C" uint32_t rebornCallThis(const void* routine, uint32_t self, const uint32_t* args, uint32_t count);
 
 namespace reborn::test
 {
@@ -48,6 +49,18 @@ OriginalResult guardedStack(const void* routine, const uint32_t* args, uint32_t 
     __try
     {
         return {rebornCallStack(routine, args, count), 0};
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return {0, GetExceptionCode()};
+    }
+}
+
+OriginalResult guardedThis(const void* routine, uint32_t self, const uint32_t* args, uint32_t count)
+{
+    __try
+    {
+        return {rebornCallThis(routine, self, args, count), 0};
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
@@ -164,6 +177,11 @@ OriginalResult OriginalImage::callRegisters(uint32_t address, uint32_t eax, uint
 OriginalResult OriginalImage::callStack(uint32_t address, const uint32_t* args, uint32_t count) const
 {
     return guardedStack(at(address), args, count);
+}
+
+OriginalResult OriginalImage::callThis(uint32_t address, uint32_t self, const uint32_t* args, uint32_t count) const
+{
+    return guardedThis(at(address), self, args, count);
 }
 
 std::string gameFolder()

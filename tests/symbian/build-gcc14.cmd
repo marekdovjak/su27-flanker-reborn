@@ -44,7 +44,7 @@ rem The portable libraries and their tests: no exceptions, no RTTI, only the com
 rem warnings are errors here (not in the Symbian part: the SDK's own headers warn).
 set PORTABLE=%CXX% -Wextra -Werror -fno-exceptions -fno-rtti -DREBORN_TEST_MINIMAL -I%WORK%/src -I%WORK%/tests
 set OBJECTS=
-for %%f in (src\data\Sha256 src\data\GameFiles src\data\PeImage src\data\FsimTables src\data\Library src\data\FileLookup src\data\Palette src\data\Pcx src\data\Picture src\data\Font src\data\Trace src\data\TraceCompare tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests tests\unit\core\FixedMathTests tests\unit\data\Sha256Tests tests\unit\data\FsimTablesTests tests\unit\data\LibraryTests tests\unit\data\PictureTests tests\unit\data\FontTests tests\unit\data\TraceTests tests\unit\data\TraceCompareTests) do (
+for %%f in (src\data\Sha256 src\data\GameFiles src\data\PeImage src\data\FsimTables src\data\Library src\data\FileLookup src\data\Palette src\data\Pcx src\data\Picture src\data\Font src\data\Trace src\data\TraceCompare tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests tests\unit\core\FixedMathTests tests\unit\core\RandomTests tests\unit\core\PoseTests tests\unit\data\Sha256Tests tests\unit\data\FsimTablesTests tests\unit\data\LibraryTests tests\unit\data\PictureTests tests\unit\data\FontTests tests\unit\data\TraceTests tests\unit\data\TraceCompareTests) do (
     call :compile %%f || exit /b 1
 )
 

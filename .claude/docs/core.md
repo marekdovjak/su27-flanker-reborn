@@ -3,10 +3,10 @@
 ## Overview
 
 The library under every other one: the types and what the portable code assumes of a platform, and the x86 integer
-layer, the original's integer arithmetic as its 32-bit x86 code computes it, and the original's fixed-point math.
-Planned: the original's random number generators, log and asserts, byte copying for the file structs, small
-containers. State (M1): the types, the x86 layer and the fixed-point math, header only, so the target is still an
-interface library (`build.md`).
+layer, the original's integer arithmetic as its 32-bit x86 code computes it, the original's fixed-point math, its
+random number generators and its pose math. Planned: log and asserts, byte copying for the file structs, small
+containers. State (M3): the types, the x86 layer, the fixed-point math, the generators and the pose math, header
+only, so the target is still an interface library (`build.md`).
 
 ## Scope
 
@@ -20,14 +20,19 @@ the gate (`verification.md`).
   `REBORN_PACKED`, the attribute of a file record (`architecture.md` "Data").
 - `src/core/X86.h` — the x86 integer layer (`reborn::core::x86`).
 - `src/core/FixedMath.h` — the original's fixed-point math (`reborn::core::fixed`).
+- `src/core/Random.h` — the original's random generators (`reborn::core::random`).
+- `src/core/Pose.h` — the original's pose math, short and fine (`reborn::core::fixed`).
 - `src/core/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/core/X86Tests.cpp` — the layer at its limits, on every platform.
 - `tests/unit/core/X86CpuTests.cpp`, `tests/unit/core/X86Cpu.asm` — the layer against the CPU's own instructions
   (Windows x64, MSVC).
 - `tests/unit/core/FixedMathTests.cpp` — the fixed-point math at its limits and on tables made by the test.
-- `tests/unit/fsimcode/` — the fixed-point math against the original's own routines (Windows x86, MSVC, with the
-  game); the harness that runs them (`OriginalImage`, `OriginalCall.asm`) also serves `data`'s comparisons
-  (`pictures.md` "Tests").
+- `tests/unit/core/RandomTests.cpp`, `tests/unit/core/PoseTests.cpp` — the generators and the pose math on known
+  values, on every platform.
+- `tests/unit/fsimcode/` — the fixed-point math (`FixedMathOriginalTests.cpp`), the generators and the pose math
+  (`RandomPoseOriginalTests.cpp`) against the original's own routines (Windows x86, MSVC, with the game); the
+  harness that runs them (`OriginalImage`, `OriginalCall.asm`) also serves `data`'s comparisons (`pictures.md`
+  "Tests").
 
 ## What every platform must be
 
@@ -103,6 +108,78 @@ below). The facts below are the original's behaviour (**verified** by that compa
 A division that faults returns its `DivisionFault` and 0, as the x86 layer does; where the original calls one that
 can fault, the caller decides once its behaviour is known.
 
+## The random generators
+
+`src/core/Random.h`, `reborn::core::random`: the original's two generators, the same bits on every platform
+(**verified** 2026-12-19: compared with the original's routines over the start of their sequences, "Tests" below).
+Both are one linear congruential step on a 32-bit state of their own, `state * 0x15A4E35 + 1` wrapping (`nextState`).
+
+| Class | The original's use | What a step gives |
+|---|---|---|
+| `SimRandom` | the simulation's generator, the trace's `random.sim`: seeded with the mission head's stamp when the head is applied; the AI, the hits, the effects, the air defence draw from it (**read**) | `draw(range)`: the state stepped, then `((state >> 16) & 0x7FFF) * (range & 0xFFFF) >> 15`, so `0..range-1`; only the range's low 16 bits count (a range of `0x10000` gives 0), the state steps all the same |
+| `CloudRandom` | the clouds' generator, the trace's `random.clouds`: seeded with the flight and stepped only while the cloud layer is made (**read**) | `next()`: the new state, whole |
+
+The drawing has a generator of its own (`architecture.md` "The simulation and the picture"); it belongs to the
+renderer, not here.
+
+## The pose math
+
+`src/core/Pose.h`, `reborn::core::fixed`: the original's routines on axes and poses, with the same results bit for
+bit (**verified** 2026-12-19 by the comparison with each routine, "Tests" below); the facts below are the original's
+behaviour, verified by that comparison unless marked.
+
+- **Axes** are three rows (`Axes`, `std::array<Vector3s, 3>`): axis 0 the nose, axis 1 up, axis 2 the wing, each
+  where the inner frame's axis points in the outer one, 1.14. A **pose** (`Pose`) is the axes and a 32-bit position;
+  a vector v of the inner frame is `axis[0] * v.x + axis[1] * v.y + axis[2] * v.z` (+ the position) in the outer one.
+  The original's record of a pose is 0x1E bytes, the position at 0x12 (packed).
+- **The fine form** (`Vector3i`, `AxesFine`, `PoseFine`): everything `<< 3` in 32 bits, so the axes 1.17 (`0x20000`
+  is 1) and the position in 1/8 unit; an object keeps both forms, the player's 128 Hz step works in the fine one
+  (**read**).
+- The original's routines write into places their callers give, some component by component (the fine cross
+  product, the transposes, the inverse): with the result in an argument's place they would give other values
+  (**read**). Here they take and return values; where `sim` uses them, it checks that the original passes distinct
+  places.
+
+| Function | What it computes |
+|---|---|
+| `turnHeading`, `turnPitch`, `turnRoll` | the two other axes turned about axis 1, 2, 0 by an angle (its low 16 bits): with `s`, `c` the sine and cosine (16-bit), heading `axis0 = c*axis0 - s*axis2`, `axis2 = c*axis2 + s*axis0`; pitch `axis0 = c*axis0 + s*axis1`, `axis1 = c*axis1 - s*axis0`; roll `axis1 = c*axis1 + s*axis2`, `axis2 = c*axis2 - s*axis1`; each product `>> 14`, the sums in 16 bits. The fine ones take `s << 3`, `c << 3`, each product by `mulShift17Wide`, the sums in 32 bits |
+| `axesFromAngles`, `axesFineFromAngles` | the identity turned by the heading, the pitch, then the roll: how the original places an object (both forms) |
+| `toOuter(Axes, Vector3s)`, `toOuter(Pose, Vector3s)` | the three products summed in 32 bits (wrapping), `>> 14`; cut to 16 bits, or the position added (32 bits) |
+| `toOuter(Axes, Vector3i)`, `toOuter(Pose, Vector3i)` | the products summed in 64 bits, the low 32 bits of the sum `>> 14`, the position added (wrapping) |
+| `toInner` | each axis' `dot14` with the vector: into the inner frame |
+| `cross14` | each component's difference of products in 32 bits, `>> 14`, its low 16 bits |
+| `transpose` | the rows made columns (both forms) |
+| `compose(outer, inner)` | the inner pose's position through the outer pose (64-bit), its axes through the outer axes (32-bit sums) |
+| `invertRigid` | for square axes of length 1: the axes transposed, position `-(axis_i . position)`, each product `>> 14` on its own (`mulShift14Wide`), the three summed in 32 bits |
+| `orthonormalize` | axes 0 and 1 normalised (`normalize`), axis 1 less its part along axis 0 (`-dot14` in 16 bits, times axis 0 `>> 14`, added in 16 bits), normalised again, axis 2 = `cross14(axis0, axis1)`: after a turn of bombs, missiles, effects, the AI (**read**) |
+| `reorthogonalize` | the cheaper correction step: with `d00`, `d11`, `d01` the `dot14`s of axes 0 and 1, `k = ((d01 >> 1) << 14) / ((d11 >> 1) + (d00 >> 1))`, `s0 = 0x8000000 / d00 + 0x2000`, `s1` likewise of `d11`; `axis0 = s0*axis0 - k*axis1`, `axis1 = s1*axis1 - k*axis0` (the old axes, products `>> 14`, 16 bits), axis 2 their cross product |
+| `bitLength`, `scaleTo14` | the bits the largest magnitude needs (`bsr + 1`; the magnitudes by `neg`, compared signed, so -2^31 loses to any other component, 0 included); the 32-bit vector shifted to 14 bits (right in 32 bits, or left in 16), returning `bitLength - 14`, 0 for (0, 0, 0) |
+| `mulShift17Wide`, `divShift17Wide` | `a * b >> 17` of the 64-bit product, `(a << 17) / b` of a 64-bit dividend (faults as `idiv`) |
+| `dotFine`, `crossFine`, `scaleFine`, `addScaledFine`, `add`, `sub`, `sar` | the fine vectors' products, each by `mulShift17Wide`, sums and differences in 32 bits; `crossFine` also with a short second vector (a 1.14 rate turning a fine axis) |
+| `fpuLength` | the one length the original takes on the FPU (below) |
+| `normalizeFine` | each component `(c << 17) / fpuLength`, x, y, z in turn; a zero vector faults before anything is written |
+| `orthonormalizeFine` | as `orthonormalize` with `normalizeFine`, `dotFine`, `addScaledFine`, `crossFine`; a normalisation that faults stops it there |
+| `reorthogonalizeFine` | the player's correction step (**read**: from its 128 Hz step): `k = (d01 << 17) / (d00 + d11)`, `s0 = ((d00 + 0x20000) << 17) / (2 * d00)`, `s1` likewise (`divShift17Wide`), the new axes by `scaleFine` as in `reorthogonalize`, axis 2 by `crossFine` |
+| `identityPoseFine` | the identity axes and the position 0 |
+| `toFine`, `fromFine` | a short vector or axes `<< 3` (sign-extended), and back `>> 3` (arithmetic) cut to 16 bits |
+| `positionToFine`, `positionFromFine` | a position `<< 3` (wrapping), and back `>> 3` |
+
+**Faults**: `reorthogonalize` and `reorthogonalizeFine` divide before they write, so a fault (an axis of length 0)
+leaves the axes as they were; the layer reports it (`DivisionFault`) as everywhere in `core`.
+
+**The FPU's length** (`fpuLength`, the fine normalisation's): the original loads x, y, z on the x87 FPU, computes
+`y*y + z*z`, then `+ x*x`, takes the root, and truncates it to a 64-bit integer (MSVCRT's `_ftol`), of which it keeps
+the low 32 bits. Each operation rounds to the precision the program's start-up sets: 53 bits, rounding to nearest
+(**read**: its C runtime's start-up sets `_PC_53`; the comparison runs the FPU so). So it is IEEE double arithmetic:
+the squares above 2^53 lose bits, and the root of a sum just below a square rounds up to the next integer. `core`
+does it in integers (no FPU, no `<cmath>`): each square and sum rounded to 53 bits as a double would round it, the
+root rounded down, then one more when the root rounded to 53 bits reaches the next integer `n`, which is when
+`(n^2 - sum) * 2^(t-1) <= n - 1`, `2^-t` being half the gap between `n` and the double below it. With the FPU's full
+64-bit precision 2.5 % of the lengths near a square would differ (**verified** 2026-12-19, the test's message).
+
+Not here: the camera's own inverse of a pose (with its slip, the position 0x4000 times too large, **read**) belongs to
+the renderer (M4).
+
 ## Tests
 
 - `tests/unit/core/X86Tests.cpp`, everywhere: each operation at the limits (the extremes, the counts 0, 31, 32, 33,
@@ -123,5 +200,25 @@ can fault, the caller decides once its behaviour is known.
   below 2^22 and around every square, the rest on the edges of 16 and 32 bits and millions of random arguments (about
   30 million calls, 30 s in Release). Without the game the cases pass with a message. A deliberate fault (the
   root's first guess, one octant) fails them with hundreds of thousands of differences.
+- `tests/unit/core/RandomTests.cpp`, everywhere: the generators' first steps from known seeds, the draw's ranges (the
+  low 16 bits only), the wrap of the state.
+- `tests/unit/core/PoseTests.cpp`, everywhere: quarter turns on straight-line tables made by the test (exact),
+  vectors and poses through axes, composed and inverted, the sums that wrap, the correction steps and their faults,
+  `bitLength`'s -2^31, the fine products, `fpuLength` where the double's rounding decides (values worked out with
+  IEEE doubles), the conversions.
+- `tests/unit/fsimcode/RandomPoseOriginalTests.cpp`, Windows x86 with MSVC and the game folder, as above: the
+  original's globals (the generators' states) set and read in the mapped image, its member routines called with
+  `this` in `ecx` (`OriginalImage::callThis`), its `_ftol` import pointed at MSVCRT's own and the FPU set as the
+  game's start-up sets it (53 bits, to nearest). Compared: the simulation's draw and state over 5 sequences of a
+  million steps and 2,000 of a thousand (ranges small, at the edges, any), the clouds' generator over 3 of a million
+  and 1,000 of a thousand; every turn, short and fine, and the original's placing of an object from its angles (a
+  million each, random angles); the products through axes and poses, `cross14`, the transposes, compose,
+  `invertRigid`, `bitLength`, `scaleTo14` (a million each, any 16 and 32-bit values and axes of length about 1); the
+  two correction steps of both forms (2 million each, axes drifted by a few to a few thousand units, and any); the
+  fine products and vector helpers (1 to 2 million each); `fpuLength` against the FPU's own instructions (10
+  million, half of them just below a square) and `normalizeFine` against the original's (2 million); the
+  conversions (a million each). About 70 million calls, 18 s in Release. Deliberate faults (the root never rounded
+  up, the pitch turned the other way, a correction step's divisor, the draw's range mask, a clouds' step) fail them
+  with thousands to millions of differences.
 - The same portable tests run on Symbian, built with both compilers (`build.md` "Building for Symbian").
 - Part of M1's gate (`verification.md` "The gate by stage").

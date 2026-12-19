@@ -35,7 +35,7 @@ app          command line, modes, main loop, F12, settings
  ├ audio     the original's mixer
  ├ sim       world, objects, flight model, AI, weapons, avionics, mission, tracks
  ├ data      game folder, libraries, file structs and their converters
- └ core      types, x86 integer arithmetic, fixed-point math, random numbers, log, containers
+ └ core      types, x86 integer arithmetic, fixed-point and pose math, random numbers, log, containers
 platform     window, GL context, input, time, files, sound output          (sdl │ symbian)
 ```
 
@@ -45,7 +45,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 
 | Library | What | Depends on |
 |---|---|---|
-| `core` | fixed-width types; the x86 integer layer; the fixed-point math (sine, atan2, square root, products with shifts) with the original's results; the original's random number generators; log, asserts; small containers | - |
+| `core` | fixed-width types; the x86 integer layer; the fixed-point math (sine, atan2, square root, products with shifts) with the original's results; the original's pose math (axes, poses, the fine form); the original's random number generators; log, asserts; small containers | - |
 | `data` | the game folder and its check; the `*.LBB` libraries; `FSIM.LBB` as a data source; the file structs and their converters: palettes, pictures, fonts, models, the map, missions, tracks, HUD layouts, `su27.ini`, `joywin.ini`; writing what the original writes; this project's state trace (`trace.md`) | `core` |
 | `sim` | the world and the object list, the player's flight model, the other objects' movement, AI, weapons, damage, avionics (fire control, radar, EOS), the mission's events, tracks recorded and played, the time of 1/16 s and 1/128 s steps. Deterministic, no platform, no drawing | `core`, `data` |
 | `scene` | the views F1..F11 and their cameras, the frame snapshot, the 2D overlay list (HUD, cockpit instruments, texts, the map's symbols) | `sim` |
