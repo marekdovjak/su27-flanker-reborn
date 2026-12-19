@@ -80,7 +80,10 @@ _Last updated: 2026-12-19_
   and its own quit; the controls and lamps the same in all four references. `sim.md`.
 - **M3 step 7 — the player's flight model**: ✅ Done. `AIR1` the same as the original at every step and field (228,000
   values), M3's first gate; both live flights whole too (the 128 Hz move came with it); the routines the same as the
-  original's over about 20 million calls. `flight-model.md`. Steps 8 and 9's checks pass; their other items to review.
+  original's over about 20 million calls. `flight-model.md`.
+- **M3 steps 8, 9, 10 — live flight and the clock**: ✅ Done. `--keys`, the time loop from the clock's advances
+  (`FrameClock`, the rates as parameters); two live flights the original flew by its own clock replayed the same at
+  every step; GENERAL5's cause named (the sun, refreshed per picture). The live split decided: fixed 0. `sim.md`.
 
 ## M0: the Symbian question
 
