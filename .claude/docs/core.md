@@ -25,7 +25,8 @@ the gate (`verification.md`).
   (Windows x64, MSVC).
 - `tests/unit/core/FixedMathTests.cpp` — the fixed-point math at its limits and on tables made by the test.
 - `tests/unit/fsimcode/` — the fixed-point math against the original's own routines (Windows x86, MSVC, with the
-  game).
+  game); the harness that runs them (`OriginalImage`, `OriginalCall.asm`) also serves `data`'s comparisons
+  (`pictures.md` "Tests").
 
 ## What every platform must be
 

@@ -161,13 +161,13 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 ## The tests
 
 The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/` and `tests/unit/BuildTests.cpp`, but
-`X86CpuTests.cpp` and `LibraryGameTests.cpp`) are written with `tests/unit/Test.h` (`TEST_CASE`, `CHECK`,
-`CHECK_FALSE`, `REQUIRE`) and only the portable libraries' headers, so the same files also run on Symbian. On the
-desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
+`X86CpuTests.cpp`, `LibraryGameTests.cpp` and `PictureGameTests.cpp`) are written with `tests/unit/Test.h`
+(`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`) and only the portable libraries' headers, so the same files also run
+on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
-`tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into `tests/symbian/CMakeLists.txt`
-and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
+`PictureGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
+`tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
 set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`).
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library

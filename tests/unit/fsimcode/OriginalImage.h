@@ -33,6 +33,8 @@ public:
 
     // The routine at an address of the image as the file names it (its preferred base included).
     const void* at(uint32_t address) const;
+    // The image's bytes at an address, to set the globals a routine reads.
+    uint8_t* bytesAt(uint32_t address);
 
     OriginalResult callRegisters(uint32_t address, uint32_t eax, uint32_t edx = 0, uint32_t ebx = 0,
                                  uint32_t ecx = 0) const;

@@ -3,16 +3,17 @@
 ## Overview
 
 The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source,
-the file structs and their converters (`architecture.md` "Data"). State (M2 step 1): SHA-256 and the list of files
-that say a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math; the libraries read and
-a data file found as the original's loader finds it (`lbb.md`). It reads no file itself: the program reads them
+the file structs and their converters (`architecture.md` "Data"). State (M2 step 2): SHA-256 and the list of files
+that say a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette;
+the libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures
+read and their colours mapped to the game's palette (`pictures.md`). It reads no file itself: the program reads them
 through the platform and gives `data` the bytes.
 
 ## Scope
 
 Owns: `src/data/`, what the game folder must hold, the formats of the game's files as they are implemented. Does not
 own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`),
-the program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
+the palette and the pictures (`pictures.md`), the program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
 
 ## Key Files
 
@@ -24,9 +25,12 @@ the program's messages (`app.md`), the rules of portable code (`.claude/rules/co
 - `src/data/FsimTables.h`, `src/data/FsimTables.cpp` — the sine and arctangent tables from `FSIM.LBB`.
 - `src/data/Crc16.h`, `src/data/Library.h`, `src/data/Library.cpp`, `src/data/FileLookup.h`,
   `src/data/FileLookup.cpp` — the CRC-16, the libraries and the lookup of a data file (`lbb.md`).
+- `src/data/Palette.h`, `src/data/Palette.cpp`, `src/data/Pcx.h`, `src/data/Pcx.cpp`, `src/data/Picture.h`,
+  `src/data/Picture.cpp` — the game's palette, the PCX picture, the `*.IMG` pictures and their colours
+  (`pictures.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
-  libraries' tests are in `lbb.md`.
+  libraries' tests are in `lbb.md`, the pictures' in `pictures.md`.
 
 ## The game folder
 
@@ -54,6 +58,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 |---|---|---|---|
 | the sine's first quarter | `0x462454` | 258 unsigned 16-bit | `readTrigTables` |
 | the arctangent of 0 to 1 | `0x462658` | 257 unsigned 16-bit | `readTrigTables` |
+| the game's palette, its count for the nearest colour, the cockpit's kept colours | `0x47E380`, `0x462418`, `0x4632A0` | 236 RGB, a 32-bit count, 7 records (`pictures.md`) | `readGamePalette` |
 
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
 original's own routines read them and give the same results as `core` given what `readTrigTables` read).

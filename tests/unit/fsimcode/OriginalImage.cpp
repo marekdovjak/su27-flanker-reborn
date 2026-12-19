@@ -150,6 +150,11 @@ const void* OriginalImage::at(uint32_t address) const
     return image_ + (address - preferredBase_);
 }
 
+uint8_t* OriginalImage::bytesAt(uint32_t address)
+{
+    return image_ + (address - preferredBase_);
+}
+
 OriginalResult OriginalImage::callRegisters(uint32_t address, uint32_t eax, uint32_t edx, uint32_t ebx,
                                             uint32_t ecx) const
 {

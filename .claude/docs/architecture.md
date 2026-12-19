@@ -494,6 +494,9 @@ breakpoints, from the console; Carbide is not needed.
 - **The libraries** (`MAP.LBB`, `MAP0.LBB`, `FS.LBB`, `SHPLIB.LBB`): a head, a directory XORed with the
   CRC-16 table, a CRC check of each file; read by `data`, a data file found in them and then in the game folder as
   the original's loader finds it (`lbb.md`).
+- **The palette and the pictures**: the game's 236 colours read from `FSIM.LBB`, the start picture (PCX) with its
+  own palette, the `*.IMG` pictures with their colours mapped to the game's palette as the original maps them, in
+  place (`pictures.md`).
 - **`FSIM.LBB` as data**: the tables the original carries in its image (the flight model's constants, the engines,
   the object kinds, ...) are read from the player's file at their known places. Nothing of it is copied into the
   repository.

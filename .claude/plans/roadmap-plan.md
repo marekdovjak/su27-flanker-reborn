@@ -44,6 +44,9 @@ _Last updated: 2026-12-19_
 - **M2 step 1 — the libraries**: ✅ Done. `data` reads `*.LBB` (both versions, damaged ones refused) and finds a data
   file as the original's loader; locally all four libraries open, every CRC matches, the CRC table equals FSIM.LBB's.
   `lbb.md`, `data.md`.
+- **M2 step 2 — the palette and the pictures**: ✅ Done. `data` reads the palette from FSIM.LBB, SU27.PCX and the
+  `*.IMG` pictures and maps their colours as the original's own routines (x86); the PCX waits for step 4's frame.
+  `pictures.md`, `data.md`.
 
 ## M0: the Symbian question
 
