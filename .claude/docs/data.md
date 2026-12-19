@@ -3,12 +3,13 @@
 ## Overview
 
 The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source, the
-file structs and their converters (`architecture.md` "Data"). State (M3 step 1): SHA-256 and the list of files that say
+file structs and their converters (`architecture.md` "Data"). State (M3 step 6): SHA-256 and the list of files that say
 a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette; the
 libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
 their colours mapped to the game's palette, the frame's palette with the system's colours, the `*.fnt` fonts converted
 into the form the original draws text from (`pictures.md`); this project's state trace written, read and compared
-(`trace.md`); the mission and track files read with their records and a track's step records (`mission.md`). It reads
+(`trace.md`); the mission and track files read with their records and a track's step records (`mission.md`); the map's blocks read
+with their heights, tiles and meshes (`map.md`). It reads
 no file itself: the program reads them through the platform and gives `data` the bytes.
 
 ## Scope
@@ -16,7 +17,7 @@ no file itself: the program reads them through the platform and gives `data` the
 Owns: `src/data/`, what the game folder must hold, the formats of the game's files as they are implemented. Does not
 own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`), the
 palette, the pictures and the fonts (`pictures.md`), the state trace and its comparison (`trace.md`), the mission and
-track files (`mission.md`), the program's messages (`app.md`), the rules of portable code
+track files (`mission.md`), the map's blocks (`map.md`), the program's messages (`app.md`), the rules of portable code
 (`.claude/rules/core-code.md`).
 
 ## Key Files
@@ -36,10 +37,11 @@ track files (`mission.md`), the program's messages (`app.md`), the rules of port
   its writer and reader, the noise list and the comparison (`trace.md`).
 - `src/data/Mission.h`, `src/data/Mission.cpp`, `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — the mission and
   track files and a track's step records (`mission.md`).
+- `src/data/Map.h`, `src/data/Map.cpp` — the map's blocks (`map.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
   libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`, the
-  missions' and tracks' in `mission.md`.
+  missions' and tracks' in `mission.md`, the map's in `map.md`.
 
 ## The game folder
 

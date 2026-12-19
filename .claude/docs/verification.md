@@ -18,7 +18,7 @@ libraries and the time loop's design (`architecture.md`).
 ## Key Files
 
 - `tests/unit/` — the unit tests (doctest), one program for every library; each library's tests in its doc
-  (`core.md`, `data.md`, `lbb.md`, `pictures.md`, `mission.md`), the build of them in `build.md`.
+  (`core.md`, `data.md`, `lbb.md`, `pictures.md`, `mission.md`, `map.md`), the build of them in `build.md`.
 - `tests/tools/ReferencePair.cmake` — a reference flight's two recordings compared by `trace-diff` with the flight's
   noise list (the `ctest` tests `reference-*`, "The reference flights").
 
@@ -264,11 +264,12 @@ code.
 - Where a routine stands for the CPU's own arithmetic (`core`'s x86 layer), the CPU itself is the reference: on
   Windows x64 the tests run the same instructions in assembly and compare (`core.md` "Tests").
 - Where a routine of the original stands alone (no state but globals the test sets and reads, such as a generator's
-  state; no calls into the rest but its allocator or MSVCRT's `_ftol`, which the test points at its own), the original
+  state or the map blocks' cache filled beforehand; no calls into the rest but its allocator or MSVCRT's `_ftol`,
+  which the test points at its own, or a message it turns into a plain return), the original
   itself is the reference: on Windows x86 the test maps the player's `FSIM.LBB` into its process (sections and
   relocations, no entry point, no imports), calls the routine with the same arguments and compares, over every input
   or millions of
-  them (`tests/unit/fsimcode/`; `core.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
+  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
 - Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
   of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
   the local data tests.

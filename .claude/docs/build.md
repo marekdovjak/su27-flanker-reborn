@@ -178,21 +178,24 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 
 ## The tests
 
-The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/` and `tests/unit/BuildTests.cpp`, but
-`X86CpuTests.cpp`, `LibraryGameTests.cpp`, `PictureGameTests.cpp`, `FontGameTests.cpp` and `MissionGameTests.cpp`) are written with `tests/unit/Test.h`
+The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/`, `tests/unit/sim/` and `tests/unit/BuildTests.cpp`, but
+`X86CpuTests.cpp`, `LibraryGameTests.cpp`, `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`,
+`MapGameTests.cpp` and `GroundGameTests.cpp`) are written with `tests/unit/Test.h`
 (`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`) and only the portable libraries' headers, so the same files also run
 on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
-`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
+`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `GroundGameTests.cpp`,
+`tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
-set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp` also gets
+set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp` and `GroundGameTests.cpp` also get
 the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
-on x86 those that compare `core`'s fixed-point math, random generators and pose math and `data`'s pictures and fonts with the original's routines (`OriginalCall.asm` assembled with
+on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures and fonts and
+`sim`'s ground with the original's routines (`OriginalCall.asm` assembled with
 `/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by

@@ -224,9 +224,9 @@ them; **verified** 2026-12-19 for the start and the take-off), never set to 0: t
 | `player.lamps` | `u32` | the status lamps (the autopilot's, the afterburners', the engines' fire, the fuel) |
 | `player.failures` | `u32` | the systems failed (the mission's failures, damage) |
 | `player.cockpit` | `u16` | the cockpit's flags (on the ground, trimmed, the near-ground warning, ...) |
-| `player.ground.height` | `i32` | the ground's height under the nose in metres, as last looked up (0 over the sea) |
+| `player.ground.height` | `i32` | the ground's height 16 m ahead along the flight path in metres, as last looked up (0 over the sea and where it is not above 0; `map.md` "The player's look at the ground") |
 | `player.ground.above` | `i32` | the height above it in metres |
-| `player.ground.check_in` | `i32` | steps to the next look |
+| `player.ground.check_in` | `i32` | steps to the next look: counted down each step, the look when it was 0 or less, then 2 over the ground and 16 at 0 (**verified** 2026-12-19) |
 | `player.fm.position.x`, `.y`, `.z` | `i32` | live flight's position, in 1/32 unit: the 128 Hz step moves it |
 | `player.fm.step.x`, `.y`, `.z` | `i16` | the path's step with the wind: per 1/16 s in 1/4 unit, the same as per 128 Hz step in 1/32 unit |
 | `player.fm.old_position.x`, `.y`, `.z` | `i32` | the older modes' position, in 1/4 unit: their step moves it |
