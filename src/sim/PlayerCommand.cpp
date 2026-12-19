@@ -1,0 +1,134 @@
+// The player's aircraft's commands from the keys (.claude/docs/sim.md "The aircraft's commands").
+#include "sim/Keys.h"
+#include "sim/PlayerAircraft.h"
+#include "sim/World.h"
+
+namespace reborn::sim
+{
+
+namespace
+{
+constexpr int32_t kWheelBrakeFriction = 0x800;
+constexpr int32_t kChuteAboveSpeed = 0x32; // the drag chute opens on the ground above this speed
+constexpr int32_t kGearDownBelowQ = 0x708; // the gear goes down in the air only below this pressure
+
+// The autopilot's function started (engage) or released by its key, with its lamp; not while the other's lamp is lit.
+void autopilotKey(PlayerAircraft& player, uint32_t lamp, uint32_t otherLamp)
+{
+    if ((player.lamps & otherLamp) != 0)
+    {
+        return;
+    }
+    if ((player.lamps & lamp) != 0)
+    {
+        player.autopilot.active = Autopilot::kRelease;
+        player.lamps &= ~lamp;
+    }
+    else
+    {
+        player.autopilot.active = Autopilot::kEngage;
+        player.lamps |= lamp;
+    }
+}
+} // namespace
+
+void PlayerAircraft::command(World& world, uint8_t key)
+{
+    if ((cockpit & kCockpitEjected) != 0)
+    {
+        return;
+    }
+    const std::array<int16_t, 7>& wholeTravel = world.game.tables.switchTravel;
+    switch (key)
+    {
+    case kKeyW: // the wheel brakes while held
+        switches.on = static_cast<uint16_t>(switches.on | Switches::kWheelBrakes);
+        wheelBrake = kWheelBrakeFriction;
+        break;
+    case kKeyW | kKeyReleased:
+        switches.on = static_cast<uint16_t>(switches.on & ~Switches::kWheelBrakes);
+        wheelBrake = 0;
+        break;
+    case kKeyP: // the drag chute, once, on the ground while rolling
+        if ((cockpit & kCockpitChuteUsed) == 0 && regime == kRegimeGround && speed > kChuteAboveSpeed)
+        {
+            switches.toggle(Switches::kChute, world.clock, wholeTravel);
+            cockpit = static_cast<uint16_t>(cockpit | kCockpitChuteUsed);
+        }
+        break;
+    case kKeyA: // the autopilot holds the bank and the pitch
+        autopilotKey(*this, kLampAuto, kLampAltitudeHold);
+        break;
+    case kKeyH: // the autopilot holds the altitude
+        autopilotKey(*this, kLampAltitudeHold, kLampAuto);
+        break;
+    case kKeyF: // the flaps
+        if ((failures & kFailHydraulics) == 0)
+        {
+            switches.toggle(Switches::kFlaps, world.clock, wholeTravel);
+        }
+        break;
+    case kKeyB: // the air brake
+        if ((failures & kFailHydraulics) == 0)
+        {
+            switches.toggle(Switches::kAirbrake, world.clock, wholeTravel);
+        }
+        break;
+    case kKeyL: // refuelling on the ground at rest, dumping fuel in the air, while held
+        switches.on = static_cast<uint16_t>(switches.on | Switches::kRefuel);
+        break;
+    case kKeyL | kKeyReleased:
+        switches.on = static_cast<uint16_t>(switches.on & ~Switches::kRefuel);
+        break;
+    case kKeyK:
+        // The Cobra: the flight model's (M3 step 7).
+        break;
+    default:
+        // E the jammer, I and O the radar's and the EOS's search, C the gun mode, V the ripple: the avionics' (M6c).
+        break;
+    }
+    if (regime == kRegimeGround)
+    {
+        return;
+    }
+    if (key == kKeyG)
+    {
+        if ((switches.on & Switches::kGear) != 0)
+        {
+            if ((failures & kFailHydraulics) == 0)
+            {
+                switches.toggle(Switches::kGear, world.clock, wholeTravel);
+            }
+            return;
+        }
+        if (qScaled >= kGearDownBelowQ)
+        {
+            return;
+        }
+        switches.toggle(Switches::kGear, world.clock, wholeTravel);
+        cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
+        if (world.keys.masterMode != kMasterNavigation)
+        {
+            // Back to the navigation, its landing mode (the fire control's stations and the navigation: M6c).
+            world.keys.masterMode = kMasterNavigation;
+        }
+    }
+    // In the air also: Q the decoys (the weapons, M6c), [ and ] the flight told to attack, Home, End, Insert and Delete
+    // the flight's orders (the AI, M6b).
+}
+
+void PlayerAircraft::eject(World& world)
+{
+    if ((cockpit & kCockpitEjected) != 0)
+    {
+        return;
+    }
+    cockpit = static_cast<uint16_t>((cockpit | kCockpitEjected) & ~kCockpitMessages);
+    const int16_t throttle = world.input.throttle;
+    world.input.clear();
+    world.input.throttle = throttle;
+    // (The seat, the pilot's flags, the wingmen told and the count of ejections: with the AI and the effects, M6.)
+    world.flightEnd = kFlightEjected;
+}
+
+} // namespace reborn::sim

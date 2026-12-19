@@ -26,6 +26,7 @@ split (`verification.md`), the build of the tool (`build.md`), what each field's
   `TraceReader` and `TraceCursor`, the types and values.
 - `src/data/TraceCompare.h`, `src/data/TraceCompare.cpp` — `TraceNoise` (the noise list), `compareTraces` and its
   differences.
+- `src/data/TraceKeys.h`, `src/data/TraceKeys.cpp` — the keys' names of the scripted controls ("CTRL").
 - `tools/trace-diff/` — the program `trace-diff` and its target.
 - `tests/unit/data/TraceTests.cpp`, `tests/unit/data/TraceCompareTests.cpp` — the format and the comparison on traces
   the tests write; every platform.
@@ -97,7 +98,8 @@ key queue holds (the PC keyboard's scan code, an extended key's code plus `0x20`
 | `0x57`, `0x58` | `f11`, `f12` |
 | `0x67`..`0x74` | `0x67` `home`, `0x68` `up`, `0x69` `pageup`, `0x6B` `left`, `0x6D` `right`, `0x6F` `end`, `0x70` `down`, `0x71` `pagedown`, `0x72` `insert`, `0x73` `delete`, `0x74` `numslash` (the numpad's /) |
 
-Any other code is `key.0xNN` (two hexadecimal digits). The numpad's Enter has the code of `f2`, the right Alt that of
+Any other code is `key.0xNN` (two hexadecimal digits; `traceKeyName` and `traceKeyCode` turn a code into its name and
+back). The numpad's Enter has the code of `f2`, the right Alt that of
 `f12`: the original cannot tell them apart, nor can the trace.
 
 ### FLDS: the fields

@@ -219,6 +219,10 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             break;
         }
     }
+    if (playing && options.track != nullptr)
+    {
+        track.begin(*options.track, clock);
+    }
     return result;
 }
 
@@ -241,6 +245,21 @@ void World::beginFrame()
     }
 }
 
+void World::handleKey(uint8_t key)
+{
+    sim::handleKey(*this, key);
+}
+
+bool World::endFrame()
+{
+    if (flightEnd == kFlightQuit || flightEnd == kFlightTrackEnded)
+    {
+        return true;
+    }
+    flightEnd = kFlightOn;
+    return false;
+}
+
 void World::flightModelSteps(int16_t& count)
 {
     while (count != 0)
@@ -256,9 +275,22 @@ void World::flightModelSteps(int16_t& count)
     }
 }
 
-void World::step()
+bool World::step()
 {
-    // (The track's records and the controls: with the keys and the flight model, M3 steps 7 and 8.)
+    if (track.playing())
+    {
+        if (!track.readRecords(*this))
+        {
+            return false;
+        }
+        input.setRecorded(track.controls());
+        input.lookAzimuth = track.lookAzimuth();
+        input.lookElevation = track.lookElevation();
+    }
+    else if (player.health > 0 && (player.cockpit & kCockpitEjected) == 0)
+    {
+        input.updateTrims();
+    }
     events.runDue(*this);
     if (version > data::MissionVersion::FM12)
     {
@@ -353,6 +385,7 @@ void World::step()
     {
         flightModelSteps(fmStepsLeft);
     }
+    return true;
 }
 
 StepResult SimObject::step(World&)

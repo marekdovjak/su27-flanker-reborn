@@ -1,7 +1,9 @@
 // sim's world with the game's own data (the desktop, with REBORN_GAME_DIR; without it the cases say so and pass):
 // FSIM.LBB's tables and SHPLIB.LBB's kinds, AIR1.TRK loaded and its player placed on the runway as the original places
-// it, and every mission and track of the game folder loaded and run a few steps (.claude/docs/sim.md "Tests").
+// it, AIR1.TRK played with its records to its own quit, every mission and track of the game folder loaded and run a few
+// steps, every track played to its end (.claude/docs/sim.md "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "data/TrackSteps.h"
 #include "sim/World.h"
 
 #include <doctest/doctest.h>
@@ -192,6 +194,132 @@ TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places
     world->step();
     CHECK(world->clock == 739201u);
     CHECK(world->objects.count() == 1);
+}
+
+namespace
+{
+// A track played as the program plays it headless: a frame a step, to its end or `limit` steps. The steps run.
+uint32_t playTrack(World& world, uint32_t limit)
+{
+    uint32_t done = 0;
+    for (; done < limit; ++done)
+    {
+        world.beginFrame();
+        if (!world.step())
+        {
+            break;
+        }
+        if (world.endFrame())
+        {
+            ++done;
+            break;
+        }
+    }
+    return done;
+}
+} // namespace
+
+TEST_CASE("world (game): AIR1.TRK played: its controls each step, the flaps' key, its own quit")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: AIR1.TRK is not played");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    const std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / "MISSION/AIR1.TRK");
+    REQUIRE(bytes.has_value());
+    data::Mission mission;
+    REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);
+    data::TrackSteps steps;
+    REQUIRE(steps.open(*bytes, mission.stepsOffset()) == data::TrackError::None);
+    auto world = std::make_unique<World>(g.data);
+    LoadOptions options;
+    options.track = &steps;
+    REQUIRE(world->load(mission, options).error == LoadError::None);
+    REQUIRE(world->track.playing());
+
+    // As the reference has them (verified 2026-12-19): the first record's controls in step 0, the next one's in step 1.
+    world->beginFrame();
+    REQUIRE(world->step());
+    CHECK(world->input.pitch == 3);
+    CHECK(world->input.roll == 7);
+    CHECK(world->input.rudder == 0);
+    CHECK(world->input.throttle == 83);
+    CHECK(world->input.pitchStep == 4);
+    CHECK_FALSE(world->endFrame());
+    REQUIRE(world->step());
+    CHECK(world->input.pitch == 0);
+    CHECK(world->input.roll == 1);
+    CHECK(world->input.throttle == 9);
+    // The flaps' key in step 234.
+    CHECK(playTrack(*world, 232) == 232);
+    CHECK(world->player.switches.on == Switches::kGear);
+    CHECK(playTrack(*world, 1) == 1);
+    CHECK(world->player.switches.on == (Switches::kGear | Switches::kFlaps));
+    CHECK(world->player.switches.moving == (Switches::kFlaps | Switches::kChanged));
+    CHECK(world->player.switches.clock == 739434);
+    // Escape in step 1,499: that step runs, and the flight ends after it (the reference's 1,500 steps).
+    CHECK(playTrack(*world, 2000) == 1500 - 235);
+    CHECK(world->flightEnd == kFlightQuit);
+    CHECK(world->clock == 739200u + 1500u);
+}
+
+TEST_CASE("world (game): every track played to its end with its records")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's tracks are not played");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    size_t played = 0;
+    size_t quit = 0;
+    size_t passedBy = 0;
+    for (const std::filesystem::path& path : gameFiles(".TRK"))
+    {
+        INFO(path.string());
+        const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+        REQUIRE(bytes.has_value());
+        data::Mission mission;
+        REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);
+        if (!mission.isTrack())
+        {
+            continue;
+        }
+        data::TrackSteps steps;
+        REQUIRE(steps.open(*bytes, mission.stepsOffset()) == data::TrackError::None);
+        auto world = std::make_unique<World>(g.data);
+        LoadOptions options;
+        options.track = &steps;
+        if (world->load(mission, options).error != LoadError::None)
+        {
+            continue;
+        }
+        const uint32_t done = playTrack(*world, steps.lastStep() + 1);
+        if (world->flightEnd != kFlightTrackEnded && world->flightEnd != kFlightQuit)
+        {
+            // The world was left empty: its AI aircraft are not made yet (M6b), so the clock jumped to the next flight
+            // group past the track's records, which are never read again.
+            CHECK(world->aiAircraftNotMade > 0);
+            ++passedBy;
+            continue;
+        }
+        // It ends at its last record, or before it by its own quit.
+        CHECK(done <= steps.lastStep());
+        if (world->flightEnd == kFlightTrackEnded)
+        {
+            CHECK(done == steps.lastStep());
+            CHECK(world->track.recordsRead() == steps.recordCount());
+        }
+        quit += world->flightEnd == kFlightQuit ? 1 : 0;
+        ++played;
+    }
+    MESSAGE(played, " tracks played to their end, ", quit, " of them by their own quit; ", passedBy,
+            " passed by the clock in a world left empty without its AI");
+    CHECK(played >= 22);
 }
 
 TEST_CASE("world (game): every mission flown and every track played loads and steps")

@@ -15,6 +15,7 @@ namespace
 constexpr int32_t kOnGroundBelow = 0x140;   // a place lower than this stands on the ground
 constexpr int32_t kSmallAlpha = 0xE3;       // below it the nose is pushed, not turned
 constexpr int32_t kAlphaPushDivisor = 0xA2F;
+constexpr int16_t kMilitaryThrottle = 0xDE8; // in the air the throttle starts at military power
 } // namespace
 
 void Switches::reset(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
@@ -29,6 +30,87 @@ void Switches::reset(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& 
     }
 }
 
+void Switches::advance(uint32_t now, const std::array<int16_t, 7>& wholeTravel)
+{
+    const int32_t clockNow = static_cast<int32_t>(now);
+    if ((moving & kParts) != 0)
+    {
+        const int32_t ticks = x86::sub(clockNow, clock);
+        if (ticks == 0)
+        {
+            return;
+        }
+        // The clocks compared signed.
+        if (clockNow < clock || ticks > kLongestTicks)
+        {
+            reset(on, now, wholeTravel);
+            return;
+        }
+        for (size_t i = 0; i < travel.size(); ++i)
+        {
+            const uint16_t bit = static_cast<uint16_t>(1u << i);
+            if ((moving & bit) == 0)
+            {
+                continue;
+            }
+            if ((on & bit) != 0)
+            {
+                travel[i] = static_cast<int16_t>(static_cast<uint16_t>(travel[i] + ticks));
+                if (wholeTravel[i] <= travel[i])
+                {
+                    travel[i] = wholeTravel[i];
+                    moving = static_cast<uint16_t>(moving & ~bit);
+                }
+            }
+            else if (travel[i] > ticks)
+            {
+                travel[i] = static_cast<int16_t>(travel[i] - ticks);
+            }
+            else
+            {
+                travel[i] = 0;
+                moving = static_cast<uint16_t>(moving & ~bit);
+            }
+        }
+    }
+    clock = clockNow;
+}
+
+void Switches::startMoving(uint16_t bits)
+{
+    const uint16_t now = static_cast<uint16_t>((bits & kParts) | moving);
+    moving = (now & kParts) != 0 ? static_cast<uint16_t>(now | kChanged) : now;
+}
+
+void Switches::set(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
+{
+    advance(now, wholeTravel);
+    startMoving(bits);
+    on = static_cast<uint16_t>(on | bits);
+}
+
+void Switches::clear(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
+{
+    advance(now, wholeTravel);
+    startMoving(bits);
+    on = static_cast<uint16_t>(on & ~bits);
+}
+
+void Switches::toggle(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
+{
+    advance(now, wholeTravel);
+    startMoving(bits);
+    on = static_cast<uint16_t>(on ^ bits);
+}
+
+void Autopilot::reset()
+{
+    active = 0;
+    bankGain = 3;
+    pitchGain = 6;
+    modes = kEngage | kRelease | kHoldAltitude;
+}
+
 bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t heading, size_t type,
                            const FlightGroup& flightGroup, int16_t firstWaypoint, bool leader)
 {
@@ -36,7 +118,9 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t head
     const TrigTables trig = game.trigTables();
     const data::AircraftTypeData& aircraftType = game.tables.aircraftTypes[type];
 
-    // PlayerAircraft_init's own part before the aircraft's: no failures, no cockpit flags; the group's extra values.
+    // PlayerAircraft_init's own part before the aircraft's: the pilot's controls cleared (the keyboard reads them:
+    // the joystick comes with the platform's input), no failures, no cockpit flags; the group's extra values.
+    world.input.clear();
     failures = 0;
     cockpit = 0;
     groupExtra = flightGroup.extra;
@@ -109,6 +193,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t head
     else
     {
         regime = kRegimeFlight;
+        world.input.throttle = kMilitaryThrottle;
         // (The engines at military power and alpha = 0x2EA7C / qScaled need the atmosphere: M3 step 7.)
     }
     updatePose(game);
@@ -116,8 +201,10 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t head
     fmPosition = {x86::shl(oldPosition.x, 3), x86::shl(oldPosition.y, 3), x86::shl(oldPosition.z, 3)};
     // The stations of the record's extra count (the original's loop, not the stations' own count).
     storesDrag = stations.storesDrag(flightGroup.record.extraCount, game.tables);
+    autopilot.reset();
+    // (The fire control and the navigation: M6c.)
     world.playerPlaced = true;
-    cockpit = 0x800;
+    cockpit = static_cast<uint16_t>((cockpit & ~kCockpitEjected) | kCockpitMessages);
     if (world.bareKindFlag && storesDrag == 0)
     {
         kind = 0xFF;

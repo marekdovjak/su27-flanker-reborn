@@ -35,8 +35,9 @@ track files (`mission.md`), the map's blocks (`map.md`), the program's messages 
 - `src/data/Palette.h`, `src/data/Palette.cpp`, `src/data/Pcx.h`, `src/data/Pcx.cpp`, `src/data/Picture.h`,
   `src/data/Picture.cpp`, `src/data/Font.h`, `src/data/Font.cpp` — the game's palette, the PCX picture, the `*.IMG`
   pictures and their colours, the fonts (`pictures.md`).
-- `src/data/Trace.h`, `src/data/Trace.cpp`, `src/data/TraceCompare.h`, `src/data/TraceCompare.cpp` — the state trace:
-  its writer and reader, the noise list and the comparison (`trace.md`).
+- `src/data/Trace.h`, `src/data/Trace.cpp`, `src/data/TraceCompare.h`, `src/data/TraceCompare.cpp`,
+  `src/data/TraceKeys.h`, `src/data/TraceKeys.cpp` — the state trace: its writer and reader, the noise list and the
+  comparison, the keys' names (`trace.md`).
 - `src/data/Mission.h`, `src/data/Mission.cpp`, `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — the mission and
   track files and a track's step records (`mission.md`).
 - `src/data/Map.h`, `src/data/Map.cpp` — the map's blocks (`map.md`).

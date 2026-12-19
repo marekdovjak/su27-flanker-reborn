@@ -7,8 +7,11 @@ The simulation: the world of one flight and its 1/16 s step, the same as the ori
 its ids and messages, the events by their time, the clock, the step loop of both modes of time with the 128 Hz split as
 an input; a mission or track loaded into it (the head applied, the flight groups as events, the failures, the weather
 and the clouds' generator); the player's aircraft made by its flight group and placed on the runway or in the air, not
-flying yet; the state trace written after every step. Not yet: the track's keys and controls (M3 step 5), the flight
-model (steps 7..10), the AI aircraft and the ground units (M6), the weapons.
+flying yet; a track's step records played at their clock (M3 step 5): the keys through the key handler (the
+modifiers, the game's commands, the cockpit's keys, the aircraft's commands), the controls and the look angles each
+step, the flight ended at the track's end or by its own quit; without a track the pilot's controls read each step from
+the keys (the keyboard's); the state trace written after every step. Not yet: the flight model (steps 7..10), the AI
+aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects on those.
 
 ## Scope
 
@@ -27,12 +30,20 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Airfields.h`, `src/sim/Airfields.cpp` — the airfields, the nearest one, the runway claimed, a group placed.
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values.
 - `src/sim/FlightGroup.h`, `src/sim/FlightGroup.cpp` — a flight group read and its spawn; the failure event.
-- `src/sim/PlayerAircraft.h`, `src/sim/PlayerAircraft.cpp` — the player's aircraft placed, its pose, its switches.
+- `src/sim/PlayerAircraft.h`, `src/sim/PlayerAircraft.cpp` — the player's aircraft placed, its pose, its switches and
+  their moves, the autopilot's functions as the keys leave them.
+- `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
+- `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
+  the keys held, the keyboard's controls each step.
+- `src/sim/Keys.h`, `src/sim/Keys.cpp` — the key codes and the key handler, the key state beside the controls.
+- `src/sim/TrackPlayer.h`, `src/sim/TrackPlayer.cpp` — a track's step records played at their clock, its end.
 - `src/sim/World.h`, `src/sim/World.cpp` — the world: the mission loaded, the frame's start, the step.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
 - `src/sim/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/sim/WorldTests.cpp`, `tests/unit/sim/WorldGameTests.cpp` — the world without the game (every platform)
   and with it ("Tests").
+- `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves and a track played, without the game
+  (every platform).
 - `tests/tracks/` — the step each reference flight agrees to (`verification.md` "The simulation's gate").
 
 ## The game's data
@@ -100,10 +111,14 @@ original's time (**read**, **verified** 2026-12-19 on `AIR1`): milliseconds = cl
 ## The step
 
 **Read**, and the order **verified** 2026-12-19 as far as the references show it (the player's place and the clock).
-Before each picture's steps, with no object left the clock jumps to the step before the mission's next event, or the
-flight ends (8) when nothing of the mission is to come. One step:
+A frame (the main loop once a picture; headless a frame a step): with no object left the clock jumps to the step
+before the mission's next event, or the end code is 8 when nothing of the mission is to come (the steps run all the
+same); the frame's keys through the key handler ("The keys"; a track's viewer's keys: none headless); the steps due;
+then the frame's end ("The flight's end"). One step:
 
-1. (The track's records and the controls: **planned**, M3 step 5.)
+1. A track played: its records due ("A track played"; at its end nothing more of the step runs), then the pilot's six
+   controls and the look angles as the records last gave them. Else, while the player's health is above 0 and it has
+   not ejected, the pilot's controls read ("The pilot's controls").
 2. The events due.
 3. Files above `FM12`: the 128 Hz steps due before the objects (`fmStepsDue`), each over every object with `0x4000`.
 4. Every object of the list with `0x2000` steps, from the list's head as the step began: result 1 finishes it
@@ -119,6 +134,111 @@ flight ends (8) when nothing of the mission is to come. One step:
 The split is an input (`verification.md` "The original's two modes of time"): `LoadOptions::split` for `FM15`, 0 below
 (the original predicts the pictures there). Both counters start at 0, so the first step runs no 128 Hz step before its
 objects.
+
+## The flight's end
+
+**Read.** The end code (`World::flightEnd`) is set during the frame: 2 crashed, 3 and 6 collided, 4 ejected, 7 quit
+(Escape, Ctrl+Q), 8 nothing of the mission left, 11 a track's end (5 asks the route back to waypoint 0 and is no
+end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end the flight; any other code is cleared
+and the flight goes on, the view outside after a crash. (A network game keeps 7 and 10 for its session: with the
+network.) Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
+
+## A track played
+
+**Read**, and **verified** 2026-12-19 against `AIR1`'s and `SWEEP1`'s references (their counts of steps, their ends,
+the controls at every step). The step records (`mission.md` "The step records") are read as the step starts, before
+the events:
+
+- The first record's step is counted from the clock when the mission is read (`TrackPlayer::begin`, after the head's
+  clock is set); a record is due when the clock equals it. The clock's jump of an empty world (above) can pass records
+  by: they are never read (the clock does not come back), and the track never ends. In the game's tracks this happens
+  only where this code leaves the world empty: AI aircraft not made yet (16 of 124 tracks, M6b).
+- Each due record in the file's order: its keys through the key handler, each as the key queue holds it (a key a
+  viewer's view keys dropped: none headless); a record that ends the track (`TrackRecord::ends`) ends it after its keys; of a record cut short
+  only the keys in the file are handled (what the original does with the one it failed to read: `mission.md`);
+  then the controls and the look angles it holds are kept; a network packet: with the network game (none in the
+  game's tracks). After the last record (or one the file ends inside of) the track ends: the end code 11, and the step
+  does not run (its events, objects and clock: none), so a track's last step is the one before its last record's
+  (`SWEEP1`: 1,488 steps).
+- Every step of the track, after its records: the six controls (the buttons pressed since the last step, the buttons
+  held, pitch, roll, rudder, throttle) are the records' last values (0 before), whatever the keys set; the look angles
+  too. The pilot's controls are not read (the trims, the keyboard's pitch step stay as they are: the step 4 the
+  program starts with, **verified**).
+- A track's keys can end the flight first: `AIR1`'s Escape in step 1,499 sets 7, the step runs whole, and the flight
+  ends at the frame's end (the reference's 1,500 steps, **verified**).
+
+## The keys
+
+`handleKey` (**read**; each case's effect in `tests/unit/sim/KeysTests.cpp`). A key is the key queue's code
+(`trace.md` "CTRL"; `+ 0x80` let go). "May command": the player's aircraft placed, not ejected, its health above 0.
+
+1. **The view modifiers** (Ctrl, Alt and the right Ctrl; the two Shifts; the keys `0x6A` and `0x75`): their bits set and
+   cleared, nothing else. Letting go of Ctrl, Alt or the extra pair with no modifier left drops the trim keys held. The
+   right Shift let go swallows the next key let go.
+2. **With Ctrl or Alt**: Q ends the flight (7, the modifiers cleared); T and C clear the trims (C also centres the
+   joystick: the platform's input); M shows or hides the radio's messages (cockpit `0x800`); the trim keys `;` `.`
+   `,` `/` Z X held and let go; F (flaps up) and B (air brake in) only while that switch is on; E ejects; V the
+   aircraft's command. W (the stores reloaded on the ground after a jettison, or jettisoned in the air) and I (the
+   radar's cursor): **planned** (M6c). A (the time accelerated), S (the sound), J (the controls' indicator): not the
+   simulation's. Any other key goes on to 4.
+3. **Without them, while the player may command**: Escape ends the flight (7); 1..6 the master modes (and the button
+   `0x40`); 0, Backspace, Caps Lock the button "next" (2) while held; Tab the lock (`0x10`), `` ` `` the contact
+   (`0x20`), Space the trigger (1), `,` `/` `;` `.` the cursor's buttons (`0x1000` .. `0x8000`; let go not while a
+   Shift is held), `'` all four cursor buttons off; - and = the radar's zoom (in the ground mode while the radar
+   searches, the ground radar's step, held to 0..2; at step 2 the cursor's x 0); the arrows, numpad + and -, Z and X
+   held (the keyboard's controls); Page Up and Page Down the throttle to its next detent (`0x333`, `0xDE8`, `0xEA6`,
+   `0x1000`; down to 0); F (with a Shift only while the flaps are up), B (with a Shift only while the air brake is in)
+   and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
+   warnings: **planned** with the avionics (M6c).
+4. **Always**: T the two smoke trails (objects: **planned** with the effects, M6), S the pause (the clock's), the
+   views (F1..F11, the numpad, F9: the picture's).
+
+The fire control's part the keys set (the master mode, the radar's zoom, the ground radar's step, the cursor) is kept
+in `KeyState` until the fire control comes (M6c).
+
+## The pilot's controls
+
+`PlayerInput` (**read**; **verified** 2026-12-19: every step of the four references' `player.input.*`): the six
+controls a track records, the three trims, the keys held, the keyboard's pitch step and its growth, the look angles.
+The placing of the player's aircraft clears the six, the trims and the keys held (not the pitch step); in the air the
+throttle starts at `0xDE8`. Each step of a flight not played from a track (`updateTrims`):
+
+- The trim keys held move their trims by `0x10`, each held to ±`0x800`.
+- The keyboard's controls (the joystick's: with the platform's input): while Up or Down is held the pitch trim is 0 and
+  the pitch moves by the step (Up +, Down -, held to ±`0x1000`), then the growth + 1 is added to the step (at most
+  `0xFA`); else the step is 8 and the growth 0. Left and Right move the roll by `0x80` around its trim, held to
+  ±`0x1000`; let go, it goes back by `0x1000` towards the trim at once (onto it when nearer). Z and X move the rudder the
+  same way. Numpad + and - move the throttle by `0x20` within 0..`0x1000`.
+- The buttons that changed since the last copy are copied into the buttons pressed since the last step (a reader
+  clears a bit it handled).
+
+What the flight model makes of them (the autopilot's trims added, clamped; the pitch held to `0x800`) is its own (M3
+step 7).
+
+## The aircraft's commands
+
+`PlayerAircraft::command` (**read**): nothing once ejected.
+
+| Key | Effect |
+|---|---|
+| W, let go | the wheel brakes (switch `0x100`) and their friction `0x800` while held |
+| L, let go | refuelling on the ground at rest, dumping fuel in the air (switch `0x200`) while held |
+| P | the drag chute (switch 8) once, on the ground faster than `0x32` |
+| F, B | the flaps (2), the air brake (4) moved the other way, not with the hydraulics failed |
+| A, H | the autopilot's bank and pitch hold (lamp `0x80`), its altitude hold (lamp `0x100`): engaged (active 1) and the lamp lit, or released (active 2) and the lamp out; neither while the other's lamp is lit |
+| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation (its landing mode, the fire control's stations: M6c) |
+| K | the Cobra: the flight model's (M3 step 7) |
+| E, I, O, C, V | the jammer, the radar's and the EOS's search, the gun mode, the ripple: the avionics' (M6c) |
+| Q, [, ], Home, End, Insert, Delete, in the air | the decoys (M6c), the flight's attack and orders (M6b) |
+
+The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the end code 4
+(the seat, the wingmen told: **planned**, M6).
+
+**The switches' moves**: a part's switch set, cleared or turned the other way first moves the moving parts by the
+clock's ticks since they last moved (none moving: the clock only taken; the clock gone back, or more than `0x50`
+ticks: every part at once where its switch puts it, and the switches above bit 6 dropped), then marks the parts of the
+switch moving and `0x8000` (a change). A moving part goes a unit a tick towards its whole travel (on) or 0 (off) and
+stops there. The switches above bit 6 have no travel. The moves each step: the flight model's (M3 step 7).
 
 ## A mission loaded
 
@@ -185,6 +305,8 @@ model moves it; `T_FTOFF_CLIMB`'s until step 19):
 - Below the height `0x140` it stands on the ground: the gear down (the switches reset with the gear's whole travel
   and the clock), waypoint 0, its height the type's. Else the switches up and the waypoint given (0: 1; 0 when it has a
   leader).
+- The pilot's controls cleared ("The pilot's controls"); in the air the throttle at `0xDE8`. The autopilot: nothing
+  running, the gains 3 (bank) and 6 (pitch), engage, release and the altitude hold allowed (`0x23`).
 - The stations loaded from the group's extra values (a weapon type above `0x45`: the original's fatal error 6): a
   station of count 0 keeps nothing of a missile and of categories 8 and `0x10`, of a bomb whose shot is its pylon's, of
   a gun or rockets whose shot is the pylon's or whose pylon is `0xCE`.
@@ -200,7 +322,8 @@ model moves it; `T_FTOFF_CLIMB`'s until step 19):
 
 `TraceRecorder` writes the head (`trace.md` "HEAD") and after every step the step's fields and the object list by name.
 It writes the fields the simulation computes so far: `split`, `clock`, `random.sim`, `random.clouds`, the player's
-regime, speed, switches, failures, both positions and the fine path; each object's id, kind, side, flags, health,
+regime, speed, switches (and the wheel brakes' friction), failures, both positions and the fine path, the controls as
+given (`player.input.*`), the autopilot's modes and active functions, the status lamps; each object's id, kind, side, flags, health,
 position, velocity, speed and aircraft velocity. Not yet: the flight model's fields, the short path's axes and the
 pose's axes, which the first step's move makes again (**verified** 2026-12-19: `AIR1`'s differ in their last bit from
 step 0 on); they join with the flight model (M3 step 7). `trace-diff` notes the fields only the reference has and does
@@ -212,7 +335,14 @@ not compare them.
   lists, wrap and removing; the events' order; the clock's rounding; a step of each mode with objects of the test's own
   (the order, the objects made during it, the finished, the messages, the older step, the 128 Hz split); the frame's
   start with no object; the stations; the nearest airfield.
+- `tests/unit/sim/KeysTests.cpp` (every platform): each part of the key handler (the modifiers, the quit, the master
+  modes and buttons, the radar's keys, the throttle's detents, the trim keys), the keyboard's controls and the buttons
+  copied each step, the switches' moves, the aircraft's commands (the flaps, air brake, wheel brakes, refuelling, the
+  autopilot's holds, the gear, the chute, the ejection), the frame's end, a track's records at their clock and its two
+  ends.
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
-  loaded with its player's identity and place as the reference has them; every mission flown and track played of the
-  game folder loads and runs 32 steps (345 files, the player placed in 296; **verified** 2026-12-19).
+  loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,
+  the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder
+  loads and runs 32 steps (345 files, the player placed in 296); every track played with its records to its end (108
+  of 124, 13 of them by their own quit; the other 16 left empty without their AI, above; **verified** 2026-12-19).
 - The reference flights run and compared: `sim-<flight>` (`verification.md` "The simulation's gate").

@@ -11,7 +11,9 @@ using data::TraceType;
 namespace
 {
 // The step fields, in this order (the values are set by these indices). Not yet written: the flight model's own fields
-// and the short path's axes, which the older modes' first step makes again (with the flight model, M3 step 7).
+// (the controls as it reads them, the autopilot's trims, gains and targets, the switches' drag, lift and pitch moment,
+// the cockpit's flags) and the short path's axes, which the older modes' first step makes again (with the flight
+// model, M3 step 7).
 enum StepField : size_t
 {
     kSplit,
@@ -28,7 +30,19 @@ enum StepField : size_t
     kFmPosition,             // 3
     kOldPosition = kFmPosition + 3, // 3
     kPathFine = kOldPosition + 3,   // 9
-    kStepFieldCount = kPathFine + 9,
+    kInputPitch = kPathFine + 9,
+    kInputRoll,
+    kInputRudder,
+    kInputThrottle,
+    kInputTrimPitch,
+    kInputTrimRoll,
+    kInputTrimRudder,
+    kInputPitchStep,
+    kAutopilotModes,
+    kAutopilotActive,
+    kWheelBrake,
+    kLamps,
+    kStepFieldCount,
 };
 
 constexpr std::array<TraceFieldSpec, kStepFieldCount> kStepFields{{
@@ -64,6 +78,18 @@ constexpr std::array<TraceFieldSpec, kStepFieldCount> kStepFields{{
     {"player.path.fine.axis2.x", TraceType::I32},
     {"player.path.fine.axis2.y", TraceType::I32},
     {"player.path.fine.axis2.z", TraceType::I32},
+    {"player.input.pitch", TraceType::I16},
+    {"player.input.roll", TraceType::I16},
+    {"player.input.rudder", TraceType::I16},
+    {"player.input.throttle", TraceType::I16},
+    {"player.input.trim.pitch", TraceType::I16},
+    {"player.input.trim.roll", TraceType::I16},
+    {"player.input.trim.rudder", TraceType::I16},
+    {"player.input.pitch_step", TraceType::I16},
+    {"player.autopilot.modes", TraceType::U16},
+    {"player.autopilot.active", TraceType::U16},
+    {"player.switches.wheel_brake", TraceType::I32},
+    {"player.lamps", TraceType::U32},
 }};
 
 // The object fields. Not yet written: the pose's axes, which the player's first step makes from its path (with the
@@ -159,6 +185,19 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
     {
         setVector(s, kPathFine + 3 * i, player.pathFine.axis[i]);
     }
+    const PlayerInput& input = world.input;
+    s.setInt(kInputPitch, input.pitch);
+    s.setInt(kInputRoll, input.roll);
+    s.setInt(kInputRudder, input.rudder);
+    s.setInt(kInputThrottle, input.throttle);
+    s.setInt(kInputTrimPitch, input.trimPitch);
+    s.setInt(kInputTrimRoll, input.trimRoll);
+    s.setInt(kInputTrimRudder, input.trimRudder);
+    s.setInt(kInputPitchStep, input.pitchStep);
+    s.setInt(kAutopilotModes, player.autopilot.modes);
+    s.setInt(kAutopilotActive, player.autopilot.active);
+    s.setInt(kWheelBrake, player.wheelBrake);
+    s.setInt(kLamps, player.lamps);
 
     const uint32_t count = static_cast<uint32_t>(world.objects.count());
     data::TraceWriteError error = writer_.beginStep(step, count);

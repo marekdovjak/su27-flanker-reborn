@@ -290,7 +290,7 @@ TEST_CASE("world: FM15's 128 Hz steps split around the objects' step")
     CHECK(gLog.is("f1f1f1f1f1s1f1f1f1"));
 }
 
-TEST_CASE("world: no object left: the clock jumps to the mission's next event, or the flight ends")
+TEST_CASE("world: no object left: the clock jumps to the mission's next event, or the end code 8")
 {
     World& world = freshWorld(data::MissionVersion::FM10);
     world.clock = 10;

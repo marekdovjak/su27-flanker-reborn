@@ -16,7 +16,7 @@ A mission is loaded into the simulation by `sim` (`sim.md` "A mission loaded"); 
 Owns: the format of `*.MIS` and `*.TRK`, the meaning of the head's and the records' fields as far as the files show
 it, the original's limits and how it walks the records, the step records and where a track ends. Does not own: what
 the simulation does with a mission (spawning, events, the skills' clamps, chance: `sim.md`), the keys'
-effects (planned with the key handler), the network game (not built), the trace (`trace.md`), the reference flights
+effects and a track played step by step (`sim.md` "A track played", "The keys"), the network game (not built), the trace (`trace.md`), the reference flights
 (`verification.md`).
 
 ## Key Files
@@ -127,6 +127,9 @@ A record of a type the original walks past that runs past the end is not refused
 After the mark, step bytes and then records, each record followed by the step bytes to the next. **Read**, and the
 format **verified** 2026-12-19 on every track of the game folder.
 
+- **Played** (`sim.md` "A track played"): each record is read as its step starts, its keys through the key handler,
+  the controls and look angles it holds given to the pilot's controls every step from then on (**verified**
+  2026-12-19: `AIR1`'s and `SWEEP1`'s controls at every step of their references).
 - **The step bytes**: the steps from the record before (from the flight's start for the first); `0xFF` adds 255 and
   another byte follows. A record is read in the step whose clock is the head's clock + the steps so far
   (`TrackRecord::step`, 0 the first step). Several records can fall in one step (0 steps between them).
@@ -148,7 +151,8 @@ format **verified** 2026-12-19 on every track of the game folder.
   its reference has steps 0..1,487). A record with the controls' flag but not both `0x60` bits ends it after its keys
   and its mask (`EndRecord`; no track of the game has one). A track's own keys can end the flight earlier: `AIR1.TRK`
   presses Escape in step 1,499, its reference ends with that step, and its records go on to step 1,512 (**verified**
-  2026-12-19).
+  2026-12-19; this program's run ends so too). Of the game's tracks this program plays to their end (`sim.md`
+  "Tests") 13 end by their own quit.
 - **Cut short**: a file that ends inside a record is read as far as it goes; the original's reads past the end fail
   and it stops at the next step bytes (`CutShort`, `TrackRecord::cutShort`; the record's `keyCount` counts the key
   bytes in the file). What the original does with a key byte it failed to read is not known (**guess**: its last key

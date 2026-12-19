@@ -236,8 +236,8 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
-| `AIR1` | `--play AIR1.TRK` | step 234 | the track's first key (the flaps' switch) in step 234: the keys come with M3 step 5 |
-| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the older step's move (the flight model) and the ground unit |
+| `AIR1` | `--play AIR1.TRK` | step 235 | the flaps' switch the track's key moved in step 234 travels from step 235 (the flight model's switches, M3 step 7); the count of steps (1,500), the end (the track's own quit) and the controls as given (`player.input.*`) agree at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the older step's move (the flight model) and the ground unit; the count of steps (1,488), the end (the track's) and `player.input.*` agree at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | step 19 | the gear's height under the aircraft as the flight model moves it |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the head | step 0: the 128 Hz steps of the flight model |
 

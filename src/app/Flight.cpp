@@ -4,6 +4,7 @@
 #include "data/Mission.h"
 #include "data/Sha256.h"
 #include "data/Trace.h"
+#include "data/TraceKeys.h"
 #include "data/TrackSteps.h"
 #include "platform/Platform.h"
 #include "sim/GameData.h"
@@ -15,6 +16,7 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -108,6 +110,13 @@ bool readFlightFile(const Options& options, const std::string& name, std::string
     logf("%s: cannot be read in the current folder, the game folder or its MISSION folder", name.c_str());
     return false;
 }
+
+// A scripted key: before the step it is given in, pressed or let go.
+struct ScriptedKey
+{
+    uint32_t step = 0;
+    uint8_t code = 0;
+};
 
 std::string baseName(const std::string& path)
 {
@@ -208,6 +217,24 @@ int runHeadlessFlight(const Options& options)
             controls.push_back(controlsTrace.control(i));
         }
     }
+    // The scripted controls as keys of the frame before their step (version 1 knows only keys).
+    std::vector<ScriptedKey> scriptedKeys;
+    for (const data::TraceControl& control : controls)
+    {
+        const std::string_view controlName = control.control;
+        std::optional<uint8_t> code;
+        if (controlName.substr(0, data::kTraceKeyPrefix.size()) == data::kTraceKeyPrefix)
+        {
+            code = data::traceKeyCode(controlName.substr(data::kTraceKeyPrefix.size()));
+        }
+        if (!code || (control.value != 0 && control.value != 1))
+        {
+            logf("%s: the scripted control %s = %d is no key pressed (1) or let go (0)", options.controlsFrom.c_str(),
+                 text(controlName).c_str(), static_cast<int>(control.value));
+            return kExitFailed;
+        }
+        scriptedKeys.push_back({control.step, static_cast<uint8_t>(control.value != 0 ? *code : *code | 0x80)});
+    }
 
     // The world.
     auto world = std::make_unique<sim::World>(*game);
@@ -215,6 +242,7 @@ int runHeadlessFlight(const Options& options)
     load.start = playing ? data::MissionStart::Play : data::MissionStart::Fly;
     load.seed = options.seed;
     load.split = static_cast<uint8_t>(options.split < 0 ? 0 : options.split);
+    load.track = isTrack ? &track : nullptr;
     const sim::LoadResult result = world->load(mission, load);
     if (result.error != sim::LoadError::None)
     {
@@ -222,12 +250,11 @@ int runHeadlessFlight(const Options& options)
         return kExitFailed;
     }
 
-    // How many steps: a track's up to its last record, a mission's --steps.
-    uint32_t steps = isTrack ? track.lastStep() : 0;
-    bool limited = false;
+    // How many steps: a track's to its end (its last record is read in the step after its last whole step, unless the
+    // clock passes it by), a mission's --steps.
+    uint32_t steps = isTrack ? track.lastStep() + 1 : 0;
     if (options.steps >= 0 && (!isTrack || static_cast<uint64_t>(options.steps) < steps))
     {
-        limited = isTrack;
         steps = static_cast<uint32_t>(options.steps);
     }
 
@@ -262,16 +289,22 @@ int runHeadlessFlight(const Options& options)
         }
     }
 
-    // The steps.
+    // The steps, a frame each: the frame's start, the script's keys of the step, the step, the frame's end.
     uint32_t done = 0;
+    size_t nextKey = 0;
+    bool ended = false;
     for (; done < steps; ++done)
     {
         world->beginFrame();
-        if (world->flightEnd != sim::kFlightOn)
+        for (; nextKey < scriptedKeys.size() && scriptedKeys[nextKey].step <= done; ++nextKey)
         {
+            world->handleKey(scriptedKeys[nextKey].code);
+        }
+        if (!world->step())
+        {
+            ended = true;
             break;
         }
-        world->step();
         if (tracing)
         {
             const data::TraceWriteError error = recorder.record(*world, done);
@@ -282,19 +315,31 @@ int runHeadlessFlight(const Options& options)
                 return kExitFailed;
             }
         }
-        if (world->flightEnd != sim::kFlightOn)
+        if (world->endFrame())
         {
+            ended = true;
             ++done;
             break;
         }
     }
 
-    const bool ended = world->flightEnd != sim::kFlightOn;
-    const std::string endText = ended ? "the game ended the flight (" + std::to_string(world->flightEnd) + ")"
-                                : limited ? std::string("a step limit")
-                                          : std::string();
+    // A track's end and its own quit finish it, as the script's last step finishes a mission flown; the game's quit
+    // in a mission flown and a step limit before a track's end cut it short.
+    const bool trackEnded = ended && world->flightEnd == sim::kFlightTrackEnded;
+    const bool trackQuit = ended && isTrack && world->flightEnd == sim::kFlightQuit;
+    const bool limited = !ended && isTrack;
+    const std::string endText = trackEnded ? std::string("the track's end")
+                                : trackQuit ? std::string("the track's own quit")
+                                : ended     ? "the game ended the flight (" + std::to_string(world->flightEnd) + ")"
+                                : limited   ? std::string("a step limit")
+                                            : std::string();
     logf("%s %s: %s, %u steps%s%s", playing ? "Played" : "Flew", fileName.c_str(), mode.c_str(),
          static_cast<unsigned>(done), endText.empty() ? "" : ", ended by ", endText.c_str());
+    if (isTrack)
+    {
+        logf("The track's records read: %u of %u", static_cast<unsigned>(world->track.recordsRead()),
+             static_cast<unsigned>(track.recordCount()));
+    }
     if (world->aiAircraftNotMade != 0 || result.units != 0)
     {
         logf("Not made yet: %u AI aircraft, %u units and objects of the mission", world->aiAircraftNotMade,
@@ -303,7 +348,9 @@ int runHeadlessFlight(const Options& options)
     if (tracing)
     {
         const data::TraceWriteError error =
-            recorder.finish(ended || limited ? data::TraceEnd::CutShort : data::TraceEnd::Finished, endText);
+            recorder.finish((ended && !trackEnded && !trackQuit) || limited ? data::TraceEnd::CutShort
+                                                                             : data::TraceEnd::Finished,
+                            endText);
         std::string writeError;
         if (error != data::TraceWriteError::None)
         {

@@ -8,8 +8,11 @@
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
 #include "sim/GameData.h"
+#include "sim/Input.h"
+#include "sim/Keys.h"
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/TrackPlayer.h"
 
 #include <array>
 #include <string_view>
@@ -17,17 +20,20 @@
 namespace reborn::sim
 {
 
-// Why the flight ends (World::flightEnd), the original's codes; 0 while it goes on.
+// Why the flight ends (World::flightEnd), the original's codes; 0 while it goes on. Only kFlightQuit and
+// kFlightTrackEnded end it: the others are cleared at the frame's end (World::endFrame) and the flight goes on.
 enum FlightEndCode : int32_t
 {
     kFlightOn = 0,
     kFlightCrashed = 2,
     kFlightCollided = 3,
+    kFlightEjected = 4,
     kFlightRouteReset = 5,
     kFlightMidAir = 6,
-    kFlightQuit = 7,
+    kFlightQuit = 7,        // Escape, Ctrl+Q: the end dialog
     kFlightMissionDone = 8, // no object left and nothing of the mission to come
     kFlightEnd9 = 9,
+    kFlightTrackEnded = 11, // a track played reached its end
 };
 
 // How a mission is flown.
@@ -36,6 +42,10 @@ struct LoadOptions
     data::MissionStart start = data::MissionStart::Play;
     uint32_t seed = 0;  // a mission flown: the stamp the original takes from the system's time
     uint8_t split = 0;  // FM15: the 1/128 s part of every step, 0..7 (`forced N`)
+    // A track played: its step records (TrackSteps::open on the mission's file from Mission::stepsOffset()). The
+    // bytes must live while the world is used. Without them the flight has no records (the keys and controls are the
+    // pilot's: handleKey and the keyboard's controls).
+    const data::TrackSteps* track = nullptr;
 };
 
 enum class LoadError : uint8_t
@@ -78,12 +88,18 @@ public:
     LoadResult load(const data::Mission& mission, const LoadOptions& options);
 
     // The main loop's part before its steps: with no object left the clock jumps to the step before the mission's
-    // next event, or the flight ends (kFlightMissionDone) when nothing of the mission is to come.
+    // next event, or kFlightMissionDone when nothing of the mission is to come (the steps run all the same).
     void beginFrame();
-    // One 1/16 s step in the original's order: the events due, the 128 Hz steps before the objects (FM15), the
-    // objects' steps, those of the objects they made, the finished removed, the messages delivered, the older modes'
-    // step, the clock, the 128 Hz steps after.
-    void step();
+    // A key of the frame (the pilot's, or a script's) through the key handler, before the frame's steps.
+    void handleKey(uint8_t key);
+    // One 1/16 s step in the original's order: a track's records and its controls (else the pilot's controls read),
+    // the events due, the 128 Hz steps before the objects (FM15), the objects' steps, those of the objects they made,
+    // the finished removed, the messages delivered, the older modes' step, the clock, the 128 Hz steps after. False
+    // when the track played ended in its records: then nothing else of the step runs (kFlightTrackEnded).
+    bool step();
+    // The main loop's part after its steps: the flight ends with kFlightQuit (the end dialog) or kFlightTrackEnded;
+    // any other code is cleared and the flight goes on. True when it ends.
+    bool endFrame();
 
     // The clock set to the time the original's Clock::set leaves: through milliseconds and back, a whole number of
     // 1/8 s (the mission head's clock).
@@ -133,6 +149,9 @@ public:
     EventList events;
     Airfields airfields;
     PlayerAircraft player;
+    PlayerInput input;
+    KeyState keys;
+    TrackPlayer track;
 
     // What the load and the steps could not do yet (this code's, not the original's).
     uint32_t aiAircraftNotMade = 0;
