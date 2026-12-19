@@ -8,8 +8,9 @@ a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s 
 libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
 their colours mapped to the game's palette, the frame's palette with the system's colours, the `*.fnt` fonts converted
 into the form the original draws text from (`pictures.md`); this project's state trace written, read and compared
-(`trace.md`); the mission and track files read with their records and a track's step records (`mission.md`); the map's
-blocks read with their heights, tiles and meshes (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
+(`trace.md`); this project's recorded frames and their manifests written, read and compared (`frames.md`, M4 step 1);
+the mission and track files read with their records and a track's step records (`mission.md`); the map's blocks read
+with their heights, tiles and meshes (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
 airfields, weapon types, the gear's contact, the moving parts, the clouds) and the object kinds of `SHPLIB.LBB`'s
 `shplib.bin` (M3 step 4). It reads no file itself: the program reads them through the platform and gives `data` the
 bytes.
@@ -18,9 +19,9 @@ bytes.
 
 Owns: `src/data/`, what the game folder must hold, the formats of the game's files as they are implemented. Does not
 own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`), the
-palette, the pictures and the fonts (`pictures.md`), the state trace and its comparison (`trace.md`), the mission and
-track files (`mission.md`), the map's blocks (`map.md`), the program's messages (`app.md`), the rules of portable code
-(`.claude/rules/core-code.md`).
+palette, the pictures and the fonts (`pictures.md`), the state trace and its comparison (`trace.md`), the recorded
+frames, their manifests and their comparison (`frames.md`), the mission and track files (`mission.md`), the map's blocks
+(`map.md`), the program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
 
 ## Key Files
 
@@ -38,6 +39,9 @@ track files (`mission.md`), the map's blocks (`map.md`), the program's messages 
 - `src/data/Trace.h`, `src/data/Trace.cpp`, `src/data/TraceCompare.h`, `src/data/TraceCompare.cpp`,
   `src/data/TraceKeys.h`, `src/data/TraceKeys.cpp` — the state trace: its writer and reader, the noise list and the
   comparison, the keys' names (`trace.md`).
+- `src/data/Frame.h`, `src/data/Frame.cpp`, `src/data/FrameCompare.h`, `src/data/FrameCompare.cpp`,
+  `src/data/FrameManifest.h`, `src/data/FrameManifest.cpp` — the recorded frames: the 8-bit BMP, the writer and
+  reader, the comparison, the manifest (`frames.md`).
 - `src/data/Mission.h`, `src/data/Mission.cpp`, `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — the mission and
   track files and a track's step records (`mission.md`).
 - `src/data/Map.h`, `src/data/Map.cpp` — the map's blocks (`map.md`).
@@ -46,7 +50,7 @@ track files (`mission.md`), the map's blocks (`map.md`), the program's messages 
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
   libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`, the
-  missions' and tracks' in `mission.md`, the map's in `map.md`.
+  frames' in `frames.md`, the missions' and tracks' in `mission.md`, the map's in `map.md`.
 
 ## The game folder
 
