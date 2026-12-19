@@ -7,7 +7,10 @@ CODA speaks TCF: each message is fields separated by NUL and ends with the bytes
 client answers with its own Hello. Facts: .claude/docs/architecture.md "Running on the phone without hands: CODA".
 
     python coda.py HOST:PORT hello                                 the phone's services
-    python coda.py HOST:PORT put LOCAL PHONE_PATH                  copy a file to the phone
+    python coda.py HOST:PORT put LOCAL PHONE_PATH [--skip-same-size]
+                                                                   copy a file to the phone (its folders made); with
+                                                                   the option not when one of its size is there
+    python coda.py HOST:PORT size PHONE_PATH                       a file's size on the phone, or "missing"
     python coda.py HOST:PORT get PHONE_PATH [LOCAL]                copy a file from the phone (or print it)
     python coda.py HOST:PORT remove PHONE_PATH [--missing-ok]      delete a file on the phone
     python coda.py HOST:PORT install PACKAGE.sisx [DRIVE]          copy to C:\Data and install, no questions asked
@@ -181,6 +184,18 @@ def put(coda, local, remote):
     return len(data)
 
 
+def size(coda, remote):
+    """A file's size on the phone, None when it cannot be opened (missing)."""
+    values = coda.command("FileSystem", "open", remote, READ, {})
+    if Coda.error_of(values[0]) or len(values) < 2:
+        return None
+    try:
+        attributes = check(coda.command("FileSystem", "fstat", values[1]), f"fstat {remote}")[1] or {}
+    finally:
+        coda.command("FileSystem", "close", values[1])
+    return attributes.get("Size")
+
+
 def get(coda, remote):
     handle = check(coda.command("FileSystem", "open", remote, READ, {}), f"open {remote}")[1]
     data = b""
@@ -205,8 +220,8 @@ def get(coda, remote):
 def remove(coda, remote, missing_ok=False):
     """Deletes a file on the phone; with missing_ok a file that is not there is no error."""
     error = Coda.error_of(coda.command("FileSystem", "remove", remote)[0])
-    # Symbian's KErrNotFound (-1) comes as AltCode 0xFFFFFFFF.
-    if error and not (missing_ok and error.get("AltCode") in (-1, 0xFFFFFFFF)):
+    # Symbian's KErrNotFound (-1) comes as AltCode 0xFFFFFFFF, KErrPathNotFound (-12, no such folder) as 0xFFFFFFF4.
+    if error and not (missing_ok and error.get("AltCode") in (-1, -12, 0xFFFFFFFF, 0xFFFFFFF4)):
         raise CodaError(f"remove {remote}: {error.get('Format', error)}")
 
 
@@ -524,7 +539,13 @@ def main(arguments):
     if action == "hello":
         print("services:", ", ".join(coda.services))
     elif action == "put":
-        print(put(coda, arguments[2], arguments[3]), "bytes written")
+        if "--skip-same-size" in arguments[4:] and size(coda, arguments[3]) == os.path.getsize(arguments[2]):
+            print("the same size already there:", arguments[3])
+        else:
+            print(put(coda, arguments[2], arguments[3]), "bytes written")
+    elif action == "size":
+        found = size(coda, arguments[2])
+        print("missing" if found is None else found)
     elif action == "remove":
         missing_ok = "--missing-ok" in arguments
         remove(coda, arguments[2], missing_ok)

@@ -1,5 +1,5 @@
-// Registers a build of the unit tests in the phone's menu. The build passes REBORN_UNIT_APP_FILE (the EXE's name,
-// quoted) and REBORN_UNIT_UID3, so each compiler's build is an application of its own.
+// Registers a build of a program (the unit tests, the headless simulation) in the phone's menu. The build passes
+// REBORN_UNIT_APP_FILE (the EXE's name, quoted) and REBORN_UNIT_UID3, so each build is an application of its own.
 
 #include <appinfo.rh>
 

@@ -3,10 +3,11 @@
 ## Overview
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
-State (M2): every library exists as a target with its rules; `core`, `data`, `render_gl`, `render_classic`, `platform`
-and `app` have code (each its doc); the desktop tool `tools/trace-diff`; the unit tests, the check of the includes and the
-program's and the tool's own tests run in `ctest`; the portable libraries and their tests also build on Linux and for
-Symbian; `tools/check.sh` runs them all.
+State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
+`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff` and `tools/headless`
+(`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
+the headless simulation for Symbian; `tools/check.sh` runs them all.
 
 ## Scope
 
@@ -33,9 +34,13 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
   compared (`verification.md` "The reference flights"); `SimFlight.cmake`, a reference flight run by the simulation and
-  compared (`verification.md` "The simulation's gate").
+  compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate").
 - `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
+- `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
+  headless").
+- `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
+  by it in EKA2L1 or on a phone and compared here ("Building for Symbian").
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
@@ -68,7 +73,8 @@ tests also compare `core`'s fixed-point math with the original's own routines (`
 about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`), `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
+`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff` and `tools/headless`),
+`REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine
 `.claude/local/traces/reference/`, set in its Windows build folders: `-DREBORN_TRACES_DIR=<folder>` at configure).
@@ -77,22 +83,26 @@ is what a Symbian build of the core needs (the Symbian build turns the app and t
 
 ## Building for Symbian
 
-The portable libraries and their unit tests, as M0 decided (`decisions.md`, `architecture.md` "Building for
-Symbian"); the platform backend and the app for Symbian come with M8.
+The portable libraries, their unit tests and the headless simulation, as M0 decided (`decisions.md`,
+`architecture.md` "Building for Symbian"); the platform backend and the app for Symbian come with M8.
 
 - **B, symbian-platform** (in WSL): `tests/symbian/build-clang.sh` configures this project's own `CMakeLists.txt`
   with the SDK's toolchain file (`symbian-arm.cmake`, ARMv5T, Release, warnings as errors), builds
-  `reborn_unit_clang`, packs it with `tests/symbian/symbian.toml` and self-signs it:
-  `build/symbian/reborn_unit_clang.sisx` and `.elf`. The toolchain file sets `SYMBIAN_TARGET_ARCH`; the project
-  then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each library
-  with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` in place of the
-  doctest tests. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`), emptied only when it carries the
-  script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
+  `reborn_unit_clang` and `reborn_headless_clang`, packs each with its folder's `symbian.toml` (`tests/symbian/`,
+  `tools/symbian/headless/`) and self-signs it: `build/symbian/reborn_unit_clang.sisx`,
+  `build/symbian/reborn_headless_clang.sisx` and their `.elf`. The toolchain file sets `SYMBIAN_TARGET_ARCH`; the
+  project then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each
+  library with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` (in place of the
+  doctest tests) and `tools/symbian/headless/`. Each program is a folder of its own: `symbian_add_executable` takes
+  every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
+  emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
   through each, and over `/mnt/c` that made the configure take minutes instead of seconds.
 - **A, GCC 14.2 with the Belle SDK** (in the Symbian VM): `tests/symbian/build-gcc14.cmd`, sent with
   `tools/symbian/vm/send.sh`, compiles the same sources by the commands of the M0 programs (no CMake): the
-  portable ones with only the compiler's freestanding headers, the Symbian part with the SDK's;
-  `build/symbian/reborn_unit_gcc14.sisx` and `.elf`. A's freestanding library is the strict check of the allow list:
+  portable ones (the libraries once for both programs) with only the compiler's freestanding headers, the Symbian
+  parts with the SDK's; `build/symbian/reborn_unit_gcc14.sisx`, `build/symbian/reborn_headless_gcc14.sisx` and their
+  `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
+  symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`. A's freestanding library is the strict check of the allow list:
   a standard header outside it does not compile there. A is also where `int32_t` is `long`, not `int` (`core.md`):
   code that mixes them compiles on the desktop and fails here. Warnings are errors for the portable sources only
   (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
@@ -106,29 +116,58 @@ Symbian"); the platform backend and the app for Symbian come with M8.
   the reports into `build/unit/phone/<name>/` and ends with 1 unless both passed (CODA: `architecture.md`).
 - **Verified** 2026-12-18: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
   the 808.
+- **The headless simulation** (`tools/symbian/headless/`; UIDs 0xE527000C for A, 0xE527000D for B):
+  `HeadlessSymbian.cpp` (the Symbian part: files, the log, the counter, the thread) and `HeadlessRun.cpp` (the
+  portable part: a flight's command line into `sim`'s `runFlight`, `sim.md` "A flight run headless"), joined by
+  `HeadlessBridge.h`, which has only built-in types (A's libstdc++ headers clash with the SDK's `gcce.h`, so neither
+  part sees the other's headers). The flights run in a thread of their own with 256 KB of stack and a heap of up to
+  64 MB (`architecture.md` "The budgets"); every file and block comes from that heap (`User::Alloc`) and is freed after
+  each flight. Its folders are `architecture.md` "Data"'s on drive E:: the game from `Game\` when a line names no
+  `--game`, a relative `--trace`, `--controls-from` or `@` file in `Test\`, `User\` made. Its command line is one
+  flight's (`reborn-headless`'s), or `@<file>` with a flight per line (`#` a comment), or nothing: `@flights.txt`. The
+  log, `Test\reborn-headless-<gcc14|clang>.txt` (and `RDebug`), rewritten after each flight: `headless.flight=` and
+  the runner's lines (with `--time` the slowest step), `headless.result=` with the heap's size, then
+  `headless.flights=`, `headless.failures=`, `headless.end=ok` (`headless.panic=` when the thread died). It ends with
+  the number of flights that failed.
+- **M3's flights on Symbian**: `tools/symbian/headless/run-flights.sh emulator <gcc14|clang>` or `phone HOST:PORT
+  NAME [TAG ...]` (in WSL; `REBORN_GAME_DIR`, `REBORN_TRACES_DIR`, trace-diff of the Linux GCC build or
+  `REBORN_TRACE_DIFF`): `E:\Data\Su27FlankerReborn\` staged (the five libraries and the flights' files in `Game\`;
+  in `Test\` the flights' list from `tests/tracks/` and each reference's head, its blocks before the first step, as
+  `Controls\<flight>.trace`: the scripted controls, not the recorded steps), the program run (EKA2L1:
+  `run-in-emulator.sh` with the staged folder put on drive E:, ended as soon as the log's last line is written; a
+  phone: the files put through CODA, the game's only when missing or of another size, both packages installed, each
+  run without questions for its first 15 s, since asking stalls the phone and would show in the steps' times), the
+  log and the traces fetched into `build/headless/<emulator|NAME>/<tag>/` and each compared with its reference by
+  `tests/tools/SimFlight.cmake -DTRACE=` (`verification.md` "Determinism across builds"). Ends with 1 unless every
+  flight of every build ran and equals its reference.
 
 ## The local check
 
 `tools/check.sh`, from Git Bash in the repository, before every commit that changes code (`verification.md` "Local
-checks"; there is no CI):
+checks"; there is no CI). The game folder is `REBORN_GAME_DIR`, else the one `build/windows-msvc-x64` was configured
+with; the reference traces `.claude/local/traces/reference/` when its `manifest.txt` exists (in a worktree, the main
+checkout's). With both, each part also flies M3's reference flights (the `sim-*` tests, or `run-flights.sh` on
+Symbian); without them those are skipped. Run from a worktree, the shared build folders (WSL's `~/reborn-build`, the
+VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 
 | Part | What it does |
 |---|---|
-| `windows-msvc` | the x64 preset's Debug and Release builds and their `ctest` (configures first when the build folder is new, with `REBORN_TRACES_DIR` when `.claude/local/traces/reference/manifest.txt` exists) |
+| `windows-msvc` | the x64 preset's Debug and Release builds and their `ctest` (configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist) |
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
-| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest`; the reference traces' folder passed as `REBORN_TRACES_DIR` where it exists |
-| `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the package in EKA2L1 (its window shows for a moment) |
-| `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then EKA2L1 |
-| `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, after large steps only |
-| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files and the reference traces copied to `~/reborn-check/` on the Mac, built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` (`setup.md` "A Mac") |
+| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR` |
+| `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
+| `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then the same in EKA2L1 with `gcc14` |
+| `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights (`setup.md` "A Mac") |
 
 `--only windows|linux|symbian|vm|phones|mac` runs one group. Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
 
 `tools/check-linux.sh gcc|clang` also runs alone on a Linux machine. Its Clang is `REBORN_CLANG`, else `clang++` on
 the `PATH`, else symbian-platform's (`~/symbian/sdk/bin/clang++`, which also builds for Linux when given the
-host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt/c`; the environment's
-`REBORN_TRACES_DIR` goes to CMake (empty: the reference tests are skipped).
+host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt/c`, configured anew when another
+checkout (the main one, a worktree) configured it; the environment's `REBORN_GAME_DIR` and `REBORN_TRACES_DIR` go to
+CMake (empty: the tests that need them are skipped).
 
 ## The libraries and their rules
 
@@ -147,9 +186,10 @@ host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt
   third-party code in the renderers (the GL headers) will need a list of their own when `render_gl` gets code.
 - **Tests** are not libraries: `tests/` may include anything.
 - **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
-  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` uses `data`)
-  and the whole standard library, never `platform` or SDL3, so they also build on Linux without the app. Not built
-  for Symbian. The check of the includes does not look at them.
+  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` uses `data`,
+  `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
+  the Mac without the app. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
+  with the Symbian toolchains: "Building for Symbian"). The check of the includes does not look at them.
 
 ## The compiler's settings
 
@@ -207,9 +247,12 @@ of its output (`trace.md` "Tests"). The reference flights, `reference-AIR1`, `re
 `reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
-build. M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with `reborn
---headless --trace` and compares it with its reference up to the step `tests/tracks/` names (`tests/tools/SimFlight.cmake`;
-skipped without the game or the references). The flight's command line: `app-play-no-game`, `app-play-no-headless`,
+build. M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+`reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
+`tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
+`app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
+`headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
+line of `reborn`: `app-play-no-game`, `app-play-no-headless`,
 `app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`; with the game `app-play` and
 `app-play-missing` (`app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
 

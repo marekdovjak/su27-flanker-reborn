@@ -22,7 +22,9 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tools/ReferencePair.cmake` — a reference flight's two recordings compared by `trace-diff` with the flight's
   noise list (the `ctest` tests `reference-*`, "The reference flights").
 - `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
-  (the `ctest` tests `sim-*`, "The simulation's gate").
+  (the `ctest` tests `sim-*`, "The simulation's gate"), or a trace a phone or the emulator wrote.
+- `tools/symbian/headless/run-flights.sh` — M3's flights on Symbian, in EKA2L1 or on a phone, compared here
+  ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 
 The trace's format, its code and `tools/trace-diff`: `trace.md`. Planned: `tests/data/`.
@@ -227,8 +229,10 @@ flight, confirmed in M3).
 ## The simulation's gate
 
 Each reference flight is run by this program's simulation and compared with the original's recording (the manifest's
-trace `a`, with the flight's noise list): `ctest` `sim-<flight>` runs `reborn --game <folder> --headless --trace <file>`
-with the flight's arguments and then `trace-diff --until <step>`. `tests/tracks/<flight>.txt` holds two lines: `args`
+trace `a`, with the flight's noise list): `ctest` `sim-<flight>` runs `reborn-headless --game <folder> --headless --trace
+<file>` with the flight's arguments (`app-sim-<flight>` the same with `reborn`) and then `trace-diff --until <step>`;
+on Symbian `tools/symbian/headless/run-flights.sh` brings the traces back and compares them the same way
+("Determinism across builds"). `tests/tracks/<flight>.txt` holds two lines: `args`
 (the flight's arguments; `@reference` stands for the reference trace's path, for its scripted controls) and `until`
 (the steps before it must agree). The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
@@ -254,7 +258,7 @@ passed stays in the gate.
 |---|---|
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
-| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM |
+| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
 | M4 | the frames of M4's comparison |
 | M5 | the independence tests |
 | M6 | each part's reference flights as it ends; at the end every set |
@@ -262,7 +266,21 @@ passed stays in the gate.
 ## Determinism across builds
 
 The vectors and the headless traces give the same results in Debug and Release, with MSVC, Clang and GCC, on x64 and
-ARM: the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M6, ARM64 on the Mac from M7.
+ARM: the phones' ARMv5/v6 (or the Symbian emulator) at M3, M4 and M6, ARM64 on the Mac from M3 (once, step 12) and M7.
+
+The same headless simulation runs everywhere (`sim.md` "A flight run headless"): `reborn-headless` and `reborn
+--headless` on the desktop (the `sim-*` and `app-sim-*` tests), the headless program on Symbian
+(`tools/symbian/headless/run-flights.sh`: the traces written on the drive E: of the emulator or the phone, brought back
+and compared on the PC by the same `SimFlight.cmake`). **Verified** 2026-12-19: `AIR1`, `T_FREEF_TURNS` and
+`T_FTOFF_CLIMB` equal their references at every step and field (`trace-diff` exit 0, no noise) with:
+
+| Build | Where |
+|---|---|
+| MSVC x64, Debug and Release | Windows 11 (`sim-*` by `reborn-headless`, `app-sim-*` by `reborn`) |
+| GCC and Clang, x64, Release | Linux in WSL (`sim-*`) |
+| Apple Clang, arm64, Release | the Mac (M1, macOS 26; `sim-*`, the game's files copied there) |
+| B (symbian-platform's Clang, ARMv5T) | EKA2L1 with the E7's firmware, the E7, the 808 |
+| A (GCC 14.2, ARMv5T) | **planned**: the VM's runner did not answer on 2026-12-19 |
 
 ## Local checks
 
@@ -272,7 +290,8 @@ code.
 - **`tools/check.sh`** (Git Bash on Windows; `build.md` "The local check"): the builds and the unit tests on
   Windows (MSVC x64, Debug and Release), Linux in WSL (GCC and Clang, x64) and Symbian B in EKA2L1; with `--vm` also
   Symbian A; with `--mac` the portable part on a Mac with Apple Clang (arm64). The phones (`--phone`) only after
-  large steps, such as the end of a milestone, or when only a phone can show it.
+  large steps, such as the end of a milestone, or when only a phone can show it. With the game and the references
+  every part also flies M3's reference flights ("The simulation's gate", "Determinism across builds").
 - **Needs the game**: the reference flights, the frames, the recorded vectors, performance. The tests that need them
   are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR`, the reference traces' folder as
   `REBORN_TRACES_DIR` (`build.md`). Tests without the game use only files they write themselves.
@@ -303,4 +322,21 @@ code.
 - **Reference machines**: the slowest target phone (an ARM11 at 680 MHz), a faster one (1.3 GHz), a Windows PC.
 - **Measured**: the time of one 1/16 s step of the simulation (the worst over a flight, headless), the frame time of
   each renderer, the peak memory.
-- **Budgets** for the phones are set in M0 from measurements there and checked at M3, M4, M6 and M8.
+- **Budgets** for the phones are set in M0 from measurements there and checked at M3, M4, M6 and M8: the simulation's
+  step within a quarter of its 62.5 ms (15.6 ms, `architecture.md` "The budgets"), in a thread with 256 KB of stack
+  and a heap of up to 64 MB.
+- **M3, measured** 2026-12-19 by the headless program's `--time` (`run-flights.sh`; the step with its frame, without
+  the trace's record; the fast counter of 32,768 Hz, so a step's time is within 31 us), build B, three runs on the
+  E7 and one on the 808, the slowest of them:
+
+  | Flight | E7: slowest step | E7: average | 808: slowest step | 808: average |
+  |---|---|---|---|---|
+  | `AIR1` (1,500 steps) | 0.70 ms | 0.02 ms | 0.58 ms | 0.012 ms |
+  | `T_FREEF_TURNS` (3,200) | 5.3 ms | 0.11 ms | 1.0 ms | 0.06 ms |
+  | `T_FTOFF_CLIMB` (3,200) | 2.2 ms | 0.10 ms | 1.3 ms | 0.06 ms |
+
+  Every step fits the budget (the slowest a third of it); the slowest moves between runs (1.6, 2.8 and 5.3 ms for
+  `T_FREEF_TURNS` on the E7, in different steps), which points at the phone's own interruptions rather than the
+  simulation (not looked into further); step 0, which reads the first map blocks, takes 0.6 to 2.2 ms. The heap after a flight: about 8
+  MB, most of it the game's five libraries read whole. On the PC (`reborn-headless --time`, Release) a step takes 2 us
+  on average.

@@ -10,7 +10,8 @@ and the clouds' generator); the player's aircraft made by its flight group and p
 flying by its flight model (M3 step 7, `flight-model.md`); a track's step records played at their clock (M3 step 5): the keys through the key handler (the
 modifiers, the game's commands, the cockpit's keys, the aircraft's commands), the controls and the look angles each
 step, the flight ended at the track's end or by its own quit; without a track the pilot's controls read each step from
-the keys (the keyboard's); the state trace written after every step. Not yet: the time loop from the clock (M3 step
+the keys (the keyboard's); the state trace written after every step; a flight run headless, the same in every program
+(M3 step 11: `reborn`, `reborn-headless`, the Symbian program). Not yet: the time loop from the clock (M3 step
 10), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects on those.
 
 ## Scope
@@ -39,6 +40,10 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/TrackPlayer.h`, `src/sim/TrackPlayer.cpp` — a track's step records played at their clock, its end.
 - `src/sim/World.h`, `src/sim/World.cpp` — the world: the mission loaded, the frame's start, the step.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
+- `src/sim/HeadlessFlight.h`, `src/sim/HeadlessFlight.cpp` — a flight run headless, the same in every program; the
+  headless command line ("A flight run headless").
+- `tools/headless/` — `reborn-headless`, the headless simulation as a desktop program of its own.
+- `tools/symbian/headless/` — the same on Symbian, and its flights run in EKA2L1 and on the phones.
 - `src/sim/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/sim/WorldTests.cpp`, `tests/unit/sim/WorldGameTests.cpp` — the world without the game (every platform)
   and with it ("Tests").
@@ -323,6 +328,27 @@ field from step 0 on):
   to the route's last point) and its approach's entry 20 km out along its runway; on the ground the airfield it stands
   at; the switches' effects; with the head's "bare kind" flag and no stores' drag the kind becomes `0xFF`.
 
+## A flight run headless
+
+`runFlight` (`src/sim/HeadlessFlight.h`) is a flight without a window, the same in every program that runs one:
+`reborn --headless` (`app.md` "A flight without a window"), `reborn-headless` (the desktop's program of its own,
+`tools/headless/`) and the headless program on Symbian (`tools/symbian/headless/`, `build.md` "Building for Symbian").
+The program gives it the flight's file and the scripted controls' trace as bytes, the game's files (`GameFiles`), the
+trace's output (`data::TraceSink`) and a `FlightHost`: the log's lines, memory kept until the run ends, a counter for
+the steps' times. It does what `app.md` "A flight without a window" describes (the game's data loaded, the file read
+and loaded into a world, the ground from the map's slot, the steps a frame each, the trace's head and end, the log's
+lines) and allocates nothing itself: the game's data, the world, the ground, the readers and every map block read come
+from the host's memory (each map block read once and kept, at most 2,048; one more ends the run with an error, never a
+different flight). With `--time` each step is timed (the frame's start, its scripted keys, the step and the frame's
+end; not the trace's record) and the log says the slowest step, its number, the average and the sum.
+
+`parseFlightArguments` reads the command line of `reborn-headless` and of the Symbian program, the flight's part of
+`reborn`'s (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission <file>` (with
+`--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` as `reborn` takes them; `--time`;
+`--headless` taken and ignored. The flight's file is found as `reborn` finds it (the path, the game folder, its
+`MISSION` folder). `reborn-headless` writes the trace as it goes (`Wrote <file>: <n> steps`), its log to the error
+stream, its trace's writer `reborn-headless <version>`; its exit codes are `reborn`'s (0, 1, 2).
+
 ## The trace
 
 `TraceRecorder` writes the head (`trace.md` "HEAD") and after every step the step's fields and the object list by name.
@@ -351,4 +377,7 @@ only the reference has and does not compare them: none in the four references.
   flight ended against what is not made yet: its stores' release, its damage, the ground, which this test has not).
 - `tests/unit/sim/FlightModelTests.cpp`, `tests/unit/fsimcode/FlightModelOriginalTests.cpp`: the flight model
   (`flight-model.md` "Tests").
-- The reference flights run and compared: `sim-<flight>` (`verification.md` "The simulation's gate").
+- The reference flights run and compared: `sim-<flight>` by `reborn-headless` (every desktop build with the game and
+  the references: Windows, Linux, the Mac), `app-sim-<flight>` by `reborn` (Windows), and on Symbian by
+  `tools/symbian/headless/run-flights.sh` (`verification.md` "The simulation's gate", "Determinism across builds").
+  `reborn-headless`'s command line: `headless-*` (`build.md` "The tests").

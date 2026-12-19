@@ -6,5 +6,5 @@ reborn_add_library(sim
     Atmosphere.h Atmosphere.cpp Engines.h Engines.cpp Controls.h Controls.cpp
     PlayerAircraft.h PlayerAircraft.cpp PlayerStep.cpp PlayerRegimes.cpp PlayerCommand.cpp
     Input.h Input.cpp Keys.h Keys.cpp TrackPlayer.h TrackPlayer.cpp World.h World.cpp
-    TraceRecorder.h TraceRecorder.cpp
+    TraceRecorder.h TraceRecorder.cpp HeadlessFlight.h HeadlessFlight.cpp
 )

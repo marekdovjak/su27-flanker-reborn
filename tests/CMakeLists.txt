@@ -166,18 +166,42 @@ if(TARGET trace-diff)
   endforeach()
 endif()
 
-# M3's gate: each reference flight run by this program's simulation (reborn --headless --trace) and compared with the
-# original's recording up to the step tests/tracks/<flight>.txt names (verification.md "The simulation's gate").
-# Without the game or the references each test is reported as skipped.
-if(REBORN_BUILD_APP AND TARGET trace-diff)
+# M3's gate: each reference flight run by this program's simulation (reborn-headless --trace, also without the app) and
+# compared with the original's recording up to the step tests/tracks/<flight>.txt names (verification.md "The
+# simulation's gate"); with the app the same flight by reborn --headless too (app-sim-<flight>: the same runner, the
+# app's files and log). Without the game or the references each test is reported as skipped.
+if(TARGET reborn-headless AND TARGET trace-diff)
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS)
     add_test(NAME sim-${flight}
-      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
+    if(REBORN_BUILD_APP)
+      add_test(NAME app-sim-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/app-sim
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
+      set_tests_properties(app-sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
+    endif()
   endforeach()
+endif()
+
+# reborn-headless's command line: its usage, a wrong option, the game and one flight needed, a file not found.
+if(TARGET reborn-headless)
+  add_test(NAME headless-help COMMAND reborn-headless --help)
+  set_tests_properties(headless-help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: reborn-headless")
+  add_test(NAME headless-wrong-option COMMAND reborn-headless --no-such-option)
+  set_tests_properties(headless-wrong-option PROPERTIES PASS_REGULAR_EXPRESSION "unknown option: --no-such-option")
+  add_test(NAME headless-no-game COMMAND reborn-headless --play AIR1.TRK)
+  set_tests_properties(headless-no-game PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs the game")
+  add_test(NAME headless-mission-no-steps COMMAND reborn-headless --game . --mission A.MIS)
+  set_tests_properties(headless-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
+  add_test(NAME headless-missing COMMAND reborn-headless --game ${CMAKE_CURRENT_SOURCE_DIR} --play NO_SUCH.TRK)
+  set_tests_properties(headless-missing PROPERTIES
+    PASS_REGULAR_EXPRESSION "NO_SUCH.TRK: cannot be read in the current folder")
 endif()
 
 # The program's command line and the game check: none of these opens a window.

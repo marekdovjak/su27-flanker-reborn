@@ -3,11 +3,12 @@
 #   tools/symbian/vm/send.sh <name> [timeout-seconds] < commands.cmd
 # The commands are cmd.exe lines; the repository is R: in the VM. Prints the log, then "== exit <code>"; exits 124
 # when the runner did not answer in time (is its window open in the VM?). Each call gets its own name in the queue,
-# so a late answer to an earlier call never passes for this one's.
+# so a late answer to an earlier call never passes for this one's. The queue is the main checkout's build/vm (the VM's
+# R:), also when this script runs from a worktree (its R: path is R:\<the worktree's folder below the checkout>).
 set -euo pipefail
 name="$1-$(date +%Y%m%d-%H%M%S)-$$"
 timeout="${2:-600}"
-queue="$(cd "$(dirname "$0")/../../.." && pwd)/build/vm"
+queue="$(cd "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)/build/vm"
 
 mkdir -p "$queue/in" "$queue/out"
 rm -f "$queue/out/$name.log" "$queue/out/$name.done"

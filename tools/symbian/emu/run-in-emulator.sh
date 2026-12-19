@@ -12,6 +12,11 @@
 # window shows on the desktop (WSLg); with REBORN_EMU_OFFSCREEN=1 it is drawn off screen, but then the emulator does
 # not start the program at all (seen 2026-12-18): leave it off. Ends with 0 when the
 # program ran to its end or to the time limit and the results were copied out.
+#
+# Drive E: (the memory card): REBORN_EMU_PUT_E names a local folder whose contents are copied into E: before the run
+# (the game's files in Data/Su27FlankerReborn/Game, a test's inputs); REBORN_EMU_GET_E a folder of E: (such as
+# Data/Su27FlankerReborn/Test) copied into OUT_DIR after it; REBORN_EMU_UNTIL_E="FILE LINE" ends the run early once
+# that file of E: holds that whole line (the program's last line of its report).
 set -euo pipefail
 
 if [ $# -lt 5 ]; then
@@ -54,6 +59,7 @@ find "$out" -maxdepth 1 -type f -name 'reborn-*' -delete
 run="$(mktemp -d "$runs/run-XXXXXX")"
 instance="$run/instance"
 child=""
+until_file="" until_line=""
 keep="${REBORN_EMU_KEEP:-0}"
 # Whatever happens, no emulator is left running and the copy of the firmware goes (unless kept); the logs stay.
 finish() {
@@ -77,8 +83,28 @@ emulate() {
     shift 2
     timeout -k 5 "$limit" "$emulator" --device "$device" "$@" > "$log" 2>&1 &
     child=$!
-    local status=0
+    local status=0 early=0
+    if [ -n "$until_file" ]; then
+        # Until the program's report ends (then a second for the emulator to write it), or the emulator ends: then
+        # TERM, which timeout passes on, and KILL to whatever is left 5 s later.
+        while kill -0 "$child" 2>/dev/null; do
+            if [ -f "$until_file" ] && grep -qxF "$until_line" "$until_file"; then
+                sleep 1
+                early=1
+                echo "the report is complete: the emulator is ended"
+                kill "$child" 2>/dev/null || true
+                for _ in 1 2 3 4 5; do kill -0 "$child" 2>/dev/null || break; sleep 1; done
+                if kill -0 "$child" 2>/dev/null; then
+                    pkill -KILL -P "$child" 2>/dev/null || true
+                    kill -KILL "$child" 2>/dev/null || true
+                fi
+                break
+            fi
+            sleep 1
+        done
+    fi
     wait "$child" || status=$?
+    [ "$early" = 0 ] || status=0
     child=""
     return "$status"
 }
@@ -115,6 +141,15 @@ fi
 letter="$(basename "$(dirname "$(dirname "$(dirname "${installed[0]}")")")" | tr '[:lower:]' '[:upper:]')"
 case "$letter" in [A-Z]) ;; *) echo "not a drive: $letter" >&2; exit 1 ;; esac
 echo "installed on drive $letter:"
+drive_e="$drives_root/e"
+if [ -n "${REBORN_EMU_PUT_E:-}" ]; then
+    mkdir -p "$drive_e"
+    cp -r -- "$REBORN_EMU_PUT_E"/. "$drive_e"/
+fi
+if [ -n "${REBORN_EMU_UNTIL_E:-}" ]; then
+    until_file="$drive_e/${REBORN_EMU_UNTIL_E%% *}"
+    until_line="${REBORN_EMU_UNTIL_E#* }"
+fi
 status=0
 if [ -n "$arguments" ]; then
     emulate "$seconds" run.log --run "$letter:\\sys\\bin\\$exe" "$arguments" || status=$?
@@ -130,6 +165,9 @@ esac
 # C:\Data is the folder "Data" in the instance's drive C (case kept). A copy that fails keeps the instance.
 copied=0
 find "$instance/$c_drive" -maxdepth 2 -ipath '*/data/reborn-*' -type f -exec cp -t "$out" -- {} + || copied=1
+if [ -n "${REBORN_EMU_GET_E:-}" ] && [ -d "$drive_e/$REBORN_EMU_GET_E" ]; then
+    cp -r -- "$drive_e/$REBORN_EMU_GET_E"/. "$out"/ || copied=1
+fi
 for log in run.log install.log "$instance/EKA2L1.log"; do
     [ -f "$log" ] && { cp -- "$log" "$out/" || copied=1; }
 done

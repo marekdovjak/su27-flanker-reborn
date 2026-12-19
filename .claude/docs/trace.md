@@ -66,7 +66,7 @@ requires and the values it knows:
 
 | Key | Value | Compared |
 |---|---|---|
-| `writer` | the program and its version that wrote the trace (`reborn 0.1.0`, the recorder's name) | no |
+| `writer` | the program and its version that wrote the trace (`reborn 0.1.0`, `reborn-headless 0.1.0`, the recorder's name) | no |
 | `flight` | `track` or `mission` | yes |
 | `flight.file` | the track's or mission's file name as the game names it | yes |
 | `mode` | the mode of time: `FM10`, `FM11`, `FM12` or `FM15` (a live flight is `FM15`) | yes |

@@ -1,0 +1,16 @@
+# symbian-platform's description of the headless simulation built with compiler B (build-clang.sh packs it with this).
+[project]
+name = "reborn_headless_clang"
+kind = "e32-import"
+uid3 = 0xE527000D
+
+[package]
+uid = 0xE527000D
+name = "Reborn headless clang"
+vendor = "Su-27 Flanker Reborn"
+executable_name = "reborn_headless_clang.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "Reborn headless clang"
+short_caption = "Headless clang"

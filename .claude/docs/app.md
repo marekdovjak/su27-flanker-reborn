@@ -25,8 +25,8 @@ the 8-bit picture drawn through its palette (`render-gl.md`), the build (`build.
   the platform.
 - `src/app/ViewerPages.h`, `src/app/ViewerPages.cpp` — the data viewer's pages from the game folder.
 - `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP.
-- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight without a window: the game's data, the flight's file, the steps
-  and the trace.
+- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight without a window: the flight's file and the game's files read
+  through the platform, then `sim`'s headless run (`sim.md` "A flight run headless").
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it.
 
@@ -72,8 +72,10 @@ The log goes through the platform (`platform.md`): on Windows to the console's e
 
 ## A flight without a window
 
-`runHeadlessFlight` (after the game folder's check): loads the game's data (`sim.md` "The game's data"; a missing or
-damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` named, exit 1), reads the flight's file (`mission.md`; refused with its
+`runHeadlessFlight` (after the game folder's check) reads the flight's file and the scripted controls' trace through the
+platform and hands them with the game folder's files to `sim`'s `runFlight` (`sim.md` "A flight run headless"; the same
+run as `reborn-headless`'s and the Symbian program's), which loads the game's data (`sim.md` "The game's data"; a
+missing or damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` named, exit 1), reads the flight's file (`mission.md`; refused with its
 reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded"), gives the world its ground from the map
 in the map's slot (`MAP0.LBB` for an `FM10` track, else `MAP.LBB`; each block read once and kept, `map.md`) and runs
 its steps, a frame each (`sim.md`
@@ -151,7 +153,8 @@ file); a flight's command line: `app-play-no-game`, `app-play-no-headless`, `app
 `app-mission-no-steps`, `app-play-seed` (a track with `--seed`), `app-split-range`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
-  that is not there. The reference flights run and compared: `sim-<flight>` (`verification.md`).
+  that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:
+  `sim-<flight>`; `verification.md` "The simulation's gate").
 - `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both
   show a window for a moment); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and

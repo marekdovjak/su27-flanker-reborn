@@ -251,13 +251,16 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
 **Verified** 2026-12-17 on the E7 (Belle Refresh) and the 808 (Belle FP1).
 
 - **CODA**, Belle's debug agent (installed in step 1), speaks TCF and installs, starts and reads files without a
-  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|get|remove|install|run|debug|call>`
+  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|size|get|remove|install|run|debug|call>`
   is this project's client; `tools/symbian/probe/run-on-phone.sh HOST:PORT <name>` installs both probes, waits 10 s
   (an installation keeps the phone busy afterwards), runs each with `-quiet` (no end note) asking CODA nothing while
   it times its steps, fetches the reports into `build/probe/phone/<name>/` and runs `compare.py`, which
   refuses a report without `probe.end=ok` and `probe.report_overflowed=no`. The client ends with 1 on any error the
   phone reports (`remove --missing-ok` lets a file that is not there pass: Symbian's `KErrNotFound` arrives as
-  `AltCode` 0xFFFFFFFF); only `R` and `N` end a command, `P` and `F` do not.
+  `AltCode` 0xFFFFFFFF, `KErrPathNotFound` as 0xFFFFFFF4). CODA's `FileSystem` has `open` (which makes the missing
+  folders of a file written), `read`, `write`, `fstat`, `remove`, but no `mkdir`, `stat` or `opendir`: `size` opens a
+  file and asks `fstat`, `put --skip-same-size` leaves a file of the same size alone. Only `R` and `N` end a command,
+  `P` and `F` do not.
 - **Connection: WLAN.** In CODA on the phone the connection is set to WLAN; it shows the address and port (the E7
   and the 808 both listen on port 1534). Over USB Windows 11 binds the phone in "Nokia Suite" mode to its MTP driver alone (`wpdmtp`), so
   no serial port appears: the configuration with serial interfaces is selected only by Nokia's cable driver, which is
@@ -452,7 +455,10 @@ breakpoints, from the console; Carbide is not needed.
   deleted first; it ends with 0 when the program ran to its end or to the limit and the results were copied, and
   leaves no emulator running whatever happens (the emulator does not always end on SIGTERM: `timeout -k`). The emulator installs a package's `!:` files on its drive E:; the runner starts the
   program from where it was put. `symbian app run` is not used: it builds the project itself and wants
-  CMakePresets.json.
+  CMakePresets.json. Drive E: (`REBORN_EMU_PUT_E`, `REBORN_EMU_GET_E`, `REBORN_EMU_UNTIL_E`): a local
+  folder copied onto it before the run, a folder of it copied out after, and the run ended (TERM, then KILL to what
+  is left) as soon as a file of it holds a given line, so a program that writes its report's last line need not wait
+  for SECONDS.
 - **What runs** (E7 firmware, A and B): the probe, every must-match value equal to the PC and the phones, and the
   timer (deadlines 5.000 s); its division-by-zero panics come without the category. The budget program, the same
   checksums; it reports 2.5 to 3 us per body and 256 MB of RAM, all free, and gives a thread 4 MB and 16 MB stacks
@@ -517,6 +523,17 @@ breakpoints, from the console; Carbide is not needed.
   original writes. The game folder is only read; written files go to the user's folder of the platform (Windows: the
   user's application data; iOS and Android: the app's documents; Symbian: a folder on the memory card). The player may
   set both to one folder. So far the data viewer's captures (`platform.md` "The user's folder", `app.md`).
+- **On Symbian** (Marek, 2026-12-19), the same on every phone and in EKA2L1, drive E: being the memory card (the E7's
+  and the 808's mass memory), the names without spaces (CODA's command lines take them):
+
+  | Folder | What it holds |
+  |---|---|
+  | `E:\Data\Su27FlankerReborn\Game\` | the game folder: the player's files laid out as the PC's game folder (`FSIM.LBB`, the libraries, `MISSION\`, ...), found as on the PC, only read |
+  | `E:\Data\Su27FlankerReborn\User\` | the user's folder: what the program writes for the player (later the settings, the player's tracks, captures); made by the program, empty so far |
+  | `E:\Data\Su27FlankerReborn\Test\` | development only, never needed by a player: the headless program's flights, scripted controls, traces (`Traces\`) and log (`build.md` "Building for Symbian") |
+
+  The headless program on Symbian takes `Game\` when its command line names no game folder (M3); the game for
+  Symbian (M8) will take the same folders.
 
 ## The folders
 

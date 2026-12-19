@@ -107,7 +107,8 @@ struct Agreement
 Agreement compare(const std::string& flight, Ground& ground)
 {
     Agreement agreement;
-    const std::optional<std::vector<uint8_t>> bytes = readFile(std::string(kTracesDir) + "/" + flight + ".trace");
+    const std::optional<std::vector<uint8_t>> bytes =
+        readFile(std::string(kTracesDir == nullptr ? "" : kTracesDir) + "/" + flight + ".trace");
     REQUIRE_MESSAGE(bytes.has_value(), flight << ": cannot be read");
     TraceReader reader;
     REQUIRE(reader.open(*bytes) == TraceError::None);

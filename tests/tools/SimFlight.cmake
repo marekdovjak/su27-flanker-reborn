@@ -6,9 +6,11 @@
 # Without the game or the references the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DTRACKS=<tests/tracks> -DOUT=<folder> -P SimFlight.cmake
+# With -DTRACE=<trace> (a trace another machine wrote: a phone, the emulator) that trace is compared instead; REBORN,
+# GAME and OUT are then not needed.
 cmake_minimum_required(VERSION 3.28)
 
-if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
+if(NOT TRACE AND (NOT GAME OR NOT IS_DIRECTORY "${GAME}"))
   message("Simulation skipped: no game folder (REBORN_GAME_DIR '${GAME}')")
   return()
 endif()
@@ -59,13 +61,18 @@ if(arguments STREQUAL "" OR until STREQUAL "")
 endif()
 list(TRANSFORM arguments REPLACE "^@reference$" "${DIR}/${reference}")
 
-file(MAKE_DIRECTORY "${OUT}")
-set(trace "${OUT}/${FLIGHT}.trace")
-execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless --trace "${trace}" ${arguments}
-  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
-message("${output}${errors}")
-if(NOT result STREQUAL "0")
-  message(FATAL_ERROR "reborn ended with ${result}: ${FLIGHT} was not run")
+if(TRACE)
+  # A trace another machine wrote (a phone, the emulator, the Mac): only compared.
+  set(trace "${TRACE}")
+else()
+  file(MAKE_DIRECTORY "${OUT}")
+  set(trace "${OUT}/${FLIGHT}.trace")
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless --trace "${trace}" ${arguments}
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "reborn ended with ${result}: ${FLIGHT} was not run")
+  endif()
 endif()
 
 set(noise_arguments "")

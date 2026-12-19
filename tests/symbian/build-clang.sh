@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Builds the portable unit tests for Symbian with compiler B, symbian-platform 0.3.0 (Clang/LLD 23), in WSL or on
-# Linux: this project's own CMake configured with the SDK's toolchain file (only the portable libraries and
-# tests/symbian/), then packed and self-signed as the M0 programs (tools/symbian/budget/build-clang.sh).
-# Results: build/symbian/reborn_unit_clang.sisx and the ELF with its symbols, build/symbian/reborn_unit_clang.elf.
+# Builds the portable unit tests and the headless simulation (tools/symbian/headless/) for Symbian with compiler B,
+# symbian-platform 0.3.0 (Clang/LLD 23), in WSL or on Linux: this project's own CMake configured with the SDK's
+# toolchain file (only the portable libraries, tests/symbian/ and tools/symbian/headless/), then packed and
+# self-signed as the M0 programs (tools/symbian/budget/build-clang.sh). Results:
+# build/symbian/reborn_unit_clang.sisx and reborn_headless_clang.sisx, each with its ELF and symbols beside it (.elf).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -11,7 +12,6 @@ sdk="${SYMBIAN_SDK:-$HOME/symbian/sdk}"
 venv="${SYMBIAN_VENV:-$HOME/symbian/venv}"
 work="${UNIT_WORK:-$HOME/reborn-build/unit-clang}"
 identity="reborn-dev"
-out="$repo/build/symbian/reborn_unit_clang.sisx"
 
 # Without the Windows folders WSL appends to PATH: CMake's find_program looks through every folder of PATH, and over
 # /mnt/c each look takes seconds (the configure took minutes instead of seconds).
@@ -32,16 +32,24 @@ touch "$work/.reborn-unit-work"
     -DCMAKE_TOOLCHAIN_FILE="$sdk/cmake/symbian-arm.cmake" -DSYMBIAN_SDK_PREFIX="$sdk" \
     -DCMAKE_MAKE_PROGRAM="$sdk/bin/ninja" -DSYMBIAN_TARGET_ARCH=armv5t -DCMAKE_BUILD_TYPE=Release \
     -DREBORN_WARNINGS_AS_ERRORS=ON
-"$sdk/bin/cmake" --build "$work/cmake" --target reborn_unit_clang reborn_unit_clang_e32
+"$sdk/bin/cmake" --build "$work/cmake" --target reborn_unit_clang reborn_unit_clang_e32 reborn_headless_clang \
+    reborn_headless_clang_e32
 
 if [ ! -d "$HOME/.symbian/signing/$identity" ]; then
     symbian signing create --identity "$identity" --common-name "Su-27 Flanker Reborn developer"
 fi
 
-symbian package --project "$here" --artifact "$work/cmake/tests/symbian/e32/reborn_unit_clang.exe" \
-    --output "$work/package"
-sis="$(ls "$work"/package/*.sis | head -1)"
-rm -f "$out"   # signing never overwrites
-symbian signing sign "$sis" --identity "$identity" --destination "$out"
-cp "$work/cmake/reborn_unit_clang.elf" "$repo/build/symbian/reborn_unit_clang.elf"
-echo "built $out"
+# Each program packed from its own folder (its symbian.toml) and signed.
+pack() { # NAME PROJECT_FOLDER E32_FOLDER
+    local out="$repo/build/symbian/$1.sisx"
+    rm -rf "$work/package-$1"
+    symbian package --project "$2" --artifact "$work/cmake/$3/e32/$1.exe" --output "$work/package-$1"
+    local sis
+    sis="$(ls "$work"/package-$1/*.sis | head -1)"
+    rm -f "$out"   # signing never overwrites
+    symbian signing sign "$sis" --identity "$identity" --destination "$out"
+    cp "$work/cmake/$1.elf" "$repo/build/symbian/$1.elf"
+    echo "built $out"
+}
+pack reborn_unit_clang "$here" tests/symbian
+pack reborn_headless_clang "$repo/tools/symbian/headless" tools/symbian/headless

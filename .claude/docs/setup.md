@@ -107,6 +107,11 @@ The second build; the official toolchain (GCCE 4.4, Carbide) lives in the same V
 4. **Check**: `python -I tools/symbian/coda/coda.py <address>:1534 hello` lists the phone's services;
    `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with
    the PC (`build/probe/host/msvc-x64.txt` first, from the probe's host build).
+5. **The game's files on the memory card** (allowed by Marek, 2026-12-19, `decisions.md`): in
+   `E:\Data\Su27FlankerReborn\Game\`, laid out as the PC's game folder (`architecture.md` "Data": the program's
+   folders on Symbian). `tools/symbian/headless/run-flights.sh phone` puts there only what M3's flights need (the five
+   libraries and the flights' files in `MISSION\`), when missing or of another size, through CODA (which makes the
+   folders); nothing else on the card is touched. Never into the repository.
 
 ## A Mac
 
@@ -122,7 +127,9 @@ the apps for macOS, iPadOS and iOS come with M7.
 3. **CMake and Ninja** without administrator rights: `python3 -m pip install --user "cmake>=3.28" ninja` (Xcode's
    Python) and the folder `$(python3 -m site --user-base)/bin` put on the `PATH` in `~/.zprofile`.
 4. **Check**: `ssh USER@HOST 'zsh -lc "clang --version; cmake --version; ninja --version"'`, then
-   `bash tools/check.sh --only mac --mac USER@HOST`.
+   `bash tools/check.sh --only mac --mac USER@HOST`. The check copies the reference traces and the game's own files
+   (not the shim's, the CD's music or the intro) to `~/reborn-check/` on the Mac, the game only when it changed: the
+   Mac is Marek's own machine, and the files never leave it.
 
 Later, for M7: an Apple developer account for signing.
 
