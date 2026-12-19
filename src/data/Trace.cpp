@@ -95,6 +95,7 @@ private:
     bool ok_ = true;
 };
 
+// none, clock or forced N: N the step's 1/128 s part, 0..7 (trace.md "HEAD: the properties").
 bool isSplit(std::string_view value)
 {
     if (value == "none" || value == "clock")
@@ -103,7 +104,7 @@ bool isSplit(std::string_view value)
     }
     constexpr std::string_view kForced = "forced ";
     return value.size() == kForced.size() + 1 && value.substr(0, kForced.size()) == kForced &&
-           value[kForced.size()] >= '0' && value[kForced.size()] <= '8';
+           value[kForced.size()] >= '0' && value[kForced.size()] <= '7';
 }
 
 // The values the format knows for the properties it requires; any value for any other key.

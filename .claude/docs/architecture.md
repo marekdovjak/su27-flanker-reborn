@@ -81,8 +81,8 @@ simulation reads nothing from its drawing (the drawing has a random generator of
   flight-model steps, catching up after a slow picture, pause and accelerated time as the original (**verified**:
   the same flight at 32, 60 and 120 pictures a second gives the same clock, speed and height).
 - **The two modes of time**: the file's version picks how motion is integrated; tracks older than `FM15` (the demos)
-  move once per 1/16 s, live flight (`FM15`) eight times. In `FM15` the clock decides how many of a step's 128 Hz
-  steps run before its objects' step: the same at every run while no picture is late (**verified** 2026-12-17;
+  move once per 1/16 s, live flight (`FM15`) eight times. In `FM15` the clock decides how many of the 8 128 Hz
+  steps between two objects' steps run before the second (the split): the same at every run while no picture is late (**verified** 2026-12-17;
   `verification.md` "The original's two modes of time").
 - **The clock is an input**: the simulation never reads the time itself. The app gives it the clock's advances, so a
   recorded sequence of advances replays the same state, headless or drawn by any renderer.

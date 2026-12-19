@@ -6,8 +6,9 @@ The oracle's measurement (`verification.md` "The oracle"): a flight's state writ
 1/16 s step, by this program's simulation (M3, `--trace`) and by the recorder of the references (Marek's harness on the
 developer's machine, `decisions.md` 2026-12-19), and compared by `tools/trace-diff`, which names the first step, object
 and field that differ. The format is this project's own: fields named by what they mean, never by the original's
-memory layout, addresses or offsets. State (M2 step 5): version 1 specified here; the writer, the reader, the noise
-list and the comparison in `data`; `tools/trace-diff` with its ctest cases. The recorder writes it from step 6.
+memory layout, addresses or offsets. State: version 1 specified here; the writer, the reader, the noise list and the
+comparison in `data`; `tools/trace-diff` with its ctest cases (M2 step 5). The recorder writes it (M2 step 6): its
+names of the generators, of the keys and the fields' types as the original keeps them are the ones below.
 
 ## Scope
 
@@ -66,18 +67,36 @@ requires and the values it knows:
 | `flight` | `track` or `mission` | yes |
 | `flight.file` | the track's or mission's file name as the game names it | yes |
 | `mode` | the mode of time: `FM10`, `FM11`, `FM12` or `FM15` (a live flight is `FM15`) | yes |
-| `split` | the `FM15` split: `forced N` (N 0..8, the 128 Hz steps run before the objects' step at every step), `clock` (as the wall clock gave it), `none` (an older mode: no 128 Hz steps) | yes |
+| `split` | the `FM15` split: `forced N` (N 0..7: every step's 1/128 s part is N, so each step runs N of its 8 128 Hz steps after its objects' step and the next step runs the other 8 - N before its own; the references are `forced 0`: all 8 before), `clock` (as the wall clock gave it), `none` (an older mode: no 128 Hz steps) | yes |
 
 Optional keys of version 1: `flight.sha256` (the flight file's SHA-256 in hexadecimal), `seed` (the value the
-simulation's random generators start from, in decimal, where the writer fixed it). Keys starting `writer.` or `note.`
-are free and not compared; any other key is compared.
+simulation's random generators start from, in decimal: the mission head's stamp, fixed by the writer for a live
+flight, a track's own for a track). Keys starting `writer.` or `note.` are free and not compared; any other key is
+compared. The recorder writes `writer.code` (`the original`, or how much of the code was not the original's: a
+reference is only ever the original).
 
 ### CTRL: the scripted controls
 
 A 32-bit count, then each control: the step (32 bits), the value (32 bits, signed), the control's name. From the
 start of that step on, the input has that value (a key: 1 pressed, 0 released; an axis: its position). The steps do
-not go back. A track carries its controls itself: its trace has none. The names of the inputs are written here when
-the recorder first scripts them (step 6).
+not go back. A track carries its controls itself: its trace has none.
+
+The inputs of version 1 are the keys: `key.<name>`, 1 pressed and 0 released, named by the key code the original's
+key queue holds (the PC keyboard's scan code, an extended key's code plus `0x20`):
+
+| Codes | Names |
+|---|---|
+| `0x01`..`0x0E` | `escape`, `1`..`9`, `0`, `minus`, `equals`, `backspace` |
+| `0x0F`..`0x1D` | `tab`, `q` `w` `e` `r` `t` `y` `u` `i` `o` `p`, `leftbracket`, `rightbracket`, `enter`, `ctrl` |
+| `0x1E`..`0x29` | `a` `s` `d` `f` `g` `h` `j` `k` `l`, `semicolon`, `apostrophe`, `grave` |
+| `0x2A`..`0x36` | `leftshift`, `backslash`, `z` `x` `c` `v` `b` `n` `m`, `comma`, `period`, `slash`, `rightshift` |
+| `0x37`..`0x46` | `numstar`, `alt` (also the right Ctrl), `space`, `capslock`, `f1`..`f10`, `numlock` (also Pause), `scrolllock` |
+| `0x47`..`0x53` | `num7` `num8` `num9` `numminus` `num4` `num5` `num6` `numplus` `num1` `num2` `num3` `num0` `numperiod` |
+| `0x57`, `0x58` | `f11`, `f12` |
+| `0x67`..`0x74` | `0x67` `home`, `0x68` `up`, `0x69` `pageup`, `0x6B` `left`, `0x6D` `right`, `0x6F` `end`, `0x70` `down`, `0x71` `pagedown`, `0x72` `insert`, `0x73` `delete`, `0x74` `numslash` (the numpad's /) |
+
+Any other code is `key.0xNN` (two hexadecimal digits). The numpad's Enter has the code of `f2`, the right Alt that of
+`f12`: the original cannot tell them apart, nor can the trace.
 
 ### FLDS: the fields
 
@@ -107,36 +126,46 @@ step's remaining 128 Hz steps; before anything is drawn (`verification.md` "The 
 
 ### END: how the run ended
 
-The status (8 bits: 1 **finished**, the flight's end: the track's end or the script's last step; 2 **cut short**, the
-program ended the flight early: the game ended it, a fault, a hang), the count of `STEP` blocks before it (32 bits, a
+The status (8 bits: 1 **finished**, the flight's end: the track's end, a track's own quit (the end its recorded keys
+give), or the script's last step; 2 **cut short**, the program ended the flight early: the game ended it, a fault, a
+hang, a step limit before a track's end), the count of `STEP` blocks before it (32 bits, a
 check), the reason (a string: why it was cut short).
 
 ## The fields of version 1
 
-Names are lower case, groups joined by a dot, a vector's parts `.x .y .z`, angles `.yaw .pitch .roll`. A writer may
+Names are lower case, groups joined by a dot, a vector's parts `.x .y .z`, a matrix's rows `.axis0 .axis1 .axis2`. A writer may
 write more fields: a field only one of two traces has is named by `trace-diff` and not compared. The types are the
-ones both writers write; where the original keeps a value in another width (step 6 and M3 find out), the table
-changes with it, and the old traces still read since each states its types.
+ones both writers write, the widths the original keeps (M2 step 6); where M3 finds another, the table changes with it,
+and the old traces still read since each states its types.
 
 Step fields:
 
 | Name | Type | What |
 |---|---|---|
-| `split` | `u8` | how many of the step's 8 128 Hz steps ran before the objects' step; 0 in the older modes |
-| `random.<name>` | `u32` | each of the simulation's random generators, its state after the step; the names are written here when the generators are (M3, `core.md`) and the recorder writes them (step 6). The drawing's own generator is not the simulation's and not recorded |
+| `split` | `u8` | the step's 1/128 s part (`HEAD` `split`): how many of its 8 128 Hz steps the step ran after its objects' step; the next step runs the rest before its own. 0 in the older modes |
+| `clock` | `u32` | the simulation's clock after the step, in 1/16 s steps (the mission's time of day; a track's own count) |
+| `random.sim` | `u32` | the simulation's random generator, its state after the step (the AI, the hits, the effects, the air defence, ...) |
+| `random.clouds` | `u32` | the clouds' generator: seeded with the flight and used while the cloud layer is made, so the same at every step |
+
+The drawing's own generator is not the simulation's and not recorded.
 
 Object fields:
 
 | Name | Type | What |
 |---|---|---|
-| `id` | `u32` | the object's identity: the same object keeps it from step to step, and both writers give the same one |
-| `kind` | `u16` | the object's kind |
+| `id` | `u16` | the object's identity: the same object keeps it from step to step, and both writers give the same one |
+| `kind` | `u32` | the object's kind, the whole value the simulation keeps (its low 9 bits index the kinds' table) |
 | `side` | `u8` | its side |
 | `flags` | `u32` | its state flags as the simulation keeps them |
-| `position.x`, `position.y`, `position.z` | `i32` | its position in the world's units |
-| `pose.yaw`, `pose.pitch`, `pose.roll` | `i16` | its orientation in the simulation's angle units |
-| `speed.x`, `speed.y`, `speed.z` | `i32` | its velocity |
-| `damage` | `i32` | its damage |
+| `health` | `i32` | what is left of it: a hit takes the warhead's damage off; at 0 or less it is destroyed |
+| `position.x`, `position.y`, `position.z` | `i32` | its position in the world's units (`y` up) |
+| `pose.axis0.x` .. `pose.axis2.z` | `i16` | its orientation as the simulation keeps it: the rotation's three rows (`axis0`, `axis1`, `axis2`, each `.x .y .z`), `0x4000` = 1 |
+| `velocity.x`, `velocity.y`, `velocity.z` | `i16` | a moving object's velocity in 1/8 unit per 128 Hz step (in the older modes added once per 1/16 s step); 0 for an object that does not move |
+| `speed` | `i32` | its speed as the simulation keeps it (an aircraft's from its flight model) |
+| `aircraft.velocity.x`, `.y`, `.z` | `i16` | an aircraft's velocity in units per 1/16 s step; 0 for any other object |
+
+The original keeps no angles of an object, only the rotation; an object's velocity in 16 bits. The fields that hold
+nothing for an object (a velocity of an object that does not move) are 0, not what memory happens to hold.
 
 More fields (the player's flight model, the weapons, the AI's state) join as M3 and M6 need them, by name, without a
 new version.
@@ -204,7 +233,7 @@ An example (its values made up):
 # Noise of a flight: two runs of the original disagree on these.
 field random.sim steps 200-        # a generator the effects use
 where kind=0x1F                    # projectiles: in one run, not in the other
-field damage where id=17 steps 300-400
+field health where id=17 steps 300-400
 ```
 
 A list naming a field neither trace has is refused (a typo, or the list of another flight). This code's limit: 128
@@ -229,13 +258,13 @@ trace-diff --dump <trace> [--steps <first>[-[<last>]]]
 A desktop program in `tools/trace-diff/` built by CMake (`build.md`): it uses `data` and the whole standard library;
 not built for Symbian (a phone's trace is compared on the PC).
 
-## The recorder writes this format (step 6)
+## The recorder writes this format
 
-The harness compiles `src/data/Trace.h`, `src/data/Trace.cpp` and `src/core/Types.h` (C++20, nothing else of this
-project, no other library), gives a `TraceSink` of its own (a file it appends to), and per step sets the values by the
-names of "The fields of version 1": the property `writer` its own name, `split` as forced, `seed` as fixed, the keys of
-a live flight as scripted controls. `trace-diff` compares its two runs of a flight and makes the noise list from what
-differs.
+The developer's own harness compiles `src/data/Trace.h`, `src/data/Trace.cpp` and `src/core/Types.h` from this
+repository (C++20, nothing else of this project, no other library), gives a `TraceSink` of its own (a file) and per
+step sets the values by the names of "The fields of version 1": `writer` `reference-recorder 1`, `split` as forced,
+`seed` as applied, the keys of a live flight as scripted controls. How a reference is recorded and what its two runs
+gave: `verification.md` "Recording a reference".
 
 ## Tests
 

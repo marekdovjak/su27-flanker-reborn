@@ -40,7 +40,8 @@ aircraft the atmosphere, the flight regimes (lift, drag, thrust, the angle of at
   of the radar's lock and of the mission's reading behave differently from `FM11`, `FM12` or `FM15` on.
 
 - **The split of the 128 Hz steps**: between two objects' 1/16 s steps there are always 8 flight-model steps; how many
-  of them run before the objects' step is the 1/128 s part of the time past the last whole step (**read**). With every
+  of them run at a step's end, after its objects' step, is the 1/128 s part of the time past the last whole step, and
+  the other 8 minus it run before the next step's objects (**read**). With every
   picture on time the clock moves by whole picture periods and two runs of the original split alike at every step; a
   late picture moves the split, and from that step the world differs (**verified** 2026-12-17). A track records the
   controls, not the split.
@@ -89,8 +90,9 @@ format is specified in `trace.md` (version 1, M2 step 5); the recorder writes it
   damage, ...). Named fields, not raw bytes: this program's data layouts are its own.
 - **The generators**: their seeding is part of the flight's start (the mission head's time stamp, **read**) and is
   checked in the first record.
-- **The `FM15` split**: each record also holds how many of the step's 128 Hz steps ran before the objects' step; the
-  references are recorded with it forced. The replay takes it as input.
+- **The `FM15` split**: each record also holds the step's 1/128 s part: how many of its 128 Hz steps ran after the
+  objects' step (the next step runs the rest before its own); the references are recorded with it forced to 0 (all 8
+  before the objects). The replay takes it as input.
 - **An incomplete run** (it ends early, faults out, hangs) fails at the last step it reached; a trace shorter than the
   reference differs at its end.
 - **The original's repeatability**: every reference is recorded twice. A field that differs between the two runs is
@@ -98,6 +100,47 @@ format is specified in `trace.md` (version 1, M2 step 5); the recorder writes it
   differs between the two is not a reference.
 - `reborn --game <folder> --play <track> --headless --trace <file>` (**planned**, M3) writes the same trace;
   `tools/trace-diff` names the first step, object and field that differ, with both values (`trace.md` "trace-diff").
+
+## Recording a reference
+
+The references are the original's traces, written by the developer's own harness on the developer's machine (not
+part of this repository, `decisions.md` 2026-12-19). It runs the player's SCE 1.5 game and writes the trace with this
+repository's own writer (`trace.md` "The recorder writes this format"). The procedure:
+
+1. **A copy of the game folder per run**: the game writes into its folder (the debriefing, logs), so each run plays
+   from a copy of its own, never the player's folder; the runs of a set go at once, one copy each.
+2. **The flight**: a track is played as it is (its controls are in the file). A mission is flown live from its start
+   with the keys given per step, the mission head's random seed fixed and the split forced to 0; the harness ends it
+   after the steps the script gives (the script's last step).
+3. **The moment of a record**: where the original's main loop handles the keys after a step: after the step's objects,
+   removals, messages, the clock's step and the step's remaining 128 Hz steps; before the next step's track records,
+   the drawn poses and the drawing (**verified** 2026-12-19: a record's clock is its step's). The object list is the
+   objects the simulation steps, in its order; the objects that never step (buildings and the other fixed ground
+   objects) are kept apart by the original and are not in the trace.
+4. **The keys**: the harness puts a key into the game's key queue as a step starts; the original handles it at the
+   loop's top after that step, so the trace's control is written at the next step, the first that sees it.
+5. **The end**: the track's last record, or a track's own quit (its recorded quit key: the flight ends there, not
+   after the steps the next picture would run before the end dialog): finished. The script's last step: finished. A
+   step limit before a track's end, the game ending the flight, a fault that ends the game, or no step for 3 s (a
+   hang, a dialog): cut short, with the reason and the last fault. A run killed from outside stays unfinished.
+6. **Twice, then `trace-diff`**: each flight is recorded twice and the two compared; what differs is the flight's
+   noise (`trace.md` "The noise list").
+7. **The speed**: the harness can run the game n times faster (more steps per picture). A track's state per step does
+   not depend on it (**verified** 2026-12-19: `AIR1`, `AIR2`, `AIR4`, `AEROS_D`, `CAS_2`, `GATTACK1`, `SHIP1`, `SWEEP1`, `SWEEP2` the same at
+   the normal speed and at 8 times). A live flight's can: `GENERAL5` (seed 1234, the autopilot) flown at 4 and 8 times
+   differs from the normal speed from about step 3,840 in one missile's pose, and its two runs at 4 or 8 times differ
+   from each other there too, while its two runs at the normal speed agree for 4,000 steps; `T_FREEF` and `S_LEAD_1`
+   (1,600 steps) are the same at both speeds (**verified** 2026-12-19; the cause not found, **guess**: a value the
+   original's drawing writes once a picture is read by the simulation). So tracks are recorded at 8 times, live flights
+   at the normal speed.
+
+What the first recordings gave (**verified** 2026-12-19, the original under the harness, two runs each): all 22 demo
+tracks at 8 times and the live `T_FREEF` and `S_LEAD_1` (1,600 steps, seed 1234, the autopilot on at step 8) the same
+at every step under `trace-diff`, every field: **no noise** in any of them (the original's own hashed bytes differed
+between two runs in four demos; the named fields do not). The simplest demo is `AIR1` (the player alone, 1,500 steps,
+the track quits itself). A run cut short is marked so: `AIR1` stopped after 600 steps is `cut short` with its reason
+and differs from the whole flight at step 600. The time: all 22 demos and the two live flights, twice each (48 runs,
+12 at once), 163 s; `AIR1` alone about 20 s; a live flight takes its own length (1,600 steps: 100 s).
 
 ## Frames and the debriefing
 

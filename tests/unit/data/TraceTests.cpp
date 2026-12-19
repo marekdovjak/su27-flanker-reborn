@@ -338,13 +338,13 @@ TEST_CASE("trace: the writer refuses what the reader would")
     bad = good;
     bad[1].value = "replay";
     CHECK(begin(bad, {}, stepFields, objectFields) == TraceWriteError::BadPropertyValue);
-    for (const std::string_view split : {"forced 9", "forced", "forced 00", "sometimes"})
+    for (const std::string_view split : {"forced 8", "forced 9", "forced", "forced 00", "sometimes"})
     {
         bad = good;
         bad[4].value = split;
         CHECK(begin(bad, {}, stepFields, objectFields) == TraceWriteError::BadPropertyValue);
     }
-    for (const std::string_view split : {"forced 0", "forced 8", "clock"})
+    for (const std::string_view split : {"forced 0", "forced 7", "clock", "none"})
     {
         bad = good;
         bad[4].value = split;
