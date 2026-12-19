@@ -46,3 +46,4 @@ None.
 ## Waiting for Marek
 
 1. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time").
+2. **Where the original's rasteriser fails** (M4 step 3, recommended 2026-12-19): the pixels it writes inside its frame drawn, the writes outside dropped; a primitive whose division faults or whose loop would run 2^32 rounds or for ever dropped and the first of each kind logged; at most 1,024 corners a polygon. No picture of the game shows these cases (`render-classic.md` "Where the original fails").
