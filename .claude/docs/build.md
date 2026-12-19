@@ -192,7 +192,7 @@ the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_D
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
-on x86 those that compare `core`'s fixed-point math and `data`'s pictures and fonts with the original's routines (`OriginalCall.asm` assembled with
+on x86 those that compare `core`'s fixed-point math, random generators and pose math and `data`'s pictures and fonts with the original's routines (`OriginalCall.asm` assembled with
 `/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by

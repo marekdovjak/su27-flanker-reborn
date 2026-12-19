@@ -50,4 +50,31 @@ call_it:
     ret
 rebornCallStack endp
 
+; uint32_t rebornCallThis(const void* routine, uint32_t thisIn, const uint32_t* args, uint32_t count): a member
+; routine (thiscall): ecx = this, the arguments pushed from the last to the first; the routine removes them itself.
+rebornCallThis proc
+    push ebp
+    mov ebp, esp
+    push ebx
+    push esi
+    push edi
+    mov ecx, [ebp + 20]
+    mov esi, [ebp + 16]
+next_argument:
+    test ecx, ecx
+    jz call_member
+    push dword ptr [esi + ecx * 4 - 4]
+    dec ecx
+    jmp next_argument
+call_member:
+    mov ecx, [ebp + 12]
+    call dword ptr [ebp + 8]
+    lea esp, [ebp - 12]
+    pop edi
+    pop esi
+    pop ebx
+    pop ebp
+    ret
+rebornCallThis endp
+
 end

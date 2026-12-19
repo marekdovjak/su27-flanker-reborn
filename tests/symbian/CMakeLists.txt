@@ -8,6 +8,8 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/BuildTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/X86Tests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/FixedMathTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/core/RandomTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/core/PoseTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/Sha256Tests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/FsimTablesTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/LibraryTests.cpp
