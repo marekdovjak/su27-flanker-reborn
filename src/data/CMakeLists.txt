@@ -5,5 +5,6 @@ reborn_add_library(data
     Palette.h Palette.cpp Pcx.h Pcx.cpp Picture.h Picture.cpp Font.h Font.cpp
     Trace.h Trace.cpp TraceCompare.h TraceCompare.cpp
     Mission.h Mission.cpp TrackSteps.h TrackSteps.cpp
+    Map.h Map.cpp
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp
 )

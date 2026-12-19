@@ -13,7 +13,7 @@ game folder is in place. The data viewer reads the four libraries and finds its 
 
 Owns: the libraries' format, the CRC-16 and its table, the lookup of a data file. Does not own: the game folder and
 its check (`data.md` "The game folder"), reading files from the system (`platform.md`), what the files inside the
-libraries hold (their own docs as they come: `pictures.md` is planned).
+libraries hold (their own docs: `pictures.md`, `map.md`, more as they come).
 
 ## Key Files
 
@@ -112,7 +112,7 @@ by the local test):
 
 | Slot | Library |
 |---|---|
-| 0 | `MAP.LBB`; for an `FM10` file (the demo tracks) `MAP0.LBB` in its place; while the object kinds load (`shplib.bin` and the models), `SHPLIB.LBB`, the map's library put back after |
+| 0 | `MAP.LBB`; for an `FM10` file (the demo tracks) `MAP0.LBB` in its place, but an `FM10` mission flown live (read as `FM15`, `mission.md`) has `MAP.LBB` (**verified** 2026-12-19 by `T_FTOFF_CLIMB`'s ground heights, `map.md`); while the object kinds load (`shplib.bin` and the models), `SHPLIB.LBB`, the map's library put back after |
 | 1 | `FS.LBB` |
 
 `FileLookup` holds the slots (`setSlot`, a library or nothing) and `find(name)` gives the library and the entry, or

@@ -498,6 +498,9 @@ breakpoints, from the console; Carbide is not needed.
 - **The palette and the pictures**: the game's 236 colours read from `FSIM.LBB`, the start picture (PCX) with its
   own palette, the `*.IMG` pictures with their colours mapped to the game's palette as the original maps them, in
   place; the `*.fnt` fonts converted into the form the original draws its text from (`pictures.md`).
+- **The map**: the blocks of `MAP.LBB` and `MAP0.LBB` read by `data` (their coarse heights, tiles and meshes); the
+  ground's height under a point computed from them by `sim` (`Ground`), which gets a block's bytes by its name from
+  the program and keeps a few blocks (`map.md`).
 - **`FSIM.LBB` as data**: the tables the original carries in its image (the flight model's constants, the engines,
   the object kinds, ...) are read from the player's file at their known places. Nothing of it is copied into the
   repository.

@@ -36,6 +36,10 @@ add_executable(reborn_unit_tests
   unit/data/TraceCompareTests.cpp
   unit/data/MissionTests.cpp
   unit/data/MissionGameTests.cpp
+  unit/data/MapTests.cpp
+  unit/data/MapGameTests.cpp
+  unit/sim/GroundTests.cpp
+  unit/sim/GroundGameTests.cpp
   unit/data/SimTablesTests.cpp
   unit/data/ObjectKindsTests.cpp
   unit/sim/WorldTests.cpp
@@ -55,7 +59,8 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
     unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp
-    unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp)
+    unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
+    unit/fsimcode/GroundOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -65,13 +70,13 @@ endif()
 # message without it).
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
-    unit/data/MissionGameTests.cpp unit/sim/WorldGameTests.cpp
+    unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
 # The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
 if(REBORN_TRACES_DIR)
-  set_property(SOURCE unit/data/MissionGameTests.cpp APPEND PROPERTY
+  set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::doctest)

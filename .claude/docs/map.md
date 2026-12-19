@@ -1,0 +1,166 @@
+# The map and the ground
+
+## Overview
+
+The map of the Crimea is a set of blocks, each a file `*.map` in `MAP.LBB` (and in `MAP0.LBB`, the demo tracks' map):
+regions of 16 x 16 cells of 4 km with their coarse heights and sub-blocks of 4 x 4 cells with the meshes of the
+ground, the polygons and points the picture draws and each cell's objects. The simulation asks the blocks directly
+for the ground's height under a point and the coarse height of a region; it never asks the drawn tiles. State (M3
+step 6): `data` reads both levels of block whole, every damaged case refused with its reason; `sim`'s `Ground` gives
+the ground's height and a region's coarse height as the original computes them, the same as the original's own
+routines over millions of points (Windows x86) and as the references' recorded height under the player. Planned: the
+line of sight and a segment's hit on the ground (the AI, the radar, the weapons; M6), the cells' objects
+(`CellObjects`, M6), the picture of the map (M4).
+
+## Scope
+
+Owns: the map blocks' format and names, the coordinates of blocks, the ground's height and the regions' coarse
+heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
+of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height (M3 step 7,
+`flight-model.md` planned), the drawing of the map (M4).
+
+## Key Files
+
+- `src/data/Map.h`, `src/data/Map.cpp` — the block records, a block's name and coordinates, `MapRegion`,
+  `MapSubBlock`, their tiles' items and the meshes, `MapError`.
+- `src/sim/Ground.h`, `src/sim/Ground.cpp` — `meshHeightAt`, `meshFaceHolds`, `Ground` (the height, the coarse
+  height, the blocks kept), `MapFiles` (where the blocks come from).
+- `tests/unit/data/MapSample.h` — blocks, tiles and meshes written by the tests.
+- `tests/unit/data/MapTests.cpp`, `tests/unit/sim/GroundTests.cpp` — on blocks written by the tests; every platform.
+- `tests/unit/data/MapGameTests.cpp`, `tests/unit/sim/GroundGameTests.cpp` — the game's maps and the references (the
+  desktop, with the game and the traces).
+- `tests/unit/fsimcode/GroundOriginalTests.cpp` — against the original's own routines (Windows x86, with the game).
+
+## Blocks and their coordinates
+
+All of this is **read**, and **verified** 2026-12-19 on SCE 1.5's maps (every block reads, the heights agree with the
+original's routines and the references).
+
+A world position is in units of 1/32 m. Its **block coordinates** are `z >> 17` and `x >> 17` (arithmetic shifts:
+one per 4 km cell), kept in 16 bits; every map function takes z before x. A block is named by its level:
+
+| Level | What | Its coordinates rounded to | Its file |
+|---|---|---|---|
+| 0 | a region, 16 x 16 cells (65.5 km) | `& 0xFFF0` | `zzzxxx.map` |
+| 2 | a sub-block, 4 x 4 cells (16 km) | `& 0xFFFC` | `zzzxxxs.map` |
+| 4 | a cell (4 km), kept in its sub-block | itself | its sub-block's |
+
+`zzz` and `xxx` are the block coordinates `>> 4` (logical, in 16 bits) in three lower-case hexadecimal digits, `s`
+the sub-block in its region, `(x & 0xC) | (z & 0xC) >> 2`. A block's **centre** is its rounded coordinate
+sign-extended, `<< 17` (in 32 bits), plus half its size (`0x10000`, `0x40000`, `0x100000` for the levels 4, 2, 0).
+
+The original keeps the blocks it read in a cache (up to 1,200, the least used dropped first); a block it does not
+find in the library is absent: no heights, no ground. Which blocks are kept never changes a height; `Ground` keeps a
+few of each level the same way. SCE 1.5's two maps have the same 677 names: 152 regions, 9 of them with heights, and
+525 sub-blocks; 131 files differ between them (**verified** 2026-12-19).
+
+## The format
+
+Little-endian. A block's file is read by its level from its first byte; what an object holds of another class follows
+as a **record**: a 16-bit length (the class number and the body; 0: absent, nothing follows), the class number (16
+bits), the body. The original checks that a record read exactly its length (else its fatal error 5).
+
+| Class | What |
+|---|---|
+| `0x2003` | a tile: a list of items |
+| `0x2004` | a cell's objects (`CellObjects`: the buildings and units placed in the cell; **planned**, M6) |
+| `0x2005` | a polygon item: style, a word, a detail size, the count of points, the points (z, x: 16 bits each) |
+| `0x2006` | a mesh item: the ground's faces (below) |
+| `0x200E` | a points item: a colour (8 bits), the count of points, the points |
+
+A **region**'s file: its flags (16 bits); when bit 0 is set, its coarse heights (0x222 bytes: a word read by nothing,
+the 16 quarters of 16 km by `(x & 0xC) | (z & 0xC) >> 2`, the 256 cells by `(x & 0xF) << 4 | (z & 0xF)`, all 16-bit
+metres); its tile as a record. A **sub-block**'s file: a 16-bit word (0 in every file, read and never used), its tile
+as a record, then its 16 cells by `(x & 3) << 2 | (z & 3)`, each a tile and the cell's objects as records.
+
+A **tile**'s body: the count of items (16 bits), the items' lengths added up (16 bits: the original sizes its copy
+by it), then each item as a record whose class is one of the three items. The original copies the items as they lie
+(in memory each item starts with its class's vtable in place of the class number).
+
+A **mesh** item, its offsets counted from the item's first byte (its class number):
+
+| Offset | Field |
+|---|---|
+| 0 | the class number |
+| 2 | the item's bytes after the class number |
+| 4 | the radius |
+| 6, 0xC, 0x12 | the box's lowest and highest corner, the centre: (z, x, y) each |
+| 0x18 | the face radius: a group of near faces farther than this from a point is passed over |
+| 0x1A, 0x1C, 0x1E | the vertices of the low, far and near detail (the last: all) |
+| 0x20, 0x22, 0x24 | the faces' ends: the low faces are `0..`, the far ones `0..faceEndFar`, the near ones `faceEndFar..faceEnd` |
+| 0x26 | the vertices' offset |
+| 0x28 | the faces' offsets, 16 bits each, `faceEnd` of them |
+
+A vertex is (z, x, y) in metres (16 bits each) from the sub-block's centre; a face its normal (z, x, y), its count of
+corners and their vertex numbers. In SCE 1.5 the meshes lie only in the sub-blocks' own tiles, a mesh's box is its
+vertices' bounds, its last face ends 2 bytes before the item, and no near face is vertical (**verified** 2026-12-19).
+
+`MapRegion::open` and `MapSubBlock::open` take the file's bytes and check more than the original, so a damaged block
+is refused (`MapError`, `badOffset()` where the faulty part starts), never read out of its bytes: a part past the end
+(`CutShort`), bytes after the block (`AfterEnd`), a record whose length is not what its parts read (`RecordLength`), a
+record of another class than its place (`WrongClass`), an item no tile holds (`UnknownItem`, the original's fatal
+error 5), a tile's count below 0 (`TileCount`) or its items' bytes not theirs (`TileBytes`), a polygon or points item
+whose length is not its points' (`ItemLength`), and a mesh whose head, face offsets or vertices run past it
+(`MeshCutShort`), whose byte count is not its item's (`MeshSize`), whose counts are negative or out of order
+(`MeshCounts`), with a face past it or of fewer than 3 corners (`MeshFace`) or naming no vertex (`MeshCorner`). The
+game's files meet every check; the original reads such damage past its buffers.
+
+## The ground's heights
+
+`meshHeightAt(mesh, z, x)`: the point in metres from the sub-block's centre. Outside the box's z or x: none. Else the
+near faces in their order, in **groups** of faces that start at the same vertex: when the group's first vertex is
+farther than the face radius (the original's length without a root of the two differences, each **wrapped to 16
+bits**), the group is passed over; else each face whose outline holds the point gives the height on its plane through
+its first vertex `v`: `v.y + ((v.x - x) n.x + (v.z - z) n.z) / n.y`, the products and the sum in 32 bits (they wrap),
+the quotient truncated, the sum in 16 bits. A face that does not hold the point leaves its group open, so the next
+face of the group measures the distance again (the same answer). A vertical face holding the point divides by 0: the
+original's division fault, which `meshHeightAt` returns.
+
+`meshFaceHolds`, the outline seen from above: for each edge from the corner before (the last corner first), `side =
+(a.x - b.x)(z - a.z) + (b.z - a.z)(x - a.x)` in 32 bits; a negative side is outside; a side of 0 **holds the point at
+once**, without the edges after it, so a point on the line of an edge, beyond the face, is held when the edges
+before it agree (the original's way, kept).
+
+`Ground::height(z, x)` (world units): the region of the point's block; no region, no heights, or the cell's coarse
+height 0 (the sea): 0. Else the point `(z - centre) >> 5` and `(x - centre) >> 5` in 16 bits from the sub-block's
+centre, asked of each item of the sub-block's own tile in its order: the first mesh that holds it gives its height
+`<< 5`; none, or no sub-block: 0. A height can be below 0.
+
+`Ground::regionHeight(z, x, detail)`: the region's cell value (the original's detail 4) or the quarter's (any other
+detail), in metres, clamped to 0..2000 (the original logs `AltRegion = %ld` first: `outOfRange`), `<< 5`; no region
+or no heights: 0. The AI, the player's step and the missiles use it (**read**).
+
+## The player's look at the ground
+
+The player's flight model looks at the ground every few steps (**verified** 2026-12-19 against the references, 1,136
+looks in the eight runs of the four, 94 of them above 0 m): at its object's position plus the flight path's direction
+`>> 5` (16 m ahead; the trace's `player.path.axis0.x` and `player.path.axis2.x`, the first column), the height `>> 5`
+in metres, 0 when it is not above 0. `player.ground.check_in` counts down each step and the look comes when it was 0
+or less; the original then sets it to 32, 16 or 8 by the height above the ground and right after to 2 in any case (**read**; a
+slip, kept): 2 over the ground, 16 at 0, so the look comes every third step over land and every 17th over the sea.
+The position is the one at the end of the step (the live flights'; the older modes' looks in the references were all
+over the sea). Over SCE 1.5's map the live
+flights fly over `MAP.LBB` (`T_FTOFF_CLIMB`'s heights are `MAP.LBB`'s, not `MAP0.LBB`'s: `lbb.md` "Finding a game
+file"). The flight model itself is M3 step 7.
+
+## Tests
+
+- `tests/unit/data/MapTests.cpp` (every platform): the block coordinates, centres (the 32-bit wrap) and names; a
+  region with and without heights and a sub-block with a mesh, cells, points and objects read whole; damaged blocks:
+  cut at every length, a byte after the end, every error above at its offset; every byte of a sub-block changed: each
+  refused or read, never read past.
+- `tests/unit/sim/GroundTests.cpp` (every platform): a mesh's heights on its planes, the box, the quotient truncated
+  both ways, the 16-bit sum; a point on the line of an edge; the far faces, the groups and the face radius (0, below
+  0); the 16-bit distance; a vertical face's fault; `Ground` over blocks written by the test: a mesh's height, the sea,
+  absent regions and sub-blocks, a region without heights, negative coordinates, a damaged block (taken as absent, its
+  error and name kept), the coarse heights and their clamps, the blocks kept.
+- `tests/unit/data/MapGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): every block of `MAP.LBB` and `MAP0.LBB`
+  reads at its name's level, every name is its coordinates', the counts above.
+- `tests/unit/sim/GroundGameTests.cpp` (the desktop, with `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`): each look at the
+  ground in the four references' eight runs gives the recorded `player.ground.height` and `check_in`.
+- `tests/unit/fsimcode/GroundOriginalTests.cpp` (Windows x86, with the game): the original's own routines run from the
+  player's `FSIM.LBB` with its cache of map blocks filled beforehand in the original's memory layout (nothing loaded,
+  no file read): the mesh's height under 3.5 million points near every mesh of both maps and 3 million under meshes
+  made with any values (division faults included), the ground's height at 3.4 million points over both maps, the
+  coarse heights of every cell and quarter of both maps and of tables made with any values (the clamps and their
+  message): no difference; deliberate faults give thousands. About 5 s in Release, a minute in Debug.
