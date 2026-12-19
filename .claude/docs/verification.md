@@ -233,8 +233,8 @@ random moments: the same trace as the original's.
 ## Record and replay
 
 A flight recorded by this program and played back by it gives the same trace. In the older modes the track is enough.
-For `FM15` the split must be the same too: how, `decisions.md` "Waiting for Marek" (leaning to a fixed split in live
-flight, confirmed in M3). Either way works (M3 step 10): a forced split replays by itself, and a flight flown by the
+For `FM15` the split must be the same too: our live flights use a fixed split of 0 (`decisions.md`, 2026-12-19), so
+they replay by themselves. Either way works (M3 step 10): a forced split replays by itself, and a flight flown by the
 clock replays from each step's time (`--clock-from`).
 
 ## The simulation's gate
