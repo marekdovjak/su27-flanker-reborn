@@ -22,8 +22,15 @@ struct Bytes
     std::array<uint8_t, N> bytes{};
     size_t size = 0;
 
+    // Each write checks its place against N: a test that writes past its buffer fails, and the check keeps the
+    // helpers of each size apart (GCC 14 folds identical ones and then warns of bounds with the other's size).
     void put8(uint32_t value)
     {
+        if (size >= N)
+        {
+            CHECK(size < N);
+            return;
+        }
         bytes[size++] = static_cast<uint8_t>(value);
     }
     void put16(uint32_t value)
@@ -38,6 +45,11 @@ struct Bytes
     }
     void set16(size_t at, uint32_t value)
     {
+        if (at + 2 > N)
+        {
+            CHECK(at + 2 <= N);
+            return;
+        }
         bytes[at] = static_cast<uint8_t>(value);
         bytes[at + 1] = static_cast<uint8_t>(value >> 8);
     }

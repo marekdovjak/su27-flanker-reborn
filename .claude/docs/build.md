@@ -213,5 +213,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
 - `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.
+- GCC 14 (A) warns where the other compilers do not, and only A's build shows it (`--vm`):
+  - `-Warray-bounds` on a helper template whose body does not depend on its size: GCC folds the instances of two
+    sizes into one and checks the bounds with the other's size. A check of the place against the size in the body
+    (the tests' `Bytes<N>`) keeps them apart.
+  - `-Wunused-value` on `T value;` of an aggregate with default member initialisers of `std::string_view`: written
+    `T value{};` (the tests' `SampleFlight`).
 - The first run of a newly built test program can take seconds longer than the tests themselves (the virus scanner
   reads the new file); `--duration=true` gives the tests' own times.

@@ -73,7 +73,7 @@ TraceNoise noiseOf(std::string_view text)
 
 TEST_CASE("trace compare: two traces of the same flight")
 {
-    SampleFlight other;
+    SampleFlight other{};
     other.writer = "the recorder 2.0"; // who wrote it is not compared
     const Opened a{SampleFlight()};
     const Opened b{other};
@@ -90,7 +90,7 @@ TEST_CASE("trace compare: two traces of the same flight")
 
 TEST_CASE("trace compare: a field changed")
 {
-    SampleFlight changed;
+    SampleFlight changed{};
     changed.changeStep = 6;
     changed.changeObject = 1;
     changed.changeBy = 1;
@@ -122,7 +122,7 @@ TEST_CASE("trace compare: a field changed")
 
 TEST_CASE("trace compare: objects in another order")
 {
-    SampleFlight swapped;
+    SampleFlight swapped{};
     swapped.swapFrom = 4;
     const Opened a{SampleFlight()};
     const Opened b{swapped};
@@ -163,7 +163,7 @@ TEST_CASE("trace compare: objects in another order")
 
 TEST_CASE("trace compare: one trace shorter, one cut short")
 {
-    SampleFlight shorter;
+    SampleFlight shorter{};
     shorter.steps = 7;
     const Opened a{SampleFlight()};
     const Opened b{shorter};
@@ -180,7 +180,7 @@ TEST_CASE("trace compare: one trace shorter, one cut short")
     CHECK(result.records == 7);
 
     // Cut short at the same length: the end differs, with its reason.
-    SampleFlight full;
+    SampleFlight full{};
     full.steps = 7;
     SampleFlight cut = full;
     cut.end = TraceEnd::CutShort;
@@ -208,7 +208,7 @@ TEST_CASE("trace compare: one trace shorter, one cut short")
 
 TEST_CASE("trace compare: one more object, another head")
 {
-    SampleFlight extra;
+    SampleFlight extra{};
     extra.extraFrom = 8;
     const Opened a{SampleFlight()};
     const Opened b{extra};
@@ -230,7 +230,7 @@ TEST_CASE("trace compare: one more object, another head")
     compareTraces(a.reader, b.reader, noiseOf("where id=99"), none);
     CHECK(none.count() == 0);
 
-    SampleFlight mode;
+    SampleFlight mode{};
     mode.mode = "FM11";
     mode.otherControls = true;
     mode.otherDamageType = true;
@@ -255,7 +255,7 @@ TEST_CASE("trace compare: one more object, another head")
 
 TEST_CASE("trace compare: a newer trace's extra fields are not compared")
 {
-    SampleFlight newer;
+    SampleFlight newer{};
     newer.newer = true;
     const Opened a{SampleFlight()};
     const Opened b{newer};
@@ -283,7 +283,7 @@ TEST_CASE("trace compare: a newer trace's extra fields are not compared")
 
 TEST_CASE("trace compare: noise leaves a difference out")
 {
-    SampleFlight changed;
+    SampleFlight changed{};
     changed.changeStep = 6;
     changed.changeObject = 1;
     changed.changeBy = 1;
@@ -397,7 +397,7 @@ TEST_CASE("trace compare: the noise list's text")
 
 TEST_CASE("trace compare: a noise list naming a field neither trace has")
 {
-    SampleFlight newer;
+    SampleFlight newer{};
     newer.newer = true;
     const Opened a{SampleFlight()};
     const Opened b{newer};

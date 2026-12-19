@@ -191,7 +191,7 @@ TraceError openRaw(const Raw& raw)
 
 TEST_CASE("trace: a flight written and read back")
 {
-    SampleFlight flight;
+    SampleFlight flight{};
     const Written written(flight);
     REQUIRE(written.error == TraceWriteError::None);
 
@@ -528,7 +528,7 @@ TEST_CASE("trace: the writer's order of calls and its values")
 
 TEST_CASE("trace: a run cut short and an unfinished one")
 {
-    SampleFlight flight;
+    SampleFlight flight{};
     flight.steps = 4;
     flight.end = TraceEnd::CutShort;
     flight.reason = "the game ended the flight";
@@ -873,7 +873,7 @@ TEST_CASE("trace: damaged traces refused with their reason")
 
 TEST_CASE("trace: every cut of a trace and every byte changed")
 {
-    SampleFlight flight;
+    SampleFlight flight{};
     flight.steps = 3;
     flight.objects = 2;
     flight.end = TraceEnd::CutShort;
@@ -931,8 +931,8 @@ TEST_CASE("trace: every cut of a trace and every byte changed")
 
 TEST_CASE("trace: a newer trace read by its fields' names")
 {
-    SampleFlight older;
-    SampleFlight newer;
+    SampleFlight older{};
+    SampleFlight newer{};
     newer.newer = true;
     const Written a(older);
     const Written b(newer);

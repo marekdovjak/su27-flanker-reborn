@@ -39,6 +39,7 @@ None.
 | 2026-12-18 | **The phones' budgets**: the simulation in a thread of its own with the stack and heap it asks for (about 256 KB of stack, the heap it needs up to 64 MB); the CPU is plentiful (thousands of objects a step); the E7's GPU is the limit (about 4 whole screens in a 60 Hz frame): little overdraw there, or 30 frames a second (`architecture.md` "The budgets"). |
 | 2026-12-19 | **The recorder of the references** (M2): Marek's own harness on the developer's machine, outside this repository, extended to write this project's trace format with the portable trace code of `data`. It already forces the `FM15` split, fixes the random seed and gives keys per step. The addresses and layouts of the original's state stay out of the public repository; only this machine records references for now. A recording mode in the public shim later, if others ever need to record (`verification.md` "The oracle"). |
 | 2026-12-19 | **The trace** (M2): binary, versioned, the names of the fields listed once in the head; `tools/trace-diff` prints any step as text. The reader and writer in `data`, shared by the simulation and the recorder. The references: the simplest demo track, a demo track with AI, two calm live flights with scripted controls (a take-off and climb, a cruise with turns), the `FM15` split forced to 0 and the seed fixed, each recorded twice; kept as local material in a folder given to CMake (like `REBORN_GAME_DIR`), never committed. |
+| 2026-12-19 | **M3's questions**: the fixed split of our own live flights is **0** (all eight 128 Hz steps before the objects, as the references are recorded), if way (2) of item 2 below is confirmed; the Mac check (M3 step 12) stays in M3, Marek connects a Mac; the game's files may be copied to the E7's and the 808's memory cards for the simulation's runs there (never into the repository). |
 
 ## Waiting for Marek
 
@@ -49,4 +50,5 @@ None.
    flight, as the original on a perfectly regular clock, so every track replays exactly with no extra file and the
    simulation does not depend on the picture rate (the wall-clock split as an option); (3) nothing, as the original.
    The original's own split is the same at every run while no picture is late (**verified** 2026-12-17): way (2) is
-   that case. **Leaning to (2)** (Marek, 2026-12-17), not decided: confirmed or changed in M3.
+   that case. **Leaning to (2)** (Marek, 2026-12-17), with the split 0 (2026-12-19); confirmed or changed at the end
+   of M3 step 10.
