@@ -224,7 +224,7 @@ passed stays in the gate.
 |---|---|
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
-| M3 | the first demo track and the first live flight: the state at every step, on x64 and on ARM |
+| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`, **planned**), on x64 and on ARM |
 | M4 | the frames of M4's comparison |
 | M5 | the independence tests |
 | M6 | each part's reference flights as it ends; at the end every set |

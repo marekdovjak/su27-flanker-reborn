@@ -62,6 +62,7 @@ _Last updated: 2026-12-19_
   "The reference flights".
 - **M2's end**: `tools/check.sh` passes (2026-12-19), B's tests also on the phone that answered; waiting for Marek:
   `--vm` (the VM's runner did not answer) and the other phone, so Symbian A has not run M2's tests yet.
+- **M3's steps written** (2026-12-19, below).
 
 ## M0: the Symbian question
 
@@ -186,18 +187,111 @@ Windows, Linux and Symbian (A and B); and the four reference traces, each record
 
 ## M3: the headless simulation
 
-- Missions (`*.MIS`, every version), the time loop in both modes, the object list, the player's flight model (the
-  older 1/16 s step and the 128 Hz step), the controls; tracks played; the `FM15` split taken from the trace.
-- `--trace` (the simulation writes M2's format; `tools/trace-diff` compares it with the references).
-- The split of the 128 Hz steps in live flight as the original computes it (`verification.md`), then `decisions.md`
-  item 3 confirmed with Marek (leaning to a fixed split).
-- The headless simulation built for the phones; the same trace there.
-- Once on a Mac: `core`, `data` and their tests built with Apple Clang for ARM64, and the same trace (the first
-  check of Apple's compiler before M7).
-- The facts of the flight model and the missions written into this project's docs as they are implemented.
+What is there from M2: the libraries and the lookup of a data file (`lbb.md`), `FSIM.LBB` read by address
+(`PeImage`), `core`'s x86 layer and fixed-point math, the trace and `tools/trace-diff` (`trace.md`), the recorder on
+this machine, the four references in `REBORN_TRACES_DIR` (`verification.md` "M2's four"). What the first flights need
+(their files read 2026-12-19): `AIR1.TRK` is an `FM10` file with one flight group, the player's, starting with a
+take-off from a runway and no weather record; `T_FREEF.MIS` and `T_FTOFF.MIS` are `FM10` files flown live as `FM15`,
+the first starting in the air, the second on a runway. So the ground, the take-off and the airfields come with `AIR1`;
+the 128 Hz step with the live flights.
 
-Done when the simplest demo track and one live flight give the original's state at every step, on x64 and on ARM, and
-a step fits the phones' budget.
+The steps (1, 2 and 3 do not depend on each other and can go at once; 6 needs 1 and 2):
+
+1. **The mission and track files** (`data`): the version (`FM10`..`FM15`, the extra head before it; a recorded network
+   game refused with a clear message), the head, the title and the briefing, the records (flight groups with their
+   routes and, from `FM15`, the starting waypoint; ground and sea units, failures, the weather, target marks, map hits,
+   craters, the recorder's callsign) with the original's limits, then a track's step records (the steps between them,
+   the keys, the controls that changed, packets walked past). Tests: files written by the tests, damaged ones too (cut
+   short, a length past the end, a count, side or type past the original's limits, an unknown version); locally every
+   `*.MIS` and `*.TRK` of the game folder and of `New missions` reads, and `AIR1.TRK`'s and `SWEEP1.TRK`'s steps reach
+   their references' last step. Docs: `mission.md` (new, its line in `docs-index.md`), `data.md`.
+2. **The player's state in the trace**: the step fields grow by name, without a new version (`trace.md`), by the
+   player's flight model (`player.*`: the regime, the angle of attack and the sideslip, the fine speed, the mass and the
+   fuel, the engines, the controls as given and as the flight model reads them, the trims, the autopilot's modes, the
+   switches, the ground's height under the nose, the fine pose of the 128 Hz step), so `trace-diff` names the first
+   wrong inner value, not only its effect on the pose. The recorder writes them; the four references recorded again,
+   twice each, the same and still without noise; M2's gate passes on the new folder. Docs: `trace.md`,
+   `verification.md` "M2's four".
+3. **`core`: the generators and the pose math**: the simulation's random generator and its draw in a range, the clouds'
+   generator; the axes turned by heading, pitch and roll, poses and vectors multiplied and composed, the axes
+   orthonormalised and the cheaper correction step, the fine forms (`<< 3`) and the conversions between the two; the
+   one routine that takes a square root on the FPU done in integers with the FPU's rounding. Checked as M1 step 6:
+   against the original's own routines run from the player's `FSIM.LBB` (x86), over millions of arguments; the
+   generators over the start of their sequences. Docs: `core.md`.
+4. **The world and `--trace`** (`sim`, `app`): the object list in the original's order (ids and their table, flags,
+   adding, removing, messages), the events by their time, the clock, the step loop of both modes in the original's
+   order (`verification.md` "The original's two modes of time") with the split as an input; a mission loaded into it
+   (its head applied: the clock, the seed, the side, the options; the flight groups as events; the player's aircraft
+   spawned with its type and kind from the tables of `FSIM.LBB` and `SHPLIB.LBB`'s kinds, placed on the runway from
+   `FSIM.LBB`'s airfields; `FM10` with `MAP0.LBB`; the clouds' generator advanced as the cloud layer's making does);
+   the player placed, not flying yet. The trace written by the simulation by name. `reborn --game <folder> --play
+   <track> --headless --trace <file> [--steps <n>]`: no window, as fast as it runs. A `ctest` `sim-<flight>` per
+   reference flight runs it and `trace-diff` against the reference (with the game and `REBORN_TRACES_DIR`); it passes
+   while the first difference is not before the step the flight reached (`tests/tracks/`, raised as the steps land;
+   `trace-diff --until <step>`), so what once agreed stays. Checked: `AIR1`'s head and records the same up to the
+   first field the flight model sets (the clock, the generators, the object list; the player's id, kind, side, flags,
+   health and its place on the runway); every mission and track of the game folder loads. Docs: `sim.md` (new, its
+   line in `docs-index.md`), `app.md`, `trace.md`, `verification.md`, `build.md`.
+5. **The track played** (`sim`): the step records at their clock: the keys through the key handler's part of the
+   simulation (the switches, the throttle's detents, the master modes, the autopilot's keys, the player's commands,
+   the quit; the view and sound keys left to the picture), the controls and the look angles each step; the end at the
+   last record or the track's own quit, and a flight the game ends. Checked: `AIR1` gives its reference's count of
+   steps and its end, and the controls as given at every step; unit tests of the key handler's effects. Docs:
+   `sim.md`, `mission.md`.
+6. **The ground under the aircraft** (`data`, `sim`): the map's blocks in `MAP.LBB` and `MAP0.LBB` (their names, the
+   coarse heights, the mesh items), the ground's height under a point and the coarse height of a region. Tests: blocks
+   written by the tests, damaged ones too; locally every block of both maps reads; the height at the points the
+   references' player flew over equals the recorded `player` ground height wherever the original refreshed it
+   (step 2). Docs: `map.md` (new, its line in `docs-index.md`), `data.md`.
+7. **The player's flight model, the older mode** (`sim`): the player's 1/16 s step: the atmosphere (the weather
+   record or the default), the constants and the tables by Mach read from `FSIM.LBB` at their places, the regimes (on
+   the ground, flight, slow, falling, departure, the Cobra, destroyed), the engines and the fuel, the controls with the
+   trims and the autopilot, the switches' travel, the mass and the stores' drag, the ground effect, the take-off, the
+   older move once a step; the original's slips kept; of the avionics only what `AIR1` reaches and the trace sees (the
+   rest M6c). Checked: `AIR1` the same as its reference at every step and field (`trace-diff` exit 0, no noise):
+   `sim-AIR1` whole, M3's first gate. Docs: `flight-model.md` (new, its line in `docs-index.md`), `sim.md`, `data.md`
+   "FSIM.LBB as data".
+8. **Live flight in the air** (`sim`, `app`): a mission flown live as `FM15` (the branches that check the version, in
+   the reading and the loading), the player's 128 Hz step (the fine pose and position, the turn by the rates, the
+   correction step) split around the objects' step by the given split, the keyboard's controls (the stick keys'
+   growing steps, the throttle keys), the seed given; where the keyboard's controls are read (per step or per picture)
+   found and documented. `reborn --game <folder> --mission <file> --headless --trace <file> --steps <n> --seed <n>
+   --split <n> [--keys <script> | --controls-from <trace>]` (the script as the recorder's). Checked: `T_FREEF_TURNS`
+   the same at every step, `sim-T_FREEF_TURNS` whole. Docs: `flight-model.md`, `sim.md`, `app.md`.
+9. **Live take-off**: the ground under the 128 Hz step, a live mission's place on the runway, the throttle's
+   detents, the gear raised, the climb and the altitude held. Checked: `T_FTOFF_CLIMB` the same at every step,
+   `sim-T_FTOFF_CLIMB` whole. Docs: `flight-model.md`, `sim.md`.
+10. **The clock** (`sim`, `app`): the time loop as the original computes it from the clock (the steps due, the split
+    from the time past the last step, the picture's period and its levels, a late picture's lateness, accelerated
+    time, the pause), the clock's advances an input and never read by the simulation (`architecture.md` "Time"). And
+    what the simulation reads that the picture writes (the drawn poses moved ahead, the controls if read per picture),
+    found by reading the original and documented; where such a value exists, the pictures' moments are part of the
+    clock's input, headless a picture after each step (the original at the normal speed). Checked: a live flight the
+    original flies with its own split, the recorder writing each step's time, replayed from that time: the same splits
+    and the same state at every step; one advance sequence replayed headless and with irregular pictures: equal traces.
+    Then `decisions.md` "Waiting for Marek" 2 confirmed with Marek; live flight follows it. **`GENERAL5`** (one
+    missile's pose differs at 4 and 8 times, `verification.md` "Recording a reference" 7): its cause named here if the
+    reading finds it; checked in M6c when missiles fly: `GENERAL5` at the normal speed as a reference, and an 8-times
+    run reproduced from its recorded picture moments. Docs: `sim.md`, `architecture.md` "Time", `verification.md`,
+    `decisions.md`.
+11. **The same trace everywhere, and the phones' budget**: the headless simulation as a program of its own on Symbian
+    (B and A; the game's files read from the memory card, the trace written there and compared on the PC); the three
+    flights in EKA2L1 and on the E7 and the 808, on Windows x64 (Debug and Release) and Linux (GCC, Clang): every trace
+    equal to its reference; the worst step of each flight timed on the phones against the budget (`architecture.md`
+    "The budgets"); the `sim-*` tests in `tools/check.sh`. Docs: `build.md`, `verification.md` "Determinism across
+    builds", "Performance".
+12. **Once on a Mac**: `core`, `data`, `sim` and their tests built with Apple Clang for ARM64, the three flights' traces
+    the same: the first check of Apple's compiler before M7. Needs a Mac on the network (`setup.md` "macOS, iPadOS,
+    iOS"); without one it moves to M7. Docs: `build.md`, `setup.md`.
+
+Each step updates the docs of what it builds, the facts of the original it implements included (the loop, the
+missions, the flight model; `.claude/rules/original.md`); each new portable test also runs on Symbian (`build.md` "The
+tests"); a change in `sim` runs the `sim-*` tests before it lands.
+
+Done when `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB`, played or flown headless, give their references' state at every
+step and field (`trace-diff` exit 0, no noise) on Windows x64, Linux and ARM (Symbian B and A in EKA2L1 and on the E7
+and the 808); every mission and track of the game folder loads; the live split is decided in `decisions.md`; the worst
+step of those flights on the E7 fits the budget; and the `sim-*` tests run in the local check (M3's gate).
 
 ## M4: the classic renderer (flat)
 
