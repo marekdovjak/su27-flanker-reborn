@@ -4,7 +4,10 @@ reborn_add_library(data
     Crc16.h Library.h Library.cpp FileLookup.h FileLookup.cpp
     Palette.h Palette.cpp Pcx.h Pcx.cpp Picture.h Picture.cpp Font.h Font.cpp
     Trace.h Trace.cpp TraceCompare.h TraceCompare.cpp TraceKeys.h TraceKeys.cpp
+    Frame.h Frame.cpp FrameCompare.h FrameCompare.cpp FrameManifest.h FrameManifest.cpp
     Mission.h Mission.cpp TrackSteps.h TrackSteps.cpp
     Map.h Map.cpp
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp
+    Model.h Model.cpp Symbol.h Symbol.cpp PictureTables.h PictureTables.cpp TimeOfDay.h TimeOfDay.cpp
+    HudLayout.h HudLayout.cpp
 )

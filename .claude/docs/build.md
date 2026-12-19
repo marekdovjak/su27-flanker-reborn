@@ -4,8 +4,8 @@
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
-`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff` and `tools/headless`
-(`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff` and
+`tools/headless` (`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all.
 
@@ -34,9 +34,11 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
   compared (`verification.md` "The reference flights"); `SimFlight.cmake`, a reference flight run by the simulation and
-  compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate").
+  compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate");
+  `reborn_frame_samples`, the frames, masks and manifests `frame-diff`'s cases compare (`frames.md` "Tests").
 - `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
+- `tools/frame-diff/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-diff").
 - `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
   headless").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
@@ -73,7 +75,7 @@ tests also compare `core`'s fixed-point math with the original's own routines (`
 about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff` and `tools/headless`),
+`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff` and `tools/headless`),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine
@@ -190,8 +192,8 @@ CMake (empty: the tests that need them are skipped).
   third-party code in the renderers (the GL headers) will need a list of their own when `render_gl` gets code.
 - **Tests** are not libraries: `tests/` may include anything.
 - **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
-  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` uses `data`,
-  `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
+  with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` and
+  `frame-diff` use `data`, `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
   the Mac without the app. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
   with the Symbian toolchains: "Building for Symbian"). The check of the includes does not look at them.
 
@@ -230,8 +232,8 @@ The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/`, `tests/un
 on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
-`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `GroundGameTests.cpp`,
-`WorldGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
+`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
+`GroundGameTests.cpp`, `WorldGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
 set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp` and `GroundGameTests.cpp` also get
 the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
@@ -239,15 +241,16 @@ the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_D
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
-on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures and fonts,
-`sim`'s ground and `render/classic`'s rasteriser (`render-classic.md` "Tests") with the original's routines (`OriginalCall.asm` assembled with
+on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures, fonts and
+time windows, `sim`'s ground and `render/classic`'s rasteriser (`render-classic.md` "Tests") with the original's routines (`OriginalCall.asm` assembled with
 `/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
 `reborn_capture_check` (`app-capture-cockpit`, `app-capture-pcx` and their `-equal`, ordered by fixtures; `app.md`
 "Tests"). The cases of `tools/trace-diff`, also on Linux: `trace-samples` writes the traces into the build folder,
 then each `trace-diff-*` runs the program through `tests/tools/ExpectExit.cmake`, which checks its exit code and a line
-of its output (`trace.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
+of its output (`trace.md` "Tests"). The cases of `tools/frame-diff` the same way: `frame-samples` writes the frames,
+masks and manifests, each `frame-diff-*` runs the program (`frames.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
 `reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
@@ -268,6 +271,7 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 
 ## Traps
 
+- **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
 - `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.

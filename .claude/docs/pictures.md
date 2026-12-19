@@ -54,7 +54,7 @@ The 236 colours are a table of `FSIM.LBB` (3 bytes each, R, G, B, 8 bits a compo
 | the cockpit's kept colours, 7 of 16 bytes (R, G, B as 32 bits, the index, 3 unused) | `0x4632A0` | `readGamePalette` |
 
 Colours 160..235 are the day's colours: the time of day replaces them, interpolated between its keys (files
-`c0000.bin`..., **read**; planned with the scene). The count of SCE 1.5 is 160 (**verified** 2026-12-19, the file
+`c0000.bin`..., read by `data`: `models.md` "The time of day"; the interpolation planned with the scene). The count of SCE 1.5 is 160 (**verified** 2026-12-19, the file
 holds it and only the nearest colour reads it): a picture is never mapped to a day's colour. The map and the clock
 have a palette of their own, made in code by the original (**read**; planned with the map's view).
 

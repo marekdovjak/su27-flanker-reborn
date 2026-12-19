@@ -274,6 +274,8 @@ std::string_view mapErrorText(MapError error)
         return "a mesh's face runs past its item or has fewer than 3 corners";
     case MapError::MeshCorner:
         return "a mesh's face names a vertex it does not have";
+    case MapError::CellObjects:
+        return "a cell's objects: a wrong count or length, or a kind beyond the kinds";
     }
     return "an unknown error";
 }
@@ -422,7 +424,14 @@ MapError MapSubBlock::open(std::span<const uint8_t> file)
         error = reader.tile(cells_[i].tile);
         if (error == MapError::None)
         {
+            const size_t at = reader.offset();
             error = reader.record(MapClass::CellObjects, cells_[i].hasObjects, cells_[i].objects);
+            CellObjectList list;
+            if (error == MapError::None && cells_[i].hasObjects &&
+                (error = list.open(cells_[i].objects)) != MapError::None)
+            {
+                error = reader.fail(error, at);
+            }
         }
     }
     if (error == MapError::None && !reader.atEnd())
@@ -436,6 +445,51 @@ MapError MapSubBlock::open(std::span<const uint8_t> file)
         badOffset_ = bad;
     }
     return error;
+}
+
+MapError CellObjectList::open(std::span<const uint8_t> body)
+{
+    *this = CellObjectList();
+    if (body.size() < 2)
+    {
+        return MapError::CellObjects;
+    }
+    const int16_t count = static_cast<int16_t>(read16(body, 0));
+    if (count < 0 || count > kCellObjectsMax ||
+        body.size() != 2 + sizeof(CellObjectRecord) * static_cast<size_t>(count))
+    {
+        return MapError::CellObjects;
+    }
+    for (int16_t i = 0; i < count; ++i)
+    {
+        const CellObjectRecord entry =
+            recordAt<CellObjectRecord>(body, 2 + sizeof(CellObjectRecord) * static_cast<size_t>(i));
+        if ((entry.kind & kCellObjectKindBits) >= kObjectKinds)
+        {
+            return MapError::CellObjects;
+        }
+    }
+    body_ = body;
+    count_ = count;
+    return MapError::None;
+}
+
+CellObjectRecord CellObjectList::entry(int32_t index) const
+{
+    return recordAt<CellObjectRecord>(body_, 2 + sizeof(CellObjectRecord) * static_cast<size_t>(index));
+}
+
+CellObjectList MapCell::objectList() const
+{
+    CellObjectList list;
+    list.open(objects);
+    return list;
+}
+
+bool cellObjectKept(const CellObjectRecord& entry, const ObjectKindTable& kinds, int32_t objectDetail)
+{
+    const ObjectKind& kind = kinds[entry.kind & kCellObjectKindBits];
+    return kind.hasShape && static_cast<int32_t>((kind.flags & kKindDetailBits) >> 12) <= (objectDetail & 3);
 }
 
 } // namespace reborn::data

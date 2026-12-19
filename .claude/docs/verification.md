@@ -11,7 +11,8 @@ oracle; not part of this repository). Status: the oracle is defined (M2, before 
 ## Scope
 
 Owns: the original's two modes of time as far as checking goes, the reference flights, the oracle (its trace's format
-and `tools/trace-diff`: `trace.md`), frames and the debriefing, the independence of the simulation, record and replay, the gate by stage, determinism
+and `tools/trace-diff`: `trace.md`), frames and the debriefing (the frame's format and `tools/frame-diff`:
+`frames.md`), the independence of the simulation, record and replay, the gate by stage, determinism
 across builds, CI and local tests, performance. Does not own: what the simulation computes (the area docs), the
 libraries and the time loop's design (`architecture.md`).
 
@@ -27,7 +28,8 @@ libraries and the time loop's design (`architecture.md`).
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 
-The trace's format, its code and `tools/trace-diff`: `trace.md`. Planned: `tests/data/`.
+The trace's format, its code and `tools/trace-diff`: `trace.md`; the frames' format, its code and `tools/frame-diff`:
+`frames.md`. Planned: `tests/data/`.
 
 ## The original's two modes of time
 
@@ -211,6 +213,16 @@ and differs from the whole flight at step 600. The time: all 22 demos and the tw
 - Classic flat makes 8-bit frames; they are compared pixel by pixel with the original's frames at the same steps,
   wherever two runs of the original agree with each other. The count of differing pixels is reported, not only "equal
   or not".
+- **The frame's file** (`frames.md`): an 8-bit BMP any viewer shows (the final picture and its colours), with the
+  picture's inputs (the step, the picture's number, the view and its rectangle, the camera, the time of day's state),
+  the 3D world's picture before the cockpit and the HUD, and the 2D primitives the scene gave the rasteriser; a
+  manifest per flight names its frames. The references hold all three pictures' parts (`decisions.md` 2026-12-19), so
+  a difference is told apart as the 3D pipeline's (the primitives) or the rasteriser's (their pixels).
+- **`tools/frame-diff`** compares two frames, or two flights' frames by their manifests: with the reference's second
+  run (`--pair`) what the two runs disagree on is the frame's noise and is left out (pixels, colours, inputs,
+  primitives); a rectangle, the view's rectangle or a mask limits the pixels; it counts the pixels that differ (the
+  first with both values, a picture of them), names the first input or primitive that differs with both items, and
+  `--allow` sets how many pixels may still differ while a stage closes in on them.
 - The chase view moves by the wall clock between pictures (**read**): its frames are compared only where the two
   originals agree.
 - What is compared grows with the milestones: in M4 the 3D world (terrain, models, sky) with the cockpit and the HUD
@@ -333,7 +345,7 @@ code.
   itself is the reference: on Windows x86 the test maps the player's `FSIM.LBB` into its process (sections and
   relocations, no entry point, no imports), calls the routine with the same arguments and compares, over every input
   or millions of
-  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests", `render-classic.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
+  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests", `models.md` "Tests", `render-classic.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
 - Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
   of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
   the local data tests.
