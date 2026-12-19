@@ -4,6 +4,7 @@
 #   tools/check-linux.sh gcc|clang
 # Clang is REBORN_CLANG, else clang++ on PATH, else symbian-platform's own (~/symbian/sdk/bin/clang++), which builds
 # for Linux too. The build folder is ~/reborn-build/linux-<compiler> (REBORN_LINUX_WORK), off /mnt/c for speed.
+# REBORN_TRACES_DIR: the folder of the reference traces (their tests are skipped without it).
 set -euo pipefail
 compiler=${1:?gcc or clang}
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,7 +34,7 @@ clang)
 esac
 
 cmake -S "$repo" -B "$work" -G Ninja -DCMAKE_BUILD_TYPE=Release -DREBORN_BUILD_APP=OFF \
-    -DREBORN_WARNINGS_AS_ERRORS=ON "${args[@]}" > "$work.configure.log" 2>&1 \
+    -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_TRACES_DIR="${REBORN_TRACES_DIR:-}" "${args[@]}" > "$work.configure.log" 2>&1 \
     || { cat "$work.configure.log"; exit 1; }
 cmake --build "$work"
 ctest --test-dir "$work" --output-on-failure

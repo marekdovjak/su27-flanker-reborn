@@ -1,6 +1,8 @@
 # The tests that need no game data (verification.md "CI and local tests"); run with ctest. The ones that need the
 # game run only where REBORN_GAME_DIR names its folder (local material, never in CI).
 set(REBORN_GAME_DIR "" CACHE PATH "The folder of Su-27 Flanker SCE 1.5 for the local tests; empty: they are left out")
+set(REBORN_TRACES_DIR "" CACHE PATH
+  "The folder of the reference traces (the original's recordings, local material); empty: the reference tests are skipped")
 
 # On Symbian the portable unit tests are a Symbian program of their own (tests/symbian/), run on the phone or in
 # the emulator, not by ctest.
@@ -123,6 +125,16 @@ if(TARGET trace-diff)
     "step 6: split=0 random.sim=86415 clock=3749 ticks=17293822569102704646.*object 0: id=10.*  object 1: id=11 kind=101 side=1 flags=2147483649 position.x=1060 .* fuel=999 mass=18001.125"
     --dump a.trace --steps 6)
   trace_diff_test(dump-cut 0 "Steps: .*7 steps .0..6., cut short: the game ended the flight" --dump cut.trace)
+
+  # M2's gate: the reference flights, each recorded twice by the original, the same under trace-diff and the flight's
+  # noise list (verification.md "The reference flights"). Local material in REBORN_TRACES_DIR, never committed;
+  # without the folder each test is reported as skipped.
+  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS)
+    add_test(NAME reference-${flight}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferencePair.cmake)
+    set_tests_properties(reference-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Reference skipped:")
+  endforeach()
 endif()
 
 # The program's command line and the game check: none of these opens a window.

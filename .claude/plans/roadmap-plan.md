@@ -56,6 +56,12 @@ _Last updated: 2026-12-19_
   reader, noise list and comparison in `data`; `trace-diff` names the first difference, `--dump` prints steps. `trace.md`.
 - **M2 step 6 — the recorder**: ✅ Done. The harness writes the trace (this repository's writer); all 22 demos and two live
   flights recorded twice agree with themselves, no noise; a run cut short is marked. `verification.md` "Recording a reference".
+- **M2 step 7 — the reference traces**: ✅ Done. `AIR1`, `SWEEP1` (the demo with the most moving AI) and two live
+  flights (a take-off and climb from `T_FTOFF`, a cruise with four turns over `T_FREEF`), each recorded twice: the same
+  at every step, no noise; in `REBORN_TRACES_DIR`, compared by `ctest`'s `reference-*` (M2's gate). `verification.md`
+  "The reference flights".
+- **M2's end**: `tools/check.sh` passes (2026-12-19), B's tests also on the phone that answered; waiting for Marek:
+  `--vm` (the VM's runner did not answer) and the other phone, so Symbian A has not run M2's tests yet.
 
 ## M0: the Symbian question
 

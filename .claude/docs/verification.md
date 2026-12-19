@@ -4,8 +4,9 @@
 
 The simulation is faithful when it gives the original's results on the same input, step by step, in both of the
 original's modes of time. The judge is the original program itself, run by a harness on the developer's machine (the
-oracle; not part of this repository). Status: **planned**; the oracle is defined in M2, before the simulation's code
-(`.claude/plans/roadmap-plan.md`).
+oracle; not part of this repository). Status: the oracle is defined (M2, before the simulation's code): the trace,
+`tools/trace-diff`, the recorder and M2's four reference flights, which agree with themselves (`ctest`'s
+`reference-*`). The simulation and its comparison with them come in M3 (`.claude/plans/roadmap-plan.md`).
 
 ## Scope
 
@@ -18,6 +19,8 @@ libraries and the time loop's design (`architecture.md`).
 
 - `tests/unit/` — the unit tests (doctest), one program for every library; each library's tests in its doc
   (`core.md`, `data.md`, `lbb.md`, `pictures.md`), the build of them in `build.md`.
+- `tests/tools/ReferencePair.cmake` — a reference flight's two recordings compared by `trace-diff` with the flight's
+  noise list (the `ctest` tests `reference-*`, "The reference flights").
 
 The trace's format, its code and `tools/trace-diff`: `trace.md`. Planned: `tests/tracks/` (the reference flights),
 `tests/data/`.
@@ -73,6 +76,49 @@ All local: they need the game's data and the original. Never committed.
 | Vectors | single routines of the original, input to output, recorded while the original runs (the 128 Hz step first, recorded in live flight); exact whatever the wall clock does | both |
 
 The live set grows with the simulation: a few calm flights first (take-off, cruise, turns, landing), then combat.
+
+### M2's four
+
+The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice by the original under the harness
+("Recording a reference"); the tracks at 8 times the speed, the live flights at the normal speed with the seed 1234
+(`0x4D2`) and the split forced to 0:
+
+| Flight | File | Mode | Steps | What it is |
+|---|---|---|---|---|
+| `AIR1` | `AIR1.TRK` | `FM10` | 1,500 | the simplest demo: the player alone; the track quits itself |
+| `SWEEP1` | `SWEEP1.TRK` | `FM10` | 1,488 | a demo with AI: 32 objects come and go, 18 of them move, up to 20 at once and 12 moving |
+| `T_FTOFF_CLIMB` | `T_FTOFF.MIS` | `FM15` | 3,200 | a take-off from the runway, a climb, the altitude held |
+| `T_FREEF_TURNS` | `T_FREEF.MIS` | `FM15` | 3,200 | a cruise with the altitude held and four turns |
+
+- **Why `SWEEP1`**: of the demos with AI it has the most objects that move (`AIR2`: three objects, only the player
+  moves; `AEROS_D`: two aircraft); all three agree with themselves.
+- **The keys** (the step a key goes in, held one step unless said; the trace's controls show each one step later,
+  "Recording a reference" 4):
+  - `T_FTOFF_CLIMB`: Page Up at 16 and 24 (the throttle two detents up, military power), Down held 24 steps from 280
+    (the stick back), Up held 20 steps from 350 (the stick nearly back to the middle), G at 400 (the gear up), H at
+    640 (the altitude held). It leaves the runway at about step 350, climbs at up to about 35 degrees, and the
+    autopilot brings it back to a level flight by about step 1,200. The stick keys move the stick while held and
+    leave it there, so the push must nearly match the pull: Up held 2 steps longer ends on the ground, 1 step
+    shorter climbs into a loop, as does this script without H (**verified** 2026-12-19, at 8 times the speed).
+  - `T_FREEF_TURNS`: H at 8 (the altitude held), then Left, Right, Right, Left, Left, Right, Right, Left each held 10
+    steps, at 300, 700, 1100, 1500, 1900, 2300, 2600, 3000: four turns of about 20 degrees of bank, each rolled out
+    again; the altitude stays within 0.4 % of its start.
+- **Their noise**: none. The two runs of each are the same at every step, every field (**verified** 2026-12-19);
+  each flight's noise list is empty.
+- **The speed**: both live flights also give the same trace at 8 times (**verified** 2026-12-19); they are recorded
+  at the normal speed all the same ("Recording a reference" 7).
+- **Where they are**: the developer's machine only, in a folder given to CMake as `REBORN_TRACES_DIR` (`build.md`;
+  on this machine `.claude/local/traces/reference/`). In it: the traces `<flight>-a.trace` and `-b.trace`, each
+  flight's noise list `<flight>.noise.txt`, `flights.txt` (the harness's list: how each was flown) and `manifest.txt`,
+  a line per flight: `<flight> <trace a> <trace b> <noise list or ->`.
+- **The tests**: `ctest`'s `reference-AIR1`, `reference-SWEEP1`, `reference-T_FTOFF_CLIMB`, `reference-T_FREEF_TURNS`
+  each run `tools/trace-diff` with the noise list on the flight's two traces (`tests/tools/ReferencePair.cmake`) and
+  pass only on its exit 0; without the folder they are reported as skipped, a folder without the flight or its files
+  fails. They are M2's gate ("The gate by stage") and run in the local check.
+- **Recording them again**: the harness's list (`flights.txt`) recorded with two runs each, all at once (the 8 runs
+  took 206 s: the live flights' 3,200 steps are 200 s); then `trace-diff` on each pair. A field that differs goes
+  into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
+  reference and is replaced. The new traces, the noise lists and the manifest replace the folder's.
 
 ## The oracle
 
@@ -130,9 +176,9 @@ repository's own writer (`trace.md` "The recorder writes this format"). The proc
    the normal speed and at 8 times). A live flight's can: `GENERAL5` (seed 1234, the autopilot) flown at 4 and 8 times
    differs from the normal speed from about step 3,840 in one missile's pose, and its two runs at 4 or 8 times differ
    from each other there too, while its two runs at the normal speed agree for 4,000 steps; `T_FREEF` and `S_LEAD_1`
-   (1,600 steps) are the same at both speeds (**verified** 2026-12-19; the cause not found, **guess**: a value the
-   original's drawing writes once a picture is read by the simulation). So tracks are recorded at 8 times, live flights
-   at the normal speed.
+   (1,600 steps) and M2's two live flights (3,200 steps) are the same at both speeds (**verified** 2026-12-19; the
+   cause not found, **guess**: a value the original's drawing writes once a picture is read by the simulation). So
+   tracks are recorded at 8 times, live flights at the normal speed.
 
 What the first recordings gave (**verified** 2026-12-19, the original under the harness, two runs each): all 22 demo
 tracks at 8 times and the live `T_FREEF` and `S_LEAD_1` (1,600 steps, seed 1234, the autopilot on at step 8) the same
@@ -177,7 +223,7 @@ passed stays in the gate.
 | From | The gate |
 |---|---|
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
-| M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves |
+| M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | the first demo track and the first live flight: the state at every step, on x64 and on ARM |
 | M4 | the frames of M4's comparison |
 | M5 | the independence tests |
@@ -198,8 +244,8 @@ code.
   Symbian A. The phones (`--phone`) only after large steps, such as the end of a milestone, or when only a phone can
   show it.
 - **Needs the game**: the reference flights, the frames, the recorded vectors, performance. The tests that need them
-  are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR` (`build.md`). Tests without the
-  game use only files they write themselves.
+  are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR`, the reference traces' folder as
+  `REBORN_TRACES_DIR` (`build.md`). Tests without the game use only files they write themselves.
 - **CI later** (GitHub Actions, public, no game data): when others send pull requests or a platform needs machines
   this one has not.
 

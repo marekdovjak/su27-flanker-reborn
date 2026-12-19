@@ -31,7 +31,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   settings (`tests/unit/`).
 - `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture (`app.md` "Tests").
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
-  exit code and output checked (`trace.md` "Tests").
+  exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
+  compared (`verification.md` "The reference flights").
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
@@ -65,7 +66,10 @@ about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`), `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
-local tests that need it. With the first three off only the portable libraries are configured, which
+local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
+material never committed (`verification.md` "The reference flights"; on the development machine
+`.claude/local/traces/reference/`, set in its Windows build folders: `-DREBORN_TRACES_DIR=<folder>` at configure).
+With the first three off only the portable libraries are configured, which
 is what a Symbian build of the core needs (the Symbian build turns the app and the tools off itself).
 
 ## Building for Symbian
@@ -107,9 +111,9 @@ checks"; there is no CI):
 
 | Part | What it does |
 |---|---|
-| `windows-msvc` | the x64 preset's Debug and Release builds and their `ctest` (configures first when the build folder is new) |
-| `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines |
-| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` |
+| `windows-msvc` | the x64 preset's Debug and Release builds and their `ctest` (configures first when the build folder is new, with `REBORN_TRACES_DIR` when `.claude/local/traces/reference/manifest.txt` exists) |
+| `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
+| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest`; the reference traces' folder passed as `REBORN_TRACES_DIR` where it exists |
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the package in EKA2L1 (its window shows for a moment) |
 | `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then EKA2L1 |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, after large steps only |
@@ -119,7 +123,8 @@ a line per part and ends with 1 when one failed.
 
 `tools/check-linux.sh gcc|clang` also runs alone on a Linux machine. Its Clang is `REBORN_CLANG`, else `clang++` on
 the `PATH`, else symbian-platform's (`~/symbian/sdk/bin/clang++`, which also builds for Linux when given the
-host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt/c`.
+host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt/c`; the environment's
+`REBORN_TRACES_DIR` goes to CMake (empty: the reference tests are skipped).
 
 ## The libraries and their rules
 
@@ -191,7 +196,11 @@ on x86 those that compare `core`'s fixed-point math and `data`'s pictures and fo
 `reborn_capture_check` (`app-capture-cockpit`, `app-capture-pcx` and their `-equal`, ordered by fixtures; `app.md`
 "Tests"). The cases of `tools/trace-diff`, also on Linux: `trace-samples` writes the traces into the build folder,
 then each `trace-diff-*` runs the program through `tests/tools/ExpectExit.cmake`, which checks its exit code and a line
-of its output (`trace.md` "Tests"). Which tests exist and what they prove: `verification.md`.
+of its output (`trace.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
+`reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
+`REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
+`manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
+build. Which tests exist and what they prove: `verification.md`.
 
 ## The style
 
