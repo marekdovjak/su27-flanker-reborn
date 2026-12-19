@@ -10,6 +10,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/core/FixedMathTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/Sha256Tests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/FsimTablesTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/LibraryTests.cpp
 )
 target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_UNIT_TAG="clang" REBORN_ENTRY_MAIN)

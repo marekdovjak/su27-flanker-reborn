@@ -2,16 +2,17 @@
 
 ## Overview
 
-The library of the game's files: the game folder and its check, later the `*.LBB` libraries, `FSIM.LBB` as a data
-source, the file structs and their converters (`architecture.md` "Data"). State (M1): SHA-256 and the list of
-files that say a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math. It reads no file itself: the program reads them through the platform and
-gives `data` the bytes.
+The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source,
+the file structs and their converters (`architecture.md` "Data"). State (M2 step 1): SHA-256 and the list of files
+that say a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math; the libraries read and
+a data file found as the original's loader finds it (`lbb.md`). It reads no file itself: the program reads them
+through the platform and gives `data` the bytes.
 
 ## Scope
 
 Owns: `src/data/`, what the game folder must hold, the formats of the game's files as they are implemented. Does not
-own: reading files from the system (`platform.md`), the program's messages (`app.md`), the rules of portable code
-(`.claude/rules/core-code.md`).
+own: reading files from the system (`platform.md`), the libraries' format and the lookup of a data file (`lbb.md`),
+the program's messages (`app.md`), the rules of portable code (`.claude/rules/core-code.md`).
 
 ## Key Files
 
@@ -21,8 +22,11 @@ own: reading files from the system (`platform.md`), the program's messages (`app
 - `src/data/PeImage.h`, `src/data/PeImage.cpp` — a 32-bit PE file's headers: where an address of its image lies in
   the file.
 - `src/data/FsimTables.h`, `src/data/FsimTables.cpp` — the sine and arctangent tables from `FSIM.LBB`.
+- `src/data/Crc16.h`, `src/data/Library.h`, `src/data/Library.cpp`, `src/data/FileLookup.h`,
+  `src/data/FileLookup.cpp` — the CRC-16, the libraries and the lookup of a data file (`lbb.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
-- `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files.
+- `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
+  libraries' tests are in `lbb.md`.
 
 ## The game folder
 

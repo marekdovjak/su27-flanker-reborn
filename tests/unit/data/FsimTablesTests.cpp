@@ -1,5 +1,5 @@
 // data's PE reader and the trigonometric tables read from a PE file written here; every platform. The player's own
-// FSIM.LBB: FsimTablesGameTests.cpp (the desktop, with the game).
+// FSIM.LBB: the x86 comparison (tests/unit/fsimcode/, Windows x86, with the game).
 #include "data/FsimTables.h"
 #include "data/PeImage.h"
 

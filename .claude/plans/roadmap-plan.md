@@ -40,7 +40,10 @@ _Last updated: 2026-12-19_
   and millions of arguments (Windows x86, the original's code run from `FSIM.LBB`); its tables read by `data`; the
   local check has an x86 part. `core.md`, `data.md`.
 - **M1 is done** (2026-12-18). Next: M2.
-- **M2's steps written** (2026-12-19, below): step 1, the libraries, is next.
+- **M2's steps written** (2026-12-19, below).
+- **M2 step 1 — the libraries**: ✅ Done. `data` reads `*.LBB` (both versions, damaged ones refused) and finds a data
+  file as the original's loader; locally all four libraries open, every CRC matches, the CRC table equals FSIM.LBB's.
+  `lbb.md`, `data.md`.
 
 ## M0: the Symbian question
 

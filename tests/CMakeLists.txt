@@ -22,6 +22,8 @@ add_executable(reborn_unit_tests
   unit/core/FixedMathTests.cpp
   unit/data/Sha256Tests.cpp
   unit/data/FsimTablesTests.cpp
+  unit/data/LibraryTests.cpp
+  unit/data/LibraryGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -41,6 +43,12 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
   endif()
+endif()
+# The game's own libraries, read from the game folder when REBORN_GAME_DIR names it (the cases pass with a message
+# without it).
+if(REBORN_GAME_DIR)
+  set_source_files_properties(unit/data/LibraryGameTests.cpp PROPERTIES
+    COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::doctest)
 reborn_compile_options(reborn_unit_tests)

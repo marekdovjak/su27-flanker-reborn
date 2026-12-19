@@ -17,7 +17,7 @@ libraries and the time loop's design (`architecture.md`).
 ## Key Files
 
 - `tests/unit/` — the unit tests (doctest), one program for every library; each library's tests in its doc
-  (`core.md`), the build of them in `build.md`.
+  (`core.md`, `data.md`, `lbb.md`), the build of them in `build.md`.
 
 Planned: `tools/trace-diff` (the comparison), `tests/tracks/` (the reference flights), `tests/data/`.
 
