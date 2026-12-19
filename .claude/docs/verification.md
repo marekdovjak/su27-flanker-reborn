@@ -333,7 +333,7 @@ code.
   itself is the reference: on Windows x86 the test maps the player's `FSIM.LBB` into its process (sections and
   relocations, no entry point, no imports), calls the routine with the same arguments and compares, over every input
   or millions of
-  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
+  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests", `models.md` "Tests"). Nothing is recorded or kept: the comparison runs each time.
 - Format readers against small files written by the tests themselves, damaged ones included (truncated, offsets out
   of range, sizes over the limits, wrong versions): a clear error, never a read out of bounds. The real files only in
   the local data tests.
