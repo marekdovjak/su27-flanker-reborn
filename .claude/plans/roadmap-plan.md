@@ -5,7 +5,7 @@ later ones get their detail (and a plan of their own) when they come. What was l
 never here. Design: `.claude/docs/architecture.md`; checks and the gate of each stage: `.claude/docs/verification.md`.
 
 ## Status
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-19_
 
 - **M0 step 1 — the known-good path**: ✅ Done. Hello world built in the Win7 VM, run on the E7, debugged with CODA
   (Belle's agent, not App TRK). How-to: `architecture.md` "The official toolchain in its VM".
@@ -40,6 +40,7 @@ _Last updated: 2026-12-18_
   and millions of arguments (Windows x86, the original's code run from `FSIM.LBB`); its tables read by `data`; the
   local check has an x86 part. `core.md`, `data.md`.
 - **M1 is done** (2026-12-18). Next: M2.
+- **M2's steps written** (2026-12-19, below): step 1, the libraries, is next.
 
 ## M0: the Symbian question
 
@@ -108,22 +109,64 @@ Done when `reborn --game <folder>` opens a window and says it found SCE 1.5, and
 
 ## M2: the data and the oracle
 
-- The `*.LBB` libraries, palettes, PCX and IMG pictures, fonts, `FSIM.LBB` as a data source (the PE sections to file
-  offsets); every reader checks sizes and offsets; the damaged-file tests.
-- The game folder read only; written files go to the user's folder (`architecture.md` "Data").
-- A data viewer mode in the app: pictures, palettes, fonts (models in M4).
-- **The oracle defined** (`verification.md` "The oracle"): the trace's format, the moment of the record, the
-  generators, the order, the `FM15` split, incomplete runs. Then the reference traces recorded twice on the developer's
-  machine: two demo tracks and two calm live flights with scripted controls.
+What is there from M1: `data` takes bytes (the program reads files through `platform`), `FSIM.LBB` read as a PE
+image with its tables found by address (`PeImage`), `REBORN_GAME_DIR` for the local tests, the x86 test that runs the
+original's routines from the player's `FSIM.LBB`, the local check with Symbian A and B.
 
-Done when the viewer shows a cockpit picture in the original's palette, `core` and `data` build for Symbian, and the
-reference traces agree with themselves.
+The steps:
+
+1. **The libraries (`*.LBB`)**: the reader in `data` (the head, the directory XORed with the CRC-16 table, both
+   versions, the files XORed in 1.00, each file's CRC checked, a name found as the original finds it) and the lookup
+   of a game file as the original's loader does it (the open libraries first, then the folder). Tests: libraries
+   written by the tests, damaged ones too (truncated, offsets and sizes out of range, a wrong CRC, an unknown
+   version); locally all four libraries of the game open and every file's CRC matches; the CRC table this project
+   makes equals the one in `FSIM.LBB`. Docs: a doc of its own for the format (`lbb.md`, its line in `docs-index.md`),
+   `data.md`.
+2. **The palette and the pictures**: the game's palette read from `FSIM.LBB` at its place, the PCX picture (its RLE
+   and its own palette), the `*.IMG` pictures in each of their formats with their colours, and their colours mapped
+   to the game's palette as the original maps them. Tests: pictures written by the tests, damaged ones too; locally
+   every picture of the game folder and of `FS.LBB` converts; the palette and the mapping checked against the
+   original (its own routine in the x86 test where it stands alone, else its 8-bit frame). Docs: `pictures.md` (new,
+   its line in `docs-index.md`), `data.md`.
+3. **The fonts**: the `*.fnt` files of `FS.LBB` into glyphs as the original converts them. Tests: fonts written by
+   the tests, damaged ones too; locally every font of `FS.LBB` converts. Docs: `pictures.md`, `data.md`.
+4. **The data viewer**: `reborn --game <folder> --view [<file>]` pages through the game's pictures, its palette and
+   its fonts, an 8-bit picture drawn through its palette (GL ES 2.0's subset, `decisions.md`); `--capture <file>`
+   writes what is shown into the user's folder (`platform` gets the user's folder and the writing of a file; the
+   game folder is only read, `architecture.md` "Data"). Tests: the command line's cases in `ctest`; with the game,
+   a capture of a cockpit picture equal to the converted picture. **Verified** once by hand: the cockpit picture the
+   same as in the original's 8-bit frame where nothing covers it. Docs: `app.md`, `platform.md`, `render-gl.md`.
+5. **The trace's format and `tools/trace-diff`**: the oracle's section in `verification.md` written out (the head with
+   the format's version, the flight, the scripted controls per step, the mode and the writer; a record per 1/16 s
+   step at its end with the step, the `FM15` split, the generators, the object list in its order and each object's
+   named fields; the end of a run, a run cut short); the writer and reader as portable code (`data`), so the
+   simulation in M3 and the harness write the same; `tools/trace-diff` names the first step, object and field that
+   differ with both values, and leaves out a flight's noise (the fields two runs of the original disagree on).
+   Tests: traces written by the tests (equal, a field changed, objects in another order, one shorter, a wrong
+   version, damaged). Docs: `verification.md`, `data.md`, `build.md`.
+6. **The recorder**: the harness that runs the original on the developer's machine (not in this repository,
+   `verification.md` "The oracle") writes this format: it plays a track or flies a mission with the keys given per
+   step, the random seed fixed and the `FM15` split forced, and records at the moment the format names. Checked: a
+   demo track recorded twice agrees with itself under `tools/trace-diff`; a run the original ends early is marked
+   so. Docs: `verification.md` (how a reference is recorded, without the harness's code).
+7. **The reference traces**: two demo tracks (the simplest and one with AI) and two calm live flights with scripted
+   controls (a take-off and climb, a cruise with turns), each recorded twice; their noise lists; kept as local
+   material in a folder given to CMake (like `REBORN_GAME_DIR`), never committed. A `ctest` test compares each pair
+   when the folder is given; it joins M2's gate and the local check; the end of the milestone runs the local check
+   with `--vm` and the phones. Docs: `verification.md` "The reference flights", `build.md`.
+
+Each step updates the docs of what it builds; each new portable test also runs on Symbian (`build.md` "The tests").
+
+Done when `reborn --game <folder> --view` shows a cockpit picture in the original's palette, the same pixels as the
+original's frame; every library, picture and font of the game folder reads and every damaged-file test passes, on
+Windows, Linux and Symbian (A and B); and the four reference traces, each recorded twice, agree with themselves under
+`tools/trace-diff` (M2's gate).
 
 ## M3: the headless simulation
 
 - Missions (`*.MIS`, every version), the time loop in both modes, the object list, the player's flight model (the
   older 1/16 s step and the 128 Hz step), the controls; tracks played; the `FM15` split taken from the trace.
-- `--trace`, `tools/trace-diff`.
+- `--trace` (the simulation writes M2's format; `tools/trace-diff` compares it with the references).
 - The split of the 128 Hz steps in live flight as the original computes it (`verification.md`), then `decisions.md`
   item 3 confirmed with Marek (leaning to a fixed split).
 - The headless simulation built for the phones; the same trace there.
