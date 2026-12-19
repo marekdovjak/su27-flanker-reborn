@@ -9,7 +9,8 @@ two runs and names the first input or 2D primitive that differs. A frame's file 
 final picture and its 256 colours), followed by this project's own part in versioned, tagged blocks: the picture's
 inputs, the 3D world's picture before the cockpit and the HUD, the 2D primitives the scene gave the rasteriser. A
 manifest per flight names its frames. State: version 1 specified here; the writer, the reader, the comparison and the
-manifest in `data`; `tools/frame-diff` with its ctest cases (M4 step 1). The references record all three pictures'
+manifest in `data`; `tools/frame-diff` with its ctest cases (M4 step 1); the inputs and the primitives' kinds as the
+recorder of the references writes them (M4 step 2, its first recording; the references not accepted yet). The references record all three pictures'
 parts (`decisions.md` 2026-12-19): the final picture, the 3D world's and the primitives; the format keeps the last two
 optional so that a frame of the data viewer or of a later stage can leave them out.
 
@@ -82,23 +83,28 @@ many bytes). At most 256 (`kFrameMaxInputs`). Required: `step` and `picture`, bo
 input only one of two frames has is named by `frame-diff` and not compared, and its type is the file's own, so a
 recorder that finds another width changes nothing of the format.
 
-The inputs of version 1 (**planned**: the recorder and this program write them from M4 steps 2 and 5; the types are
-those the original keeps and each file states them):
+The inputs of version 1 as the recorder of the references writes them (M4 step 2; this program from step 5; the types
+are those the original keeps):
 
-| Name | What |
-|---|---|
-| `step` | the flight's step whose state the picture drew (the trace's step number) |
-| `picture` | the picture's number since the flight began, from 0 |
-| `time.ms` | the clock's time of the picture, as the trace's `time.ms` |
-| `view` | the view: the function key that chooses it (1 the cockpit F1, 2 the outside view F2, ...) |
-| `view.left`, `view.top`, `view.right`, `view.bottom` | the view's rectangle in the frame: its first and last column and row (`frame-diff --view`) |
-| `view.centre.x`, `view.centre.y` | the view's centre, where the projection puts the axis |
-| `camera.position.x`, `.y`, `.z` | the camera's place in the world's units |
-| `camera.pose.axis0.x` .. `camera.pose.axis2.z` | the camera's rotation, as the trace's `pose.*` |
-| `camera.corner0.x` .. `camera.corner3.z` | the view's four corners as the camera keeps them |
-| `sun.direction.x`, `.y`, `.z`, `sun.light`, `ambient` | the time of day's state the picture drew with |
-| `camera.flags`, `camera.flags.step` | the camera's flags by the time windows and the step they were refreshed at |
-| `prediction`, `prediction.ms` | the drawn poses' prediction: on (1) or off (0), and how far ahead it moved them |
+| Name | Type | What |
+|---|---|---|
+| `step` | `u32` | the flight's step whose state the picture drew (the trace's step number): the picture drawn after its end, before the next step |
+| `picture` | `u32` | the picture's number since the flight's first step ended, from 0 |
+| `picture.count` | `u32` | the original's own count of pictures |
+| `time.ms`, `time.steps` | `u64`, `i32` | the clock's time of the picture, as the trace's `time.ms`; the steps it reaches (the time of day's) |
+| `view` | `u8` | the view: the function key that chooses it (1 the cockpit F1, 2 the outside view F2, ...) |
+| `view.left`, `view.top`, `view.right`, `view.bottom` | `i16` | the view's rectangle in the frame, its first and last column and row: the camera's within the clip it was drawn in (`frame-diff --view`; the cockpit view: 0, 0, 639, 127) |
+| `view.centre.x`, `view.centre.y`, `view.width`, `view.height` | `i16` | the camera's view on the screen: where the projection puts the axis, its size |
+| `camera.position.x`, `.y`, `.z` | `i32` | the camera's place in the world's units |
+| `camera.pose.axis0.x` .. `camera.pose.axis2.z` | `i16` | the camera's rotation, as the trace's `pose.*` |
+| `camera.scale.x`, `.y`, `.z`, `camera.half.width`, `camera.half.height` | `i16` | the camera space's scale and the half sizes in pixels |
+| `camera.corner.left`, `.top`, `.right`, `.bottom`, `.distance` | `i16` | the view's corners as the camera keeps them, at their distance |
+| `camera.flags` | `u16` | the camera's flags by the time windows |
+| `sun.light`, `ambient`, `sun.direction.x`, `.y`, `.z` | `i16` | the time of day's state the picture drew with |
+| `camera.flags.step`, `time_of_day.countdown` | `u32` | the steps' time at the time of day's last refresh, the pictures until the next |
+| `sun.fade.level`, `sun.fade.target`, `sun.glare`, `sun.height`, `eye.height` | `i32`, `i16`, `i32`, `i32`, `i32` | the palette's fade and its target, the sun's glare and height, the eye's height |
+| `prediction`, `prediction.ms` | `u8`, `i32` | the drawn poses' prediction: on (1) or off (0), and how far ahead it moved them |
+| `world.items` | `u32` | how many of the primitives were drawn before the 3D world's picture was taken |
 
 ### WRLD: the 3D world's picture
 
@@ -116,10 +122,28 @@ its point at most 256 bytes (`kFrameMaxRecord`). `ITEM`: the kind (16 bits, its 
 (its fields' values one after another, no padding), the count of points (16 bits), the points' records. A kind
 without point fields has no points. The size of the block is exactly that.
 
-The kinds of version 1 (**planned**, settled by M4 steps 2 and 3 as the rasteriser's calls are known): `polygon`
-(the colour, the fill mode, the pattern, the clip rectangle `clip.left` .. `clip.bottom`, the view's centre
-`centre.x`, `centre.y`; points `x`, `y`), `line`, `polyline`, `pixel`, `glyph`, `text`, `picture`, `rectangle`, each
-with the state it draws with, so an item is compared whole without the ones before it.
+The kinds of version 1 as the recorder writes them (M4 step 2): the calls the original makes to its software
+rasteriser's routines, from the step's end to the present, in their order. Every kind starts with the drawing state:
+`target` (`u8`, 1 when the drawing goes into the frame shown, 0 another buffer: a mirror), `centre.x`, `centre.y`
+(`i16`, the view centre every point is relative to), `clip.left` .. `clip.bottom` (`i16`, the clip rectangle,
+inclusive, in the frame's pixels). Then:
+
+| Kind | Its own fields | Points |
+|---|---|---|
+| `polygon` | `colour`, `colour2`, `fill` (`u8`: the fill mode), `pattern` (`u64`: the pattern's 8 bytes, the first lowest) | `x`, `y` (`i16`) |
+| `line` | `colour` (`u8`), `x1`, `y1`, `x2`, `y2` (`i32`): the clipped line, both ends drawn | |
+| `line.unclipped` | the same: the line without clipping, called by itself | |
+| `pixel` | `colour`, `x`, `y` (`i32`) | |
+| `symbol` | `colour`, `bitmap_mode` (`u8`), `x`, `y` (`i32`), `width`, `height`, `hot.x`, `hot.y`, `row_bytes` (`i16`), `bits.hash` (`u32`, FNV-1a of its rows) | |
+| `text` | `colour`, `bitmap_mode` (`u8`), `x`, `y`, `count` (`i32`), `font` (`u8`: 1 the 8 x 8 font, 2 the 8 x 16, 3 the status line's, 0 another), `font.height` (`i16`), `font.hash` (`u32`) | `c` (`u8`): the characters |
+| `picture` | `x`, `y` (`i32`), `head` (`u16`: the picture's kind and form), `width`, `height` (`i16`), `size`, `hash` (`u32`: FNV-1a of its bytes) | |
+| `frame.restore` | `hash` (`u32`): the frame copied in whole from a buffer | |
+| `frame.clear` | `screen` (`u8`): a buffer cleared, 1 the frame shown | |
+| `stamp` | `a`, `b`, `c` (`i32`): the stamp picture copied into the frame | |
+
+A symbol, a font or a picture is named by its hash, not given whole: this program finds it in its own data. In the
+first recording (2026-12-19) the pixel's `colour` holds the call's whole argument, whose upper bytes are not the
+colour's (they differ between two runs): it becomes the low byte when the references are recorded again.
 
 ## Versions and how the format grows
 
