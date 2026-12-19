@@ -65,6 +65,12 @@ _Last updated: 2026-12-19_
 - **M3's steps written** (2026-12-19, below).
 - **The Mac** (2026-12-19): Apple Clang (arm64) builds `core`, `data` and their tests, all pass with the references;
   `tools/check.sh --mac` (`setup.md` "A Mac"). M3 step 12 then adds the simulation's traces.
+- **M3 step 1 — the mission and track files**: ✅ Done. Every version and record; all 221 missions and 124 tracks of
+  the game read; `AIR1` and `SWEEP1` reach their references' last step. `mission.md`.
+- **M3 step 2 — the player's state in the trace**: ✅ Done. 126 `player.*` fields; the four references recorded again,
+  the same twice, no noise. `trace.md`.
+- **M3 step 3 — the generators and the pose math**: ✅ Done. The same as the original's routines over about 70 million
+  calls (the FPU's square root in integers). `core.md`. Symbian A waits for the VM's runner.
 
 ## M0: the Symbian question
 
