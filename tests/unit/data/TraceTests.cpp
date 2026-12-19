@@ -386,10 +386,12 @@ TEST_CASE("trace: the writer refuses what the reader would")
     {
         field.type = TraceType::U64;
     }
-    // 128 fields of 8 bytes: a record of TraceRecordValues::kMaxSize, the largest; one byte more is too large.
-    CHECK(begin(good, {}, stepFields, std::span(many).first(kTraceMaxFields)) == TraceWriteError::None);
+    // Fields of 8 bytes making a record of TraceRecordValues::kMaxSize, the largest; one byte more is too large.
+    constexpr size_t kWide = TraceRecordValues::kMaxSize / 8;
+    static_assert(kWide <= kTraceMaxFields);
+    CHECK(begin(good, {}, stepFields, std::span(many).first(kWide)) == TraceWriteError::None);
     many[0] = {"wide", static_cast<TraceType>(90), 9};
-    CHECK(begin(good, {}, stepFields, std::span(many).first(kTraceMaxFields)) == TraceWriteError::TooManyFields);
+    CHECK(begin(good, {}, stepFields, std::span(many).first(kWide)) == TraceWriteError::TooManyFields);
 }
 
 TEST_CASE("trace: the writer's order of calls and its values")

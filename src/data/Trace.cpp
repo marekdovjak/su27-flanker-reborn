@@ -483,7 +483,7 @@ TraceError TraceReader::readFields(std::span<const uint8_t> block, size_t offset
             table->fields_[i] = field;
         }
         table->count_ = count;
-        table->recordSize_ = static_cast<uint16_t>(size); // at most 128 fields of 255 bytes
+        table->recordSize_ = static_cast<uint16_t>(size); // at most kTraceMaxFields fields of 255 bytes
     }
     if (!parts.atEnd())
     {

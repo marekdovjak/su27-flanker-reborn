@@ -105,6 +105,13 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
     again; the altitude stays within 0.4 % of its start.
 - **Their noise**: none. The two runs of each are the same at every step, every field (**verified** 2026-12-19);
   each flight's noise list is empty.
+- **The player's fields** (`trace.md` "The player's fields", M3 step 2): the four recorded again with them, twice
+  each, 8 runs at once in 207 s. Each pair the same at every step and field, the player's included, no noise; and
+  every field the first recording had is the same in the new one, so the fields added changed nothing of the flights
+  (**verified** 2026-12-19). What they show: the ground under the nose is 0 for the whole of `AIR1`, `SWEEP1` and
+  `T_FREEF_TURNS` and changes along `T_FTOFF_CLIMB`'s way; the position of the mode not flown changes only at the
+  take-off (`AIR1`'s live one at step 933, `T_FTOFF_CLIMB`'s older one at step 341, as each leaves the wheels); in
+  `SWEEP1` the player is hit: failures from step 859, and from step 983 the left engine burns.
 - **The speed**: both live flights also give the same trace at 8 times (**verified** 2026-12-19); they are recorded
   at the normal speed all the same ("Recording a reference" 7).
 - **Where they are**: the developer's machine only, in a folder given to CMake as `REBORN_TRACES_DIR` (`build.md`;
