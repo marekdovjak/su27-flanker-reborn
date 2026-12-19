@@ -32,7 +32,9 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture (`app.md` "Tests").
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
-  compared (`verification.md` "The reference flights").
+  compared (`verification.md` "The reference flights"); `SimFlight.cmake`, a reference flight run by the simulation and
+  compared (`verification.md` "The simulation's gate").
+- `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
@@ -178,13 +180,14 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 
 ## The tests
 
-The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/` and `tests/unit/BuildTests.cpp`, but
-`X86CpuTests.cpp`, `LibraryGameTests.cpp`, `PictureGameTests.cpp`, `FontGameTests.cpp` and `MissionGameTests.cpp`) are written with `tests/unit/Test.h`
+The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/`, `tests/unit/sim/` and
+`tests/unit/BuildTests.cpp`, but `X86CpuTests.cpp` and the `*GameTests.cpp`) are written with `tests/unit/Test.h`
 (`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`) and only the portable libraries' headers, so the same files also run
 on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
-`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `tests/unit/fsimcode/`) use doctest directly. A new portable test file also goes into
+`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `WorldGameTests.cpp`, `tests/unit/fsimcode/`)
+use doctest directly. A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
 set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp` also gets
 the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
@@ -203,7 +206,11 @@ of its output (`trace.md` "Tests"). The reference flights, `reference-AIR1`, `re
 `reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
-build. Which tests exist and what they prove: `verification.md`.
+build. M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with `reborn
+--headless --trace` and compares it with its reference up to the step `tests/tracks/` names (`tests/tools/SimFlight.cmake`;
+skipped without the game or the references). The flight's command line: `app-play-no-game`, `app-play-no-headless`,
+`app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`; with the game `app-play` and
+`app-play-missing` (`app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
 
 ## The style
 

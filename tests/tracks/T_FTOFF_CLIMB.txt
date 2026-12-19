@@ -1,0 +1,4 @@
+# T_FTOFF_CLIMB: the mission T_FTOFF.MIS flown live (FM15, the split forced 0, seed 1234 = 0x4D2), its keys scripted in
+# the reference's head. 19: the flight model lifts the aircraft on its gear in that step.
+args --mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference
+until 19

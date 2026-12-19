@@ -36,6 +36,10 @@ add_executable(reborn_unit_tests
   unit/data/TraceCompareTests.cpp
   unit/data/MissionTests.cpp
   unit/data/MissionGameTests.cpp
+  unit/data/SimTablesTests.cpp
+  unit/data/ObjectKindsTests.cpp
+  unit/sim/WorldTests.cpp
+  unit/sim/WorldGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -61,7 +65,7 @@ endif()
 # message without it).
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
-    unit/data/MissionGameTests.cpp
+    unit/data/MissionGameTests.cpp unit/sim/WorldGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -70,7 +74,7 @@ if(REBORN_TRACES_DIR)
   set_property(SOURCE unit/data/MissionGameTests.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::doctest)
 reborn_compile_options(reborn_unit_tests)
 add_test(NAME unit COMMAND reborn_unit_tests)
 
@@ -117,6 +121,10 @@ if(TARGET trace-diff)
     "property mode: A 'FM15', B 'FM11'.*scripted control 1: A step 16: stick.x = -200, B step 16: stick.x = -201.*field damage of another type: A i8 .1 bytes., B i16 .2 bytes.*3 differences"
     --max 5 a.trace head.trace)
   trace_diff_test(max 1 "They differ .3 differences" --max 3 a.trace order.trace)
+  trace_diff_test(until 0 "The same: 6 steps.*the steps from 6 on not compared" --until 6 a.trace field.trace)
+  trace_diff_test(until-not-enough 1 "First difference: step 6" --until 7 a.trace field.trace)
+  trace_diff_test(until-shorter 0 "The same: 7 steps.*from 7 on not compared" --until 7 a.trace short.trace)
+  trace_diff_test(until-bad 2 "--until needs a step number" --until x a.trace field.trace)
   trace_diff_test(newer 0 "Note: the step field wind only in B.*Note: the object field ammo only in B.*The same: 10 steps"
     a.trace newer.trace)
   trace_diff_test(version 3 "version.trace: a trace of version 2. this program reads version 1" a.trace version.trace)
@@ -147,6 +155,20 @@ if(TARGET trace-diff)
   endforeach()
 endif()
 
+# M3's gate: each reference flight run by this program's simulation (reborn --headless --trace) and compared with the
+# original's recording up to the step tests/tracks/<flight>.txt names (verification.md "The simulation's gate").
+# Without the game or the references each test is reported as skipped.
+if(REBORN_BUILD_APP AND TARGET trace-diff)
+  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS)
+    add_test(NAME sim-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
+    set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
+  endforeach()
+endif()
+
 # The program's command line and the game check: none of these opens a window.
 if(REBORN_BUILD_APP)
   add_test(NAME app-help COMMAND reborn --help)
@@ -166,6 +188,22 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-capture-no-file COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --view --capture)
   set_tests_properties(app-capture-no-file PROPERTIES PASS_REGULAR_EXPRESSION "--capture needs a value")
 
+  # A flight's command line: the game, --headless and a mission's --steps needed; a track's own seed.
+  add_test(NAME app-play-no-game COMMAND reborn --play AIR1.TRK --headless)
+  set_tests_properties(app-play-no-game PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs the game")
+  add_test(NAME app-play-no-headless COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK)
+  set_tests_properties(app-play-no-headless PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs --headless")
+  add_test(NAME app-trace-no-flight COMMAND reborn --trace a.trace)
+  set_tests_properties(app-trace-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
+  add_test(NAME app-mission-no-steps COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless)
+  set_tests_properties(app-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
+  add_test(NAME app-play-seed
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK --headless --seed 5)
+  set_tests_properties(app-play-seed PROPERTIES PASS_REGULAR_EXPRESSION "need --mission: a track carries its own")
+  add_test(NAME app-split-range
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 8)
+  set_tests_properties(app-split-range PROPERTIES PASS_REGULAR_EXPRESSION "--split needs a number from 0 to 7")
+
   # The check of a capture against the picture as data converts it (its own BMP reader).
   add_executable(reborn_capture_check app/CaptureCheck.cpp)
   target_link_libraries(reborn_capture_check PRIVATE reborn::data)
@@ -184,6 +222,16 @@ if(REBORN_BUILD_APP)
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")
+
+    # A track played without a window, its steps and trace; a flight's file that is not there.
+    add_test(NAME app-play
+      COMMAND reborn --game ${REBORN_GAME_DIR} --play AIR1.TRK --headless --steps 16
+        --trace ${CMAKE_CURRENT_BINARY_DIR}/air1-16.trace)
+    set_tests_properties(app-play PROPERTIES
+      PASS_REGULAR_EXPRESSION "Played AIR1\\.TRK: FM10, 16 steps, ended by a step limit.*Wrote .*air1-16\\.trace: 16 steps")
+    add_test(NAME app-play-missing COMMAND reborn --game ${REBORN_GAME_DIR} --play NOSUCH.TRK --headless)
+    set_tests_properties(app-play-missing PROPERTIES
+      PASS_REGULAR_EXPRESSION "NOSUCH\\.TRK: cannot be read")
 
     # A capture of a cockpit picture (a relative name: into the user's folder given) and of the start picture (a
     # path), drawn in a hidden window, each equal to the converted picture.

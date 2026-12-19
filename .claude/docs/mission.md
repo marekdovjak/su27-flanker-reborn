@@ -8,13 +8,14 @@ weather, target marks, map hits, craters, the recorder's callsign). A track is a
 records: what the player pressed and moved at each 1/16 s step. State (M3 step 1): `data` reads both, every version
 and record kind with the original's limits, as the original reads them for a track played or a mission flown; a
 damaged file is refused with its reason. Every mission and track of the game folder reads (**verified** 2026-12-19).
-Loading a mission into the simulation and playing a track's records are **planned** (M3 steps 4 and 5, `sim.md`).
+A mission is loaded into the simulation by `sim` (`sim.md` "A mission loaded"); playing a track's records is
+**planned** (M3 step 5).
 
 ## Scope
 
 Owns: the format of `*.MIS` and `*.TRK`, the meaning of the head's and the records' fields as far as the files show
 it, the original's limits and how it walks the records, the step records and where a track ends. Does not own: what
-the simulation does with a mission (spawning, events, the skills' clamps, chance; planned in `sim.md`), the keys'
+the simulation does with a mission (spawning, events, the skills' clamps, chance: `sim.md`), the keys'
 effects (planned with the key handler), the network game (not built), the trace (`trace.md`), the reference flights
 (`verification.md`).
 

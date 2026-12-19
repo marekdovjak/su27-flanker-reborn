@@ -1,0 +1,5 @@
+# AIR1: the demo track AIR1.TRK played (FM10). Its steps before `until` agree with the original's recording; the step
+# is raised as M3's steps land and never lowered (verification.md "The simulation's gate"). 234: the track's first key
+# (the flaps) comes in that step.
+args --play AIR1.TRK
+until 234

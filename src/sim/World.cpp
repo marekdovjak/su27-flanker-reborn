@@ -1,0 +1,369 @@
+#include "sim/World.h"
+
+#include "core/X86.h"
+
+namespace reborn::sim
+{
+
+using namespace core;
+
+namespace
+{
+constexpr int32_t kCloudHeightLow = 64000;
+constexpr int32_t kCloudHeightHigh = 0x1F400;
+constexpr uint32_t kCloudSquare = 0xFFFFF;
+constexpr uint8_t kUnitDestroyed = 0x80;
+constexpr uint8_t kUnitByChance = 0x40;
+constexpr uint8_t kUnitStaticObject = 0xFF;
+constexpr uint8_t kUnitTypes = 0x1E;
+} // namespace
+
+std::string_view loadErrorText(LoadError error)
+{
+    switch (error)
+    {
+    case LoadError::None:
+        return "no error";
+    case LoadError::NoDemoMap:
+        return "an FM10 track needs MAP0.LBB, which cannot be read";
+    case LoadError::WeaponType:
+        return "a station holds a weapon type past the table";
+    case LoadError::TooManyGroups:
+        return "more flight groups than this program keeps";
+    case LoadError::TooManyFailures:
+        return "more failure records than this program keeps";
+    }
+    return "unknown error";
+}
+
+World::World(const GameData& gameData) : game(gameData)
+{
+    airfields.reset(game.tables);
+    clouds.seed(game.tables.cloudGenerator);
+    // The player's aircraft is made once, at the program's start, as an aircraft of type 0.
+    const uint32_t kind = game.tables.aircraftTypes[0].kind;
+    player.kind = kind;
+    const data::ObjectKind& objectKind = game.kinds[kind & 0x1FF];
+    player.flags = static_cast<uint32_t>(objectKind.flags) & ~uint32_t{data::kKindOwnBits};
+    player.health = objectKind.health;
+    player.pose.axes = fixed::identityAxes();
+}
+
+FlightGroup* World::newFlightGroup()
+{
+    return groupCount_ < groups_.size() ? &groups_[groupCount_++] : nullptr;
+}
+
+FailureEvent* World::newFailure()
+{
+    return failureCount_ < failures_.size() ? &failures_[failureCount_++] : nullptr;
+}
+
+void World::setClock(uint32_t steps)
+{
+    const uint64_t ms = static_cast<uint64_t>(steps) * 1000 / 16;
+    const int32_t sixteenths = x86::shl(static_cast<int32_t>(static_cast<uint32_t>(ms / 125)), 4);
+    clock = static_cast<uint32_t>(x86::sar(sixteenths, 3));
+}
+
+void World::applyHeader(const data::MissionHeadRecord& missionHead)
+{
+    head = missionHead;
+    setClock(head.clock);
+    random.seed(head.stamp);
+    lenientLanding = head.options & data::kOptionLenientTouchdown;
+    viewKeysAllowed = (head.options & data::kOptionNoViewKeys) == 0 ? uint16_t{1} : uint16_t{0};
+    flyOnAllowed = (head.options & data::kOptionFlyOn) != 0 ? uint16_t{1} : uint16_t{0};
+    playerSide = head.playerSide;
+    bareKindFlag = head.bareKindFlag == 1;
+    const uint8_t level = head.damageLevel >= 3 ? uint8_t{3} : head.damageLevel;
+    for (size_t i = 0; i < kSystems; ++i)
+    {
+        systemStrengths[i] = static_cast<int16_t>((i < 13 ? 10 : 30) << level);
+    }
+    player.health = 0x50 << level;
+}
+
+void World::createCloudLayer(uint32_t seed)
+{
+    if (cloudLayer || atmosphere.clouds != 1)
+    {
+        return;
+    }
+    int32_t height = kCloudHeightLow;
+    if (atmosphere.cloudHeight >= kCloudHeightLow)
+    {
+        height = atmosphere.cloudHeight;
+        if (height > kCloudHeightHigh - 1)
+        {
+            height = kCloudHeightHigh;
+        }
+    }
+    atmosphere.cloudHeight = height;
+    cloudLayer = true;
+    clouds.seed(seed);
+    for (Cloud& cloud : cloudObjects)
+    {
+        cloud.kind = game.tables.cloudKinds[clouds.next() & 7];
+        cloud.position.y = height;
+        cloud.position.x = static_cast<int32_t>(clouds.next() & kCloudSquare);
+        cloud.position.z = static_cast<int32_t>(clouds.next() & kCloudSquare);
+    }
+}
+
+void World::readUnit(const data::UnitRecord& unit)
+{
+    // Destroyed before the mission (a wreck in its map cell) and the static objects: with the ground (M3 step 6, M6a).
+    if ((unit.flags & kUnitDestroyed) != 0 || unit.type == kUnitStaticObject || unit.type >= kUnitTypes)
+    {
+        return;
+    }
+    // By chance: one in eight is not there, the skill drawn up to its own. The draws are the original's; the unit
+    // itself is made with the ground units (M6a).
+    if ((unit.flags & kUnitByChance) != 0)
+    {
+        if (static_cast<int16_t>(random.draw(8)) == 0)
+        {
+            return;
+        }
+        random.draw(static_cast<int32_t>(unit.skill) + 1);
+    }
+}
+
+LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
+{
+    LoadResult result;
+    playing = options.start == data::MissionStart::Play;
+    version = mission.readAs();
+    data::MissionHeadRecord missionHead = mission.head();
+    split = version == data::MissionVersion::FM15 ? static_cast<uint8_t>(options.split & 7) : uint8_t{0};
+    if (!playing)
+    {
+        missionHead.stamp = options.seed;
+    }
+    else
+    {
+        if (version == data::MissionVersion::FM10)
+        {
+            // An FM10 track: its map library MAP0.LBB replaces the first one.
+            if (!game.demoMapLibrary.isOpen())
+            {
+                result.error = LoadError::NoDemoMap;
+                return result;
+            }
+            demoMap = true;
+        }
+        if (version < data::MissionVersion::FM15)
+        {
+            airfields.useOlderAirfield(game.tables);
+            predictOn = true;
+            split = 0;
+        }
+    }
+    applyHeader(missionHead);
+
+    data::MissionRecordCursor cursor = mission.records();
+    data::MissionRecord record;
+    while (cursor.next(record))
+    {
+        switch (static_cast<data::MissionRecordType>(record.type))
+        {
+        case data::MissionRecordType::FlightGroup: {
+            FlightGroup* group = newFlightGroup();
+            if (group == nullptr)
+            {
+                result.error = LoadError::TooManyGroups;
+                return result;
+            }
+            group->read(*this, record.flightGroup());
+            ++result.flightGroups;
+            if (fatal)
+            {
+                result.error = LoadError::WeaponType;
+                return result;
+            }
+            break;
+        }
+        case data::MissionRecordType::Unit:
+            readUnit(record.as<data::UnitRecord>());
+            ++result.units;
+            break;
+        case data::MissionRecordType::Failure: {
+            FailureEvent* failure = newFailure();
+            if (failure == nullptr)
+            {
+                result.error = LoadError::TooManyFailures;
+                return result;
+            }
+            failure->read(*this, record.as<data::FailureRecord>());
+            ++result.failures;
+            break;
+        }
+        case data::MissionRecordType::Weather: {
+            const bool hadLayer = cloudLayer;
+            atmosphere = record.as<data::WeatherRecord>();
+            missionAtmosphere = atmosphere;
+            hasAtmosphere = true;
+            createCloudLayer(head.stamp);
+            result.cloudLayers += !hadLayer && cloudLayer ? 1u : 0u;
+            break;
+        }
+        case data::MissionRecordType::TargetMark:
+        case data::MissionRecordType::MapHit:
+        case data::MissionRecordType::Crater:
+        case data::MissionRecordType::Callsign:
+            // The target marks, the map's hits and craters (with the ground) and the callsign (with the network).
+            ++result.otherRecords;
+            break;
+        default:
+            break;
+        }
+    }
+    return result;
+}
+
+void World::beginFrame()
+{
+    if (objects.first() != nullptr)
+    {
+        return;
+    }
+    if (!events.missionPending())
+    {
+        flightEnd = kFlightMissionDone;
+        return;
+    }
+    const uint32_t due = x86::sub(events.firstDue(), 1u);
+    if (clock < due)
+    {
+        setClock(due);
+        clock = due;
+    }
+}
+
+void World::flightModelSteps(int16_t& count)
+{
+    while (count != 0)
+    {
+        for (SimObject* object = objects.first(); object != nullptr; object = object->next())
+        {
+            if ((object->flags & kObjectFlightModel) != 0)
+            {
+                object->flightModelStep(*this);
+            }
+        }
+        count = static_cast<int16_t>(count - 1);
+    }
+}
+
+void World::step()
+{
+    // (The track's records and the controls: with the keys and the flight model, M3 steps 7 and 8.)
+    events.runDue(*this);
+    if (version > data::MissionVersion::FM12)
+    {
+        flightModelSteps(fmStepsDue);
+    }
+
+    SimObject* const firstBefore = objects.first();
+    for (SimObject* object = firstBefore; object != nullptr; object = object->next())
+    {
+        if ((object->flags & kObjectSteps) == 0)
+        {
+            continue;
+        }
+        const StepResult result = object->step(*this);
+        if (result == StepResult::Finished)
+        {
+            ++finishedCount;
+            object->flags &= ~uint32_t{kObjectAlive};
+        }
+        else if (result == StepResult::FlightOver)
+        {
+            if (flightEnd == kFlightRouteReset)
+            {
+                player.waypoint = 0;
+                flightEnd = kFlightOn;
+                continue;
+            }
+            if (flightEnd == kFlightOn)
+            {
+                flightEnd = kFlightCrashed;
+            }
+            if (flightEnd == kFlightCollided || flightEnd == kFlightCrashed || flightEnd == kFlightMidAir ||
+                flightEnd == kFlightEnd9)
+            {
+                ++finishedCount;
+                object->flags &= ~uint32_t{kObjectAlive};
+            }
+        }
+    }
+    // The objects the steps made (at the list's head) step too; only their "finished" counts.
+    for (SimObject* object = objects.first(); object != firstBefore; object = object->next())
+    {
+        if ((object->flags & kObjectSteps) != 0 && object->step(*this) == StepResult::Finished)
+        {
+            ++finishedCount;
+            object->flags &= ~uint32_t{kObjectAlive};
+        }
+    }
+    if (finishedCount != 0)
+    {
+        for (SimObject* object = objects.first(); object != nullptr;)
+        {
+            SimObject* const next = object->next();
+            if ((object->flags & kObjectAlive) == 0)
+            {
+                objects.remove(*object);
+            }
+            object = next;
+        }
+        finishedCount = 0;
+    }
+    while (!messages.empty())
+    {
+        const Message message = messages.take();
+        if (message.to == MessageQueue::kEveryObject)
+        {
+            for (SimObject* object = objects.first(); object != nullptr; object = object->next())
+            {
+                object->receive(*this, message);
+            }
+        }
+        else if (SimObject* object = objects.find(message.to); object != nullptr)
+        {
+            object->receive(*this, message);
+        }
+    }
+    if (version < data::MissionVersion::FM15)
+    {
+        for (SimObject* object = objects.first(); object != nullptr; object = object->next())
+        {
+            if ((object->flags & kObjectFlightModel) != 0)
+            {
+                object->oldStep(*this);
+            }
+        }
+    }
+    fmStepsLeft = static_cast<int16_t>(fmStepsLeft + 8);
+    clock = x86::add(clock, 1u);
+    fmStepsDue = static_cast<int16_t>(8 - split);
+    fmStepsLeft = static_cast<int16_t>(fmStepsLeft - fmStepsDue);
+    if (version > data::MissionVersion::FM12)
+    {
+        flightModelSteps(fmStepsLeft);
+    }
+}
+
+StepResult SimObject::step(World&)
+{
+    return StepResult::Going;
+}
+
+void SimObject::oldStep(World&) {}
+
+void SimObject::flightModelStep(World&) {}
+
+void SimObject::receive(World&, const Message&) {}
+
+} // namespace reborn::sim

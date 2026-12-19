@@ -1,0 +1,243 @@
+// sim's world with the game's own data (the desktop, with REBORN_GAME_DIR; without it the cases say so and pass):
+// FSIM.LBB's tables and SHPLIB.LBB's kinds, AIR1.TRK loaded and its player placed on the runway as the original places
+// it, and every mission and track of the game folder loaded and run a few steps (.claude/docs/sim.md "Tests").
+#define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "sim/World.h"
+
+#include <doctest/doctest.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace reborn;
+using namespace reborn::sim;
+
+namespace
+{
+#if defined(REBORN_GAME_DIR_STRING)
+const char* const kGameDir = REBORN_GAME_DIR_STRING;
+#else
+const char* const kGameDir = nullptr;
+#endif
+
+std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
+{
+    std::FILE* file = std::fopen(path.string().c_str(), "rb");
+    if (file == nullptr)
+    {
+        return std::nullopt;
+    }
+    std::vector<uint8_t> bytes;
+    uint8_t buffer[65536];
+    size_t got = 0;
+    while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
+    {
+        bytes.insert(bytes.end(), buffer, buffer + got);
+    }
+    std::fclose(file);
+    return bytes;
+}
+
+class Folder final : public GameFiles
+{
+public:
+    std::span<const uint8_t> file(std::string_view name) override
+    {
+        auto found = files_.find(std::string(name));
+        if (found == files_.end())
+        {
+            std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / std::string(name));
+            found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
+        }
+        return found->second;
+    }
+
+private:
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
+// The game's data, loaded once.
+struct Game
+{
+    Folder folder;
+    GameData data;
+    GameDataResult result;
+};
+
+Game& game()
+{
+    static std::unique_ptr<Game> loaded;
+    if (!loaded)
+    {
+        loaded = std::make_unique<Game>();
+        std::vector<uint8_t> scratch(2 * 0x10000);
+        loaded->result = loadGameData(loaded->folder, loaded->data, scratch);
+    }
+    return *loaded;
+}
+
+std::string upper(std::string text)
+{
+    for (char& c : text)
+    {
+        if (c >= 'a' && c <= 'z')
+        {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+    return text;
+}
+
+std::vector<std::filesystem::path> gameFiles(std::string_view extension)
+{
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(std::filesystem::path(kGameDir)))
+    {
+        if (entry.is_regular_file() && upper(entry.path().extension().string()) == extension)
+        {
+            files.push_back(entry.path());
+        }
+    }
+    return files;
+}
+} // namespace
+
+TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's data are not read");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    const data::SimTables& tables = g.data.tables;
+    CHECK(tables.aircraftTypes[0].kind == 0x44); // the Su-27
+    CHECK(tables.aircraftTypes[0].groundHeight == 162);
+    CHECK((tables.aircraftTypes[0].flags & data::kAircraftTypeFlightTogether) != 0);
+    CHECK(tables.airfields[4].position.x == 368000);
+    CHECK(tables.airfields[4].position.z == -1062400);
+    CHECK(tables.airfields[4].length == 36800);
+    CHECK(tables.airfields[4].heading == 2958);
+    CHECK(tables.olderAirfield.position.x == tables.airfields[5].position.x);
+    CHECK(tables.olderAirfield.heading == 15473);
+    CHECK(tables.airfields[5].heading == 7281);
+    CHECK(tables.gearContact.contactHeight == 162);
+    CHECK(tables.gearContact.poseHeight == 32);
+    CHECK(tables.gearContact.point.x == 32);
+    CHECK(tables.gearContact.point.y == -129);
+    CHECK(tables.cloudGenerator == 0x456789u);
+    CHECK_FALSE(tables.weaponTypes[0].present);
+    CHECK(tables.weaponTypes[1].present); // the gun
+    CHECK(tables.weaponTypes[1].kind == 0x100u);
+    // The Su-27's kind, kept: its model is in the libraries.
+    CHECK(g.data.kinds[0x44].hasShape);
+    CHECK((g.data.kinds[0x44].flags & 0x7FF) == 0x41F);
+    MESSAGE(g.result.kindsKept, " object kinds kept");
+}
+
+TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places it")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: AIR1.TRK is not loaded");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    const std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / "MISSION/AIR1.TRK");
+    REQUIRE(bytes.has_value());
+    data::Mission mission;
+    REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);
+    auto world = std::make_unique<World>(g.data);
+    const LoadResult result = world->load(mission, {});
+    REQUIRE(result.error == LoadError::None);
+    CHECK(result.flightGroups == 1);
+    CHECK(world->version == data::MissionVersion::FM10);
+    CHECK(world->demoMap);
+    CHECK(world->clock == 739200u);
+    CHECK(world->random.state() == 5728u);
+    CHECK(world->clouds.state() == 0x456789u);
+    CHECK(world->playerPlaced);
+
+    // The values every step of the reference holds until the flight model moves them (verified 2026-12-19).
+    const PlayerAircraft& player = world->player;
+    REQUIRE(world->objects.first() == &player);
+    CHECK(player.next() == nullptr);
+    CHECK(player.id == 1);
+    CHECK(player.kind == 68u);
+    CHECK(player.side == 1);
+    CHECK(player.flags == 0x1F41Fu);
+    CHECK(player.health == 640);
+    CHECK(player.pose.position.x == 352433);
+    CHECK(player.pose.position.y == 161);
+    CHECK(player.pose.position.z == -1095779);
+    CHECK(player.regime == PlayerAircraft::kRegimeGround);
+    CHECK(player.switches.on == 1);
+    CHECK(player.switches.clock == 739200);
+    CHECK(player.switches.travel[0] == 64);
+    CHECK(player.oldPosition.x == 1409784);
+    CHECK(player.oldPosition.y == 648);
+    CHECK(player.oldPosition.z == -4383000);
+    CHECK(player.fmPosition.x == 11278272);
+    CHECK(player.pathFine.axis[0].x == 55400);
+    CHECK(player.pathFine.axis[0].z == -118784);
+
+    world->beginFrame();
+    world->step();
+    CHECK(world->clock == 739201u);
+    CHECK(world->objects.count() == 1);
+}
+
+TEST_CASE("world (game): every mission flown and every track played loads and steps")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's missions are not loaded");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    size_t loaded = 0;
+    size_t placed = 0;
+    for (const char* extension : {".MIS", ".TRK"})
+    {
+        for (const std::filesystem::path& path : gameFiles(extension))
+        {
+            INFO(path.string());
+            const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+            REQUIRE(bytes.has_value());
+            const data::MissionStart start =
+                std::string(extension) == ".MIS" ? data::MissionStart::Fly : data::MissionStart::Play;
+            data::Mission mission;
+            REQUIRE(mission.open(*bytes, start) == data::MissionError::None);
+            auto world = std::make_unique<World>(g.data);
+            LoadOptions options;
+            options.start = start;
+            options.seed = 1234;
+            const LoadResult result = world->load(mission, options);
+            CHECK_MESSAGE(result.error == LoadError::None, loadErrorText(result.error));
+            if (result.error != LoadError::None)
+            {
+                continue;
+            }
+            ++loaded;
+            placed += world->playerPlaced ? 1 : 0;
+            for (int step = 0; step < 32 && world->flightEnd == kFlightOn; ++step)
+            {
+                world->beginFrame();
+                if (world->flightEnd == kFlightOn)
+                {
+                    world->step();
+                }
+            }
+        }
+    }
+    MESSAGE(loaded, " missions and tracks loaded, the player placed in ", placed);
+    CHECK(loaded >= 74);
+}

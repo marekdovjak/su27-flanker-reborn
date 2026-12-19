@@ -1,0 +1,54 @@
+// The map's airfields and a flight group placed on a runway (.claude/docs/sim.md "The airfields").
+#pragma once
+
+#include "core/FixedMath.h"
+#include "core/Pose.h"
+#include "data/SimTables.h"
+
+#include <array>
+
+namespace reborn::sim
+{
+
+class World;
+
+class Airfields
+{
+public:
+    static constexpr int32_t kNearEnough = 48000;   // an airfield nearer than this is taken at once
+    static constexpr int32_t kRunwayClaim = 0x1E0;  // the steps a group's take-off keeps the runway busy
+    static constexpr int32_t kRunwayClear = 32000;  // no moving object this near the touchdown ...
+    static constexpr int32_t kRunwayClearHeight = 0x3C0; // ... and below this height
+
+    // The six slots as the start-up sets them.
+    void reset(const data::SimTables& tables);
+    // The sixth slot's airfield of the files below FM15.
+    void useOlderAirfield(const data::SimTables& tables);
+
+    const data::AirfieldData& slot(size_t index) const
+    {
+        return slots_[index];
+    }
+
+    // The slot of the airfield nearest to the point: the first nearer than kNearEnough, else the nearest; -1 with
+    // none.
+    int32_t nearest(const core::fixed::Vector3i& point) const;
+    // Where its runway's aircraft touch down and take off from: the reference point less the length along the
+    // runway's heading (x and z; the reference point's height).
+    core::fixed::Vector3i touchdown(size_t slot, const core::fixed::TrigTables& trig) const;
+
+    // A group of `count` aircraft placed on the runway of the airfield nearest to `position` when the runway is free
+    // (its time come, no moving object near its touchdown): the runway then busy for kRunwayClaim steps, `position`
+    // the touchdown moved back for the aircraft after the first, `heading` the runway's reversed, `step` from one
+    // aircraft to the next. False when there is no airfield or the runway is busy.
+    bool place(World& world, core::fixed::Vector3i& position, int16_t& heading, int32_t count,
+               core::fixed::Vector3s& step);
+
+private:
+    std::array<data::AirfieldData, data::kAirfieldSlots> slots_{};
+};
+
+// The original's rough distance between two points: approxLength3 of the difference.
+int32_t roughDistance(const core::fixed::Vector3i& a, const core::fixed::Vector3i& b);
+
+} // namespace reborn::sim

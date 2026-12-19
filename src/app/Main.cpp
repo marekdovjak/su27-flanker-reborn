@@ -1,8 +1,10 @@
 // Su-27 Flanker Reborn: the program (.claude/docs/app.md). So far: the command line, the check of the game folder,
-// a window with a GL 3.3 context cleared to one colour, F12 logged; the data viewer and its capture.
+// a window with a GL 3.3 context cleared to one colour, F12 logged; the data viewer and its capture; a flight run
+// without a window and its state trace.
 #include "app/Capture.h"
 #include "app/CommandLine.h"
 #include "app/Files.h"
+#include "app/Flight.h"
 #include "app/GameCheck.h"
 #include "app/ViewerPages.h"
 #include "data/GameFiles.h"
@@ -308,6 +310,10 @@ int reborn::platform::programMain(int argc, char** argv)
             return kExitFailed;
         }
         logf("Found %s in %s", std::string(data::kGameName).c_str(), options.gameFolder.c_str());
+    }
+    if (!options.play.empty() || !options.mission.empty())
+    {
+        return app::runHeadlessFlight(options);
     }
     if (options.view)
     {

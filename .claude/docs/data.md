@@ -8,8 +8,9 @@ a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s 
 libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
 their colours mapped to the game's palette, the frame's palette with the system's colours, the `*.fnt` fonts converted
 into the form the original draws text from (`pictures.md`); this project's state trace written, read and compared
-(`trace.md`); the mission and track files read with their records and a track's step records (`mission.md`). It reads
-no file itself: the program reads them through the platform and gives `data` the bytes.
+(`trace.md`); the mission and track files read with their records and a track's step records (`mission.md`); the
+simulation's tables of `FSIM.LBB` (aircraft types, airfields, weapon types, the gear's contact, the moving parts, the
+clouds) and the object kinds of `SHPLIB.LBB`'s `shplib.bin` (M3 step 4). It reads no file itself: the program reads them through the platform and gives `data` the bytes.
 
 ## Scope
 
@@ -36,6 +37,8 @@ track files (`mission.md`), the program's messages (`app.md`), the rules of port
   its writer and reader, the noise list and the comparison (`trace.md`).
 - `src/data/Mission.h`, `src/data/Mission.cpp`, `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — the mission and
   track files and a track's step records (`mission.md`).
+- `src/data/SimTables.h`, `src/data/SimTables.cpp` — the simulation's tables of `FSIM.LBB` ("FSIM.LBB as data").
+- `src/data/ObjectKinds.h`, `src/data/ObjectKinds.cpp` — the object kinds of `shplib.bin` ("The object kinds").
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
   libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`, the
@@ -68,13 +71,51 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the sine's first quarter | `0x462454` | 258 unsigned 16-bit | `readTrigTables` |
 | the arctangent of 0 to 1 | `0x462658` | 257 unsigned 16-bit | `readTrigTables` |
 | the game's palette, its count for the nearest colour, the cockpit's kept colours | `0x47E380`, `0x462418`, `0x4632A0` | 236 RGB, a 32-bit count, 7 records (`pictures.md`) | `readGamePalette` |
+| the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the height on the ground (`+0x3B`), the stations' layout (`+0x5B`) | `readSimTables` |
+| the airfields | `0x463708` | 6 addresses of records of `0x80` bytes: when the runway is free again (`+6`), the reference point (`+0xA`), the length to the touchdown (`+0x16`), the heading (`+0x1E`, 16 bits) | `readSimTables` |
+| the sixth airfield of the files below `FM15` | `0x463608` | one such record | `readSimTables` |
+| the weapon types | `0x467D30` | 70 addresses (0: none) of records: the category in the kind's bits 8..15 (`+1`), the mass (`+0x1E`), the drag (`+0x22`, a byte), the pylon's kind (`+0x23`), the shot's kind (`+0x2D`) | `readSimTables` |
+| the gear's contact | `0x463B84` | the flight path's height on the ground, the drawn pose's height (32-bit), the contact point (3 × 16-bit) | `readSimTables` |
+| the moving parts' travel | `0x465948` | 7 × 16-bit | `readSimTables` |
+| the clouds' kinds, the clouds' generator's first state | `0x47BA80`, `0x47BAA0` | 8 × 32-bit, 32-bit | `readSimTables` |
 
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
 original's own routines read them and give the same results as `core` given what `readTrigTables` read).
 
-Tests (`tests/unit/data/FsimTablesTests.cpp`): a small PE file written by the test, addresses at and past each
-edge, files that are not PE32 or are cut short, the tables read from it; the player's own file in the x86
-comparison (`core.md` "Tests").
+The values of SCE 1.5's tables the simulation depends on (**verified** 2026-12-19 by reading the developer's
+`FSIM.LBB` and against the reference flights, `sim.md`): the Su-27 (type 0) has kind `0x44` and stands at height 162;
+the gear's contact is 162, the pose's height 32, the point (32, -129, 0); the clouds' generator starts at `0x456789`;
+every airfield is free (0) before a flight. What each table means to the simulation: `sim.md`.
+
+Tests (`tests/unit/data/FsimTablesTests.cpp`, `tests/unit/data/SimTablesTests.cpp`): small PE files written by the
+tests (the second with three sections where SCE 1.5 has the simulation's tables), addresses at and past each edge,
+files that are not PE32 or are cut short, an airfield or a weapon type outside the image, the tables read from them;
+the player's own file in the x86 comparison (`core.md` "Tests") and the world's game test (`sim.md` "Tests").
+
+## The object kinds
+
+`shplib.bin` in `SHPLIB.LBB` (found as the original's loader finds a data file, `lbb.md`, with `SHPLIB.LBB` in the
+map's slot and `FS.LBB` in the second while the kinds load) lists the kinds of objects (**read**): records of `0x1D`
+bytes until one whose first byte is 0, record n for kind n + 1, at most kind 362.
+
+| Offset | Size | What |
+|---|---|---|
+| `0x00` | 9 | the model's name up to its 0 byte; without an extension it gets `.ssh` |
+| `0x09`, `0x0B`, `0x0D` | 3 × 16 | the box's half length, height and width |
+| `0x0F` | 16 | the radius |
+| `0x11` | 16 | the centre's height above the ground |
+| `0x13` | 16 | the distance it is drawn to |
+| `0x15` | 16 | the flags an object of the kind starts with (its bits 11..15 are the object's own: left out) |
+| `0x17` | 16 | the health an object starts with |
+| `0x1A` | 8 | the model's byte 7 takes its place |
+| `0x1B` | 16 | the kind it becomes when destroyed (0: it goes) |
+
+A kind is kept only when its model is found (in a library or the game folder); the others stay empty (all 0). A model
+whose CRC is wrong, or `shplib.bin` missing, is the original's fatal error 5. `readObjectKinds` reads the list's bytes
+and asks a `ShapeLookup` of the caller for each model (`sim`'s `loadGameData` gives the libraries and the folder). SCE
+1.5 keeps 361 of its 362 kinds (**verified** 2026-12-19). Tests (`tests/unit/data/ObjectKindsTests.cpp`): a list
+written by the test, models found, missing and damaged, the 362-kind limit, a list cut short or without its end, a
+name without its end.
 
 ## SHA-256
 

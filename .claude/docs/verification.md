@@ -21,9 +21,11 @@ libraries and the time loop's design (`architecture.md`).
   (`core.md`, `data.md`, `lbb.md`, `pictures.md`, `mission.md`), the build of them in `build.md`.
 - `tests/tools/ReferencePair.cmake` — a reference flight's two recordings compared by `trace-diff` with the flight's
   noise list (the `ctest` tests `reference-*`, "The reference flights").
+- `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
+  (the `ctest` tests `sim-*`, "The simulation's gate").
+- `tests/tracks/` — per reference flight its command line and the step it agrees to.
 
-The trace's format, its code and `tools/trace-diff`: `trace.md`. Planned: `tests/tracks/` (the reference flights),
-`tests/data/`.
+The trace's format, its code and `tools/trace-diff`: `trace.md`. Planned: `tests/data/`.
 
 ## The original's two modes of time
 
@@ -222,6 +224,27 @@ A flight recorded by this program and played back by it gives the same trace. In
 For `FM15` the split must be the same too: how, `decisions.md` "Waiting for Marek" (leaning to a fixed split in live
 flight, confirmed in M3).
 
+## The simulation's gate
+
+Each reference flight is run by this program's simulation and compared with the original's recording (the manifest's
+trace `a`, with the flight's noise list): `ctest` `sim-<flight>` runs `reborn --game <folder> --headless --trace <file>`
+with the flight's arguments and then `trace-diff --until <step>`. `tests/tracks/<flight>.txt` holds two lines: `args`
+(the flight's arguments; `@reference` stands for the reference trace's path, for its scripted controls) and `until`
+(the steps before it must agree). The test passes while the first difference is not before that step, so what once
+agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
+references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
+
+| Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
+|---|---|---|---|
+| `AIR1` | `--play AIR1.TRK` | step 234 | the track's first key (the flaps' switch) in step 234: the keys come with M3 step 5 |
+| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the older step's move (the flight model) and the ground unit |
+| `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | step 19 | the gear's height under the aircraft as the flight model moves it |
+| `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the head | step 0: the 128 Hz steps of the flight model |
+
+The heads agree for all four (the flight, the file and its SHA-256, the mode, the split, the seed, the scripted
+controls). The fields the simulation does not write yet are noted by `trace-diff` and not compared (`sim.md` "The
+trace").
+
 ## The gate by stage
 
 A change that can move the simulation's state lands only after the gate of the current stage passes. What once
@@ -231,7 +254,7 @@ passed stays in the gate.
 |---|---|
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
-| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`, **planned**), on x64 and on ARM |
+| M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM |
 | M4 | the frames of M4's comparison |
 | M5 | the independence tests |
 | M6 | each part's reference flights as it ends; at the end every set |
