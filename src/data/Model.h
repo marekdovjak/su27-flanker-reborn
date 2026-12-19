@@ -76,7 +76,7 @@ struct REBORN_PACKED ModelPolygonRecord
     ModelFaceHead head;
     uint16_t colour;
     uint16_t backColour;
-    std::array<int16_t, 3> normal; // x, y, z; 0x4000 = 1
+    int16_t normal[3]; // x, y, z; 0x4000 = 1 (a C array: a std::array in a packed record warns on ARM)
 };
 
 // A face of kind 3 (a polygon with a pattern of two colours and an outline).
@@ -97,7 +97,7 @@ struct REBORN_PACKED ModelPartRecord
     // Kind 0x10: the nested model's offset (0: the part is not drawn); 0x11: the object kind; 0x12: the colour slot.
     uint16_t reference;
     uint16_t visibility;          // 0: always drawn; else a slot's bit that hides the part
-    std::array<int16_t, 3> pivot; // x, y, z
+    int16_t pivot[3]; // x, y, z
     uint16_t commandCount;
 };
 
