@@ -76,6 +76,8 @@ _Last updated: 2026-12-19_
   19). `sim.md`.
 - **M3 step 6 — the ground**: ✅ Done. The map's blocks and the ground's height, the same as the original's routines
   (13 million calls) and at all 1,136 looks of the references. `map.md`.
+- **M3 step 5 — the track played**: ✅ Done. The key handler, the controls each step, the track's end: `AIR1` 1,500 steps
+  and its own quit; the controls and lamps the same in all four references. `sim.md`.
 
 ## M0: the Symbian question
 
