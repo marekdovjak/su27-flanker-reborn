@@ -7,7 +7,7 @@ The game keeps most of its data files in four libraries: `MAP.LBB` and `MAP0.LBB
 `shplib.bin`). `FSIM.LBB` has the same extension but is the simulator itself (`data.md` "FSIM.LBB as data"). State
 (M2 step 1): `data` reads a library given as bytes (both versions, every damaged case refused with a reason), checks
 each file's CRC-16 and finds a name as the original does; the lookup of a data file over the libraries and then the
-game folder is in place. Nothing of the program reads the libraries yet (planned: the data viewer, M2 step 4).
+game folder is in place. The data viewer reads the four libraries and finds its files so (`app.md`).
 
 ## Scope
 

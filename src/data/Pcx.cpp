@@ -113,4 +113,16 @@ PcxError PcxPicture::decode(std::span<uint8_t> pixels, std::array<Rgb, 256>& pal
     return PcxError::None;
 }
 
+FramePalette pcxFramePalette(const std::array<Rgb, 256>& pictureColours)
+{
+    FramePalette palette{};
+    for (size_t index = 0; index < palette.size(); ++index)
+    {
+        const uint8_t frameIndex = static_cast<uint8_t>(index);
+        const bool game = frameIndex >= kGameColourBase && frameIndex < kGameColourBase + GamePalette::kColours;
+        palette[index] = game ? pictureColours[index - kGameColourBase] : systemColour(frameIndex);
+    }
+    return palette;
+}
+
 } // namespace reborn::data

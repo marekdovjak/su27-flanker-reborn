@@ -3,11 +3,11 @@
 ## Overview
 
 The library of the game's files: the game folder and its check, the `*.LBB` libraries, `FSIM.LBB` as a data source, the
-file structs and their converters (`architecture.md` "Data"). State (M2 step 3): SHA-256 and the list of files that say
+file structs and their converters (`architecture.md` "Data"). State (M2 step 4): SHA-256 and the list of files that say
 a folder holds SCE 1.5; `FSIM.LBB` read as a PE file for the tables of `core`'s math and the game's palette; the
 libraries read and a data file found as the original's loader finds it (`lbb.md`); the PCX and `*.IMG` pictures read and
-their colours mapped to the game's palette, the `*.fnt` fonts converted into the form the original draws text from
-(`pictures.md`). It reads no file itself: the program reads them through the platform and gives `data` the bytes.
+their colours mapped to the game's palette, the frame's palette with the system's colours, the `*.fnt` fonts converted
+into the form the original draws text from (`pictures.md`). It reads no file itself: the program reads them through the platform and gives `data` the bytes.
 
 ## Scope
 

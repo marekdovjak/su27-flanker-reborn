@@ -8,14 +8,15 @@ The game's 8-bit picture and what it is drawn from: the game's palette (236 colo
 the fonts (`*.fnt` in `FS.LBB`) the original draws its text with. State (M2 step 3): `data` reads the palette, decodes
 the PCX picture, reads the pictures in their three forms and maps their colours, and converts the fonts into the form
 the original draws from, the same as the original's own routines (**verified** 2026-12-19, the x86 tests below).
-Nothing of the program shows them yet (planned: the data viewer, M2 step 4).
+The data viewer shows them (`app.md` "The data viewer"); the start picture and the cockpit's picture equal the
+original's 8-bit frame (**verified** 2026-12-19, below).
 
 ## Scope
 
 Owns: the game's palette and the frame's indices, the nearest colour, the cockpit's light as far as the mapping uses it,
 the PCX picture, the `*.IMG` format and the mapping, the `*.fnt` format and its conversion. Does not own: where a file
 is found (`lbb.md`), `FSIM.LBB` as a PE file (`data.md` "FSIM.LBB as data"), drawing a picture into a frame and showing
-it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`, planned), drawing a text with a font (planned
+it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`), drawing a text with a font (planned
 with the renderer), the time of day that sets the day's colours and the cockpit's light (planned with the scene).
 
 ## Key Files
@@ -36,8 +37,12 @@ with the renderer), the time of day that sets the day's colours and the cockpit'
 
 The original draws into an 8-bit frame of 640 x 480 whose 256 colours are the Windows palette's: entries 0..9 and
 246..255 are the system's, 10..245 the game's 236 colours (**read**). A colour of the game *n* is the frame's index
-`10 + n` (`kGameColourBase`, the value the original sets at its start). What the system's entries show is not the
-game's (**guess**: Windows' static colours on a display of 256 colours); `GamePalette::frameColour` gives them black.
+`10 + n` (`kGameColourBase`, the value the original sets at its start). The system's entries hold Windows' twenty
+static colours (0: black, 7: 192, 192, 192, 255: white, ...; **verified** 2026-12-19, the palette of the original's
+frame by day and at its start); the original draws far things with 0 and 7. `systemColour` gives them,
+`GamePalette::frameColour` a frame index's colour (the game's or the system's), `GamePalette::framePalette` all 256:
+the frame's palette while the game's colours are shown (by day the frame's 10..245 equal the table below, the day's
+colours 170..245 set by the time of day, **verified** 2026-12-19).
 
 The 236 colours are a table of `FSIM.LBB` (3 bytes each, R, G, B, 8 bits a component), read at its place
 (**verified** 2026-12-19: the original's nearest colour reads them there, the x86 test):
@@ -70,6 +75,14 @@ the RGB; otherwise an RGB equal to one of the first *count* kept colours (compar
 colour's index, any other is darkened component by component (`brightness * c` in 32 bits, shifted right by 14
 arithmetically) unless the brightness is full, then the nearest colour.
 
+By day the cockpit's light is full with 7 kept colours (`kCockpitDayLight`; `kAdiTapeDayLight` with 1 for
+`htan.img`), and the frame shows the cockpit's picture so mapped (**verified** 2026-12-19 for `SW00.IMG` in the view
+straight ahead: every one of its pixels that no instrument covers has the frame index of its first mapping mapped
+again with that light; the first mapping alone differs in 18,627 of them). The kept colours' frame indices lie among
+the day's colours (225..229 in that frame), so their RGB in the frame is the time of day's, not `FSIM.LBB`'s table's.
+In that view `SW00.IMG` lies with its hot spot (0, 53) at the frame's top left (**verified** 2026-12-19); the other
+seven are the cockpit's other pans and the set with the mirrors (**read**), not checked against a frame.
+
 ## The PCX picture
 
 `SU27.PCX`, the picture the simulator shows as it starts (**read**), is a ZSoft PCX file. The original reads (and
@@ -91,8 +104,10 @@ also refuses no lines or no bytes per line (`NoPixels`) and a buffer smaller tha
 How it is shown (**read**): the frame's index is the pixel + 10 in a byte (`pcxFrameIndex`), and the frame's colours
 10..245 are the picture's own colours 0..235 (its colours 236..255 are not shown; a pixel of 246..255 would land on
 the system's 0..9). So its colours are not mapped to the game's palette: the palette is replaced while it is shown.
-The pixels of `SU27.PCX` are all below 236 (**verified** 2026-12-19). Not checked against the original's routine (it
-reads its file itself): to be checked against its 8-bit frame with the data viewer (M2 step 4).
+The pixels of `SU27.PCX` are all below 236 (**verified** 2026-12-19). **Verified** 2026-12-19 against the original's
+8-bit frame as it starts, once the picture has dissolved in: every one of the 307,200 pixels is the decoded pixel + 10,
+the frame's colours 10..245 are the picture's 0..235 and its others the system's (`pcxFramePalette`); the data
+viewer's capture has the same colour in every pixel.
 
 ## The `*.IMG` pictures
 
@@ -206,9 +221,10 @@ None of the game's fonts is refused; nothing else changes what a font gives.
 - `tests/unit/data/PictureTests.cpp` (every platform, Symbian with A and B included): the palette read from a PE file
   written by the test (its three places as three sections), counts of 0, 237 and -1 refused, a section cut short; the
   frame's colours; the nearest colour (the low bits and those above bit 7 ignored, the sum of the differences, the
-  first of equal ones, the count, an exact colour later than a near one); the picture's colour with kept colours and
+  first of equal ones, the count, an exact colour later than a near one); the system's colours and the frame's
+  palette; the picture's colour with kept colours and
   brightness; a PCX picture written by the test (runs across a line's end, a count of 0, its palette, the frame
-  index) and damaged ones (a short head, 4 bits, no lines, no bytes per line, cut in a byte and in a run, the palette
+  index, the frame's palette while it is shown) and damaged ones (a short head, 4 bits, no lines, no bytes per line, cut in a byte and in a run, the palette
   a byte short, a buffer too small, not open); pictures of the three forms written by the test, their heads, pixels
   and gaps (a run past the width cut), the mapping (form 0 untouched, an unnamed index, an index named twice, a second
   mapping with a darker light, form 2's runs only) and damaged ones (heads cut, no `I`, form 3, colours -1 and 256, a

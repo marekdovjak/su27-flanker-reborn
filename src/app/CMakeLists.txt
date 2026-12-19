@@ -4,6 +4,9 @@ add_executable(reborn
   Main.cpp
   CommandLine.h CommandLine.cpp
   GameCheck.h GameCheck.cpp
+  Files.h Files.cpp
+  Capture.h Capture.cpp
+  ViewerPages.h ViewerPages.cpp
 )
 target_link_libraries(reborn PRIVATE
   reborn::core reborn::data reborn::sim reborn::scene reborn::audio

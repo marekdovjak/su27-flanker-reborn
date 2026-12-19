@@ -109,4 +109,8 @@ constexpr uint8_t pcxFrameIndex(uint8_t pixel)
     return static_cast<uint8_t>(pixel + kGameColourBase);
 }
 
+// The frame's palette while the picture is shown: its colours 0..235 at the frame's 10..245, the system's colours
+// (systemColour) at the others.
+FramePalette pcxFramePalette(const std::array<Rgb, 256>& pictureColours);
+
 } // namespace reborn::data

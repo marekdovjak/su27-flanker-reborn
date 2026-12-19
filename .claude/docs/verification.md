@@ -105,6 +105,9 @@ never a doubt about the measurement.
 - What is compared grows with the milestones: in M4 the 3D world (terrain, models, sky) with the cockpit and the HUD
   masked; whole frames once M6 has drawn everything.
 - The debriefing (`debrf.tmp`) is compared byte by byte.
+- The first frames compared (M2, by hand, `pictures.md`): the original's 8-bit frame with its start picture and with
+  the cockpit by day against the data viewer's pages; in `ctest` the viewer's capture is compared pixel by pixel with
+  the converted picture (`app.md` "Tests").
 
 ## The independence of the simulation
 

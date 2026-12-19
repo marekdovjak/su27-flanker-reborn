@@ -64,6 +64,10 @@ bool Window::open(const WindowSettings& settings)
     {
         flags |= SDL_WINDOW_RESIZABLE;
     }
+    if (settings.hidden)
+    {
+        flags |= SDL_WINDOW_HIDDEN;
+    }
     SDL_Window* window = SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
     if (window == nullptr)
     {
@@ -104,6 +108,11 @@ void Window::swap()
     SDL_GL_SwapWindow(static_cast<SDL_Window*>(window_));
 }
 
+void Window::setTitle(const char* title)
+{
+    SDL_SetWindowTitle(static_cast<SDL_Window*>(window_), title);
+}
+
 void Window::pixelSize(int32_t& width, int32_t& height) const
 {
     int w = 0;
@@ -128,6 +137,18 @@ Key keyOf(SDL_Scancode scancode)
     {
     case SDL_SCANCODE_ESCAPE:
         return Key::Escape;
+    case SDL_SCANCODE_LEFT:
+        return Key::Left;
+    case SDL_SCANCODE_RIGHT:
+        return Key::Right;
+    case SDL_SCANCODE_PAGEUP:
+        return Key::PageUp;
+    case SDL_SCANCODE_PAGEDOWN:
+        return Key::PageDown;
+    case SDL_SCANCODE_HOME:
+        return Key::Home;
+    case SDL_SCANCODE_END:
+        return Key::End;
     case SDL_SCANCODE_F1:
         return Key::F1;
     case SDL_SCANCODE_F2:
@@ -183,6 +204,43 @@ bool pollEvent(Event& event)
 
 // ---- files
 
+namespace
+{
+// SDL says "Couldn't open <path>: <the system's reason>": the caller names the path, the error keeps the reason.
+void keepOnlyTheReason()
+{
+    const std::string_view error = SDL_GetError();
+    const std::string_view prefix = "Couldn't open ";
+    const size_t reason = error.find(": ", prefix.size());
+    if (error.substr(0, prefix.size()) == prefix && reason != std::string_view::npos)
+    {
+        const std::string text(error.substr(reason + 2));
+        SDL_SetError("%s", text.c_str());
+    }
+}
+} // namespace
+
+const char* userFolder(const char* organisation, const char* application)
+{
+    static std::string folder;
+    if (folder.empty())
+    {
+        char* path = SDL_GetPrefPath(organisation, application);
+        if (path == nullptr)
+        {
+            return nullptr;
+        }
+        folder = path;
+        SDL_free(path);
+    }
+    return folder.c_str();
+}
+
+bool makeFolder(const char* path)
+{
+    return SDL_CreateDirectory(path);
+}
+
 InputFile::~InputFile()
 {
     close();
@@ -195,16 +253,7 @@ bool InputFile::open(const char* path)
     stream_ = SDL_IOFromFile(path, "rb");
     if (stream_ == nullptr)
     {
-        // SDL says "Couldn't open <path>: <the system's reason>": the caller names the path, the error keeps the
-        // reason.
-        const std::string_view error = SDL_GetError();
-        const std::string_view prefix = "Couldn't open ";
-        const size_t reason = error.find(": ", prefix.size());
-        if (error.substr(0, prefix.size()) == prefix && reason != std::string_view::npos)
-        {
-            const std::string text(error.substr(reason + 2));
-            SDL_SetError("%s", text.c_str());
-        }
+        keepOnlyTheReason();
     }
     return stream_ != nullptr;
 }
@@ -231,6 +280,43 @@ size_t InputFile::read(void* buffer, size_t size)
         failed_ = true;
     }
     return count;
+}
+
+OutputFile::~OutputFile()
+{
+    close();
+}
+
+bool OutputFile::open(const char* path)
+{
+    close();
+    stream_ = SDL_IOFromFile(path, "wb");
+    if (stream_ == nullptr)
+    {
+        keepOnlyTheReason();
+    }
+    return stream_ != nullptr;
+}
+
+bool OutputFile::write(const void* bytes, size_t size)
+{
+    if (stream_ == nullptr)
+    {
+        SDL_SetError("the file is not open");
+        return false;
+    }
+    return SDL_WriteIO(static_cast<SDL_IOStream*>(stream_), bytes, size) == size;
+}
+
+bool OutputFile::close()
+{
+    if (stream_ == nullptr)
+    {
+        return true;
+    }
+    const bool closed = SDL_CloseIO(static_cast<SDL_IOStream*>(stream_));
+    stream_ = nullptr;
+    return closed;
 }
 
 } // namespace reborn::platform

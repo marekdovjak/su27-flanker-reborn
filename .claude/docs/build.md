@@ -3,8 +3,8 @@
 ## Overview
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
-State (M1): every library exists as a target with its rules; `core`, `data`, `render_gl`, `platform` and `app` have
-code (each its doc); the unit tests, the check of the includes and the program's own tests run in `ctest`; the
+State (M2): every library exists as a target with its rules; `core`, `data`, `render_gl`, `render_classic`, `platform`
+and `app` have code (each its doc); the unit tests, the check of the includes and the program's own tests run in `ctest`; the
 portable libraries and their tests also build on Linux and for Symbian; `tools/check.sh` runs them all.
 
 ## Scope
@@ -28,6 +28,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
+- `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture (`app.md` "Tests").
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
@@ -176,8 +177,11 @@ set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
 on x86 those that compare `core`'s fixed-point math and `data`'s pictures and fonts with the original's routines (`OriginalCall.asm` assembled with
-`/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` run the program without a window, `app-game` with
-the game folder when `REBORN_GAME_DIR` names it (`app.md` "Tests"). Which tests exist
+`/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
+`app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
+`REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
+`reborn_capture_check` (`app-capture-cockpit`, `app-capture-pcx` and their `-equal`, ordered by fixtures; `app.md`
+"Tests"). Which tests exist
 and what they prove: `verification.md`.
 
 ## The style

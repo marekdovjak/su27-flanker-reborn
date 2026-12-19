@@ -153,12 +153,31 @@ TEST_CASE("palette: read from FSIM.LBB's places")
     CHECK(palette->kept[6].g == 26);
     CHECK(palette->kept[6].b == 36);
     CHECK(palette->kept[6].index == 206);
-    // The frame's indices: the game's colours at 10..245, the system's black.
+    // The frame's indices: the game's colours at 10..245, Windows' static colours at the others.
     CHECK(palette->frameColour(10) == palette->colours[0]);
     CHECK(palette->frameColour(245) == palette->colours[235]);
-    CHECK(palette->frameColour(9) == Rgb{});
-    CHECK(palette->frameColour(246) == Rgb{});
-    CHECK(palette->frameColour(255) == Rgb{});
+    CHECK(palette->frameColour(0) == Rgb{0, 0, 0});
+    CHECK(palette->frameColour(7) == Rgb{192, 192, 192});
+    CHECK(palette->frameColour(9) == Rgb{166, 202, 240});
+    CHECK(palette->frameColour(246) == Rgb{255, 251, 240});
+    CHECK(palette->frameColour(255) == Rgb{255, 255, 255});
+    const FramePalette frame = palette->framePalette();
+    for (size_t index = 0; index < frame.size(); ++index)
+    {
+        CHECK(frame[index] == palette->frameColour(static_cast<uint8_t>(index)));
+    }
+}
+
+TEST_CASE("palette: the system's colours")
+{
+    CHECK(systemColour(0) == Rgb{0, 0, 0});
+    CHECK(systemColour(1) == Rgb{128, 0, 0});
+    CHECK(systemColour(8) == Rgb{192, 220, 192});
+    CHECK(systemColour(10) == Rgb{});
+    CHECK(systemColour(245) == Rgb{});
+    CHECK(systemColour(247) == Rgb{160, 160, 164});
+    CHECK(systemColour(249) == Rgb{255, 0, 0});
+    CHECK(systemColour(254) == Rgb{0, 255, 255});
 }
 
 TEST_CASE("palette: a count of colours out of range, a file without the places")
@@ -309,6 +328,14 @@ TEST_CASE("pcx: the head, the runs across lines and the palette")
     CHECK(pcxFrameIndex(235) == 245);
     CHECK(pcxFrameIndex(246) == 0);
     CHECK(pcxFrameIndex(255) == 9);
+    // The frame's palette while it is shown: its colours 0..235 at 10..245, the system's at the others.
+    const FramePalette frame = pcxFramePalette(palette);
+    CHECK(frame[10] == palette[0]);
+    CHECK(frame[245] == palette[235]);
+    CHECK(frame[0] == systemColour(0));
+    CHECK(frame[9] == systemColour(9));
+    CHECK(frame[246] == systemColour(246));
+    CHECK(frame[255] == Rgb{255, 255, 255});
 }
 
 TEST_CASE("pcx: damaged pictures")

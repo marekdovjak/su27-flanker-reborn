@@ -71,10 +71,49 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-no-game PROPERTIES
     PASS_REGULAR_EXPRESSION "FSIM.LBB: cannot be opened.*SU27.EXE: cannot be opened.*was not found")
 
+  # The data viewer's command line: the game needed, a capture only of the viewer, a capture's file needed.
+  add_test(NAME app-view-no-game COMMAND reborn --view)
+  set_tests_properties(app-view-no-game PROPERTIES PASS_REGULAR_EXPRESSION "--view needs the game")
+  add_test(NAME app-capture-no-view COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --capture page.bmp)
+  set_tests_properties(app-capture-no-view PROPERTIES PASS_REGULAR_EXPRESSION "--capture needs --view")
+  add_test(NAME app-capture-no-file COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --view --capture)
+  set_tests_properties(app-capture-no-file PROPERTIES PASS_REGULAR_EXPRESSION "--capture needs a value")
+
+  # The check of a capture against the picture as data converts it (its own BMP reader).
+  add_executable(reborn_capture_check app/CaptureCheck.cpp)
+  target_link_libraries(reborn_capture_check PRIVATE reborn::data)
+  reborn_compile_options(reborn_capture_check)
+
   if(REBORN_GAME_DIR)
     # Local: the real game folder is found and a window draws a few pictures.
     add_test(NAME app-game COMMAND reborn --game ${REBORN_GAME_DIR} --frames 30)
     set_tests_properties(app-game PROPERTIES
       PASS_REGULAR_EXPRESSION "Found Su-27 Flanker SCE 1\\.5.*OpenGL [3-9]\\..*Ended after 30 pictures")
+
+    # The viewer pages through its pages in a window; a name that is no page is refused.
+    add_test(NAME app-view COMMAND reborn --game ${REBORN_GAME_DIR} --view --frames 30)
+    set_tests_properties(app-view PROPERTIES
+      PASS_REGULAR_EXPRESSION "Page 1 of [0-9]+: palette.*Ended after 30 pictures")
+    add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
+    set_tests_properties(app-view-unknown PROPERTIES
+      PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")
+
+    # A capture of a cockpit picture (a relative name: into the user's folder given) and of the start picture (a
+    # path), drawn in a hidden window, each equal to the converted picture.
+    set(user ${CMAKE_CURRENT_BINARY_DIR}/user)
+    add_test(NAME app-capture-cockpit
+      COMMAND reborn --game ${REBORN_GAME_DIR} --view sw00.img --capture sw00.bmp --user ${user} --frames 0)
+    set_tests_properties(app-capture-cockpit PROPERTIES
+      PASS_REGULAR_EXPRESSION "Wrote .*sw00\\.bmp: SW00\\.IMG, 640 x 775" FIXTURES_SETUP capture-cockpit)
+    add_test(NAME app-capture-cockpit-equal
+      COMMAND reborn_capture_check ${REBORN_GAME_DIR} SW00.IMG ${user}/sw00.bmp)
+    set_tests_properties(app-capture-cockpit-equal PROPERTIES FIXTURES_REQUIRED capture-cockpit)
+    add_test(NAME app-capture-pcx
+      COMMAND reborn --game ${REBORN_GAME_DIR} --view SU27.PCX --capture ${user}/su27.bmp --frames 0)
+    set_tests_properties(app-capture-pcx PROPERTIES
+      PASS_REGULAR_EXPRESSION "Wrote .*su27\\.bmp: SU27\\.PCX, 640 x 480" FIXTURES_SETUP capture-pcx)
+    add_test(NAME app-capture-pcx-equal
+      COMMAND reborn_capture_check ${REBORN_GAME_DIR} SU27.PCX ${user}/su27.bmp)
+    set_tests_properties(app-capture-pcx-equal PROPERTIES FIXTURES_REQUIRED capture-pcx)
   endif()
 endif()

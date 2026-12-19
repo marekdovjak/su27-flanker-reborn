@@ -105,7 +105,8 @@ simulation reads nothing from its drawing (the drawing has a random generator of
   iOS/iPadOS: ANGLE (or GLES 3 while it works). Android: GLES 3. Symbian: GLES 2.0 through EGL. Anything above ES 2.0
   (MSAA, anisotropic filtering, more draw distance) is optional.
 - **Classic flat needs no 3D API**: the 8-bit frame goes through the palette into a texture (or a plain blit). So it
-  is also the fallback wherever GL fails.
+  is also the fallback wherever GL fails. The first part stands: `render/classic`'s frame presenter draws an 8-bit
+  picture through its palette in a shader (the data viewer, `render-gl.md` "The frame presenter").
 - **Classic smooth**: the original's OpenGL 1.1 driver draws the same 2D polygons with shading; here they go through
   the GL layer into a 640x480 texture, then scaled into the window like classic flat.
 - The shim's renderer (MIT, Marek's own code) already draws the original's picture at high resolution, widescreen and
@@ -512,7 +513,7 @@ breakpoints, from the console; Carbide is not needed.
 - **Writing** (missions, tracks, `su27.ini`, the debriefing): back through the file structs, byte for byte as the
   original writes. The game folder is only read; written files go to the user's folder of the platform (Windows: the
   user's application data; iOS and Android: the app's documents; Symbian: a folder on the memory card). The player may
-  set both to one folder.
+  set both to one folder. So far the data viewer's captures (`platform.md` "The user's folder", `app.md`).
 
 ## The folders
 

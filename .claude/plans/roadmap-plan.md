@@ -49,6 +49,9 @@ _Last updated: 2026-12-19_
   `pictures.md`, `data.md`.
 - **M2 step 3 — the fonts**: ✅ Done. `data` converts the five `*.fnt` of FS.LBB (both forms) byte for byte as the
   original's own conversion (x86); damaged fonts refused. `pictures.md`, `data.md`.
+- **M2 step 4 — the data viewer**: ✅ Done. `reborn --view` pages through the palette, pictures and fonts through a GLES 2.0
+  shader; `--capture` writes a BMP, equal to the converted picture in `ctest`. SU27.PCX and SW00.IMG verified against
+  the original's 8-bit frame (the cockpit's kept colours take the time of day's RGB). `app.md`, `pictures.md`.
 
 ## M0: the Symbian question
 

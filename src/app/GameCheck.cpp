@@ -1,5 +1,6 @@
 #include "app/GameCheck.h"
 
+#include "app/Files.h"
 #include "data/GameFiles.h"
 #include "data/Sha256.h"
 #include "platform/Platform.h"
@@ -12,19 +13,6 @@ namespace reborn::app
 {
 namespace
 {
-std::string pathIn(const std::string& folder, std::string_view name)
-{
-    // The folder's own separator: a path written with backslashes stays so in the messages.
-    const char separator = folder.find('\\') != std::string::npos && folder.find('/') == std::string::npos ? '\\' : '/';
-    std::string path = folder;
-    if (!path.empty() && path.back() != '/' && path.back() != '\\')
-    {
-        path += separator;
-    }
-    path += name;
-    return path;
-}
-
 std::string hex(const data::Sha256Digest& digest)
 {
     std::array<char, 65> text;

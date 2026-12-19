@@ -20,6 +20,8 @@ inline constexpr uint32_t kKeptColoursAddress = 0x4632A0;  // the cockpit's colo
 // The frame index of the game's colour 0: the frame's (and the Windows palette's) entries 0..9 and 246..255 are the
 // system's, the game's 236 colours are 10..245.
 inline constexpr uint8_t kGameColourBase = 10;
+// The frame indices after the game's colours: the system's last ten.
+inline constexpr uint16_t kSystemColoursHigh = 246;
 
 #pragma pack(push, 1)
 // A cockpit colour that keeps its index while the cockpit's pictures are mapped again for its light.
@@ -48,6 +50,13 @@ struct Rgb
     friend bool operator==(const Rgb&, const Rgb&) = default;
 };
 
+// The colours of a whole 8-bit frame, by frame index.
+using FramePalette = std::array<Rgb, 256>;
+
+// The colour of a system entry of the frame (0..9, 246..255): Windows' twenty static colours, as the original's
+// frame has them; black for the game's entries 10..245.
+Rgb systemColour(uint8_t frameIndex);
+
 struct KeptColour
 {
     uint32_t r = 0;
@@ -68,9 +77,10 @@ struct GamePalette
     int32_t nearestCount = 0; // 1..kColours (readGamePalette refuses others)
     std::array<KeptColour, kKeptColours> kept{};
 
-    // The colour of a frame index: the game's colour for 10..245; the system's entries black (a guess: the original
-    // shows whatever Windows has there).
+    // The colour of a frame index: the game's colour for 10..245, the system's colour (systemColour) for the others.
     Rgb frameColour(uint8_t frameIndex) const;
+    // The colours of all 256 frame indices (frameColour of each): the frame's palette while the game's is shown.
+    FramePalette framePalette() const;
 };
 
 // The palette from the bytes of FSIM.LBB; nothing when the file is not a PE file holding it, or its count of colours
@@ -90,6 +100,11 @@ struct PictureLight
     int32_t brightness = 0x4000;
     uint8_t kept = 0; // at most GamePalette::kKeptColours
 };
+
+// The cockpit's light by day (full brightness) as its pictures are mapped again after their first mapping: the
+// cockpit's pictures (SW00.IMG..SW07.IMG) keep all the kept colours, the ADI's tape (htan.img) the first.
+inline constexpr PictureLight kCockpitDayLight{0x4000, static_cast<uint8_t>(GamePalette::kKeptColours)};
+inline constexpr PictureLight kAdiTapeDayLight{0x4000, 1};
 
 // The original's colour of a picture's RGB with the light: the game's colour (from 0; add kGameColourBase for the
 // frame).

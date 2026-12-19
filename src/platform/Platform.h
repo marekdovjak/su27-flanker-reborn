@@ -1,4 +1,5 @@
-// The platform: the program's start, window, GL context, input, files, log. Knows nothing of the game
+// The platform: the program's start, window, GL context, input, files and the user's folder, log. Knows nothing of the
+// game
 // (.claude/docs/platform.md). One backend per platform: sdl/ (SDL3: Windows, macOS, iOS, Android); symbian/ later (M8).
 // Only standard headers the portable libraries may use: render/gl includes this file.
 #pragma once
@@ -31,6 +32,7 @@ struct WindowSettings
     int32_t width = 1280; // in the desktop's units (points), scaled for high pixel density
     int32_t height = 720;
     bool resizable = true;
+    bool hidden = false; // never shown: its GL context draws only into pictures of its own (a capture)
 };
 
 // A window with an OpenGL 3.3 core context, made current; vsync when the display offers it.
@@ -52,6 +54,8 @@ public:
 
     // Shows what was drawn: waits for the display when vsync is on.
     void swap();
+    // The title in UTF-8.
+    void setTitle(const char* title);
     // The size of the drawing area in pixels.
     void pixelSize(int32_t& width, int32_t& height) const;
 
@@ -68,6 +72,12 @@ enum class Key : uint8_t
 {
     Unknown,
     Escape,
+    Left,
+    Right,
+    PageUp,
+    PageDown,
+    Home,
+    End,
     F1,
     F2,
     F3,
@@ -99,6 +109,14 @@ struct Event
 // The next event, false when none waits.
 bool pollEvent(Event& event);
 
+// The user's folder of the platform, where the program writes its files (Windows: the user's application data),
+// made when it is missing; the path in UTF-8 ends with the platform's separator. Null with lastError() when it cannot
+// be had. The names are the folder's parts: an organisation and the application.
+const char* userFolder(const char* organisation, const char* application);
+
+// A folder and any missing folders above it; true when it is there afterwards.
+bool makeFolder(const char* path);
+
 // A file read from its start to its end.
 class InputFile
 {
@@ -122,6 +140,26 @@ public:
 private:
     void* stream_ = nullptr;
     bool failed_ = false;
+};
+
+// A file written from its start, made or emptied when opened.
+class OutputFile
+{
+public:
+    OutputFile() = default;
+    ~OutputFile();
+    OutputFile(const OutputFile&) = delete;
+    OutputFile& operator=(const OutputFile&) = delete;
+
+    // The path in UTF-8. false when it cannot be made, lastError() the system's reason (without the path).
+    bool open(const char* path);
+    // All size bytes, or false with lastError().
+    bool write(const void* bytes, size_t size);
+    // false when the last bytes could not be written, lastError() the reason.
+    bool close();
+
+private:
+    void* stream_ = nullptr;
 };
 
 } // namespace reborn::platform

@@ -15,15 +15,45 @@ int32_t distance(uint32_t a, uint32_t b)
     const int32_t difference = static_cast<int32_t>(a) - static_cast<int32_t>(b);
     return difference < 0 ? -difference : difference;
 }
+
+// Windows' static colours: the palette's first ten and last ten entries on a display of 256 colours.
+constexpr std::array<Rgb, 20> kStaticColours = {{
+    {0, 0, 0},       {128, 0, 0},     {0, 128, 0},     {128, 128, 0},   {0, 0, 128},     {128, 0, 128},   {0, 128, 128},
+    {192, 192, 192}, {192, 220, 192}, {166, 202, 240}, {255, 251, 240}, {160, 160, 164}, {128, 128, 128}, {255, 0, 0},
+    {0, 255, 0},     {255, 255, 0},   {0, 0, 255},     {255, 0, 255},   {0, 255, 255},   {255, 255, 255},
+}};
 } // namespace
+
+Rgb systemColour(uint8_t frameIndex)
+{
+    if (frameIndex < kGameColourBase)
+    {
+        return kStaticColours[frameIndex];
+    }
+    if (frameIndex >= kSystemColoursHigh)
+    {
+        return kStaticColours[kGameColourBase + (frameIndex - kSystemColoursHigh)];
+    }
+    return {};
+}
 
 Rgb GamePalette::frameColour(uint8_t frameIndex) const
 {
     if (frameIndex < kGameColourBase || frameIndex >= kGameColourBase + kColours)
     {
-        return {};
+        return systemColour(frameIndex);
     }
     return colours[frameIndex - kGameColourBase];
+}
+
+FramePalette GamePalette::framePalette() const
+{
+    FramePalette palette{};
+    for (size_t index = 0; index < palette.size(); ++index)
+    {
+        palette[index] = frameColour(static_cast<uint8_t>(index));
+    }
+    return palette;
 }
 
 std::optional<GamePalette> readGamePalette(std::span<const uint8_t> fsim)
