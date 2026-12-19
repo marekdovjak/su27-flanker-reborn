@@ -57,6 +57,9 @@ inline constexpr size_t kObjectKinds = 363;
 // The flags of an object kind that the original reads as such (ObjectKind.flags; bits 11..15 mean other things in an
 // object's flags).
 inline constexpr uint16_t kKindOwnBits = 0xF800;
+// Of those, a cell object's detail level (>> 12): the cells keep an object of the kind while it is not above the
+// object detail (.claude/docs/map.md "The cells' objects").
+inline constexpr uint16_t kKindDetailBits = 0x3000;
 
 struct ObjectKind
 {

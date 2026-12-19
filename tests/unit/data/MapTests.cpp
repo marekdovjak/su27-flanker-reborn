@@ -194,8 +194,18 @@ TEST_CASE("map: a sub-block with its mesh, cells and objects reads whole")
     REQUIRE(cellItems.next(item));
     CHECK(item.classId == MapClass::Points);
     CHECK(item.bytes.size() == 5 + 2 * 4);
-    REQUIRE(block.cell(5).objects.size() == 4);
-    CHECK(block.cell(5).objects[2] == 0x34);
+    REQUIRE(block.cell(5).objects.size() == 22);
+    const CellObjectList objects = block.cell(5).objectList();
+    REQUIRE(objects.count() == 2);
+    CHECK(objects.entry(0).z == 100);
+    CHECK(objects.entry(0).x == -200);
+    CHECK(objects.entry(0).y == 30);
+    CHECK(objects.entry(0).kind == 0x203);
+    CHECK(objects.entry(0).heading == 0x1000);
+    CHECK(objects.entry(1).z == -0x2000);
+    CHECK(objects.entry(1).x == 0x2000);
+    CHECK(objects.entry(1).kind == 5);
+    CHECK(objects.entry(1).heading == -1);
 
     // A mesh opened on its own gives the same.
     TerrainMesh alone;
@@ -318,7 +328,7 @@ TEST_CASE("map: a damaged block is refused with its reason")
     size_t objectsAt = 0;
     for (size_t at = 0; at + 4 <= g_bytes.size(); ++at)
     {
-        if (g_bytes.get16(at + 2) == 0x2004 && g_bytes.get16(at) == 6)
+        if (g_bytes.get16(at + 2) == 0x2004 && g_bytes.get16(at) == 24)
         {
             objectsAt = at;
         }
@@ -327,9 +337,24 @@ TEST_CASE("map: a damaged block is refused with its reason")
     g_bytes.set16(objectsAt + 2, 0x2003);
     CHECK(openSubBlock(g_bytes.bytes(), &bad) == MapError::WrongClass);
     CHECK(bad == objectsAt);
+    // The cell objects' count: below 0, above the length; a kind beyond the kinds (its low 9 bits).
+    auto objectsError = [&](size_t offset, uint32_t value)
+    {
+        reset();
+        g_bytes.set16(objectsAt + 4 + offset, value);
+        return openSubBlock(g_bytes.bytes(), &bad);
+    };
+    CHECK(objectsError(0, 0xFFFF) == MapError::CellObjects);
+    CHECK(bad == objectsAt);
+    CHECK(objectsError(0, 3) == MapError::CellObjects);
+    CHECK(objectsError(0, 1) == MapError::CellObjects); // shorter than its length
+    CHECK(objectsError(2 + 6, 363) == MapError::CellObjects);
+    CHECK(objectsError(2 + 6, 0x3FF) == MapError::CellObjects);
+    CHECK(objectsError(2 + 6, 0xFE01) == MapError::None); // kind 1 with high bits
+    CHECK(objectsError(2 + 6, 362) == MapError::None);
 
     // Every error has its words.
-    for (uint8_t e = 0; e <= static_cast<uint8_t>(MapError::MeshCorner); ++e)
+    for (uint8_t e = 0; e <= static_cast<uint8_t>(MapError::CellObjects); ++e)
     {
         CHECK(mapErrorText(static_cast<MapError>(e)) != "an unknown error");
     }
@@ -372,4 +397,75 @@ TEST_CASE("map: every byte of a sub-block changed: refused or read, never past i
         }
     }
     CHECK(opened > 0); // a changed height or normal still reads
+}
+
+TEST_CASE("map: a cell's objects, their limits and which the original keeps")
+{
+    // A list of `count` objects of kind 7 (its 2 + 10 * count bytes, at most the limit's).
+    static std::array<uint8_t, 2 + 10 * 520> list{};
+    auto make = [&](int32_t count)
+    {
+        list.fill(0);
+        list[0] = static_cast<uint8_t>(count);
+        list[1] = static_cast<uint8_t>(count >> 8);
+        for (int32_t i = 0; i < (count > 0 ? count : 0); ++i)
+        {
+            list[2 + 10 * static_cast<size_t>(i) + 6] = 7;
+        }
+        return std::span<const uint8_t>(list.data(), 2 + 10 * static_cast<size_t>(count > 0 ? count : 0));
+    };
+    CellObjectList objects;
+    CHECK(objects.open(make(0)) == MapError::None);
+    CHECK(objects.count() == 0);
+    CHECK(objects.open(make(kCellObjectsMax)) == MapError::None);
+    CHECK(objects.count() == kCellObjectsMax);
+    CHECK(objects.entry(kCellObjectsMax - 1).kind == 7);
+    CHECK(objects.open(make(kCellObjectsMax + 1)) == MapError::CellObjects);
+    CHECK(objects.count() == 0);
+    CHECK(objects.open(std::span<const uint8_t>(list.data(), 1)) == MapError::CellObjects);
+    CHECK(objects.open(make(3).first(31)) == MapError::CellObjects);
+
+    // Kept: a kind with a model, its detail level (flags bits 12..13) not above the detail (& 3).
+    static ObjectKindTable kinds{};
+    kinds[1].hasShape = true;
+    kinds[2].hasShape = true;
+    kinds[2].flags = 0x2800; // detail 2
+    kinds[3].hasShape = true;
+    kinds[3].flags = 0xB000; // detail 3, a high bit beside it
+    CellObjectRecord entry{};
+    entry.kind = 0x201; // kind 1
+    CHECK(cellObjectKept(entry, kinds, 0));
+    entry.kind = 4; // no model
+    CHECK_FALSE(cellObjectKept(entry, kinds, 3));
+    entry.kind = 2;
+    CHECK_FALSE(cellObjectKept(entry, kinds, 1));
+    CHECK(cellObjectKept(entry, kinds, 2));
+    CHECK(cellObjectKept(entry, kinds, 6)); // 6 & 3
+    CHECK_FALSE(cellObjectKept(entry, kinds, 5));
+    entry.kind = 3;
+    CHECK_FALSE(cellObjectKept(entry, kinds, 2));
+    CHECK(cellObjectKept(entry, kinds, 3));
+}
+
+TEST_CASE("map: a tile's polygon and points read")
+{
+    writeSubBlock();
+    MapSubBlock block;
+    REQUIRE(block.open(g_bytes.bytes()) == MapError::None);
+    TerrainItemCursor items = block.cell(5).tile.items();
+    TerrainItem item;
+    REQUIRE(items.next(item));
+    REQUIRE(item.classId == MapClass::Polygon);
+    const TerrainPolygon polygon = item.polygon();
+    CHECK(polygon.head().style == 2);
+    CHECK(polygon.head().count == 5);
+    CHECK(polygon.point(4).z == 40);
+    CHECK(polygon.point(4).x == 28);
+    REQUIRE(items.next(item));
+    REQUIRE(item.classId == MapClass::Points);
+    const TerrainPoints points = item.points();
+    CHECK(points.head().colour == 7);
+    CHECK(points.head().count == 2);
+    CHECK(points.point(1).z == 1);
+    CHECK(points.point(1).x == 3);
 }

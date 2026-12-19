@@ -28,6 +28,8 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/data/TraceKeysTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/FrameTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/FrameCompareTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/ModelTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/PictureDataTests.cpp
 )
 target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_UNIT_TAG="clang" REBORN_ENTRY_MAIN)

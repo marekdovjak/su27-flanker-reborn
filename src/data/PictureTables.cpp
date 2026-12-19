@@ -1,0 +1,144 @@
+#include "data/PictureTables.h"
+
+#include "data/PeImage.h"
+
+#include <bit>
+
+namespace reborn::data
+{
+
+namespace
+{
+template <typename Record>
+std::optional<Record> recordAt(const PeImage& image, uint32_t address)
+{
+    const std::optional<std::span<const uint8_t>> bytes = image.bytesAt(address, static_cast<uint32_t>(sizeof(Record)));
+    if (!bytes)
+    {
+        return std::nullopt;
+    }
+    std::array<uint8_t, sizeof(Record)> plain{};
+    for (size_t i = 0; i < plain.size(); ++i)
+    {
+        plain[i] = (*bytes)[i];
+    }
+    return std::bit_cast<Record>(plain);
+}
+
+// Count records one after another from an address.
+template <typename Record, size_t Count>
+bool recordsAt(const PeImage& image, uint32_t address, size_t count, std::array<Record, Count>& records)
+{
+    for (size_t i = 0; i < count; ++i)
+    {
+        const std::optional<Record> record =
+            recordAt<Record>(image, address + static_cast<uint32_t>(i * sizeof(Record)));
+        if (!record)
+        {
+            return false;
+        }
+        records[i] = *record;
+    }
+    return true;
+}
+
+// The address a slot of the view camera's tables holds.
+std::optional<uint32_t> tableAddress(const PeImage& image, uint32_t slot)
+{
+    return recordAt<uint32_t>(image, kColourTablesAddress + slot);
+}
+} // namespace
+
+std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
+{
+    const std::optional<PeImage> image = PeImage::parse(fsim);
+    if (!image)
+    {
+        return std::nullopt;
+    }
+    PictureTables tables;
+
+    const std::optional<uint32_t> bands = tableAddress(*image, kSkyBandsSlot);
+    const std::optional<SkyBandsHead> head = bands ? recordAt<SkyBandsHead>(*image, *bands) : std::nullopt;
+    if (!head || head->groundFirst < 0 || head->groundCount < 0)
+    {
+        return std::nullopt;
+    }
+    tables.skyBandsHead = *head;
+    if (tables.skyBandCount() > kSkyBandsMax || !recordsAt(*image, *bands + static_cast<uint32_t>(sizeof(SkyBandsHead)),
+                                                           tables.skyBandCount(), tables.skyBands))
+    {
+        return std::nullopt;
+    }
+    const std::optional<uint32_t> ground = tableAddress(*image, kGroundStylesSlot);
+    const std::optional<uint32_t> mesh = tableAddress(*image, kMeshStylesSlot);
+    if (!ground || !mesh || !recordsAt(*image, *ground, kGroundStyles, tables.groundStyles) ||
+        !recordsAt(*image, *mesh, kMeshStyles, tables.meshStyles))
+    {
+        return std::nullopt;
+    }
+
+    const std::optional<uint32_t> ramps = recordAt<uint32_t>(*image, kColourRampsAddress);
+    const std::optional<std::array<uint8_t, kColourRamps>> rampTable =
+        ramps ? recordAt<std::array<uint8_t, kColourRamps>>(*image, *ramps) : std::nullopt;
+    const std::optional<std::array<int16_t, kDefaultColours>> brightness =
+        recordAt<std::array<int16_t, kDefaultColours>>(*image, kDefaultBrightnessAddress);
+    const std::optional<std::array<uint8_t, kDefaultColours>> defaultRamps =
+        recordAt<std::array<uint8_t, kDefaultColours>>(*image, kDefaultRampsAddress);
+    if (!rampTable || !brightness || !defaultRamps)
+    {
+        return std::nullopt;
+    }
+    tables.colourRamps = *rampTable;
+    tables.defaultBrightness = *brightness;
+    tables.defaultRamps = *defaultRamps;
+
+    for (size_t i = 0; i < kDotSymbols; ++i)
+    {
+        const std::optional<uint32_t> address =
+            recordAt<uint32_t>(*image, kDotSymbolsAddress + static_cast<uint32_t>(4 * i));
+        const std::optional<SymbolHeadRecord> symbolHead =
+            address ? recordAt<SymbolHeadRecord>(*image, *address) : std::nullopt;
+        if (!symbolHead)
+        {
+            return std::nullopt;
+        }
+        // The head says how many bytes the symbol has; they must fit their room and read as a symbol.
+        const auto plain = std::bit_cast<std::array<uint8_t, sizeof(SymbolHeadRecord)>>(*symbolHead);
+        Symbol probe;
+        std::array<uint8_t, sizeof(DotSymbolBytes::bytes)> room{};
+        for (size_t k = 0; k < plain.size(); ++k)
+        {
+            room[k] = plain[k];
+        }
+        if (probe.open(room) != SymbolError::None)
+        {
+            return std::nullopt;
+        }
+        const std::optional<std::span<const uint8_t>> bytes =
+            image->bytesAt(*address, static_cast<uint32_t>(probe.size()));
+        if (!bytes)
+        {
+            return std::nullopt;
+        }
+        for (size_t k = 0; k < bytes->size(); ++k)
+        {
+            tables.dotSymbols[i].bytes[k] = (*bytes)[k];
+        }
+    }
+
+    if (!recordsAt(*image, kFillPatternsAddress, kFillPatterns, tables.fillPatterns))
+    {
+        return std::nullopt;
+    }
+    const std::optional<std::array<uint16_t, kModelColourSlots>> colours =
+        recordAt<std::array<uint16_t, kModelColourSlots>>(*image, kDefaultModelColoursAddress);
+    if (!colours)
+    {
+        return std::nullopt;
+    }
+    tables.defaultModelColours = *colours;
+    return tables;
+}
+
+} // namespace reborn::data
