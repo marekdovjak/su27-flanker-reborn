@@ -1,0 +1,185 @@
+# The missions and tracks (`*.MIS`, `*.TRK`)
+
+## Overview
+
+A mission file holds a flight's start: its version, a head (the clock, the seed, the player's side, the skills, the
+options), a title, a briefing and records (flight groups with their routes, ground and sea units, failures, the
+weather, target marks, map hits, craters, the recorder's callsign). A track is a mission file followed by step
+records: what the player pressed and moved at each 1/16 s step. State (M3 step 1): `data` reads both, every version
+and record kind with the original's limits, as the original reads them for a track played or a mission flown; a
+damaged file is refused with its reason. Every mission and track of the game folder reads (**verified** 2026-12-19).
+Loading a mission into the simulation and playing a track's records are **planned** (M3 steps 4 and 5, `sim.md`).
+
+## Scope
+
+Owns: the format of `*.MIS` and `*.TRK`, the meaning of the head's and the records' fields as far as the files show
+it, the original's limits and how it walks the records, the step records and where a track ends. Does not own: what
+the simulation does with a mission (spawning, events, the skills' clamps, chance; planned in `sim.md`), the keys'
+effects (planned with the key handler), the network game (not built), the trace (`trace.md`), the reference flights
+(`verification.md`).
+
+## Key Files
+
+- `src/data/Mission.h`, `src/data/Mission.cpp` — the version, the extra head, the head, the title and briefing, the
+  records and their file structs, `Mission` (open, the records' cursor) and its errors.
+- `src/data/TrackSteps.h`, `src/data/TrackSteps.cpp` — a track's step records, `TrackSteps` (open, the cursor) and
+  where the track ends.
+- `tests/unit/data/MissionTests.cpp` — files written by the test, whole and damaged; every platform.
+- `tests/unit/data/MissionGameTests.cpp` — the game's own files and the reference tracks (the desktop, with the game).
+
+## The file
+
+All numbers little-endian. A **string** is a 16-bit length and that many characters. **Read** unless marked.
+
+| Part | Bytes | What it holds |
+|---|---|---|
+| the extra head (optional) | 4 + string | `.mit`, then a name (a string) |
+| the version | 4 | `FM10`, `FM11`, `FM12` or `FM15`; `F=12` instead: a recorded network game |
+| the head's length | 2 | 0x27 in every file of the game |
+| the head | 0x27 | below; read right after its length, whatever the length says |
+| the title, the briefing | 2 strings | found at the head's length + 6 bytes from the file's start (and after the extra head) |
+| the records | | each a 16-bit length (of the type and the body), a 16-bit type, the body; to a length of 0 |
+| the track's mark | 2 | `0x000D` right after the 0 length: the step records follow |
+| the step records | | "The step records" |
+
+- **The versions** are compared as 32-bit numbers, `FM10` < `FM11` < `FM12` < `FM15`. Any other is the original's
+  fatal error 6. `F=12` (also after an extra head) is a network game recorded; this program refuses it with its own
+  message (`NetworkGame`).
+- **The extra head**: the original keeps the name as a C string and finds the title its length up to the first 0 byte
+  + 6 bytes further than without one. No file of the game has one.
+- **The title and the briefing** are kept up to their first 0 byte and cut to 128 and 16,000 characters. The
+  simulator shows neither; it carries them into tracks and the debriefing.
+- **Played or flown**: a track played (the original's `p` option) reads its records as its own version. A mission flown
+  live (`m`) is `FM15` from before its records: an older file's flight groups then take a starting waypoint from the 2
+  bytes after their record (the next record's length, or the 0 that ends the records). `T_FREEF.MIS` and
+  `T_FTOFF.MIS` (`FM10`, one flight group each) flown so give their group the starting waypoint 0 (the reading
+  **verified** 2026-12-19 by the game test; what the original makes of it is for the loading, M3 step 8). `Mission::open`
+  takes which (`MissionStart::Play`, `Fly`); `readAs()` is the version the records are read as. The other effects of
+  the version (an `FM10` track's map library, the airfields, the drawing's prediction) are the loading's.
+
+### The head
+
+| Offset | Size | Field |
+|---|---|---|
+| `+0x00` | 2 | read by nothing |
+| `+0x02` | 4 | `clock`: the clock at the start, in 1/16 s steps (the time of day): the first step's clock after it is this + 1 (**verified** 2026-12-19, `AIR1` and its reference) |
+| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead |
+| `+0x0A` | 1 | the player's side (a flight group with the player sets it again) |
+| `+0x0B` | 1 | `1`: an aircraft without the stores' drag gets kind `0xFF` |
+| `+0x0C`, `+0x0D` | 1, 1 | the lowest and the highest skill |
+| `+0x0E` | 1 | the options: 1 a lenient touchdown, 2 no view keys, 4 fly on, 8 the map shows every object |
+| `+0x0F` | 23 | read by nothing (copied whole into a saved mission) |
+| `+0x26` | 1 | the damage level 0..3 (more is 3): the player's strengths and health shifted left by it |
+
+## The records
+
+The original reads a record by its type, then seeks past its length; a type it does not know is walked past. The
+length is not checked against what the type's reader takes, and the readers check only the limits below (each a fatal
+error 6).
+
+| Type | Body | What |
+|---|---|---|
+| 1 | 20 + 4 × extras + 18 × waypoints (+ 2 from `FM15`) | a flight group: the record, the extra values, the route, from `FM15` the starting waypoint (older files start at 1). Limits: side at most 4, type at most `0x27`, at most 32 waypoints and 12 extra values |
+| 2 | 21 | a ground or sea unit: flags (`0x40` by chance, `0x80` destroyed before the mission), a number, the side (at most 4), the type (below `0x1E` a unit type, `0xFF` an object of the kind, others make nothing), x, y, z, the heading, the skill, the kind |
+| 8 | 10 | a failure of the player's aircraft: the systems' bits, the steps until it fails (0: a random time up to the third value), that limit |
+| 10 | 52 | the weather: the air's density (`0x4000` = 1) and the speed of sound at sea level, the engines' fuel and thrust scales, the turbulence (a limit and three height bands), the wind high and low (x, y, z), 12 bytes read by nothing, the cloud layer's height (32 bits), 4 bytes, clouds on (16 bits), 2 bytes |
+| `0xC` | 13 | a target mark: a mode (0 an object of the player's side, else of the other), x, y, z |
+| `0x15` | 20 | a hit on the map's objects: x, y, z, the damage, the radius (16 bits each), the clock |
+| `0x16` | 20 | a crater: the kind, x, y, z, the heading, the clock |
+| `0x1E` | 11 | the callsign of the player who recorded the track (written into a track recorded from a mission flown) |
+
+A flight group's record (20 bytes): flags (`0x40` by chance), a number (set while it spawns), the side, the type (below
+14 an aircraft type, up to `0x27` a Su-27's flight model with the kind `type + 0x141`), the aircraft minus 1, the task
+(a bit number), the waypoints, the extra values, 8 pilot bytes (4 the player, else a skill), the steps before it comes
+(32 bits). A waypoint (18 bytes): x, y, z (32 bits), the speed, the kind (0 a turning point, 1 take-off, 2 landing, ...),
+on the first point the aircraft (16 bits each).
+
+### How the records end
+
+The original reads through its memory stream: a read at or past the end fails and stays failed; a seek goes anywhere.
+So the records end at a length of 0, or where a length's read fails (the file's end), or after a record whose length
+runs past the end (the next read fails). A record whose body the reader reads past the end is the fatal error 6.
+`Mission::recordsEnd()` says which: `Zero`, `FileEnd`, `PastEnd`. The bytes after the 0 length are not read unless
+they are the track's mark. Only a 0 followed by the mark makes a track (`isTrack()`, `stepsOffset()`); a file read as
+a track without it is flown as a mission.
+
+### What this reader refuses
+
+`Mission::open` checks every record before anything is used, as the original would read it, and more: a damaged file
+is refused with its reason (`MissionError`) and the byte where the faulty part starts (`badOffset()`), never read out
+of its bytes.
+
+| Error | When |
+|---|---|
+| `NoVersion`, `UnknownVersion`, `NetworkGame` | fewer than 4 bytes; no known version; `F=12` |
+| `ExtraHeadCutShort`, `HeadCutShort`, `TextCutShort` | the extra head, the head or a string runs past the end (the original reads on with nothing, so such a mission has no records) |
+| `RecordCutShort` | a record's length or type, or the body of a type the original reads, runs past the end (fatal error 6); for an older file flown, also the 2 bytes after a flight group |
+| `RecordSize` | a record the original reads whose length is not the size it reads (the original reads it misaligned), or a length of 1. No file of the game has one |
+| `GroupSide`, `GroupType`, `GroupWaypoints`, `GroupExtras`, `UnitSide` | the original's limits (fatal error 6) |
+| `GroupAircraft` | more than 8 aircraft: the original does not check it and reads the pilots past its record's 8 |
+
+A record of a type the original walks past that runs past the end is not refused: the original reads such a file
+(`PastEnd`).
+
+## The step records
+
+After the mark, step bytes and then records, each record followed by the step bytes to the next. **Read**, and the
+format **verified** 2026-12-19 on every track of the game folder.
+
+- **The step bytes**: the steps from the record before (from the flight's start for the first); `0xFF` adds 255 and
+  another byte follows. A record is read in the step whose clock is the head's clock + the steps so far
+  (`TrackRecord::step`, 0 the first step). Several records can fall in one step (0 steps between them).
+- **A record**: a flags byte, then its parts:
+
+  | Flags | What follows |
+  |---|---|
+  | `& 0x0F` | that many key bytes: the scan code (`trace.md` "CTRL"), `+ 0x80` when let go. A record holds at most 15 |
+  | `0x80` | the controls that changed: a mask byte, then a 16-bit value for each of its bits: bits 0..5 the controls (the keyboard's control bits, the buttons, pitch, roll, rudder, throttle), `0x40` the look azimuth, `0x80` the look elevation |
+  | `0x10` | a network packet: its size (16 bits), the sender (32), the sender's time in ms (32), its bytes. No track of the game has one |
+  | `0x60` | both set in every record the original writes |
+
+- **The look elevation's bit**: the original's recorder gives it the mask's next free bit, `0x80` when the azimuth
+  changed too but `0x40` when it changed alone, which the player reads as the azimuth (a slip, kept: such a track
+  replays a look up or down as a look sideways).
+- **Where a track ends** (`TrackSteps::end()`, `lastStep()`): the original reads a step's records as the step starts
+  and stops playing when a read of step bytes fails: the flight ends in the step of the last record, after its keys,
+  and that step does not run (`FileEnd`; **verified** 2026-12-19: `SWEEP1.TRK`'s last record is read in step 1,488 and
+  its reference has steps 0..1,487). A record with the controls' flag but not both `0x60` bits ends it after its keys
+  and its mask (`EndRecord`; no track of the game has one). A track's own keys can end the flight earlier: `AIR1.TRK`
+  presses Escape in step 1,499, its reference ends with that step, and its records go on to step 1,512 (**verified**
+  2026-12-19).
+- **Cut short**: a file that ends inside a record is read as far as it goes; the original's reads past the end fail
+  and it stops at the next step bytes (`CutShort`, `TrackRecord::cutShort`; the record's `keyCount` counts the key
+  bytes in the file). What the original does with a key byte it failed to read is not known (**guess**: its last key
+  again). A record of no bytes after the last step bytes is such a record. A track with no record at all is refused
+  (`NoRecords`).
+
+## The game's files
+
+**Verified** 2026-12-19 on the developer's game folder (`MISSION` and `New missions`, the game test):
+
+- 221 missions (218 `FM10`, 3 `FM15`) and 124 tracks (35 `FM10`, 87 `FM11`, 2 `FM12`) read; every record of a type
+  the original reads has exactly its size; no file has the extra head, a network game, a packet or an `EndRecord`.
+- Four missions of `New missions/MISSIONS/Competition/HMASP` (`MISSION4`, `MISSION5`, `POWERUP`, `WARMUP`) were
+  damaged by a conversion of their line ends (each line feed got a carriage return before it): their briefing is
+  longer than its length, so the original's records start inside its text, the first one runs past the end, and they
+  have no records (`PastEnd`).
+- Three missions (`T_S300`, `LST_KILL`, `TIMED1`) carry a track's mark and steps after their records: the original
+  never shortens a file it writes over, so a mission saved over a longer track keeps the track's tail. Played, they
+  are tracks.
+- Three tracks of `New missions` (`ME73S27`, `SPD_REC`, `WES'S`) end inside their last record (`CutShort`).
+
+## Tests
+
+- `tests/unit/data/MissionTests.cpp` (every platform, Symbian with A and B included): a file with every record kind;
+  each version with a flight group at every limit and `FM15`'s starting waypoint; an older file flown; the extra head
+  (a name with a 0 byte in it too); a network game; the title and briefing cut, a head of another length; the records'
+  three ends and the mark; damaged files: cut in the head, the strings and every record, each limit past the original's,
+  lengths other than a record's size; the file cut at every length and every byte changed (refused or read, never past
+  its end); a track's records with every part, steps of 255 and more, a record that ends the track, no records, a last
+  record cut at every length, every byte changed.
+- `tests/unit/data/MissionGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; the references with
+  `REBORN_TRACES_DIR`; without them the cases pass with a message): every `*.MIS` of the game folder and its subfolders
+  read played and flown, every `*.TRK` read to its last record; `AIR1.TRK` and `SWEEP1.TRK` against their references:
+  the seed, the first clock, the records up to the reference's last step and its end (the file's end or the track's
+  Escape); `T_FREEF.MIS` and `T_FTOFF.MIS` flown.
