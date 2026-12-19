@@ -67,7 +67,7 @@ bool noneAt(const SampleMesh& sample, int16_t z, int16_t x)
 }
 
 // Map files by name, written by the tests; counts the look-ups.
-class SampleFiles : public MapFiles
+class SampleFiles final : public MapFiles
 {
 public:
     static constexpr size_t kFiles = 6;

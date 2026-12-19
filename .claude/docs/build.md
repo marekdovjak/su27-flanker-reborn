@@ -225,5 +225,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
     (the tests' `Bytes<N>`) keeps them apart.
   - `-Wunused-value` on `T value;` of an aggregate with default member initialisers of `std::string_view`: written
     `T value{};` (the tests' `SampleFlight`).
+- Clang (Linux, the Mac) refuses deleting a class with virtual functions and no virtual destructor
+  (`-Wdelete-non-abstract-non-virtual-dtor`), as `std::unique_ptr` does: an interface with a protected destructor
+  (`sim`'s `MapFiles`) is implemented by `final` classes. MSVC and GCC let it pass.
 - The first run of a newly built test program can take seconds longer than the tests themselves (the virus scanner
   reads the new file); `--duration=true` gives the tests' own times.

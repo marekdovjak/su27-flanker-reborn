@@ -57,7 +57,7 @@ std::optional<std::vector<uint8_t>> readFile(const std::string& path)
 }
 
 // The map's blocks read from a library, each once, kept while the files live.
-class LibraryMapFiles : public MapFiles
+class LibraryMapFiles final : public MapFiles
 {
 public:
     bool open(const std::string& path)

@@ -241,7 +241,7 @@ private:
 };
 
 // A map library's files by name, each read once; also files given by the tests.
-class TestMapFiles : public MapFiles
+class TestMapFiles final : public MapFiles
 {
 public:
     bool open(const std::string& path)
