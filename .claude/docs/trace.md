@@ -8,7 +8,8 @@ developer's machine, `decisions.md` 2026-12-19), and compared by `tools/trace-di
 and field that differ. The format is this project's own: fields named by what they mean, never by the original's
 memory layout, addresses or offsets. State: version 1 specified here; the writer, the reader, the noise list and the
 comparison in `data`; `tools/trace-diff` with its ctest cases (M2 step 5). The recorder writes it (M2 step 6): its
-names of the generators, of the keys and the fields' types as the original keeps them are the ones below.
+names of the generators, of the keys and the fields' types as the original keeps them are the ones below, the player's
+own state (`player.*`, M3 step 2) included.
 
 ## Scope
 
@@ -167,8 +168,76 @@ Object fields:
 The original keeps no angles of an object, only the rotation; an object's velocity in 16 bits. The fields that hold
 nothing for an object (a velocity of an object that does not move) are 0, not what memory happens to hold.
 
-More fields (the player's flight model, the weapons, the AI's state) join as M3 and M6 need them, by name, without a
-new version.
+### The player's fields
+
+The player's aircraft's own state, kept by its flight model beside what the object list shows (M3 step 2): step
+fields, since there is one player, after the four above, so that `trace-diff` names the first wrong inner value and not
+only its effect on the pose. Every step, in every mode; the types the widths the original keeps (**read**); the
+meanings **read** unless marked. A field a mode does not use keeps what it last held (the older modes leave the 128 Hz
+step's fine pose and position, live flight the older step's position, as the start, the take-off and the touchdown set
+them; **verified** 2026-12-19 for the start and the take-off), never set to 0: the simulation must leave it alike. Angles are 14 bits (`0x4000` a full turn); 32 world units are 1 m.
+
+| Name | Type | What |
+|---|---|---|
+| `player.regime` | `i32` | the flight model's regime: 0 on the wheels, 1 flight, 2 slow, 3 falling (the nose drops), 4 departure, 5 the Cobra, 6 destroyed |
+| `player.slow_step_in` | `i32` | steps to the work done every 16th step (the atmosphere, the tables by Mach, the fuel burnt, the wind) |
+| `player.alpha`, `player.beta` | `i16` | the angle of attack and the sideslip: the body turned from the flight path |
+| `player.alpha.target`, `player.alpha.rate` | `i32` | the angle of attack the pitch control asks for (within the limits), and the rate that moves alpha towards it |
+| `player.beta.target`, `player.beta.delta` | `i32` | the sideslip's target (the departure, the destroyed regime) and its step (flight) |
+| `player.rates.x`, `.y`, `.z` | `i16` | the flight path's turn rates per move: the roll, the yaw, the pitch |
+| `player.cobra.phase` | `i32` | the Cobra's phase: 0 the nose rising, 1 coming back, 2 the end |
+| `player.speed.fine` | `i32` | the speed along the path, `<< 14` of units per 1/16 s |
+| `player.mach` | `i16` | the Mach number, `0x1000` = 1 |
+| `player.altitude.smoothed` | `i32` | the height in metres, smoothed by 1/32 a step |
+| `player.air.density` | `i32` | the air's density at the height |
+| `player.pressure` | `i32` | the dynamic pressure (the density × the speed² / 2) |
+| `player.pressure.per_mass` | `i32` | the pressure × the wing's factor / the mass: what the lift, the drag and the side force scale by |
+| `player.wind.x`, `.y`, `.z` | `i16` | the wind at the aircraft (the mission's weather, near the ground the ground's) |
+| `player.turbulence` | `i32` | the turbulence's strength there |
+| `player.thrust` | `i32` | the engines' mean thrust per mass |
+| `player.accel.x`, `.y`, `.z` | `i16` | the acceleration in the path's axes: along it (thrust less drag), the lift (`0x80` = 1 g), the side force |
+| `player.aero.lift_slope`, `.pitch_stability` | `i32` | the lift per angle of attack and the pitch stability: by Mach, with the ground effect below 32 m |
+| `player.aero.pitch_moment` | `i32` | the pitch moment at zero alpha, moving 1/16 a step to the switches' |
+| `player.aero.zero_lift_alpha` | `i32` | the turbulence's gust as an angle of attack |
+| `player.aero.zero_lift_drag`, `.induced_drag`, `.stores_drag` | `i32` | the drag polar's parts: at zero lift and per lift² by Mach, and the stores carried |
+| `player.aero.roll_gain`, `.alpha_limit` | `i32` | the roll per roll control and the largest angle of attack, by Mach |
+| `player.leading_edge`, `.target` | `i32` | the leading-edge flaps' position, moving 1/16 a step to their target (**guess**: the meaning) |
+| `player.mass.fine` | `i32` | the mass `<< 12`, in 4 kg units |
+| `player.mass.empty_ratio` | `i32` | the empty mass over the mass, `0x4000` = 1, smoothed by 1/8 |
+| `player.fuel` | `i32` | the fuel left, kg × 1024 |
+| `player.engine.left.state`, `player.engine.right.state` | `u8` | the engine's step: 0 running, 1 burning, 2 stopped (255: the recorder did not know it) |
+| `player.engine.left.rpm`, `.thrust`, `.temperature` (and `right`) | `i32` | its rpm (`0xA8C` idle, `0x1000` military power, more with the afterburner), thrust and temperature |
+| `player.engine.left.spinning`, `.burnt` (and `right`) | `i16` | 1 while it turns (a stopped engine spins down, then may restart), 1 burnt out (never restarts) |
+| `player.engine.max_thrust`, `.afterburner_thrust` | `i32` | the thrust at military power and the afterburner's, by Mach and the height |
+| `player.input.pitch`, `.roll`, `.rudder`, `.throttle` | `i16` | the controls as given: the stick, the pedals and the throttle as the keys or the joystick set them |
+| `player.input.trim.pitch`, `.roll`, `.rudder` | `i16` | the pilot's trims |
+| `player.input.pitch_step` | `i16` | the stick keys' pitch step, growing while a key is held |
+| `player.controls.pitch`, `.roll`, `.rudder`, `.throttle` | `i16` | the controls as the flight model reads them: as given plus the autopilot's trims, clamped |
+| `player.autopilot.modes`, `.active` | `u16` | its functions allowed and running (1 engage, 2 release, 4 the bank held, 8 the pitch, `0x20` the altitude) |
+| `player.autopilot.trim.pitch`, `.roll`, `.rudder`, `.throttle` | `i16` | its trims, which it moves |
+| `player.autopilot.gain.bank`, `.gain.pitch`, `.target.pitch`, `.target.bank` | `i16` | its gains, the pitch and the bank it holds |
+| `player.autopilot.target.altitude` | `i32` | the altitude it holds |
+| `player.switches.on`, `.moving` | `u16` | the switches set (1 the gear, 2 the flaps, 4 the air brake, 8 the chute, `0x20` the afterburner, `0x10` and `0x40` not known, `0x100` the wheel brakes, `0x200` refuelling) and the parts still moving (`0x8000`: a change) |
+| `player.switches.clock` | `i32` | the clock when the parts last moved |
+| `player.switches.travel.gear`, `.flaps`, `.airbrake`, `.chute`, `.part4`, `.afterburner`, `.part6` | `i16` | each moving part's travel, a unit per clock tick |
+| `player.switches.drag`, `.lift`, `.pitch_moment`, `.wheel_brake` | `i32` | what the parts add to the drag, the lift and the pitch moment; the wheel brakes' friction |
+| `player.lamps` | `u32` | the status lamps (the autopilot's, the afterburners', the engines' fire, the fuel) |
+| `player.failures` | `u32` | the systems failed (the mission's failures, damage) |
+| `player.cockpit` | `u16` | the cockpit's flags (on the ground, trimmed, the near-ground warning, ...) |
+| `player.ground.height` | `i32` | the ground's height under the nose in metres, as last looked up (0 over the sea) |
+| `player.ground.above` | `i32` | the height above it in metres |
+| `player.ground.check_in` | `i32` | steps to the next look |
+| `player.fm.position.x`, `.y`, `.z` | `i32` | live flight's position, in 1/32 unit: the 128 Hz step moves it |
+| `player.fm.step.x`, `.y`, `.z` | `i16` | the path's step with the wind: per 1/16 s in 1/4 unit, the same as per 128 Hz step in 1/32 unit |
+| `player.fm.old_position.x`, `.y`, `.z` | `i32` | the older modes' position, in 1/4 unit: their step moves it |
+| `player.path.fine.axis0.x` .. `.axis2.z` | `i32` | the flight path's rotation as the 128 Hz step turns it, `0x20000` = 1; transposed against the pose (its rows are the path's axes as columns) |
+| `player.path.axis0.x` .. `.axis2.z` | `i16` | the same, `0x4000` = 1: the older step turns these; live flight makes them from the fine ones |
+
+The player's object (in the object fields) has the pose the flight model makes from the path turned by the sideslip
+and the angle of attack. Neither the drawn poses (moved ahead by the wall clock) nor anything else the drawing writes is
+recorded.
+
+More fields (the weapons, the AI's state) join as M3 and M6 need them, by name, without a new version.
 
 ## Versions and how the format grows
 
@@ -194,7 +263,8 @@ recorder and the tests write the same bytes.
   Then the properties by index or key, the controls, the two field tables (`find` by name), the count and first
   number of the steps, the end and its reason; `steps()` gives a cursor over the records, `traceValue` a field's value
   in a record.
-- **This code's limits**: 128 fields in a table; the writer's records at most 1024 bytes.
+- **This code's limits**: 256 fields in a table (`kTraceMaxFields`); the writer's records at most 1024 bytes. A reader
+  holds both tables (on Symbian's 64 KB stack too).
 
 ## Comparing two traces
 
@@ -262,9 +332,9 @@ not built for Symbian (a phone's trace is compared on the PC).
 
 The developer's own harness compiles `src/data/Trace.h`, `src/data/Trace.cpp` and `src/core/Types.h` from this
 repository (C++20, nothing else of this project, no other library), gives a `TraceSink` of its own (a file) and per
-step sets the values by the names of "The fields of version 1": `writer` `reference-recorder 1`, `split` as forced,
-`seed` as applied, the keys of a live flight as scripted controls. How a reference is recorded and what its two runs
-gave: `verification.md` "Recording a reference".
+step sets the values by the names of "The fields of version 1", the player's fields included: `writer`
+`reference-recorder 1`, `split` as forced, `seed` as applied, the keys of a live flight as scripted controls. How a reference is recorded and what its two runs gave:
+`verification.md` "Recording a reference".
 
 ## Tests
 

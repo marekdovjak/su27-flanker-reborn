@@ -56,7 +56,7 @@ inline constexpr std::array<char, 8> kTraceMagic = {'R', 'E', 'B', 'O', 'R', 'N'
 // The longest name of a property, a control or a field.
 inline constexpr size_t kTraceMaxName = 63;
 // The most fields of a table (the step fields, the object fields) this code reads and writes.
-inline constexpr size_t kTraceMaxFields = 128;
+inline constexpr size_t kTraceMaxFields = 256;
 
 // The types of a field's value, little-endian; the floating ones are IEEE 754 and compared by their bits.
 enum class TraceType : uint8_t
