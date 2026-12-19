@@ -48,7 +48,10 @@ if(REBORN_BUILD_APP)
   # The renderers need the platform for their GL context; for Symbian it comes with its backend (M8).
   add_subdirectory(src/platform)
   add_subdirectory(src/render/gl)
-  add_subdirectory(src/render/classic)
+endif()
+# The classic renderer's rasteriser is portable; its frame presenter (GL) only with the app.
+add_subdirectory(src/render/classic)
+if(REBORN_BUILD_APP)
   add_subdirectory(src/render/modern)
   add_subdirectory(src/app)
 endif()

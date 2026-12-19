@@ -182,7 +182,8 @@ CMake (empty: the tests that need them are skipped).
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
   `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
-  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl`; `platform` nothing of
+  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
+  built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app); `platform` nothing of
   the game. A `DEPENDS` outside the table stops the configure.
 - **The includes** are checked by the test `includes` (`cmake/CheckIncludes.cmake`): an include in quotes is written
   from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform` and
@@ -241,7 +242,7 @@ the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_D
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
 on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures, fonts and
-time windows and `sim`'s ground with the original's routines (`OriginalCall.asm` assembled with
+time windows, `sim`'s ground and `render/classic`'s rasteriser (`render-classic.md` "Tests") with the original's routines (`OriginalCall.asm` assembled with
 `/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
