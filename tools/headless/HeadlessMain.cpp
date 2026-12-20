@@ -235,6 +235,7 @@ int main(int argc, char** argv)
     setup.steps = arguments.steps;
     setup.seed = arguments.seed;
     setup.split = arguments.split;
+    setup.rates = arguments.rates;
     setup.writer = writer;
     setup.trace = traceFile != nullptr ? &sink : nullptr;
     setup.time = arguments.time;

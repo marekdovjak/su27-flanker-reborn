@@ -1,8 +1,9 @@
 // The modern renderer's smooth motion (render-modern.md "Smooth motion"), without a context, on snapshots the tests
-// write: off draws the snapshot as it is; interpolation a step and the frames' spacing behind, between the steps kept,
+// write: off draws the snapshot as it is; interpolation a step and the steps' lateness behind, between the steps kept,
 // exact at the steps' times, the camera composed from its subject's pose (the cockpit's eye and look in the subject's
 // axes, the outside view's offset in the world's); prediction ahead of the latest step, a constant motion exactly, its
-// correction eased when a step comes with each refresh's jump bounded; an object new, a jump of the clock and a
+// correction eased when a step comes with each refresh's jump bounded (by refreshes and by a step's time), an
+// object's first step taken at once; an object new, a jump of the clock and a
 // snapshot not handed over drawn as they are; the step's length the snapshots' (1/16 s and 1/128 s).
 #include <doctest/doctest.h>
 
@@ -78,10 +79,13 @@ int64_t since(const scene::FrameSnapshot& s, double us)
     return static_cast<int64_t>(v < 0.0 ? v - 0.5 : v + 0.5);
 }
 
-// Interpolation's delay and prediction's farthest after frames a and b: a step and their spacing.
+// Interpolation's delay and prediction's farthest after frames a and b: a step and the steps' lateness (each frame's
+// time past its step's moment), the larger.
 double reachOf(const scene::FrameSnapshot& a, const scene::FrameSnapshot& b)
 {
-    return scene::stepLengthUs(b) + static_cast<double>(b.timeMs - a.timeMs) * 1000.0;
+    const double lateA = static_cast<double>(a.timeMs) * 1000.0 - scene::stepTimeUs(a);
+    const double lateB = static_cast<double>(b.timeMs) * 1000.0 - scene::stepTimeUs(b);
+    return scene::stepLengthUs(b) + (lateA > lateB ? lateA : lateB);
 }
 
 struct Fixture
@@ -107,7 +111,7 @@ TEST_CASE("smooth motion: off draws the snapshot as it is")
     CHECK(f.motion->report().behindUs() > 0.0);
 }
 
-TEST_CASE("smooth motion: interpolation a step and the frames' spacing behind, the camera on its subject")
+TEST_CASE("smooth motion: interpolation a step and the steps' lateness behind, the camera on its subject")
 {
     for (const uint16_t perSecond : {uint16_t{16}, uint16_t{128}})
     {
@@ -189,16 +193,18 @@ TEST_CASE("smooth motion: prediction ahead, its correction eased")
         CHECK(near(f.motion->object(0).position.x, 401.25 * 64.0));
         CHECK(near(f.motion->report().behindUs(), 0.0, 1e-6));
         f.motion->refresh(*f.b, since(*f.b, 0.75 * step));
-        // At most a step and the frames' spacing ahead: held there.
+        // At most a step and the steps' lateness ahead: held there.
         const double reach = reachOf(*f.a, *f.b);
         f.motion->refresh(*f.b, since(*f.b, 3.0 * step));
         CHECK(near(f.motion->object(0).position.x, (401.0 + reach / step) * 64.0));
         CHECK(near(f.motion->report().behindUs(), 3.0 * step - reach, 1.0));
 
-        // The next step came with the subject slower than predicted: the pose shown kept at once, the correction
-        // taken off over the refreshes, each refresh's jump at most the correction's share.
+        // The next step came with the subject slower than predicted: from the pose shown, the correction taken off
+        // over the refreshes (the first refresh's share included), each refresh's jump at most the correction's
+        // share.
         Fixture g;
         g.motion->setWay(modern::SmoothWay::Predict);
+        g.motion->setEaseRefreshes(modern::SmoothMotion::kEaseRefreshes);
         atStep(*g.a, 400, 64, perSecond);
         atStep(*g.b, 401, 64, perSecond);
         g.motion->takeFrame(*g.a);
@@ -236,6 +242,59 @@ TEST_CASE("smooth motion: prediction ahead, its correction eased")
     }
 }
 
+TEST_CASE("smooth motion: prediction's correction eased over a step's time; an object's first step at once")
+{
+    for (const uint16_t perSecond : {uint16_t{16}, uint16_t{128}})
+    {
+        const double step = 1000000.0 / perSecond;
+        Fixture g;
+        g.motion->setWay(modern::SmoothWay::Predict); // the default easing: a step's length of the picture's moment
+        atStep(*g.a, 400, 64, perSecond);
+        atStep(*g.b, 401, 64, perSecond);
+        g.motion->takeFrame(*g.a);
+        g.motion->takeFrame(*g.b);
+        g.motion->refresh(*g.b, since(*g.b, 0.9 * step));
+        const double shown = g.motion->object(0).position.x;
+        atStep(*g.a, 402, 64, perSecond);
+        g.a->objects[0].pose.position.x = 401 * 64 + 40;
+        g.a->objects[0].velocity.x = 40;
+        g.a->objects[0].drawn = g.a->objects[0].pose;
+        g.motion->takeFrame(*g.a);
+        const double correction = shown - (401.0 * 64.0 + 40.0 + 40.0 * -0.1);
+        double last = shown;
+        // Refreshes a 40th of a step apart from 401.95: the share falls by a 40th each, none from a step after the
+        // pose shown (401.9).
+        for (int r = 0; r <= 40; ++r)
+        {
+            const double us = 0.95 * step + r * step / 40.0;
+            g.motion->refresh(*g.a, since(*g.a, us - step));
+            const double x = g.motion->object(0).position.x;
+            const double moment = 401.95 + r / 40.0;
+            const double share = moment >= 402.9 ? 0.0 : 1.0 - (moment - 401.9);
+            const double predicted = moment < 402.0 ? 0.0 : moment - 402.0; // never before the latest step
+            CHECK(near(x, 401.0 * 64.0 + 40.0 + 40.0 * predicted + share * correction, 0.05));
+            CHECK(last - x <= correction / 40.0 + 0.05);
+            last = x;
+        }
+
+        // An object's first step after it came: the pose shown by one step's speed is not corrected (the new step at
+        // once).
+        Fixture h;
+        h.motion->setWay(modern::SmoothWay::Predict);
+        atStep(*h.a, 400, 64, perSecond);
+        h.a->objects[0].velocity.x = 0; // just placed: no speed yet
+        h.motion->takeFrame(*h.a);
+        h.motion->refresh(*h.a, since(*h.a, 0.9 * step));
+        CHECK(near(h.motion->object(0).position.x, 400.0 * 64.0));
+        atStep(*h.b, 401, 64, perSecond);
+        h.motion->takeFrame(*h.b);
+        h.motion->refresh(*h.b, since(*h.b, -0.05 * step));
+        CHECK(h.motion->report().newStep);
+        CHECK(h.motion->report().corrected == 0);
+        CHECK(near(h.motion->object(0).position.x, 401.0 * 64.0));
+    }
+}
+
 TEST_CASE("smooth motion: the latest at once for a new object, a jump of the clock, a snapshot not handed over")
 {
     Fixture f;
@@ -263,45 +322,62 @@ TEST_CASE("smooth motion: the latest at once for a new object, a jump of the clo
 
 TEST_CASE("smooth motion: frames paced as the original's, refreshes at 144 Hz: no hold, no jump")
 {
-    // Frames every 31 ms of the flight's time (a step in about every second, or four of 1/128 s each), refreshes at
-    // 144 Hz between them, a constant motion: every refresh moves the subject by the same distance.
-    for (const uint16_t perSecond : {uint16_t{16}, uint16_t{128}})
+    // Frames every 31 ms of the flight's time (a step in about every second, or four of 1/128 s each), or moved onto
+    // the steps' moments (the window's pacing by the steps: a frame at each step's first ms and one 31 ms after it),
+    // refreshes at 144 Hz between them, a constant motion: every refresh moves the subject by the same distance;
+    // interpolation behind by a step and the frames' spacing, or by a step (and the ms's rounding) when aligned.
+    for (const bool aligned : {false, true})
     {
-        for (const modern::SmoothWay way : {modern::SmoothWay::Interpolate, modern::SmoothWay::Predict})
+        for (const uint16_t perSecond : {uint16_t{16}, uint16_t{128}})
         {
-            Fixture f;
-            f.motion->setWay(way);
-            const double stepUs = 1000000.0 / perSecond;
-            const int64_t startMs = 50000;
-            int64_t frameMs = startMs;
-            int64_t nextFrameMs = startMs;
-            uint32_t picture = 1;
-            double lastX = 0.0;
-            uint32_t checked = 0;
-            for (int r = 0; r < 600; ++r)
+            for (const modern::SmoothWay way : {modern::SmoothWay::Interpolate, modern::SmoothWay::Predict})
             {
-                const double wallUs = static_cast<double>(startMs) * 1000.0 + r * 1000000.0 / 144.0;
-                while (static_cast<double>(nextFrameMs) * 1000.0 <= wallUs)
+                if (aligned && perSecond != 16)
                 {
-                    frameMs = nextFrameMs;
-                    const uint32_t clock = static_cast<uint32_t>(frameMs * perSecond / 1000);
-                    atStep(*f.a, clock, 64, perSecond, picture++);
-                    f.a->timeMs = frameMs;
-                    f.motion->takeFrame(*f.a);
-                    nextFrameMs += 31;
+                    continue;
                 }
-                f.motion->refresh(*f.a, static_cast<int64_t>(wallUs - static_cast<double>(frameMs) * 1000.0));
-                REQUIRE(f.motion->report().smoothed);
-                const double x = f.motion->object(0).position.x;
-                if (r > 60)
+                Fixture f;
+                f.motion->setWay(way);
+                const double stepUs = 1000000.0 / perSecond;
+                const int64_t startMs = 50000;
+                int64_t frameMs = startMs;
+                int64_t nextFrameMs = startMs;
+                uint32_t picture = 1;
+                double lastX = 0.0;
+                uint32_t checked = 0;
+                for (int r = 0; r < 600; ++r)
                 {
-                    // 64 units a step over a 144th of a second; the moment's whole microseconds aside.
-                    CHECK(near(x - lastX, 64.0 * (1000000.0 / 144.0) / stepUs, 64.0 * 2.0 / stepUs));
-                    ++checked;
+                    const double wallUs = static_cast<double>(startMs) * 1000.0 + r * 1000000.0 / 144.0;
+                    while (static_cast<double>(nextFrameMs) * 1000.0 <= wallUs)
+                    {
+                        frameMs = nextFrameMs;
+                        const uint32_t clock = static_cast<uint32_t>(frameMs * perSecond / 1000);
+                        atStep(*f.a, clock, 64, perSecond, picture++);
+                        f.a->timeMs = frameMs;
+                        f.motion->takeFrame(*f.a);
+                        nextFrameMs = aligned && frameMs == stepMs(clock, perSecond) ? frameMs + 31
+                                      : aligned                                     ? stepMs(clock + 1, perSecond)
+                                                                                    : nextFrameMs + 31;
+                    }
+                    f.motion->refresh(*f.a, static_cast<int64_t>(wallUs - static_cast<double>(frameMs) * 1000.0));
+                    REQUIRE(f.motion->report().smoothed);
+                    const double x = f.motion->object(0).position.x;
+                    if (r > 60)
+                    {
+                        // 64 units a step over a 144th of a second; the moment's whole microseconds aside.
+                        CHECK(near(x - lastX, 64.0 * (1000000.0 / 144.0) / stepUs, 64.0 * 2.0 / stepUs));
+                        if (way == modern::SmoothWay::Interpolate)
+                        {
+                            const double behind = f.motion->report().behindUs();
+                            CHECK(behind <= stepUs + (aligned ? 1000.0 : 31000.0) + 1.0);
+                            CHECK(behind >= stepUs - 1.0);
+                        }
+                        ++checked;
+                    }
+                    lastX = x;
                 }
-                lastX = x;
+                CHECK(checked > 500);
             }
-            CHECK(checked > 500);
         }
     }
 }

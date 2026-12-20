@@ -42,6 +42,7 @@ uint32_t FrameClock::set(uint32_t stepCount)
     steps = static_cast<uint32_t>(whole);
     part = subSteps - whole * rates.flightModelSubSteps;
     lateness = 0;
+    alignMs = 0;
     dueFromNow = true;
     return steps;
 }
@@ -120,7 +121,38 @@ int64_t FrameClock::pace(uint32_t nowMs)
         advanceMs = static_cast<int64_t>(x86::add(x86::mul(period(), static_cast<int32_t>(speed)), lateness));
     }
     lateness = 0;
+    advanceMs += alignMs;
+    alignMs = 0;
     return advanceMs;
+}
+
+void FrameClock::alignNextToStep()
+{
+    alignMs = 0;
+    if (speed != 1 || fastTime || paused || dueFromNow || nextDueMs == 0)
+    {
+        return;
+    }
+    const int64_t periodMs = period();
+    const int64_t at = timeMs + periodMs + lateness; // the next picture's time by the period
+    const uint64_t perSecond = rates.stepsPerSecond;
+    const uint32_t step = static_cast<uint32_t>(static_cast<uint64_t>(at) * perSecond / kMsPerSecond);
+    int64_t best = -1;
+    for (const uint32_t candidate : {step, step + 1})
+    {
+        const int64_t first = firstMsOfStep(candidate);
+        const int64_t distance = first > at ? first - at : at - first;
+        if (first > timeMs && 2 * distance <= periodMs &&
+            (best < 0 || distance < (best > at ? best - at : at - best)))
+        {
+            best = first;
+        }
+    }
+    if (best >= 0)
+    {
+        alignMs = static_cast<int32_t>(best - at);
+        nextDueMs = x86::add(nextDueMs, static_cast<uint32_t>(alignMs));
+    }
 }
 
 uint32_t FrameClock::present(uint32_t nowMs)

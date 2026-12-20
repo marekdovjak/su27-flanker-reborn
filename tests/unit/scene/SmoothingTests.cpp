@@ -272,10 +272,8 @@ TEST_CASE("smoothing: prediction's correction eased, each refresh's jump bounded
         Correction correction = correctionFrom(shown, corrected, refreshes);
         CHECK(near(length(correction.position), 32.0, 1e-12));
         CHECK(near(turnAngle(correction.orientation), 0.10, 1e-12));
-        // The first refresh shows what was shown; then a share less each refresh, none after the last.
-        SmoothPose last = applyCorrection(corrected, correction);
-        CHECK(distance(last.position, shown.position) < 1e-9);
-        CHECK(near(headingOf(last.axes), 0.20, 1e-12));
+        // From what was shown a share less each refresh, the first refresh's included, none after the last.
+        SmoothPose last = shown;
         for (uint32_t r = 1; r <= refreshes; ++r)
         {
             const SmoothPose next = applyCorrection(corrected, correction);

@@ -1,5 +1,7 @@
 #include "app/CommandLine.h"
 
+#include "sim/HeadlessFlight.h"
+
 #include <charconv>
 #include <string_view>
 
@@ -8,6 +10,7 @@ namespace reborn::app
 
 bool parseCommandLine(int argc, char** argv, Options& options, std::string& error)
 {
+    bool framePacingGiven = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string_view argument = argv[i];
@@ -118,6 +121,34 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 return false;
             }
             options.smooth = way;
+        }
+        else if (argument == "--frame-pacing")
+        {
+            std::string_view pacing;
+            if (!value(pacing))
+            {
+                return false;
+            }
+            if (pacing != "steps" && pacing != "original")
+            {
+                error = "--frame-pacing takes steps or original: " + std::string(pacing);
+                return false;
+            }
+            options.alignFrames = pacing == "steps";
+            framePacingGiven = true;
+        }
+        else if (argument == "--rates")
+        {
+            std::string_view rates;
+            if (!value(rates))
+            {
+                return false;
+            }
+            if (!sim::readRates(rates, options.rates))
+            {
+                error = "--rates takes 128+16 (the original's), 128+128 or 256+256: " + std::string(rates);
+                return false;
+            }
         }
         else if (argument == "--size")
         {
@@ -328,6 +359,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "without --headless";
         return false;
     }
+    if (framePacingGiven && (!flight || options.headless || options.modernPictures))
+    {
+        error = "--frame-pacing needs a flight in the window: --play <track> or --mission <file> without --headless";
+        return false;
+    }
     if (!options.smooth.empty() && (!flight || options.headless || options.modernPictures))
     {
         error = "--smooth needs a flight in the window: --play <track> or --mission <file> without --headless";
@@ -455,6 +491,9 @@ const char* usage()
            "                    trace's steps; in the window: no limit)\n"
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
+           "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
+           "                    128+128 or 256+256; a deviation for measurements: the per-step quantities are\n"
+           "                    not scaled yet, so the flight is not the original's (sim.md \"The rates\")\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
            "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
            "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
@@ -466,6 +505,8 @@ const char* usage()
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"
            "                    (default: the settings', off)\n"
+           "  --frame-pacing steps|original  the window's frames moved onto the steps' moments (default) or\n"
+           "                    the original's pacing as it is\n"
            "  --display-clock <hz>  the window's loop goes on by a refresh of that rate per picture, without\n"
            "                    waiting (for tests: a flight at 60, 144, 240 Hz, fast and the same each time)\n"
            "  --irregular-refreshes <seed>  with --display-clock: each refresh after a chance interval, a quarter\n"

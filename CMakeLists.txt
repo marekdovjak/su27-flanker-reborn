@@ -63,6 +63,10 @@ if(REBORN_BUILD_TOOLS)
   add_subdirectory(tools/frame-diff)
   add_subdirectory(tools/frame-replay)
   add_subdirectory(tools/headless)
+  if(REBORN_BUILD_APP)
+    # On render/modern's smooth motion: only where the app is built.
+    add_subdirectory(tools/smooth-measure)
+  endif()
 endif()
 # On Symbian the headless simulation is a Symbian program of its own (build.md "Building for Symbian").
 if(REBORN_SYMBIAN)

@@ -340,6 +340,12 @@ int runWindowFlight(const Options& options)
                 modern.takeFrame(pictures.snapshot()); // whatever is shown: the smooth motion keeps the latest steps
             }
             clock.present(displayClock != 0 ? now : static_cast<uint32_t>(platform::milliseconds()));
+            if (options.alignFrames)
+            {
+                // The next frame onto the nearest step's moment: each step's state known at its moment (the
+                // smooth motion's delay a step, not a step and the frames' spacing).
+                clock.alignNextToStep();
+            }
             if (!pictures.error().empty())
             {
                 platform::log(pictures.error().c_str());
