@@ -712,6 +712,8 @@ later (smooth `off` → `predict`) never reaches a player who ran before (Marek'
 defaults as comments and only the player's own choices as values.
 For Marek's reports from the window: one key (PrtScn, as E5's screenshot) saves the modern picture, classic flat's of
 the same moment and the frame's file with its inputs, so a report replays exactly (`frame-replay`, `--pictures`).
+The modern picture also goes to the clipboard at once (Marek, 2026-12-20), and the files into the user's folder
+(`Screenshots\`), the log naming them.
 
 Each step updates the docs of what it builds (`render-modern.md` from step 4, its Key Files and its traps); each new
 portable test also runs on Symbian (`build.md` "The tests"); a change in `scene` or `render/classic` runs the `frame-*`
