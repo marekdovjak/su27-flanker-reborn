@@ -22,8 +22,14 @@ class FrameManifest;
 struct PictureTables;
 } // namespace reborn::data
 
+namespace reborn::sim
+{
+class MapFiles;
+}
+
 namespace reborn::scene
 {
+struct ObjectModels;
 class Scene;
 struct FrameSnapshot;
 class OverlayData;
@@ -110,6 +116,17 @@ public:
     {
         return sun_;
     }
+    // The objects' kinds and models (SHPLIB.LBB's), the map's files and the cells' objects' detail (su27.ini's, else
+    // FSIM.LBB's), read at the first picture (null, 3 before): the modern renderer reads them too.
+    const scene::ObjectModels* objectModels() const
+    {
+        return models_;
+    }
+    sim::MapFiles* mapFiles() const;
+    int32_t objectDetail() const
+    {
+        return objectDetail_;
+    }
     // The world's and the overlay's drawing of the written pictures timed by the host's counter (none without one).
     void timePictures()
     {
@@ -182,6 +199,7 @@ private:
     scene::OverlayList* overlay_ = nullptr;
     MapFiles* mapFiles_ = nullptr;
     scene::TerrainBlocks* blocks_ = nullptr;
+    scene::ObjectModels* models_ = nullptr;
     WorldDraw* draw_ = nullptr;
     Recorder* recorder_ = nullptr;
     std::array<void (*)(void*), 16> destroy_{};
@@ -204,7 +222,7 @@ private:
     bool pictured_ = false;  // a picture made
     bool timing_ = false;
     int32_t worldItems_ = 0;
-    int32_t objectDetail_ = 0;  // su27.ini's, else FSIM.LBB's
+    int32_t objectDetail_ = 3;  // su27.ini's, else FSIM.LBB's
     uint64_t worldTicks_ = 0;   // the last picture's
     uint64_t overlayTicks_ = 0; //
     PictureTimes times_{};

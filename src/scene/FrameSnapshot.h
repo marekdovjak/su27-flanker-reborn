@@ -69,6 +69,7 @@ struct FrameSnapshot
     sim::TimeOfDayState timeOfDay{}; // what the picture draws with
     bool cloudLayer = false;         // the world's cloud layer and its height (the sun is not seen below its top)
     int32_t cloudHeight = 0;
+    uint16_t subjectId = 0; // the aircraft whose cockpit is shown (not drawn in the cockpit view; 0 none)
 
     // After the picture's end: what the frame shows.
     sim::TimeOfDayState timeOfDayAfter{};

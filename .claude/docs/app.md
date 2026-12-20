@@ -204,7 +204,8 @@ frames with the original's (`verification.md` "The pictures' ratchet"); `frame-<
 
 With `--pictures` and `--renderer modern` (no `--headless`) the headless flight above runs with a `ModernPictures`
 (`src/app/ModernPictures.cpp`) around its `FlightPictures`: a hidden window gives a GL context (`--gl`'s), the modern
-renderer is set up from the settings (`look` above them `--look`, `field-of-view`) and the game's `sun.img`, and at
+renderer is set up from the settings (`look` above them `--look`, `field-of-view`, the objects' settings), the game's
+`sun.img` and the objects' models and the map the classic pictures read, and at
 the end of each picture whose classic frame was written the same snapshot is drawn by the modern renderer into a
 target of the pictures' size (`--size`, default 640 x 480) and written as a 24-bit BMP beside the frame,
 `<frame's name>-modern.bmp`; at the end `modern.txt` in the folder, a manifest of the modern pictures (`step <n> [view
@@ -269,12 +270,13 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 set up from the settings (`look`, `field-of-view`), the game's `sun.img` and the window's depth bits: each refresh the
 window's area drawn from the latest snapshot: the camera on the window's pixels (the original's vertical angle, a
 wider window seeing more at the sides), the sky's and the ground's bands as a backdrop in the settings' look, the
-sun's picture; the target cleared to the day's sky colour first (the sky's band just above the horizon in the frame's
+sun's picture, the objects (their models, parts, shadows and marks; the settings' `object-distance`, `detail` and
+`object-detail`); the target cleared to the day's sky colour first (the sky's band just above the horizon in the frame's
 palette, `scene`'s `horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject); the objects'
 poses and the camera by the smooth motion's way (`smooth`, `--smooth`; `render-modern.md` "Smooth motion"), the
 renderer given each frame's snapshot as it ran. The log's line of the picture names the way ("smooth motion off").
-It reads only the snapshots; nothing it does reaches the simulation. The ground's tiles, the objects and the overlay come with M5
-steps 5 to 9 (`roadmap-plan.md`).
+It reads only the snapshots; nothing it does reaches the simulation. The ground's tiles, the overlay and the cockpit
+come with M5 steps 5, 8 and 9 (`roadmap-plan.md`).
 
 ### The settings
 
@@ -291,7 +293,8 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`,
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); `object-distance` and `detail` read by the objects (`render-modern.md` "The objects"), `ground-distance` **planned** with M5 step 5; their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
+| `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
 | `smooth` | `off`, `interpolate`, `predict` | `off` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step and the frames' spacing behind, or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); the default by Marek's choice after M5 step 8's measurement |

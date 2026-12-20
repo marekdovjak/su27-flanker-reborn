@@ -217,23 +217,25 @@ M5's measure (`render-modern.md`): the modern renderer's picture of the same sna
 size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights
 (`tests/tools/ModernAgree.cmake`): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
 and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
-hidden window at 640 x 480 in the flat look with the original's field of view (`app.md` "The flight's pictures");
+hidden window at 640 x 480 in the flat look with the original's field of view and settings (the user's folder's
+`reborn.ini` written with the distances' and the detail's multipliers 1 and the game's object detail; `app.md` "The
+flight's pictures");
 `frame-diff --rgb --manifest --view` gives each picture's share of the view's pixels whose colours agree with the
 classic 3D world's (`frames.md` "frame-diff"). The test passes while the lowest share is not below
 `tests/modern/<flight>.txt`'s `agree` and their average not below its `average`, every picture of the recording
 written; the ratchet is raised as M5's steps land (the script says when it can be), never lowered, kept less than 0.1
 below the measured share (the drivers' rounding). Skipped without the game, the frames or a window with OpenGL.
 
-2026-12-20, M5 step 4 (the bands and the sun; the ground's tiles, the objects and the models not drawn yet):
+2026-12-20, M5 step 6 (the bands, the sun and the objects; the ground's tiles and meshes not drawn yet):
 
 | Flight | Lowest | Average | What does not agree |
 |---|---|---|---|
-| `AIR1` | 0.00 % | 52.79 % | on the runway: classic's airfield fills the view |
-| `AIR1-outside` | 68.97 % | 80.32 % | the aircraft, the airfield |
-| `T_FTOFF_CLIMB` | 47.00 % | 54.95 % | the airfield and the ground's tiles at the start |
-| `T_FTOFF_CLIMB-outside` | 30.96 % | 38.76 % | the ground's tiles (the sea) below the aircraft |
+| `AIR1` | 0.00 % | 58.63 % | on the runway: the ground's meshes (the runway) fill the view |
+| `AIR1-outside` | 73.47 % | 83.19 % | the ground's meshes and points; the aircraft's edges and the markings classic draws in its order |
+| `T_FTOFF_CLIMB` | 47.23 % | 55.02 % | the ground's tiles and meshes at the start |
+| `T_FTOFF_CLIMB-outside` | 32.20 % | 40.22 % | the ground's tiles (the sea) below the aircraft |
 | `T_FREEF_TURNS` | 77.06 % | 94.55 % | the ground's tiles low in a turn, the bands' edges a pixel apart |
-| `T_FREEF_TURNS-outside` | 77.00 % | 91.44 % | the aircraft |
+| `T_FREEF_TURNS-outside` | 78.16 % | 92.75 % | the ground's tiles; the aircraft's edges |
 
 Above the ground classic draws, the bands agree but for single pixels where a band's edge crosses a row: the classic
 edge walk's rounding (`render-classic.md` "The polygon") against the exact line.

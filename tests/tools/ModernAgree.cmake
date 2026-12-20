@@ -1,7 +1,8 @@
 # One reference flight drawn by both renderers and compared (verification.md "The modern picture against classic
 # flat"): reborn flies the flight as headless (its arguments those of tests/frames/<flight>.txt) and at the steps of
 # the recording's first run writes the classic frames and the modern pictures of the same snapshots (--pictures with
-# --renderer modern, drawn in a hidden window at 640 x 480 with the original's look and field of view); frame-diff
+# --renderer modern, drawn in a hidden window at 640 x 480 with the original's look, field of view and settings, the
+# user's folder's reborn.ini written with the distances' and the detail's multipliers 1); frame-diff
 # --rgb gives the share of the view's pixels whose colours agree (the classic 3D world's picture through its colours
 # against the modern picture). The test passes while the lowest share of the flight's pictures is not below
 # tests/modern/<flight>.txt's and their average not below its average:
@@ -63,6 +64,9 @@ endfunction()
 set(folder "${OUT}/${FLIGHT}")
 file(REMOVE_RECURSE "${folder}" "${OUT}/${FLIGHT}-user")
 file(MAKE_DIRECTORY "${folder}")
+# The settings at the original's: the distances' and the detail's multipliers 1, the objects' detail su27.ini's.
+file(WRITE "${OUT}/${FLIGHT}-user/reborn.ini"
+  "ground-distance = 1\nobject-distance = 1\ndetail = 1\nobject-detail = game\n")
 execute_process(COMMAND "${REBORN}" --game "${GAME}" ${arguments} --pictures "${folder}" --picture-steps "${run1}"
     --renderer modern --look flat --size 640x480 --user "${OUT}/${FLIGHT}-user"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)

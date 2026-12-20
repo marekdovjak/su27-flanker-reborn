@@ -110,6 +110,20 @@ if(REBORN_TRACES_DIR)
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::render_classic reborn::doctest)
+# The modern renderer's parts without GL (its meshes, its objects' poses; with the game every model built and the
+# levels of detail against classic flat's at the reference frames), where the app's libraries are built.
+if(TARGET reborn::render_modern)
+  target_sources(reborn_unit_tests PRIVATE unit/render/ModernObjectsTests.cpp unit/render/ModernObjectsGameTests.cpp)
+  target_link_libraries(reborn_unit_tests PRIVATE reborn::render_modern)
+  if(REBORN_GAME_DIR)
+    set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
+      COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
+  endif()
+  if(REBORN_TRACES_DIR)
+    set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
+      COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
+  endif()
+endif()
 reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
 # needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.

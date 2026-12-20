@@ -22,6 +22,16 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
                                                             : render::modern::Look::Smooth);
     modern.setFieldOfView(settings.fieldOfView);
 
+    // The objects: the kinds' models as the classic renderer read them (built into meshes here), the map's files of
+    // the cells' objects, the distance and the detail; the cells' objects' detail the settings' or the game's.
+    render::modern::ObjectSettings objects;
+    objects.distance = settings.objectDistance;
+    objects.detail = settings.detail;
+    objects.cellDetail = settings.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures.objectDetail()
+                                                                                          : settings.objectDetail;
+    modern.setObjectSettings(objects);
+    modern.setObjectModels(pictures.objectModels(), pictures.mapFiles());
+
     // The sun's picture: its frame indices and where they are drawn (a picture of runs has gaps), at its hot spot
     // (forms 1 and 2; form 0 has none, as the original draws it).
     const std::span<const uint8_t> sun = pictures.sunPicture();

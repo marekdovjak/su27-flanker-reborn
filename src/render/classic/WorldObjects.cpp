@@ -361,6 +361,7 @@ void WorldDraw::drawModelItem(const ModelItem& item, Painter& painter)
     transform.pose = item.pose;
     transform.prepare(0);
     drawFlags_ = kDrawObjectModel;
+    itemKind_ = item.kind;
     modelDistance_ = static_cast<uint16_t>(item.lodDistance);
     transform.clip = item.clip;
     modelFault_ = false;
@@ -591,6 +592,10 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
     uint16_t vertexCount = 0;
     if (head.levels == 0)
     {
+        if (levelFunction_ != nullptr && savedFlags == kDrawObjectModel)
+        {
+            levelFunction_(levelContext_, ModelLevelChoice{itemKind_, 0, modelDistance_});
+        }
         levelFlags = kLevelLines | kLevelLit;
         faceCount = head.faces == 0 ? uint16_t{0} : shape.faceCount();
         vertexCount = head.vertices == 0 ? uint16_t{0} : shape.vertexCount();
@@ -613,6 +618,10 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
             else if (lod == 0)
             {
                 return;
+            }
+            if (levelFunction_ != nullptr && savedFlags == kDrawObjectModel)
+            {
+                levelFunction_(levelContext_, ModelLevelChoice{itemKind_, chosen, modelDistance_});
             }
             const data::ModelLevelRecord level = shape.level(chosen);
             levelFlags = level.flags;

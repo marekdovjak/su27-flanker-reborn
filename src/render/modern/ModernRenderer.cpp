@@ -106,7 +106,7 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     }
     backdropProgram_ = makeProgram(f, kBackdropVertex, kBackdropFragment, kBackdropAttributes, 4, log, logSize);
     sunProgram_ = backdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
-    if (backdropProgram_ == 0 || sunProgram_ == 0)
+    if (backdropProgram_ == 0 || sunProgram_ == 0 || !painter_.create(f, log, logSize))
     {
         destroy();
         return false;
@@ -137,6 +137,8 @@ void ModernRenderer::destroy()
         return;
     }
     const Functions& f = *gl_;
+    painter_.destroy();
+    objects_.setModels(nullptr, nullptr, nullptr);
     if (backdropProgram_ != 0)
     {
         f.deleteProgram(backdropProgram_);
@@ -168,6 +170,14 @@ void ModernRenderer::setTables(const data::PictureTables& tables)
 {
     tables_ = tables;
     haveTables_ = scene::horizonSkyBand(tables_) != nullptr;
+    painter_.setTables(tables_);
+}
+
+void ModernRenderer::setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map)
+{
+    painter_.setModels(models);
+    objects_.setModels(models, models != nullptr ? &painter_.meshes() : nullptr, &tables_);
+    objects_.setMap(map);
 }
 
 void ModernRenderer::setSunPicture(const SunPicture& picture)
@@ -269,13 +279,30 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     drawBackdrop(camera, snapshot);
     drawSun(camera, snapshot);
 
-    // The 3D world's depth passes, the farthest first, each with its own cleared depth (the ground and the objects
-    // join them in M5 steps 5 and 6).
+    // The objects of the picture, and the palette they are shaded through.
+    objects_.build(snapshot, camera, &motion_);
+    report_.objects = objects_.report();
+    const bool objects = !objects_.draws().empty() || !objects_.marks().empty();
+    if (objects)
+    {
+        setPalette(snapshot.palette);
+    }
+    const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
+    const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
+
+    // The 3D world's depth passes, the farthest first, each with its own cleared depth (the ground joins them in M5
+    // step 5).
     report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
+        if (objects)
+        {
+            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_);
+        }
     }
+    f.disable(kDepthTest);
+    f.disable(kBlend);
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)

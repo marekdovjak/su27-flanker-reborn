@@ -1,0 +1,560 @@
+// The modern objects with the player's game (render-modern.md "Tests"; with REBORN_GAME_DIR, and REBORN_TRACES_DIR
+// holding frames/ for the second case; without them a case says so and passes): every model of SHPLIB.LBB builds
+// into meshes; at every reference frame's step of the six reference flights, flown headless, the level of detail the
+// modern objects give each model at the original's settings (640 x 480, the original's field of view, the
+// multipliers 1) is the one classic flat's drawing chose.
+#define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include <doctest/doctest.h>
+
+#include "data/FrameManifest.h"
+#include "data/Library.h"
+#include "data/PictureTables.h"
+#include "data/Settings.h"
+#include "render/classic/WorldDraw.h"
+#include "render/modern/ModelMeshes.h"
+#include "render/modern/ModernCamera.h"
+#include "render/modern/ModernObjects.h"
+#include "scene/FrameSnapshot.h"
+#include "scene/ObjectModels.h"
+#include "scene/Scene.h"
+#include "sim/GameData.h"
+#include "sim/HeadlessFlight.h"
+#include "sim/World.h"
+
+#include <cstdio>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace reborn;
+namespace modern = reborn::render::modern;
+
+namespace
+{
+#if defined(REBORN_GAME_DIR_STRING)
+const char* const kGameDir = REBORN_GAME_DIR_STRING;
+#else
+const char* kGameDir = nullptr; // not const: MSVC 14.44 (VS 2022) warns C4127 on a constant test
+#endif
+#if defined(REBORN_TRACES_DIR_STRING)
+const char* const kTracesDir = REBORN_TRACES_DIR_STRING;
+#else
+const char* kTracesDir = nullptr;
+#endif
+
+std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
+{
+    std::FILE* file = std::fopen(path.string().c_str(), "rb");
+    if (file == nullptr)
+    {
+        return std::nullopt;
+    }
+    std::vector<uint8_t> bytes;
+    uint8_t buffer[65536];
+    size_t got = 0;
+    while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
+    {
+        bytes.insert(bytes.end(), buffer, buffer + got);
+    }
+    std::fclose(file);
+    return bytes;
+}
+
+class Folder final : public sim::GameFiles
+{
+public:
+    std::span<const uint8_t> file(std::string_view name) override
+    {
+        auto found = files_.find(std::string(name));
+        if (found == files_.end())
+        {
+            std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / std::string(name));
+            found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
+        }
+        return found->second;
+    }
+
+private:
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
+// The game's data and objects' models, loaded once.
+struct Game
+{
+    Folder folder;
+    sim::GameData data;
+    sim::GameDataResult result;
+    std::vector<uint8_t> arena;
+    scene::ObjectModels models;
+    scene::ObjectModelsResult loaded;
+};
+
+Game* game()
+{
+    static std::unique_ptr<Game> made;
+    if (!made && kGameDir != nullptr)
+    {
+        made = std::make_unique<Game>();
+        std::vector<uint8_t> scratch(2 * 0x10000);
+        made->result = sim::loadGameData(made->folder, made->data, scratch);
+        made->arena.resize(4 * 1024 * 1024);
+        made->loaded = scene::loadObjectModels(made->folder, made->data, made->arena, made->models);
+    }
+    return made.get();
+}
+
+} // namespace
+
+TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
+{
+    Game* g = game();
+    if (g == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not set: skipped");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    auto meshes = std::make_unique<modern::ModelMeshes>();
+    meshes->build(g->models, nullptr, nullptr);
+    size_t kinds = 0;
+    size_t built = 0;
+    for (uint32_t kind = 0; kind < data::kObjectKinds; ++kind)
+    {
+        if (g->models.shape(kind) != nullptr)
+        {
+            ++kinds;
+            built += meshes->kindMesh(kind) >= 0 ? 1 : 0;
+        }
+    }
+    MESSAGE(kinds, " kinds' models, ", meshes->meshCount(), " meshes (the nested included), ", meshes->vertices,
+            " vertices, ", meshes->triangles, " triangles; the most vertices of one ", meshes->mostVertices,
+            ", the most colour entries ", meshes->mostEntries);
+    CHECK(kinds == g->loaded.kept);
+    CHECK(built == kinds);
+    for (size_t e = 1; e < meshes->errors.size(); ++e)
+    {
+        CHECK_MESSAGE(meshes->errors[e] == 0, "meshes not whole by error ", e, ": ", meshes->errors[e]);
+    }
+}
+
+namespace
+{
+// The map's blocks of a library, each read once.
+class LibraryMapFiles final : public sim::MapFiles
+{
+public:
+    explicit LibraryMapFiles(const data::Library& library) : library_(library) {}
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        auto found = blocks_.find(std::string(name));
+        if (found == blocks_.end())
+        {
+            std::vector<uint8_t> bytes;
+            if (const std::optional<data::LibraryEntry> entry = library_.find(name))
+            {
+                bytes.resize(entry->size);
+                if (library_.read(*entry, bytes) != data::LibraryRead::Ok)
+                {
+                    bytes.clear();
+                }
+            }
+            found = blocks_.emplace(std::string(name), std::move(bytes)).first;
+        }
+        return found->second;
+    }
+
+private:
+    const data::Library& library_;
+    std::map<std::string, std::vector<uint8_t>> blocks_;
+};
+
+class Host final : public sim::FlightHost
+{
+public:
+    void log(std::string_view line) override
+    {
+        lines += std::string(line) + "\n";
+    }
+    std::span<uint8_t> memory(size_t size) override
+    {
+        blocks_.push_back(std::make_unique<uint8_t[]>(size));
+        return {blocks_.back().get(), size};
+    }
+    std::string lines;
+
+private:
+    std::vector<std::unique_ptr<uint8_t[]>> blocks_;
+};
+
+struct FlightLine
+{
+    std::string name;
+    std::string file;
+    bool play = false;
+    int64_t steps = -1;
+    uint32_t seed = 0;
+    std::string keys;
+};
+
+std::vector<FlightLine> readFlights(const std::filesystem::path& path)
+{
+    std::vector<FlightLine> flights;
+    const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+    if (!bytes)
+    {
+        return flights;
+    }
+    std::istringstream text(std::string(bytes->begin(), bytes->end()));
+    std::string line;
+    while (std::getline(text, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
+        if (line.empty() || line[0] == '#')
+        {
+            continue;
+        }
+        std::istringstream words(line);
+        FlightLine flight;
+        words >> flight.name >> flight.file;
+        flight.play = flight.file.size() > 4 && flight.file.substr(flight.file.size() - 4) == ".TRK";
+        std::string word;
+        while (words >> word)
+        {
+            const size_t equals = word.find('=');
+            const std::string key = word.substr(0, equals);
+            const std::string value = equals == std::string::npos ? std::string() : word.substr(equals + 1);
+            if (key == "steps")
+            {
+                flight.steps = std::stoll(value);
+            }
+            else if (key == "seed")
+            {
+                flight.seed = static_cast<uint32_t>(std::stoul(value, nullptr, 16));
+            }
+            else if (key == "keys")
+            {
+                flight.keys = value;
+            }
+            else if (key == "view")
+            {
+                const size_t colon = value.find(':');
+                const std::string script = colon == std::string::npos ? std::string() : value.substr(colon + 1);
+                flight.keys = flight.keys.empty() ? script : flight.keys + "," + script;
+            }
+        }
+        flights.push_back(flight);
+    }
+    return flights;
+}
+
+struct LevelResult
+{
+    std::string name;
+    std::string error;
+    uint32_t pictures = 0;
+    uint32_t classicModels = 0; // the objects' own models classic drew
+    uint32_t found = 0;         // of them, the modern objects' with the same kind and distance (the list's exactly)
+    uint32_t same = 0;          // of those, the same level
+    uint32_t cellsChecked = 0;  // the cells' objects: classic's distance through the modern meshes' levels
+    uint32_t cellsSame = 0;
+    uint32_t cellsFound = 0; // the modern objects' of the same kind within 2 m of classic's distance
+    std::string first; // the first level that differs
+    std::string missing; // classic's models the modern objects have not
+};
+
+// A flight's pictures at its manifest's steps drawn by classic flat's world (its levels told) and given to the modern
+// objects at the original's settings.
+class Levels final : public sim::PictureListener
+{
+public:
+    Levels(Game& game, const data::FrameManifest& manifest, LevelResult& result)
+        : game_(game), manifest_(manifest), result_(result)
+    {
+        snapshot_ = std::make_unique<scene::FrameSnapshot>();
+        objects_ = std::make_unique<modern::ModernObjects>();
+        meshes_ = std::make_unique<modern::ModelMeshes>();
+        meshes_->build(game_.models, nullptr, nullptr);
+    }
+
+    void firstPicture(sim::World& world) override
+    {
+        scene_.attach(world, snapshot_.get());
+        scene_.firstPicture(world);
+        const std::optional<data::PictureTables> tables = data::readPictureTables(game_.folder.file("FSIM.LBB"));
+        if (!tables)
+        {
+            result_.error = "no picture's tables";
+            return;
+        }
+        tables_ = *tables;
+        files_ = std::make_unique<LibraryMapFiles>(world.demoMap ? world.game.demoMapLibrary : world.game.mapLibrary);
+        blocks_ = std::make_unique<scene::TerrainBlocks>(*files_);
+        draw_ = std::make_unique<render::classic::WorldDraw>(tables_, *blocks_, std::span<const uint8_t>(),
+                                                             &game_.models);
+        draw_->setLevelFunction(&Levels::told, this);
+        const data::Settings settings = data::readSettings(game_.folder.file(data::kSettingsName));
+        objectDetail_ = settings.read ? settings.objectDetail : tables_.objectDetail;
+        objects_->setModels(&game_.models, meshes_.get(), &tables_);
+        objects_->setMap(files_.get());
+        objects_->setSettings(modern::ObjectSettings{1, 1, objectDetail_});
+        objects_->recordLevels(true);
+        target_.assign(640 * 480, 0);
+    }
+    void picture(sim::World& world) override
+    {
+        scene_.picture(world);
+    }
+    void pictureEnd(sim::World& world, bool coloursChanged) override
+    {
+        scene_.pictureEnd(world, coloursChanged);
+        if (!draw_ || !snapshot_->viewDrawn)
+        {
+            return;
+        }
+        for (size_t i = 0; i < manifest_.count(); ++i)
+        {
+            if (manifest_.entry(i).step == snapshot_->step && !done_[snapshot_->step])
+            {
+                done_[snapshot_->step] = true;
+                compare();
+            }
+        }
+    }
+
+private:
+    static void told(void* context, const render::classic::ModelLevelChoice& choice)
+    {
+        static_cast<Levels*>(context)->classic_.push_back(choice);
+    }
+
+    void compare()
+    {
+        const scene::FrameSnapshot& s = *snapshot_;
+        const scene::ViewCamera& c = s.camera;
+        const sim::TimeOfDayState& t = s.timeOfDay;
+        render::classic::WorldView view;
+        view.pose = c.pose;
+        view.left = c.rect.left;
+        view.top = c.rect.top;
+        view.width = c.rect.width;
+        view.height = c.rect.height;
+        view.right = c.rect.right;
+        view.bottom = c.rect.bottom;
+        view.cornerLeft = c.corners.left;
+        view.cornerTop = c.corners.top;
+        view.cornerRight = c.corners.right;
+        view.cornerBottom = c.corners.bottom;
+        view.cornerDistance = c.corners.distance;
+        view.cameraFlags = t.cameraFlags;
+        view.sunDirection = t.sunDirection;
+        view.sunLight = t.sunLight;
+        view.ambient = t.ambient;
+        view.sunHeight = t.sunHeight;
+        view.cloudLayer = s.cloudLayer;
+        view.cloudHeight = s.cloudHeight;
+        view.objects = std::span<const scene::DrawnObject>(s.objects.data(), s.objectCount);
+        view.hiddenId = s.view == scene::ViewKind::Cockpit ? s.subjectId : uint16_t{0};
+        view.clock = s.stepClock;
+        view.objectDetail = objectDetail_;
+        classic_.clear();
+        render::classic::Rasteriser raster;
+        raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), 640});
+        render::classic::Painter painter(raster, nullptr);
+        (void)draw_->draw(view, painter);
+
+        modern::ModernCamera camera;
+        if (!camera.place(c, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal}))
+        {
+            result_.error = "the modern camera cannot be placed at step " + std::to_string(s.step);
+            return;
+        }
+        objects_->build(s, camera);
+        ++result_.pictures;
+        std::vector<modern::LevelChoice> ours(objects_->levels().begin(), objects_->levels().end());
+        std::vector<bool> used(ours.size(), false);
+        for (const render::classic::ModelLevelChoice& theirs : classic_)
+        {
+            ++result_.classicModels;
+            bool matched = false;
+            for (size_t k = 0; k < ours.size() && !matched; ++k)
+            {
+                if (used[k] || ours[k].cell || ours[k].kind != theirs.kind ||
+                    static_cast<uint16_t>(ours[k].lodDistance) != theirs.lodDistance)
+                {
+                    continue;
+                }
+                used[k] = true;
+                matched = true;
+                ++result_.found;
+                if (ours[k].level == theirs.level)
+                {
+                    ++result_.same;
+                }
+                else if (result_.first.empty())
+                {
+                    result_.first = "step " + std::to_string(s.step) + " kind " + std::to_string(theirs.kind) +
+                                    " distance " + std::to_string(theirs.lodDistance) + ": classic " +
+                                    std::to_string(theirs.level) + ", modern " + std::to_string(ours[k].level);
+                }
+            }
+            if (!matched)
+            {
+                // A cell's object (its distance measured in the cell's frame): classic's distance through the
+                // modern mesh's levels.
+                // The nearest of the same kind within 2 m.
+                size_t best = ours.size();
+                int32_t bestApart = 3;
+                for (size_t k = 0; k < ours.size(); ++k)
+                {
+                    int32_t apart = ours[k].lodDistance - static_cast<int32_t>(theirs.lodDistance);
+                    apart = apart < 0 ? -apart : apart;
+                    if (!used[k] && ours[k].cell && ours[k].kind == theirs.kind && apart < bestApart)
+                    {
+                        best = k;
+                        bestApart = apart;
+                    }
+                }
+                const bool foundCell = best < ours.size();
+                if (foundCell)
+                {
+                    used[best] = true;
+                    ++result_.cellsFound;
+                }
+                if (!foundCell && result_.missing.size() < 2000)
+                {
+                    result_.missing += " [step " + std::to_string(s.step) + " kind " + std::to_string(theirs.kind) +
+                                       " lod " + std::to_string(theirs.lodDistance) + " ours:";
+                    for (const modern::LevelChoice& o : ours)
+                    {
+                        if (o.kind == theirs.kind)
+                        {
+                            result_.missing += " " + std::to_string(o.lodDistance);
+                        }
+                    }
+                    result_.missing += "]";
+                }
+                const int32_t mesh = meshes_->kindMesh(theirs.kind);
+                if (mesh >= 0)
+                {
+                    ++result_.cellsChecked;
+                    const int32_t level = modern::ModernObjects::chooseLevel(
+                        *meshes_, meshes_->mesh(mesh), static_cast<float>(theirs.lodDistance), false);
+                    if (level == theirs.level)
+                    {
+                        ++result_.cellsSame;
+                    }
+                    else if (result_.first.empty())
+                    {
+                        result_.first = "step " + std::to_string(s.step) + " a cell's kind " +
+                                        std::to_string(theirs.kind) + ": classic " + std::to_string(theirs.level) +
+                                        ", modern " + std::to_string(level);
+                    }
+                }
+            }
+        }
+    }
+
+    Game& game_;
+    const data::FrameManifest& manifest_;
+    LevelResult& result_;
+    scene::Scene scene_;
+    std::unique_ptr<scene::FrameSnapshot> snapshot_;
+    data::PictureTables tables_{};
+    std::unique_ptr<LibraryMapFiles> files_;
+    std::unique_ptr<scene::TerrainBlocks> blocks_;
+    std::unique_ptr<render::classic::WorldDraw> draw_;
+    std::unique_ptr<modern::ModelMeshes> meshes_;
+    std::unique_ptr<modern::ModernObjects> objects_;
+    std::vector<render::classic::ModelLevelChoice> classic_;
+    std::vector<uint8_t> target_;
+    std::map<uint32_t, bool> done_;
+    int32_t objectDetail_ = 3;
+};
+
+LevelResult runLevels(Game& game, const FlightLine& line, const std::filesystem::path& framesFolder)
+{
+    LevelResult result;
+    result.name = line.name;
+    const std::optional<std::vector<uint8_t>> manifestBytes =
+        readFile(framesFolder / line.name / "run1" / "manifest.txt");
+    if (!manifestBytes)
+    {
+        result.error = "no run1/manifest.txt";
+        return result;
+    }
+    auto manifest = std::make_unique<data::FrameManifest>();
+    if (manifest->parse(std::string(manifestBytes->begin(), manifestBytes->end())) != data::FrameManifestError::None)
+    {
+        result.error = "run1/manifest.txt cannot be read";
+        return result;
+    }
+    std::optional<std::vector<uint8_t>> file = readFile(std::filesystem::path(kGameDir) / "MISSION" / line.file);
+    if (!file)
+    {
+        file = readFile(std::filesystem::path(kGameDir) / line.file);
+    }
+    if (!file)
+    {
+        result.error = "no " + line.file;
+        return result;
+    }
+    Folder files;
+    Host host;
+    Levels levels(game, *manifest, result);
+    sim::FlightSetup setup;
+    setup.play = line.play;
+    setup.path = line.file;
+    setup.file = *file;
+    setup.keys = line.keys;
+    setup.steps = line.steps;
+    setup.seed = line.seed;
+    setup.split = 0;
+    setup.writer = "reborn-tests 1";
+    setup.pictures = &levels;
+    setup.drawnPrediction = false;
+    const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
+    if (outcome.exitCode != 0)
+    {
+        result.error = "the flight did not run: " + host.lines;
+    }
+    return result;
+}
+} // namespace
+
+TEST_CASE("modern objects: the level of detail at the original's settings is classic flat's at the reference frames")
+{
+    Game* g = game();
+    if (g == nullptr || kTracesDir == nullptr)
+    {
+        MESSAGE("skipped: no game folder or traces folder (REBORN_GAME_DIR, REBORN_TRACES_DIR)");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    const std::filesystem::path framesFolder = std::filesystem::path(kTracesDir) / "frames";
+    const std::vector<FlightLine> flights = readFlights(framesFolder / "flights.txt");
+    if (flights.empty())
+    {
+        MESSAGE("skipped: no reference frames (", framesFolder.string(), "/flights.txt)");
+        return;
+    }
+    for (const FlightLine& flight : flights)
+    {
+        const LevelResult r = runLevels(*g, flight, framesFolder);
+        MESSAGE(r.name, ": ", r.pictures, " pictures, classic drew ", r.classicModels, " objects' models; the object "
+                "list's found ", r.found, ", the same level ", r.same, "; the cells' found ", r.cellsFound,
+                ", their levels the same ", r.cellsSame, " of ", r.cellsChecked, (r.first.empty() ? std::string() : "; first different: " + r.first));
+        CHECK_MESSAGE(r.error.empty(), r.name, ": ", r.error);
+        CHECK(r.pictures > 0);
+        CHECK(r.same == r.found);
+        CHECK(r.cellsSame == r.cellsChecked);
+        CHECK_MESSAGE(r.found + r.cellsFound == r.classicModels, r.name, " not found:", r.missing);
+    }
+}

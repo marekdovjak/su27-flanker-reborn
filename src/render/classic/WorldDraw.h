@@ -90,10 +90,20 @@ struct WorldDrawResult
     SortResult sort = SortResult::Sorted;
 };
 
+// The level of detail an object's own model was drawn at (-1: none), with its kind and the distance that chose it:
+// told to a level function when one is set (the tests compare the modern renderer's choice with it).
+struct ModelLevelChoice
+{
+    uint32_t kind = 0;
+    int32_t level = -1;
+    uint32_t lodDistance = 0;
+};
+
 class WorldDraw
 {
 public:
     using LogFunction = void (*)(void* context, std::string_view message);
+    using LevelFunction = void (*)(void* context, const ModelLevelChoice& choice);
 
     // The tables (FSIM.LBB's, copied), the map's blocks and the sun's picture (its mapped bytes; empty: none); the
     // objects' kinds and models (none: no object drawn), which must live while it draws.
@@ -106,6 +116,11 @@ public:
     {
         log_ = log;
         logContext_ = context;
+    }
+    void setLevelFunction(LevelFunction function, void* context)
+    {
+        levelFunction_ = function;
+        levelContext_ = context;
     }
     uint32_t anomalies(WorldAnomaly kind) const
     {
@@ -266,6 +281,9 @@ private:
 
     LogFunction log_ = nullptr;
     void* logContext_ = nullptr;
+    LevelFunction levelFunction_ = nullptr;
+    void* levelContext_ = nullptr;
+    uint32_t itemKind_ = 0; // the model's item being drawn
     std::array<uint32_t, static_cast<size_t>(WorldAnomaly::Count)> anomalyCounts_{};
 };
 

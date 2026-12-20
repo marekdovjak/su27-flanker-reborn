@@ -4,19 +4,22 @@
 
 `render/modern` draws a flight's picture from the frame snapshot with OpenGL (ES 2.0's features, `render-gl.md`) at the
 window's own resolution: the picture F12 shows by default (`app.md` "The modern picture"). It reads only the snapshot;
-nothing it does reaches the simulation. State (M5 step 7): the camera, the sky's and the ground's bands as a backdrop in
-two looks, the sun's picture, the depth's passes (empty so far), the smooth motion between the simulation's steps in
-three ways (off, interpolation, prediction; Marek chooses after step 8's measurement). The ground's tiles and meshes,
-the objects and models, the overlay and the cockpit come with M5 steps 5 to 9 (`roadmap-plan.md`). Each step is measured
+nothing it does reaches the simulation. State (M5 steps 4, 6, 7): the camera, the sky's and the ground's bands as a
+backdrop in two looks, the sun's picture, the depth's passes, the objects (the object list's and the map's cells', their
+models as GPU meshes with their parts, shadows, light points and marks), the smooth motion between the simulation's
+steps in three ways (off, interpolation, prediction; Marek chooses after step 8's measurement). The ground's tiles and
+meshes, the overlay and the cockpit come with M5 steps 5, 8 and 9 (`roadmap-plan.md`). Each step is measured
 against classic flat by the share of the view's pixels whose colours agree (`verification.md` "The modern picture
 against classic flat").
 
 ## Scope
 
-Owns the modern picture: its camera, the backdrop, the sun, the depth's passes, the smooth motion (the steps kept, the
-poses and the camera made for a refresh's moment), its shaders and the pictures it captures for the comparison. The
+Owns the modern picture: its camera, the backdrop, the sun, the depth's passes, the objects (the models' meshes, which
+objects are drawn and how, their shading), the smooth motion (the steps kept, the poses and the camera made for a
+refresh's moment), its shaders and the pictures it captures for the comparison. The
 smooth motion's math on single poses is `scene`'s (`scene.md` "The smooth motion's math"). Not here: the view's camera,
-the palette, the bands' tables and their colours (`scene.md`, `models.md`), the GL layer (`render-gl.md`), the classic
+the palette, the bands' tables and their colours, the models' format, their parts' commands and colour words
+(`scene.md`, `models.md`), the GL layer (`render-gl.md`), the classic
 renderer the comparison is made with (`render-classic.md`), the window's loop and the modern pictures' run (`app.md`),
 the RGB comparison (`frames.md` "frame-diff").
 
@@ -30,11 +33,20 @@ the RGB comparison (`frames.md` "frame-diff").
   tables and the sun's picture given, the frames handed over, a picture drawn, a picture captured.
 - `src/render/modern/SmoothMotion.h`, `src/render/modern/SmoothMotion.cpp` — the smooth motion: the latest steps
   kept and paired, the picture's moment, the three ways, the camera composed, the report for the frame times.
-- `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `render/gl`).
+- `src/render/modern/ModelMeshes.h`, `src/render/modern/ModelMeshes.cpp` — a model and its nested ones as meshes: the
+  polygons cut into triangles, the lists, the levels, the colour entries, the decals' layers, the parts, the shadow.
+- `src/render/modern/ModernObjects.h`, `src/render/modern/ModernObjects.cpp` — a picture's objects: which are drawn,
+  their level of detail, their parts posed, their colours resolved, the shadows and the marks (portable, no GL).
+- `src/render/modern/ObjectPainter.h`, `src/render/modern/ObjectPainter.cpp` — the meshes on the GPU, the models'
+  and the marks' programs, the objects drawn in a depth pass.
+- `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `sim`, `render/gl`).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings and the game's
   `sun.img`; the modern pictures beside the classic frames (`app.md`).
 - `tests/gl/ModernTests.cpp`, `tests/gl/GlTestContext.h` — its tests in `reborn_gl_tests`.
 - `tests/gl/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context needed).
+- `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
+  objects without GL (in `reborn_unit_tests` where the app's libraries are built), with the game every model and the
+  levels of detail against classic flat's.
 - `tests/modern/`, `tests/tools/ModernAgree.cmake` — the comparison with classic flat per reference flight.
 
 ## The camera
@@ -55,7 +67,7 @@ a distance) and the target's size:
 - **The depth's passes** (`depthPasses`): from 8 units to 400 km, more than one depth buffer holds at its bits. The
   range is split geometrically, each pass at most `2^bits / 1024` far over near (24 bits: 2 passes; 16 bits: 4), the
   farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
-  target has 16. Nothing is drawn in them yet (the ground and the objects, M5 steps 5 and 6).
+  target has 16. The objects are drawn in each of them (the ground joins them with M5 step 5).
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -92,6 +104,65 @@ original's `0x346C` ahead is not followed: the picture's place is the projected 
 nearest sampling; its hot spot (forms 1 and 2; form 0's top left corner, `render-classic.md` "Pictures") at the
 projected place, scaled by the target's pixels per the original's, its corner on whole pixels. The glare is the
 palette's (`scene.md`).
+
+## The objects
+
+`ModernObjects::build` decides a picture's objects on the CPU (portable: it is tested without a context);
+`ObjectPainter` draws them. The original's rules are `render-classic.md` "The objects" and `models.md`; what differs
+here is how they are drawn and the multipliers.
+
+- **The meshes** (`ModelMeshes`, built once when the models are given, `ModernRenderer::setObjectModels`): every
+  kind's model and the models nested in it (by their bytes' place: one mesh each), vertices in the model's units.
+  Polygons are cut into triangles by ear clipping in the plane they face most (up to 128 corners, concave ones and
+  corners repeated; a fan where the ears fail). Five lists: the faces, the detail faces (drawn where the level's flag
+  1 says), the lines and loops (flag 2), the light points, the shadow's faces. A level is the ends of the lists its
+  faces reach (the original's face counts; a model without levels one level of all its faces, lines and lit). Each
+  vertex holds its face's plane, its front and back colour entries (none: not drawn from that side; the side is the
+  eye's, per draw, as the original's), a patterned face's second colour and pattern, and a smooth face's corner normal.
+  A model's side lists (`models.md` "The tables") are not used: every face of the level is drawn and the depth hides
+  the far ones. A face lying on an earlier overlapping face of the same plane is a decal a layer over it; a mesh whose polygons are
+  all in one plane is planar (a marking).
+- **The colour entries**: the model's colour words, each once by its use (a polygon's, a flat one's, a light's),
+  resolved per draw with the object's state words and the scene's slots (`scene`'s `resolveColour`) into a ramp, a
+  base and a light: own colours fixed, flat ones by the ambient, lit ones by the ambient and the sun per normal, as
+  classic's shading; the shader takes the shade continuous in the smooth look and in the original's steps in the
+  flat one. A patterned face: the flat look its 4 x 4 pattern by the target's pixels, the smooth look its two colours
+  mixed by the pattern's share (a clear bit transparent).
+- **Which objects** (as classic's, `render-classic.md` "The objects"): the object list's (not those on the ground,
+  the cells hold them; the cockpit's subject not in the cockpit view) within their kind's draw distance times the
+  objects' multiplier; the map's cells' objects within the original's cells' reach (the tiles' tree at level 4, by
+  the altitude) times the multiplier (capped, `kMaxCellReach`), kept by the objects' detail (`object-detail`, the game's
+  `su27.ini` by default) as classic's; each outside the view's frustum (its sphere, widened by half) left out.
+- **The level of detail** from the original's distance over the size factor: the target's pixels per unit of tangent
+  over the original's view's, times the detail multiplier. At 640 x 480, the original's field of view and the
+  multipliers 1 the factor is 1 and the original's integers are used: the level, the model or glyph of a cell's
+  object and the far kinds' marks are classic's (tested at every reference frame). A larger target or detail draws
+  each level and model nearer to the camera's pixels as the original would at its size.
+- **Marks**: an aircraft beyond half its kind's draw distance (a kind nearer than 20,000) a point, past three
+  quarters a pixel's, else the far glyph's size times the target's scale; a cell's object too small for its model
+  the same. Points of the palette's colour, at least a pixel.
+- **The parts** posed each picture: the tree of nested models, object kinds and colour slots' kinds (`models.md`
+  "The parts"), each part's pivot, then its commands decoded by `scene`'s `PartCommands` (the state words, the
+  slots, the random values; the same seed as classic's) composed in floats with the game's sine table; a flipped axis
+  mirrors. A part past the level's faces is not drawn. A planar part's model (a flag, a number) is drawn
+  `kFlatPartLayers` layers over what it lies on, and the same again over each flat part drawn before it in the same
+  plane (the original draws a model's faces and parts in order, the later over the earlier; with depth they would
+  fight).
+- **Light points** at night (the scene's slot 0): a pixel beyond the model's half size, else the dot symbols' sizes by
+  the distance, times the target's scale.
+- **Shadows** by day (the camera's flag 1): the model's shadow faces (and its shadow list's parts; a part without a
+  shadow of its own flattened whole) flattened along the sun onto the ground's height under the object (`sim`'s
+  `Ground`; a cell's object its own height), the sun at least `0x251E` high, black by pattern 8, a few layers over
+  the ground; within the shadow's distance.
+- **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
+  planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
+- **Drawing** (each depth pass, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the shadows (`LESS`:
+  each pixel darkened once where the shadow's triangles meet exactly), then the marks; blending for the smooth
+  look's patterns and shadows. The palette is the frame's (a texture; the frame index looked up in the shader).
+- **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
+  rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move.
+- **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
+  `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew.
 
 ## Smooth motion
 
@@ -148,9 +219,9 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
 
 `ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the smooth motion's refresh (its poses and camera; the
 snapshot's own when off or not handed over), the viewport, the clear, the camera placed from the smooth motion's
-(nothing more without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes;
-what it did in `report()`, the smooth motion's in `motion().report()`. The objects' poses for a picture are
-`motion().object(i)` of the snapshot's object i. `capture` draws into a target of its own (`render-gl.md` "Drawing with
+(nothing more without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the objects built
+(at the smooth motion's poses, `motion().object(i)` of the snapshot's object i) and drawn in each of the depth's
+passes; what it did in `report()` (the objects' counts in `objects`), the smooth motion's in `motion().report()`. `capture` draws into a target of its own (`render-gl.md` "Drawing with
 the layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The
 flight's pictures"). The shaders are GLSL ES 1.00, high precision where the fragment shader has it.
 
@@ -164,6 +235,17 @@ the backdrop flat (each pixel its slice's colour and pattern) and smooth (the co
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
 camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights.
 
+`tests/unit/render/ModernObjectsTests.cpp` (every platform that builds the app's libraries; no context) on a model
+and tables written there: a concave polygon and one of 128 corners cut into triangles; a model's lists, levels,
+colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; an object at
+its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
+farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
+cockpit's subject and the objects on the ground not drawn. `tests/unit/render/ModernObjectsGameTests.cpp` with the
+game: every model of `SHPLIB.LBB` builds (no mesh short of room); with the reference frames, the six reference
+flights flown headless and at each frame's step classic flat's world drawn (its levels told by
+`WorldDraw::setLevelFunction`) and the modern objects built at the original's settings: every model classic drew is
+among the modern objects (the list's by kind and distance, the cells' within 2 m) at the same level.
+
 `tests/gl/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
 draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the
 cockpit's eye and look composed in the subject's axes; prediction exact for a constant motion, held at its reach, a
@@ -175,7 +257,11 @@ refresh moves a constant motion by the same distance in both ways (no hold, no j
 
 ## Traps
 
-- `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes.
+- `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes
+  (nor as a local in a source file that includes them).
+- A model's flat parts in one plane (the fin and its flag) need the ranking above: a fixed layer for all of them
+  leaves the later one hidden in the earlier.
+- The meshes' tables are fixed arrays of several megabytes: `ModelMeshes` and `ModernObjects` live on the heap.
 - The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make
   it on the heap.
 - `ModernCamera::relative` of a braced position is the integer one; a smoothed position goes to

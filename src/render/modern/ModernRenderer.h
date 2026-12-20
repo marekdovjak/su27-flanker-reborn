@@ -9,6 +9,8 @@
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/ModernObjects.h"
+#include "render/modern/ObjectPainter.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
 
@@ -31,6 +33,7 @@ struct DrawReport
     bool placed = false;         // the camera placed (false: the target cleared black)
     size_t backdropVertices = 0; // the backdrop's triangles' corners
     bool sunDrawn = false;       // the sun's picture drawn (some of it on the target)
+    ObjectsReport objects{};     // the objects (M5 step 6)
     size_t depthPasses = 0;      // the depth's passes, far to near
     std::array<DepthPass, 4> passes{};
 };
@@ -76,6 +79,21 @@ public:
     void setFieldOfView(uint32_t degrees)
     {
         fieldOfView_ = degrees;
+    }
+    // The objects' kinds and models (built into meshes here, in the current context) and the map's files of the
+    // cells' objects and the ground under the shadows; null: none. They must live while it draws.
+    void setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map);
+    void setObjectSettings(const ObjectSettings& settings)
+    {
+        objects_.setSettings(settings);
+    }
+    const ModernObjects& objects() const
+    {
+        return objects_;
+    }
+    const ModelMeshes& meshes() const
+    {
+        return painter_.meshes();
     }
     // The bits of the window's depth buffer (the depth's passes by them); a picture captured off the window has 16.
     void setDepthBits(int32_t bits)
@@ -149,6 +167,10 @@ private:
     int32_t sunHotY_ = 0;
     data::FramePalette palette_{};
     bool paletteSet_ = false;
+
+    // The objects (M5 step 6).
+    ObjectPainter painter_;
+    ModernObjects objects_;
 };
 
 } // namespace reborn::render::modern
