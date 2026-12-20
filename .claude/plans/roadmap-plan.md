@@ -780,6 +780,9 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 - M6h (to be judged first, Marek 2026-12-20: whether it is done at all): the world's rate, the player and the world at
   128+128 or 256+256 steps a second, every quantity a step scaled to the step's length (`sim.md` "The rates"), the
   original's 128+16 the default, a gate of its own (no recordings of the original at those rates).
+  Also a key that switches the simulation's style during a flight (Marek, 2026-12-20): at a step's boundary, the
+  state kept and every quantity a step rescaled to the new step's length; the moment and the new rates written
+  into the flight's own track so a replay switches at the same step (such a track no longer plays in the original).
 - M6g: every set of reference flights the same (the demos, the New missions tracks, the live flights) and every
   mission of the game flies; record and replay of our own flights.
 
