@@ -242,7 +242,7 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`)
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` "Waiting" 5) |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
 | `smooth` | `off`, `interpolate`, `predict` | `off` | **planned**: M5 step 7; the default by Marek's choice (step 8) |
 
 ### The frame times
