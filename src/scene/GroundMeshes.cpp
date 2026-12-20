@@ -18,6 +18,7 @@ constexpr uint8_t kStyleOneDotColour = 0xE; // the original's dots of style 1: c
 constexpr size_t kStyleOneDotSymbol = 3;
 constexpr float kSolidPattern = 17.0f; // the ground's fill mode 0: one colour (the renderer's pattern 17: all set)
 constexpr size_t kMaxMeshVertices = 2048;
+constexpr int32_t kRegionUnits = 0x200000; // a region's side in world units
 
 float squareRootOf(float value)
 {
@@ -526,6 +527,100 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
                 meshTriangle(first, first + static_cast<uint32_t>(k), first + static_cast<uint32_t>(k) + 1);
             }
         }
+        if (set == 0)
+        {
+            addSkirts(mesh, shading, offsetZ, offsetX, centreX, centreY, centreZ);
+        }
+    }
+}
+
+void GroundChunkBuilder::addSkirts(const data::TerrainMesh& mesh, const MeshShading& shading, float offsetZ,
+                                   float offsetX, float centreX, float centreY, float centreZ)
+{
+    // The near faces' outer edges (each used by one face only) whose corners are not both at or below sea level, each a
+    // quad straight down to sea level: the ground around a mesh lies at 0 m (map.md "The ground's heights"), so a mesh
+    // whose edge stands above it would show the backdrop between its edge and the ground. Its corners keep their
+    // corner's normal; the colour at the top the corner's shade, at the bottom the face's colour by height at 0.
+    const data::TerrainMeshRecord& head = mesh.head();
+    size_t edgeCount = 0;
+    for (int32_t f = head.faceEndFar; f < head.faceEnd; ++f)
+    {
+        const data::MeshFace face = mesh.face(f);
+        for (int32_t k = 0; k < face.count; ++k)
+        {
+            const int32_t p = face.corner(k);
+            const int32_t q = face.corner((k + 1) % face.count);
+            const uint16_t a = static_cast<uint16_t>(p < q ? p : q);
+            const uint16_t b = static_cast<uint16_t>(p < q ? q : p);
+            size_t e = 0;
+            while (e < edgeCount && !(edges_[e].a == a && edges_[e].b == b))
+            {
+                ++e;
+            }
+            if (e == edgeCount)
+            {
+                if (edgeCount == edges_.size())
+                {
+                    counts_.full = true;
+                    return;
+                }
+                edges_[edgeCount++] = MeshEdge{a, b, f, 0};
+            }
+            ++edges_[e].uses;
+        }
+    }
+    for (size_t e = 0; e < edgeCount; ++e)
+    {
+        const MeshEdge& edge = edges_[e];
+        const data::MapVertexRecord pa = mesh.vertex(edge.a);
+        const data::MapVertexRecord pb = mesh.vertex(edge.b);
+        if (edge.uses != 1 || (pa.y <= 0 && pb.y <= 0))
+        {
+            continue;
+        }
+        if (!room(4, 6))
+        {
+            counts_.full = true;
+            return;
+        }
+        ++counts_.meshSkirts;
+        const data::MeshStyleRecord* style = meshStyle(tables_, meshNearStyle(edge.face));
+        const int32_t faceColour = style != nullptr ? style->colour : 0;
+        const uint32_t first = static_cast<uint32_t>(vertexCount_);
+        const std::array<uint16_t, 4> corners{edge.a, edge.b, edge.b, edge.a};
+        for (size_t c = 0; c < 4; ++c)
+        {
+            const size_t index = corners[c];
+            const bool bottom = c >= 2;
+            const data::MapVertexRecord p = mesh.vertex(static_cast<int32_t>(index));
+            const int32_t y = bottom ? (p.y < 0 ? p.y : 0) : p.y;
+            GroundVertex& v = vertices_[vertexCount_++];
+            v = GroundVertex{};
+            v.x = offsetX + static_cast<float>(p.x);
+            v.y = static_cast<float>(y);
+            v.z = offsetZ + static_cast<float>(p.z);
+            v.kind = static_cast<float>(GroundKind::MeshSkirt);
+            const float nx = normals_[3 * index];
+            const float ny = normals_[3 * index + 1];
+            const float nz = normals_[3 * index + 2];
+            const float length = squareRootOf(nx * nx + ny * ny + nz * nz);
+            if (length > 0.0f)
+            {
+                v.nx = nx / length;
+                v.ny = ny / length;
+                v.nz = nz / length;
+            }
+            v.shade = frameIndex(shading.colour(faceColour, y));
+            v.colour = frameIndex(faceColour);
+            v.colour2 = frameIndex(style != nullptr ? style->colour2 : 0);
+            v.pattern = patternOf(1, style != nullptr ? style->pattern : 0);
+            v.centreX = centreX;
+            v.centreY = centreY;
+            v.centreZ = centreZ;
+            v.levelOrRadius = static_cast<float>(head.radius);
+        }
+        meshTriangle(first, first + 1, first + 2);
+        meshTriangle(first, first + 2, first + 3);
     }
 }
 
@@ -697,6 +792,89 @@ void GroundChunkBuilder::finish(std::span<uint32_t> scratch)
     {
         indices_[i] = scratch[i];
     }
+}
+
+int64_t GroundSquares::centreUnitsZ(int32_t i) const
+{
+    return int64_t{data::mapBlockCentre(centreZ, data::MapLevel::Region)} + int64_t{kRegionUnits} * i;
+}
+
+int64_t GroundSquares::centreUnitsX(int32_t k) const
+{
+    return int64_t{data::mapBlockCentre(centreX, data::MapLevel::Region)} + int64_t{kRegionUnits} * k;
+}
+
+float GroundSquares::nearestMetres(int32_t i, int32_t k) const
+{
+    const auto nearest = [](int64_t centre, int64_t at)
+    {
+        int64_t d = centre - at;
+        d = d < 0 ? -d : d;
+        d -= kRegionUnits / 2;
+        return d < 0 ? 0.0f : static_cast<float>(d) * kMetresPerUnit;
+    };
+    const float dz = nearest(centreUnitsZ(i), eyeZ);
+    const float dx = nearest(centreUnitsX(k), eyeX);
+    return squareRootOf(dz * dz + dx * dx);
+}
+
+GroundSquares groundSquares(const core::fixed::Vector3i& eye, int32_t rings)
+{
+    GroundSquares squares;
+    squares.rings = rings < 0 ? 0 : (rings > GroundSquares::kMaxRings ? GroundSquares::kMaxRings : rings);
+    squares.centreZ = data::mapBlockCorner(data::mapBlockOf(eye.z), data::MapLevel::Region);
+    squares.centreX = data::mapBlockCorner(data::mapBlockOf(eye.x), data::MapLevel::Region);
+    squares.eyeZ = eye.z;
+    squares.eyeX = eye.x;
+    return squares;
+}
+
+size_t seaBeyondMap(const GroundSquares& squares, float reach, std::span<const RegionState> states,
+                    const data::PictureTables& tables, std::span<GroundVertex> out)
+{
+    const data::GroundStyleRecord* look = groundStyle(tables, kStyleSea);
+    if (look == nullptr || states.size() < squares.count())
+    {
+        return 0;
+    }
+    const float colour = frameIndex(look->colour);
+    const float colour2 = frameIndex(look->colour2);
+    const float pattern = patternOf(look->fillMode, look->pattern);
+    constexpr float kHalf = static_cast<float>(kRegionUnits / 2) * kMetresPerUnit;
+    constexpr std::array<std::array<float, 2>, 4> corners{{{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
+    size_t made = 0;
+    for (int32_t i = -squares.rings; i <= squares.rings; ++i)
+    {
+        for (int32_t k = -squares.rings; k <= squares.rings; ++k)
+        {
+            if (states[squares.index(i, k)] != RegionState::Absent || squares.nearestMetres(i, k) > reach)
+            {
+                continue;
+            }
+            if (made + 4 > out.size())
+            {
+                return made;
+            }
+            const float cz = static_cast<float>(squares.centreUnitsZ(i) - squares.eyeZ) * kMetresPerUnit;
+            const float cx = static_cast<float>(squares.centreUnitsX(k) - squares.eyeX) * kMetresPerUnit;
+            for (const auto& corner : corners)
+            {
+                GroundVertex& v = out[made++];
+                v = GroundVertex{};
+                v.x = cx + corner[0] * kHalf;
+                v.z = cz + corner[1] * kHalf;
+                v.kind = static_cast<float>(GroundKind::Polygon);
+                v.style = static_cast<float>(kStyleSea);
+                v.shade = v.colour = colour;
+                v.colour2 = colour2;
+                v.pattern = pattern;
+                v.centreX = cx;
+                v.centreZ = cz;
+                v.levelOrRadius = 0.0f;
+            }
+        }
+    }
+    return made;
 }
 
 bool drawnMeshHeight(std::span<const GroundVertex> vertices, std::span<const uint32_t> meshIndices, float x, float z,

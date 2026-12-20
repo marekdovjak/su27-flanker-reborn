@@ -3,8 +3,8 @@
 // camera and built a little at each refresh; drawn in each depth pass: the ground at sea level in its layers' order
 // without depth (nothing lies below it), the meshes with depth over it, the dots near the camera between. The reach the
 // original's by the altitude times the ground's distance; the look smooth (the meshes shaded by height and lit by the
-// sun, the patterns mixed, haze to the horizon's colour) or flat (the original's colours, patterns and sets of faces).
-// OpenGL ES 2.0's features only.
+// sun, the patterns mixed, haze to the horizon's colour, the sea on past the map's last regions) or flat (the
+// original's colours, patterns and sets of faces). OpenGL ES 2.0's features only.
 #pragma once
 
 #include "data/Palette.h"
@@ -43,6 +43,7 @@ struct GroundReport
     uint32_t stepsBuilt = 0;     // the build's steps in this picture (a region's tile, a sub-block, an upload)
     uint32_t chunksMade = 0;     // since the start
     uint32_t dots = 0;           // the dots near the camera
+    uint32_t seaSquares = 0;      // the smooth look's sea past the map's last regions: the regions' squares
     float reach = 0.0f;          // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
     scene::GroundCounts counts{}; // the chunks made so far, added up
 };
@@ -52,9 +53,10 @@ class ModernGround
 public:
     // The chunks kept (the map of SCE 1.5 has 152 regions; a picture wants at most 17 x 17).
     static constexpr size_t kChunks = 320;
-    static constexpr int32_t kMaxRings = 8;
+    static constexpr int32_t kMaxRings = scene::GroundSquares::kMaxRings;
     static constexpr size_t kMaxParts = 8;
     static constexpr size_t kMaxDots = 24 * 64;
+    static_assert(kMaxDots >= scene::GroundSquares::kMaxSquares); // the dots' quads' indices serve the sea's too
     // The steps that read a block or upload a chunk at each picture (the others are cheap).
     static constexpr uint32_t kHeavySteps = 1;
 
@@ -149,10 +151,16 @@ private:
     std::array<scene::GroundVertex, 4 * kMaxDots> dots_{};
     size_t dotVertices_ = 0;
     uint8_t dotColour_ = 0;
+    scene::GroundSquares squares_{};
+    std::array<Chunk*, scene::GroundSquares::kMaxSquares> squareChunks_{};
+    std::array<scene::GroundVertex, 4 * scene::GroundSquares::kMaxSquares> sea_{};
+    size_t seaVertices_ = 0;
+    core::fixed::Vector3i seaEye_{};
 
     gl::GLuint program_ = 0;
     gl::GLuint dotBuffer_ = 0;
     gl::GLuint dotIndices_ = 0;
+    gl::GLuint seaBuffer_ = 0;
     gl::GLuint paletteTexture_ = 0;
     data::FramePalette palette_{};
     bool paletteSet_ = false;

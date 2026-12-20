@@ -2,6 +2,7 @@
 // map: GroundMeshesGameTests.cpp (the desktop).
 #include "scene/GroundMeshes.h"
 
+#include "data/Palette.h"
 #include "unit/Test.h"
 #include "unit/data/MapSample.h"
 
@@ -234,12 +235,13 @@ TEST_CASE("ground meshes: a chunk's polygons, points, dots and meshes, the layer
     CHECK(counts.styleOneDots == 1);
     CHECK(counts.meshes == 1);
     CHECK(counts.meshFaces == 2);
+    CHECK(counts.meshSkirts == 2); // the near face's edges 1-2 and 2-0 (edge 0-1 lies at sea level)
     CHECK(counts.subBlocks == 1);
     CHECK(counts.cells == 1);
     CHECK_FALSE(counts.full);
-    // Triangles: the polygons' 2 + 2 + 1 + 4, 2 a dot (3 dots); the meshes' 2 + 1.
+    // Triangles: the polygons' 2 + 2 + 1 + 4, 2 a dot (3 dots); the meshes' 2 + 1 and 2 a skirt.
     CHECK(b.flatIndexCount() == 3 * (9 + 6));
-    CHECK(b.meshIndexCount() == 3 * 3);
+    CHECK(b.meshIndexCount() == 3 * (3 + 4));
 
     // The sea level's layers: style 3 first (the farthest), then 0, 1 and its dot, 4; the points last; the meshes.
     CHECK(built.at(0).style == 3.0f);
@@ -251,7 +253,8 @@ TEST_CASE("ground meshes: a chunk's polygons, points, dots and meshes, the layer
     CHECK(built.at(33).kind == kind(GroundKind::Point));
     CHECK(built.at(45 - 1).kind == kind(GroundKind::Point));
     CHECK(built.at(45).kind == kind(GroundKind::MeshNear));
-    CHECK(built.at(48).kind == kind(GroundKind::MeshLow));
+    CHECK(built.at(48).kind == kind(GroundKind::MeshSkirt));
+    CHECK(built.at(60).kind == kind(GroundKind::MeshLow));
 
     // The region's square in 4 m units from its centre; colours as frame indices; one colour: the solid pattern.
     const GroundVertex& corner = built.at(6);
@@ -315,6 +318,35 @@ TEST_CASE("ground meshes: a chunk's polygons, points, dots and meshes, the layer
                                 std::span<const uint32_t>(built.indices->data() + b.flatIndexCount(),
                                                           b.meshIndexCount()),
                                 subX + 20.0f, subZ + 60.0f, height));
+    // The skirts: each outer edge above sea level carried straight down to it, the corners' normals and shades kept
+    // at the top, the face's colour at the bottom; the upper corners the near face's.
+    float skirtArea = 0.0f;
+    for (size_t t = 48; t < 60; t += 3)
+    {
+        for (size_t k = 0; k < 3; ++k)
+        {
+            const GroundVertex& v = built.at(t + k);
+            CHECK(v.kind == kind(GroundKind::MeshSkirt));
+            CHECK((v.y == 0.0f || v.y == 50.0f));
+            CHECK(v.shade == 0x40 + 10 + 10.0f);
+            CHECK(v.levelOrRadius == 100.0f);
+            CHECK(near(v.centreZ, subZ + 50.0f));
+        }
+        // Their vertical area seen across x (the walls along z) and along z (along x).
+        const GroundVertex& a = built.at(t);
+        const GroundVertex& p = built.at(t + 1);
+        const GroundVertex& q = built.at(t + 2);
+        const float across = (p.z - a.z) * (q.y - a.y) - (q.z - a.z) * (p.y - a.y);
+        skirtArea += across < 0.0f ? -across / 2.0f : across / 2.0f;
+    }
+    // Edge 1-2 runs along z at x 100 from 0 to 50 m high; edge 2-0 diagonal, its wall seen across x the same
+    // triangle's height over z: 100 x 50 / 2 each.
+    CHECK(near(skirtArea, 2.0f * 100.0f * 50.0f / 2.0f, 0.01f));
+    // Not the drawn surface (sim's ground is the near faces').
+    CHECK_FALSE(
+        drawnMeshHeight(std::span<const GroundVertex>(built.vertices->data(), b.vertexCount()),
+                        std::span<const uint32_t>(built.indices->data() + b.flatIndexCount(), b.meshIndexCount()),
+                        subX + 101.0f, subZ + 50.0f, height));
 }
 
 TEST_CASE("ground meshes: polygons of no area, repeated and straight corners, no room")
@@ -355,4 +387,101 @@ TEST_CASE("ground meshes: polygons of no area, repeated and straight corners, no
     b.begin(0, 0, few, *built.indices);
     b.addRegion(block);
     CHECK(b.counts().full);
+}
+
+TEST_CASE("ground meshes: the sea past the map's edge covers exactly the squares with no region within the reach")
+{
+    data::PictureTables tables;
+    sampleTables(tables);
+    // The camera off any square's middle, 2 km up; 3 rings; the reach cuts through the outer ring.
+    const reborn::core::fixed::Vector3i eye{0x123456, 0x10000, -0x345678};
+    const GroundSquares squares = groundSquares(eye, 3);
+    REQUIRE(squares.count() == 49);
+    CHECK(squares.nearestMetres(0, 0) == 0.0f);
+    CHECK(squares.regionZ(-1) == static_cast<uint16_t>(squares.centreZ - 16));
+    constexpr float kReach = 150000.0f;
+    constexpr float kSide = 65536.0f; // a region's side (metres)
+    // Present, absent and not yet known by a pattern; the camera's own square absent.
+    std::array<RegionState, GroundSquares::kMaxSquares> states{};
+    for (int32_t i = -3; i <= 3; ++i)
+    {
+        for (int32_t k = -3; k <= 3; ++k)
+        {
+            const int32_t n = ((i + 3) * 7 + (k + 3)) % 5;
+            states[squares.index(i, k)] =
+                n == 0 ? RegionState::Unknown : (n < 3 ? RegionState::Present : RegionState::Absent);
+        }
+    }
+    states[squares.index(0, 0)] = RegionState::Absent;
+    std::array<GroundVertex, 4 * GroundSquares::kMaxSquares> sea{};
+    const size_t made = seaBeyondMap(squares, kReach, states, tables, sea);
+    REQUIRE(made % 4 == 0);
+
+    // Each quad: a square's corners (counter-clockwise from its lowest x and z), a region's tile's polygon of the sea's
+    // style at sea level, the tile's centre the square's.
+    size_t expected = 0;
+    for (int32_t i = -3; i <= 3; ++i)
+    {
+        for (int32_t k = -3; k <= 3; ++k)
+        {
+            expected += states[squares.index(i, k)] == RegionState::Absent && squares.nearestMetres(i, k) <= kReach;
+        }
+    }
+    CHECK(made == 4 * expected);
+    CHECK(expected > 3);
+    for (size_t q = 0; q < made; q += 4)
+    {
+        const GroundVertex& c = sea[q];
+        for (size_t v = 0; v < 4; ++v)
+        {
+            const GroundVertex& p = sea[q + v];
+            CHECK(p.kind == kind(GroundKind::Polygon));
+            CHECK(p.style == static_cast<float>(kStyleSea));
+            CHECK(p.y == 0.0f);
+            CHECK(p.colour == static_cast<float>(0x10 + data::kGameColourBase));
+            CHECK(p.colour2 == static_cast<float>(0x20 + data::kGameColourBase));
+            CHECK(p.pattern == 17.0f);
+            CHECK(p.levelOrRadius == 0.0f);
+            CHECK(p.centreX == c.centreX);
+            CHECK(p.centreZ == c.centreZ);
+            CHECK(near(p.x, c.centreX + (v == 1 || v == 2 ? 0.5f : -0.5f) * kSide, 0.01f));
+            CHECK(near(p.z, c.centreZ + (v >= 2 ? 0.5f : -0.5f) * kSide, 0.01f));
+        }
+    }
+
+    // Points across the rings (metres from the camera, off the squares' edges): under exactly one quad where the square
+    // is absent and within the reach, under none elsewhere (a region drawn, not yet known, or beyond the reach).
+    size_t covered = 0;
+    for (float z = -230000.0f; z <= 230000.0f; z += 3001.0f)
+    {
+        for (float x = -230000.0f; x <= 230000.0f; x += 3001.0f)
+        {
+            int32_t under = 0;
+            for (size_t q = 0; q < made; q += 4)
+            {
+                under += x > sea[q].x && x < sea[q + 1].x && z > sea[q].z && z < sea[q + 2].z;
+            }
+            // The point's square by the world's position.
+            const int64_t wz = eye.z + static_cast<int64_t>(static_cast<double>(z) * 32.0);
+            const int64_t wx = eye.x + static_cast<int64_t>(static_cast<double>(x) * 32.0);
+            const auto squareOf = [](int64_t world, int64_t centre)
+            {
+                const int64_t d = world - (centre - 0x100000);
+                return static_cast<int32_t>((d >= 0 ? d : d - 0x1FFFFF) / 0x200000);
+            };
+            const int32_t i = squareOf(wz, squares.centreUnitsZ(0));
+            const int32_t k = squareOf(wx, squares.centreUnitsX(0));
+            const bool inRings = i >= -3 && i <= 3 && k >= -3 && k <= 3;
+            const bool sea0 =
+                inRings && states[squares.index(i, k)] == RegionState::Absent && squares.nearestMetres(i, k) <= kReach;
+            CHECK(under == (sea0 ? 1 : 0));
+            covered += sea0 ? 1 : 0;
+        }
+    }
+    CHECK(covered > 0);
+
+    // Too little room: whole squares only; too few states: none.
+    std::array<GroundVertex, 7> few{};
+    CHECK(seaBeyondMap(squares, kReach, states, tables, few) == 4);
+    CHECK(seaBeyondMap(squares, kReach, std::span<const RegionState>(states.data(), 10), tables, sea) == 0);
 }

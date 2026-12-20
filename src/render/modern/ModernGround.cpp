@@ -27,9 +27,10 @@ namespace
 // The ground's vertex (scene's GroundVertex) as five vectors.
 constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centre", "corner"};
 
-// Which vertices this picture draws (the tiles' reach, the camera's flags, the meshes' sets by the distance), the
-// colours: the smooth look's meshes by their shade through the palette's part in `shades`, lit by the sun; the rest
-// by their frame indices (looked up by the fragments). A vertex left out goes beyond the far plane with its triangle.
+// Which vertices this picture draws (the tiles' reach, the camera's flags, the meshes' sets by the distance, the
+// meshes' skirts in the smooth look only), the colours: the smooth look's meshes by their shade through the palette's
+// part in `shades`, lit by the sun; the rest by their frame indices (looked up by the fragments). A vertex left out
+// goes beyond the far plane with its triangle.
 constexpr const char* kVertex =
     "attribute vec4 place;\n"       // metres from the chunk's centre (x, y up, z); the kind
     "attribute vec4 normalStyle;\n" // the normal; a polygon's style
@@ -79,14 +80,14 @@ constexpr const char* kVertex =
     "            keep = keep && flags.y > 0.5;\n"
     "        }\n"
     "    }\n"
-    "    else if (kind < 5.5)\n"
+    "    else if (kind < 5.5 || kind > 6.5)\n"
     "    {\n"
     "        float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
-    "        keep = d <= reach.w;\n"
+    "        keep = d <= reach.w && (kind < 6.5 || flags.x > 0.5);\n"
     "        bool near = flags.x > 0.5 || (d - centre.w - meshes.x < 0.0 && d <= meshes.y);\n"
     "        if (near)\n"
     "        {\n"
-    "            keep = keep && kind < 3.5;\n"
+    "            keep = keep && (kind < 3.5 || kind > 6.5);\n"
     "        }\n"
     "        else if (meshes.w > 0.5)\n"
     "        {\n"
@@ -296,6 +297,7 @@ bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
     u_.palette = at("palette");
     f.genBuffers(1, &dotBuffer_);
     f.genBuffers(1, &dotIndices_);
+    f.genBuffers(1, &seaBuffer_);
     f.genTextures(1, &paletteTexture_);
     f.activeTexture(kTexture0);
     f.bindTexture(kTexture2d, paletteTexture_);
@@ -331,7 +333,7 @@ void ModernGround::destroy()
         {
             f.deleteProgram(program_);
         }
-        for (GLuint* buffer : {&dotBuffer_, &dotIndices_})
+        for (GLuint* buffer : {&dotBuffer_, &dotIndices_, &seaBuffer_})
         {
             if (*buffer != 0)
             {
@@ -343,7 +345,8 @@ void ModernGround::destroy()
             f.deleteTextures(1, &paletteTexture_);
         }
     }
-    program_ = dotBuffer_ = dotIndices_ = paletteTexture_ = 0;
+    program_ = dotBuffer_ = dotIndices_ = seaBuffer_ = paletteTexture_ = 0;
+    seaVertices_ = 0;
     building_ = nullptr;
     gl_ = nullptr;
 }
@@ -593,25 +596,16 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapsho
     {
         chunk.wanted = false;
     }
-    const uint16_t centreZ = data::mapBlockCorner(data::mapBlockOf(eye.z), data::MapLevel::Region);
-    const uint16_t centreX = data::mapBlockCorner(data::mapBlockOf(eye.x), data::MapLevel::Region);
+    squares_ = scene::groundSquares(eye, rings);
+    squareChunks_.fill(nullptr);
     for (int32_t i = -rings; i <= rings; ++i)
     {
         for (int32_t k = -rings; k <= rings; ++k)
         {
-            const uint16_t z = static_cast<uint16_t>(centreZ + 16 * i);
-            const uint16_t x = static_cast<uint16_t>(centreX + 16 * k);
+            const uint16_t z = squares_.regionZ(i);
+            const uint16_t x = squares_.regionX(k);
             // The square's nearest point to the eye (metres, across the ground).
-            const auto nearest = [](int64_t centre, int64_t at)
-            {
-                int64_t d = centre - at;
-                d = d < 0 ? -d : d;
-                d -= kRegionUnits / 2;
-                return d < 0 ? 0.0f : floatOf(d) / 32.0f;
-            };
-            const float dz = nearest(data::mapBlockCentre(z, data::MapLevel::Region), eye.z);
-            const float dx = nearest(data::mapBlockCentre(x, data::MapLevel::Region), eye.x);
-            const float distance = squareRoot(dz * dz + dx * dx);
+            const float distance = squares_.nearestMetres(i, k);
             if (smooth && distance > meshReach_)
             {
                 continue;
@@ -624,6 +618,7 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapsho
             chunk->wanted = true;
             chunk->lastUse = clock_;
             ++report_.chunksWanted;
+            squareChunks_[squares_.index(i, k)] = chunk;
             if (!chunk->built)
             {
                 chunk->highest = distance; // the build's order: the nearest first
@@ -669,6 +664,23 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapsho
     }
     makeDots(camera, snapshot);
     report_.dots = static_cast<uint32_t>(dotVertices_ / 4);
+
+    // The smooth look: the sea past the map's last regions, where a square's region is known to be absent.
+    seaVertices_ = 0;
+    if (smooth)
+    {
+        std::array<scene::RegionState, scene::GroundSquares::kMaxSquares> states{};
+        for (size_t i = 0; i < squares_.count(); ++i)
+        {
+            const Chunk* chunk = squareChunks_[i];
+            states[i] = chunk == nullptr || !chunk->built
+                            ? scene::RegionState::Unknown
+                            : (chunk->present ? scene::RegionState::Present : scene::RegionState::Absent);
+        }
+        seaVertices_ = scene::seaBeyondMap(squares_, meshReach_, states, tables_, sea_);
+        seaEye_ = eye;
+    }
+    report_.seaSquares = static_cast<uint32_t>(seaVertices_ / 4);
 }
 
 bool ModernGround::visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const
@@ -754,7 +766,7 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
         return best->fillMode == 0 ? static_cast<uint8_t>(best->colour + data::kGameColourBase)
                                    : static_cast<uint8_t>(chosen(best->colour, best->colour2, best->pattern));
     }
-    const SkyElevation elevation = skyElevation(camera, snapshot.camera);
+    const SkyElevation elevation = skyElevation(camera, snapshot.camera, look_ == Look::Flat);
     scene::SkyBands bands(tables_);
     bands.setGroundLevels(snapshot.camera.pose.position.y);
     const float e = elevation(px, py);
@@ -957,7 +969,7 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     f.uniform3f(u_.light, ambient, light, ambient + light * (sun.y > 0.0f ? sun.y : 0.0f));
     f.uniform3f(u_.pixel, 2.0f / static_cast<float>(camera.width), 2.0f / static_cast<float>(camera.height),
                 camera.scale);
-    const SkyElevation elevation = skyElevation(camera, snapshot.camera);
+    const SkyElevation elevation = skyElevation(camera, snapshot.camera, look_ == Look::Flat);
     f.uniform4f(u_.horizon, elevation.at, elevation.perX, elevation.perY,
                 elevation.ok ? static_cast<float>(horizonLevel(tables_)) : 1.0e9f);
     const float hazeEnd = meshReach_ / 1000.0f;
@@ -969,7 +981,7 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
 
 void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass)
 {
-    if (gl_ == nullptr || (drawnCount_ == 0 && dotVertices_ == 0))
+    if (gl_ == nullptr || (drawnCount_ == 0 && dotVertices_ == 0 && seaVertices_ == 0))
     {
         return;
     }
@@ -1024,9 +1036,20 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             }
         }
     };
-    // The ground at sea level in its layers' order, without depth: nothing lies below it, so it hides nothing.
+    // The ground at sea level in its layers' order, without depth: nothing lies below it, so it hides nothing. First
+    // the sea past the map's last regions (only where no region is), as a region's tile's polygons.
     f.disable(kDepthTest);
     f.depthMask(kFalse);
+    if (seaVertices_ > 0)
+    {
+        const Vec3 offset = camera.relative({seaEye_.x, 0, seaEye_.z});
+        f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
+        f.bindBuffer(kArrayBuffer, seaBuffer_);
+        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(seaVertices_ * sizeof(scene::GroundVertex)), sea_.data());
+        attributes(seaBuffer_);
+        f.bindBuffer(kElementArrayBuffer, dotIndices_);
+        f.drawElements(kTriangles, static_cast<GLsizei>(seaVertices_ / 4 * 6), kUnsignedShort, nullptr);
+    }
     drawParts(false);
     for (size_t i = 0; i < drawnCount_; ++i)
     {

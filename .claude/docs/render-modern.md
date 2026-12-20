@@ -94,7 +94,12 @@ The bands (`models.md` "The picture's tables") behind everything, without depth,
   target by the camera's tangents. The corners' highest and lowest elevations are the original's at its own size and
   their multiples on a wider target. A boundary lies half of the original's pixel higher than the line: the original
   fills the pixels its slices' edges run through and draws the lower slice over the upper (measured: the most pixels
-  agree with classic flat so).
+  agree with classic flat so). **The smooth look leaves the dip out** (`skyElevation`'s `dipped`): its horizon at the
+  eye's level, where the drawn flat world's ground meets the sky. With the dip (about `sqrt(altitude in m) / 1500`
+  radians, 1.2 degrees at 940 m) the ground's far end and every far hill's foot lie above the dipped horizon, so the
+  hills beyond `altitude / dip` (about 50 km at 940 m) stood on the sky's band below them: floating (Marek,
+  2026-12-20, T_FREEF_TURNS). The original lowers nothing to meet its dip (its tiles only `0x200` units, render-classic
+  "The tiles' tree"), and the flat look keeps the dip as classic flat has it.
 - **The slices** (`sliceBands`): the original's loop, from the highest elevation down: the bands above it passed
   over, a band below the horizon skipped while the cut is less than `0x200` above its level, a level view one slice.
 - **The pieces**: the target's rectangle clipped to a piece's elevations (two half planes), its corners' colours.
@@ -135,7 +140,7 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256). A block is
   read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
   library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 7 ms
-  (the largest 34,297 vertices, 46,605 indices), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS
+  (the largest 46,413 vertices, 64,779 indices, its skirts included), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS
   at 144 Hz misses no refresh by it.
 - **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
   triangle with it):
@@ -146,13 +151,28 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   - The meshes within the meshes' reach: the sub-blocks' reach times the ground's distance (so no mesh disappears
     while its ground is drawn; the original's own limit `0x4650` is not used). Near faces within `4000 m` beyond its
     radius and `5000 m` (both times the ground's distance), else the far set with the far style by `1750 m` steps,
-    the low set when the camera's flag `0x2000` is off; the meshes only with the flag `0x1000`.
+    the low set when the camera's flag `0x2000` is off; the meshes only with the flag `0x1000`. The smooth look draws
+    the near faces always and also the meshes' **skirts** (`scene.md` "The ground's meshes": each near face's outer
+    edge above sea level carried straight down to it), so a mesh whose edge stands above the ground at 0 m (a quarter
+    of SCE 1.5's meshes start 1 to over 200 m up) shows no backdrop under its edge; the flat look leaves them out.
+  - **The sea past the map's last regions** (smooth only, `decisions.md` 2026-12-20 "The map's edge in the modern
+    mode"): past them the simulation's ground is the sea at 0 m (`map.md` "The ground's heights"), so each square of
+    the regions wanted whose chunk is built and has no block of the map (no region, no sub-block) gets one quad of the
+    sea's style (`scene`'s `seaBeyondMap`, `scene.md` "The ground's meshes": style 0, the style of every region's tile's
+    polygon in SCE 1.5) from corner to corner, made each picture on the CPU relative to the camera as a region's tile's
+    polygon (level 0, its tile's centre the square's): the same reach, style flags, colours (the two mixed by the
+    pattern's share, unlit as the map's sea) and haze as the map's own sea, so the map's polygons end in nothing that
+    shows. A square not yet built gets none (it is drawn when its chunk is). The flat look keeps the original's edge
+    (past the regions the ground's band, as classic flat). In SCE 1.5 the map's edge lies at least about 230 km from
+    every mission's start: at the default ground's distance (4) no square of the sea is drawn at any mission's first
+    picture, at 64 some 20 to 45, far in the haze (measured 2026-12-20); it shows when a flight nears the edge.
   - The dots near the camera (flag `0x200`): made each picture on the CPU as the original makes them
     (`render-classic.md` "The tiles' items": the level 6 tiles the tree reaches unprojected, 24 points or 8, the
     symbol's side by the distance), the original's reach, not multiplied; light grey when the colour under the first
     dot is one of the day's two (the topmost polygon there or the ground's band), else black.
-- **The order**: in each depth's pass, the sea level's parts first without the depth test (nothing lies below sea
-  level, so the layers' painter's order alone is right and nothing fights), the dots, then the meshes with the depth
+- **The order**: in each depth's pass, the sea past the map's last regions (only where no region is, so it fights
+  nothing), then the sea level's parts without the depth test (nothing lies below sea level, so the layers' painter's
+  order alone is right and nothing fights), the dots, then the meshes with the depth
   test (less) and writes. The sea level's fragments above the horizon's level are discarded (the original's sky bands
   are drawn over its ground there). A chunk is drawn in a pass when its sphere (its highest point) meets the pass's
   depths and the view's four sides.
@@ -163,8 +183,7 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   ground, kept between 0.5 and 1.5), the polygons' two colours mixed by the pattern's share, and a haze from 15 % of
   the haze's end to its end toward the ground's colour at the horizon (`groundHorizonColour`): the haze's end is the
   meshes' reach, so the ground's end is never an edge.
-- **Not yet**: the map's own end (the original's sea polygons end with the map's regions, past them the ground's band:
-  as classic flat shows it). The models' shadows are the objects' ("The objects").
+- **The models' shadows** are the objects' ("The objects").
 
 ## The objects
 
