@@ -16,6 +16,8 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <malloc.h>
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -1112,10 +1114,71 @@ std::vector<ClipCorner> randomPolygon(Random& random, int count)
     return corners;
 }
 
+// A call of the original on a thread of its own, given up (the thread ended by force) when it has not returned within
+// the time: the clipper's endless loops. Nothing is open in the original's routines while they loop.
+std::optional<OriginalResult> callWithin(const std::function<OriginalResult()>& call, DWORD milliseconds)
+{
+    struct Job
+    {
+        const std::function<OriginalResult()>* call;
+        OriginalResult result;
+    } job{&call, {}};
+    HANDLE thread = CreateThread(
+        nullptr, 0,
+        [](void* p) -> DWORD
+        {
+            Job* j = static_cast<Job*>(p);
+            j->result = (*j->call)();
+            return 0;
+        },
+        &job, 0, nullptr);
+    REQUIRE(thread != nullptr);
+    const bool returned = WaitForSingleObject(thread, milliseconds) == WAIT_OBJECT_0;
+    if (!returned)
+    {
+        TerminateThread(thread, 1);
+        WaitForSingleObject(thread, INFINITE);
+    }
+    CloseHandle(thread);
+    return returned ? std::optional<OriginalResult>(job.result) : std::nullopt;
+}
+
+// The polygons the clipper here says the original loops on: the original run with a time limit; it must not return.
+struct EndlessCheck
+{
+    std::atomic<uint64_t> confirmed{0};
+    std::atomic<uint64_t> returned{0};
+    std::mutex mutex;
+    std::string first;
+
+    void check(const std::function<OriginalResult()>& call, const std::function<std::string()>& describe)
+    {
+        if (callWithin(call, 3000))
+        {
+            if (returned++ == 0)
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                first = describe();
+            }
+        }
+        else
+        {
+            ++confirmed;
+        }
+    }
+
+    void report(const char* name)
+    {
+        MESSAGE(std::string(name) << ": the original loops for ever on " << confirmed.load() << " polygons as here, returns on "
+                     << returned.load() << (returned != 0 ? ", the first: " + first : std::string()));
+        CHECK(returned.load() == 0);
+    }
+};
+
 bool skipped(ClipStatus status)
 {
-    // The original does not end, or works past its memory: not run.
-    return status == ClipStatus::LoopsForEver || status == ClipStatus::SideCodesOverrun ||
+    // The original works past its memory: not run (its endless loops are run with a time limit).
+    return status == ClipStatus::SideCodesOverrun ||
            status == ClipStatus::OutputFull || status == ClipStatus::ReadPastEnd ||
            status == ClipStatus::Uninitialised || status == ClipStatus::InputTooLong;
 }
@@ -1131,6 +1194,8 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
     }
     Comparison plain("ClipAndProject");
     Comparison indexed("PolygonFromVertices");
+    EndlessCheck endless;
+    EndlessCheck endlessIndexed;
     std::array<std::atomic<uint64_t>, 8> statuses{};
     parallel(plain, 3000000, 0xD15EA5E5u,
              [&](Random& random, Tally& tally)
@@ -1144,7 +1209,29 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
                  std::vector<ScreenPoint> mine(kOutPoints, ScreenPoint{0x5A5A, 0x5A5A});
                  const ClipResult here = clipAndProject(halfWidth, halfHeight, mine, corners, closed);
                  ++statuses[static_cast<size_t>(here.status)];
-                 if (skipped(here.status))
+                 const auto describe = [&]
+                 {
+                     std::string d = text("%d corners%s, half %d %d:", count, closed ? " closed" : "", halfWidth,
+                                          halfHeight);
+                     for (const ClipCorner& c : corners)
+                     {
+                         d += text(" (%d %d %d %X)", c.x, c.y, c.z, c.code);
+                     }
+                     return d;
+                 };
+                 if (here.status == ClipStatus::LoopsForEver)
+                 {
+                     ++tally.skipped;
+                     RawCamera camera;
+                     put(camera.bytes, 0x20, halfWidth);
+                     put(camera.bytes, 0x22, halfHeight);
+                     std::vector<ScreenPoint> theirs(kOutPoints, ScreenPoint{0x5A5A, 0x5A5A});
+                     int16_t theirCount = 0x5A5A;
+                     const uint32_t args[] = {camera.self(), address(theirs.data()), address(&theirCount),
+                                              address(corners.data()), u(count), closed ? 1u : 0u};
+                     endless.check([&] { return image().callStack(kClipAndProject, args, 6); }, describe);
+                 }
+                 else if (skipped(here.status))
                  {
                      ++tally.skipped;
                  }
@@ -1199,6 +1286,7 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
                  {
                      return;
                  }
+                 const bool loops = hereIndexed.status == ClipStatus::LoopsForEver;
                  RawCamera camera;
                  put(camera.bytes, 0x20, halfWidth);
                  put(camera.bytes, 0x22, halfHeight);
@@ -1208,6 +1296,12 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
                  int16_t theirCount = 0x5A5A;
                  const uint32_t args[] = {transform.self(), address(theirs.data()), address(&theirCount),
                                           address(corners.data()), address(order.data()), u(n), closed ? 1u : 0u};
+                 if (loops)
+                 {
+                     endlessIndexed.check([&] { return image().callStack(kPolygonFromVertices, args, 7); },
+                                          [&] { return text("%d indices", n); });
+                     return;
+                 }
                  const OriginalResult r = image().callStack(kPolygonFromVertices, args, 7);
                  const DivisionFault fault = faultOf(r.exception);
                  bool equal = std::memcmp(theirs.data(), mineIndexed.data(), kOutPoints * sizeof(ScreenPoint)) == 0;
@@ -1229,6 +1323,8 @@ TEST_CASE("original: the clipper and the projection, plain and indexed")
     MESSAGE("ClipAndProject here:" << counts);
     plain.check();
     indexed.check();
+    endless.report("ClipAndProject");
+    endlessIndexed.report("PolygonFromVertices");
 }
 
 TEST_CASE("original: a tile's polygon drawn and a projected polygon from its vertices")
@@ -1368,21 +1464,29 @@ TEST_CASE("original: the draw list sorted far to near")
                  }
                  std::vector<DrawEntry> mine(theirs.begin() + 1, theirs.end() - 1);
                  std::vector<DrawRange> pending(static_cast<size_t>(count));
-                 if (sortDrawList(mine, 0, count - 1, pending) == SortResult::Endless)
-                 {
-                     ++tally.skipped; // the original recurses until its stack is gone
-                     return;
-                 }
+                 const bool mineEndless = sortDrawList(mine, 0, count - 1, pending) == SortResult::Endless;
+                 // The original's endless recursion ends in the overflow of this thread's stack, which the call
+                 // catches; the stack's guard page is then put back for the next one.
                  const uint32_t args[] = {address(theirs.data() + 1), 0, u(count - 1)};
-                 image().callStack(kSortDrawList, args, 3);
-                 bool equal = true;
-                 for (int i = 0; i < count && equal; ++i)
+                 const OriginalResult r = image().callStack(kSortDrawList, args, 3);
+                 const bool theirEndless = r.exception == EXCEPTION_STACK_OVERFLOW;
+                 if (theirEndless)
+                 {
+                     REQUIRE(_resetstkoflw() != 0);
+                 }
+                 if (mineEndless)
+                 {
+                     ++tally.skipped;
+                 }
+                 bool equal = mineEndless == theirEndless && (theirEndless || r.exception == 0);
+                 for (int i = 0; i < count && equal && !mineEndless; ++i)
                  {
                      const DrawEntry& a = theirs[static_cast<size_t>(i) + 1];
                      equal = a.item == mine[static_cast<size_t>(i)].item && a.depth == mine[static_cast<size_t>(i)].depth;
                  }
                  tally.same(equal, [&] {
-                     std::string d = text("%d entries of kind %u:", count, kind);
+                     std::string d = text("%d entries of kind %u, endless %d / %d, exception %08X:", count, kind,
+                                          theirEndless, mineEndless, r.exception);
                      for (int i = 0; i < count && i < 24; ++i)
                      {
                          d += text(" %u:%d/%u:%d", theirs[static_cast<size_t>(i) + 1].item,

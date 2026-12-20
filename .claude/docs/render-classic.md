@@ -287,8 +287,9 @@ its working memory (**read**; **verified** by the comparison).
 - **The count**: the points emitted, but 0 when no corner lay inside the view and at most 2 points came out.
 
 **Where the original goes wrong** (**read**; the cases do not come up in the reference flights): it loops for ever on
-a closed polygon of fewer than 3 corners whose walk ends behind the near plane, and on outcodes that do not match their
-coordinates; the side codes have room for 76 corners before they run on into its three corners and then its own step
+a closed polygon of fewer than 3 corners whose walk ends behind the near plane, on a few larger closed polygons whose
+walk ends behind it (about one in a million of the test's random polygons, **verified** 2026-12-20: the original never
+returns where the bound here stops), and on outcodes that do not match their coordinates; the side codes have room for 76 corners before they run on into its three corners and then its own step
 routines; it writes on past its output and, with indices, reads past them. Here each of those stops the polygon, which
 is dropped (count 0), and the result says why (`ClipStatus`): **the caller logs the first of each kind** (planned with
 the frames, M4 step 7). The side codes running into the three corners are kept byte for byte (the clipper keeps that
@@ -316,7 +317,8 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   they have not crossed, again while the right one lies right of the left; then the left part, then the right. So
   entries of equal depth come out in the original's order. With depths beyond 16 bits a scan can run past its part (the
   original reads on into the rest of the list or beyond it) and then the part divides into itself and the original
-  recurses until its stack is gone (`SortResult::Endless`: the list is left as it lies). The depths the original gives
+  recurses until its stack is gone (`SortResult::Endless`: the list is left as it lies; **verified** 2026-12-20: the
+  original overflows its stack on exactly these lists). The depths the original gives
   stay within 0..0x7FFF (**read**: distances held at 0x7FFF, the fixed depths of the sky, the ground and the far objects).
   The two parts can share an entry (the scans end on the same one), so their order counts: here they wait on a list of
   their own instead of the call stack (at most as many as the entries), the left one always first, which keeps the
@@ -368,8 +370,12 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   past 31 included); transforms linked, built from the current one and unlinked (100,000); the four vertex functions
   (2 million calls of up to 24 vertices each); the clipper plain and indexed (3 million polygons each, of 1 to 62
   corners, open and closed, in front, across, behind, up to the 16-bit overflow and past it; the polygons the original
-  would not end on or would work past its memory on are made here only, and counted); the tiles' polygons (a million,
+  would work past its memory on are made here only, and counted; those it loops on, about one in a million, are run on a
+  thread of their own given 3 s, and must not return); the tiles' polygons (a million,
   projected or not) and the projected copy; the sort (200,000 lists of up to 2,000 entries, many equal depths, depths
-  of 16 bits and beyond, the endless ones left out); the pool and the list (300 scenes of up to 2,600 items: the
+  of 16 bits and beyond: the original's stack overflow caught and its guard page put back, so the lists it recurses on
+  for ever must be the ones `SortResult::Endless` names); the pool and the list (300 scenes of up to 2,600 items: the
   allocations, the list's limit, the pool's counters). The comparisons of routines with no global state run on up to
-  8 threads. Without the game the cases pass with a message.
+  8 threads. Without the game the cases pass with a message. Deliberate faults (a cofactor of the inverse, the vertex
+  functions' near outcode, the scale's z, the clipper's y side, the sort's pivot not cut to 16 bits) fail them with
+  tens of thousands to millions of differences.
