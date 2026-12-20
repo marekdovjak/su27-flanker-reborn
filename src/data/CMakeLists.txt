@@ -9,5 +9,5 @@ reborn_add_library(data
     Map.h Map.cpp
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp
     Model.h Model.cpp Symbol.h Symbol.cpp PictureTables.h PictureTables.cpp TimeOfDay.h TimeOfDay.cpp
-    HudLayout.h HudLayout.cpp
+    HudLayout.h HudLayout.cpp ViewTables.h ViewTables.cpp
 )

@@ -6,7 +6,10 @@
 #include "data/FsimTables.h"
 #include "data/Library.h"
 #include "data/ObjectKinds.h"
+#include "data/Palette.h"
 #include "data/SimTables.h"
+#include "data/TimeOfDay.h"
+#include "data/ViewTables.h"
 
 #include <array>
 #include <span>
@@ -35,6 +38,8 @@ enum class GameDataError : uint8_t
     NoShapeList,       // shplib.bin is in no library and not in the folder (the original's fatal error 5)
     ShapeListDamaged,  // shplib.bin's CRC is wrong, or its records are damaged
     ShapeDamaged,      // a model's CRC is wrong (the original's fatal error 5)
+    PictureTables,     // FSIM.LBB holds not the palette, the time of day's or the views' tables
+    NoTimeKey,         // a key of the time of day (c*.bin) cannot be had or has the wrong size (fatal error 5)
 };
 
 std::string_view gameDataErrorText(GameDataError error);
@@ -44,6 +49,11 @@ struct GameData
     data::TrigTableData trig{};
     data::SimTables tables{};
     data::ObjectKindTable kinds{};
+    // What the picture's part of the simulation's frame reads (the time of day, the views).
+    data::GamePalette palette{};
+    data::TimeOfDayTables timeOfDay{};
+    std::array<data::TimeKeyRecord, data::kTimeKeys> timeKeys{}; // the keys' files, by the table's entries
+    data::ViewTables views{};
     // The libraries, open when their files could be had and read (a closed one finds nothing).
     data::Library mapLibrary;     // MAP.LBB
     data::Library demoMapLibrary; // MAP0.LBB: the map of the FM10 tracks

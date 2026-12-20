@@ -152,11 +152,16 @@ picture and the primitives the rasteriser was given.
   run of the set (about 0.65 MB a frame); every run's trace equals its flight's reference trace at every step and
   field; each pair, in every frame, has the same final picture, palette and primitives, and the same 3D world inside
   the view's rectangle (`frame-diff --view`). The views' rectangles: the cockpit F1 0, 0, 639, 367 (0, 0, 639, 127
-  in two of `AIR1`'s frames), the outside view F2 0, 0, 639, 461. `AIR1`'s own track changes the view: 11 of its
-  frames in F2, 7 in F1.
+  in two of `AIR1`'s frames: its cursor button looks down at the panel), the outside view F2 0, 0, 639, 461.
+  `AIR1`'s own track changes the view: 11 of its frames in F2, 7 in F1; in `AIR1-outside` the F2 pushed drops the
+  track's own view keys (`sim.md` "A track played").
+- **The frames' inputs** against this code (`scene.md` "Tests", **verified** 2026-12-20): a headless flight with the
+  scene gives every input that does not follow the wall clock (the view, its rectangle, the camera, the eye's height,
+  the g, the glare, the prediction) of every frame of both runs, the time of day at each run's own refresh step and
+  the palette from each frame's own fade and glare.
 - **The pairs' noise**, the original's own:
   - the inputs that go by the wall clock: `picture`, `picture.count`, `time.ms`, `time.steps`; and the time of day,
-    refreshed every 8th picture, at a step the wall clock picks: `camera.flags.step`, `time_of_day.countdown` in
+    refreshed every 9th picture (`sim.md` "The time of day"), at a step the wall clock picks: `camera.flags.step`, `time_of_day.countdown` in
     most frames, `ambient`, `sun.light` (by 1), `sun.direction.*` (by 1) and `sun.fade.level` in a few. None of them
     moved a pixel of these flights at the normal speed. At 8 times the speed the two runs' refreshes come tens of
     steps apart (35 in one frame) and they do (`AIR1` in F2: a polygon's corner a pixel over, a face's shade 101
@@ -246,7 +251,7 @@ repository's own writer (`trace.md` "The recorder writes this format"). The proc
    from each other there too, while its two runs at the normal speed agree for 4,000 steps; `T_FREEF` and `S_LEAD_1`
    (1,600 steps) and M2's two live flights (3,200 steps) are the same at both speeds (**verified** 2026-12-19). The
    cause (**read** 2026-12-19, its check M6c): an infrared missile's step reads the sun's direction and light, which
-   the picture sets every 8th picture from the time of day (`sim.md` "What the simulation reads from the picture"): at
+   the picture sets every 9th picture from the time of day (`sim.md` "What the simulation reads from the picture"): at
    the normal speed that is every few steps, at 8 times every 16 or more and at moments the wall clock picks, so a
    missile near the sun's cone is lost to the sun (or not) at another step. So tracks are recorded at 8 times, live
    flights at the normal speed; a track's frames at the normal speed too (9).
@@ -362,7 +367,7 @@ passed stays in the gate.
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
-| M4 | the frames of M4's comparison |
+| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests") |
 | M5 | the independence tests |
 | M6 | each part's reference flights as it ends; at the end every set |
 

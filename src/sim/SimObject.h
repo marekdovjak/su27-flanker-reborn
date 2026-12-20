@@ -50,6 +50,10 @@ struct Message
     int16_t arg = 0;
 };
 
+// How far a drawn position moves `aheadMs` on by a velocity per 1/16 s (or 1/8 unit per 128 Hz step: the same count):
+// each component velocity * ms * 16 / 1000 in 32 bits.
+core::fixed::Vector3i predictedShift(const core::fixed::Vector3s& velocity, int32_t aheadMs);
+
 class SimObject
 {
 public:
@@ -65,6 +69,9 @@ public:
     virtual void flightModelStep(World& world);
     // A message to it (the step's end).
     virtual void receive(World& world, const Message& message);
+    // Once a frame after its steps, for an object with kObjectFlightModel: the drawn pose is the pose, its position
+    // `aheadMs` on by the velocity while the flight runs (the files below FM15 predict the pictures between the steps).
+    virtual void predictDrawn(int32_t aheadMs, bool running);
 
     // The next object of the object list (null after the last).
     SimObject* next() const
@@ -82,6 +89,7 @@ public:
     core::fixed::Vector3s velocity{}; // 1/8 unit per 128 Hz step (the older modes add it once a 1/16 s step)
     int32_t speed = 0;
     core::fixed::Vector3s aircraftVelocity{}; // an aircraft's velocity in units per 1/16 s
+    core::fixed::Pose drawn{};                // where the picture draws it (predictDrawn)
 
 protected:
     // Never destroyed through a SimObject (the world owns its objects by their own types).

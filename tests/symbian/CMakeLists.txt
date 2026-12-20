@@ -34,10 +34,11 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/render/CameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ClipperTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/DrawListTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/scene/ViewsTests.cpp
 )
 target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_UNIT_TAG="clang" REBORN_ENTRY_MAIN)
 target_compile_options(reborn_unit_clang PRIVATE -ffp-contract=off)
-target_link_libraries(reborn_unit_clang PRIVATE reborn::core reborn::data reborn::sim reborn::render_classic
+target_link_libraries(reborn_unit_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::render_classic
   Symbian::EUser Symbian::CxxAbi "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso")
 symbian_publish_executable(reborn_unit_clang UID3 0xE527000B)

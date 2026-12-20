@@ -189,6 +189,9 @@ public:
     void oldStep(World& world) override;
     // Live flight's 128 Hz move (FM15).
     void flightModelStep(World& world) override;
+    // The drawn pose and the drawn flight path: the pose and the path, both positions `aheadMs` on by the aircraft's
+    // velocity (units per 1/16 s) while the flight runs.
+    void predictDrawn(int32_t aheadMs, bool running) override;
 
     // The pose from the flight path turned by the sideslip and the angle of attack; on the ground (regime 0) at the
     // gear's contact height, the drawn pose's position less the contact point turned.
@@ -232,7 +235,7 @@ public:
     int32_t pitch = 0;
     Switches switches;
     Stations stations;
-    core::fixed::Pose drawn{};
+    core::fixed::Pose fmDrawn{}; // the flight path where the picture draws it (predictDrawn)
 
     // The flight model's part.
     int32_t regime = kRegimeGround;

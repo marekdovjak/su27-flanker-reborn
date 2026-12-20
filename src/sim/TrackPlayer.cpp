@@ -32,10 +32,10 @@ bool TrackPlayer::readRecords(World& world)
     {
         const data::TrackRecord& record = next_;
         ++recordsRead_;
-        // The keys as the viewer's view keys leave them (a viewer pressing one drops the track's: none headless).
+        // The keys as the window's view keys leave them: one of those pressed while the track plays drops the track's.
         for (size_t i = 0; i < size_t{record.keyCount}; ++i)
         {
-            if (record.keys[i] != 0)
+            if (record.keys[i] != 0 && !(world.trackViewKeysDropped && isTrackViewKey(record.keys[i])))
             {
                 handleKey(world, record.keys[i]);
             }

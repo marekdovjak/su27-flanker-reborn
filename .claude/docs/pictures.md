@@ -17,7 +17,8 @@ Owns: the game's palette and the frame's indices, the nearest colour, the cockpi
 the PCX picture, the `*.IMG` format and the mapping, the `*.fnt` format and its conversion. Does not own: where a file
 is found (`lbb.md`), `FSIM.LBB` as a PE file (`data.md` "FSIM.LBB as data"), drawing a picture into a frame and showing
 it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`), drawing a text with a font (planned
-with the renderer), the time of day that sets the day's colours and the cockpit's light (planned with the scene).
+with the renderer), the time of day that sets the day's colours and the cockpit's light (`sim.md` "The time of day"),
+the frame's palette with its fade and glare (`scene.md` "The palette").
 
 ## Key Files
 
@@ -54,7 +55,7 @@ The 236 colours are a table of `FSIM.LBB` (3 bytes each, R, G, B, 8 bits a compo
 | the cockpit's kept colours, 7 of 16 bytes (R, G, B as 32 bits, the index, 3 unused) | `0x4632A0` | `readGamePalette` |
 
 Colours 160..235 are the day's colours: the time of day replaces them, interpolated between its keys (files
-`c0000.bin`..., read by `data`: `models.md` "The time of day"; the interpolation planned with the scene). The count of SCE 1.5 is 160 (**verified** 2026-12-19, the file
+`c0000.bin`..., read by `data`: `models.md` "The time of day"; the interpolation: `sim.md` "The time of day"). The count of SCE 1.5 is 160 (**verified** 2026-12-19, the file
 holds it and only the nearest colour reads it): a picture is never mapped to a day's colour. The map and the clock
 have a palette of their own, made in code by the original (**read**; planned with the map's view).
 
@@ -67,8 +68,8 @@ first of the least sum wins. The result is a colour of the game (from 0).
 
 ## The cockpit's light
 
-The cockpit's pictures are mapped again when the cockpit's light changes with the time of day (**read**; the time
-planned with the scene): the light is a brightness (`0x4000` full, `0x2000` at night) and a count of kept colours (7
+The cockpit's pictures are mapped again when the cockpit's light changes with the time of day (**read**; the light's
+times: `sim.md` "The time of day", the pictures mapped: `scene.md` "The cockpit's pictures"): the light is a brightness (`0x4000` full, `0x2000` at night) and a count of kept colours (7
 for the five cockpit pictures, 1 for the ADI's tape `htan.img`, 0 otherwise, also for every first mapping). A
 picture's colour with the light (`pictureColour`, **verified** 2026-12-19): with a count of 0 the nearest colour of
 the RGB; otherwise an RGB equal to one of the first *count* kept colours (compared as 32-bit values) gives that kept

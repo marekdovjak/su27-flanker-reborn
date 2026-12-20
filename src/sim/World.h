@@ -15,6 +15,7 @@
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
 #include "sim/Rates.h"
+#include "sim/TimeOfDay.h"
 #include "sim/TrackPlayer.h"
 
 #include <array>
@@ -154,6 +155,13 @@ public:
     // The main loop's part after its steps: the flight ends with kFlightQuit (the end dialog) or kFlightTrackEnded;
     // any other code is cleared and the flight goes on. True when it ends.
     bool endFrame();
+    // The drawn poses (the original's main loop after its steps): every object with kObjectFlightModel predicts its
+    // drawn pose by the clock's prediction (0 from FM15 on, or with drawnPrediction off) while the flight runs.
+    void predictDrawnPoses();
+    // A picture's end (the original's per-picture part after the view's drawing): the time of day's countdown and its
+    // refresh by the steps' time. True when the refresh changed the day's colours (the picture's palette is made
+    // again then). The flight's first picture is the load's.
+    bool endPicture();
 
     // The clock set to the time the original's Clock::set leaves: through milliseconds and back, a whole number of
     // 1/8 s (the mission head's clock).
@@ -215,6 +223,16 @@ public:
     KeyQueue keyQueue;
     FrameClock frameClock; // the time and the pictures' pacing: never read by the steps
     TrackPlayer track;
+    // The picture's part of the simulation's frame (sim.md "What the simulation reads from the picture").
+    TimeOfDay timeOfDay;
+    ViewKeys* viewKeys = nullptr; // the views' keys handed on (the scene's views); none: dropped
+    // A view key of the window (the key queue) came while a track played: the track's own view keys are dropped.
+    bool trackViewKeysDropped = false;
+    // The cursor buttons do not turn the view (the original's flag; nothing sets it yet).
+    bool viewKeysBlocked = false;
+    // The drawn poses predicted between the steps below FM15 (the original's; off: drawn where the simulation has
+    // them, as the reference frames of AIR1 are recorded).
+    bool drawnPrediction = true;
 
     // What the load and the steps could not do yet (this code's, not the original's).
     uint32_t aiAircraftNotMade = 0;

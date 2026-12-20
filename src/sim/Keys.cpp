@@ -454,6 +454,65 @@ void handleKey(World& world, uint8_t key)
     {
         world.frameClock.togglePause();
     }
+    if (world.viewKeys != nullptr && isViewKey(key, (world.viewKeysAllowed & 1) != 0))
+    {
+        world.viewKeys->viewKey(world, key);
+    }
+}
+
+bool isTrackViewKey(uint8_t key)
+{
+    if (key >= kKeyF1 && key <= kKeyF10)
+    {
+        return true;
+    }
+    switch (key)
+    {
+    case kKeyNumStar:
+    case kKeyNumLock:
+    case kKeyNum7:
+    case kKeyNum8:
+    case kKeyNum9:
+    case kKeyNum4:
+    case kKeyNum5:
+    case kKeyNum6:
+    case kKeyNum1:
+    case kKeyNum2:
+    case kKeyNum3:
+    case kKeyNum0:
+    case kKeyNumPeriod:
+    case kKeyNumSlash:
+    case kKeyNum0 | kKeyReleased:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool isViewKey(uint8_t key, bool viewKeysAllowed)
+{
+    switch (key)
+    {
+    case kKeyNumStar:
+    case kKeyF9:
+    case kKeyNumLock:
+    case kKeyNum7:
+    case kKeyNum8:
+    case kKeyNum9:
+    case kKeyNum4:
+    case kKeyNum5:
+    case kKeyNum6:
+    case kKeyNum1:
+    case kKeyNum2:
+    case kKeyNum3:
+    case kKeyNumPeriod:
+    case kKeyNumSlash:
+    case kKeyNum0:
+    case kKeyNum0 | kKeyReleased:
+        return true;
+    default:
+        return viewKeysAllowed && ((key >= kKeyF1 && key <= kKeyF10 && key != kKeyF9) || key == kKeyF11);
+    }
 }
 
 } // namespace reborn::sim

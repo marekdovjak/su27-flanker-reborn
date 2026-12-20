@@ -6,6 +6,8 @@
 #include "data/Library.h"
 #include "data/Pcx.h"
 #include "data/Picture.h"
+#include "data/TimeOfDay.h"
+#include "sim/TimeOfDay.h"
 
 #include <array>
 #include <memory>
@@ -121,7 +123,7 @@ std::optional<data::PictureLight> dayLight(std::string_view name)
 }
 
 bool imgPage(std::string_view name, std::string_view from, std::vector<uint8_t> file, const data::GamePalette& palette,
-             ViewerPage& page, std::string& problem)
+             const data::GamePalette& atNoon, ViewerPage& page, std::string& problem)
 {
     data::Picture picture;
     const data::PictureError error = picture.open(file);
@@ -151,9 +153,10 @@ bool imgPage(std::string_view name, std::string_view from, std::vector<uint8_t> 
                        ", " + std::to_string(picture.width()) + " x " + std::to_string(picture.height()) +
                        ", hot spot " + std::to_string(picture.hotX()) + ", " + std::to_string(picture.hotY()) + ", " +
                        std::to_string(picture.colourCount()) + " colours mapped to the game's" +
-                       (light ? " in the cockpit's light by day" : "") +
+                       (light ? " in the cockpit's light by day, the day's colours at noon" : "") +
                        (picture.form() == data::PictureForm::Runs ? "; its gaps black" : "");
-    page.palette = palette.framePalette();
+    // The cockpit's kept colours lie among the day's colours: the frame shows them as the time of day has them.
+    page.palette = light ? atNoon.framePalette() : palette.framePalette();
     return true;
 }
 
@@ -270,6 +273,33 @@ bool loadViewerPages(const std::string& gameFolder, ViewerPages& result, std::st
 
     result.pages.push_back(palettePage(*palette));
 
+    // The day's colours at noon, as the time of day refreshed then has them (its keys in FS.LBB); FSIM.LBB's without.
+    data::GamePalette atNoon = *palette;
+    {
+        const std::optional<data::TimeOfDayTables> timeOfDay = data::readTimeOfDayTables(fsim);
+        const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
+        std::array<data::TimeKeyRecord, data::kTimeKeys> keys{};
+        bool haveKeys = timeOfDay && trig;
+        for (size_t i = 0; haveKeys && i < keys.size(); ++i)
+        {
+            std::vector<uint8_t> keyBytes;
+            std::string keyFrom;
+            const std::string_view keyName = data::timeKeyName(timeOfDay->keys[i]);
+            const std::optional<data::TimeKeyRecord> key =
+                readDataFile(keyName, keyBytes, keyFrom) ? data::readTimeKey(keyBytes) : std::nullopt;
+            haveKeys = key.has_value();
+            keys[i] = key ? *key : data::TimeKeyRecord{};
+        }
+        if (haveKeys)
+        {
+            atNoon = sim::paletteAt(*palette, *timeOfDay, keys.data(), *trig, sim::kNoonSteps);
+        }
+        else
+        {
+            result.problems.push_back("the time of day's keys: not had, the cockpit's pages in FSIM.LBB's colours");
+        }
+    }
+
     std::vector<uint8_t> bytes;
     std::string from;
     std::string problem;
@@ -291,7 +321,7 @@ bool loadViewerPages(const std::string& gameFolder, ViewerPages& result, std::st
         page = {};
         if (readDataFile(name, bytes, from))
         {
-            if (imgPage(name, from, bytes, *palette, page, problem))
+            if (imgPage(name, from, bytes, *palette, atNoon, page, problem))
             {
                 result.pages.push_back(std::move(page));
             }
@@ -322,8 +352,9 @@ bool loadViewerPages(const std::string& gameFolder, ViewerPages& result, std::st
                     continue;
                 }
                 page = {};
-                const bool made = extension == ".img" ? imgPage(name, open->fileName, bytes, *palette, page, problem)
-                                                      : fontPage(name, open->fileName, bytes, *palette, page, problem);
+                const bool made = extension == ".img"
+                                      ? imgPage(name, open->fileName, bytes, *palette, atNoon, page, problem)
+                                      : fontPage(name, open->fileName, bytes, *palette, page, problem);
                 if (made)
                 {
                     result.pages.push_back(std::move(page));

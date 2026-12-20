@@ -116,7 +116,21 @@ StepResult PlayerAircraft::step(World& world)
     int32_t result = 0;
     if (health > 0)
     {
-        // (The view keys and the joystick's buttons for the keys C and B: with the key handler, M3 step 5.)
+        // The cursor buttons pressed (the keys , / ; . or a track's) turn the current view: numpad 4, 6, 8, 2.
+        if (!world.viewKeysBlocked && (world.input.keys & kButtonCursors) != 0)
+        {
+            constexpr uint16_t kButtons[] = {kButtonCursorLeft, kButtonCursorRight, kButtonCursorUp, kButtonCursorDown};
+            constexpr uint8_t kTurns[] = {kKeyNum4, kKeyNum6, kKeyNum8, kKeyNum2};
+            for (size_t i = 0; i < 4; ++i)
+            {
+                if ((world.input.keys & kButtons[i]) != 0 && world.viewKeys != nullptr)
+                {
+                    world.viewKeys->viewCommand(world, kTurns[i]);
+                }
+            }
+            world.input.keys = static_cast<uint16_t>(world.input.keys & ~kButtonCursors);
+        }
+        // (The joystick's buttons for the keys C and B: with the joystick, planned.)
         result = update(world);
     }
     if (switches.moving != 0)
@@ -546,6 +560,18 @@ void PlayerAircraft::flightModelStep(World& world)
     fmPoseFine.axes = transpose(pathFine);
     updatePose(world.game);
     poseAngles(world.game.trigTables());
+}
+
+void PlayerAircraft::predictDrawn(int32_t aheadMs, bool running)
+{
+    drawn = pose;
+    fmDrawn = fmPose;
+    if (running)
+    {
+        const core::fixed::Vector3i shift = predictedShift(aircraftVelocity, aheadMs);
+        drawn.position = core::fixed::add(drawn.position, shift);
+        fmDrawn.position = core::fixed::add(fmDrawn.position, shift);
+    }
 }
 
 // Both moves' first part: the path's turn rates. On the wheels the yaw from the rudder, no pitch rate, no side force;

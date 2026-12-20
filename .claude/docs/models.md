@@ -9,7 +9,7 @@ time of day's tables of `FSIM.LBB` and its keys `c*.bin` of `FS.LBB`, and the HU
 4): `data` reads each as the original reads it, every damaged case refused with its reason and where it lies; every
 model of SHPLIB.LBB, every key and the HUD's layout of SCE 1.5 read; the time windows' flags the same as the original's
 own routine (x86). The cells' objects of the map blocks are `map.md`'s. Planned: drawing them (`render/classic`, M4
-steps 7 to 9), the time of day computed from the keys (`scene`, M4 step 5).
+steps 7 to 9). The time of day computed from the keys: `sim.md` "The time of day".
 
 ## Scope
 

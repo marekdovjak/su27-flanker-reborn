@@ -350,6 +350,35 @@ constexpr void orthonormalize(Axes& a)
     a.axis[2] = cross14(a.axis[0], a.axis[1]);
 }
 
+// The axes of a camera that looks along a direction (the original's Camera_lookAlong without its position and inverse):
+// axis 2 the direction (normalised with flag 1), axis 1 the up direction (with flag 2: normalised, less its part along
+// axis 2, the dot product in 16 bits times axis 2 >> 14 subtracted in 16 bits, normalised again; without it axis 1 is
+// `keptUp` as it was), axis 0 = axis 1 x axis 2.
+constexpr Axes lookAlong(const Vector3s& forward, const Vector3s& up, uint32_t flags, const Vector3s& keptUp)
+{
+    Axes a{};
+    a.axis[2] = forward;
+    if ((flags & 1) != 0)
+    {
+        normalize(a.axis[2]);
+    }
+    a.axis[1] = keptUp;
+    if ((flags & 2) != 0)
+    {
+        a.axis[1] = up;
+        normalize(a.axis[1]);
+        const int32_t along = static_cast<int16_t>(dot14(a.axis[2], a.axis[1]));
+        for (size_t i = 0; i < 3; ++i)
+        {
+            const auto c = detail::kShort[i];
+            a.axis[1].*c = x86::sub(a.axis[1].*c, detail::mul14(a.axis[2].*c, along));
+        }
+        normalize(a.axis[1]);
+    }
+    a.axis[0] = cross14(a.axis[1], a.axis[2]);
+    return a;
+}
+
 // The cheaper correction step: with d00, d11, d01 the dot products (>> 14) of axes 0 and 1,
 //   k = ((d01 >> 1) << 14) / ((d11 >> 1) + (d00 >> 1)), s0 = 0x8000000 / d00 + 0x2000, s1 = 0x8000000 / d11 + 0x2000,
 //   axis 0 = s0 * axis 0 - k * axis 1, axis 1 = s1 * axis 1 - k * axis 0 (each product >> 14, the old axes, 16 bits),

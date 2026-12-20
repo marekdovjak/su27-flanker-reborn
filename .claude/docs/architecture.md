@@ -61,8 +61,9 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 
 The simulation never draws. After each step it holds its state, and the picture is made from it:
 
-- **The frame snapshot** (`scene`): the camera of the current view, each drawn object's pose at the two latest steps,
-  the time of day, the sun, the effects. The modern renderer places everything at the picture's moment; the classic
+- **The frame snapshot** (`scene`, `scene.md`): the camera of the current view, each drawn object's pose (built: the
+  drawn poses of the latest step, predicted below `FM15` as the original), the time of day, the sun, the palette, the
+  effects (planned). The modern renderer places everything at the picture's moment; the classic
   one takes the latest step, as the original.
 - **The 2D overlay list** (`scene`): the HUD, the cockpit's instruments, texts, the map's symbols as 2D primitives
   (lines, polygons, glyphs, pictures, palette colours) in the original's 640x480 coordinates with sub-pixel precision.
@@ -76,7 +77,9 @@ F12 takes effect at the next picture and changes nothing in the simulation. The 
 values its picture writes (**read** 2026-12-19, M3 step 10): the sun's direction (infrared missiles), the look angles
 and the padlock's target (the fire control), the radar screen's ground point, the end code cleared each frame, objects
 a view keeps (`sim.md` "What the simulation reads from the picture"). Those parts of the picture belong to the
-simulation's frame, not to a renderer ("Time").
+simulation's frame, not to a renderer ("Time"): the time of day and the drawn poses are `sim`'s (`sim.md` "The time
+of day", "The drawn poses"), the views and their look angles `scene`'s, told of each simulation frame's picture by
+the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 5).
 
 ## Time
 
@@ -93,10 +96,10 @@ simulation's frame, not to a renderer ("Time").
   recorded sequence of advances replays the same state, headless or drawn by any renderer (**verified** 2026-12-19:
   the original's live flights flown by its own clock replay whole from each step's time).
 - **The simulation's frames are the original's pictures**: the values the original's simulation reads from its
-  picture (the sun every 8th picture, the look angles, the end code cleared) are made once per simulation frame, at the
+  picture (the sun every 9th picture, the look angles, the end code cleared) are made once per simulation frame, at the
   original's pacing (at most 32 a second), whatever the display draws; a renderer drawing at 60..240 Hz draws between
   them and writes nothing the simulation reads. So the frames' advances are the whole clock input, and a faster
-  display changes no flight (**planned** with the views and M6c).
+  display changes no flight (built for the sun and the views' look, M4 step 5; the padlock and the rest with M6c).
 - **The pictures** as often as the display allows (vsync, 60..240 Hz). The classic modes can optionally keep the
   original's pacing (at most 32 pictures a second) for the full 1997 feel.
 - **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated

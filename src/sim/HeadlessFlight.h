@@ -37,6 +37,23 @@ protected:
     ~FlightHost() = default;
 };
 
+class World;
+
+// What draws the flight's pictures (the scene and a renderer), told by the frames' loop.
+class PictureListener
+{
+public:
+    // After the load: the flight's first picture (its time of day already refreshed by the load).
+    virtual void firstPicture(World& world) = 0;
+    // After a frame's steps (the drawn poses predicted): the picture, drawn with the time of day as it is.
+    virtual void picture(World& world) = 0;
+    // After the picture's end in the simulation (World::endPicture, whose result is `coloursChanged`): the palette.
+    virtual void pictureEnd(World& world, bool coloursChanged) = 0;
+
+protected:
+    ~PictureListener() = default;
+};
+
 // The flight as the program found it.
 struct FlightSetup
 {
@@ -55,6 +72,8 @@ struct FlightSetup
     std::string_view writer;           // the trace's writer, "<program> <version>"
     data::TraceSink* trace = nullptr;  // the trace written into it; null: none
     bool time = false;                 // every step timed (FlightHost::ticks), the slowest logged
+    PictureListener* pictures = nullptr; // told of each picture; none: the pictures' simulation part only
+    bool drawnPrediction = true;         // World::drawnPrediction
 };
 
 // How a run went.

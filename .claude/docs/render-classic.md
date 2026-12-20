@@ -219,7 +219,7 @@ draw chain and the draw list are not in it: the scene gives the chain, `DrawList
 | setCorners | the corners and the distance (one of 0 or less is -1), then prepare |
 | setViewRect | the view's rectangle (left, top, width, height; right and bottom one less than the sums), then prepare |
 | setPose | the position and the axes given from the last to the first; its own pose the rigid inverse (`invertRigid`) |
-| lookAlong | axis 2 the direction (flag 1: normalised), axis 1 the up made square to it and normalised (flag 2; else kept), axis 0 their cross product; its own pose the rigid inverse |
+| lookAlong | the axes `core`'s `lookAlong` (axis 2 the direction, flag 1: normalised; axis 1 the up made square to it and normalised, flag 2, else kept; axis 0 their cross product), the position; its own pose the rigid inverse |
 | distanceTo | the approximate length (`approxLength3`) from its position, `>> distanceShift`, at most 0x7FFF |
 | sphereVisible | a sphere in camera space: -1 when its centre plus radius is not ahead or it lies beyond the view widened by 1.5 radii (the sides from `scale.z * z / scale.x or y`), else 0 when it lies farther than 0.75 radii + 1, else 0x1F |
 | sphereInView | a sphere of the current transform's frame: its radius shortened by the transform's extra shift, its centre through the scaled pose (16 bits), -1 beyond the view widened by a radius, else 0 or 0x1F by the scaled radius (1.25 of it + 1) |

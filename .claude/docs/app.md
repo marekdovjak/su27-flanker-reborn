@@ -145,8 +145,8 @@ presenter (`render-classic.md` "The frame presenter"): scaled to the window with
 fits at least once.
 
 The colours of the frame indices the cockpit keeps (its kept colours lie among the day's colours) come from the time of
-day in the original's frame; the viewer shows `FSIM.LBB`'s table for them, so the cockpit's pictures have the
-original's indices everywhere but differ in those few colours (planned: the time of day, with the scene).
+day in the original's frame: the viewer shows the cockpit's pictures and the ADI's tape with the day's colours at noon
+(`sim::paletteAt`, the time of day's keys from `FS.LBB`; without them `FSIM.LBB`'s, with a line among the problems).
 
 ## The capture
 
@@ -177,7 +177,8 @@ file); a flight's command line: `app-play-no-game`, `app-play-no-headless`, `app
   `app-capture-pcx` `su27.bmp` by its absolute path, each from a hidden window (`--frames 0`); then
   `app-capture-cockpit-equal` and `app-capture-pcx-equal` (`reborn_capture_check`, its own BMP reader) compare every
   pixel with the picture as `data` converts it (`SW00.IMG` mapped first and then with the cockpit's day light, its
-  gaps index 0; `SU27.PCX` through `pcxFramePalette`), through the frame's palette. One pixel changed in a capture
+  gaps index 0, its colours with the day's colours at noon as `sim::paletteAt` gives them from `FS.LBB`'s keys;
+  `SU27.PCX` through `pcxFramePalette`), through the frame's palette. One pixel changed in a capture
   fails it.
 
 **Verified** 2026-12-18 on Windows 11 (Intel Iris Xe, OpenGL 3.3 core): the window shows the clear colour, F12

@@ -1,0 +1,93 @@
+#include "scene/Scene.h"
+
+#include "sim/World.h"
+
+namespace reborn::scene
+{
+
+data::PictureError CockpitPictures::add(const data::GamePalette& palette, std::span<uint8_t> bytes, bool adiTape)
+{
+    if (count_ == kMax)
+    {
+        return data::PictureError::NoHead;
+    }
+    data::Picture& picture = pictures_[count_];
+    const data::PictureError error = picture.open(bytes);
+    if (error != data::PictureError::None)
+    {
+        return error;
+    }
+    picture.remap(palette, data::PictureLight{});
+    adiTape_[count_] = adiTape;
+    ++count_;
+    if (light_ != 0)
+    {
+        const data::PictureLight light{light_, static_cast<uint8_t>(adiTape ? 1 : data::GamePalette::kKeptColours)};
+        picture.remap(palette, light);
+    }
+    return data::PictureError::None;
+}
+
+bool CockpitPictures::update(const data::GamePalette& palette, int32_t light)
+{
+    if (light == 0 || light == light_)
+    {
+        return false;
+    }
+    light_ = light;
+    for (size_t i = 0; i < count_; ++i)
+    {
+        const data::PictureLight pictureLight{light,
+                                              static_cast<uint8_t>(adiTape_[i] ? 1 : data::GamePalette::kKeptColours)};
+        pictures_[i].remap(palette, pictureLight);
+    }
+    return true;
+}
+
+void Scene::attach(sim::World& world, FrameSnapshot* snapshot)
+{
+    snapshot_ = snapshot;
+    world.viewKeys = &views;
+    loadClock_ = world.clock;
+    palette.start(world.game.palette);
+    // The load's refresh of the time of day (the flight's first picture places the sun first).
+    palette.update(world.timeOfDay.state, true, 0, glare);
+    cockpitPictures.update(world.game.palette, world.timeOfDay.state.cockpitLight);
+}
+
+void Scene::firstPicture(sim::World& world)
+{
+    views.frame(world);
+}
+
+void Scene::picture(sim::World& world)
+{
+    const bool drawn = views.frame(world);
+    if (drawn)
+    {
+        // The sun's drawing sets the glare whenever the scene is drawn.
+        glare = sunGlare(views.camera.pose.axes, views.camera.pose.position.y, world.timeOfDay.state, world.cloudLayer,
+                         world.atmosphere.cloudHeight);
+    }
+    if (snapshot_ != nullptr)
+    {
+        const uint32_t step = static_cast<uint32_t>(world.clock - loadClock_ - 1u);
+        takeSnapshot(world, views, glare, step, pictures, *snapshot_);
+    }
+    ++pictures;
+}
+
+void Scene::pictureEnd(sim::World& world, bool coloursChanged)
+{
+    palette.update(world.timeOfDay.state, coloursChanged, views.gLoad, glare);
+    cockpitPictures.update(world.game.palette, world.timeOfDay.state.cockpitLight);
+    if (snapshot_ != nullptr)
+    {
+        snapshot_->timeOfDayAfter = world.timeOfDay.state;
+        snapshot_->fadeLevel = palette.fadeLevel;
+        snapshot_->fade = palette.fade;
+        snapshot_->palette = palette.framePalette();
+    }
+}
+
+} // namespace reborn::scene

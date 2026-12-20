@@ -89,6 +89,10 @@ std::string_view gameDataErrorText(GameDataError error)
         return "is damaged";
     case GameDataError::ShapeDamaged:
         return "a model of it is damaged";
+    case GameDataError::PictureTables:
+        return "does not hold the palette, the time of day's or the views' tables of SCE 1.5";
+    case GameDataError::NoTimeKey:
+        return "cannot be had or has not the size of a key of the time of day";
     }
     return "unknown error";
 }
@@ -116,6 +120,16 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     }
     game.trig = *trig;
     game.tables = *tables;
+    const std::optional<data::GamePalette> palette = data::readGamePalette(fsim);
+    const std::optional<data::TimeOfDayTables> timeOfDay = data::readTimeOfDayTables(fsim);
+    const std::optional<data::ViewTables> views = data::readViewTables(fsim);
+    if (!palette || !timeOfDay || !views)
+    {
+        return fail(GameDataError::PictureTables, kFsimName);
+    }
+    game.palette = *palette;
+    game.timeOfDay = *timeOfDay;
+    game.views = *views;
 
     game.mapLibrary.open(files.file(data::kMapLibraryName));
     game.demoMapLibrary.open(files.file(data::kDemoMapLibraryName));
@@ -151,6 +165,23 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
         return fail(GameDataError::ShapeListDamaged, data::kShapeListName);
     }
     result.kindsKept = kinds.kept;
+
+    // The time of day's keys, each found as the original's loader finds it (FS.LBB).
+    for (size_t i = 0; i < data::kTimeKeys; ++i)
+    {
+        const std::string_view name = data::timeKeyName(game.timeOfDay.keys[i]);
+        std::span<const uint8_t> bytes;
+        std::optional<data::TimeKeyRecord> key;
+        if (fetch(lookup, files, name, scratch.first(half), bytes) == Fetch::Found)
+        {
+            key = data::readTimeKey(bytes);
+        }
+        if (!key)
+        {
+            return fail(GameDataError::NoTimeKey, name);
+        }
+        game.timeKeys[i] = *key;
+    }
     return result;
 }
 

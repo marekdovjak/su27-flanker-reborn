@@ -574,6 +574,28 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
         return failed(outcome);
     }
     world->ground = &*ground;
+    world->drawnPrediction = setup.drawnPrediction;
+    if (setup.pictures != nullptr)
+    {
+        setup.pictures->firstPicture(*world);
+    }
+    // A picture after a frame that went on: drawn, then its end (the time of day; the palette).
+    const auto picture = [&](FrameEnd end)
+    {
+        if (end != FrameEnd::Going)
+        {
+            return;
+        }
+        if (setup.pictures != nullptr)
+        {
+            setup.pictures->picture(*world);
+        }
+        const bool coloursChanged = world->endPicture();
+        if (setup.pictures != nullptr)
+        {
+            setup.pictures->pictureEnd(*world, coloursChanged);
+        }
+    };
 
     // How many steps: a track's to its end (its last record is read in the step after its last whole step, unless the
     // clock passes it by), a mission's --steps.
@@ -664,7 +686,9 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
                                    1;
                 const uint32_t stepsBefore = run.done;
                 ++pictures;
-                if (world->runSteps(at - time.timeMs, &run) != FrameEnd::Going)
+                const FrameEnd extraEnd = world->runSteps(at - time.timeMs, &run);
+                picture(extraEnd);
+                if (extraEnd != FrameEnd::Going)
                 {
                     break;
                 }
@@ -676,6 +700,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
         const uint32_t stepsBefore = run.done;
         ++pictures;
         const FrameEnd end = world->runSteps(frameTime - time.timeMs, &run);
+        picture(end);
         if (run.error != data::TraceWriteError::None)
         {
             host.log((Line() << std::string_view("The trace's step ") << run.done << std::string_view(": ")

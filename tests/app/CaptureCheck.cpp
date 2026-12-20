@@ -3,9 +3,13 @@
 //   reborn_capture_check <game folder> <picture: SWnn.IMG or SU27.PCX> <capture.bmp>
 // Its own reader of the BMP, independent of the program's writer: a 24-bit BI_RGB file, the bottom row first.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "data/FsimTables.h"
+#include "data/Library.h"
 #include "data/Palette.h"
 #include "data/Pcx.h"
 #include "data/Picture.h"
+#include "data/TimeOfDay.h"
+#include "sim/TimeOfDay.h"
 
 #include <array>
 #include <cstdint>
@@ -131,12 +135,37 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "%s does not open\n", name.c_str());
             return 1;
         }
-        // A cockpit picture: its first mapping, then the cockpit's light by day; its gaps frame index 0.
+        // A cockpit picture: its first mapping, then the cockpit's light by day; its gaps frame index 0. Its colours
+        // with the day's colours at noon (the time of day's keys from FS.LBB).
         picture.remap(*palette, {});
         picture.remap(*palette, kCockpitDayLight);
         std::vector<uint8_t> pixels(static_cast<size_t>(picture.width()) * picture.height(), 0);
         picture.expand(pixels, {});
-        const FramePalette frame = palette->framePalette();
+        const std::optional<std::vector<uint8_t>> fs = readFile(game + "/FS.LBB");
+        const std::optional<TimeOfDayTables> tables = readTimeOfDayTables(*fsim);
+        const std::optional<TrigTableData> trig = readTrigTables(*fsim);
+        Library library;
+        if (!fs || !tables || !trig || library.open(*fs) != LibraryError::None)
+        {
+            std::fprintf(stderr, "no time of day's tables in FSIM.LBB or no FS.LBB\n");
+            return 1;
+        }
+        std::array<TimeKeyRecord, kTimeKeys> keys{};
+        for (size_t i = 0; i < keys.size(); ++i)
+        {
+            const std::optional<LibraryEntry> entry = library.find(timeKeyName(tables->keys[i]));
+            std::vector<uint8_t> keyBytes(entry ? entry->size : 0);
+            const std::optional<TimeKeyRecord> key =
+                entry && library.read(*entry, keyBytes) == LibraryRead::Ok ? readTimeKey(keyBytes) : std::nullopt;
+            if (!key)
+            {
+                std::fprintf(stderr, "a key of the time of day is not in FS.LBB\n");
+                return 1;
+            }
+            keys[i] = *key;
+        }
+        const FramePalette frame =
+            reborn::sim::paletteAt(*palette, *tables, keys.data(), *trig, reborn::sim::kNoonSteps).framePalette();
         expected.width = picture.width();
         expected.height = picture.height();
         for (const uint8_t pixel : pixels)

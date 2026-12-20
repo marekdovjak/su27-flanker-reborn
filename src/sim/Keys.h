@@ -56,8 +56,27 @@ enum Key : uint8_t
     kKeyAlt = 0x38, // also the right Ctrl
     kKeySpace = 0x39,
     kKeyCapsLock = 0x3A,
+    kKeyNumStar = 0x37,
+    kKeyF1 = 0x3B,
+    kKeyF2 = 0x3C,
+    kKeyF8 = 0x42,
+    kKeyF9 = 0x43,
+    kKeyF10 = 0x44,
+    kKeyNumLock = 0x45, // also Pause
+    kKeyNum7 = 0x47,
+    kKeyNum8 = 0x48,
+    kKeyNum9 = 0x49,
     kKeyNumMinus = 0x4A,
+    kKeyNum4 = 0x4B,
+    kKeyNum5 = 0x4C,
+    kKeyNum6 = 0x4D,
     kKeyNumPlus = 0x4E,
+    kKeyNum1 = 0x4F,
+    kKeyNum2 = 0x50,
+    kKeyNum3 = 0x51,
+    kKeyNum0 = 0x52,
+    kKeyNumPeriod = 0x53,
+    kKeyF11 = 0x57,
     kKeyHome = 0x67,
     kKeyUp = 0x68,
     kKeyPageUp = 0x69,
@@ -69,6 +88,7 @@ enum Key : uint8_t
     kKeyPageDown = 0x71,
     kKeyInsert = 0x72,
     kKeyDelete = 0x73,
+    kKeyNumSlash = 0x74,   // the numpad's / as the window queues it
     kKeyExtended75 = 0x75, // a view modifier (which key is not known)
     kKeyReleased = 0x80,   // the key let go
 };
@@ -109,6 +129,28 @@ struct KeyState
     int16_t cursorX = 0;
     uint16_t fireControlFlags = 0; // the fire control's flags: set by the fire control (M6c), read by - and =
 };
+
+// The picture's part of the key handler: the views' keys (F1..F8, F10, F11 a view, its key again the next object;
+// the numpad, numpad * and /, NumLock and F9 the current view's command; numpad 0 pressed and let go the peek), handed
+// on as the key handler meets them, so in the step whose track records hold them (scene.md "The views").
+class ViewKeys
+{
+public:
+    // A view's F-key (only while the mission allows the view keys), a command's key or the peek's.
+    virtual void viewKey(World& world, uint8_t key) = 0;
+    // A numpad key straight to the current view's command (the player's step turns the cursor buttons into them).
+    virtual void viewCommand(World& world, uint8_t key) = 0;
+
+protected:
+    ~ViewKeys() = default;
+};
+
+// True for a key the key handler hands to the views (with `viewKeysAllowed` the F-keys too).
+bool isViewKey(uint8_t key, bool viewKeysAllowed);
+
+// The view keys of a played track: F1..F10, the numpad but its - and +, numpad * and /, NumLock, numpad 0 let go. One
+// of them from the window (the key queue) while a track plays drops the track's own from then on.
+bool isTrackViewKey(uint8_t key);
 
 // A key through the key handler, as the original's HandleKey: the view modifiers; with Ctrl or Alt the game's
 // commands; without them, while the player may command, the cockpit's keys and the aircraft's commands; then the keys

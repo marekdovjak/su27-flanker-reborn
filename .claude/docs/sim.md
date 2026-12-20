@@ -13,9 +13,11 @@ step, the flight ended at the track's end or by its own quit; without a track th
 the keys (the keyboard's); the time loop as the original's main loop runs it from the clock (M3 step 10: a picture's
 advance in ms its input, the steps and the 128 Hz part it reaches, the pictures' pacing); the state trace written after
 every step; a flight run headless, the same in every program (M3 step 11: `reborn`, `reborn-headless`, the Symbian
-program). Not yet: what the picture writes for the simulation (the sun, the look angles: "What the simulation reads
-from the picture"), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys' effects
-on those.
+program); the picture's part of the simulation's frame (M4 step 5): the time of day refreshed every 9th picture, the
+drawn poses predicted, the view keys and the cursor buttons handed to the views (`scene.md`), which write the look
+angles back. Not yet: the padlock, the ground point and the other values the picture writes ("What the simulation
+reads from the picture"), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys'
+effects on those.
 
 ## Scope
 
@@ -46,6 +48,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/FrameClock.h`, `src/sim/FrameClock.cpp` — the time in ms, the steps and the part it reaches, the pictures'
   pacing.
 - `src/sim/Rates.h` — the simulation's rates as parameters, the original's by default.
+- `src/sim/TimeOfDay.h`, `src/sim/TimeOfDay.cpp` — the time of day: its keys interpolated, the sun, the camera's flags,
+  the day's colours, the cockpit's light, refreshed every 9th picture; the palette at a time of the day.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
 - `src/sim/HeadlessFlight.h`, `src/sim/HeadlessFlight.cpp` — a flight run headless, the same in every program; the
   headless command line ("A flight run headless").
@@ -62,8 +66,9 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 
 `loadGameData` reads, once before any flight: `FSIM.LBB`'s trigonometric and simulation tables (`data.md` "FSIM.LBB as
 data"), the libraries `MAP.LBB`, `MAP0.LBB`, `FS.LBB` and `SHPLIB.LBB` (a missing one finds nothing; `SHPLIB.LBB`
-must open), and the object kinds of `shplib.bin`, each model found as the original's loader finds it with `SHPLIB.LBB`
-in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"). The caller gives the files' bytes
+must open), the object kinds of `shplib.bin`, each model found as the original's loader finds it with `SHPLIB.LBB`
+in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"); the picture's part of the frame: the
+game's palette, the time of day's tables and its 19 keys (found the same way), the views' tables (`data.md`). The caller gives the files' bytes
 (`GameFiles`) and keeps them while the data are used.
 
 ## Objects
@@ -162,7 +167,8 @@ recorded time give the same split and state at every step (`verification.md` "Th
    and `8 - part < fmStepsDue`: `fmStepsLeft = fmStepsDue + part - 8`, `fmStepsDue = 8 - part`), done; else one step
    ("The step") and the loop again. So between two objects' steps there are always 8 128 Hz steps; the clock decides
    only how many come before the second, and a picture between them runs those its time has reached.
-4. The frame's end ("The flight's end").
+4. The drawn poses predicted ("The drawn poses"), then the frame's end ("The flight's end"). The picture follows
+   (`scene.md` "A picture"): the view, then the picture's end (`World::endPicture`: the time of day's countdown).
 
 The keys are read at the loop's top, before each step: the window's keys arrive between pictures, so a picture's keys
 are read before its first step; a key a script gives at a step is read after it (the recorder's, `verification.md`
@@ -201,7 +207,7 @@ a picture after each step: the original at the normal speed, where every step is
 
 | Value | The picture writes it | The simulation reads it | When it matters |
 |---|---|---|---|
-| the sun's direction and light | every 8th picture, from the time's step (the time of day); frozen in the map and clock views | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
+| the sun's direction and light | every 9th picture, from the time's step ("The time of day"); frozen in the map and clock views | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
 | the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet (M6c); a track records them each step, so it replays them |
 | the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
 | the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown (M6c) |
@@ -212,6 +218,43 @@ a picture after each step: the original at the normal speed, where every step is
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
 cockpit's needles and the sound are the picture's own. The keyboard's and the joystick's controls are read in each
 step ("The pilot's controls").
+
+## The time of day
+
+**Read**; **verified** 2026-12-20: 1,000,000 calls of the original's once-a-picture routine with random states
+(`scene.md` "Tests"), and the reference frames' time of day at their own refresh steps.
+
+`TimeOfDay` (the world's `timeOfDay`; the simulation reads its sun, the picture its light, flags and colours). At the
+start: the sun's light `0x3333`, the ambient `0x2999`, the sun's direction `normalize(0, 1, -1)`, the camera's flags
+`0x3E01`, the day's colours `FSIM.LBB`'s. **The cadence**: at each picture's end the countdown falls by 1; below 0 the
+time of day is refreshed and the countdown set to 8: the first picture's end (the load's refresh before it) and then
+every 9th picture. **A refresh** from the clock (steps; a time past a day folded to `(t - 1) mod day + 1`):
+
+- The keys around the time (`models.md` "The time of day") read when the time is not within them; with `along =
+  (time - before) >> 4` and `span = (after - before) >> 4`, each value is the key before's plus `difference × along /
+  span` (a 32-bit product, divided signed): the sun's light and the ambient (16 bits), the sun's azimuth and elevation
+  (the elevation at least `0x68`).
+- The sun's height `(sin² of the elevation with bit 13 cleared) >> 13`, at most `0x4000`; the sun's direction
+  `(cos e × cos a >> 14, sin e, cos e × sin a >> 14)`, normalised.
+- The cockpit's light (unless held): `0x2000` at night, rising to `0x4000` from the first of `FSIM.LBB`'s four times
+  (seconds of the day) to the second, full to the third, falling to the fourth (`((s - t3) << 13) / (t3 - t4) +
+  0x4000`), its low 8 bits cleared; the cockpit's pictures are mapped again when it changes (`scene.md`).
+- The flags' countdown falls by 1 and is set to -1 by every look at the windows, so the flags are looked at every
+  refresh (meant for every 4th: the original's slip, kept): the camera's flags' time bits (`0x1FF`) as the windows
+  give them (`models.md`), the slots of the dusk (`0x40`: `0x1E`) and twilight (`0x80`: `0x1F`) and of the night (0
+  from 5:00 to 21:00, else 7); then the day's 228 colour bytes interpolated in bytes, and how many changed (the
+  palette is set again then).
+
+`paletteAt` gives the game's colours at a time of the day (the data viewer's cockpit pages at noon, `app.md`).
+
+## The drawn poses
+
+**Read**; **verified** 2026-12-20 by the reference frames (no prediction in `AIR1`'s, as recorded). After a frame's
+steps every object with `0x4000` gets its drawn pose: the pose, moved ahead by the clock's prediction while the game
+runs (the speed not 0): `velocity × ms × 16 / 1000` (the ms a 16-bit value, the product 32 bits, divided signed); the
+player's aircraft by its aircraft velocity, its flight model's pose too. The prediction is the ms past the step's start
+below `FM15`, else 0 (`FrameClock`); `drawnPrediction` off draws them where the steps left them (the references of
+`AIR1` are recorded so). The picture draws the drawn poses, never the steps' (`scene.md`).
 
 ## The rates
 
@@ -250,8 +293,10 @@ the events:
   clock is set); a record is due when the clock equals it. The clock's jump of an empty world (above) can pass records
   by: they are never read (the clock does not come back), and the track never ends. In the game's tracks this happens
   only where this code leaves the world empty: AI aircraft not made yet (16 of 124 tracks, M6b).
-- Each due record in the file's order: its keys through the key handler, each as the key queue holds it (a key a
-  viewer's view keys dropped: none headless); a record that ends the track (`TrackRecord::ends`) ends it after its keys; of a record cut short
+- Each due record in the file's order: its keys through the key handler, each as the key queue holds it; once a view
+  key (F1..F10, the numpad but its - and +, numpad * and /, NumLock, numpad 0 let go) came from the key queue while the
+  track plays (the window's, or a script's), the track's own view keys are dropped from then on (`isTrackViewKey`,
+  **read**; **verified** 2026-12-20 by `AIR1`'s outside reference); a record that ends the track (`TrackRecord::ends`) ends it after its keys; of a record cut short
   only the keys in the file are handled (what the original does with the one it failed to read: `mission.md`);
   then the controls and the look angles it holds are kept; a network packet: with the network game (none in the
   game's tracks). After the last record (or one the file ends inside of) the track ends: the end code 11, and the step
@@ -288,7 +333,9 @@ the events:
    and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
    warnings: **planned** with the avionics (M6c).
 4. **Always**: T the two smoke trails (objects: **planned** with the effects, M6), S the pause (the clock's speed: 0,
-   or 1 from any other; "The time loop"), the views (F1..F11, the numpad, F9: the picture's). Ctrl+A (2.) accelerates
+   or 1 from any other; "The time loop"), the views (F1..F8, F10, F11 only while the mission allows the view keys;
+   the numpad, numpad * and /, NumLock, F9, numpad 0 pressed and let go: handed to the views, `ViewKeys`, `scene.md`
+   "The views"). Ctrl+A (2.) accelerates
    the clock; both change only the advances, never a step.
 
 The fire control's part the keys set (the master mode, the radar's zoom, the ground radar's step, the cursor) is kept
@@ -315,6 +362,12 @@ throttle starts at `0xDE8`. Each step of a flight not played from a track (`upda
   same way. Numpad + and - move the throttle by `0x20` within 0..`0x1000`.
 - The buttons that changed since the last copy are copied into the buttons pressed since the last step (a reader
   clears a bit it handled).
+
+**The cursor buttons** pressed (the keys `,` `/` `;` `.`, or a track's buttons pressed since the last step) turn the
+current view in the player's step, before its update, while its health is above 0: left, right, up, down as numpad 4,
+6, 8, 2 to the current view's command (`ViewKeys::viewCommand`), then cleared from the buttons pressed (**read**;
+**verified** 2026-12-20: `AIR1`'s look down at the panel and back). (The joystick's buttons for the keys C and B there
+too: with the joystick, **planned**.)
 
 What the flight model makes of them (the autopilot's trims added, clamped; the pitch held to `0x800`):
 `flight-model.md` "The controls and the autopilot".
@@ -436,7 +489,9 @@ field from step 0 on):
 `tools/headless/`) and the headless program on Symbian (`tools/symbian/headless/`, `build.md` "Building for Symbian").
 The program gives it the flight's file, the scripted controls' and the clock's traces and the key script as bytes and
 text, the game's files (`GameFiles`), the trace's output (`data::TraceSink`) and a `FlightHost`: the log's lines,
-memory kept until the run ends, a counter for the steps' times. It does what `app.md` "A flight without a window"
+memory kept until the run ends, a counter for the steps' times; and optionally a `PictureListener` (the scene,
+`scene.md` "A picture") told of the first picture, each frame's picture and its end, and whether the drawn poses are
+predicted. It does what `app.md` "A flight without a window"
 describes (the game's data loaded, the file read and loaded into a world, the ground from the map's slot, the frames by
 "The time loop", the trace's head and end, the log's lines) and allocates nothing itself: the game's data, the world,
 the ground, the readers, the keys, the clock's times and every map block read come from the host's memory (each map

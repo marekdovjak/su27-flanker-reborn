@@ -1,0 +1,197 @@
+// The views and their cameras (.claude/docs/scene.md "The views"): which view is shown and what its camera is each
+// picture, as the original's views place its view camera: the cockpit view F1 (the camera at the player's drawn pose
+// and eye, turned by the cockpit's pan; its view rectangle and corners) and the outside view F2 (the object followed,
+// its distance and direction, the numpad's commands, the camera kept above the ground). The other views are planned
+// (M6e). The renderer's camera takes the pose, the view rectangle and the corners given here.
+#pragma once
+
+#include "core/FixedMath.h"
+#include "core/Pose.h"
+#include "core/Types.h"
+#include "data/ViewTables.h"
+#include "sim/Keys.h"
+
+namespace reborn::sim
+{
+class World;
+class SimObject;
+} // namespace reborn::sim
+
+namespace reborn::scene
+{
+
+// A view, by the function key that chooses it (the frames' input `view`); 0 none.
+enum class ViewKind : uint8_t
+{
+    None = 0,
+    Cockpit = 1, // F1
+    Outside = 2, // F2
+};
+
+// The view on the screen as the camera keeps it: its rectangle (right = left + width - 1, bottom = top + height - 1
+// when set; the cockpit's pan moves the bottom alone).
+struct ViewRect
+{
+    int16_t left = 0;
+    int16_t top = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    int16_t right = 0;
+    int16_t bottom = 0;
+
+    void set(int16_t newLeft, int16_t newTop, int16_t newWidth, int16_t newHeight);
+};
+
+// The view's corners at a distance, in the camera's units (a distance of 0 or less is kept as -1).
+struct ViewCorners
+{
+    int16_t left = 0;
+    int16_t top = 0;
+    int16_t right = 0;
+    int16_t bottom = 0;
+    int16_t distance = 0;
+};
+
+// What a view gives the renderer's camera each picture.
+struct ViewCamera
+{
+    core::fixed::Pose pose{}; // the camera in the world: axis 0 right, axis 1 down, axis 2 ahead
+    ViewRect rect{};
+    ViewCorners corners{};
+};
+
+// The views' own commands besides the keys (the original's codes).
+inline constexpr uint8_t kCommandEnter = 0;   // entered, or its object changed
+inline constexpr uint8_t kCommandLetGo = 1;   // the object let go
+inline constexpr uint8_t kCommandWeapon = 2;  // the object's weapon followed
+inline constexpr uint8_t kCommandSubject = 3; // the outside view takes the subject
+
+// The cockpit's state flags (the original's cockpit state byte) this code sets.
+enum CockpitStateFlag : uint8_t
+{
+    kCockpitPadlockAny = 0x7,    // a padlock on (planned with the fire control, M6c)
+    kCockpitLookAway = 0x8,      // the look far off the front: the readouts drawn
+    kCockpitChooseItems = 0x10,  // the shown cockpit items to be chosen again
+    kCockpitChooseItems2 = 0x20, // the same, never set
+};
+
+// The HUD's centre's height on the cockpit's picture (the original's code sets it: 176); the look's pitch is counted
+// from it.
+inline constexpr int16_t kHudCentreY = 0xB0;
+
+// The outside view's object view (the original's ExternalView of F2).
+struct OutsideViewState
+{
+    uint16_t mustHave = 0x1010; // flags the object must have (bit 0x100 would follow its weapons: the F5 view's)
+    uint16_t mustNot = 0x100;   // flags it must not have
+    uint16_t objectId = 0;      // the object followed (0 none)
+    int16_t distance = 0x40;    // in 1/64 of the kind's radius
+    int16_t heading = -0x555;   // the camera's angles around it
+    int16_t pitch = 0x1C7;
+};
+
+// The cockpit view's look (the original's pan and its angles).
+struct CockpitViewState
+{
+    int16_t lookX = 0; // the pan across, in pixels of the cockpit's panorama (steps of 0x140, within +-0x500)
+    int16_t lookY = 0; // up (steps of 0xA0, within -0xF0..0x30C)
+    int16_t lookHeading = 0;
+    int16_t lookPitch = 0;
+    int16_t pictureX = 0; // the cockpit picture's offset (-lookX, lookY)
+    int16_t pictureY = 0;
+    uint8_t state = 0; // CockpitStateFlag
+};
+
+// The views of a flight: the keys they take (sim::ViewKeys) and the camera of each picture.
+class Views final : public sim::ViewKeys
+{
+public:
+    // The game's data the views read (the cockpit view's rectangle, the screen's aspect, the pan's bottoms, the
+    // pilot's eye) come from the world's GameData.
+    Views() = default;
+
+    // sim::ViewKeys: a view's F-key, a command or the peek, as the key handler meets it.
+    void viewKey(sim::World& world, uint8_t key) override;
+    // sim::ViewKeys: a numpad key to the current view's command (the cursor buttons' turns).
+    void viewCommand(sim::World& world, uint8_t key) override;
+
+    // The original's ViewFrame up to the view's drawing: the player followed when its aircraft is placed, the subject
+    // checked (the player gone: the first aircraft), the wanted view entered, then the current view's camera placed
+    // (its draw without the drawing). False when there is no subject (nothing is drawn).
+    bool frame(sim::World& world);
+
+    ViewKind current = ViewKind::None;
+    ViewKind wanted = ViewKind::None;
+    ViewKind f1 = ViewKind::Cockpit; // what F1 shows: the cockpit, or the outside view once the player is gone
+    uint16_t subjectId = 0;          // the aircraft whose cockpit is shown (0 none)
+    bool followedPlayer = false;
+
+    ViewCamera camera{};
+    // What the view's drawing writes for the picture's end: the eye's height and the g the palette fades by.
+    int32_t eyeHeight = 0;
+    int16_t gLoad = 0;
+    bool drawn = false; // the last frame placed the camera
+
+    CockpitViewState cockpit{};
+    OutsideViewState outside{};
+    // The outside view's camera (the original's globals): the direction from the object, the distance, the offset,
+    // the shift of ground units' and ships' cameras, the clock until a dead object is left.
+    core::fixed::Vector3s outsideDirection{};
+    int32_t outsideDistance = 0;
+    core::fixed::Vector3i outsideOffset{};
+    core::fixed::Vector3s outsideShift{};
+    int32_t goneClock = 0;
+
+    // The peek (numpad 0 held): the view and the cockpit's look before it.
+    bool peekReady = true;
+    ViewKind viewBeforePeek = ViewKind::None;
+    int16_t peekLookX = 0;
+    int16_t peekLookY = 0;
+    uint8_t peekState = 0;
+
+private:
+    void peek(sim::World& world, uint8_t key);
+    void followPlayer(sim::World& world);
+    bool playerGone(sim::World& world);
+    void switchToWanted(sim::World& world);
+    void enter(sim::World& world, ViewKind view);
+    void leave(sim::World& world, ViewKind view);
+    void command(sim::World& world, ViewKind view, uint8_t key);
+    void next(sim::World& world, ViewKind view);
+
+    void cockpitEnter(sim::World& world);
+    void cockpitCommand(sim::World& world, uint8_t key);
+    void cockpitDraw(sim::World& world);
+
+    void outsideEnter(sim::World& world);
+    void outsideNext(sim::World& world);
+    void outsideCommand(sim::World& world, uint8_t key);
+    void outsideDraw(sim::World& world);
+};
+
+// The cockpit view's command (the original's): the numpad's look around (4/6 across by 0x140, 8/2 up and down by 0xA0,
+// 7/9/1/3 both, 5 ahead, 0 down at the panel's foot, . at the panel, the padlock's keys); false for a key it does not
+// take (the pan is not set again then).
+bool cockpitLookKey(CockpitViewState& cockpit, uint8_t key);
+
+// What the pan gives the fire control: its look, unless a padlock holds it.
+struct CockpitLookOut
+{
+    bool fireControl = false;
+    int16_t lookAzimuth = 0;
+    int16_t lookElevation = 0;
+};
+
+// The pan after a command (the original's): clamped, evened to its steps (across 0x140, up 0xA0; down only to the
+// panel), the cockpit picture's offset, the view's bottom by the pan's column (the whole screen when ejected), the
+// look's heading and pitch from it, the fire control's look (none ahead below 0x75, 0xCC more up to 0xE8) and the
+// "look away" flag.
+CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect,
+                               const std::array<int16_t, data::kCockpitPanColumns>& bottoms, bool ejected,
+                               int16_t hudY);
+
+// The cockpit view's corners for its view rectangle (the original's enter): +-10,000 across, the height's by the
+// rectangle's aspect times the screen's, at 0x43A8.
+ViewCorners cockpitCorners(const ViewRect& rect, int16_t aspectNumerator, int16_t aspectDenominator);
+
+} // namespace reborn::scene

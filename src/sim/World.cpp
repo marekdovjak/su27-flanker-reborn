@@ -40,6 +40,16 @@ World::World(const GameData& gameData, const SimRates& simRates) : game(gameData
 {
     frameClock.setRates(rates);
     frameClock.setTables(game.tables.frameLevels, game.tables.fastTimeStep);
+    DayColours dayColours{};
+    for (size_t i = 0; i < data::kDayColours; ++i)
+    {
+        const data::Rgb& c = game.palette.colours[data::kDayColoursFirst + i];
+        dayColours[3 * i] = c.r;
+        dayColours[3 * i + 1] = c.g;
+        dayColours[3 * i + 2] = c.b;
+    }
+    timeOfDay.setData(&game.timeOfDay, game.timeKeys.data(), &game.trig, dayColours);
+    timeOfDay.start();
     airfields.reset(game.tables);
     clouds.seed(game.tables.cloudGenerator);
     // The atmosphere and the engines as FSIM.LBB holds them before any flight (the original keeps both from one flight
@@ -234,6 +244,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         track.begin(*options.track, clock);
     }
+    // The flight's start runs at the normal speed (its pace and the drawn poses' prediction look at it), and its first
+    // picture places the sun before it is drawn: the time of day's first refresh.
+    frameClock.resume();
+    timeOfDay.start();
+    endPicture();
     return result;
 }
 
@@ -327,6 +342,10 @@ FrameEnd World::runSteps(int64_t advanceMs, FrameListener* listener)
     {
         for (uint8_t key = keyQueue.pop(); key != 0; key = keyQueue.pop())
         {
+            if (track.playing() && isTrackViewKey(key))
+            {
+                trackViewKeysDropped = true;
+            }
             handleKey(key);
         }
         if (target < clock)
@@ -347,7 +366,26 @@ FrameEnd World::runSteps(int64_t advanceMs, FrameListener* listener)
             return FrameEnd::Stopped;
         }
     }
+    predictDrawnPoses();
     return endFrame() ? FrameEnd::FlightEnded : FrameEnd::Going;
+}
+
+void World::predictDrawnPoses()
+{
+    const int32_t ahead = drawnPrediction ? frameClock.predictAheadMs : 0;
+    const bool running = frameClock.speed != 0;
+    for (SimObject* object = objects.first(); object != nullptr; object = object->next())
+    {
+        if ((object->flags & kObjectFlightModel) != 0)
+        {
+            object->predictDrawn(ahead, running);
+        }
+    }
+}
+
+bool World::endPicture()
+{
+    return timeOfDay.pictureEnd(frameClock.steps);
 }
 
 void World::flightModelSteps(int16_t& count)
@@ -489,5 +527,23 @@ void SimObject::oldStep(World&) {}
 void SimObject::flightModelStep(World&) {}
 
 void SimObject::receive(World&, const Message&) {}
+
+core::fixed::Vector3i predictedShift(const core::fixed::Vector3s& velocity, int32_t aheadMs)
+{
+    // velocity * ms * 16 / 1000, the product in 32 bits (the original's ms is a 16-bit value).
+    const int32_t ms = static_cast<int16_t>(aheadMs);
+    const auto shift = [ms](int16_t v)
+    { return core::x86::idiv(int64_t{core::x86::shl(core::x86::mul(int32_t{v}, ms), 4)}, int32_t{1000}).quotient; };
+    return {shift(velocity.x), shift(velocity.y), shift(velocity.z)};
+}
+
+void SimObject::predictDrawn(int32_t aheadMs, bool running)
+{
+    drawn = pose;
+    if (running)
+    {
+        drawn.position = core::fixed::add(drawn.position, predictedShift(velocity, aheadMs));
+    }
+}
 
 } // namespace reborn::sim

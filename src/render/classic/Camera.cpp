@@ -531,24 +531,7 @@ void Camera::setPose(const Vector3i& position, const Vector3s& axis2, const Vect
 
 void Camera::lookAlong(const Vector3i& position, const Vector3s& forward, const Vector3s& up, uint32_t lookFlags)
 {
-    Vector3s& axis2 = pose.axes.axis[2];
-    Vector3s& axis1 = pose.axes.axis[1];
-    axis2 = forward;
-    if ((lookFlags & 1) != 0)
-    {
-        (void)fixed::normalize(axis2);
-    }
-    if ((lookFlags & 2) != 0)
-    {
-        axis1 = up;
-        (void)fixed::normalize(axis1);
-        const int32_t along = lowWord(fixed::dot14(axis2, axis1));
-        axis1.x = x86::sub(axis1.x, mulShift14Short(axis2.x, along));
-        axis1.y = x86::sub(axis1.y, mulShift14Short(axis2.y, along));
-        axis1.z = x86::sub(axis1.z, mulShift14Short(axis2.z, along));
-        (void)fixed::normalize(axis1);
-    }
-    pose.axes.axis[0] = fixed::cross14(axis1, axis2);
+    pose.axes = fixed::lookAlong(forward, up, lookFlags, pose.axes.axis[1]);
     pose.position = position;
     own.pose = fixed::invertRigid(pose);
 }
