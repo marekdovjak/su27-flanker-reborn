@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{13CE0F83-E4F7-571E-A40B-D3EC3F33CFCD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render">
+      <UniqueIdentifier>{3CE20E21-6307-5DFD-9E5E-F98697E43E1F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\gl">
+      <UniqueIdentifier>{31F4E106-5088-5F85-B777-8883F15E4D36}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\render\gl\Gl.h">
+      <Filter>src\render\gl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\gl\Gl.cpp">
+      <Filter>src\render\gl</Filter>
+    </ClCompile>
+    <None Include="..\..\src\render\gl\CMakeLists.txt">
+      <Filter>src\render\gl</Filter>
+    </None>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{388F0860-E840-5035-8E27-19C33F6071E9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\scene">
+      <UniqueIdentifier>{882125D4-DD62-57CE-BB07-4FDDDE8ED8C5}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\scene\CMakeLists.txt">
+      <Filter>src\scene</Filter>
+    </None>
+  </ItemGroup>
+</Project>

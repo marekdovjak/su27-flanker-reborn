@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The settings every project of vs/Su27FlankerReborn.slnx shares (.claude/docs/build.md "A Visual Studio solution").
+     Written by hand, not by tools/vs/generate.py; imported by each project after Microsoft.Cpp.Default.props. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RebornRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RebornRoot>
+    <RebornThirdPartyDir>$(RebornRoot)build\vs\third_party\</RebornThirdPartyDir>
+    <!-- The local folders of the tests: empty here, set in the git-ignored vs/local.props (local.props.example). -->
+    <RebornGameDir></RebornGameDir>
+    <RebornTracesDir></RebornTracesDir>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)local.props" Condition="Exists('$(MSBuildThisFileDirectory)local.props')" />
+  <PropertyGroup>
+    <!-- The folders as the tests' C string literals take them: forward slashes, as CMake writes a PATH. -->
+    <RebornGameDirSlashes>$(RebornGameDir.Replace('\', '/'))</RebornGameDirSlashes>
+    <RebornTracesDirSlashes>$(RebornTracesDir.Replace('\', '/'))</RebornTracesDirSlashes>
+    <!-- The toolset of the Visual Studio that builds: v145 under VS 2026, v143 under VS 2022. -->
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+    <OutDir>$(RebornRoot)build\vs\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(RebornRoot)build\vs\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <!-- The program run from Visual Studio plays the game in the folder local.props names. -->
+  <PropertyGroup Condition="'$(ProjectName)'=='reborn'">
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerCommandArguments Condition="'$(RebornGameDir)'!=''">--game "$(RebornGameDir)"</LocalDebuggerCommandArguments>
+  </PropertyGroup>
+</Project>

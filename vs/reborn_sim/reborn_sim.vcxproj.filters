@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{B554ED9D-4199-50B6-8971-B7DBB04AA9CF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\sim">
+      <UniqueIdentifier>{FD405342-A33F-5ADD-A167-BEF61D756406}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\sim\Ground.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Ground.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\SimObject.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\ObjectList.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\ObjectList.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Events.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Events.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GameData.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GameData.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Airfields.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Airfields.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Stations.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Stations.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\FlightGroup.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\FlightGroup.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Atmosphere.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Atmosphere.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Engines.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Engines.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Controls.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Controls.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\PlayerAircraft.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\PlayerAircraft.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerStep.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerRegimes.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerCommand.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Input.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Input.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Keys.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Keys.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\TrackPlayer.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TrackPlayer.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Rates.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\FrameClock.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\FrameClock.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\World.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\World.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\TraceRecorder.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TraceRecorder.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\HeadlessFlight.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\HeadlessFlight.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <None Include="..\..\src\sim\CMakeLists.txt">
+      <Filter>src\sim</Filter>
+    </None>
+  </ItemGroup>
+</Project>

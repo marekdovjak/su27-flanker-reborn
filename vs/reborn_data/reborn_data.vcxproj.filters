@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{26CC0B15-B0D3-5EDE-B229-0CC0BE65D9B4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\data">
+      <UniqueIdentifier>{DF2686EF-CA6F-562A-B873-4510F3D364A0}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\data\Sha256.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Sha256.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\GameFiles.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\GameFiles.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\PeImage.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\PeImage.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FsimTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FsimTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Crc16.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\data\Library.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Library.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FileLookup.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FileLookup.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Palette.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Palette.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Pcx.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Pcx.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Picture.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Picture.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Font.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Font.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Trace.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Trace.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TraceCompare.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TraceCompare.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TraceKeys.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TraceKeys.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Frame.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Frame.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FrameCompare.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FrameCompare.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FrameManifest.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FrameManifest.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Mission.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Mission.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TrackSteps.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TrackSteps.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Map.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Map.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\SimTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\SimTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\ObjectKinds.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\ObjectKinds.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Model.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Model.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\Symbol.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Symbol.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\PictureTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\PictureTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\TimeOfDay.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\TimeOfDay.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\HudLayout.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\HudLayout.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <None Include="..\..\src\data\CMakeLists.txt">
+      <Filter>src\data</Filter>
+    </None>
+  </ItemGroup>
+</Project>

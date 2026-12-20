@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{D3DF58BD-DCFC-51D4-9A9B-D1F544675163}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\app">
+      <UniqueIdentifier>{308809E4-6E8C-52B3-A8CD-C6B652A8C70C}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\src\app\Main.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\CommandLine.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\CommandLine.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\GameCheck.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\GameCheck.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\Files.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\Files.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\Capture.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\Capture.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\ViewerPages.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\ViewerPages.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\Flight.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\Flight.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <None Include="..\..\src\app\CMakeLists.txt">
+      <Filter>src\app</Filter>
+    </None>
+  </ItemGroup>
+</Project>

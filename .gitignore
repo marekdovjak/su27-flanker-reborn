@@ -8,6 +8,8 @@ build/
 out/
 .vs/
 *.vcxproj.user
+# This machine's folders for the Visual Studio solution (vs/local.props.example)
+vs/local.props
 
 # This machine's own notes and settings for agents, never in git
 .claude/settings.local.json

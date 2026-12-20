@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copy to vs/local.props (git-ignored) and name this machine's folders, each a full path; the solution builds
+     without it, and the tests that need a folder left empty pass with a message. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- The folder of Su-27 Flanker SCE 1.5: the tests that read the game; reborn run from Visual Studio plays it. -->
+    <RebornGameDir></RebornGameDir>
+    <!-- The folder of the reference traces (local material, never committed): the tests that compare with them. -->
+    <RebornTracesDir></RebornTracesDir>
+  </PropertyGroup>
+</Project>

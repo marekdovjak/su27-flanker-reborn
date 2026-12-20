@@ -25,7 +25,7 @@ constexpr uint32_t kLibrarySlotsAddress = 0x462D08; // the count of library slot
 #if defined(REBORN_GAME_DIR_STRING)
 const char* const kGameDir = REBORN_GAME_DIR_STRING;
 #else
-const char* const kGameDir = nullptr;
+const char* kGameDir = nullptr; // not const: MSVC 14.44 (VS 2022) warns C4127 on a constant test
 #endif
 
 std::optional<std::vector<uint8_t>> readGameFile(std::string_view name)

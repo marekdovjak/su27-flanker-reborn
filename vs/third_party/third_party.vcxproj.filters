@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="third_party">
+      <UniqueIdentifier>{A8D9FFFE-CE22-596F-9002-D5176CC80268}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\third_party\CMakeLists.txt">
+      <Filter>third_party</Filter>
+    </None>
+    <None Include="..\..\third_party\README.md">
+      <Filter>third_party</Filter>
+    </None>
+  </ItemGroup>
+</Project>

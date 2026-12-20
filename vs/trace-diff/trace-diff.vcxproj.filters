@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="tools">
+      <UniqueIdentifier>{ED9DD76D-0168-5633-9F6A-968E200C3CF9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\trace-diff">
+      <UniqueIdentifier>{5F27EF68-E955-5BDF-8D3D-F22AB210F10A}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tools\trace-diff\TraceDiff.cpp">
+      <Filter>tools\trace-diff</Filter>
+    </ClCompile>
+    <None Include="..\..\tools\trace-diff\CMakeLists.txt">
+      <Filter>tools\trace-diff</Filter>
+    </None>
+  </ItemGroup>
+</Project>

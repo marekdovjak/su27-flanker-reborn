@@ -1,4 +1,10 @@
 *.sh text eol=lf
 *.cmd text eol=crlf
+# Visual Studio's files, as it writes them
+*.slnx text eol=crlf
+*.vcxproj text eol=crlf
+*.vcxproj.filters text eol=crlf
+*.props text eol=crlf
+vs/local.props.example text eol=crlf
 # read by the probe's CMake and bash in WSL
 tools/symbian/probe/headers/headers.txt text eol=lf

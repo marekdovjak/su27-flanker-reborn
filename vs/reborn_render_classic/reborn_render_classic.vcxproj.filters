@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{7B35F7C4-910F-573E-92B9-E3010659E19D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render">
+      <UniqueIdentifier>{ACE29C12-75A5-5AC7-8ADC-1DFFB4F4CCE1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\classic">
+      <UniqueIdentifier>{8FA0D9FD-81C4-578B-8719-3600A302091A}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\render\classic\Rasteriser.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Rasteriser.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\RasteriserFill.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\RasteriserBlit.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\RasteriserMath.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\render\classic\Camera.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Camera.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Clipper.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Clipper.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\DrawList.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\DrawList.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\FramePresenter.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\FramePresenter.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <None Include="..\..\src\render\classic\CMakeLists.txt">
+      <Filter>src\render\classic</Filter>
+    </None>
+  </ItemGroup>
+</Project>

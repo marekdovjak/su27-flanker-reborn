@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{75561F9B-7487-52D5-90A5-54BEF9DC7360}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\platform">
+      <UniqueIdentifier>{1C0941F7-DE03-5013-9EB6-90E021CFA69D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\platform\sdl">
+      <UniqueIdentifier>{A60C3E34-99FF-56E8-B9D7-70B6A9805FE2}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\platform\Platform.h">
+      <Filter>src\platform</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\platform\sdl\Platform.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\Main.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <None Include="..\..\src\platform\CMakeLists.txt">
+      <Filter>src\platform</Filter>
+    </None>
+  </ItemGroup>
+</Project>

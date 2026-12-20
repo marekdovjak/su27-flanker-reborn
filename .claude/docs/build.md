@@ -9,12 +9,13 @@ State (M3): every library exists as a target with its rules; `core`, `data`, `si
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
-`render-classic.md`).
+`render-classic.md`). A Visual Studio solution generated
+from CMake's model (`vs/`) builds the same targets on Windows for the IDE.
 
 ## Scope
 
 Owns: the CMake files and presets, how the rules between the libraries are enforced, the compiler's settings, the
-third-party code and its pinning, the style, how to build and test. Does not own: what each library does and why the
+third-party code and its pinning, the Visual Studio solution and its generator, the style, how to build and test. Does not own: what each library does and why the
 layers are so (`architecture.md` "The layers", "The libraries"), the Symbian toolchains and the M0 programs
 (`architecture.md` "Building for Symbian"), what the tests must prove (`verification.md`).
 
@@ -49,6 +50,10 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
 - `tools/msvc.cmd`, `tools/msvc-x86.cmd` — run a command in the Visual Studio x64 (x86) tools' environment.
+- `tools/vs/generate.py` — writes the Visual Studio solution and its projects from CMake's model ("A Visual Studio
+  solution").
+- `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
+  hand), `vs/local.props.example`.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `tools/check-mac.sh` — the same on a Mac over SSH with Apple Clang.
@@ -84,6 +89,49 @@ material never committed (`verification.md` "The reference flights"; on the deve
 `.claude/local/traces/reference/`, set in its Windows build folders: `-DREBORN_TRACES_DIR=<folder>` at configure).
 With the first three off only the portable libraries are configured, which
 is what a Symbian build of the core needs (the Symbian build turns the app and the tools off itself).
+
+## A Visual Studio solution
+
+`vs/Su27FlankerReborn.slnx` with a project per CMake target, committed, for working in Visual Studio (2026, and 2022
+from 17.14); CMake stays the build of record (the presets, `tools/check.sh`, Linux, the Mac, Symbian). Every path in
+it is relative; nothing of a machine is in it.
+
+- **Generated**: `python tools/vs/generate.py` configures the presets `windows-msvc-x64` and `windows-msvc-x86` into
+  `build/vs-cmake/<arch>` with a File API query (codemodel v2, warnings as errors) and writes from CMake's own model
+  each target's `.vcxproj` and `.filters` (`vs/<target>/`), the third party's two projects and the solution
+  (`--reuse`: from the last configure, without CMake). A new source, target or flag of the CMake files comes in with
+  the next run; nothing is listed by hand. It stops on a compiler, linker or assembler flag it does not map to an
+  MSBuild setting, on a folder it cannot name relatively, and on any absolute path in what it writes. Regenerated
+  after a larger piece of work or on Marek's request, not after every step; the generated files are not edited.
+- **What it maps**: the compiler's settings of each configuration and platform (Debug and Release; x64 from the x64
+  preset, Win32 from the x86 one), the defines of single sources (the game tests'), the include folders
+  (`$(RebornRoot)...`, `$(RebornThirdPartyDir)...`), MASM per platform (`X86Cpu.asm` x64, `OriginalCall.asm` Win32
+  with `/safeseh`), the system libraries of the link line, and project references from CMake's dependencies (an
+  executable references every library it links: MSBuild does not pass static libraries on). A target the x86 preset
+  does not build (`reborn`, `platform`, `render_gl`, `render_modern`, SDL3, `reborn_capture_check`) has only x64 and
+  is not built in the solution's x86. An interface library (`core`, `scene`, `audio`, `render_modern`) is a utility
+  project with its folder's headers.
+- **`vs/Reborn.props`** (by hand, imported by every project): `RebornRoot`, the toolset of the MSBuild that runs
+  (`$(DefaultPlatformToolset)`: v145 under VS 2026, v143 under VS 2022), outputs in `build/vs/<platform>/<config>/`
+  and objects in `build/vs/obj/<project>/`, the optional `vs/local.props`, and `reborn`'s debugger arguments.
+- **`vs/local.props`** (git-ignored; copy `vs/local.props.example`): `RebornGameDir` and `RebornTracesDir`, this
+  machine's game folder and reference traces. They become the game tests' `REBORN_GAME_DIR_STRING` and
+  `REBORN_TRACES_DIR_STRING` (with forward slashes), as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR` do in CMake; left
+  empty, those defines are left out and the tests pass with a message. `reborn` started from Visual Studio gets
+  `--game "$(RebornGameDir)"`. The configure itself uses placeholders that the generator replaces with these
+  properties.
+- **Start-up project**: `reborn`, first in the solution with `DefaultStartup="true"` (the `.slnx` attribute of VS
+  2026; Visual Studio keeps a start-up project chosen by hand in its own `.vs/` folder).
+- **Third party**: the first project, `third_party` (a utility project every other one references), downloads each
+  archive that `third_party/CMakeLists.txt` pins with MSBuild's own tasks (`DownloadFile`, `VerifyFileHash` SHA-256,
+  `tar.exe`) into `build/vs/third_party/` once, a stamp named by the hash beside it; a new pin needs a regeneration.
+  `SDL3` is a static library (`/MT`) generated from the sources, per-file settings and compiler settings of SDL's own
+  `VisualC/SDL/SDL.vcxproj` and `Directory.Build.props` in the archive, without `DLL_EXPORT`, with `SDL_STATIC_LIB`
+  as SDL's CMake build has it; the stock Windows build config (`SDL_build_config_windows.h`). doctest is its header.
+- **Build from the command line**: `msbuild vs\Su27FlankerReborn.slnx -m -p:Configuration=Debug -p:Platform=x64`
+  (`Release`, `x86`), no warnings with either Visual Studio. The tests that `ctest` runs from scripts (the
+  trace-diff and frame-diff cases, the reference flights) are not in the solution: run the built programs by hand,
+  or the CMake build.
 
 ## Building for Symbian
 
@@ -280,6 +328,10 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
 - **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
+- MSVC 14.44 (VS 2022) warns C4127 where a test compares a `const` pointer that is `nullptr` (the game tests without
+  `REBORN_GAME_DIR`); 14.52 (VS 2026) does not. The fallbacks are plain pointers (`const char* kGameDir = nullptr`).
+- MSBuild warns MSB8029 on every project of a checkout under the temporary folder (`%TEMP%`): its outputs there;
+  `-p:IgnoreWarnIntDirInTempDetected=true` quiets it for such a throw-away clone.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
 - `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.
 - GCC 14 (A) warns where the other compilers do not, and only A's build shows it (`--vm`):
