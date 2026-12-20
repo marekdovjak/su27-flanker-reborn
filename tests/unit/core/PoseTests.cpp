@@ -145,6 +145,34 @@ TEST_CASE("pose: composed and inverted")
     CHECK(same(inverse.position, {3000, -2000, -1000}));
 }
 
+TEST_CASE("pose: the camera's inverse")
+{
+    // The identity is its own inverse; the position comes out 0x4000 times too large (the original's slip).
+    const InvertedPose identity = invert(Pose{identityAxes(), {1, 2, -3}});
+    CHECK(identity.fault == DivisionFault::None);
+    CHECK(same(identity.pose.axes, identityAxes()));
+    CHECK(same(identity.pose.position, {-0x4000, -0x8000, 0xC000}));
+
+    // A quarter turn: the transpose; axes of half length: twice the length back.
+    const Pose turned{axesFromAngles(kTables, 0x1000, 0, 0), {0, 0, 0}};
+    const InvertedPose back = invert(turned);
+    CHECK(back.fault == DivisionFault::None);
+    CHECK(same(back.pose.axes, transpose(turned.axes)));
+    // Axes of 1.25: the determinant 32000, k = 0x10000000 / 32000 = 8388, each component 25600 * 8388 >> 14.
+    const InvertedPose longer = invert(Pose{Axes{{{{0x5000, 0, 0}, {0, 0x5000, 0}, {0, 0, 0x5000}}}}, {1, 0, 0}});
+    CHECK(same(longer.pose.axes.axis[0], {13106, 0, 0}));
+    CHECK(longer.pose.position.x == -13106);
+    // Axes of 0.5: k = 0x20000 keeps only its low 16 bits, 0.
+    const InvertedPose half = invert(Pose{Axes{{{{0x2000, 0, 0}, {0, 0x2000, 0}, {0, 0, 0x2000}}}}, {1, 0, 0}});
+    CHECK(same(half.pose.axes.axis[0], {0, 0, 0}));
+
+    // A determinant of 0 faults and leaves the pose.
+    const Pose flat{Axes{{{{kOne, 0, 0}, {0, kOne, 0}, {0, 0, 0}}}}, {5, 6, 7}};
+    const InvertedPose none = invert(flat);
+    CHECK(none.fault == DivisionFault::DivideByZero);
+    CHECK(same(none.pose.position, {5, 6, 7}));
+}
+
 TEST_CASE("pose: the axes made square again")
 {
     Axes a{{{{100, 0, 0}, {50, 100, 0}, {0, 0, 0}}}};

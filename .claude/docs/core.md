@@ -151,6 +151,7 @@ behaviour, verified by that comparison unless marked.
 | `transpose` | the rows made columns (both forms) |
 | `compose(outer, inner)` | the inner pose's position through the outer pose (64-bit), its axes through the outer axes (32-bit sums) |
 | `invertRigid` | for square axes of length 1: the axes transposed, position `-(axis_i . position)`, each product `>> 14` on its own (`mulShift14Wide`), the three summed in 32 bits |
+| `invert` | any pose, the camera's (`render-classic.md` "The camera"): the 3 x 3 matrix inverted by its cofactors: the determinant the six triple products `(a * b >> 14) * c >> 14` summed in 16 bits, `k = 0x10000000 / determinant` (32-bit `idiv`) kept in 16 bits, each component a cofactor (two products' difference in 16 bits) times `k >> 14` in 16 bits, the position `-(the inverse's columns . position)` in 32-bit products with **no shift**: 0x4000 times too large (the original's slip, kept). A determinant of 0 faults before anything is made |
 | `orthonormalize` | axes 0 and 1 normalised (`normalize`), axis 1 less its part along axis 0 (`-dot14` in 16 bits, times axis 0 `>> 14`, added in 16 bits), normalised again, axis 2 = `cross14(axis0, axis1)`: after a turn of bombs, missiles, effects, the AI (**read**) |
 | `reorthogonalize` | the cheaper correction step: with `d00`, `d11`, `d01` the `dot14`s of axes 0 and 1, `k = ((d01 >> 1) << 14) / ((d11 >> 1) + (d00 >> 1))`, `s0 = 0x8000000 / d00 + 0x2000`, `s1` likewise of `d11`; `axis0 = s0*axis0 - k*axis1`, `axis1 = s1*axis1 - k*axis0` (the old axes, products `>> 14`, 16 bits), axis 2 their cross product |
 | `bitLength`, `scaleTo14` | the bits the largest magnitude needs (`bsr + 1`; the magnitudes by `neg`, compared signed, so -2^31 loses to any other component, 0 included); the 32-bit vector shifted to 14 bits (right in 32 bits, or left in 16), returning `bitLength - 14`, 0 for (0, 0, 0) |
@@ -177,8 +178,7 @@ root rounded down, then one more when the root rounded to 53 bits reaches the ne
 `(n^2 - sum) * 2^(t-1) <= n - 1`, `2^-t` being half the gap between `n` and the double below it. With the FPU's full
 64-bit precision 2.5 % of the lengths near a square would differ (**verified** 2026-12-19, the test's message).
 
-Not here: the camera's own inverse of a pose (with its slip, the position 0x4000 times too large, **read**) belongs to
-the renderer (M4).
+The camera's inverse (`invert`) is used only by the renderer's camera (its prepare), but it is pose math and stands here.
 
 ## Tests
 
@@ -205,7 +205,8 @@ the renderer (M4).
 - `tests/unit/core/PoseTests.cpp`, everywhere: quarter turns on straight-line tables made by the test (exact),
   vectors and poses through axes, composed and inverted, the sums that wrap, the correction steps and their faults,
   `bitLength`'s -2^31, the fine products, `fpuLength` where the double's rounding decides (values worked out with
-  IEEE doubles), the conversions.
+  IEEE doubles), the conversions, the camera's inverse (the identity and its slip, axes of 1.25, `k` cut to 16 bits,
+  a determinant of 0).
 - `tests/unit/fsimcode/RandomPoseOriginalTests.cpp`, Windows x86 with MSVC and the game folder, as above: the
   original's globals (the generators' states) set and read in the mapped image, its member routines called with
   `this` in `ecx` (`OriginalImage::callThis`), its `_ftol` import pointed at MSVCRT's own and the FPU set as the
@@ -220,5 +221,7 @@ the renderer (M4).
   conversions (a million each). About 70 million calls, 18 s in Release. Deliberate faults (the root never rounded
   up, the pitch turned the other way, a correction step's divisor, the draw's range mask, a clouds' step) fail them
   with thousands to millions of differences.
+- `tests/unit/fsimcode/PipelineOriginalTests.cpp`, the same way: `invert` against the original's camera inverse (3
+  million poses, `render-classic.md` "Tests").
 - The same portable tests run on Symbian, built with both compilers (`build.md` "Building for Symbian").
 - Part of M1's gate (`verification.md` "The gate by stage").

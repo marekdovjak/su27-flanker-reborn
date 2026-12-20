@@ -205,6 +205,76 @@ constexpr Pose invertRigid(const Pose& p)
     return out;
 }
 
+// A pose and the fault of the division that made it.
+struct InvertedPose
+{
+    Pose pose;
+    x86::DivisionFault fault;
+};
+
+// The inverse of any pose, the camera's (core.md "The pose math"): the 3 x 3 matrix inverted by its cofactors. With
+// m0..m8 the axes' components (axis 0's x, y, z, then axis 1's, axis 2's), each product of two of them in 32 bits
+// shifted right by 14:
+// - the determinant: the six triple products ((a * b >> 14) * c >> 14), summed in 16 bits;
+// - k = 0x10000000 / the determinant (32-bit idiv), kept in 16 bits;
+// - each component of the inverse a cofactor (the difference of two products, in 16 bits) times k, >> 14, in 16 bits;
+// - the position -(the inverse's columns . the position), 32-bit products summed in 32 bits, with no shift: 0x4000
+//   times too large (the original's slip, kept).
+// A determinant of 0 faults before anything is made: the result is the pose given, with the fault.
+constexpr InvertedPose invert(const Pose& p)
+{
+    const std::array<int32_t, 9> m = {p.axes.axis[0].x, p.axes.axis[0].y, p.axes.axis[0].z,
+                                      p.axes.axis[1].x, p.axes.axis[1].y, p.axes.axis[1].z,
+                                      p.axes.axis[2].x, p.axes.axis[2].y, p.axes.axis[2].z};
+    const auto product = [&m](size_t a, size_t b) { return x86::sar(x86::mul(m[a], m[b]), 14); };
+    const auto triple = [&m, &product](size_t a, size_t b, size_t c)
+    { return static_cast<int16_t>(x86::sar(x86::mul(product(a, b), m[c]), 14)); };
+    int16_t determinant = triple(1, 5, 6);
+    determinant = x86::sub(determinant, triple(2, 4, 6));
+    determinant = x86::sub(determinant, triple(1, 3, 8));
+    determinant = x86::sub(determinant, triple(5, 0, 7));
+    determinant = x86::add(determinant, triple(2, 3, 7));
+    determinant = x86::add(determinant, triple(4, 0, 8));
+    const x86::Division<int32_t> k = x86::idiv(int64_t{0x10000000}, int32_t{determinant});
+    if (k.faulted())
+    {
+        return {p, k.fault};
+    }
+    const int32_t scale = static_cast<int16_t>(k.quotient);
+    // The cofactors, each (first pair's product) - (second pair's product), in the inverse's order.
+    constexpr std::array<std::array<size_t, 4>, 9> kCofactors = {{{4, 8, 5, 7},
+                                                                  {2, 7, 1, 8},
+                                                                  {1, 5, 2, 4},
+                                                                  {5, 6, 3, 8},
+                                                                  {8, 0, 2, 6},
+                                                                  {2, 3, 5, 0},
+                                                                  {3, 7, 4, 6},
+                                                                  {1, 6, 7, 0},
+                                                                  {4, 0, 1, 3}}};
+    std::array<int32_t, 9> r{};
+    for (size_t i = 0; i < 9; ++i)
+    {
+        const auto& c = kCofactors[i];
+        const int16_t cofactor =
+            x86::sub(static_cast<int16_t>(product(c[0], c[1])), static_cast<int16_t>(product(c[2], c[3])));
+        r[i] = static_cast<int16_t>(x86::sar(x86::mul(int32_t{cofactor}, scale), 14));
+    }
+    InvertedPose out{};
+    for (size_t k3 = 0; k3 < 3; ++k3)
+    {
+        out.pose.axes.axis[k3] = {static_cast<int16_t>(r[3 * k3]), static_cast<int16_t>(r[3 * k3 + 1]),
+                                  static_cast<int16_t>(r[3 * k3 + 2])};
+    }
+    for (size_t i = 0; i < 3; ++i)
+    {
+        const int32_t sum = x86::add(x86::add(x86::mul(r[i], p.position.x), x86::mul(r[3 + i], p.position.y)),
+                                     x86::mul(r[6 + i], p.position.z));
+        out.pose.position.*detail::kWide[i] = x86::neg(sum);
+    }
+    out.fault = x86::DivisionFault::None;
+    return out;
+}
+
 namespace detail
 {
 // A turn of two axes about the third: first' = c * first + s * second, second' = c * second - s * first, each
