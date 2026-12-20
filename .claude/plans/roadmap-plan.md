@@ -105,6 +105,10 @@ _Last updated: 2026-12-19_
 - **M5 steps 1–10 and 9b**: ✅ Done (2026-12-20); the sea past the map's edge too. Steps 11 and 12 started (their
   work on the branches `worktree-agent-a989ae949a9bee719`, `worktree-agent-a8d12b77c0b61e608`); the shades and the
   shadow to fix (below). Symbian A builds natively, no VM (`setup.md`).
+- **Next after M5's fixes** (Marek, 2026-12-20): a demo-track player on Symbian, ahead of M8: a small app in
+  landscape that flies a demo track or a recorded flight from the game folder on the card at the original's pace and
+  shows classic flat's picture (the 8-bit frame through its palette into the window's bitmap, 640 x 480 scaled to
+  480 x 360, bars beside); no controls, no sound. Built with A and B, run in EKA2L1 and on the E7 through CODA.
 
 ## M0: the Symbian question
 
