@@ -241,16 +241,32 @@ void sampleTables(data::PictureTables& t)
     t.tileRadii = radii;
 }
 
-NoMap g_files;
-Bytes g_bytes;
-data::PictureTables g_tables;
-data::TrigTableData g_trig{};
-ObjectModels g_models;
-std::array<uint8_t, 640 * 480> g_target{};
-Kept g_kept;
-alignas(TerrainBlocks) unsigned char g_blocksStorage[sizeof(TerrainBlocks)];
-alignas(WorldDraw) unsigned char g_drawStorage[sizeof(WorldDraw)];
-std::array<reborn::scene::DrawnObject, 1> g_objects{};
+// The cases' objects on the heap, made once: in static storage they would pass the 1 MB a Symbian program's static
+// data may have (build.md "Traps").
+struct Shared
+{
+    NoMap files;
+    Bytes bytes;
+    data::PictureTables tables;
+    data::TrigTableData trig{};
+    ObjectModels models;
+    std::array<uint8_t, 640 * 480> target{};
+    Kept kept;
+    alignas(TerrainBlocks) unsigned char blocksStorage[sizeof(TerrainBlocks)];
+    alignas(WorldDraw) unsigned char drawStorage[sizeof(WorldDraw)];
+    std::array<reborn::scene::DrawnObject, 1> objects{};
+};
+Shared& g_shared = *new Shared();
+NoMap& g_files = g_shared.files;
+Bytes& g_bytes = g_shared.bytes;
+data::PictureTables& g_tables = g_shared.tables;
+data::TrigTableData& g_trig = g_shared.trig;
+ObjectModels& g_models = g_shared.models;
+std::array<uint8_t, 640 * 480>& g_target = g_shared.target;
+Kept& g_kept = g_shared.kept;
+unsigned char* const g_blocksStorage = g_shared.blocksStorage;
+unsigned char* const g_drawStorage = g_shared.drawStorage;
+std::array<reborn::scene::DrawnObject, 1>& g_objects = g_shared.objects;
 
 WorldDraw& freshDraw(const Sample& sample, int16_t drawDistance, uint16_t kindFlags = 0)
 {
@@ -263,7 +279,7 @@ WorldDraw& freshDraw(const Sample& sample, int16_t drawDistance, uint16_t kindFl
     kind.radius = 400;
     kind.drawDistance = drawDistance;
     kind.flags = kindFlags;
-    REQUIRE(g_models.models[kKind].open(g_bytes.bytes()) == data::ModelError::None);
+    CHECK(g_models.models[kKind].open(g_bytes.bytes()) == data::ModelError::None);
     g_models.present[kKind] = true;
     TerrainBlocks& blocks = *new (g_blocksStorage) TerrainBlocks(g_files);
     sampleTables(g_tables);

@@ -61,6 +61,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `tools/check-mac.sh` — the same on a Mac over SSH with Apple Clang.
+- `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
+  frames too where they are), a line per flight (`verification.md` "Determinism across builds").
 - `.clang-format` — the style.
 
 ## Building on Windows
@@ -190,8 +192,11 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   part sees the other's headers). The flights run in a thread of their own with 256 KB of stack and a heap of up to
   64 MB (`architecture.md` "The budgets"); every file and block comes from that heap (`User::Alloc`) and is freed after
   each flight. Its folders are `architecture.md` "Data"'s on drive E:: the game from `Game\` when a line names no
-  `--game`, a relative `--trace`, `--controls-from`, `--clock-from` or `@` file in `Test\`, `User\` made. Its command
-  line is one flight's (`reborn-headless`'s), or `@<file>` with a flight per line (`#` a comment), or nothing:
+  `--game`, a relative `--trace`, `--controls-from`, `--clock-from`, `--pictures`, `--picture-steps` or `@` file in
+  `Test\`, `User\` made. Its command
+  line is one flight's (`reborn-headless`'s, with `--pictures` the classic renderer's frames: `render-classic.md` "A
+  flight's pictures", each file written whole through the Symbian part), or `@<file>` with a flight per line (`#` a
+  comment), or nothing:
   `@flights.txt`. The log, `Test\reborn-headless-<gcc14|clang>.txt` (and `RDebug`), rewritten after each flight: `headless.flight=` and
   the runner's lines (with `--time` the slowest step), `headless.result=` with the heap's size, then
   `headless.flights=`, `headless.failures=`, `headless.end=ok` (`headless.panic=` when the thread died). It ends with
@@ -205,8 +210,14 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   phone: the files put through CODA, the game's only when missing or of another size, both packages installed, each
   run without questions for its first 15 s, since asking stalls the phone and would show in the steps' times), the
   log and the traces fetched into `build/headless/<emulator|NAME>/<tag>/` and each compared with its reference by
-  `tests/tools/SimFlight.cmake -DTRACE=` (`verification.md` "Determinism across builds"). Ends with 1 unless every
-  flight of every build ran and equals its reference.
+  `tests/tools/SimFlight.cmake -DTRACE=` (`verification.md` "Determinism across builds"). With the reference frames
+  it also flies M4's six flights of pictures (`tests/frames/<flight>.txt`'s arguments, the reference's run 1
+  manifest as `Test\Frames\<flight>.txt`, `--pictures Pictures\<flight> --time`; the cockpit's `SW0*.IMG` and
+  `su27.ini` staged in `Game\` with the libraries), and compares each flight's `manifest.txt` and `digests.txt` with
+  Windows x64 Release's (`REBORN_PICTURES_BASE`, else `build/windows-msvc-x64/tests/frames/Release`) by
+  `tools/compare-pictures.sh`: from EKA2L1 the frames come back too (and are checked against their digests), from a
+  phone only the two lists (the frames, about 130 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Ends
+  with 1 unless every flight of every build ran and equals its reference, and every picture the base's.
 
 ## The local check
 
@@ -219,13 +230,13 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 
 | Part | What it does |
 |---|---|
-| `windows-msvc` | the x64 preset's Debug and Release builds and their `ctest` (configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist) |
+| `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 8`; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
-| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR` |
+| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its pictures against Windows x64 Release's |
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
-| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights (`setup.md` "A Mac") |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights and pictures (`setup.md` "A Mac"); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 
 `--only windows|linux|symbian|vm|phones|mac` runs one group. Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
@@ -325,10 +336,11 @@ build. M4's reference frames, `reference-frames-<flight>` for `AIR1`, `T_FTOFF_C
 `-outside`, compare each flight's two runs with `frame-diff --manifest` as the folder's `frames/manifest.txt` says
 (`tests/tools/ReferenceFrames.cmake`; skipped without the folder or its frames; `verification.md` "The reference
 frames"); `frame-replay-<flight>` for the same six draws every frame of both runs again with `frame-replay --game`
-(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames); with the app `frame-<flight>` for the same
-six flies the flight with `reborn --headless --pictures` and compares its frames within the ratchet of
-`tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped without the game or the frames;
-`verification.md` "The reference frames"). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames); `frame-<flight>` for the same
+six flies the flight with `reborn-headless --pictures` (every desktop build) and compares its frames within the
+ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped without the game or the frames;
+`verification.md` "The reference frames"), each configuration's into `tests/frames/<config>/<flight>/`; with the app
+`app-frame-<flight>` the same with `reborn --headless --pictures` (`tests/app-frames/<config>/`). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,

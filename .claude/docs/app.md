@@ -30,8 +30,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/Flight.h`, `src/app/Flight.cpp` — a flight's files read through the platform and its setup; the flight
   without a window, `sim`'s headless run (`sim.md` "A flight run headless").
 - `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
-- `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures: written as frames (`--pictures`),
-  or every one drawn for the window.
+- `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
+  program's files): written as frames (`--pictures`), or every one drawn for the window.
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it, or
   with a frame.
@@ -130,7 +130,9 @@ a track "The track's records read: <n> of <m>", what the simulation did not make
 
 ### The flight's pictures
 
-With `--pictures` the flight's frames tell a `FlightPictures` (`src/app/FlightPictures.cpp`) of each picture: the scene
+With `--pictures` the flight's frames tell a `FlightPictures` (`src/app/FlightPictures.cpp`: `render/classic`'s, the
+same as `reborn-headless` and the Symbian program draw with, `render-classic.md` "A flight's pictures", with the
+program's files) of each picture: the scene
 (`scene.md`), the 2D overlay's data loaded at the first picture, and at each picture whose step a line of the manifest
 names (the first picture of that step) the classic renderer's world drawn (`render-classic.md` "The world: the sky,
 the sun and the ground", "The objects": the object list's objects from the snapshot, the cockpit view's subject left
@@ -139,12 +141,14 @@ world left and drawn over it (the overlay is made at every picture: the cockpit'
 next). At the picture's end the frame is written (`frames.md`): the final picture and its palette, the inputs
 (`scene::addFrameInputs`, the renderer's `view.centre.*`, `camera.scale.*`, `camera.half.*`, `world.items`), the 3D
 world's picture, the primitives of the world then of the overlay as the recorder writes them; named as the manifest's
-line names it (`frameFileName` with its view), and at the end `manifest.txt` with a line per frame written. The drawn
+line names it (`frameFileName` with its view), and at the end `manifest.txt` with a line per frame written and
+`digests.txt` with each frame's SHA-256 (`sha256sum`'s form). The drawn
 poses are drawn without the older files' prediction, as the reference frames are recorded (`verification.md` "Known
 differences"). The log: "Wrote <n> pictures into <folder>"; a manifest that does not read, a frame that cannot be made
 or written, the overlay's data or the objects' models (`shplib.bin`) missing: exit 1; damaged models are logged and
-drawn as none. The folder must exist. `ctest`'s `frame-<flight>` compares the
-frames with the original's (`verification.md` "The pictures' ratchet").
+drawn as none. The folder must exist. `ctest`'s `app-frame-<flight>` compares the
+frames with the original's (`verification.md` "The pictures' ratchet"); `frame-<flight>` does the same with
+`reborn-headless --pictures`, whose frames differ from these only in the writer's name.
 
 Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records
 run past the file's end ("a record runs past the file's end", the four `HMASP` missions of `mission.md`) and a track
@@ -274,8 +278,8 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:
-  `sim-<flight>`; `verification.md` "The simulation's gate"). Their pictures written and compared: `frame-<flight>`
-  (`verification.md` "The pictures' ratchet").
+  `sim-<flight>`; `verification.md` "The simulation's gate"). Their pictures written and compared: `app-frame-<flight>`
+  (by `reborn-headless`: `frame-<flight>`; `verification.md` "The pictures' ratchet").
 - A flight in the window, each a few seconds, run one at a time (`tests/tools/WindowFlight.cmake`; skipped where no
   window opens): `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
   the way: the window's trace and the headless one the same), `app-window-press` (`T_FTOFF.MIS` flown by keys given as

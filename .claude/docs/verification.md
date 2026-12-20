@@ -140,8 +140,9 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   drawn by the classic renderer from its own recorded camera and time of day: our sky's, sun's and ground's
   primitives all among the recorded world's, by depth, and the world's picture the same where the lists are (the
   frames with no object in view). **Verified** 2026-12-20: 384 frames, 122 the same list and picture.
-- **The pictures' ratchet** (M4 step 7): `ctest`'s `frame-<flight>`, the same six, fly the flight with `reborn
-  --headless --pictures` (`app.md` "The flight's pictures"; the arguments in `tests/frames/<flight>.txt`, the steps of
+- **The pictures' ratchet** (M4 step 7): `ctest`'s `frame-<flight>`, the same six, fly the flight with
+  `reborn-headless --pictures` on every desktop build (with the app `app-frame-<flight>` with `reborn --headless
+  --pictures`, `app.md` "The flight's pictures"; the arguments in `tests/frames/<flight>.txt`, the steps of
   the recording's run 1) and compare the frames written with `frame-diff --manifest --pair <run 2>`
   (`tests/tools/FrameFlight.cmake`): the 3D world inside the view (`--only world --view`) and the final picture
   (`--only frame`), each picture allowed at most the flight's `allow` and `allow-final` differing pixels beyond the

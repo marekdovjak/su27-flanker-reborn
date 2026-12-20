@@ -55,6 +55,8 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
   a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
+- `src/render/classic/FlightPictures.h`, `src/render/classic/FlightPictures.cpp` — a flight's pictures drawn and
+  written as frames with their digests, timed ("A flight's pictures").
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
@@ -205,6 +207,29 @@ drawing state it keeps: the view centre, the clip rectangle and the colour, then
 with its second colour, fill mode and pattern; a symbol or a text with its bitmap mode (a text with its font, by the
 text box's routine); a picture. The same calls as the original's driver makes, so the pixels are the original's
 (**verified** 2026-12-20, `scene.md` "Tests").
+
+## A flight's pictures
+
+`FlightPictures` (`FlightPictures.h`), a `sim::PictureListener`, is the same in every program that draws a flight
+(`reborn`'s window and `--pictures`, `app.md` "The flight's pictures"; `reborn-headless --pictures`; the Symbian
+headless program, `build.md` "Building for Symbian"): the scene told of each picture, the 2D overlay made at each, and
+at each picture a frames' manifest names (or every picture, in a window) the world drawn (the objects from the
+snapshot, the cells' objects by `su27.ini`'s object detail, else FSIM.LBB's) and the overlay over it. Portable: every
+object, buffer, map block and model it keeps comes from the flight's host's memory once (none per picture; about
+10 MB with the models' 4 MB arena), its messages go to the host's log, and its frames to a `PictureFiles` the program
+gives (a whole file by its name).
+
+- **A frame** is written at the picture's end (`frames.md`): the final picture and its palette, the inputs, the 3D
+  world's picture, the primitives of the world then of the overlay. The primitives are kept as they are handed over
+  (their corners and texts copied; at most `kMaxPrimitives`, `kMaxCorners`, `kMaxTextBytes` a picture, past them the
+  frame is not written: an error) and laid out as records only when the frame is written.
+- **At the end** `manifest.txt` (a line per frame) and `digests.txt`: each frame's SHA-256 as `sha256sum` writes it,
+  so two builds' frames are compared by their lists (`tools/compare-pictures.sh`, `verification.md` "Determinism
+  across builds"), also where the frames stay on a phone.
+- **Timed** (`timePictures`, with `--time`) by the host's counter, for the pictures written: the world (its list made,
+  sorted and drawn, the primitives handed over) and the overlay (its list made and drawn); logged at the end as
+  "Pictures timed: <n>, the world the slowest <ms> ms (step <s>), on average <ms> ms; the overlay ...". The steps'
+  own times leave the pictures out (`sim.md`).
 
 ## The frame presenter
 
@@ -565,7 +590,8 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
   lists are the same, the world's picture inside the view pixel for pixel. **Verified** 2026-12-20: 384 frames, all
   57,934 of our primitives found; 122 frames (those with no object in view) the same list and the same picture. It
   draws no objects (the player's state needs the flight): `frame-<flight>` does.
-- `frame-<flight>` (with the app, the game and the reference frames): `verification.md` "The pictures' ratchet". With
+- `frame-<flight>` (`reborn-headless`, every desktop build; `app-frame-<flight>` the same by `reborn`; with the game
+  and the reference frames): `verification.md` "The pictures' ratchet". With
   the objects: **verified** 2026-12-20, every frame of the six flights (192 frames, both views), the world's
   primitives the recorded ones in their order and the 3D world's picture inside the view the same pixel for pixel.
 - `tests/unit/fsimcode/ShadingOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the original's

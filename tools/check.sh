@@ -9,7 +9,9 @@
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
 #   tools/check.sh --only windows|linux|symbian|vm|phones|mac
 # With the game folder (REBORN_GAME_DIR, else the Windows x64 build folder's) and the reference traces, every part
-# also flies M3's reference flights (sim-* on the desktop, tools/symbian/headless/run-flights.sh on Symbian).
+# also flies M3's reference flights (sim-* on the desktop, tools/symbian/headless/run-flights.sh on Symbian) and, with
+# the reference frames, M4's pictures (frame-*), each build's frames compared byte for byte with Windows x64
+# Release's (tools/compare-pictures.sh; verification.md "Determinism across builds").
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
 set -uo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,13 +91,25 @@ msvc_build() { # RUNNER ARGS...
     return "$rc"
 }
 
+# The pictures of Windows x64 Release (frame-*), the base every other build's are compared with.
+pictures_base=build/windows-msvc-x64/tests/frames/Release
+with_pictures() { [ -n "$game" ] && [ -n "$traces" ] && [ -f "$traces/frames/manifest.txt" ]; }
+compare_pictures() { # OTHER FOLDER (in this shell's paths): its frames against the base's
+    if with_pictures; then
+        bash tools/compare-pictures.sh "$pictures_base" "$1"
+    else
+        echo "the pictures not compared: no game folder or no reference frames"
+    fi
+}
 part_windows() {
     [ -f build/windows-msvc-x64/CMakeCache.txt ] ||
         msvc cmake --preset windows-msvc-x64 $traces_win $game_win || return 1
-    for config in debug release; do
+    # Release first: its pictures are the base.
+    for config in release debug; do
         msvc_build msvc cmake --build --preset windows-msvc-x64-$config || return 1
-        msvc ctest --preset windows-msvc-x64-$config || return 1
+        msvc ctest --preset windows-msvc-x64-$config -j 8 || return 1
     done
+    compare_pictures build/windows-msvc-x64/tests/frames/Debug
 }
 # x86: the portable libraries in 32 bits, and core's math against the original's routines when the build folder was
 # configured with REBORN_GAME_DIR (build.md "The local check"). Release only: the comparison runs millions of calls.
@@ -105,8 +119,13 @@ part_windows_x86() {
     msvc_build msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
     msvc_x86 ctest --preset windows-msvc-x86-release
 }
-part_linux_gcc() { in_wsl "$flights_env bash tools/check-linux.sh gcc"; }
-part_linux_clang() { in_wsl "$flights_env bash tools/check-linux.sh clang"; }
+part_linux() { # gcc|clang
+    in_wsl "$flights_env bash tools/check-linux.sh $1" || return 1
+    with_pictures || { compare_pictures; return 0; }
+    in_wsl "bash tools/compare-pictures.sh '$pictures_base' \$HOME/reborn-build/linux-$1/tests/frames/Release"
+}
+part_linux_gcc() { part_linux gcc; }
+part_linux_clang() { part_linux clang; }
 emulate() { # TAG: the unit tests (build/symbian/reborn_unit_TAG.sisx) in EKA2L1 with its window (off screen it runs
     # nothing), then the flights of the headless program, when the game and the references are here
     rm -f "build/unit/emu/$1/reborn-unit-$1.txt"
@@ -132,7 +151,17 @@ part_phone() {
         echo "the flights skipped: no game folder or no reference traces"
     fi
 }
-part_mac() { bash tools/check-mac.sh "$1" "$traces" "$game"; }
+part_mac() {
+    bash tools/check-mac.sh "$1" "$traces" "$game" || return 1
+    with_pictures || { compare_pictures; return 0; }
+    # The Mac's manifests and digests brought back (the frames stay there).
+    rm -rf build/check/mac-frames
+    mkdir -p build/check/mac-frames
+    ssh -o BatchMode=yes -o ConnectTimeout=10 "$1" \
+        'cd ~/reborn-check/build/tests/frames/Release && tar c */manifest.txt */digests.txt' | tar x -C build/check/mac-frames ||
+        return 1
+    bash tools/compare-pictures.sh "$pictures_base" build/check/mac-frames
+}
 
 names=()
 results=()
