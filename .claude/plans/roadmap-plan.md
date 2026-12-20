@@ -595,10 +595,10 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
    faces chosen by the modern's own distance rule from the near, far and low sets, so no mesh disappears in the
    distance), the points, the ground's dots near the camera; the colours from the styles and the frame's palette, the
    meshes shaded by their height as the original's OpenGL driver does and lit by the sun through normals made from
-   the meshes (their shape unchanged); a pattern as the mix of its two colours (look of `decisions.md` "Waiting" 2);
+   the meshes (their shape unchanged); a pattern as the mix of its two colours (the look decided 2026-12-20, `decisions.md`);
    haze towards the horizon's colour by the distance, so the ground's end is never an edge. **Farther** (Marek,
    2026-12-20): the tiles drawn to a distance multiplier of the original's reach (a setting; 1 is the original's;
-   the default high on the desktop, `decisions.md` "Waiting" 5), the outer rings of regions included. The drawn ground
+   the default high on the desktop, `decisions.md` 2026-12-20), the outer rings of regions included. The drawn ground
    stays where the simulation's is: an aircraft on the runway neither floats nor sinks. Checked: blocks written by the
    tests give the meshes, layers and counts expected (every platform); the drawn surface's height under the points the
    references' player flew over equals `sim`'s `Ground` there, within a few cm (`map.md` "The ground's heights");
@@ -615,13 +615,13 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
    whose poses come each picture from the commands decoded by step 1 with the object's state words (the gear, flaps,
    surfaces, the turning and blinking slots at the picture's moment), the mirrored halves; the shading from the time
    of day's sun and ambient into the colour ramps of the frame's palette (continuous between a ramp's shades, or the
-   original's steps: "Waiting" 2); the shadow flattened along the sun by day as the original's, translucent, on the
+   original's steps: decided 2026-12-20); the shadow flattened along the sun by day as the original's, translucent, on the
    ground under it; the cells' objects at their places. **Farther and finer** (Marek, 2026-12-20): an object's draw
    distance the kind's times a multiplier (a setting, high by default on the desktop; 1 the original's); its level
    of detail chosen by its size on the screen at the window's resolution and field of view times a multiplier (at
    640 x 480, the original's field of view and 1, the original's choice); the cells' objects of every detail level
    kept unless the player asks fewer (the original's object detail of `su27.ini` a setting, not the default); an
-   object too small for its model drawn as a mark ("Waiting" 3). Checked: models written by the tests give the
+   object too small for its model drawn as a mark (decided 2026-12-20). Checked: models written by the tests give the
    meshes, the levels, the parts' poses (the pivots where classic's 16-bit transforms put them, within their rounding)
    (every platform); every model of `SHPLIB.LBB` builds (with the game); the level chosen at the original's settings
    equals classic's at every reference frame; `modern-agree-*` raised by the objects, both views (the player's Su-27
@@ -653,8 +653,8 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
    `decisions.md`, `architecture.md` "Time".
 9. **The cockpit and the HUD in 16:9** (`scene`, `render/modern`): the overlay list drawn at the window's resolution:
    the 640 x 480 coordinates scaled to the window's height and centred (`decisions.md` 2026-12-17), the world on both
-   sides; the cockpit's picture through the frame's palette as a texture, scaled cleanly ("Waiting" 4); the HUD's
-   lines, polygons and symbols as antialiased vectors at sub-pixel places, its texts and glyphs as "Waiting" 4 says
+   sides; the cockpit's picture through the frame's palette as a texture, scaled cleanly (its edges smoothed, decided 2026-12-20); the HUD's
+   lines, polygons and symbols as antialiased vectors at sub-pixel places, its texts and glyphs as outlines traced from the original's (decided 2026-12-20)
    (outlines traced from the original's own glyphs by default), its clip; the HUD's parts that lie on the world (the
    pitch line, the aircraft symbol by the bank, the heading tape, the waypoint's circle) made at each refresh from the
    smoothed attitude (step 7; the scene's HUD given those inputs, the numbers per simulation frame as now), so they
@@ -708,7 +708,7 @@ Common remaster features and other ideas, each picture-only (no trace moves; the
 simulation's, so finer ground only in its look, never its height), from the original's data only (anything new made by
 this program's own code: generated, not drawn by hand or taken from elsewhere), on the ES 2.0 base with any extra
 optional per platform. Value for the player, cost of the work, risk; Marek chooses which and in what order
-(`decisions.md` "Waiting" 6). Recommended first: E1, E2, E3, E4, E5, E6.
+(`decisions.md` 2026-12-20): first E4, E6, E5; the others later.
 
 | # | What | Value | Cost | Risk |
 |---|---|---|---|---|
