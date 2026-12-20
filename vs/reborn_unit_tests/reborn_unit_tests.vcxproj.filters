@@ -141,10 +141,22 @@
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\WorldDrawTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\WorldDrawGameTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\ViewsTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\OverlayTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\OverlayFramesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
@@ -193,6 +205,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\PipelineOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\HudOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt">

@@ -33,6 +33,36 @@
     <ClCompile Include="..\..\src\scene\Scene.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\TextFormat.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TextFormat.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Overlay.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Overlay.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\OverlayData.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\OverlayData.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Hud.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Hud.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Overlay2D.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Overlay2D.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <None Include="..\..\src\scene\CMakeLists.txt">
       <Filter>src\scene</Filter>
     </None>

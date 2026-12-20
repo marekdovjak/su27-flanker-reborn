@@ -141,6 +141,16 @@
     <ClCompile Include="..\..\src\scene\FrameSnapshot.cpp" />
     <ClInclude Include="..\..\src\scene\Scene.h" />
     <ClCompile Include="..\..\src\scene\Scene.cpp" />
+    <ClInclude Include="..\..\src\scene\TextFormat.h" />
+    <ClCompile Include="..\..\src\scene\TextFormat.cpp" />
+    <ClInclude Include="..\..\src\scene\Overlay.h" />
+    <ClCompile Include="..\..\src\scene\Overlay.cpp" />
+    <ClInclude Include="..\..\src\scene\OverlayData.h" />
+    <ClCompile Include="..\..\src\scene\OverlayData.cpp" />
+    <ClInclude Include="..\..\src\scene\Hud.h" />
+    <ClCompile Include="..\..\src\scene\Hud.cpp" />
+    <ClInclude Include="..\..\src\scene\Overlay2D.h" />
+    <ClCompile Include="..\..\src\scene\Overlay2D.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

@@ -144,6 +144,12 @@
     <ClCompile Include="..\..\src\render\classic\Clipper.cpp" />
     <ClInclude Include="..\..\src\render\classic\DrawList.h" />
     <ClCompile Include="..\..\src\render\classic\DrawList.cpp" />
+    <ClInclude Include="..\..\src\render\classic\Primitives.h" />
+    <ClCompile Include="..\..\src\render\classic\Primitives.cpp" />
+    <ClInclude Include="..\..\src\render\classic\WorldDraw.h" />
+    <ClCompile Include="..\..\src\render\classic\WorldDraw.cpp" />
+    <ClInclude Include="..\..\src\render\classic\OverlayDraw.h" />
+    <ClCompile Include="..\..\src\render\classic\OverlayDraw.cpp" />
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h" />
     <ClCompile Include="..\..\src\render\classic\FramePresenter.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>

@@ -45,6 +45,24 @@
     <ClCompile Include="..\..\src\render\classic\DrawList.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Primitives.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Primitives.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\WorldDraw.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\WorldDraw.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\OverlayDraw.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\OverlayDraw.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

@@ -48,6 +48,12 @@
     <ClCompile Include="..\..\src\app\Flight.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\FlightPictures.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\FlightPictures.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <None Include="..\..\src\app\CMakeLists.txt">
       <Filter>src\app</Filter>
     </None>
