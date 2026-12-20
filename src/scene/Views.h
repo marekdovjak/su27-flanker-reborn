@@ -52,12 +52,25 @@ struct ViewCorners
     int16_t distance = 0;
 };
 
+// The camera relative to the object it follows (scene.md "The views"), so a renderer that draws the objects between
+// the simulation's steps composes the camera each refresh from its subject's smoothed pose (render-modern.md
+// "Smooth motion"): the cockpit view's eye and look turned in the subject's axes, the outside view's offset in the
+// world's (its axes its own).
+struct CameraSubject
+{
+    uint16_t id = 0;                // the object (0: none; the camera drawn as it is)
+    bool turnsWithIt = false;       // the cockpit: `offset` and `look` in the subject's axes; else in the world's
+    core::fixed::Vector3i offset{}; // the eye from the subject's position (the cockpit: in the subject's axes)
+    core::fixed::Axes look{};       // the camera's axes (rows, 1.14): in the subject's axes, or the world's
+};
+
 // What a view gives the renderer's camera each picture.
 struct ViewCamera
 {
     core::fixed::Pose pose{}; // the camera in the world: axis 0 right, axis 1 down, axis 2 ahead
     ViewRect rect{};
     ViewCorners corners{};
+    CameraSubject subject{};
 };
 
 // The views' own commands besides the keys (the original's codes).

@@ -105,6 +105,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.look = look;
         }
+        else if (argument == "--smooth")
+        {
+            std::string_view way;
+            if (!value(way))
+            {
+                return false;
+            }
+            if (way != "off" && way != "interpolate" && way != "predict")
+            {
+                error = "--smooth takes off, interpolate or predict: " + std::string(way);
+                return false;
+            }
+            options.smooth = way;
+        }
         else if (argument == "--size")
         {
             std::string_view text;
@@ -314,6 +328,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "without --headless";
         return false;
     }
+    if (!options.smooth.empty() && (!flight || options.headless || options.modernPictures))
+    {
+        error = "--smooth needs a flight in the window: --play <track> or --mission <file> without --headless";
+        return false;
+    }
     if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0 || !options.press.empty()))
     {
         error = "--headless, --trace, --steps and --press need a flight: --play <track> or --mission <file>";
@@ -402,7 +421,7 @@ const char* usage()
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
-           "              [--frame-times <file>]                                       (a flight in the window)\n"
+           "              [--smooth off|interpolate|predict] [--frame-times <file>]    (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
@@ -445,6 +464,8 @@ const char* usage()
            "  --view outside    with a flight: the outside view chosen at the first step (the key F2)\n"
            "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
+           "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"
+           "                    (default: the settings', off)\n"
            "  --display-clock <hz>  the window's loop goes on by a refresh of that rate per picture, without\n"
            "                    waiting (for tests: a flight at 60, 144, 240 Hz, fast and the same each time)\n"
            "  --irregular-refreshes <seed>  with --display-clock: each refresh after a chance interval, a quarter\n"

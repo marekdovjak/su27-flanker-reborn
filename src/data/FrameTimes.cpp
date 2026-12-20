@@ -158,6 +158,20 @@ std::string_view frameTimesModeName(FrameTimesMode mode)
     return mode == FrameTimesMode::Modern ? "modern" : "classic";
 }
 
+std::string_view frameTimesSmoothName(FrameTimesSmooth smooth)
+{
+    switch (smooth)
+    {
+    case FrameTimesSmooth::Off:
+        return "off";
+    case FrameTimesSmooth::Interpolate:
+        return "interpolate";
+    case FrameTimesSmooth::Predict:
+        return "predict";
+    }
+    return "?";
+}
+
 size_t formatFrameTimesHead(const FrameTimesHead& head, std::span<char> out)
 {
     Text text{out};
@@ -202,6 +216,14 @@ size_t formatFrameTimeRecord(const FrameTimeRecord& record, std::span<char> out)
     text.add(frameTimesModeName(record.mode));
     text.add(' ');
     text.add(record.switched ? '1' : '0');
+    text.add(' ');
+    text.add(frameTimesSmoothName(record.smooth));
+    text.add(' ');
+    text.addSigned(record.behindUs);
+    text.add(' ');
+    text.addSigned(record.jumpMm);
+    text.add(' ');
+    text.addSigned(record.jumpMilliDegrees);
     text.add('\n');
     return text.ok ? text.length : 0;
 }
@@ -262,13 +284,15 @@ FrameTimesError FrameTimesReader::open(std::string_view text, FrameTimesHead& he
     {
         return error_ = FrameTimesError::NewerVersion;
     }
+    version_ = version;
+    const std::string_view columns = version < 2 ? kFrameTimesColumnsVersion1 : kFrameTimesColumns;
     while (nextLine(line))
     {
         position = 0;
         const std::string_view word = nextWord(line, position);
         if (word == "columns")
         {
-            if (line != kFrameTimesColumns)
+            if (line != columns)
             {
                 // The columns' words separated otherwise: compared word by word.
                 size_t a = 0;
@@ -276,7 +300,7 @@ FrameTimesError FrameTimesReader::open(std::string_view text, FrameTimesHead& he
                 for (;;)
                 {
                     const std::string_view x = nextWord(line, a);
-                    const std::string_view y = nextWord(kFrameTimesColumns, b);
+                    const std::string_view y = nextWord(columns, b);
                     if (x != y)
                     {
                         return error_ = FrameTimesError::NoColumns;
@@ -327,10 +351,11 @@ bool FrameTimesReader::next(FrameTimeRecord& record)
         return false;
     }
     size_t position = 0;
-    std::array<std::string_view, 12> words{};
-    for (std::string_view& word : words)
+    std::array<std::string_view, 16> words{};
+    const size_t count = version_ < 2 ? 12 : 16;
+    for (size_t i = 0; i < count; ++i)
     {
-        word = nextWord(line, position);
+        words[i] = nextWord(line, position);
     }
     record = FrameTimeRecord{};
     bool ok = nextWord(line, position).empty() && parseUnsigned(words[0], record.refresh) &&
@@ -368,6 +393,21 @@ bool FrameTimesReader::next(FrameTimeRecord& record)
     else
     {
         ok = false;
+    }
+    if (count == 16)
+    {
+        bool smoothFound = false;
+        for (const FrameTimesSmooth smooth :
+             {FrameTimesSmooth::Off, FrameTimesSmooth::Interpolate, FrameTimesSmooth::Predict})
+        {
+            if (words[12] == frameTimesSmoothName(smooth))
+            {
+                record.smooth = smooth;
+                smoothFound = true;
+            }
+        }
+        ok = ok && smoothFound && parseSigned(words[13], record.behindUs) && parseSigned(words[14], record.jumpMm) &&
+             parseSigned(words[15], record.jumpMilliDegrees);
     }
     if (!ok)
     {

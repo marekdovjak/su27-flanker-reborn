@@ -234,8 +234,9 @@ void ModernRenderer::setPalette(const data::FramePalette& palette)
 
 void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height)
 {
-    (void)sinceStepUs;
     report_ = DrawReport{};
+    // The objects' poses and the camera for the picture's moment (the snapshot's own with the smooth motion off).
+    motion_.refresh(snapshot, sinceStepUs);
     if (gl_ == nullptr || width <= 0 || height <= 0)
     {
         return;
@@ -256,10 +257,14 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
 
     ModernCamera camera;
     if (!haveTables_ || !snapshot.viewDrawn ||
-        !camera.place(snapshot.camera, CameraTarget{width, height, fieldOfView_}))
+        !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_}))
     {
         drawOverlay(nullptr, snapshot, width, height); // the overlay without a world (its HUD where the list has it)
         return;
+    }
+    if (motion_.report().smoothed)
+    {
+        camera.refine(motion_.cameraPose());
     }
     report_.placed = true;
 
@@ -286,30 +291,43 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
     {
         return;
     }
-    // The HUD anchored where its aircraft's nose is projected.
+    // The HUD anchored where its aircraft's nose is projected, its attitude the step's moved by the aircraft's turn
+    // to the picture's moment (none with the smooth motion off).
     const scene::HudRecord& hud = overlayList_->hud();
     HudShift shift{};
     bool anchored = false;
+    scene::HudAttitude attitude = scene::hudAttitude(hud.inputs);
     for (size_t i = 0; camera != nullptr && hud.drawn && i < snapshot.objectCount; ++i)
     {
-        if (snapshot.objects[i].id == hud.subjectId)
+        if (snapshot.objects[i].id != hud.subjectId)
         {
-            float x = 0.0f;
-            float y = 0.0f;
-            anchored = noseOnOverlay(*camera, overlayMapping(width, height),
-                                     snapshot.objects[i].drawn.axes.axis[0], x, y);
-            shift = anchored ? hudShift(hud, x, y) : HudShift{};
-            break;
+            continue;
         }
+        const bool smoothed = motion_.report().smoothed && i < motion_.objectCount();
+        Vec3 nose{static_cast<float>(snapshot.objects[i].drawn.axes.axis[0].x),
+                  static_cast<float>(snapshot.objects[i].drawn.axes.axis[0].y),
+                  static_cast<float>(snapshot.objects[i].drawn.axes.axis[0].z)};
+        if (smoothed)
+        {
+            const scene::smooth::Axes3d& moment = motion_.object(i).axes;
+            nose = Vec3{static_cast<float>(moment[0].x), static_cast<float>(moment[0].y),
+                        static_cast<float>(moment[0].z)};
+            const scene::smooth::StepPose step = scene::smooth::stepPose(snapshot.objects[i].pose, {});
+            attitude = attitudeAt(attitude, step.axes, moment);
+        }
+        float x = 0.0f;
+        float y = 0.0f;
+        anchored = noseOnOverlay(*camera, overlayMapping(width, height), nose, x, y);
+        shift = anchored ? hudShift(hud, x, y) : HudShift{};
+        break;
     }
-    // The HUD's attitude: the latest step's (smoothed between the steps with M5 step 7).
-    overlay_.draw(*overlayList_, *overlayData_, snapshot.palette, snapshot.camera.rect, scene::hudAttitude(hud.inputs),
-                  shift, anchored, width, height);
+    overlay_.draw(*overlayList_, *overlayData_, snapshot.palette, snapshot.camera.rect, attitude, shift, anchored,
+                  width, height);
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
-    const size_t count = skyBackdrop(camera, snapshot.camera, tables_, snapshot.palette, look_, backdrop_);
+    const size_t count = skyBackdrop(camera, motion_.camera(), tables_, snapshot.palette, look_, backdrop_);
     report_.backdropVertices = count;
     if (count == 0)
     {

@@ -7,7 +7,9 @@
 
 #include "core/Pose.h"
 #include "render/modern/ModernCamera.h"
+#include "scene/Hud.h"
 #include "scene/Overlay.h"
+#include "scene/PoseSmoothing.h"
 
 #include <cstdint>
 
@@ -57,8 +59,7 @@ constexpr bool hudPart(scene::OverlayPart part)
 
 // The HUD's anchor: the overlay's place where the direction `nose` (the subject's axis 0, 1.14) is projected by the
 // camera, half a pixel higher as the backdrop draws its horizon; false when it is not ahead.
-bool noseOnOverlay(const ModernCamera& camera, const OverlayMapping& mapping, const core::fixed::Vector3s& nose,
-                   float& x, float& y);
+bool noseOnOverlay(const ModernCamera& camera, const OverlayMapping& mapping, const Vec3& nose, float& x, float& y);
 
 // How far the HUD's items move so its boresight (the centre of the HUD's centre pixel, from the record's state) lies
 // on the nose's place; (0, 0) without a HUD.
@@ -68,5 +69,21 @@ struct HudShift
     float y = 0.0f;
 };
 HudShift hudShift(const scene::HudRecord& hud, float noseX, float noseY);
+
+// A body's heading, pitch and bank from its axes (unit vectors in the world), as the simulation takes the player's
+// from its pose (0x4000 a turn): the heading `atan2(-nose.z, nose.x)`, the bank `atan2(-wing.y, up.y)`, the pitch
+// `atan2(nose.y, |nose.xz|)`.
+struct HudAngles
+{
+    double heading = 0.0;
+    double pitch = 0.0;
+    double bank = 0.0;
+};
+HudAngles hudAngles(const scene::smooth::Axes3d& axes);
+
+// The HUD's attitude at the picture's moment: the step's (its inputs') moved by the subject's turn from its step's
+// axes to the moment's (each angle's difference, the shorter way round).
+scene::HudAttitude attitudeAt(const scene::HudAttitude& step, const scene::smooth::Axes3d& stepAxes,
+                              const scene::smooth::Axes3d& momentAxes);
 
 } // namespace reborn::render::modern

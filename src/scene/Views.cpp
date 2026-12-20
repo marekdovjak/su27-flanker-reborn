@@ -257,6 +257,7 @@ bool Views::frame(sim::World& world)
 {
     followPlayer(world);
     drawn = false;
+    camera.subject = CameraSubject{};
     if (!alive(world.objects.find(subjectId)) && !playerGone(world) && world.objects.find(subjectId) == nullptr)
     {
         return false;
@@ -524,13 +525,26 @@ void Views::cockpitDraw(sim::World& world)
                          x86::add(pose.position.z, int32_t{offset.z})};
     }
     const fixed::TrigTables trig = world.game.trigTables();
+    // The same turns on the subject's own axes give the look in them (the renderer's smooth motion).
+    CameraSubject& relative = camera.subject;
+    relative.id = subject->id;
+    relative.turnsWithIt = true;
+    relative.look.axis = {Vector3s{0, 0, 0x4000}, Vector3s{0, -0x4000, 0}, Vector3s{0x4000, 0, 0}};
+    relative.offset = Vector3i{0, 0, 0};
+    if (!ejected)
+    {
+        const std::array<int16_t, 3>& eye = world.game.views.pilotEye;
+        relative.offset = Vector3i{eye[0], eye[1], eye[2]};
+    }
     if (cockpit.lookHeading != 0)
     {
         fixed::turnHeading(trig, pose.axes, cockpit.lookHeading);
+        fixed::turnHeading(trig, relative.look, cockpit.lookHeading);
     }
     if (cockpit.lookPitch != 0)
     {
         fixed::turnRoll(trig, pose.axes, cockpit.lookPitch);
+        fixed::turnRoll(trig, relative.look, cockpit.lookPitch);
     }
     if (!ejected)
     {
@@ -792,6 +806,13 @@ void Views::outsideDraw(sim::World& world)
     eyeHeight = eye.y;
     camera.pose.axes = fixed::lookAlong(outsideDirection, Vector3s{0, -0x4000, 0}, 0xFF, camera.pose.axes.axis[1]);
     camera.pose.position = eye;
+    // The camera relative to the object watched: its offset and axes in the world's.
+    const fixed::Pose& watchedPose = watched->drawn;
+    camera.subject =
+        CameraSubject{watched->id, false,
+                      Vector3i{x86::sub(eye.x, watchedPose.position.x), x86::sub(eye.y, watchedPose.position.y),
+                               x86::sub(eye.z, watchedPose.position.z)},
+                      camera.pose.axes};
     drawn = true;
 }
 

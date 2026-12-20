@@ -236,6 +236,7 @@
     <ClCompile Include="..\..\tests\unit\scene\PictureDataTests.cpp">
       <ObjectFileName>$(IntDir)tests_unit_scene\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>

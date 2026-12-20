@@ -9,6 +9,7 @@
 
 #include "core/Pose.h"
 #include "core/Types.h"
+#include "scene/PoseSmoothing.h"
 #include "scene/Views.h"
 
 #include <array>
@@ -55,8 +56,14 @@ public:
     // corners' distance 0 or less, an axis of no length): nothing is drawn then.
     bool place(const scene::ViewCamera& view, const CameraTarget& target);
 
+    // The smooth motion's exact pose of the camera after `place` (render-modern.md "Smooth motion"): its position
+    // between the integers (the part past them kept apart) and its axes as they are (right, down, ahead).
+    void refine(const scene::smooth::SmoothPose& pose);
+
     // A position of the world relative to the camera: the difference in 64 bits, then floats (world units, y up).
     Vec3 relative(const core::fixed::Vector3i& point) const;
+    // The same of a smoothed position (world units, between the integers).
+    Vec3 relativeSmoothed(const scene::smooth::Vec3d& point) const;
     // A direction or a relative position in the camera's axes: x right, y down, z ahead.
     Vec3 toCamera(const Vec3& relative) const;
     // A point in the camera's axes to the target's pixels (from the top left, continuous: pixel i spans i..i+1);
@@ -76,6 +83,7 @@ public:
     void matrix(float nearPlane, float farPlane, std::array<float, 16>& out) const;
 
     core::fixed::Vector3i position{}; // the simulation's integers
+    Vec3 fraction{};                  // the smoothed position's part past them (0 unless refined)
     std::array<Vec3, 3> axes{};       // the camera's right, down and ahead in the world (unit length)
     int32_t width = 0;
     int32_t height = 0;

@@ -12,10 +12,28 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\render\modern\ModernCamera.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernCamera.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SkyBackdrop.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\ModernRenderer.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\SmoothMotion.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
     <None Include="..\..\src\render\modern\CMakeLists.txt">

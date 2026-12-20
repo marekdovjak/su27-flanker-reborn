@@ -12,6 +12,9 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
     snapshot.picture = picture;
     snapshot.timeMs = world.frameClock.timeMs;
     snapshot.timeSteps = static_cast<int32_t>(world.frameClock.steps);
+    snapshot.stepClock = world.clock;
+    snapshot.stepsPerSecond = world.rates.stepsPerSecond;
+    snapshot.speed = world.frameClock.speed;
     snapshot.viewDrawn = views.drawn;
     snapshot.view = views.current;
     snapshot.camera = views.camera;
@@ -38,10 +41,27 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
         out.flags = object->flags;
         out.side = object->side;
         out.drawn = object->drawn;
+        // The step's own pose where the frame predicted the drawn one (kObjectFlightModel); the player's velocity its
+        // aircraft's, the others' theirs (both world units a step).
+        const bool predicted = (object->flags & sim::kObjectFlightModel) != 0;
+        out.pose = predicted ? object->pose : object->drawn;
+        out.velocity = object == &world.player ? world.player.aircraftVelocity : object->velocity;
         out.afterGround = false;
         out.states = {};
         out.stateCount = object == &world.player ? playerStateWords(world, out.states) : uint8_t{0};
     }
+}
+
+double stepTimeUs(const FrameSnapshot& snapshot)
+{
+    const uint32_t perSecond = snapshot.stepsPerSecond == 0 ? 16u : snapshot.stepsPerSecond;
+    return static_cast<double>(snapshot.stepClock) * 1000000.0 / static_cast<double>(perSecond);
+}
+
+double stepLengthUs(const FrameSnapshot& snapshot)
+{
+    const uint32_t perSecond = snapshot.stepsPerSecond == 0 ? 16u : snapshot.stepsPerSecond;
+    return 1000000.0 / static_cast<double>(perSecond);
 }
 
 uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStateWords>& states)

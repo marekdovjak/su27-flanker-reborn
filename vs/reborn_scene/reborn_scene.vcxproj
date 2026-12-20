@@ -161,6 +161,8 @@
     <ClCompile Include="..\..\src\scene\ModelParts.cpp" />
     <ClInclude Include="..\..\src\scene\PictureLooks.h" />
     <ClCompile Include="..\..\src\scene\PictureLooks.cpp" />
+    <ClInclude Include="..\..\src\scene\PoseSmoothing.h" />
+    <ClCompile Include="..\..\src\scene\PoseSmoothing.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

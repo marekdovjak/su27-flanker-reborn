@@ -41,6 +41,25 @@ const char* modeName(Mode mode)
     return mode == Mode::Modern ? "the modern picture" : "classic flat";
 }
 
+render::modern::SmoothWay smoothWay(data::SmoothSetting smooth)
+{
+    return smooth == data::SmoothSetting::Interpolate ? render::modern::SmoothWay::Interpolate
+           : smooth == data::SmoothSetting::Predict   ? render::modern::SmoothWay::Predict
+                                                      : render::modern::SmoothWay::Off;
+}
+
+data::FrameTimesSmooth frameTimesSmooth(render::modern::SmoothWay way)
+{
+    return way == render::modern::SmoothWay::Interpolate ? data::FrameTimesSmooth::Interpolate
+           : way == render::modern::SmoothWay::Predict   ? data::FrameTimesSmooth::Predict
+                                                         : data::FrameTimesSmooth::Off;
+}
+
+int64_t rounded(double v)
+{
+    return static_cast<int64_t>(v < 0.0 ? v - 0.5 : v + 0.5);
+}
+
 std::string baseName(const std::string& path)
 {
     const size_t slash = path.find_last_of("/\\");
@@ -146,6 +165,7 @@ int runWindowFlight(const Options& options)
         }
         modernMade = true;
         setUpModern(modern, pictures, settings);
+        modern.setSmooth(smoothWay(settings.smooth));
         modern.setDepthBits(display.window.depthBits());
         display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
         display.presenter.setPalette(pictures.palette());
@@ -175,7 +195,8 @@ int runWindowFlight(const Options& options)
                   ? " at irregular refreshes (seed " + std::to_string(options.irregularRefreshes) + ")"
                   : "") +
              ", " + std::to_string(display.window.samples()) + " samples, " + std::to_string(pixelsWide) + " x " +
-             std::to_string(pixelsHigh) + " pixels")
+             std::to_string(pixelsHigh) + " pixels; smooth motion " +
+             std::string(data::smoothSettingName(settings.smooth)))
                 .c_str());
     }
 
@@ -200,6 +221,9 @@ int runWindowFlight(const Options& options)
     std::array<uint8_t, 2> codes{};
     const uint64_t startUs = platform::microseconds();
     uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
+    // The loop's clock at the moment the latest frame stands for: when it was due (the pacing's), so the simulation's
+    // time of the frame and the loop's clock since that moment give the picture's moment (the smooth motion's).
+    uint64_t latestDueUs = startUs;
     uint64_t lastSwapUs = 0;
     // The loop's clock: the wall clock's, or with --display-clock a refresh of that rate per picture; with
     // --irregular-refreshes each refresh after a chance interval of a quarter to three of the clock's refreshes.
@@ -301,11 +325,20 @@ int runWindowFlight(const Options& options)
                 run.windowKey(code);
             }
             keys.clear();
+            // The frame was due at the pacing's moment (none yet at the first, or later than a second: now).
+            const int32_t lateMs = static_cast<int32_t>(now - clock.nextDueMs);
+            latestDueUs = clock.nextDueMs == 0 || lateMs < 0 || lateMs > 1000
+                              ? refreshUs
+                              : (refreshUs / 1000 - static_cast<uint64_t>(lateMs)) * 1000;
             const uint64_t frameStart = platform::microseconds();
             const bool flying = run.windowFrame(now);
             frameUs = static_cast<int64_t>(platform::microseconds() - frameStart);
             ++frames;
             latestFrameUs = refreshUs;
+            if (modernMade)
+            {
+                modern.takeFrame(pictures.snapshot()); // whatever is shown: the smooth motion keeps the latest steps
+            }
             clock.present(displayClock != 0 ? now : static_cast<uint32_t>(platform::milliseconds()));
             if (!pictures.error().empty())
             {
@@ -337,7 +370,7 @@ int runWindowFlight(const Options& options)
         }
         else
         {
-            modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestFrameUs), width, height);
+            modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
         }
         if (gpuMeasured)
         {
@@ -380,6 +413,16 @@ int runWindowFlight(const Options& options)
             record.missed = missed;
             record.mode = mode == Mode::Modern ? data::FrameTimesMode::Modern : data::FrameTimesMode::Classic;
             record.switched = switchedNow;
+            if (mode == Mode::Modern)
+            {
+                // The smooth motion's measures (M5 step 8): the drawn state behind the picture's moment, and
+                // prediction's correction of the camera's subject when a step came (world units are 1/32 m).
+                const render::modern::SmoothReport& smooth = modern.motion().report();
+                record.smooth = frameTimesSmooth(smooth.way);
+                record.behindUs = rounded(smooth.behindUs());
+                record.jumpMm = rounded(smooth.subjectJumpUnits * 1000.0 / 32.0);
+                record.jumpMilliDegrees = rounded(smooth.subjectJumpDegrees * 1000.0);
+            }
             frameTimes.add(record, gpuMeasured);
             frameTimes.flush(gpuTimer, false);
         }
@@ -441,7 +484,7 @@ int runWindowFlight(const Options& options)
             std::vector<uint8_t> rgba(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
             const uint64_t nowUs = loopUs();
             if (width <= 0 || height <= 0 ||
-                !modern.capture(pictures.snapshot(), static_cast<int64_t>(nowUs - latestFrameUs), width, height, rgba))
+                !modern.capture(pictures.snapshot(), static_cast<int64_t>(nowUs - latestDueUs), width, height, rgba))
             {
                 platform::log("The capture cannot be drawn: the driver draws no picture off the window");
                 failed = true;

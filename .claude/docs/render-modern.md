@@ -2,22 +2,25 @@
 
 ## Overview
 
-`render/modern` draws a flight's picture from the frame snapshot with OpenGL (ES 2.0's features, `render-gl.md`) at
-the window's own resolution: the picture F12 shows by default (`app.md` "The modern picture"). It reads only the
-snapshot and the scene's overlay list; nothing it does reaches the simulation. State (M5 steps 4 and 9): the camera,
-the sky's and the ground's bands as a backdrop in two looks, the sun's picture, the depth's passes (empty so far), the
-2D overlay (the cockpit, the HUD, the status line) at the target's resolution. The ground's tiles and meshes, the
-objects and models come with M5 steps 5 and 6 (`roadmap-plan.md`). Each step is measured against
-classic flat by the share of the view's pixels whose colours agree (`verification.md` "The modern picture against
-classic flat").
+`render/modern` draws a flight's picture from the frame snapshot with OpenGL (ES 2.0's features, `render-gl.md`) at the
+window's own resolution: the picture F12 shows by default (`app.md` "The modern picture"). It reads only the snapshot;
+nothing it does reaches the simulation but the scene's overlay list it draws. State (M5 steps 7 and 9): the camera, the
+sky's and the ground's bands as a backdrop in two looks, the sun's picture, the depth's passes (empty so far), the
+smooth motion between the simulation's steps in three ways (off, interpolation, prediction; Marek chooses after step
+8's measurement), the 2D overlay (the cockpit, the HUD, the status line) at the target's resolution. The ground's tiles
+and meshes, the objects and models come with M5 steps 5 and 6 (`roadmap-plan.md`). Each step is measured
+against classic flat by the share of the view's pixels whose colours agree (`verification.md` "The modern picture
+against classic flat").
 
 ## Scope
 
-Owns the modern picture: its camera, the backdrop, the sun, the depth's passes, the 2D overlay's drawing, its shaders
-and the pictures it captures for the comparison. Not here: the view's camera, the palette, the bands' tables and their
-colours, the overlay's list, its parts and the HUD's world-bound parts made again (`scene.md`, `models.md`), the
-glyphs traced (`pictures.md` "The glyphs traced"), the GL layer (`render-gl.md`), the classic renderer the comparison is made with (`render-classic.md`),
-the window's loop and the modern pictures' run (`app.md`), the RGB comparison (`frames.md` "frame-diff").
+Owns the modern picture: its camera, the backdrop, the sun, the depth's passes, the smooth motion (the steps kept, the
+poses and the camera made for a refresh's moment), the 2D overlay's drawing, its shaders and the pictures it captures
+for the comparison. The smooth motion's math on single poses is `scene`'s (`scene.md` "The smooth motion's math").
+Not here: the view's camera, the palette, the bands' tables and their colours, the overlay's list, its parts and the
+HUD's world-bound parts made again (`scene.md`, `models.md`), the glyphs traced (`pictures.md` "The glyphs traced"), the GL layer (`render-gl.md`), the classic
+renderer the comparison is made with (`render-classic.md`), the window's loop and the modern pictures' run (`app.md`),
+the RGB comparison (`frames.md` "frame-diff").
 
 ## Key Files
 
@@ -26,16 +29,19 @@ the window's loop and the modern pictures' run (`app.md`), the RGB comparison (`
 - `src/render/modern/SkyBackdrop.h`, `src/render/modern/SkyBackdrop.cpp` — the elevation over the target, the bands'
   slices, the backdrop's triangles in both looks, the sun's place.
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
-  tables and the sun's picture given, a picture drawn, a picture captured.
+  tables and the sun's picture given, the frames handed over, a picture drawn, a picture captured.
+- `src/render/modern/SmoothMotion.h`, `src/render/modern/SmoothMotion.cpp` — the smooth motion: the latest steps
+  kept and paired, the picture's moment, the three ways, the camera composed, the report for the frame times.
 - `src/render/modern/OverlayLayout.h`, `src/render/modern/OverlayLayout.cpp` — the overlay's mapping onto a target,
-  the HUD's anchor at the nose (portable, no GL).
+  the HUD's anchor at the nose and its attitude at the picture's moment (portable, no GL).
 - `src/render/modern/ModernOverlay.h`, `src/render/modern/ModernOverlay.cpp` — the 2D overlay drawn: the vectors, the
   glyphs' atlas, the cockpit's pictures kept and smoothed, the HUD's world-bound parts, the status line.
 - `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `render/gl`).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings and the game's
   `sun.img`; the modern pictures beside the classic frames (`app.md`).
-- `tests/gl/ModernTests.cpp`, `tests/gl/ModernOverlayTests.cpp`, `tests/gl/GlTestContext.h` — its tests in
-  `reborn_gl_tests`.
+- `tests/gl/ModernTests.cpp`, `tests/gl/GlTestContext.h` — its tests in `reborn_gl_tests`.
+- `tests/gl/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context needed).
+- `tests/gl/ModernOverlayTests.cpp` — the overlay's mapping, the HUD's anchor and attitude, the overlay drawn.
 - `tests/modern/`, `tests/tools/ModernAgree.cmake` — the comparison with classic flat per reference flight.
 
 ## The camera
@@ -94,6 +100,57 @@ nearest sampling; its hot spot (forms 1 and 2; form 0's top left corner, `render
 projected place, scaled by the target's pixels per the original's, its corner on whole pixels. The glare is the
 palette's (`scene.md`).
 
+## Smooth motion
+
+The simulation's state moves once a step (1/16 s; our live flights' split is 0, `decisions.md` 2026-12-19) and its
+frames come at most 32 times a second; a display refreshes 60 to 240 times. The smooth motion draws each refresh at
+its own moment, every object and the camera alike, by one of three ways (`smooth` in the settings, `--smooth`;
+`app.md`). Which is the default is Marek's choice after M5 step 8's measurement (`decisions.md` "Waiting" 1).
+
+- **The hand-over** (`takeFrame`): the window gives each simulation frame's snapshot as it ran, whatever is shown
+  (`app.md` "A flight in the window"). A frame with a new step is kept beside the latest steps (`kKeptSteps`), its
+  objects paired by id with the step before (the same place in the list first, else searched); a frame without a
+  step replaces the latest (the same state; its view, camera and palette); steps farther apart than
+  `kMostStepsApart` (or at another rate of steps) are a jump of the clock: the steps kept are dropped. Each frame's
+  advance of the flight's time is kept for the frames' spacing (the largest of the latest `kFrameSpans`).
+- **The picture's moment** (each refresh, `refresh`): the latest frame's time plus the loop's clock since that frame
+  was due (the pacing's moment, so the frame's time and the loop's clock go on together; `app.md`) times the clock's
+  speed (0 stopped: the moment stays). It never goes back from the refresh before unless it moved more than
+  `kClockJumpSteps` steps (`scene`'s `PictureClock`).
+- **Off**: the snapshot as it is: the drawn poses (with the original's own prediction of the files below `FM15`) and
+  the view's camera; the picture of the classic modes.
+- **Interpolation**: the moment a step and the frames' spacing earlier (a step's state is known only at the frame
+  after its moment; with less the picture would wait at every step), between the two kept steps around it, positions
+  on the Hermite curve by the steps' speeds, orientations by the shortest turn; never back from the refresh before
+  (held instead, as when the delay grows with the time sped up). Behind the newest state by that delay; nothing
+  ahead of the simulation.
+- **Prediction**: from the latest step, positions on by its speed (the two latest steps' move where the speed does
+  not describe it), orientations on by the turn of the two latest steps, at most a step and the frames' spacing ahead
+  (then held until the next frame). When the next step comes, the pose shown at the refresh before is compared with
+  the new prediction at that moment and the difference eased away over `kEaseRefreshes` refreshes (each refresh moves
+  the pose by at most the difference's share); only for objects the last refresh drew (not after classic flat was
+  shown, nor after a jump of the clock).
+- **The poses** are the step's own (`DrawnObject::pose`, without the original's prediction) with its velocity (world
+  units a step); positions in doubles of world units, orientations as quaternions (`scene.md` "The smooth motion's
+  math"). The step's length is the snapshots' (`stepsPerSecond`), never assumed: at 1/128 s steps the same. An
+  object new (not in the steps paired), a jump of the clock or a snapshot the window did not hand over (a capture,
+  the modern pictures) is drawn as the latest at once.
+- **The camera** each refresh from its subject's smoothed pose and the view's camera relative to it (`scene.md` "The
+  frame snapshot"): the cockpit's eye and look turned in the subject's axes, the outside view's offset added in the
+  world's with the view's own axes; a view changed takes effect at once. The renderer places its camera from it twice:
+  rounded to the simulation's integers and 1.14 axes for what is computed as the original's (the sky's elevations,
+  `skyBackdrop`), then `ModernCamera::refine` with the exact pose (the position's part past the integers kept apart:
+  `relative` and `relativeSmoothed` subtract it).
+- **The moment's other uses**: `momentSteps` and `momentFraction` give the scene's turning and blinking slots at the
+  poses' moment (`scene`'s `SceneSlots::set` with a fraction, `models.md` "The scene's slots"); `timeOfDay` is the
+  time of day of the step the moment lies in (the palette stays the latest frame's).
+- **The report** (`SmoothReport`, the frame times' columns, `app.md` "The frame times"): the moment, the moment the
+  poses stand for, how far behind the picture's moment they are in the wall clock's µs, the reach, and prediction's
+  correction when a step came (the camera's subject's in units and degrees, the largest of any object, how many).
+  M5 step 8 measures by it. The player's eight 128 Hz poses of a step are not handed over (**planned** if step 8 asks
+  for them: `sim` would give them to the snapshot as a record only, and interpolation would follow them for the
+  player).
+
 ## The overlay
 
 The scene's overlay list as each picture makes it (`scene.md` "The 2D overlay"; the app gives it with
@@ -128,17 +185,23 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the
   original's own is about 1.4 pixels off: at 640 x 480 the shift is that much). Its glass (the clip) stays. The
   world-bound parts (`scene`'s `drawHudWorld`: the waypoint circle, the heading tape, the aircraft symbol by bank, the
-  pitch line) are made again each refresh from the attitude (`hudAttitude` of the latest step's inputs; M5 step 7's
-  smoothing feeds it later) at sub-pixel places and drawn where the list began them; the list's own items of those
-  parts left out; the numbers stay the step's.
+  pitch line) are made again each refresh from the attitude at the picture's moment at sub-pixel places and drawn
+  where the list began them; the list's own items of those parts left out; the numbers stay the step's. The attitude
+  is the step's (`hudAttitude` of the HUD's inputs), moved, while the smooth motion makes the poses, by the subject's
+  turn from its step pose to its pose at the moment (`attitudeAt`: the heading, pitch and bank of both poses' axes as
+  the simulation takes them from its axes, their differences added); the nose the anchor is taken from is the
+  subject's pose at the moment too.
 
 ## Drawing and capturing
 
-`ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the viewport, the clear, the camera placed (only the
-overlay without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes, the
-overlay; what it did in `report()` and `overlayReport()`. `capture` draws into a target of its own (`render-gl.md` "Drawing with the layer") and reads its RGBA
-pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The flight's pictures"). The shaders
-are GLSL ES 1.00, high precision where the fragment shader has it.
+`ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the smooth motion's refresh (its poses and camera; the
+snapshot's own when off or not handed over), the viewport, the clear, the camera placed from the smooth motion's
+(only the overlay without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's
+passes, the overlay; what it did in `report()`, the overlay's in `overlayReport()`, the smooth motion's in
+`motion().report()`. The objects' poses for a picture are
+`motion().object(i)` of the snapshot's object i. `capture` draws into a target of its own (`render-gl.md` "Drawing with
+the layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The
+flight's pictures"). The shaders are GLSL ES 1.00, high precision where the fragment shader has it.
 
 ## Tests
 
@@ -148,21 +211,34 @@ projection at 640 x 480, the vertical angle kept at 16:9, the field of view's se
 places than passes, and the bands' slices (the thin bands skipped, a level view); with the hidden window's context
 the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
-camera) and the depth's passes reported. `tests/gl/ModernOverlayTests.cpp`: the overlay's mapping (centred, the status
-line across), the HUD's pitch line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080
-(computed: the cockpit's look pitch, the nose's place against the backdrop's elevation 0), and drawn with the context:
-at 640 x 480 a rectangle and a level line on classic's pixels, outside the view black; a text's glyph traced once, the
-status line's bar across 1920 x 1080. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights:
+camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights:
 the world's share and the overlay's (`overlay`, `overlay-average`).
+
+`tests/gl/ModernOverlayTests.cpp`: without a context the overlay's mapping (centred, the status line across), the
+HUD's pitch line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the
+cockpit's look pitch, the nose's place against the backdrop's elevation 0), the HUD's angles of axes as the
+simulation's and its attitude moved by a turn; with the context, at 640 x 480 a rectangle and a level line on
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080.
+
+`tests/gl/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
+draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the
+cockpit's eye and look composed in the subject's axes; prediction exact for a constant motion, held at its reach, a
+slower step's correction eased with each refresh's jump within the correction's share; a new object, a jump of the
+clock and a snapshot not handed over drawn as they are; frames paced every 31 ms with refreshes at 144 Hz: every
+refresh moves a constant motion by the same distance in both ways (no hold, no jump). The math itself:
+`tests/unit/scene/SmoothingTests.cpp` (`scene.md` "Tests"). The same trace with each way: `app-window-smooth-*` and
+`app-window-independence-smooth-*` (`app.md` "Tests").
 
 ## Traps
 
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes.
-- The renderer holds the backdrop's corners and the tables (hundreds of KB): make it on the heap. The overlay's tracer
-  and pictures' buffers are its own heap blocks (megabytes).
+- The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make
+  it on the heap. The overlay's tracer and pictures' buffers are its own heap blocks (megabytes).
 - GLSL ES 1.00: `half` is reserved, a loop's index is an `int` with a constant bound (the shim's `for (next ...)` with
   a float made an `int` loop and a `break`).
 - The overlay draws into the bound framebuffer: drawing a glyph into the atlas or a picture into its kept target binds
   their own; the one bound before (`GL_FRAMEBUFFER_BINDING`, a capture's target) and the viewport are put back.
+- `ModernCamera::relative` of a braced position is the integer one; a smoothed position goes to
+  `relativeSmoothed` (an overload of the same name would make `relative({x, y, z})` ambiguous).
 - The pattern's rows go by the target's rows from its top (`gl_FragCoord` counts from the bottom): the fragment
   shader counts them from the target's height.

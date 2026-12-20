@@ -21,7 +21,9 @@ Owns: `src/scene/`; the views and their cameras' poses, rectangles and corners; 
 the cockpit's pictures are mapped again; the frame snapshot; the frames' inputs as this code writes them; the 2D
 overlay's list, the HUD, the status line and the texts' formatting, the overlay's tables read from `FSIM.LBB`
 (`src/data/OverlayTables.*`); the picture's shared data (the objects' models loaded, the map's blocks a renderer
-keeps, the scene's slots, a colour word's resolution and shade, a part's commands decoded, the bands and the styles).
+keeps, the scene's slots, a colour word's resolution and shade, a part's commands decoded, the bands and the styles);
+the smooth motion's math on poses ("The smooth motion's math"; the steps kept and the ways are the modern renderer's,
+`render-modern.md` "Smooth motion").
 Does not
 own: the time of day's computation and the drawn poses' prediction, which the simulation keeps (`sim.md` "The time of
 day", "The drawn poses"), the view keys' way through the key handler (`sim.md` "The keys"), the renderer's camera and
@@ -58,6 +60,8 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/ModelParts.h`, `src/scene/ModelParts.cpp` — a part's visibility and its commands decoded.
 - `src/scene/PictureLooks.h`, `src/scene/PictureLooks.cpp` — the sky's bands with the ground's levels, the ground's
   and the meshes' styles.
+- `src/scene/PoseSmoothing.h`, `src/scene/PoseSmoothing.cpp` — the smooth motion's math: the square root and the
+  trigonometry, quaternions, interpolation, prediction, the correction eased, the picture's clock.
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/scene/ViewsTests.cpp` — the cockpit's command and pan, its corners, the fade, the blend, the glare, the
   time of day's cadence and cockpit light, the drawn poses' shift, the view keys (every platform).
@@ -67,6 +71,8 @@ layout"), the frames' file (`frames.md`).
   list drawn (every platform).
 - `tests/unit/scene/PictureDataTests.cpp` — the scene's slots, the colour words and shades, the random numbers, a
   part's visibility and commands, the bands' levels and the styles (every platform).
+- `tests/unit/scene/SmoothingTests.cpp` — the smooth motion's math on poses the tests give, the scene's slots between
+  the steps (every platform).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
   (the desktop, with the game and the frames).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
@@ -135,7 +141,9 @@ let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`
 Its camera each picture: the subject's drawn pose with its axes reordered (axis 0 the aircraft's axis 2, axis 1 its
 axis 1 reversed, axis 2 its axis 0), the pilot's eye (`561, 74, 0`, through the player's drawn axes) added unless
 ejected, turned by the look's heading and pitch; the g the player's `accel.y` (1 for 0; 2 ejected), the eye's height
-the player's drawn height.
+the player's drawn height. The camera relative to its subject (`CameraSubject`, for the modern renderer's smooth
+motion): the subject's id, the eye (the pilot's eye, 0 when ejected) and the look (the reordered axes turned by the
+same heading and pitch, so the camera's axes in the subject's axes, 1.14).
 
 **The outside view** (F2). Its object must have flags `0x1010` and not `0x100`; its distance `0x40` (in 1/64 of the
 object's kind's radius; the whole kind indexes the kinds here), heading `-0x555`, pitch `0x1C7` at the start. Entered:
@@ -150,8 +158,9 @@ ship, `0x80` a ground unit, else `0x20`), the direction from the angles (`y = -s
 (heading + 4) × -cos(pitch + 10) >> 14`), the distance × the radius at most 96,000 and the offset the direction × it
 (64-bit products `>> 14`); a ground unit's camera raised by the radius × `(distance / 6 - 8)`. Each picture: the eye
 the object's drawn position less the offset; below `0x20` the pitch is raised (numpad 8) while below `0xE38`; the camera
-looks along the direction with up `(0, -0x4000, 0)` (`core::fixed::lookAlong`, flags `0xFF`). A dead object is looked
-at for `0x120` steps more (its command 0: from `0x200` of its radius; a lead-guided missile `0x30`: with the weapons,
+looks along the direction with up `(0, -0x4000, 0)` (`core::fixed::lookAlong`, flags `0xFF`). The camera relative to
+its subject: the object's id, the eye less the object's drawn position (in the world's axes) and the camera's own
+axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a lead-guided missile `0x30`: with the weapons,
 M6c), then the next; one gone from the list gives the next at once.
 
 ## The palette
@@ -312,13 +321,42 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
   (`bandColour`: its two colours mixed by its 4 x 4 pattern's share of set bits, through the frame's palette, each
   channel rounded): the modern picture's sky colour (`app.md` "The modern picture").
 
+## The smooth motion's math
+
+`scene::smooth` (`PoseSmoothing`), portable and without `<cmath>`: what the modern renderer's smooth motion does to a
+pose (`render-modern.md` "Smooth motion"), tested on every platform.
+
+- **Numbers**: doubles; the square root (Newton's steps from the exponent's half), sine and cosine (the quarter turns
+  taken out, then their series), the arc tangent of two (the argument halved twice, then its series).
+- **A step's pose** (`stepPose`): the simulation's pose (1.14 axes, integer position) and velocity (world units a step)
+  as doubles, the position exactly, the axes' quaternion (made square first; none for axes that mirror: such an
+  object keeps its axes between the steps).
+- **Interpolation** (`interpolate`): between two steps so many steps apart at a share of the interval; the ends exactly
+  the steps' own integers and axes; the position on the Hermite curve whose tangents are the speeds times the steps
+  (`hermiteTangent`: the move itself where the speed differs from it by more than a quarter and 2 units: a jump, the
+  ground's contact), the orientation by the shortest turn (slerp).
+- **Prediction** (`predict`): so many steps after the latest (0 gives it exactly), the position on by its speed (or the
+  two steps' move where they disagree), the orientation on by the turn a step of the two latest steps (`power` of the
+  turn between them); without the step before, the speed alone. A constant motion and a constant turn come out
+  exactly; a turning flight leaves the speed's line by the circle's sagitta.
+- **The correction** (`correctionFrom`, `applyCorrection`): the pose shown less the new prediction at the same moment
+  (the position's difference, the turn between them), added to the new prediction by a share that falls from 1 to 0
+  over its refreshes: each refresh's jump at most the correction over the refreshes.
+- **The picture's clock** (`PictureClock`): the estimate of a refresh's moment taken as it is when it moved more than
+  a limit either way (a clock set anew), else never earlier than the refresh before.
+
 ## The frame snapshot
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
 the view and its camera, the eye's height, the g, the glare, the prediction, the time of day the picture draws with and
 the one after its end, the fade, the frame's palette, the world's cloud layer and its height (the modern renderer
 hides the sun below its top, `render-modern.md` "The sun"), every object's drawn pose (at most 512) with its kind, flags and
-the state words its model reads (`DrawnObject`). `addFrameInputs` writes
+the state words its model reads (`DrawnObject`). For the modern renderer's smooth motion (`render-modern.md` "Smooth
+motion"): the latest step's time (`stepClock`, the world's clock; its state stands for `stepClock / stepsPerSecond`
+s of the day: `stepTimeUs`, `stepLengthUs`), the steps a second (the simulation's rates) and the clock's speed; each
+object's step pose (the drawn one without the original's prediction: an object with `0x4000` its pose, else its drawn
+pose) and velocity in world units a step (the player's aircraft velocity, the others' velocity); the view's camera
+relative to its subject ("The views"). `addFrameInputs` writes
 the reference frames' inputs from it (`frames.md` "INPT: the picture's inputs"): the time of day's state (the sun, the ambient, the camera's
 flags, the sun's height) as the picture drew with it, its refresh's step and countdown as they are after the picture's
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
@@ -369,6 +407,13 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   colours, and our own flight's palette; the wall-clock inputs' agreement reported only. **Verified** 2026-12-20 on the
   six flights (`AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS`, each also outside): every exact input of all 384 frames of
   the two runs, the time of day at the runs' refreshes and both palettes the same.
+- `tests/unit/scene/SmoothingTests.cpp` (every platform): the square root, sine, cosine and arc tangent against known
+  values; quaternions from axes and back (a mirror refused, slerp and powers of a turn); interpolation exact at the
+  steps' times (one and two steps apart), a straight constant motion along its line, a jump's straight line, a 9 g turn
+  at 300 m/s followed within 0.05 units; prediction exact for a constant motion and turn (and two steps apart, and
+  without the step before), the 9 g turn within its sagitta at 1/16 s and at 1/128 s steps; the correction eased
+  over 1, 4 and 9 refreshes, each refresh's jump within its share; the picture's clock held and jumping; the scene's
+  slots with a fraction of 0 the original's, half a step on half way.
 - `tests/unit/scene/PictureDataTests.cpp` (every platform): the scene's slots by the camera's flags and the steps,
   the seed's slots and past the table; colour words resolved through the model's words and the scene's slots, words
   past them counted; the flat and lit shades; the random numbers; a part's visibility by the scene's slot and the

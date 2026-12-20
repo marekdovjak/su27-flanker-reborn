@@ -52,6 +52,12 @@ FrameTimeRecord sampleRecord(uint64_t refresh)
     record.missed = refresh == 3 ? 2 : 0;
     record.mode = refresh >= 2 ? FrameTimesMode::Classic : FrameTimesMode::Modern;
     record.switched = refresh == 2;
+    record.smooth = refresh % 3 == 0   ? FrameTimesSmooth::Off
+                    : refresh % 3 == 1 ? FrameTimesSmooth::Interpolate
+                                       : FrameTimesSmooth::Predict;
+    record.behindUs = refresh == 4 ? -1 : static_cast<int64_t>(refresh) * 1000;
+    record.jumpMm = refresh == 5 ? 312 : 0;
+    record.jumpMilliDegrees = refresh == 5 ? -27 : 0;
     return record;
 }
 
@@ -59,7 +65,9 @@ bool sameRecord(const FrameTimeRecord& a, const FrameTimeRecord& b)
 {
     return a.refresh == b.refresh && a.timeUs == b.timeUs && a.intervalUs == b.intervalUs && a.swap == b.swap &&
            a.cpuUs == b.cpuUs && a.gpuUs == b.gpuUs && a.frameUs == b.frameUs && a.step == b.step &&
-           a.sinceUs == b.sinceUs && a.missed == b.missed && a.mode == b.mode && a.switched == b.switched;
+           a.sinceUs == b.sinceUs && a.missed == b.missed && a.mode == b.mode && a.switched == b.switched &&
+           a.smooth == b.smooth && a.behindUs == b.behindUs && a.jumpMm == b.jumpMm &&
+           a.jumpMilliDegrees == b.jumpMilliDegrees;
 }
 
 } // namespace
@@ -111,6 +119,10 @@ TEST_CASE("frame times: a line that does not fit is not written")
     wide.step = std::numeric_limits<uint32_t>::max();
     wide.missed = std::numeric_limits<uint32_t>::max();
     wide.swap = FrameTimesSwap::Adaptive;
+    wide.smooth = FrameTimesSmooth::Interpolate;
+    wide.behindUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.jumpMm = std::numeric_limits<int64_t>::min() + 1;
+    wide.jumpMilliDegrees = std::numeric_limits<int64_t>::min() + 1;
     CHECK(formatFrameTimeRecord(wide, line) != 0);
 }
 
@@ -120,13 +132,18 @@ TEST_CASE("frame times: damaged files refused")
     FrameTimesHead head;
     CHECK(reader.open("", head) == FrameTimesError::NotFrameTimes);
     CHECK(reader.open("reborn-trace 1\n", head) == FrameTimesError::NotFrameTimes);
-    CHECK(reader.open("reborn-frame-times 2\n", head) == FrameTimesError::NewerVersion);
+    CHECK(reader.open("reborn-frame-times 3\n", head) == FrameTimesError::NewerVersion);
     CHECK(reader.open("reborn-frame-times 1\nwriter x\n", head) == FrameTimesError::NoColumns);
     CHECK(reader.open("reborn-frame-times 1\nfrobnicate 3\n", head) == FrameTimesError::BadHead);
     CHECK(reader.open("reborn-frame-times 1\ndisplay_millihz x\n", head) == FrameTimesError::BadHead);
     CHECK(reader.open("reborn-frame-times 1\ncolumns refresh time_us\n", head) == FrameTimesError::NoColumns);
 
-    // Columns separated by tabs and extra spaces read.
+    // Version 2's columns in a file of version 1 refused.
+    CHECK(reader.open("reborn-frame-times 1\ncolumns refresh time_us interval_us swap cpu_us gpu_us frame_us step "
+                      "since_us missed mode switch smooth behind_us jump_mm jump_mdeg\n",
+                      head) == FrameTimesError::NoColumns);
+
+    // Version 1 (no smooth motion's columns) read, the columns separated by tabs and extra spaces.
     const std::string_view spaced = "reborn-frame-times 1\r\n"
                                     "columns  refresh\ttime_us interval_us swap cpu_us gpu_us frame_us step since_us "
                                     "missed mode switch\r\n"
@@ -136,8 +153,11 @@ TEST_CASE("frame times: damaged files refused")
     REQUIRE(reader.open(spaced, head) == FrameTimesError::None);
     FrameTimeRecord record;
     REQUIRE(reader.next(record));
+    CHECK(reader.version() == 1);
     CHECK(record.swap == FrameTimesSwap::Vsync);
     CHECK(record.gpuUs == -1);
+    CHECK(record.smooth == FrameTimesSmooth::Off);
+    CHECK(record.behindUs == -1);
     CHECK_FALSE(reader.next(record));
     CHECK(reader.error() == FrameTimesError::BadRecord);
     CHECK(reader.line() == 5);
@@ -147,7 +167,11 @@ TEST_CASE("frame times: damaged files refused")
          {std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 0 9"),
           std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern"), std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 smooth 0"),
           std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 2"),
-          std::string_view("-1 0 0 vsync 1 -1 -1 0 0 0 modern 0")})
+          std::string_view("-1 0 0 vsync 1 -1 -1 0 0 0 modern 0"),
+          std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 0 off 0 0"),
+          std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 0 smooth 0 0 0"),
+          std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 0 off x 0 0"),
+          std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 0 off 0 0 0 1")})
     {
         Buffer buffer;
         REQUIRE(buffer.add(formatFrameTimesHead(FrameTimesHead{}, buffer.rest())));

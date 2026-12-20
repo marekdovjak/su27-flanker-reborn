@@ -376,8 +376,11 @@ frames). F12 and the display's rate (M5 step 3): `app-window-f12`, the same flig
 (`--display-clock 144`: the loop's clock a refresh of 1/144 s per picture, no waiting) with F12 pressed five times
 (`--press`: modern, classic flat and back), the same trace as headless; its `--frame-times` read back by
 `reborn_frame_times_check` (five switches, each the mode's change, a refresh of 1/144 s per line, nothing missed).
-The window tests run their window hidden (`--hidden-window`), each in its own user's folder (`--user`: the settings'
-defaults, so the modern picture at the start).
+The smooth motion (M5 step 7): `app-window-smooth-off`, `-interpolate`, `-predict`, the same flight at 144 Hz with
+`--smooth <way>` and F12 twice, the same trace as headless; their `--frame-times` read back with `--smooth <way>`
+(every modern refresh drawn by the way, the drawn state's delay measured). The window tests run their window hidden
+(`--hidden-window`), each in its own user's folder (`--user`: the settings' defaults, so the modern picture at the
+start).
 
 The independence tests (M5 step 10, M5's gate): `app-window-independence-<way>`, `app-window-keys`' flight
 (`T_FREEF.MIS`, `--seed 1234`, 1,200 steps of its key script) through each way of drawing, each way's trace the same as
@@ -395,8 +398,8 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `multipliers-1`, `multipliers-64` | the settings' `ground-distance`, `object-distance` and `detail` at 1 and at 64, their highest (written into the test's `reborn.ini`; a setting that does not read fails the test) |
 | `smooth-off`, `smooth-interpolate`, `smooth-predict` | the settings' `smooth` |
 
-**Pending**: the multipliers are stored but not used until M5 steps 5 and 6, the smooth ways until step 7; their
-tests pass the settings already, so they start checking when those steps use them (each prints its note). Sound off
+**Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
+they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. Sound off
 joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 16 pass in Release (18 s, the two by
 the wall clock about 5 s each, the rest under a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
 `windows-msvc`): the Linux and Mac parts build no app; Linux through Mesa in WSL when it runs there.
@@ -584,3 +587,10 @@ code.
   in different steps; within 10 ms on the 808), as the steps' did: the phone's own interruptions. A and B are alike
   (B's spread larger on the E7). The heap with the pictures: about 24 MB (their buffers and the models' 4 MB arena
   beside the simulation's 8 MB). How classic flat runs on Symbian (M8) is decided from these.
+- **M5 step 7, the smooth motion's first numbers** (2026-12-20, this PC, Debug, `T_FREEF.MIS` at the normal speed
+  with a roll each way and F2, `--display-clock 144`, 300 frames; `reborn_frame_times_check --smooth`): the drawn
+  state behind the picture's moment on average 56 ms off, 106 ms interpolating (a step and the frames' spacing of the
+  original's level 5), under 1 ms predicting (the most 84 ms: at the start and where a frame came late);
+  prediction's corrections of the player's aircraft at most 0.14 m and 1.1 degrees (a roll begun) after the first step
+  (19 m there, the aircraft placed). M5 step 8 measures them properly: at 60, 144 and 240 Hz, the evenness, the
+  key's latency, the error between two objects.

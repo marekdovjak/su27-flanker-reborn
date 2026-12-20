@@ -1,8 +1,9 @@
 // The frame times of a flight in the window (reborn's --frame-times), this project's own text format: a head (the
 // format's name and version, the writer, the display's rate, the loop's clock), the columns' line, then a line per
 // refresh of the display: its time, the swap's interval, the renderer's CPU and GPU time, the simulation frame's time,
-// the step drawn and the time since it, the refreshes missed, the picture's mode and an F12 switch
-// (.claude/docs/app.md "The frame times"). Written line by line and read back; portable.
+// the step drawn and the time since it, the refreshes missed, the picture's mode and an F12 switch, the smooth motion's
+// way, how far the drawn state is behind the picture's moment and prediction's correction when a step came
+// (.claude/docs/app.md "The frame times"). Written line by line and read back (version 1 too); portable.
 #pragma once
 
 #include "core/Types.h"
@@ -16,9 +17,12 @@ namespace reborn::data
 {
 
 inline constexpr std::string_view kFrameTimesMagic = "reborn-frame-times";
-inline constexpr uint32_t kFrameTimesVersion = 1;
-// The columns of a record's line, in order.
+inline constexpr uint32_t kFrameTimesVersion = 2;
+// The columns of a record's line, in order (version 1: up to `switch`).
 inline constexpr std::string_view kFrameTimesColumns =
+    "columns refresh time_us interval_us swap cpu_us gpu_us frame_us step since_us missed mode switch smooth behind_us "
+    "jump_mm jump_mdeg";
+inline constexpr std::string_view kFrameTimesColumnsVersion1 =
     "columns refresh time_us interval_us swap cpu_us gpu_us frame_us step since_us missed mode switch";
 
 // How the refresh's swap waited (platform's SwapInterval), or the display clock (--display-clock: no wait).
@@ -28,6 +32,14 @@ enum class FrameTimesSwap : uint8_t
     Vsync,
     Adaptive,
     Clock
+};
+
+// The smooth motion's way a refresh drew by (off for classic flat).
+enum class FrameTimesSmooth : uint8_t
+{
+    Off,
+    Interpolate,
+    Predict
 };
 
 // The picture's mode a refresh drew.
@@ -58,15 +70,20 @@ struct FrameTimeRecord
     uint32_t missed = 0;  // refreshes missed before this one's swap (by the swap's interval; 0 with the clock)
     FrameTimesMode mode = FrameTimesMode::Modern;
     bool switched = false; // F12 switched the mode at this refresh
+    FrameTimesSmooth smooth = FrameTimesSmooth::Off;
+    int64_t behindUs = -1; // the drawn state's moment behind the picture's (the modern picture's); -1 not measured
+    int64_t jumpMm = 0;    // prediction's correction of the camera's subject when a step came: mm, 1/1000 degree
+    int64_t jumpMilliDegrees = 0;
 };
 
 std::string_view frameTimesSwapName(FrameTimesSwap swap);
 std::string_view frameTimesModeName(FrameTimesMode mode);
+std::string_view frameTimesSmoothName(FrameTimesSmooth smooth);
 
 // The head's lines (with the columns' line) into `out`: their length, 0 when it does not fit.
 size_t formatFrameTimesHead(const FrameTimesHead& head, std::span<char> out);
 // A record's line (with its end) into `out`: its length, 0 when it does not fit (kMaxFrameTimeLine always does).
-inline constexpr size_t kMaxFrameTimeLine = 256;
+inline constexpr size_t kMaxFrameTimeLine = 320;
 size_t formatFrameTimeRecord(const FrameTimeRecord& record, std::span<char> out);
 
 enum class FrameTimesError : uint8_t
@@ -87,6 +104,11 @@ class FrameTimesReader
 {
 public:
     FrameTimesError open(std::string_view text, FrameTimesHead& head);
+    // The file's version (a record of version 1 has the newer columns' defaults).
+    uint32_t version() const
+    {
+        return version_;
+    }
     // The next record: false at the end or on an error (error() says which).
     bool next(FrameTimeRecord& record);
     FrameTimesError error() const
@@ -103,6 +125,7 @@ private:
     bool nextLine(std::string_view& line);
 
     std::string_view rest_;
+    uint32_t version_ = kFrameTimesVersion;
     FrameTimesError error_ = FrameTimesError::None;
     uint32_t line_ = 0;
 };

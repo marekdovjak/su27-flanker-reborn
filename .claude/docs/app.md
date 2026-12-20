@@ -8,7 +8,7 @@ cleared to one colour, F12 written to the log; the data viewer, which pages thro
 fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
 simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
-(so far only the day's sky colour) or classic flat (the world, the cockpit and the HUD's basics, F1 and F2), F12
+(so far the sky, the ground's bands and the sun, by the smooth motion's way) or classic flat (the world, the cockpit and the HUD's basics, F1 and F2), F12
 cycling them; its frame times written; the program's settings file; its trace replaying headless.
 
 ## Scope
@@ -58,7 +58,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
        [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
-       [--hidden-window]                                                          (a flight in the window)
+       [--smooth off|interpolate|predict] [--hidden-window]                       (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
@@ -129,6 +129,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   anything else: exit 2.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
   settings' `look`; anything else: exit 2.
+- `--smooth off|interpolate|predict` (a flight in the window): the modern picture's smooth motion, above the settings'
+  `smooth` (`render-modern.md` "Smooth motion"); anything else, or without a flight in the window (headless, the
+  modern pictures): exit 2.
 - `--fullscreen` (any window): borderless fullscreen at the start, above the settings' `fullscreen` (Alt+Enter
   switches it).
 - `--display-clock <hz>` (a flight in the window; 1 to 1000, else exit 2): the loop's clock goes on by a refresh of
@@ -241,16 +244,23 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    (F12 among them counted as the window's F12).
 3. F12: each press counted switches the mode, modern and classic flat in turn (classic smooth joins in M6f), from this
    refresh on, logged ("F12: classic flat", "F12: the modern picture"); classic flat's drawing of the 8-bit picture
-   follows (`render-classic.md` "A flight's pictures").
+   follows (`render-classic.md` "A flight's pictures"). Under a debugger on Windows, F12 also breaks into the
+   debugger before the program sees it: Windows' user debugger hot key (`UserDebuggerHotKey` under
+   `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug`, 0 = F12) runs a breakpoint in a new thread of the
+   debugged process. Continue (F5) goes on and the program then gets its F12; the value set to another key (e.g.
+   `0x13`, Pause) and a restart move that break off F12.
 4. The frame, when due: the window's keys into the key queue (and the trace's controls), the frame
    (`FlightRun::windowFrame` at the loop's clock's ms: its steps and its picture), its pacing ended (`present`, at the
-   wall clock's ms, or the loop's with the display clock). A frame the flight ended in (the quit, a track's end,
+   wall clock's ms, or the loop's with the display clock). The moment the frame was due (the pacing's due time before
+   it ran; the refresh's own at the first frame, or when it was more than a second late) is kept: the flight's time of
+   the frame and the loop's clock since that moment go on together. The frame's snapshot is handed to the modern
+   renderer whatever is shown (`ModernRenderer::takeFrame`: its smooth motion keeps the latest steps). A frame the flight ended in (the quit, a track's end,
    `--steps`) ends the loop after this refresh's picture; so does `--frames` (counted in frames).
 5. The picture of the mode shown, from the latest frame: classic flat its 8-bit frame through its palette, scaled into
    the window with its 4:3 shape kept, centred, letterboxed (by a whole factor when it fits once), given to the frame
    presenter when a frame ran or the mode changed (a picture made while modern was shown drawn now: the world from the
    latest snapshot, the overlay's list as made then); modern from the latest snapshot and the loop's time since the
-   latest frame ran (`render/modern`: so far the window cleared to the day's sky colour, "The modern picture"). Then
+   latest frame was due (`render/modern`, "The modern picture"). Then
    the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
    when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line.
 
@@ -263,9 +273,11 @@ wider window seeing more at the sides), the sky's and the ground's bands as a ba
 sun's picture, then the 2D overlay of the latest picture (the flight's pictures' overlay list and its data,
 `setOverlay`; the cockpit and the HUD in 16:9, the status line across, `render-modern.md` "The overlay"); the target
 cleared to the day's sky colour first (the sky's band just above the horizon in the frame's palette, `scene`'s
-`horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject). It reads only the snapshot and
-the overlay's list; nothing it does reaches the simulation. The ground's tiles and the objects come with M5 steps 5
-and 6 (`roadmap-plan.md`).
+`horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject); the objects' poses, the camera and
+the HUD's attitude by the smooth motion's way (`smooth`, `--smooth`; `render-modern.md` "Smooth motion"), the renderer
+given each frame's snapshot as it ran. The log's line of the picture names the way ("smooth motion off"). It reads
+only the snapshots and the overlay's list; nothing it does reaches the simulation. The ground's tiles and the objects
+come with M5 steps 5 and 6 (`roadmap-plan.md`).
 
 ### The settings
 
@@ -274,7 +286,7 @@ the original's `su27.ini` stays the original's (`data.md`). Lines `name = value`
 case; read at the start of any window (the flight's, the viewer's, the main loop's); made with every setting, its
 default and a comment when missing ("Wrote <path>: the settings' defaults"). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`).
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`).
 
 | Setting | Values | Default | What |
 |---|---|---|---|
@@ -285,14 +297,14 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`,
 | `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
-| `smooth` | `off`, `interpolate`, `predict` | `off` | **planned**: M5 step 7; the default by Marek's choice (step 8) |
+| `smooth` | `off`, `interpolate`, `predict` | `off` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step and the frames' spacing behind, or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); the default by Marek's choice after M5 step 8's measurement |
 
 ### The frame times
 
 `--frame-times <file>`: a text of this program's own (`data`'s `FrameTimes`, portable, written and read back). The
-head: `reborn-frame-times 1`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
+head: `reborn-frame-times 2`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
 the system gives it (0 unknown); `display_clock_hz` (0: the wall clock); then the columns' line, and a line per refresh
-of whitespace-separated fields:
+of whitespace-separated fields (version 1, read too, ends at `switch`):
 
 | Column | What |
 |---|---|
@@ -304,10 +316,13 @@ of whitespace-separated fields:
 | `gpu_us` | the GPU's time of the same, by timer queries (`render-gl.md` "The optional features"); -1 without them or for a disjoint result. A line waits for its query's result (a few refreshes) before it is written |
 | `frame_us` | the simulation frame's time run in this refresh (its steps and its picture), -1 when none ran |
 | `step` | the step the picture drew (the trace's number of the last step run) |
-| `since_us` | the loop's clock since the latest frame ran (the modern picture's input for its smooth motion) |
+| `since_us` | the loop's clock since the latest frame ran |
 | `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock |
 | `mode` | `modern` or `classic` |
 | `switch` | 1 when F12 switched the mode at this refresh |
+| `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |
+| `behind_us` | how far the state the modern picture drew is behind the picture's moment, in the wall clock's µs (`render-modern.md` "Smooth motion"); -1 for classic flat |
+| `jump_mm`, `jump_mdeg` | prediction's correction of the camera's subject when a step came (the pose shown before against the new prediction), in mm and 1/1000 degree; 0 otherwise |
 
 At the end the log says "Wrote <file>: <n> refreshes" and, for any window flight, "Refreshes: <n>, <m> missed; F12
 switched <k> times".
@@ -327,7 +342,7 @@ Ctrl+Q (the player may no longer command: Escape does nothing) or closing the wi
 ### Flying it by hand
 
 From the build folder (`build\windows-msvc-x64`; `Release` flies smoothly, `Debug` may fall to slower levels), with
-the game folder `<game>` (the picture at the start is the settings', modern by default: so far only the sky's colour;
+the game folder `<game>` (the picture at the start is the settings', modern by default: so far the sky and the sun;
 F12 shows classic flat and back; `--renderer classic` starts in it; add `--fullscreen` and `--frame-times
 freef-times.txt` to see the refreshes' times):
 
@@ -436,7 +451,10 @@ range), `app-size-headless`, `app-irregular-refreshes-no-clock`. The GL layer's 
   "The palette", so a picture depends on the pictures before it), `app-window-f12` (`app-window-keys`' flight at a
   display clock of 144 Hz with F12 pressed at five frames by `--press`: the same trace as headless; its
   `--frame-times` read back by `reborn_frame_times_check`: every line reads, five switches, each the mode's change,
-  a refresh of 1/144 s per line, nothing missed).
+  a refresh of 1/144 s per line, nothing missed), `app-window-smooth-<way>` (`off`, `interpolate`, `predict`:
+  `app-window-keys`' flight at 144 Hz with `--smooth <way>` and F12 pressed twice: the same trace as headless; its
+  `--frame-times` read back with `--smooth <way>`: every modern refresh by that way, its `behind_us` at least 0 and
+  below a second; the summary prints the delay on average and at most and prediction's largest correction).
 - The independence tests `app-window-independence-<way>` (`ctest -L independence`; `verification.md` "The
   independence of the simulation"): `app-window-keys`' flight through each way of drawing, the table of ways in
   `tests/app/IndependenceTests.cmake`; each with its own settings written into its user's folder (`SETTINGS`: a

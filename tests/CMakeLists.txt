@@ -66,6 +66,7 @@ add_executable(reborn_unit_tests
   unit/scene/GlyphTraceTests.cpp
   unit/scene/GlyphTraceGameTests.cpp
   unit/scene/HudWorldTests.cpp
+  unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
 )
@@ -499,8 +500,10 @@ if(REBORN_BUILD_APP)
   # driver's ES profile; Mesa's on Linux), and the path without the optional features. Skipped (77) where no window
   # with that context opens (no display, no driver).
   # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
-  # without a context; the backdrop and the sun drawn and read back with one; render-modern.md "Tests").
-  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp)
+  # without a context; the backdrop and the sun drawn and read back with one; gl/SmoothMotionTests.cpp: the smooth
+  # motion on snapshots the tests write; gl/ModernOverlayTests.cpp: the 2D overlay; render-modern.md "Tests").
+  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/SmoothMotionTests.cpp
+    gl/ModernOverlayTests.cpp)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_gl reborn::platform
     reborn::doctest)
@@ -617,6 +620,18 @@ if(REBORN_BUILD_APP)
           "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10 --press f12@10,f12@30,f12@32,f12@50,f12@70 --display-clock 144"
           "-DTIMES=--switches 5 --clock 144 --start modern"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # Each smooth way given on the command line (--smooth): the same flight at 144 Hz in the modern picture with
+      # F2 and F1 on the way and F12 twice, the same trace as headless; its --frame-times read back (every modern
+      # refresh drawn by the way, the drawn state's delay measured, the corrections summed up).
+      foreach(way IN ITEMS off interpolate predict)
+        add_test(NAME app-window-smooth-${way}
+          COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-smooth-${way} -DFRAMES=400
+            "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10 --press f12@20,f12@40 --display-clock 144 --smooth ${way}"
+            "-DTIMES=--switches 2 --clock 144 --start modern --smooth ${way}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+        set_tests_properties(app-window-smooth-${way} PROPERTIES
+          SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
+      endforeach()
       set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.

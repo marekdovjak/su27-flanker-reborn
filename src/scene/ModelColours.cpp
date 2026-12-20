@@ -24,25 +24,32 @@ int16_t low16(int32_t value)
 
 // ---- the scene's slots ----
 
-void SceneSlots::set(const data::PictureTables& tables, uint16_t flags, uint32_t clock)
+void SceneSlots::set(const data::PictureTables& tables, uint16_t flags, uint32_t clock, uint16_t fraction)
 {
     slots_ = tables.sceneSlots;
     slots_[0] = (flags & kFlagSun) != 0 ? int16_t{0} : int16_t{7};
     const int16_t steps = static_cast<int16_t>(clock);
-    slots_[1] = low16(x86::mul(int32_t{steps}, int32_t{-0xCC}));
-    slots_[2] = low16(x86::mul(int32_t{steps}, int32_t{-0x155}));
-    uint32_t phase = clock % 0x60;
-    if (phase > 0x30)
+    // A turn of so much a step at the moment: the whole steps' product, then the fraction's part (none at 0).
+    const auto turning = [&](int32_t perStep)
     {
-        phase = 0x60 - phase;
-    }
-    slots_[3] = low16(static_cast<int32_t>(phase << 12) / 0x30 - 0x800);
-    phase = clock % 0x30;
-    if (phase > 0x18)
+        const int32_t whole = x86::mul(int32_t{steps}, perStep);
+        return low16(x86::add(whole, static_cast<int32_t>((int64_t{fraction} * perStep) >> 16)));
+    };
+    slots_[1] = turning(-0xCC);
+    slots_[2] = turning(-0x155);
+    // A swing up and back over `period` steps, in 1/65536 of a step (the original's at a fraction of 0).
+    const auto swing = [&](uint32_t period, int32_t shift)
     {
-        phase = 0x30 - phase;
-    }
-    slots_[4] = low16(static_cast<int32_t>(phase << 11) / 0x18);
+        int64_t phase = (int64_t{clock % period} << 16) + fraction;
+        const int64_t half = int64_t{period / 2} << 16;
+        if (phase > half)
+        {
+            phase = (int64_t{period} << 16) - phase;
+        }
+        return static_cast<int32_t>((phase << shift) / half);
+    };
+    slots_[3] = low16(swing(0x60, 12) - 0x800);
+    slots_[4] = low16(swing(0x30, 11));
     slots_[7] = (clock & 0x10) == 0 ? int16_t{0x1F} : int16_t{8};
     slots_[5] = (flags & kFlagDusk) != 0 ? int16_t{0x1E} : int16_t{0};
     slots_[6] = (flags & kFlagTwilight) != 0 ? int16_t{0x1F} : int16_t{0};

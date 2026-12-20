@@ -1,6 +1,6 @@
 // The modern renderer's 2D overlay (.claude/docs/render-modern.md "The overlay"): the overlay's mapping onto any
-// target, the HUD's anchor (its pitch line at 0 on the drawn horizon at 4:3, 16:9 and 21:9, computed), and the list
-// drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's glyphs
+// target, the HUD's anchor (its pitch line at 0 on the drawn horizon at 4:3, 16:9 and 21:9, computed), the HUD's
+// angles and its attitude at a moment, and the list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's glyphs
 // traced, the parts outside the view black, the status line across a wide target.
 #include <doctest/doctest.h>
 
@@ -12,9 +12,11 @@
 #include "scene/FrameSnapshot.h"
 #include "scene/Overlay.h"
 #include "scene/OverlayData.h"
+#include "scene/PoseSmoothing.h"
 #include "scene/Views.h"
 
 #include <array>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -85,7 +87,7 @@ TEST_CASE("modern overlay: the HUD's pitch line at 0 on the drawn horizon at 4:3
     hud.drawn = true;
     hud.centreX = 0x13F;
     hud.centreY = 0xB0;
-    const reborn::core::fixed::Vector3s nose{0, 0, 0x4000};
+    const modern::Vec3 nose{0.0f, 0.0f, 1.0f};
     for (const std::array<int32_t, 2> size : {std::array<int32_t, 2>{640, 480}, std::array<int32_t, 2>{1920, 1080},
                                               std::array<int32_t, 2>{2560, 1080}})
     {
@@ -116,6 +118,64 @@ TEST_CASE("modern overlay: the HUD's pitch line at 0 on the drawn horizon at 4:3
     }
     // No HUD: no shift.
     CHECK(modern::hudShift(scene::HudRecord{}, 5.0f, 5.0f).x == 0.0f);
+}
+
+TEST_CASE("modern overlay: the HUD's angles of axes as the simulation's, its attitude moved by a turn")
+{
+    // Axes made as the simulation turns an object (heading, then pitch, then roll): the angles back within the
+    // tables' rounding.
+    namespace fixed = reborn::core::fixed;
+    std::array<uint16_t, fixed::TrigTables::kSineEntries> sine{};
+    for (size_t i = 0; i < sine.size(); ++i)
+    {
+        const double v = std::sin(static_cast<double>(i < 256 ? i : 256) * 3.14159265358979323846 / 512.0);
+        sine[i] = static_cast<uint16_t>(v * 16384.0 + 0.5);
+    }
+    std::array<uint16_t, fixed::TrigTables::kArctangentEntries> arctangent{};
+    for (size_t i = 0; i < arctangent.size(); ++i)
+    {
+        arctangent[i] = static_cast<uint16_t>(std::atan(static_cast<double>(i) / 256.0) * 8192.0 / 3.14159265358979323846 + 0.5);
+    }
+    const fixed::TrigTables trig{sine, arctangent};
+    for (const std::array<int32_t, 3> angles :
+         {std::array<int32_t, 3>{0, 0, 0}, std::array<int32_t, 3>{0x1000, 0x200, -0x800},
+          std::array<int32_t, 3>{-0x1800, -0x500, 0x1F00}, std::array<int32_t, 3>{0x2100, 0x0F00, 0x100}})
+    {
+        CAPTURE(angles[0]);
+        const fixed::Pose pose{fixed::axesFromAngles(trig, angles[0], angles[1], angles[2]), {}};
+        const scene::smooth::StepPose step = scene::smooth::stepPose(pose, {});
+        const modern::HudAngles a = modern::hudAngles(step.axes);
+        const auto wrapped = [](double v)
+        {
+            while (v >= 8192.0)
+            {
+                v -= 16384.0;
+            }
+            while (v < -8192.0)
+            {
+                v += 16384.0;
+            }
+            return v;
+        };
+        CHECK(near1(static_cast<float>(wrapped(a.heading - angles[0])), 0.0f, 3.0f));
+        CHECK(near1(static_cast<float>(a.pitch - angles[1]), 0.0f, 3.0f));
+        CHECK(near1(static_cast<float>(wrapped(a.bank - angles[2])), 0.0f, 3.0f));
+    }
+
+    // A turn from one pose to another moves the step's attitude by the angles' differences, the shorter way round.
+    const fixed::Pose from{fixed::axesFromAngles(trig, 0x3F00, 0x100, 0x1FF0), {}};
+    const fixed::Pose to{fixed::axesFromAngles(trig, 0x0100, 0x180, -0x1FF0), {}};
+    scene::HudAttitude step;
+    step.heading = 0x3F00;
+    step.pitch = 0x100;
+    step.bank = 0x1FF0;
+    step.directorBank = 7.0f;
+    const scene::HudAttitude moved = modern::attitudeAt(step, scene::smooth::stepPose(from, {}).axes,
+                                                        scene::smooth::stepPose(to, {}).axes);
+    CHECK(near1(moved.heading, 0x4100, 4.0f));
+    CHECK(near1(moved.pitch, 0x180, 4.0f));
+    CHECK(near1(moved.bank, 0x2010, 4.0f));
+    CHECK(moved.directorBank == 7.0f);
 }
 
 namespace
