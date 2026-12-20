@@ -141,7 +141,7 @@ size_t addPiece(const SkyElevation& elevation, const ModernCamera& camera, const
 
 } // namespace
 
-SkyElevation skyElevation(const ModernCamera& camera, const scene::ViewCamera& view)
+SkyElevation skyElevation(const ModernCamera& camera, const scene::ViewCamera& view, bool dipped)
 {
     SkyElevation result;
     const core::fixed::Pose& pose = view.pose;
@@ -155,7 +155,7 @@ SkyElevation skyElevation(const ModernCamera& camera, const scene::ViewCamera& v
     {
         return result;
     }
-    result.centre = x86::add(low16(dip.quotient), pose.axes.axis[2].y);
+    result.centre = x86::add(dipped ? low16(dip.quotient) : int16_t{0}, pose.axes.axis[2].y);
     result.dy = low16(dy.quotient);
     result.dx = low16(dx.quotient);
 
@@ -254,7 +254,7 @@ size_t sliceBands(const scene::SkyBands& bands, int32_t highest, int32_t lowest,
 size_t skyBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const data::PictureTables& tables,
                    const data::FramePalette& palette, Look look, std::span<BackdropVertex> out)
 {
-    const SkyElevation elevation = skyElevation(camera, view);
+    const SkyElevation elevation = skyElevation(camera, view, look == Look::Flat);
     if (!elevation.ok)
     {
         return 0;

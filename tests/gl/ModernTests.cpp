@@ -368,9 +368,10 @@ TEST_CASE("modern sky: smooth bands, gradients between the levels, the horizon s
     drawn.renderer->setLook(modern::Look::Smooth);
     REQUIRE(drawn.capture());
 
+    // The smooth look's horizon without the dip (at the eye's level).
     modern::ModernCamera camera;
     REQUIRE(camera.place(drawn.snapshot->camera, modern::CameraTarget{640, 480, 0}));
-    const modern::SkyElevation e = modern::skyElevation(camera, drawn.snapshot->camera);
+    const modern::SkyElevation e = modern::skyElevation(camera, drawn.snapshot->camera, false);
     const int band1 = rowOf(e, 0x1000);
     const int horizon = rowOf(e, 0);
     const int ground1 = rowOf(e, -0xC00);

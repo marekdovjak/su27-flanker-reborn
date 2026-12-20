@@ -360,9 +360,23 @@ renderer keeps them on the GPU and chooses per picture what it draws.
   OpenGL driver colours a mesh: over the near faces, the lowest and highest style colour and vertex height; a corner at
   height 0 its face's own colour, else `lowest + trunc((y - lowY) × (highest - lowest) / (highY - lowY))` (8-bit);
   one colour only: every corner its face's (the driver then fills the face flat, else smooth between its corners).
+- **The skirts** (`GroundKind::MeshSkirt`, `meshSkirts` counted): each near face's outer edge (used by that face only)
+  with a corner above sea level, a quad straight down to sea level (a corner below it stays where it is) after the
+  mesh's near faces: the corners' normals, the top's shade the corner's, the bottom's the face's colour by height at
+  0, the mesh's centre and radius. Only the smooth look draws them (`render-modern.md` "The ground"); the drawn
+  height (`drawnMeshHeight`) never takes them.
 - **The reach** (`groundReach`): the original's numbers by the altitude (`render-classic.md` "The tiles' tree"): the
   rings of regions (1 to 4) and each level's reach in metres (a tile's centre at most so far): sub-blocks about
   35.6 km (19.6 km on the ground), cells 14.9 km, the dots' tiles 2.7 km.
+- **The squares around the camera** (`GroundSquares`, `groundSquares`): the regions' squares from the camera's region
+  out to `rings` (at most 8) each way, a square's region (block coordinates, wrapping in 16 bits), its centre (world
+  units, not wrapped) and its nearest point's distance across the ground; the modern renderer's choice of the chunks
+  wanted (`render-modern.md` "The ground").
+- **The sea past the map's last regions** (`seaBeyondMap`, `kStyleSea`): over each square the renderer knows has no
+  block of the map (`RegionState::Absent`) whose nearest point is within the reach, one quad of the sea's style
+  (style 0: SCE 1.5's regions' tiles have polygons of no other style, checked on the game's map) from corner to corner,
+  as a region's tile's polygon (kind `Polygon`, level 0, the tile's centre the square's, the style's colours and
+  pattern), positions in metres from the camera across the ground; whole squares only, as many as fit.
 - **The drawn height** (`drawnMeshHeight`): the near faces' surface under a point (the highest triangle holding it),
   for the test against `sim::Ground`.
 - **Counts** (`GroundCounts`): polygons filled, left out and forced, points, dots, meshes and faces, sub-blocks,
@@ -474,12 +488,16 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   a chunk written by the test (a region with four polygons: style 3 deepest, style 5 and one too fine left out; a
   sub-block with a mesh of a near and a low face, a style 1 triangle, an L in a cell and a points item): the counts,
   the triangles' layers in order, the units of each level, the L's triangles covering its area, the dots' and points'
-  squares, the mesh's centre, colours, normal and the drawn height on its slope; polygons of no area, repeated and
-  straight corners; too little room.
+  squares, the mesh's centre, colours, normal and the drawn height on its slope, its two skirts (their corners, kind
+  and shade, their walls' area, not the drawn height); polygons of no area, repeated and
+  straight corners; too little room; the sea past the map's edge over squares present, absent and unknown with the
+  reach cutting the outer ring: a quad on each absent square's corners within the reach and none elsewhere, points
+  across the rings under exactly one quad there and under none anywhere else, whole squares when the room is short.
 - `tests/unit/scene/GroundMeshesGameTests.cpp` (the desktop, with the game, and `REBORN_TRACES_DIR` for the second
   case): every chunk of `MAP.LBB` and `MAP0.LBB` made (155 each, 525 sub-blocks, 14,383 polygons filled, none forced,
-  4 left out; 834 and 929 meshes), the sea level's triangles before the meshes', the largest chunk within the room
-  (34,297 vertices); the player's points of the four references (8,961) under the drawn surface against
+  4 left out; 834 and 929 meshes, 7,567 and 6,980 skirts), every region's tile's polygon of the sea's style, the sea level's triangles before
+  the meshes', the largest chunk within the room
+  (46,413 vertices, the skirts included); the player's points of the four references (8,961) under the drawn surface against
   `sim::Ground`: within 1.25 m everywhere (the simulation's heights are whole metres on a face's plane through its first
   corner); 16 points of T_FTOFF_CLIMB's climb lie over a face the original's own test refuses (its outline's test,
   `map.md` "The ground's heights"), drawn 100 m high where the simulation's ground is 0 m: the original draws it so

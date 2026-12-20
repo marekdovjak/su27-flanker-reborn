@@ -53,7 +53,9 @@ struct SkyElevation
     }
 };
 
-SkyElevation skyElevation(const ModernCamera& camera, const scene::ViewCamera& view);
+// `dipped` false: no dip, the horizon at the level of the eye, where the flat world's ground meets the sky (the smooth
+// look: render-modern.md "The backdrop").
+SkyElevation skyElevation(const ModernCamera& camera, const scene::ViewCamera& view, bool dipped = true);
 
 // A slice of the bands as the original's sky makes them: the band, the elevation at its top and at its bottom.
 struct BandSlice

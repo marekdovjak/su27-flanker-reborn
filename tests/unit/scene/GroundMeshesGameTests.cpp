@@ -220,13 +220,19 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
             total.styleOneDots += chunk.counts.styleOneDots;
             total.meshes += chunk.counts.meshes;
             total.meshFaces += chunk.counts.meshFaces;
+            total.meshSkirts += chunk.counts.meshSkirts;
             total.subBlocks += chunk.counts.subBlocks;
             total.cells += chunk.counts.cells;
-            // The sea level's layers in order, the meshes after them.
+            // The sea level's layers in order, the meshes after them; the regions' tiles' polygons all the sea's
+            // (the sea past the map's last regions takes its style, render-modern.md "The ground").
             for (size_t i = 0; i < chunk.flat; ++i)
             {
-                const float kind = chunk.vertices[chunk.indices[i]].kind;
-                CHECK(kind < 2.5f);
+                const scene::GroundVertex& v = chunk.vertices[chunk.indices[i]];
+                CHECK(v.kind < 2.5f);
+                if (v.kind == 0.0f && v.levelOrRadius == 0.0f)
+                {
+                    CHECK(v.style == static_cast<float>(scene::kStyleSea));
+                }
             }
             for (size_t i = chunk.flat; i < chunk.indices.size(); ++i)
             {
@@ -236,14 +242,15 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
         MESSAGE(name, ": ", chunks, " chunks, ", total.subBlocks, " sub-blocks, ", total.cells, " cells' tiles; ",
                 total.polygons, " polygons filled (", total.polygonsForced, " forced, ", total.polygonsLeftOut,
                 " left out), ", total.points, " points, ", total.styleOneDots, " dots of style 1, ", total.meshes,
-                " meshes of ", total.meshFaces, " faces; at most ", mostVertices, " vertices and ", mostIndices,
-                " indices a chunk; the slowest made in ", slowestMs, " ms");
+                " meshes of ", total.meshFaces, " faces, ", total.meshSkirts, " skirts; at most ", mostVertices,
+                " vertices and ", mostIndices, " indices a chunk; the slowest made in ", slowestMs, " ms");
         // SCE 1.5 (recorded 2026-12-20): the same polygons in both maps, their meshes apart.
         const bool demo = name == kDemoMapLibraryName;
         CHECK(chunks == 155);
         CHECK(total.subBlocks == 525);
         CHECK(total.meshes == (demo ? 929u : 834u));
         CHECK(total.meshFaces == (demo ? 10947u : 16651u));
+        CHECK(total.meshSkirts == (demo ? 6980u : 7567u));
         CHECK(total.polygonsForced == 0);
         CHECK(total.polygons + total.polygonsLeftOut == 1135 + 617 + 12635);
         CHECK(mostVertices < scene::GroundChunkBuilder::kChunkVertices);

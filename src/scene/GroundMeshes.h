@@ -4,9 +4,11 @@
 // sets) with their normals made from the meshes and the colour by height the original's OpenGL driver gives them. The
 // ground at sea level in the original's painter's order of its styles' depths, the meshes after it. Positions in
 // metres from the chunk's centre, the world's axes (x, y up, z). Also the ground's reach by the altitude as the
-// original computes it, and the drawn surface's height under a point. Portable, no GL.
+// original computes it, the drawn surface's height under a point, and the sea past the map's last regions. Portable,
+// no GL.
 #pragma once
 
+#include "core/Pose.h"
 #include "data/Map.h"
 #include "data/PictureTables.h"
 
@@ -27,6 +29,8 @@ enum class GroundKind : uint8_t
     MeshNear = 3,    // a mesh's near face
     MeshFar = 4,     // a far face not of the low set
     MeshLow = 5,     // a low face (also of the far set)
+    // 6: the renderer's dots near the camera
+    MeshSkirt = 7, // the smooth look only: a near face's outer edge carried down to sea level (a mesh above it)
 };
 
 // A vertex of the ground: 20 floats, as the GPU takes it.
@@ -88,7 +92,8 @@ struct GroundCounts
     uint32_t points = 0;          // the points items' points
     uint32_t styleOneDots = 0;
     uint32_t meshes = 0;
-    uint32_t meshFaces = 0; // all the meshes' faces (low, far and near)
+    uint32_t meshFaces = 0;  // all the meshes' faces (low, far and near)
+    uint32_t meshSkirts = 0; // the near faces' outer edges above sea level carried down to it
     uint32_t subBlocks = 0;
     uint32_t cells = 0; // the cells' tiles
     bool full = false;  // a part did not fit: the chunk is missing it
@@ -151,7 +156,7 @@ public:
 
     // The most corners of a polygon (the original's buffer).
     static constexpr size_t kMaxCorners = 0x400;
-    // Room enough for a chunk: SCE 1.5's largest takes 34,297 vertices and 46,605 indices (GroundMeshesGameTests).
+    // Room enough for a chunk: SCE 1.5's largest takes 46,413 vertices and 64,779 indices (GroundMeshesGameTests).
     static constexpr size_t kChunkVertices = 98304;
     static constexpr size_t kChunkIndices = 3 * 65536;
 
@@ -189,7 +194,74 @@ private:
     std::array<uint16_t, kMaxCorners> ring_{};
     std::array<std::array<uint16_t, 3>, kMaxCorners> triangles_{};
     std::array<float, 3 * 2048> normals_{};
+    struct MeshEdge
+    {
+        uint16_t a = 0; // the mesh's vertices, the lower number first
+        uint16_t b = 0;
+        int32_t face = 0; // the first face that has it
+        uint32_t uses = 0;
+    };
+    static constexpr size_t kMaxMeshEdges = 8192;
+    std::array<MeshEdge, kMaxMeshEdges> edges_{};
+    void addSkirts(const data::TerrainMesh& mesh, const MeshShading& shading, float offsetZ, float offsetX,
+                   float centreX, float centreY, float centreZ);
 };
+
+// The regions' squares around the camera's region: `i` along z and `k` along x, each from -rings to rings.
+struct GroundSquares
+{
+    static constexpr int32_t kMaxRings = 8;
+    static constexpr size_t kMaxSquares = (2 * kMaxRings + 1) * (2 * kMaxRings + 1);
+    int32_t rings = 0;    // at most kMaxRings
+    uint16_t centreZ = 0; // the camera's region (block coordinates, & 0xFFF0)
+    uint16_t centreX = 0;
+    int32_t eyeZ = 0; // the camera (world units)
+    int32_t eyeX = 0;
+
+    size_t count() const
+    {
+        return static_cast<size_t>((2 * rings + 1) * (2 * rings + 1));
+    }
+    size_t index(int32_t i, int32_t k) const
+    {
+        return static_cast<size_t>((i + rings) * (2 * rings + 1) + (k + rings));
+    }
+    // A square's region (block coordinates, wrapping in 16 bits as the map's names do).
+    uint16_t regionZ(int32_t i) const
+    {
+        return static_cast<uint16_t>(centreZ + 16 * i);
+    }
+    uint16_t regionX(int32_t k) const
+    {
+        return static_cast<uint16_t>(centreX + 16 * k);
+    }
+    // A square's centre (world units, not wrapped).
+    int64_t centreUnitsZ(int32_t i) const;
+    int64_t centreUnitsX(int32_t k) const;
+    // Across the ground from the camera to the square's nearest point (metres; 0 inside).
+    float nearestMetres(int32_t i, int32_t k) const;
+};
+GroundSquares groundSquares(const core::fixed::Vector3i& eye, int32_t rings);
+
+// What the renderer knows of a square's region: not yet read, some block of the map there, or none.
+enum class RegionState : uint8_t
+{
+    Unknown = 0,
+    Present = 1,
+    Absent = 2,
+};
+
+// The style of the sea's polygons: SCE 1.5's regions' tiles have polygons of this style only (GroundMeshesGameTests).
+inline constexpr int16_t kStyleSea = 0;
+
+// The sea past the map's last regions (render-modern.md "The ground": the smooth look; past them the simulation's
+// ground is the sea at 0 m): over each square whose region is Absent (`states`, by `squares.index`) and whose nearest
+// point is within `reach` metres, a quad of the sea's style at sea level from corner to corner, as a region's tile's
+// polygon (kind Polygon, level 0, the tile's centre the square's): its two triangles (0, 1, 2) and (0, 2, 3). The
+// positions and the centres in metres from the camera across the ground (y 0). Returns the vertices written (4 a
+// square, as many squares as fit).
+size_t seaBeyondMap(const GroundSquares& squares, float reach, std::span<const RegionState> states,
+                    const data::PictureTables& tables, std::span<GroundVertex> out);
 
 // The drawn surface's height under a point (metres from the chunk's centre) by the meshes' near faces: the highest of
 // the triangles that hold it seen from above; false where none does.

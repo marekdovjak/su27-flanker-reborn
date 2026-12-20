@@ -13,7 +13,9 @@ routines over millions of points (Windows x86) and as the references' recorded h
 renderer draws the tiles' polygons, points and meshes from blocks it keeps apart from the simulation's
 (`render-classic.md` "The tiles' tree", M4 step 7), the modern renderer the same blocks made into triangles at sea
 level and the meshes' true heights, so the drawn ground is where the simulation's is (`scene.md` "The ground's
-meshes", M5 step 5). Planned: the line of sight and a segment's hit on the ground (the
+meshes", M5 step 5), and past the map's last regions, where the simulation's ground is the sea at 0 m, its smooth
+look the sea on to the horizon (`render-modern.md` "The ground"; classic flat and the flat look the original's edge).
+Planned: the line of sight and a segment's hit on the ground (the
 AI, the radar, the weapons; M6), the cells' objects as the simulation keeps them (the ground objects in their cells,
 M6) and as the picture draws them (M4 step 8), the radar screen's map (M6).
 
