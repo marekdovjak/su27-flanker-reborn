@@ -112,7 +112,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   the wall clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a
   window flight at 60, 144 or 240 Hz, fast and the same each time).
 - **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; measured, M5 step 8, `verification.md`
-  "Performance"; the default decided by Marek, `decisions.md` "Waiting" 1). Our live flights force the split to 0
+  "Performance"; prediction by default, Marek 2026-12-20, `decisions.md`). Our live flights force the split to 0
   (`decisions.md` 2026-12-19): all eight 128 Hz steps run with each 1/16 s step, so the whole state, the player's
   included, moves once a step (62.5 ms), and a step's state is known only at the first frame after its moment (frames
   at most 32 a second). The window moves its frames onto the steps' moments (each frame's due moment shifted to the

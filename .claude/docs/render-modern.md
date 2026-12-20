@@ -158,8 +158,8 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
 The simulation's state moves once a step (1/16 s; our live flights' split is 0, `decisions.md` 2026-12-19) and its
 frames come at most 32 times a second; a display refreshes 60 to 240 times. The smooth motion draws each refresh at
 its own moment, every object and the camera alike, by one of three ways (`smooth` in the settings, `--smooth`;
-`app.md`). Which is the default is Marek's choice after M5 step 8's measurement (`decisions.md` "Waiting" 1; the
-numbers in `verification.md` "Performance").
+`app.md`). Prediction is the default (Marek, 2026-12-20, after M5 step 8's measurement: `decisions.md`; the numbers in
+`verification.md` "Performance").
 
 - **The hand-over** (`takeFrame`): the window gives each simulation frame's snapshot as it ran, whatever is shown
   (`app.md` "A flight in the window"). A frame with a new step is kept beside the latest steps (`kKeptSteps`), its

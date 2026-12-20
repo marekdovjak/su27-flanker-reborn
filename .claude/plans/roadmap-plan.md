@@ -648,7 +648,7 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
    the first picture that shows its effect; and between two objects (the player and another) the error of their distance
    on the screen against the truth (formation and gunsight), from the original's `SWEEP1` trace (its moving objects) and
    the live references' 128 Hz poses (the truth between steps). The numbers in `verification.md` "Performance"; then
-   Marek flies `T_FREEF.MIS` at 144 Hz with each way and decides; `decisions.md` records it ("Waiting" 1) and the
+   Marek flies `T_FREEF.MIS` at 144 Hz with each way and decides; `decisions.md` records it (decided 2026-12-20: prediction) and the
    default follows. The other objects' part measured again when they move (M6a, M6b). Docs: `verification.md`,
    `decisions.md`, `architecture.md` "Time".
 9. **The cockpit and the HUD in 16:9** (`scene`, `render/modern`): the overlay list drawn at the window's resolution:
@@ -754,6 +754,9 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 - M6d: hits, damage, crashes, the end of the flight, the debriefing byte for byte.
 - M6e: the cockpit and its instruments, the views F1..F11, the map; whole frames compared.
 - M6f: sound, joystick, classic smooth.
+- M6h (to be judged first, Marek 2026-12-20: whether it is done at all): the world's rate, the player and the world at
+  128+128 or 256+256 steps a second, every quantity a step scaled to the step's length (`sim.md` "The rates"), the
+  original's 128+16 the default, a gate of its own (no recordings of the original at those rates).
 - M6g: every set of reference flights the same (the demos, the New missions tracks, the live flights) and every
   mission of the game flies; record and replay of our own flights.
 
