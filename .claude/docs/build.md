@@ -254,7 +254,10 @@ masks and manifests, each `frame-diff-*` runs the program (`frames.md` "Tests").
 `reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
-build. M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+build. M4's reference frames, `reference-frames-<flight>` for `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each
+`-outside`, compare each flight's two runs with `frame-diff --manifest` as the folder's `frames/manifest.txt` says
+(`tests/tools/ReferenceFrames.cmake`; skipped without the folder or its frames; `verification.md` "The reference
+frames"). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,

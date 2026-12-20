@@ -6,7 +6,8 @@ The simulation is faithful when it gives the original's results on the same inpu
 original's modes of time. The judge is the original program itself, run by a harness on the developer's machine (the
 oracle; not part of this repository). Status: the oracle is defined (M2, before the simulation's code): the trace,
 `tools/trace-diff`, the recorder and M2's four reference flights, which agree with themselves (`ctest`'s
-`reference-*`). The simulation and its comparison with them come in M3 (`.claude/plans/roadmap-plan.md`).
+`reference-*`). The simulation and its comparison with them come in M3 (`.claude/plans/roadmap-plan.md`). M4's
+reference frames are recorded and accepted (`reference-frames-*`, "The reference frames").
 
 ## Scope
 
@@ -22,6 +23,8 @@ libraries and the time loop's design (`architecture.md`).
   (`core.md`, `data.md`, `lbb.md`, `pictures.md`, `mission.md`, `map.md`), the build of them in `build.md`.
 - `tests/tools/ReferencePair.cmake` — a reference flight's two recordings compared by `trace-diff` with the flight's
   noise list (the `ctest` tests `reference-*`, "The reference flights").
+- `tests/tools/ReferenceFrames.cmake` — a reference flight's two runs of frames compared by `frame-diff` in what they
+  agree on (the `ctest` tests `reference-frames-*`, "The reference frames").
 - `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
   (the `ctest` tests `sim-*`, "The simulation's gate"), or a trace a phone or the emulator wrote.
 - `tools/symbian/headless/run-flights.sh` — M3's flights on Symbian, in EKA2L1 or on a phone, compared here
@@ -134,6 +137,48 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
   reference and is replaced. The new traces, the noise lists and the manifest replace the folder's.
 
+### The reference frames
+
+M4's (`decisions.md` 2026-12-19, `frames.md`), recorded by the harness with the trace ("Recording a reference" 9): the
+three flights of M3, `AIR1`, `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, every 80th step, in the views they fly in and again
+as `<flight>-outside` with F2 pushed at step 0 (a view key, not one of the trace's controls), twice each. The original
+as shipped: without the shim, its own window and software driver; `AIR1`'s drawn poses not predicted; all at the
+normal speed, the live flights with the seed 1234 and the split 0. Each frame holds the final picture, the 3D world's
+picture and the primitives the rasteriser was given.
+
+- **What was checked** (**verified** 2026-12-20): 18 frames a run of `AIR1`, 39 of each live flight, 192 in each
+  run of the set (about 0.65 MB a frame); every run's trace equals its flight's reference trace at every step and
+  field; each pair, in every frame, has the same final picture, palette and primitives, and the same 3D world inside
+  the view's rectangle (`frame-diff --view`). The views' rectangles: the cockpit F1 0, 0, 639, 367 (0, 0, 639, 127
+  in two of `AIR1`'s frames), the outside view F2 0, 0, 639, 461. `AIR1`'s own track changes the view: 11 of its
+  frames in F2, 7 in F1.
+- **The pairs' noise**, the original's own:
+  - the inputs that go by the wall clock: `picture`, `picture.count`, `time.ms`, `time.steps`; and the time of day,
+    refreshed every 8th picture, at a step the wall clock picks: `camera.flags.step`, `time_of_day.countdown` in
+    most frames, `ambient`, `sun.light` (by 1), `sun.direction.*` (by 1) and `sun.fade.level` in a few. None of them
+    moved a pixel of these flights at the normal speed. At 8 times the speed the two runs' refreshes come tens of
+    steps apart (35 in one frame) and they do (`AIR1` in F2: a polygon's corner a pixel over, a face's shade 101
+    against 102, up to 146 pixels of the world inside the view), so a track's frames are recorded at the normal
+    speed;
+  - the 3D world's picture outside the view's rectangle (below it: the cockpit's place in F1, the status line's in
+    F2), up to 175 pixels in 20 of the 192 frames: what the previous picture left there, drawn over before the
+    picture is shown (the final pictures never differ). `frames.md` "WRLD".
+- **A key typed on the desktop** reaches a run's window when it has the focus and moves the flight (**verified**
+  2026-12-20: B posted to a run's window put the air brake out); the runs of a set open their windows at once, so
+  the harness drops the window's own keys (its keys go into the game's key queue themselves).
+- **Where they are**: `REBORN_TRACES_DIR`'s `frames/`: per flight `<flight>[-outside]/run1`, `run2`, each with its
+  frames (`frames.md` "The manifest"'s default names), `manifest.txt` and `run.trace` (the run's trace); `flights.txt`
+  (the harness's list), `README.txt`, and `manifest.txt`, a line per comparison: `<flight> <run 1's manifest> <run
+  2's manifest> [frame-diff's options]`, each of which must give "the same": `--only frame,palette,items` and
+  `--only world --view` for every flight.
+- **The tests**: `ctest`'s `reference-frames-<flight>` (`AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each
+  `-outside`) run the flight's lines with `frame-diff --manifest` (`tests/tools/ReferenceFrames.cmake`) and pass only
+  when each gives exit 0; without the folder or its `frames/manifest.txt` they are reported as skipped.
+- **Recording them again**: the harness's list (`frames/flights.txt`), two runs each, all 12 at once (223 s: the live
+  flights' 3,200 steps are 200 s); each run's trace against the reference with `trace-diff`, each pair under
+  `frame-diff --manifest`: what the two runs disagree on is the frame's noise, and a pair whose 3D world differs
+  inside the view, or whose final pictures or primitives differ, is looked into before it replaces the folder's.
+
 ## The oracle
 
 Defined in M2 before any simulation code, so that a first difference is never a doubt about the measurement. The
@@ -178,7 +223,9 @@ repository's own writer (`trace.md` "The recorder writes this format"). The proc
    objects the simulation steps, in its order; the objects that never step (buildings and the other fixed ground
    objects) are kept apart by the original and are not in the trace.
 4. **The keys**: the harness puts a key into the game's key queue as a step starts; the original handles it at the
-   loop's top after that step, so the trace's control is written at the next step, the first that sees it.
+   loop's top after that step, so the trace's control is written at the next step, the first that sees it. The game
+   window's own keys are dropped: a key typed on the desktop would reach the run whose window has the focus ("The
+   reference frames").
 5. **The end**: the track's last record, or a track's own quit (its recorded quit key: the flight ends there, not
    after the steps the next picture would run before the end dialog): finished. The script's last step: finished. A
    step limit before a track's end, the game ending the flight, a fault that ends the game, or no step for 3 s (a
@@ -195,10 +242,19 @@ repository's own writer (`trace.md` "The recorder writes this format"). The proc
    the picture sets every 8th picture from the time of day (`sim.md` "What the simulation reads from the picture"): at
    the normal speed that is every few steps, at 8 times every 16 or more and at moments the wall clock picks, so a
    missile near the sun's cone is lost to the sun (or not) at another step. So tracks are recorded at 8 times, live
-   flights at the normal speed.
+   flights at the normal speed; a track's frames at the normal speed too (9).
 8. **The clock's time**: the recorder writes each step's `time.ms`, the time its picture set (`trace.md`). Without the
    split forced (the harness's `split=clock`) a live flight flies with the split the wall clock gives; two runs then
    differ (from step 0, in the split) and each is replayed from its own times ("The simulation's gate").
+9. **The frames** (`frames.md`, "The reference frames"): with the trace, the frames of every n-th step of the
+   trace's numbering. The picture of a step is the one drawn after its end, before the next step: a picture whose
+   clock would run past a wanted step is held there (the next catches up; the steps the same). The view keys of a
+   flight (F2 at step 0) go into the key queue as the step keys but are not the trace's controls. What a frame holds
+   is taken from the original's own drawing: the final picture as the window shows it and its colours, the frame
+   right after the view's 3D scene is drawn, every call to the software rasteriser's routines from the step's end to
+   the present with its drawing state, the camera and the time of day's state at the scene. At 8 times the speed the
+   time of day's refreshes come at other steps in two runs and move pixels of the world, so the frames are recorded
+   at the normal speed.
 
 What the first recordings gave (**verified** 2026-12-19, the original under the harness, two runs each): all 22 demo
 tracks at 8 times and the live `T_FREEF` and `S_LEAD_1` (1,600 steps, seed 1234, the autopilot on at step 8) the same
@@ -210,21 +266,9 @@ and differs from the whole flight at step 600. The time: all 22 demos and the tw
 
 ## Frames and the debriefing
 
-**The reference frames** (M4 step 2, **in progress**; `decisions.md` 2026-12-19): the developer's harness records them
-with the trace, without the shim (the game's own window and software driver, none of the shim's changes to the
-picture): `AIR1` (the drawn poses not predicted), `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, every 80th step, in the views
-they fly in and again with F2 pushed at step 0 (a view key, not one of the trace's controls), twice each. The picture of
-a step is the one drawn after its end: a picture that would run past a wanted step is held there (the next catches up;
-the steps the same), so the tracks are recorded at 8 times the speed too. Each frame holds the final picture, the 3D
-world's picture when the view's scene is drawn and the primitives the rasteriser was given (`frames.md`).
-
-- **The first recording** (**verified** 2026-12-19): 12 runs at once in 216 s; 18 frames a run of `AIR1`, 39 of each
-  live flight, about 0.65 MB a frame. Every run's trace equals its reference but one: `T_FREEF_TURNS` with F2, its
-  second run, differs from step 0 in `player.autopilot.modes` (47 against 35): to be read. The pairs differ: `AIR1`
-  in the pixel items' colour argument only (garbage above its low byte); `T_FREEF_TURNS` in 34 pixels of the
-  cockpit's overlay at step 80 (the world the same); the rest not looked into yet. Stored, provisional, in
-  `REBORN_TRACES_DIR`'s `frames/<flight>[-outside]/run1`, `run2` (each with its `manifest.txt`); the `ctest` tests
-  `reference-frames-*` come when the references are accepted.
+**The reference frames** (M4 step 2, accepted 2026-12-20): `AIR1`, `T_FTOFF_CLIMB` and `T_FREEF_TURNS` every 80th
+step, in their views and in F2, twice each, the original as shipped; each pair the same in every final picture,
+palette and primitive and in the 3D world inside the view ("The reference frames" under "The reference flights").
 
 - Classic flat makes 8-bit frames; they are compared pixel by pixel with the original's frames at the same steps,
   wherever two runs of the original agree with each other. The count of differing pixels is reported, not only "equal
