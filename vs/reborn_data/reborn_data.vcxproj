@@ -190,6 +190,8 @@
     <ClCompile Include="..\..\src\data\ViewTables.cpp" />
     <ClInclude Include="..\..\src\data\OverlayTables.h" />
     <ClCompile Include="..\..\src\data\OverlayTables.cpp" />
+    <ClInclude Include="..\..\src\data\Settings.h" />
+    <ClCompile Include="..\..\src\data\Settings.cpp" />
     <None Include="..\..\src\data\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

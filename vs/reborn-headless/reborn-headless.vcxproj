@@ -162,6 +162,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\tools\headless\HeadlessMain.cpp" />
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tools\headless\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

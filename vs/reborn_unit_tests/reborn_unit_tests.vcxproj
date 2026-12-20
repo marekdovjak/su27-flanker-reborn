@@ -223,6 +223,7 @@
     <ClCompile Include="..\..\tests\unit\render\ClipperTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\WorldObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -243,6 +244,7 @@
     <MASM Include="..\..\tests\unit\core\X86Cpu.asm">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </MASM>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <ClInclude Include="..\..\tests\unit\fsimcode\OriginalImage.h" />
     <ClCompile Include="..\..\tests\unit\fsimcode\OriginalImage.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
@@ -284,6 +286,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\PipelineOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\ShadingOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\HudOriginalTests.cpp">

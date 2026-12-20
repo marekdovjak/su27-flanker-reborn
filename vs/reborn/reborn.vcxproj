@@ -110,6 +110,7 @@
     <ClCompile Include="..\..\src\app\FlightPictures.cpp" />
     <ClInclude Include="..\..\src\app\WindowFlight.h" />
     <ClCompile Include="..\..\src\app\WindowFlight.cpp" />
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\src\app\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

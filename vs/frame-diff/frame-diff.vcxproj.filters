@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{9B582DEA-7679-50C2-87D7-B46CD2C399F1}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tools">
       <UniqueIdentifier>{D5FA4E2A-B6CD-55A8-91BC-BEA8F0D8AACC}</UniqueIdentifier>
     </Filter>
@@ -11,6 +14,9 @@
   <ItemGroup>
     <ClCompile Include="..\..\tools\frame-diff\FrameDiff.cpp">
       <Filter>tools\frame-diff</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
     </ClCompile>
     <None Include="..\..\tools\frame-diff\CMakeLists.txt">
       <Filter>tools\frame-diff</Filter>

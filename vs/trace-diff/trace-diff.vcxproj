@@ -162,6 +162,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\tools\trace-diff\TraceDiff.cpp" />
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tools\trace-diff\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

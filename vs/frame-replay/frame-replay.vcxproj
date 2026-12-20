@@ -162,6 +162,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\tools\frame-replay\FrameReplay.cpp" />
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tools\frame-replay\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
