@@ -4,8 +4,9 @@
 
 What the program needs of the system, behind one interface: the program's start, the window and its GL context,
 input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows now, macOS, iOS, Android
-later), `symbian` (native, **planned** for M8). State (M4 step 10): the SDL backend with one window (shown or hidden),
-OpenGL 3.3 core, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
+later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
+in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
+bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, a clock in milliseconds and a sleep, reading and writing a file, the user's folder, the log.
 
 ## Scope
@@ -15,7 +16,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 
 ## Key Files
 
-- `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `Window`,
+- `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `GlContext`,
+  `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `sleep`, `userFolder`,
   `makeFolder`, `InputFile`, `OutputFile`.
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
@@ -29,10 +31,30 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   and quits SDL after it. `main` lives in the static library and the linker takes it from there.
 - **The header is portable**: `render/gl` includes it, so it uses only standard headers of the allow list.
 - **The log**: one line per call, UTF-8; SDL writes it to the console's error stream and the debugger on Windows.
-- **The window**: one object per window with its OpenGL 3.3 core context, double-buffered with a 24-bit depth
-  buffer, high pixel density, resizable; vsync adaptive where the driver has it, else plain. `pixelSize` gives the
-  drawing area in pixels, `setTitle` names it. `WindowSettings::hidden` makes one that is never shown: its context
-  draws only off the window (the viewer's capture with `--frames 0`, `app.md`).
+- **The window**: one object per window with its GL context, made current, high pixel density, resizable unless
+  asked otherwise. `WindowSettings` asks:
+  - `context`: `Core33` (desktop OpenGL 3.3, core profile; the default) or `Es2` (OpenGL ES 2.0: on the desktop the
+    driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
+    M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
+    (`app.md`).
+  - `samples` (the window's own multisampling, 0 none) and `depthBits` (24 by default): a driver without the samples
+    refuses the pixel format, so `open` tries half as many down to none; `samples()` and `depthBits()` give what the
+    context got.
+  - `swapInterval`: `Off` (as fast as it draws), `Vsync` (each refresh), `Adaptive` (each refresh, a late picture shown
+    at once; the default): Adaptive where the driver has it, else Vsync; else the window runs without. 
+    `setSwapInterval` changes it later (false when the driver has not the one asked), `swapInterval()` is the one in
+    force.
+  - `fullscreen`: borderless over the whole display, the desktop's mode kept (SDL's fullscreen without a display
+    mode); `setFullscreen` switches it later, `fullscreen()` says which. A hidden window stays as it is.
+
+  `pixelSize` gives the drawing area in pixels, `setTitle` names it. `WindowSettings::hidden` makes one that is never
+  shown: its context draws only off the window (the viewer's capture with `--frames 0`, `app.md`; the GL tests,
+  `render-gl.md`).
+- **Alt+Enter** is the window's own key: the backend switches the window between fullscreen and a window when an Enter
+  (the main one or the numpad's) is pressed with an Alt held, and that Enter never reaches the program: neither its
+  press, nor its repeats, nor its letting go, whenever the Alt is let go (`AltEnter`, portable, tested without a
+  window). The Alts themselves come as keys; the game's keys drop them and every key pressed while one is held
+  (`sim.md` "The window's keys"), so nothing of Alt+Enter reaches the game.
 - **Keys** are known by their place on the keyboard (scancodes), whatever the layout, as the original reads them. A key
   event gives the place as the PC keyboard's scan code (set 1; `kScanCodeExtended`, `0x100`, added for a key whose code
   follows `0xE0`: the arrows, Home, End, Page Up and Down, Insert, Delete, the right Ctrl and Alt, the numpad's / and
@@ -62,3 +84,6 @@ memory card (its backend, M8).
 
 - SDL3's functions return `bool` (true on success), unlike SDL2's 0.
 - `SDL_GL_GetProcAddress` gives OpenGL 1.1's functions too on Windows (from `opengl32.dll`).
+- SDL on Linux builds its OpenGL (GLX) part only with the system's GL headers (`GL/gl.h`, `GL/glx.h`), and its OpenGL
+  ES part loads Mesa's `libEGL.so.1` and `libGLESv2.so.2` at run time: without them a window has no context
+  ("SDL not configured with OpenGL/GLX support", "Could not initialize OpenGL / GLES library").

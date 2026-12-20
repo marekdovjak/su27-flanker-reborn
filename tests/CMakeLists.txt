@@ -453,6 +453,20 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK --headless --view cockpit)
   set_tests_properties(app-view-flight PROPERTIES PASS_REGULAR_EXPRESSION "--view with a flight takes outside")
 
+  # The GL layer drawn in a hidden window and read back (render-gl.md "Tests"): desktop GL 3.3, OpenGL ES 2.0 (the
+  # driver's ES profile; Mesa's on Linux), and the path without the optional features. Skipped (77) where no window
+  # with that context opens (no display, no driver).
+  add_executable(reborn_gl_tests gl/GlTests.cpp)
+  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_gl reborn::platform reborn::doctest)
+  reborn_compile_options(reborn_gl_tests)
+  add_test(NAME gl COMMAND reborn_gl_tests --gl core)
+  add_test(NAME gl-es2 COMMAND reborn_gl_tests --gl es2)
+  add_test(NAME gl-no-optional COMMAND reborn_gl_tests --gl core --no-optional)
+  set_tests_properties(gl gl-es2 gl-no-optional PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+  # The command line's --gl.
+  add_test(NAME app-gl-wrong COMMAND reborn --gl es3)
+  set_tests_properties(app-gl-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--gl takes es2 or core: es3")
+
   # The check of a capture against the picture as data converts it (its own BMP reader).
   add_executable(reborn_capture_check app/CaptureCheck.cpp)
   target_link_libraries(reborn_capture_check PRIVATE reborn::data reborn::sim)

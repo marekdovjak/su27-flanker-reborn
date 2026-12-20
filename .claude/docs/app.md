@@ -40,7 +40,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 ## The command line
 
 ```
-reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]
+reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>] [--gl es2|core]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
        [--frames <n>]                                                             (a flight in the window)
@@ -69,6 +69,9 @@ both headless flights also [--pictures <folder> --picture-steps <manifest>] [--v
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).
+- `--gl es2|core`: the window's context (`platform.md` "The window"): `es2` OpenGL ES 2.0 (the desktop driver's ES
+  profile, Mesa's on Linux), `core` desktop OpenGL 3.3 core (the default). Anything else: exit 2. The viewer, a
+  capture and a flight in the window draw the same with either (the frame presenter keeps to OpenGL ES 2.0).
 - `--play <track>`, `--mission <file>`: a track played, a mission flown (one of them), in the window ("A flight in the
   window") or with `--headless` without one (below). The file is the path given, else the name in the game folder,
   else in its `MISSION` folder. Needs `--game`.
@@ -219,7 +222,9 @@ tools\trace-diff\Release\trace-diff.exe freef.trace replay.trace
 ## The main loop
 
 Starts the video, opens a 1280x720 window (in the desktop's units, high pixel density) with an OpenGL 3.3 core
-context, loads the GL functions it uses (`render-gl.md`) and logs the context's version, renderer and vendor. Each
+context (OpenGL ES 2.0 with `--gl es2`), loads the GL functions it uses (`render-gl.md`) and logs the context's
+version, renderer and vendor and its optional features ("OpenGL's optional features: ..."). Alt+Enter switches the
+window to borderless fullscreen and back (the platform's, `platform.md`). Each
 picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode" to the
 log, where the renderers' cycle will be), the viewport to the window's pixel size, the clear colour, the swap
 (vsync where the display has it, adaptive first). At the end it logs how many pictures it drew. A flight in the window
@@ -274,7 +279,9 @@ In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong
 file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-mission-no-steps` (headless),
 `app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
-`app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
+`app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
+other than `es2` or `core`). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
+(`render-gl.md` "Tests"). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:

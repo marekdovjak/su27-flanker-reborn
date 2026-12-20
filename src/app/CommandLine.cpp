@@ -40,6 +40,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.gameFolder = folder;
         }
+        else if (argument == "--gl")
+        {
+            std::string_view kind;
+            if (!value(kind))
+            {
+                return false;
+            }
+            if (kind != "es2" && kind != "core")
+            {
+                error = "--gl takes es2 or core: " + std::string(kind);
+                return false;
+            }
+            options.glEs2 = kind == "es2";
+        }
         else if (argument == "--frames")
         {
             std::string_view text;
@@ -269,6 +283,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
 const char* usage()
 {
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
+           "              [--gl es2|core]\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--view outside] [--capture <file>] [--frames <n>]       (a flight in the window)\n"
@@ -288,6 +303,7 @@ const char* usage()
            "                    the last picture shown, at the flight's end\n"
            "  --user <folder>   the user's folder, in place of the system's\n"
            "  --frames <n>      end after n pictures (a flight's: its frames; for tests)\n"
+           "  --gl es2|core     the window's OpenGL: es2 an OpenGL ES 2.0 context, core desktop GL 3.3 (default)\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
            "  --headless        no window: the flight's steps as fast as they run\n"

@@ -20,7 +20,10 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
     video_ = true;
     if (!window.open(settings))
     {
-        platform::log((std::string("No window with OpenGL 3.3: ") + platform::lastError()).c_str());
+        platform::log((std::string(settings.context == platform::GlContext::Es2 ? "No window with OpenGL ES 2.0: "
+                                                                                : "No window with OpenGL 3.3: ") +
+                       platform::lastError())
+                          .c_str());
         close();
         return false;
     }
@@ -35,6 +38,14 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
                    render::gl::contextString(gl, render::gl::kRenderer) + ", " +
                    render::gl::contextString(gl, render::gl::kVendor) + ")")
                       .c_str());
+    const render::gl::Features& features = gl.features;
+    platform::log(
+        (std::string("OpenGL's optional features:") +
+         (features.multisample ? " multisampling x" + std::to_string(features.maxSamples) : "") +
+         (features.anisotropy ? " anisotropy x" + std::to_string(static_cast<int>(features.maxAnisotropy)) : "") +
+         (features.timerQueries ? " timer-queries" : "") + (features.uint32Indices ? " 32-bit-indices" : "") +
+         (features.npotTextures ? " any-size-textures" : ""))
+            .c_str());
     if (withPresenter)
     {
         char log[1024];

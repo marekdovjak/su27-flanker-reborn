@@ -3,44 +3,138 @@
 ## Overview
 
 The thin OpenGL layer under the renderers (`architecture.md` "The renderer and OpenGL"): its own declarations of
-GL's types and constants, a loader of the functions it uses, shaders and the platforms' differences. State (M2 step
-4): the functions of OpenGL ES 2.0 that clear, draw a strip of triangles from a buffer, make textures and programs,
-draw off the window and read back; the shaders' headers per kind of context. Its first user is the classic renderer's
-frame presenter (`render-classic.md` "The frame presenter").
+GL's types and constants, a loader of the functions it uses, shaders and the platforms' differences, and a few helpers
+over them. State (M5 step 2): what a 3D renderer needs of OpenGL ES 2.0 (vertex and index buffers, static and
+streamed; textures of RGBA and of one channel with sub-images, clamp and repeat, nearest, linear and mipmaps;
+programs with uniforms; the depth test, culling, polygon offset, blending, the scissor; framebuffers with a 16-bit
+depth renderbuffer), the optional features above it, a mesh cut into parts that 16-bit indices draw. Its users: the
+classic renderer's frame presenter (`render-classic.md` "The frame presenter"), the modern renderer from M5 step 3.
 
 ## Scope
 
-Owns: `src/render/gl/`. Does not own: the window and the context (`platform.md`), what an 8-bit picture holds and
-its palette (`pictures.md`), the renderers (`render-classic.md`, the modern one's doc when it comes).
+Owns: `src/render/gl/`, the GL tests (`tests/gl/`). Does not own: the window, its context and its settings
+(`platform.md`), what an 8-bit picture holds and its palette (`pictures.md`), the renderers (`render-classic.md`, the
+modern one's doc when it comes).
 
 ## Key Files
 
-- `src/render/gl/Gl.h`, `src/render/gl/Gl.cpp` — the types, constants, `Functions`, `load`, `contextString`,
-  `makeProgram`.
+- `src/render/gl/Gl.h`, `src/render/gl/Gl.cpp` — the types, constants, `REBORN_GL_REQUIRED_FUNCTIONS`, `Functions`,
+  `Features`, `load`, `contextString`, `hasExtension`, `clearDepth`, `depthRange`, `streamData`, `setSampling`,
+  `Target` with `makeTarget`, `resolveTarget`, `deleteTarget`, `makeProgram`.
+- `src/render/gl/MeshParts.h`, `src/render/gl/MeshParts.cpp` — `nextMeshPart`: a mesh's triangles in parts of at
+  most 65,536 vertices.
 - `src/render/gl/CMakeLists.txt` — the target (`build.md`).
+- `tests/gl/GlTests.cpp` — the GL tests (`reborn_gl_tests`, "Tests" below).
 
 ## The loader
 
 - **No GL header of a platform**: the layer is portable code (the allow list of headers), so it declares the types,
   constants and function pointers it uses itself, as the OpenGL and OpenGL ES specifications give them. The calling
   convention is `__stdcall` on 32-bit Windows (`REBORN_GL_API`).
-- `load` takes every function of `Functions` from the current context through `platform::glProcAddress`; one
-  missing fails the load and names it. The program checks this once after the window opens.
-- A function is added to `Functions` when code first uses it, and only one OpenGL ES 2.0 has (desktop GL 3.3 core has
-  them all), so whatever draws here also draws on Symbian. **Planned**: when the list grows, generate it from the
-  specification's registry instead of writing it by hand (decided then).
+- **The required functions** are one table, `REBORN_GL_REQUIRED_FUNCTIONS` in `Gl.h`: a line each with the return
+  type, the member, the function's name and its parameters as the specification gives them. The table makes the
+  members of `Functions` and `load`'s lookups, so a function is added in one place. Only functions OpenGL ES 2.0 has
+  go there (desktop GL 3.3 core has them all), so whatever draws here also draws on Symbian.
+- `load` takes every required function from the current context through `platform::glProcAddress`; one missing fails
+  the load and names it. The program checks this once after the window opens.
+- **Pairs a desktop driver may lack**: `glClearDepthf` and `glDepthRangef` are OpenGL ES 2.0's and desktop GL 4.1's
+  (ARB_ES2_compatibility); a desktop GL 3.3 driver without them has `glClearDepth` and `glDepthRange` (doubles).
+  `load` takes the float form, else the double one; `clearDepth` and `depthRange` call whichever is there.
+- **Desktop only**: a vertex array made and bound by `load` for good (the core profile draws nothing without one) and
+  `glGetStringi`, through which the core profile lists its extensions.
+- **Not generated from Khronos' registry** (decided in M5 step 2): the layer uses about a hundred functions of a
+  feature set that does not change (OpenGL ES 2.0's, frozen since 2010, plus the few optional ones), written once from
+  the specification into one table of a line each. A generator would add a script, a step of the build and the
+  registry's XML (megabytes) to third-party code for a list that is written once and checked by every test that
+  draws.
+
+## The optional features
+
+Above OpenGL ES 2.0, each in `Functions::features` (`Features`), looked for once by `load` and off without it; the
+picture works without any (`architecture.md`). A feature is on only when the context says it has it (its version or an
+extension in its list, `hasExtension`) and gives all of its functions: a function found by name proves nothing on its
+own (`eglGetProcAddress` gives an address for any name). The optional function pointers are null while their
+feature is off. `load(..., optional = false)` looks for none (every feature off, `uint32Indices` and `npotTextures`
+too): the path without them, for the tests.
+
+| Feature | On where | Functions, values |
+|---|---|---|
+| `multisample`, `maxSamples` | desktop GL; OpenGL ES 3; ES 2.0 with `OES_rgb8_rgba8` and ANGLE's (or NV's) `framebuffer_multisample` and `framebuffer_blit`; at least 2 samples | `renderbufferStorageMultisample`, `blitFramebuffer` (the `ANGLE`/`NV` names on ES 2.0) |
+| `anisotropy`, `maxAnisotropy` | `EXT_` or `ARB_texture_filter_anisotropic`, desktop GL 4.6; a maximum above 1 | `kTextureMaxAnisotropy` through `texParameterf` |
+| `timerQueries`, `timerDisjoint` | desktop GL 3.3 (`ARB_timer_query`); OpenGL ES with `EXT_disjoint_timer_query` (`timerDisjoint`: a result is void while `kGpuDisjoint` reads true) | `genQueries`, `deleteQueries`, `beginQuery`, `endQuery`, `getQueryObjectuiv`, `getQueryObjectui64v` (the `EXT` names on ES, the plain ones where ES 3 has them) |
+| `uint32Indices` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_element_index_uint` | `kUnsignedInt` in `drawElements` |
+| `npotTextures` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_texture_npot` | mipmaps and repeat on a texture of any size |
+
+## Drawing with the layer
+
+- **Buffers and meshes**: `bufferData` with `kStaticDraw` for what is made once (a model, a block of the ground),
+  `streamData` for what is replaced every picture or so (it gives the old storage up first, so the driver need not wait
+  for draws that still read it, then `bufferSubData`). Indices are 16 bits (`kUnsignedShort`): OpenGL ES 2.0 has no
+  others without `OES_element_index_uint`, so a mesh of more vertices is cut into parts by `nextMeshPart`: the
+  triangles in their order (the order they are drawn in is kept across the parts), as many as have at most 65,536
+  vertices together (a part's indices 0 to 65,535; ES 2.0 has no primitive restart, so 65,535 is an index like any
+  other), each part with its own vertices (the mesh's index of each, in the order of first use) and its indices into
+  them. It allocates nothing: the caller gives the spans, and a map of the mesh's vertices that it leaves as it was.
+- **Textures**: `texImage2D`/`texSubImage2D` of `kRgba` or of one channel (`singleChannelFormat`, below);
+  `setSampling` sets the filter (`Nearest`, `Linear`, `Mipmaps`: linear within and between the levels, made by
+  `generateMipmap`), the wrapping (`ClampToEdge`, `Repeat`) and the anisotropy when the feature is on (cut to its
+  maximum). On OpenGL ES 2.0 without `npotTextures` a texture whose sides are not powers of two takes only clamp to
+  edge and no mipmaps (it samples black otherwise).
+- **Programs and uniforms**: `makeProgram` (below); uniforms by `getUniformLocation` and `uniform1i`, `uniform1iv`,
+  `uniform1f`..`uniform4f`, `uniform1fv`..`uniform4fv` (vectors and arrays), `uniformMatrix3fv`/`uniformMatrix4fv`
+  (matrices by columns, transpose `kFalse`: OpenGL ES 2.0 has no other). An array of uniforms is indexed by a
+  variable only in a vertex shader (GLSL ES 1.00); a fragment shader indexes by constants.
+- **State**: `enable`/`disable` of `kDepthTest`, `kCullFace`, `kBlend`, `kScissorTest`, `kPolygonOffsetFill`;
+  `depthFunc`, `depthMask`, `clearDepth`, `depthRange`, `cullFace`, `frontFace`, `polygonOffset`, `blendFunc`,
+  `blendFuncSeparate`, `blendEquation`, `scissor`, `colorMask`, `lineWidth` (1 everywhere; wider lines are not in
+  desktop GL's core profile).
+- **Pictures drawn off the window** (`Target`): `makeTarget` makes a colour texture (RGBA, 8 bits a channel, nearest,
+  clamped) with a depth renderbuffer of 16 bits (`kDepthComponent16`, the only depth format of OpenGL ES 2.0); with
+  samples above 1 and `multisample`, multisampled colour (`kRgba8`) and depth renderbuffers to draw into, the texture
+  in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the feature a
+  plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
+  texture's framebuffer, where `readPixels` reads the picture; `deleteTarget` frees it all.
 
 ## The platforms' differences
 
-`load` also tells the kinds of context apart (`Functions::es`: the version string starts with "OpenGL ES") and hides
-what differs:
+`load` also tells the kinds of context apart (`Functions::es`: the version string starts with "OpenGL ES"; its
+version in `versionMajor`, `versionMinor`: a context asked as OpenGL ES 2.0 may be a later ES) and hides what differs:
 
 | | OpenGL ES 2.0 | desktop GL 3.3 core |
 |---|---|---|
 | a texture of one 8-bit channel (`singleChannelFormat`) | `LUMINANCE` | `RED` (core has no `LUMINANCE`) |
 | vertex arrays | none | one made and bound by `load` for good: core draws nothing without |
+| the extensions' list (`hasExtension`) | `getString(kExtensions)`, the names apart by spaces | `getStringi`, one by one |
+| `clearDepth`, `depthRange` | the float forms | the float forms, else the double ones |
 | the shaders' header (`makeProgram`) | `#version 100`; `fragmentColour` is `gl_FragColor` | `#version 330 core`; `attribute`, `varying` and `texture2D` defined as `in`, `out`/`in` and `texture`; `out vec4 fragmentColour` |
 
 Both read a one-channel texel's value as `.r`. Shaders are written once in GLSL ES 1.00 without a `#version` line
 (`precision mediump float;` in a fragment shader, which GLSL 3.30 takes too) and write `fragmentColour`;
 `makeProgram` binds the attributes by their order and gives the driver's log when a shader or the link fails.
+
+## Tests
+
+`reborn_gl_tests` (`tests/gl/GlTests.cpp`, doctest, with the app's build: it needs the platform) opens a small
+hidden window with the context asked (`--gl core` or `--gl es2`; `--no-optional` loads without the optional
+features), draws into a `Target` and reads the pixels back. Exact where OpenGL's rules fix the pixels (the depth test
+and its writing, the depth's clear and range, culling and the front face's winding, polygon offset over a sloped
+coplanar layer, the scissor on clears and draws, the colour mask, uniforms of a matrix, vectors and an array,
+vertex and index buffers static, streamed and in part replaced, 16- and 32-bit indices, RGBA and one-channel textures
+with nearest sampling, sub-images, clamp and repeat); within 1 where the specification leaves the rounding (blending,
+linear filtering), a range for the mipmap's grey; a multisampled target resolved (inside exact, the edge between) and
+a timer query where the context has them. Without a context: `nextMeshPart` (the order kept, the limit, 65,536 vertices
+a part) and Alt+Enter (`platform.md`). ctest runs it three times: `gl` (desktop GL 3.3), `gl-es2` (OpenGL ES 2.0), and
+`gl-no-optional`; each skipped (exit 77) where no window with that context opens (no display, no driver), with a
+timeout of 60 s.
+
+Where it runs (2026-12-20): Windows (Intel Iris Xe: GL 3.3 core with every feature; "OpenGL ES 2.0" through the
+driver's ES profile with anisotropy, timer queries, 32-bit indices and any-size textures, no multisampled
+framebuffers). Linux in WSL: SDL built without OpenGL there (the GL headers and Mesa's `libGLESv2` are not installed in
+this WSL), so both skip (`build.md` "Traps").
+
+## Traps
+
+- `near` and `far` are macros of the Windows headers (doctest includes `windows.h`): no function or variable of that
+  name in a test.
+- On OpenGL ES 2.0 a texture of sides not powers of two without `npotTextures` samples black with mipmaps or repeat.
+- `glGetString(GL_EXTENSIONS)` is an error in desktop GL's core profile: `hasExtension` uses `getStringi` there.

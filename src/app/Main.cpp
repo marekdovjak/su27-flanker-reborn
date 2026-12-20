@@ -93,6 +93,7 @@ int run(const reborn::app::Options& options, Viewer* viewer)
     }
     app::Display display;
     platform::WindowSettings settings;
+    settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
     settings.title = "Su-27 Flanker Reborn";
     settings.hidden = options.frames == 0;
     if (!display.open(settings, viewer != nullptr))

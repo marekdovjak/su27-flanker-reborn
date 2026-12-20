@@ -1,13 +1,14 @@
-// The GL layer's own declarations and loader: the OpenGL functions used so far, taken from the current context
-// through the platform, on the feature set of OpenGL ES 2.0, and the platforms' differences: the shaders' version
-// header, the format of a texture of one channel, the vertex array desktop GL's core profile needs
-// (.claude/docs/render-gl.md). No GL header of a platform is included: the types and constants are the
-// specification's.
+// The GL layer's own declarations and loader: the OpenGL functions the renderers use, taken from the current context
+// through the platform, on the feature set of OpenGL ES 2.0; the optional functions above it in a set of their own,
+// each feature off without them; and the platforms' differences: the shaders' version header, the format of a
+// texture of one channel, the vertex array desktop GL's core profile needs (.claude/docs/render-gl.md). No GL header
+// of a platform is included: the types and constants are the specification's.
 #pragma once
 
 #include "core/Types.h"
 
 #include <cstddef>
+#include <cstdint>
 
 namespace reborn::render::gl
 {
@@ -18,25 +19,109 @@ using GLuint = unsigned int;
 using GLint = int;
 using GLsizei = int;
 using GLfloat = float;
+using GLdouble = double;
 using GLubyte = unsigned char;
+using GLushort = unsigned short;
 using GLboolean = unsigned char;
 using GLchar = char;
 using GLsizeiptr = ptrdiff_t;
+using GLintptr = ptrdiff_t;
+using GLuint64 = uint64_t;
 
+// ---- constants (the specification's values)
+
+inline constexpr GLbitfield kDepthBufferBit = 0x00000100;
+inline constexpr GLbitfield kStencilBufferBit = 0x00000400;
 inline constexpr GLbitfield kColorBufferBit = 0x00004000;
 inline constexpr GLenum kVendor = 0x1F00;
 inline constexpr GLenum kRenderer = 0x1F01;
 inline constexpr GLenum kVersion = 0x1F02;
+inline constexpr GLenum kExtensions = 0x1F03;
 inline constexpr GLenum kShadingLanguageVersion = 0x8B8C;
+inline constexpr GLenum kNumExtensions = 0x821D;
 
 inline constexpr GLenum kNoError = 0;
 inline constexpr GLboolean kFalse = 0;
+inline constexpr GLboolean kTrue = 1;
+
+// Primitives.
+inline constexpr GLenum kPoints = 0x0000;
+inline constexpr GLenum kLines = 0x0001;
+inline constexpr GLenum kLineLoop = 0x0002;
+inline constexpr GLenum kLineStrip = 0x0003;
+inline constexpr GLenum kTriangles = 0x0004;
 inline constexpr GLenum kTriangleStrip = 0x0005;
+inline constexpr GLenum kTriangleFan = 0x0006;
+
+// Data types.
+inline constexpr GLenum kByte = 0x1400;
 inline constexpr GLenum kUnsignedByte = 0x1401;
+inline constexpr GLenum kShort = 0x1402;
+inline constexpr GLenum kUnsignedShort = 0x1403;
+inline constexpr GLenum kInt = 0x1404;
+inline constexpr GLenum kUnsignedInt = 0x1405; // indices: only with Features::uint32Indices
 inline constexpr GLenum kFloat = 0x1406;
+
+// Capabilities (enable, disable).
+inline constexpr GLenum kCullFace = 0x0B44;
+inline constexpr GLenum kDepthTest = 0x0B71;
+inline constexpr GLenum kBlend = 0x0BE2;
+inline constexpr GLenum kScissorTest = 0x0C11;
+inline constexpr GLenum kPolygonOffsetFill = 0x8037;
+
+// Comparisons (depthFunc).
+inline constexpr GLenum kNever = 0x0200;
+inline constexpr GLenum kLess = 0x0201;
+inline constexpr GLenum kEqual = 0x0202;
+inline constexpr GLenum kLequal = 0x0203;
+inline constexpr GLenum kGreater = 0x0204;
+inline constexpr GLenum kNotequal = 0x0205;
+inline constexpr GLenum kGequal = 0x0206;
+inline constexpr GLenum kAlways = 0x0207;
+
+// Culling (cullFace, frontFace).
+inline constexpr GLenum kFront = 0x0404;
+inline constexpr GLenum kBack = 0x0405;
+inline constexpr GLenum kFrontAndBack = 0x0408;
+inline constexpr GLenum kCw = 0x0900;
+inline constexpr GLenum kCcw = 0x0901;
+
+// Blending (blendFunc, blendEquation).
+inline constexpr GLenum kZero = 0;
+inline constexpr GLenum kOne = 1;
+inline constexpr GLenum kSrcColor = 0x0300;
+inline constexpr GLenum kOneMinusSrcColor = 0x0301;
+inline constexpr GLenum kSrcAlpha = 0x0302;
+inline constexpr GLenum kOneMinusSrcAlpha = 0x0303;
+inline constexpr GLenum kDstAlpha = 0x0304;
+inline constexpr GLenum kOneMinusDstAlpha = 0x0305;
+inline constexpr GLenum kDstColor = 0x0306;
+inline constexpr GLenum kOneMinusDstColor = 0x0307;
+inline constexpr GLenum kFuncAdd = 0x8006;
+inline constexpr GLenum kFuncSubtract = 0x800A;
+inline constexpr GLenum kFuncReverseSubtract = 0x800B;
+
+// Queries of the context (getIntegerv, getFloatv).
+inline constexpr GLenum kViewport = 0x0BA2;
+inline constexpr GLenum kScissorBox = 0x0C10;
+inline constexpr GLenum kMaxTextureSize = 0x0D33;
+inline constexpr GLenum kDepthBits = 0x0D56;
+inline constexpr GLenum kSamples = 0x80A9;
+inline constexpr GLenum kMaxVertexAttribs = 0x8869;
+inline constexpr GLenum kMaxRenderbufferSize = 0x84E8;
+inline constexpr GLenum kMaxSamples = 0x8D57;              // with Features::multisample
+inline constexpr GLenum kMaxTextureMaxAnisotropy = 0x84FF; // with Features::anisotropy
+inline constexpr GLenum kGpuDisjoint = 0x8FBB;             // with Features::timerDisjoint
+
+// Pixels and textures.
 inline constexpr GLenum kRed = 0x1903;
+inline constexpr GLenum kAlpha = 0x1906;
+inline constexpr GLenum kRgb = 0x1907;
 inline constexpr GLenum kRgba = 0x1908;
 inline constexpr GLenum kLuminance = 0x1909;
+inline constexpr GLenum kRgba8 = 0x8058; // renderbuffers: desktop, OpenGL ES 3, or ES 2.0 with OES_rgb8_rgba8
+inline constexpr GLenum kRgba4 = 0x8056;
+inline constexpr GLenum kDepthComponent16 = 0x81A5;
 inline constexpr GLenum kUnpackAlignment = 0x0CF5;
 inline constexpr GLenum kPackAlignment = 0x0D05;
 inline constexpr GLenum kTexture2d = 0x0DE1;
@@ -45,17 +130,43 @@ inline constexpr GLenum kTextureMagFilter = 0x2800;
 inline constexpr GLenum kTextureMinFilter = 0x2801;
 inline constexpr GLenum kTextureWrapS = 0x2802;
 inline constexpr GLenum kTextureWrapT = 0x2803;
+inline constexpr GLenum kTextureMaxAnisotropy = 0x84FE; // with Features::anisotropy
 inline constexpr GLint kNearest = 0x2600;
+inline constexpr GLint kLinear = 0x2601;
+inline constexpr GLint kNearestMipmapNearest = 0x2700;
+inline constexpr GLint kLinearMipmapNearest = 0x2701;
+inline constexpr GLint kNearestMipmapLinear = 0x2702;
+inline constexpr GLint kLinearMipmapLinear = 0x2703;
+inline constexpr GLint kRepeat = 0x2901;
 inline constexpr GLint kClampToEdge = 0x812F;
+inline constexpr GLint kMirroredRepeat = 0x8370;
+
+// Buffers.
 inline constexpr GLenum kArrayBuffer = 0x8892;
+inline constexpr GLenum kElementArrayBuffer = 0x8893;
+inline constexpr GLenum kStreamDraw = 0x88E0;
 inline constexpr GLenum kStaticDraw = 0x88E4;
+inline constexpr GLenum kDynamicDraw = 0x88E8;
+
+// Shaders and programs.
 inline constexpr GLenum kFragmentShader = 0x8B30;
 inline constexpr GLenum kVertexShader = 0x8B31;
 inline constexpr GLenum kCompileStatus = 0x8B81;
 inline constexpr GLenum kLinkStatus = 0x8B82;
+
+// Framebuffers and renderbuffers.
 inline constexpr GLenum kFramebuffer = 0x8D40;
+inline constexpr GLenum kReadFramebuffer = 0x8CA8; // with Features::multisample (also ANGLE's and NV's value)
+inline constexpr GLenum kDrawFramebuffer = 0x8CA9;
+inline constexpr GLenum kRenderbuffer = 0x8D41;
 inline constexpr GLenum kColorAttachment0 = 0x8CE0;
+inline constexpr GLenum kDepthAttachment = 0x8D00;
 inline constexpr GLenum kFramebufferComplete = 0x8CD5;
+
+// Timer queries (with Features::timerQueries; OpenGL ES's EXT_disjoint_timer_query has the same values).
+inline constexpr GLenum kTimeElapsed = 0x88BF;
+inline constexpr GLenum kQueryResult = 0x8866;
+inline constexpr GLenum kQueryResultAvailable = 0x8867;
 
 // The calling convention of GL's functions: __stdcall on 32-bit Windows, the default elsewhere.
 #if defined(_WIN32) && !defined(_WIN64)
@@ -64,80 +175,234 @@ inline constexpr GLenum kFramebufferComplete = 0x8CD5;
 #define REBORN_GL_API
 #endif
 
+// The functions every context has: OpenGL ES 2.0's, which desktop GL 3.3 core has too. One line each:
+// X(return type, member, the function's name, (parameters)), the signatures as the specification gives them.
+// glClearDepthf and glDepthRangef are not here: desktop GL 3.3 has only their double forms (clearDepth, depthRange).
+#define REBORN_GL_REQUIRED_FUNCTIONS(X)                                                                                \
+    /* The context, state and frame. */                                                                                \
+    X(const GLubyte*, getString, "glGetString", (GLenum name))                                                         \
+    X(GLenum, getError, "glGetError", ())                                                                              \
+    X(void, getIntegerv, "glGetIntegerv", (GLenum name, GLint * values))                                               \
+    X(void, getFloatv, "glGetFloatv", (GLenum name, GLfloat * values))                                                 \
+    X(void, enable, "glEnable", (GLenum capability))                                                                   \
+    X(void, disable, "glDisable", (GLenum capability))                                                                 \
+    X(void, finish, "glFinish", ())                                                                                    \
+    X(void, flush, "glFlush", ())                                                                                      \
+    X(void, viewport, "glViewport", (GLint x, GLint y, GLsizei width, GLsizei height))                                 \
+    X(void, scissor, "glScissor", (GLint x, GLint y, GLsizei width, GLsizei height))                                   \
+    X(void, clearColor, "glClearColor", (GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha))                     \
+    X(void, clear, "glClear", (GLbitfield mask))                                                                       \
+    X(void, colorMask, "glColorMask", (GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha))               \
+    X(void, depthFunc, "glDepthFunc", (GLenum function))                                                               \
+    X(void, depthMask, "glDepthMask", (GLboolean write))                                                               \
+    X(void, cullFace, "glCullFace", (GLenum face))                                                                     \
+    X(void, frontFace, "glFrontFace", (GLenum winding))                                                                \
+    X(void, polygonOffset, "glPolygonOffset", (GLfloat factor, GLfloat units))                                         \
+    X(void, blendFunc, "glBlendFunc", (GLenum source, GLenum destination))                                             \
+    X(void, blendFuncSeparate, "glBlendFuncSeparate",                                                                  \
+      (GLenum sourceRgb, GLenum destinationRgb, GLenum sourceAlpha, GLenum destinationAlpha))                          \
+    X(void, blendEquation, "glBlendEquation", (GLenum mode))                                                           \
+    X(void, lineWidth, "glLineWidth", (GLfloat width))                                                                 \
+    X(void, pixelStorei, "glPixelStorei", (GLenum name, GLint value))                                                  \
+    X(void, readPixels, "glReadPixels",                                                                                \
+      (GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels))                     \
+    /* Drawing. */                                                                                                     \
+    X(void, drawArrays, "glDrawArrays", (GLenum mode, GLint first, GLsizei count))                                     \
+    X(void, drawElements, "glDrawElements", (GLenum mode, GLsizei count, GLenum type, const void* indices))            \
+    /* Textures. */                                                                                                    \
+    X(void, genTextures, "glGenTextures", (GLsizei count, GLuint * textures))                                          \
+    X(void, deleteTextures, "glDeleteTextures", (GLsizei count, const GLuint* textures))                               \
+    X(void, bindTexture, "glBindTexture", (GLenum target, GLuint texture))                                             \
+    X(void, activeTexture, "glActiveTexture", (GLenum unit))                                                           \
+    X(void, texParameteri, "glTexParameteri", (GLenum target, GLenum name, GLint value))                               \
+    X(void, texParameterf, "glTexParameterf", (GLenum target, GLenum name, GLfloat value))                             \
+    X(void, texImage2D, "glTexImage2D",                                                                                \
+      (GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLint border, GLenum format,   \
+       GLenum type, const void* pixels))                                                                               \
+    X(void, texSubImage2D, "glTexSubImage2D",                                                                          \
+      (GLenum target, GLint level, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type,        \
+       const void* pixels))                                                                                            \
+    X(void, generateMipmap, "glGenerateMipmap", (GLenum target))                                                       \
+    /* Buffers and vertex attributes. */                                                                               \
+    X(void, genBuffers, "glGenBuffers", (GLsizei count, GLuint * buffers))                                             \
+    X(void, deleteBuffers, "glDeleteBuffers", (GLsizei count, const GLuint* buffers))                                  \
+    X(void, bindBuffer, "glBindBuffer", (GLenum target, GLuint buffer))                                                \
+    X(void, bufferData, "glBufferData", (GLenum target, GLsizeiptr size, const void* data, GLenum usage))              \
+    X(void, bufferSubData, "glBufferSubData", (GLenum target, GLintptr offset, GLsizeiptr size, const void* data))     \
+    X(void, vertexAttribPointer, "glVertexAttribPointer",                                                              \
+      (GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void* pointer))              \
+    X(void, enableVertexAttribArray, "glEnableVertexAttribArray", (GLuint index))                                      \
+    X(void, disableVertexAttribArray, "glDisableVertexAttribArray", (GLuint index))                                    \
+    X(void, vertexAttrib4f, "glVertexAttrib4f", (GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w))            \
+    /* Shaders and programs. */                                                                                        \
+    X(GLuint, createShader, "glCreateShader", (GLenum type))                                                           \
+    X(void, deleteShader, "glDeleteShader", (GLuint shader))                                                           \
+    X(void, shaderSource, "glShaderSource",                                                                            \
+      (GLuint shader, GLsizei count, const GLchar* const* strings, const GLint* lengths))                              \
+    X(void, compileShader, "glCompileShader", (GLuint shader))                                                         \
+    X(void, getShaderiv, "glGetShaderiv", (GLuint shader, GLenum name, GLint * value))                                 \
+    X(void, getShaderInfoLog, "glGetShaderInfoLog", (GLuint shader, GLsizei size, GLsizei * length, GLchar * log))     \
+    X(GLuint, createProgram, "glCreateProgram", ())                                                                    \
+    X(void, deleteProgram, "glDeleteProgram", (GLuint program))                                                        \
+    X(void, attachShader, "glAttachShader", (GLuint program, GLuint shader))                                           \
+    X(void, bindAttribLocation, "glBindAttribLocation", (GLuint program, GLuint index, const GLchar* name))            \
+    X(void, linkProgram, "glLinkProgram", (GLuint program))                                                            \
+    X(void, getProgramiv, "glGetProgramiv", (GLuint program, GLenum name, GLint * value))                              \
+    X(void, getProgramInfoLog, "glGetProgramInfoLog", (GLuint program, GLsizei size, GLsizei * length, GLchar * log))  \
+    X(void, useProgram, "glUseProgram", (GLuint program))                                                              \
+    X(GLint, getUniformLocation, "glGetUniformLocation", (GLuint program, const GLchar* name))                         \
+    X(GLint, getAttribLocation, "glGetAttribLocation", (GLuint program, const GLchar* name))                           \
+    /* Uniforms: a matrix's transpose must be kFalse (OpenGL ES 2.0 has no other); the matrices by columns. */         \
+    X(void, uniform1i, "glUniform1i", (GLint location, GLint value))                                                   \
+    X(void, uniform1iv, "glUniform1iv", (GLint location, GLsizei count, const GLint* values))                          \
+    X(void, uniform1f, "glUniform1f", (GLint location, GLfloat x))                                                     \
+    X(void, uniform2f, "glUniform2f", (GLint location, GLfloat x, GLfloat y))                                          \
+    X(void, uniform3f, "glUniform3f", (GLint location, GLfloat x, GLfloat y, GLfloat z))                               \
+    X(void, uniform4f, "glUniform4f", (GLint location, GLfloat x, GLfloat y, GLfloat z, GLfloat w))                    \
+    X(void, uniform1fv, "glUniform1fv", (GLint location, GLsizei count, const GLfloat* values))                        \
+    X(void, uniform2fv, "glUniform2fv", (GLint location, GLsizei count, const GLfloat* values))                        \
+    X(void, uniform3fv, "glUniform3fv", (GLint location, GLsizei count, const GLfloat* values))                        \
+    X(void, uniform4fv, "glUniform4fv", (GLint location, GLsizei count, const GLfloat* values))                        \
+    X(void, uniformMatrix3fv, "glUniformMatrix3fv",                                                                    \
+      (GLint location, GLsizei count, GLboolean transpose, const GLfloat* values))                                     \
+    X(void, uniformMatrix4fv, "glUniformMatrix4fv",                                                                    \
+      (GLint location, GLsizei count, GLboolean transpose, const GLfloat* values))                                     \
+    /* Framebuffers and renderbuffers (pictures drawn off the window). */                                              \
+    X(void, genFramebuffers, "glGenFramebuffers", (GLsizei count, GLuint * framebuffers))                              \
+    X(void, deleteFramebuffers, "glDeleteFramebuffers", (GLsizei count, const GLuint* framebuffers))                   \
+    X(void, bindFramebuffer, "glBindFramebuffer", (GLenum target, GLuint framebuffer))                                 \
+    X(void, framebufferTexture2D, "glFramebufferTexture2D",                                                            \
+      (GLenum target, GLenum attachment, GLenum textureTarget, GLuint texture, GLint level))                           \
+    X(void, framebufferRenderbuffer, "glFramebufferRenderbuffer",                                                      \
+      (GLenum target, GLenum attachment, GLenum renderbufferTarget, GLuint renderbuffer))                              \
+    X(GLenum, checkFramebufferStatus, "glCheckFramebufferStatus", (GLenum target))                                     \
+    X(void, genRenderbuffers, "glGenRenderbuffers", (GLsizei count, GLuint * renderbuffers))                           \
+    X(void, deleteRenderbuffers, "glDeleteRenderbuffers", (GLsizei count, const GLuint* renderbuffers))                \
+    X(void, bindRenderbuffer, "glBindRenderbuffer", (GLenum target, GLuint renderbuffer))                              \
+    X(void, renderbufferStorage, "glRenderbufferStorage",                                                              \
+      (GLenum target, GLenum internalFormat, GLsizei width, GLsizei height))
+
+// The optional features: each on only when the context has all of its functions and says it has the feature (its
+// version or its extension); off without them, and the picture works without (render-gl.md "The optional
+// features").
+struct Features
+{
+    // A multisampled framebuffer and its resolve (renderbufferStorageMultisample, blitFramebuffer): desktop GL,
+    // OpenGL ES 3, or ES 2.0 with ANGLE's or NV's framebuffer_multisample and framebuffer_blit (and RGBA8).
+    bool multisample = false;
+    GLint maxSamples = 0;
+    // Anisotropic filtering (kTextureMaxAnisotropy): EXT_ or ARB_texture_filter_anisotropic, or desktop GL 4.6.
+    bool anisotropy = false;
+    GLfloat maxAnisotropy = 1.0f;
+    // Timer queries, the GPU's time (kTimeElapsed): desktop GL 3.3 (ARB_timer_query), on OpenGL ES
+    // EXT_disjoint_timer_query, whose results are void while kGpuDisjoint reads true (timerDisjoint).
+    bool timerQueries = false;
+    bool timerDisjoint = false;
+    // Indices of 32 bits (kUnsignedInt in drawElements): desktop GL, OpenGL ES 3, ES 2.0 with OES_element_index_uint.
+    bool uint32Indices = false;
+    // Textures of any size with mipmaps and repeat: desktop GL, OpenGL ES 3, ES 2.0 with OES_texture_npot (ES 2.0
+    // without it: only clamp to edge and no mipmaps unless both sides are powers of two).
+    bool npotTextures = false;
+};
+
 struct Functions
 {
-    void(REBORN_GL_API* clearColor)(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) = nullptr;
-    void(REBORN_GL_API* clear)(GLbitfield mask) = nullptr;
-    void(REBORN_GL_API* viewport)(GLint x, GLint y, GLsizei width, GLsizei height) = nullptr;
-    const GLubyte*(REBORN_GL_API* getString)(GLenum name) = nullptr;
-    GLenum(REBORN_GL_API* getError)() = nullptr;
-    void(REBORN_GL_API* pixelStorei)(GLenum name, GLint value) = nullptr;
-    void(REBORN_GL_API* readPixels)(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type,
-                                    void* pixels) = nullptr;
-    void(REBORN_GL_API* drawArrays)(GLenum mode, GLint first, GLsizei count) = nullptr;
+#define REBORN_GL_MEMBER(type, member, name, parameters) type(REBORN_GL_API* member) parameters = nullptr;
+    REBORN_GL_REQUIRED_FUNCTIONS(REBORN_GL_MEMBER)
+#undef REBORN_GL_MEMBER
 
-    // Textures.
-    void(REBORN_GL_API* genTextures)(GLsizei count, GLuint* textures) = nullptr;
-    void(REBORN_GL_API* deleteTextures)(GLsizei count, const GLuint* textures) = nullptr;
-    void(REBORN_GL_API* bindTexture)(GLenum target, GLuint texture) = nullptr;
-    void(REBORN_GL_API* activeTexture)(GLenum unit) = nullptr;
-    void(REBORN_GL_API* texParameteri)(GLenum target, GLenum name, GLint value) = nullptr;
-    void(REBORN_GL_API* texImage2D)(GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height,
-                                    GLint border, GLenum format, GLenum type, const void* pixels) = nullptr;
+    // glClearDepthf and glDepthRangef (OpenGL ES 2.0, desktop GL 4.1) or, where the driver has not those, the double
+    // forms of desktop GL; one of each pair is there. Called through clearDepth and depthRange.
+    void(REBORN_GL_API* clearDepthf)(GLfloat depth) = nullptr;
+    void(REBORN_GL_API* clearDepthd)(GLdouble depth) = nullptr;
+    void(REBORN_GL_API* depthRangef)(GLfloat nearValue, GLfloat farValue) = nullptr;
+    void(REBORN_GL_API* depthRanged)(GLdouble nearValue, GLdouble farValue) = nullptr;
 
-    // Buffers and vertex attributes.
-    void(REBORN_GL_API* genBuffers)(GLsizei count, GLuint* buffers) = nullptr;
-    void(REBORN_GL_API* deleteBuffers)(GLsizei count, const GLuint* buffers) = nullptr;
-    void(REBORN_GL_API* bindBuffer)(GLenum target, GLuint buffer) = nullptr;
-    void(REBORN_GL_API* bufferData)(GLenum target, GLsizeiptr size, const void* data, GLenum usage) = nullptr;
-    void(REBORN_GL_API* vertexAttribPointer)(GLuint index, GLint size, GLenum type, GLboolean normalized,
-                                             GLsizei stride, const void* pointer) = nullptr;
-    void(REBORN_GL_API* enableVertexAttribArray)(GLuint index) = nullptr;
-
-    // Shaders and programs.
-    GLuint(REBORN_GL_API* createShader)(GLenum type) = nullptr;
-    void(REBORN_GL_API* deleteShader)(GLuint shader) = nullptr;
-    void(REBORN_GL_API* shaderSource)(GLuint shader, GLsizei count, const GLchar* const* strings,
-                                      const GLint* lengths) = nullptr;
-    void(REBORN_GL_API* compileShader)(GLuint shader) = nullptr;
-    void(REBORN_GL_API* getShaderiv)(GLuint shader, GLenum name, GLint* value) = nullptr;
-    void(REBORN_GL_API* getShaderInfoLog)(GLuint shader, GLsizei size, GLsizei* length, GLchar* log) = nullptr;
-    GLuint(REBORN_GL_API* createProgram)() = nullptr;
-    void(REBORN_GL_API* deleteProgram)(GLuint program) = nullptr;
-    void(REBORN_GL_API* attachShader)(GLuint program, GLuint shader) = nullptr;
-    void(REBORN_GL_API* bindAttribLocation)(GLuint program, GLuint index, const GLchar* name) = nullptr;
-    void(REBORN_GL_API* linkProgram)(GLuint program) = nullptr;
-    void(REBORN_GL_API* getProgramiv)(GLuint program, GLenum name, GLint* value) = nullptr;
-    void(REBORN_GL_API* getProgramInfoLog)(GLuint program, GLsizei size, GLsizei* length, GLchar* log) = nullptr;
-    void(REBORN_GL_API* useProgram)(GLuint program) = nullptr;
-    GLint(REBORN_GL_API* getUniformLocation)(GLuint program, const GLchar* name) = nullptr;
-    void(REBORN_GL_API* uniform1i)(GLint location, GLint value) = nullptr;
-
-    // Framebuffers (pictures drawn off the window).
-    void(REBORN_GL_API* genFramebuffers)(GLsizei count, GLuint* framebuffers) = nullptr;
-    void(REBORN_GL_API* deleteFramebuffers)(GLsizei count, const GLuint* framebuffers) = nullptr;
-    void(REBORN_GL_API* bindFramebuffer)(GLenum target, GLuint framebuffer) = nullptr;
-    void(REBORN_GL_API* framebufferTexture2D)(GLenum target, GLenum attachment, GLenum textureTarget, GLuint texture,
-                                              GLint level) = nullptr;
-    GLenum(REBORN_GL_API* checkFramebufferStatus)(GLenum target) = nullptr;
-
-    // Desktop GL's core profile only (OpenGL ES 2.0 has none): one vertex array bound for good by load.
+    // Desktop GL's core profile only (OpenGL ES 2.0 has none): one vertex array bound for good by load; the
+    // extensions' list by its index.
     void(REBORN_GL_API* genVertexArrays)(GLsizei count, GLuint* arrays) = nullptr;
     void(REBORN_GL_API* bindVertexArray)(GLuint array) = nullptr;
+    const GLubyte*(REBORN_GL_API* getStringi)(GLenum name, GLuint index) = nullptr;
 
-    // The context's kind, set by load: OpenGL ES (its version string starts so) or desktop GL's core profile.
+    // The optional functions, null while their feature is off (Features).
+    void(REBORN_GL_API* renderbufferStorageMultisample)(GLenum target, GLsizei samples, GLenum internalFormat,
+                                                        GLsizei width, GLsizei height) = nullptr;
+    void(REBORN_GL_API* blitFramebuffer)(GLint sourceX0, GLint sourceY0, GLint sourceX1, GLint sourceY1,
+                                         GLint destinationX0, GLint destinationY0, GLint destinationX1,
+                                         GLint destinationY1, GLbitfield mask, GLenum filter) = nullptr;
+    void(REBORN_GL_API* genQueries)(GLsizei count, GLuint* queries) = nullptr;
+    void(REBORN_GL_API* deleteQueries)(GLsizei count, const GLuint* queries) = nullptr;
+    void(REBORN_GL_API* beginQuery)(GLenum target, GLuint query) = nullptr;
+    void(REBORN_GL_API* endQuery)(GLenum target) = nullptr;
+    void(REBORN_GL_API* getQueryObjectuiv)(GLuint query, GLenum name, GLuint* value) = nullptr;
+    void(REBORN_GL_API* getQueryObjectui64v)(GLuint query, GLenum name, GLuint64* value) = nullptr;
+
+    // The context's kind, set by load: OpenGL ES (its version string starts so) or desktop GL's core profile; its
+    // version as the version string gives it (an ES 2.0 context asked for may be a later ES).
     bool es = false;
+    int versionMajor = 0;
+    int versionMinor = 0;
     // The format of a texture of one 8-bit channel, read in a shader as .r: LUMINANCE in OpenGL ES 2.0, RED in
     // desktop GL's core profile (which has no LUMINANCE).
     GLenum singleChannelFormat = kRed;
+    Features features;
 };
 
-// The functions of the current context, its kind, and on desktop GL a vertex array bound. false when one is missing;
-// its name in *missing.
-bool load(Functions& functions, const char** missing);
+// The functions of the current context, its kind and version, and on desktop GL a vertex array bound. false when a
+// required one is missing; its name in *missing. The optional features are looked for once here; with
+// `optional` false none is (every feature off: the path without them, for tests).
+bool load(Functions& functions, const char** missing, bool optional = true);
 
 // A string of the context (kVendor, kRenderer, kVersion, ...), "" when the driver gives none.
 const char* contextString(const Functions& functions, GLenum name);
+
+// Whether the context names the extension (desktop GL: in getStringi's list; OpenGL ES: in kExtensions' string).
+bool hasExtension(const Functions& functions, const char* name);
+
+// The depth buffer's clear value and the depth range, through whichever form the context has.
+void clearDepth(const Functions& functions, GLfloat depth);
+void depthRange(const Functions& functions, GLfloat nearValue, GLfloat farValue);
+
+// A buffer's data streamed anew (a buffer drawn once or a few times, then replaced): the old storage given up first
+// so the driver need not wait for draws that still read it. The buffer is bound to `target` by the caller.
+void streamData(const Functions& functions, GLenum target, GLsizeiptr size, const void* data);
+
+// The sampling of the texture bound to kTexture2d.
+enum class Filter : uint8_t
+{
+    Nearest,
+    Linear,
+    Mipmaps // linear within and between the levels (the levels made by generateMipmap or given)
+};
+enum class Wrap : uint8_t
+{
+    ClampToEdge,
+    Repeat
+};
+// The filter and the wrapping; `anisotropy` above 1 with Features::anisotropy (cut to its maximum), ignored without.
+void setSampling(const Functions& functions, Filter filter, Wrap wrap, GLfloat anisotropy = 1.0f);
+
+// A picture drawn off the window: a colour texture (RGBA, 8 bits a channel) with a 16-bit depth renderbuffer;
+// with samples above 1 and Features::multisample, drawn into multisampled renderbuffers and resolved into the texture.
+struct Target
+{
+    GLsizei width = 0;
+    GLsizei height = 0;
+    GLsizei samples = 0;    // the samples asked of the driver; 0: not multisampled
+    GLuint framebuffer = 0; // where the picture is drawn: the multisampled one, or the texture's
+    GLuint texture = 0;     // the picture (resolved)
+    GLuint depth = 0;       // the depth renderbuffer of `framebuffer`
+    GLuint colour = 0;      // multisampled: the colour renderbuffer
+    GLuint resolve = 0;     // multisampled: the texture's framebuffer, the resolve's destination
+};
+
+// The target made (samples cut to Features::maxSamples; 0 or 1, or without the feature: not multisampled). false
+// when the framebuffer is not complete (what was made is deleted).
+bool makeTarget(const Functions& functions, Target& target, GLsizei width, GLsizei height, GLsizei samples = 0);
+// A multisampled target's picture resolved into its texture, kFramebuffer bound to the texture's framebuffer
+// afterwards (to read it back); with a plain one only that binding.
+void resolveTarget(const Functions& functions, const Target& target);
+void deleteTarget(const Functions& functions, Target& target);
 
 // A program from a vertex and a fragment shader written in GLSL ES 1.00 (without a #version line). The layer puts its
 // header before each: on OpenGL ES "#version 100" and the fragment's output; on desktop GL GLSL 3.30 with `attribute`,

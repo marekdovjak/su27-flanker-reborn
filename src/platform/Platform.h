@@ -26,6 +26,21 @@ const char* lastError();
 bool startVideo();
 void stopVideo();
 
+// The kind of GL context a window gets.
+enum class GlContext : uint8_t
+{
+    Core33, // desktop OpenGL 3.3, core profile
+    Es2     // OpenGL ES 2.0 (a driver may give a later ES): the desktop driver's ES profile, Mesa's, Symbian's
+};
+
+// How a swap waits for the display.
+enum class SwapInterval : uint8_t
+{
+    Off,     // never: as fast as it draws
+    Vsync,   // every refresh
+    Adaptive // every refresh, but a late picture shown at once (vsync where the driver has not this)
+};
+
 struct WindowSettings
 {
     const char* title = "";
@@ -33,9 +48,14 @@ struct WindowSettings
     int32_t height = 720;
     bool resizable = true;
     bool hidden = false; // never shown: its GL context draws only into pictures of its own (a capture)
+    GlContext context = GlContext::Core33;
+    int32_t samples = 0;    // the window's multisampling, 0 none; fewer taken (down to none) when not had
+    int32_t depthBits = 24; // the window's depth buffer, 0 none
+    SwapInterval swapInterval = SwapInterval::Adaptive;
+    bool fullscreen = false; // borderless over the whole display (Alt+Enter switches it)
 };
 
-// A window with an OpenGL 3.3 core context, made current; vsync when the display offers it.
+// A window with its GL context (WindowSettings::context), made current.
 class Window
 {
 public:
@@ -52,16 +72,61 @@ public:
         return window_ != nullptr;
     }
 
-    // Shows what was drawn: waits for the display when vsync is on.
+    // Shows what was drawn: waits for the display as the swap interval says.
     void swap();
     // The title in UTF-8.
     void setTitle(const char* title);
     // The size of the drawing area in pixels.
     void pixelSize(int32_t& width, int32_t& height) const;
 
+    // The swap interval asked; false when the driver has not it (Adaptive falls back to Vsync first). swapInterval()
+    // is the one in force.
+    bool setSwapInterval(SwapInterval interval);
+    SwapInterval swapInterval() const
+    {
+        return swapInterval_;
+    }
+    // Borderless fullscreen on the window's display, or the window as it was; false when it cannot be had. A hidden
+    // window stays as it is.
+    bool setFullscreen(bool fullscreen);
+    bool fullscreen() const;
+    // What the context got: the window's samples (0 none) and depth bits.
+    int32_t samples() const
+    {
+        return samples_;
+    }
+    int32_t depthBits() const
+    {
+        return depthBits_;
+    }
+
 private:
     void* window_ = nullptr;
     void* context_ = nullptr;
+    SwapInterval swapInterval_ = SwapInterval::Off;
+    int32_t samples_ = 0;
+    int32_t depthBits_ = 0;
+};
+
+// Alt+Enter is the window's own key (fullscreen on and off), never the game's: the Enter (either: the main one or
+// the numpad's) pressed with an Alt held switches, and that Enter's repeats and its letting go are swallowed too,
+// whenever the Alt is let go. The backend gives every key event of the window through it. Portable (tested without
+// a window).
+class AltEnter
+{
+public:
+    enum class Action : uint8_t
+    {
+        Pass,   // the event goes to the program
+        Switch, // fullscreen switched; the event goes nowhere
+        Swallow // the event goes nowhere
+    };
+    // A key event: pressed (or repeated) or let go, whether it is an Enter (0 the main one, 1 the numpad's, -1
+    // another key) and whether an Alt is held.
+    Action key(bool pressed, bool repeat, int enter, bool altHeld);
+
+private:
+    uint8_t swallowed_ = 0; // bit 0 the main Enter, bit 1 the numpad's: pressed with Alt, not let go yet
 };
 
 // A function of the current GL context by its name; null when the driver has none.

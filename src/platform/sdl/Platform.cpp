@@ -49,16 +49,34 @@ Window::~Window()
     close();
 }
 
+namespace
+{
+// The attributes of the context asked: the kind, the depth buffer and the samples.
+void setAttributes(const WindowSettings& settings, int32_t samples)
+{
+    SDL_GL_ResetAttributes();
+    if (settings.context == GlContext::Es2)
+    {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    }
+    else
+    {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    }
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, settings.depthBits);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 1 ? 1 : 0);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples > 1 ? samples : 0);
+}
+} // namespace
+
 bool Window::open(const WindowSettings& settings)
 {
     close();
-    SDL_GL_ResetAttributes();
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-
     SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (settings.resizable)
     {
@@ -68,25 +86,81 @@ bool Window::open(const WindowSettings& settings)
     {
         flags |= SDL_WINDOW_HIDDEN;
     }
-    SDL_Window* window = SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
-    if (window == nullptr)
+    else if (settings.fullscreen)
     {
-        return false;
+        // SDL's fullscreen without a display mode: borderless over the desktop.
+        flags |= SDL_WINDOW_FULLSCREEN;
     }
-    SDL_GLContext context = SDL_GL_CreateContext(window);
-    if (context == nullptr)
+    // The samples asked, else half as many, down to none: a driver without them refuses the pixel format.
+    SDL_Window* window = nullptr;
+    SDL_GLContext context = nullptr;
+    for (int32_t samples = settings.samples > 1 ? settings.samples : 0;; samples /= 2)
     {
-        SDL_DestroyWindow(window);
-        return false;
+        setAttributes(settings, samples > 1 ? samples : 0);
+        window = SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
+        if (window != nullptr)
+        {
+            context = SDL_GL_CreateContext(window);
+            if (context != nullptr)
+            {
+                break;
+            }
+            SDL_DestroyWindow(window);
+            window = nullptr;
+        }
+        if (samples <= 1)
+        {
+            return false;
+        }
     }
     window_ = window;
     context_ = context;
-    // Adaptive vsync where there is one, else vsync; without either the program runs as fast as it draws.
-    if (!SDL_GL_SetSwapInterval(-1))
-    {
-        SDL_GL_SetSwapInterval(1);
-    }
+    int value = 0;
+    samples_ = SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &value) && value > 1 ? value : 0;
+    value = 0;
+    depthBits_ = SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &value) ? value : 0;
+    // Without the swap interval asked the program still runs, only paced otherwise.
+    swapInterval_ = SwapInterval::Off;
+    setSwapInterval(settings.swapInterval);
     return true;
+}
+
+bool Window::setSwapInterval(SwapInterval interval)
+{
+    if (interval == SwapInterval::Adaptive)
+    {
+        if (SDL_GL_SetSwapInterval(-1))
+        {
+            swapInterval_ = SwapInterval::Adaptive;
+            return true;
+        }
+        interval = SwapInterval::Vsync;
+        setSwapInterval(interval);
+        return false;
+    }
+    if (!SDL_GL_SetSwapInterval(interval == SwapInterval::Vsync ? 1 : 0))
+    {
+        return false;
+    }
+    swapInterval_ = interval;
+    return true;
+}
+
+bool Window::setFullscreen(bool fullscreen)
+{
+    SDL_Window* window = static_cast<SDL_Window*>(window_);
+    if (window == nullptr || (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) != 0)
+    {
+        return false;
+    }
+    // No display mode: borderless fullscreen over the desktop, the desktop's mode kept.
+    SDL_SetWindowFullscreenMode(window, nullptr);
+    return SDL_SetWindowFullscreen(window, fullscreen);
+}
+
+bool Window::fullscreen() const
+{
+    return window_ != nullptr && (SDL_GetWindowFlags(static_cast<SDL_Window*>(window_)) & SDL_WINDOW_FULLSCREEN) != 0;
 }
 
 void Window::close()
@@ -325,6 +399,39 @@ uint16_t pcScanCode(SDL_Scancode scancode)
 }
 } // namespace
 
+AltEnter::Action AltEnter::key(bool pressed, bool repeat, int enter, bool altHeld)
+{
+    if (enter < 0 || enter > 1)
+    {
+        return Action::Pass;
+    }
+    const uint8_t bit = static_cast<uint8_t>(1u << enter);
+    if (!pressed)
+    {
+        if ((swallowed_ & bit) != 0)
+        {
+            swallowed_ = static_cast<uint8_t>(swallowed_ & ~bit);
+            return Action::Swallow;
+        }
+        return Action::Pass;
+    }
+    if ((swallowed_ & bit) != 0)
+    {
+        return Action::Swallow; // its repeats while held
+    }
+    if (altHeld && !repeat)
+    {
+        swallowed_ = static_cast<uint8_t>(swallowed_ | bit);
+        return Action::Switch;
+    }
+    return Action::Pass;
+}
+
+namespace
+{
+AltEnter altEnter;
+} // namespace
+
 bool pollEvent(Event& event)
 {
     SDL_Event sdlEvent;
@@ -337,10 +444,31 @@ bool pollEvent(Event& event)
             return true;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+        {
+            const SDL_Scancode scancode = sdlEvent.key.scancode;
+            const int enter = scancode == SDL_SCANCODE_RETURN ? 0 : scancode == SDL_SCANCODE_KP_ENTER ? 1 : -1;
+            const AltEnter::Action action = altEnter.key(sdlEvent.type == SDL_EVENT_KEY_DOWN, sdlEvent.key.repeat,
+                                                         enter, (sdlEvent.key.mod & SDL_KMOD_ALT) != 0);
+            if (action == AltEnter::Action::Switch)
+            {
+                SDL_Window* window = SDL_GetWindowFromID(sdlEvent.key.windowID);
+                if (window != nullptr && (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) == 0)
+                {
+                    const bool on = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) == 0;
+                    SDL_SetWindowFullscreenMode(window, nullptr);
+                    SDL_SetWindowFullscreen(window, on);
+                    log(on ? "Alt+Enter: fullscreen" : "Alt+Enter: in a window");
+                }
+            }
+            if (action != AltEnter::Action::Pass)
+            {
+                break;
+            }
             // Keys by their place on the keyboard (scancodes), whatever its layout: as the original reads them.
             event = {sdlEvent.type == SDL_EVENT_KEY_DOWN ? EventType::KeyDown : EventType::KeyUp,
                      keyOf(sdlEvent.key.scancode), pcScanCode(sdlEvent.key.scancode), sdlEvent.key.repeat};
             return true;
+        }
         case SDL_EVENT_WINDOW_FOCUS_LOST:
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             event = {sdlEvent.type == SDL_EVENT_WINDOW_FOCUS_LOST ? EventType::FocusLost : EventType::FocusGained,

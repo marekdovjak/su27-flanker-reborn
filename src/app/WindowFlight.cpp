@@ -89,6 +89,7 @@ int runWindowFlight(const Options& options)
     if (options.frames != 0)
     {
         platform::WindowSettings settings;
+        settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
         const std::string title = "Su-27 Flanker Reborn: " + flightName;
         settings.title = title.c_str();
         if (!display.open(settings, true))

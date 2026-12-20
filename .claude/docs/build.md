@@ -34,6 +34,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
+- `tests/gl/` — `reborn_gl_tests`, the GL layer drawn in a hidden window and read back (`render-gl.md` "Tests").
 - `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture (`app.md` "Tests").
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
@@ -347,9 +348,14 @@ ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped
 `headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
 line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, `app-press-no-flight`,
 `app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
-`app-pictures-no-flight`, `app-view-flight`; with the game `app-play` and `app-play-missing`, and the flights in the
+`app-pictures-no-flight`, `app-view-flight`, `app-gl-wrong`; with the game `app-play` and `app-play-missing`, and the flights in the
 window `app-window-keys`, `app-window-press`, `app-window-capture` (`tests/tools/WindowFlight.cmake`, a few seconds
-each, one at a time; skipped where no window opens; `app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
+each, one at a time; skipped where no window opens; `app.md` "Tests"). With the app, `gl`, `gl-es2` and
+`gl-no-optional` run `reborn_gl_tests` (doctest with its own `programMain`, the platform's entry point calling it) in
+a hidden window with desktop GL 3.3, with OpenGL ES 2.0 and without the optional features (`render-gl.md` "Tests");
+each skipped by its exit code 77 (`SKIP_RETURN_CODE`) where no window with that context opens, with a timeout.
+`tools/check-linux.sh` builds without the app, so not on Linux; built by hand in WSL with the app they skip there
+(Traps). Which tests exist and what they prove: `verification.md`.
 
 ## The style
 
@@ -359,6 +365,13 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 
 ## Traps
 
+- **SDL3 with the app on Linux (WSL)**: SDL's configure stops at each X11 extension whose development package is
+  missing (`XCURSOR` first; this WSL has only `libx11-dev` and `libxext-dev`): `-DSDL_X11_XCURSOR=OFF
+  -DSDL_X11_XINPUT=OFF -DSDL_X11_XRANDR=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XSHAPE=OFF -DSDL_X11_XFIXES=OFF
+  -DSDL_X11_XTEST=OFF -DSDL_X11_XSYNC=OFF -DSDL_WAYLAND=OFF` gets past them. Its OpenGL needs the GL headers
+  (`libgl-dev`) and its OpenGL ES Mesa's `libGLESv2` at run time (`libgles2`); without them a window has no GL
+  context and the GL tests skip (`platform.md` "Traps").
+- `near` and `far` are macros of the Windows headers, which doctest includes: no name of a test is either.
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"
   dialog (an index out of range of `std::array`, a bad iterator) that waits for a click, so a test or a tool run by a
