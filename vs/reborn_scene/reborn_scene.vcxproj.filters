@@ -114,6 +114,12 @@
     <ClCompile Include="..\..\src\scene\GroundMeshes.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\CockpitSides.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\CockpitSides.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <None Include="..\..\src\scene\CMakeLists.txt">
       <Filter>src\scene</Filter>
     </None>

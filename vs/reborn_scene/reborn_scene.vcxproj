@@ -168,6 +168,8 @@
     <ClCompile Include="..\..\src\scene\GlyphTrace.cpp" />
     <ClInclude Include="..\..\src\scene\GroundMeshes.h" />
     <ClCompile Include="..\..\src\scene\GroundMeshes.cpp" />
+    <ClInclude Include="..\..\src\scene\CockpitSides.h" />
+    <ClCompile Include="..\..\src\scene\CockpitSides.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

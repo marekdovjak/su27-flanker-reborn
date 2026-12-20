@@ -186,6 +186,9 @@
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
@@ -195,6 +198,12 @@
     <MASM Include="..\..\tests\unit\core\X86Cpu.asm">
       <Filter>tests\unit\core</Filter>
     </MASM>
+    <ClCompile Include="..\..\tests\unit\render\ModernObjectsTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\ModernObjectsGameTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
     </ClCompile>

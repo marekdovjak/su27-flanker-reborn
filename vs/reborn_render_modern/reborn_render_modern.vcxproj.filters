@@ -54,6 +54,24 @@
     <ClCompile Include="..\..\src\render\modern\ModernGround.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModelMeshes.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernObjects.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ObjectPainter.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <None Include="..\..\src\render\modern\CMakeLists.txt">
       <Filter>src\render\modern</Filter>
     </None>

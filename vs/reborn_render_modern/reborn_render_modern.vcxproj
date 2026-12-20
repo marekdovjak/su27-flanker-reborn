@@ -91,6 +91,12 @@
     <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernGround.h" />
     <ClCompile Include="..\..\src\render\modern\ModernGround.cpp" />
+    <ClInclude Include="..\..\src\render\modern\ModelMeshes.h" />
+    <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp" />
+    <ClInclude Include="..\..\src\render\modern\ModernObjects.h" />
+    <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp" />
+    <ClInclude Include="..\..\src\render\modern\ObjectPainter.h" />
+    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp" />
     <None Include="..\..\src\render\modern\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

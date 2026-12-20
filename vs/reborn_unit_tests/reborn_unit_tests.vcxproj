@@ -251,6 +251,7 @@
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -261,6 +262,14 @@
     <MASM Include="..\..\tests\unit\core\X86Cpu.asm">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </MASM>
+    <ClCompile Include="..\..\tests\unit\render\ModernObjectsTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\ModernObjectsGameTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <ClInclude Include="..\..\tests\unit\fsimcode\OriginalImage.h" />
     <ClCompile Include="..\..\tests\unit\fsimcode\OriginalImage.cpp">
@@ -330,6 +339,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj" Condition="'$(Platform)'=='x64'">
+      <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
       <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>
