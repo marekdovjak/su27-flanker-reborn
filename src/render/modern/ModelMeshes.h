@@ -1,0 +1,228 @@
+// The models as meshes for the GPU (.claude/docs/render-modern.md "The models"): each model of the objects' kinds and
+// each model nested in one built once: its faces as triangles (concave polygons too, up to 128 corners), each corner
+// with its normal (a smooth face's own, Gouraud) and its face's plane (the eye's side chooses the front or the back
+// colour), the lines and the light points; its levels of detail as ranges of each list (a level draws the faces
+// before its count); its colour words as entries resolved each picture; its parts in the order of their faces; its
+// shadow's faces. A decal (a face lying on an earlier one, the markings) gets a layer that draws it over. No GL here.
+#pragma once
+
+#include "data/Model.h"
+#include "render/modern/ModernCamera.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace reborn::scene
+{
+struct ObjectModels;
+}
+
+namespace reborn::render::modern
+{
+
+// A vertex of a model's mesh: in world units (the model's vertex << its shift) along the model's axes.
+struct MeshVertex
+{
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float nx = 0.0f, ny = 0.0f, nz = 0.0f;              // the normal Gouraud shades by (a smooth face's corner's)
+    float px = 0.0f, py = 0.0f, pz = 0.0f, pd = -1.0f;  // the face's plane (normal, distance); lines and lights none
+    float front = -1.0f, back = -1.0f;                  // the colour entries (-1: not drawn on that side)
+    float second = kNoSecond;                           // a patterned face's second colour (-1: its clear bits clear)
+    float pattern = -1.0f;                              // the fill pattern (-1: solid)
+    float layer = 0.0f;                                 // a decal's layer over the faces under it
+    float unused = 0.0f;
+
+    static constexpr float kNoSecond = -2.0f; // a plain face
+};
+static_assert(sizeof(MeshVertex) == 16 * sizeof(float));
+
+// The lists of a mesh's indices (16-bit, into its vertices).
+enum MeshList : uint8_t
+{
+    kListFaces,  // the polygons (kinds 2 and 3) as triangles
+    kListDetail, // the polygons of kind 4, at the levels with the detail flag
+    kListLines,  // the lines (kinds 0 and 1) and the patterned faces' outlines as segments, at the levels with lines
+    kListLights, // the light points (kind 6), drawn at night
+    kListShadow, // the shadow's polygons as triangles
+    kMeshLists,
+};
+
+// How a colour word is drawn: a polygon's (lit by its normal when the word and the level say so), flat (a patterned
+// face's, a line's), or a light point's.
+enum class EntryUse : uint8_t
+{
+    Polygon,
+    Flat,
+    Light,
+};
+
+struct ColourEntry
+{
+    uint16_t word = 0;
+    EntryUse use = EntryUse::Polygon;
+};
+
+// A level of detail: drawn while the object is nearer than its distance; the faces before its count, so each list's
+// indices up to its end.
+struct MeshLevel
+{
+    uint16_t distance = 0;
+    uint8_t flags = 0;
+    uint16_t faceCount = 0;
+    std::array<uint32_t, kMeshLists> ends{};
+};
+
+// A part of a mesh: its face (number, record), the mesh of a nested model (kind 0x10), and whether the shadow's list
+// names it.
+struct MeshPart
+{
+    uint16_t faceNumber = 0;
+    data::ModelFace face{};
+    int32_t nested = -1;
+    bool inModel = false;  // among the model's faces
+    bool inShadow = false; // among the shadow's faces
+};
+
+// A built mesh's description (its vertices and indices are handed to the GPU, not kept).
+struct ModelMesh
+{
+    data::ModelShape shape{};
+    uint32_t vertexCount = 0;
+    std::array<uint32_t, kMeshLists> indexCount{};
+    uint32_t firstLevel = 0;
+    uint16_t levelCount = 0;
+    bool hasLevels = false;
+    uint32_t firstEntry = 0;
+    uint16_t entryCount = 0;
+    uint32_t firstPart = 0;
+    uint16_t partCount = 0;
+    bool hasShadow = false;
+    uint16_t shadowDistance = 0;
+    float radius = 0.0f; // the farthest vertex from the model's origin (world units)
+    bool planar = false; // its polygons all in one plane (a marking drawn over the model it lies on)
+    Vec3 planeNormal{};       // a planar mesh's plane (model units): its unit normal and its distance from the origin
+    float planeDistance = 0.0f;
+    uint32_t gpu = 0;    // the GPU's handle (the renderer's)
+};
+
+// Why a mesh could not be built whole.
+enum class MeshError : uint8_t
+{
+    None,
+    Vertices, // more vertices than 16-bit indices reach (or the scratch holds)
+    Indices,  // more indices than the scratch holds
+    Entries,  // more colour words than a draw's entries (the rest drawn in the first)
+    Corners,  // a polygon of more corners than kMaxPolygonCorners (cut there)
+};
+
+// The most corners of a polygon cut into triangles (the original's models: up to 128).
+inline constexpr size_t kMaxPolygonCorners = 128;
+// The most colour entries one draw resolves (the vertex shader's uniforms: OpenGL ES 2.0 guarantees 128 vectors).
+inline constexpr size_t kMaxEntries = 64;
+
+// A polygon's corners (a plane's points seen along its normal) cut into triangles: ear clipping in the plane
+// (concave ones too; a corner repeated or on a line with its neighbours passed over), a fan where no ear is left (a
+// polygon crossing itself). Three corner numbers a triangle in `out` (room for 3 * (count - 2)); the count of
+// triangles.
+size_t triangulate(std::span<const Vec3> corners, const Vec3& normal, std::span<uint16_t> out);
+
+// What a mesh is built into: the scratch of its vertices and of each list's indices.
+struct MeshScratch
+{
+    std::span<MeshVertex> vertices;
+    std::array<std::span<uint16_t>, kMeshLists> indices;
+};
+
+// The meshes of every kind's model and the models nested in them, built once.
+class ModelMeshes
+{
+public:
+    static constexpr size_t kMaxMeshes = 4096;
+    static constexpr size_t kMaxLevels = 8192;
+    static constexpr size_t kMaxEntryTable = kMaxMeshes * 16;
+    static constexpr size_t kMaxParts = 32768;
+    static constexpr size_t kScratchVertices = 65536;
+    static constexpr size_t kScratchIndices = 196608;
+
+    // Called with each mesh built: its vertices and lists, to keep (the GPU's buffers); returns its handle.
+    using UploadFunction = uint32_t (*)(void* context, const ModelMesh& mesh, std::span<const MeshVertex> vertices,
+                                        const std::array<std::span<const uint16_t>, kMeshLists>& indices);
+
+    // Every kind's model with a model, and the models they nest, through `upload` (null: built and counted only).
+    // The models must live while this is used.
+    void build(const scene::ObjectModels& models, UploadFunction upload, void* context);
+    // One model (and those it nests) built; its mesh's number, -1 when the tables are full.
+    int32_t add(const data::ModelShape& shape, UploadFunction upload, void* context);
+    void clear();
+
+    // The mesh of a kind's model (-1: none).
+    int32_t kindMesh(uint32_t kind) const
+    {
+        const size_t index = kind & 0x1FF;
+        return index < kindMeshes_.size() ? kindMeshes_[index] : -1;
+    }
+    const ModelMesh& mesh(int32_t index) const
+    {
+        return meshes_[static_cast<size_t>(index)];
+    }
+    size_t meshCount() const
+    {
+        return meshCount_;
+    }
+    const MeshLevel& level(const ModelMesh& mesh, size_t index) const
+    {
+        return levels_[mesh.firstLevel + index];
+    }
+    const ColourEntry& entry(const ModelMesh& mesh, size_t index) const
+    {
+        return entries_[mesh.firstEntry + index];
+    }
+    const MeshPart& part(const ModelMesh& mesh, size_t index) const
+    {
+        return parts_[mesh.firstPart + index];
+    }
+
+    // What the building met: the meshes not whole (by MeshError), the most vertices, triangles and entries of one.
+    std::array<uint32_t, 5> errors{};
+    uint32_t mostVertices = 0;
+    uint32_t mostEntries = 0;
+    uint64_t triangles = 0;
+    uint64_t vertices = 0;
+
+private:
+    int32_t find(const data::ModelShape& shape) const;
+    MeshError buildOne(ModelMesh& mesh, MeshScratch& scratch, std::array<uint32_t, kMeshLists>& counts);
+
+    std::array<ModelMesh, kMaxMeshes> meshes_{};
+    size_t meshCount_ = 0;
+    std::array<int32_t, 512> kindMeshes_{};
+    std::array<MeshLevel, kMaxLevels> levels_{};
+    size_t levelCount_ = 0;
+    std::array<ColourEntry, kMaxEntryTable> entries_{};
+    size_t entryCount_ = 0;
+    std::array<MeshPart, kMaxParts> parts_{};
+    size_t partCount_ = 0;
+
+    // The scratch of one mesh, and of its faces while it is built.
+    std::array<MeshVertex, kScratchVertices> scratchVertices_{};
+    std::array<uint16_t, kScratchIndices> scratchIndices_{};
+    struct FaceSpan
+    {
+        uint32_t firstVertex = 0;
+        uint16_t corners = 0;
+        uint32_t firstIndex = 0; // in its list
+        uint32_t indexCount = 0;
+        uint8_t list = kMeshLists;
+        Vec3 normal{};
+        float distance = 0.0f;
+        float layer = 0.0f;
+        float minU = 0.0f, maxU = 0.0f, minV = 0.0f, maxV = 0.0f; // its extent in its plane
+        uint8_t axis = 0;
+    };
+    std::array<FaceSpan, 8192> faces_{};
+    std::array<std::array<uint32_t, kMeshLists>, 8193> faceStarts_{};
+};
+
+} // namespace reborn::render::modern

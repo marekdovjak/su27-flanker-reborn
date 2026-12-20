@@ -1,0 +1,597 @@
+// render/modern's models and objects without GL (src/render/modern/ModelMeshes.cpp, ModernObjects.cpp), on a model
+// and tables written here: a polygon cut into triangles (concave, repeated corners, 128 corners); a model's mesh (its
+// lists, its levels as their ends, its colour entries, a decal's layer, a smooth face's corners' normals, its part and
+// shadow); an object drawn as its model at the level its distance chooses, its part posed (the pivot where classic's
+// 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
+// shadow by day.
+#include "render/modern/ModelMeshes.h"
+#include "render/modern/ModernCamera.h"
+#include "render/modern/ModernObjects.h"
+
+#include "core/Pose.h"
+#include "scene/FrameSnapshot.h"
+#include "scene/ObjectModels.h"
+#include "sim/SimObject.h"
+#include "unit/Test.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+
+namespace modern = reborn::render::modern;
+namespace data = reborn::data;
+namespace scene = reborn::scene;
+namespace fixed = reborn::core::fixed;
+
+namespace
+{
+constexpr int16_t kOne = 0x4000;
+constexpr uint32_t kKind = 7;
+
+bool closeTo(float a, float b, float within)
+{
+    return a - b <= within && b - a <= within;
+}
+
+// A model's bytes (offsets counted from 4 bytes before the file).
+class Bytes
+{
+public:
+    void u8(uint32_t v)
+    {
+        data[size++] = static_cast<uint8_t>(v);
+    }
+    void u16(uint32_t v)
+    {
+        u8(v);
+        u8(v >> 8);
+    }
+    void s16(int32_t v)
+    {
+        u16(static_cast<uint32_t>(v));
+    }
+    void set16(size_t at, uint32_t v)
+    {
+        data[at] = static_cast<uint8_t>(v);
+        data[at + 1] = static_cast<uint8_t>(v >> 8);
+    }
+    uint16_t here() const
+    {
+        return static_cast<uint16_t>(size + data::kModelOffsetBase);
+    }
+    std::span<const uint8_t> bytes() const
+    {
+        return {data.data(), size};
+    }
+    std::array<uint8_t, 2048> data{};
+    size_t size = 0;
+};
+
+size_t head(Bytes& b, uint16_t size)
+{
+    const size_t at = b.size;
+    b.u8(0x2E);
+    b.u8(0);
+    b.u8(0);
+    b.u16(size);
+    b.u16(0);
+    b.u8(0);
+    b.u8(0);
+    b.u16(0); // the shift
+    for (int i = 0; i < 16; ++i)
+    {
+        b.u8(0);
+    }
+    return at;
+}
+
+// The vertices of the sample (the model's units, x the nose, y up, z the right wing).
+constexpr std::array<std::array<int16_t, 3>, 21> kVertices = {{
+    {-200, -200, 0}, {200, -200, 0}, {200, 200, 0}, {-200, 200, 0}, // 0..3 a square facing -z
+    {-50, -50, 0},   {50, -50, 0},   {0, 50, 0},                     // 4..6 a triangle on it (a marking)
+    {0, 300, 0},     {0, 400, 0},                                    // 7, 8 a line's ends, the light points
+    {0, 500, 0},     {300, 500, 0},  {300, 500, 100},                // 9..14 an L in the plane y = 500
+    {100, 500, 100}, {100, 500, 300}, {0, 500, 300},
+    {0, -600, 0},    {0, kOne, 0},                                   // 15, 16 a smooth face's corner and its normal
+    {300, -600, 0},  {kOne, 0, 0},                                   // 17, 18
+    {0, -600, 300},  {0, 0, kOne},                                   // 19, 20
+}};
+
+// The sample: faces 0 the square (front 0x0F03, no back), 1 the marking (patterned, its clear bits clear, an
+// outline), 2 a line, 3 the L (front 0x4F07 lit, back 0x0F08), 4 a smooth detail face, 5 two light points, 6 a part
+// (a nested square turned a quarter about the heading, moved along its x); levels: up to 0x7FFF the first three faces
+// without detail, within 500 all with detail; the shadow the square and the part.
+void writeModel(Bytes& b)
+{
+    b.size = 0;
+    const size_t root = head(b, 800);
+    b.set16(root + 0x11, b.here());
+    b.u16(static_cast<uint32_t>(kVertices.size()));
+    for (const std::array<int16_t, 3>& v : kVertices)
+    {
+        b.s16(v[0]);
+        b.s16(v[1]);
+        b.s16(v[2]);
+    }
+    const auto corners = [&b](std::initializer_list<uint16_t> list)
+    {
+        const uint16_t at = b.here();
+        for (const uint16_t c : list)
+        {
+            b.u16(c);
+        }
+        return at;
+    };
+    const uint16_t squareCorners = corners({0, 1, 2, 3});
+    const uint16_t markCorners = corners({4, 5, 6});
+    const uint16_t lineCorners = corners({7, 8});
+    const uint16_t lCorners = corners({9, 10, 11, 12, 13, 14});
+    const uint16_t smoothCorners = corners({15, 17, 19, 19});
+    std::array<uint16_t, 7> faces{};
+    faces[0] = b.here();
+    b.u8(2);
+    b.u16(4);
+    b.u16(squareCorners);
+    b.u16(0x0F03);
+    b.u16(0xFFFF);
+    b.s16(0);
+    b.s16(0);
+    b.s16(-kOne);
+    faces[1] = b.here();
+    b.u8(3);
+    b.u16(3);
+    b.u16(markCorners);
+    b.u16(0x0F04);
+    b.u16(0xFFFF);
+    b.u16(0x0F05);
+    b.u16(8);
+    faces[2] = b.here();
+    b.u8(0);
+    b.u16(2);
+    b.u16(lineCorners);
+    b.u16(0x0F06);
+    faces[3] = b.here();
+    b.u8(2);
+    b.u16(6);
+    b.u16(lCorners);
+    b.u16(0x4F07);
+    b.u16(0x0F08);
+    b.s16(0);
+    b.s16(kOne);
+    b.s16(0);
+    faces[4] = b.here();
+    b.u8(4);
+    b.u16(4);
+    b.u16(smoothCorners);
+    b.u16(0x0F09);
+    b.u16(0x0F09);
+    b.s16(0);
+    b.s16(0);
+    b.s16(kOne);
+    faces[5] = b.here();
+    b.u8(6);
+    b.u16(2);
+    b.u16(lineCorners);
+    b.u16(0x0003);
+    faces[6] = b.here();
+    const size_t partAt = b.size;
+    b.u8(0x10);
+    b.u16(0); // the nested model, below
+    b.u16(0);
+    b.s16(0);
+    b.s16(0);
+    b.s16(1000); // the pivot
+    b.u16(2);
+    b.u16(0x0013); // a quarter turn about the heading
+    b.u16(0);
+    b.u16(0x0009); // along x by the argument
+    b.u16(100);
+    b.set16(root + 0x13, b.here());
+    b.u16(static_cast<uint32_t>(faces.size()));
+    for (const uint16_t f : faces)
+    {
+        b.u16(f);
+    }
+    b.set16(root + 0x0F, b.here());
+    b.u16(2);
+    for (const std::array<uint16_t, 3> level : {std::array<uint16_t, 3>{0x7FFF, 6, 3}, {500, 7, 7}})
+    {
+        b.u16(level[0]);
+        b.u8(level[1]);
+        b.u16(level[2]);
+        b.u16(static_cast<uint32_t>(kVertices.size()));
+    }
+    b.set16(root + 0x17, b.here());
+    b.u16(0x7FFF);
+    b.u16(2);
+    b.u16(4);
+    b.u16(0);
+    b.u16(6);
+    const uint16_t nestedAt = b.here();
+    const size_t nested = head(b, 400);
+    b.set16(nested + 0x11, b.here());
+    b.u16(4);
+    for (size_t i = 0; i < 4; ++i)
+    {
+        b.s16(kVertices[i][0]);
+        b.s16(kVertices[i][1]);
+        b.s16(kVertices[i][2]);
+    }
+    const uint16_t nestedCorners = corners({0, 1, 2, 3});
+    const uint16_t nestedFace = b.here();
+    b.u8(2);
+    b.u16(4);
+    b.u16(nestedCorners);
+    b.u16(0x0F0A);
+    b.u16(0x0F0A);
+    b.s16(0);
+    b.s16(0);
+    b.s16(-kOne);
+    b.set16(nested + 0x13, b.here());
+    b.u16(1);
+    b.u16(nestedFace);
+    b.set16(partAt + 1, nestedAt);
+}
+
+// The sine table of core's math (a quarter turn in 256 steps, 1.14), from the series.
+void sineTable(data::TrigTableData& trig)
+{
+    for (size_t i = 0; i < trig.sine.size(); ++i)
+    {
+        const double x = static_cast<double>(i) * 16.0 * 2.0 * 3.14159265358979323846 / 16384.0;
+        double term = x;
+        double sum = 0.0;
+        for (int n = 0; n < 12; ++n)
+        {
+            sum += term;
+            term *= -x * x / static_cast<double>((2 * n + 2) * (2 * n + 3));
+        }
+        trig.sine[i] = static_cast<uint16_t>(sum * 16384.0 + 0.5);
+    }
+}
+
+struct Shared
+{
+    Bytes bytes;
+    data::Model model;
+    data::PictureTables tables{};
+    data::TrigTableData trig{};
+    scene::ObjectModels models;
+    modern::ModelMeshes meshes;
+    modern::ModernObjects objects;
+    scene::FrameSnapshot snapshot;
+};
+
+// The cases' objects on the heap, made once (their tables are large).
+Shared& shared()
+{
+    static Shared* made = nullptr;
+    if (made == nullptr)
+    {
+        made = new Shared();
+        writeModel(made->bytes);
+        made->model.open(made->bytes.bytes());
+        sineTable(made->trig);
+        made->models.trig = &made->trig;
+        made->models.models[kKind] = made->model;
+        made->models.present[kKind] = true;
+        data::ObjectKind& kind = made->models.kinds[kKind];
+        kind.hasShape = true;
+        kind.radius = 20;
+        kind.drawDistance = 3000;
+        for (size_t i = 0; i < made->tables.colourRamps.size(); ++i)
+        {
+            made->tables.colourRamps[i] = static_cast<uint8_t>(i);
+        }
+        made->tables.fillPatterns[8] = {0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A};
+        made->meshes.build(made->models, nullptr, nullptr);
+    }
+    return *made;
+}
+
+// A camera at the height given looking along the world's z from z = -distance (world units) at the object at the
+// origin.
+void place(scene::FrameSnapshot& s, int32_t distance, uint16_t cameraFlags)
+{
+    s = scene::FrameSnapshot{};
+    s.viewDrawn = true;
+    s.view = scene::ViewKind::Outside;
+    s.camera.pose.axes.axis[0] = {kOne, 0, 0};
+    s.camera.pose.axes.axis[1] = {0, -kOne, 0};
+    s.camera.pose.axes.axis[2] = {0, 0, kOne};
+    s.camera.pose.position = {0, 0, -distance};
+    s.camera.rect.set(0, 0, 640, 480);
+    s.camera.corners = scene::cockpitCorners(s.camera.rect, 100, 100);
+    s.timeOfDay.cameraFlags = cameraFlags;
+    s.timeOfDay.ambient = 0x2000;
+    s.timeOfDay.sunLight = 0x2000;
+    s.timeOfDay.sunDirection = {0, kOne, 0};
+    s.objectCount = 1;
+    scene::DrawnObject& o = s.objects[0];
+    o.id = 1;
+    o.kind = kKind;
+    o.flags = 0;
+    o.drawn.axes = fixed::identityAxes();
+    o.drawn.position = {0, 0, 0};
+}
+
+modern::ModernCamera camera640(const scene::FrameSnapshot& s)
+{
+    modern::ModernCamera camera;
+    camera.place(s.camera, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal});
+    return camera;
+}
+} // namespace
+
+TEST_CASE("modern objects: a polygon cut into triangles, concave, its corners repeated, of 128 corners")
+{
+    // An L of six corners (concave), its area 300 * 100 + 100 * 200 = 50,000.
+    const std::array<modern::Vec3, 7> l = {{{0, 0, 0},
+                                            {300, 0, 0},
+                                            {300, 100, 0},
+                                            {100, 100, 0},
+                                            {100, 100, 0}, // repeated
+                                            {100, 300, 0},
+                                            {0, 300, 0}}};
+    std::array<uint16_t, 3 * 128> out{};
+    const size_t made = modern::triangulate(l, modern::Vec3{0, 0, 1}, out);
+    CHECK(made == 4);
+    float area = 0.0f;
+    for (size_t t = 0; t < made; ++t)
+    {
+        const modern::Vec3& a = l[out[3 * t]];
+        const modern::Vec3& b = l[out[3 * t + 1]];
+        const modern::Vec3& c = l[out[3 * t + 2]];
+        const float twice = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        CHECK(twice > 0.0f); // each the polygon's way round
+        area += twice * 0.5f;
+    }
+    CHECK(closeTo(area, 50000.0f, 0.5f));
+    // Seen from the other side (the normal reversed): the same area.
+    const size_t back = modern::triangulate(l, modern::Vec3{0, 0, -1}, out);
+    CHECK(back == 4);
+
+    // A star of 128 corners (64 points): 126 triangles.
+    std::array<modern::Vec3, 128> star{};
+    for (size_t i = 0; i < star.size(); ++i)
+    {
+        const float r = (i & 1) != 0 ? 400.0f : 1000.0f;
+        const int32_t angle = static_cast<int32_t>(i * 0x4000 / star.size());
+        data::TrigTableData& trig = shared().trig;
+        const float s = static_cast<float>(fixed::sine(trig.tables(), angle)) / kOne;
+        const float c = static_cast<float>(fixed::cosine(trig.tables(), angle)) / kOne;
+        star[i] = {r * c, r * s, 0.0f};
+    }
+    CHECK(modern::triangulate(star, modern::Vec3{0, 0, 1}, out) == 126);
+}
+
+TEST_CASE("modern objects: a model's mesh: its lists, levels, colour entries, decal, smooth normals, part, shadow")
+{
+    Shared& g = shared();
+    const modern::ModelMeshes& meshes = g.meshes;
+    REQUIRE(meshes.meshCount() == 2); // the nested square first
+    const int32_t index = meshes.kindMesh(kKind);
+    REQUIRE(index == 1);
+    const modern::ModelMesh& mesh = meshes.mesh(index);
+    // The square 2 triangles, the marking 1, the L 4; the smooth face 1; the line 1 segment, the outline 3; the
+    // lights 2; the shadow's square 2 triangles.
+    CHECK(mesh.indexCount[modern::kListFaces] == 21);
+    CHECK(mesh.indexCount[modern::kListDetail] == 3);
+    CHECK(mesh.indexCount[modern::kListLines] == 8);
+    CHECK(mesh.indexCount[modern::kListLights] == 2);
+    CHECK(mesh.indexCount[modern::kListShadow] == 6);
+    CHECK(mesh.vertexCount == 4 + 3 + 3 + 2 + 6 + 3 + 2 + 4);
+    // The levels: the first three faces (the square, the marking and its outline, the line), then all.
+    REQUIRE(mesh.levelCount == 2);
+    CHECK(mesh.hasLevels);
+    const modern::MeshLevel& farLevel = meshes.level(mesh, 0);
+    CHECK(farLevel.distance == 0x7FFF);
+    CHECK(farLevel.ends[modern::kListFaces] == 9);
+    CHECK(farLevel.ends[modern::kListDetail] == 0);
+    CHECK(farLevel.ends[modern::kListLines] == 8);
+    CHECK(farLevel.ends[modern::kListLights] == 0);
+    const modern::MeshLevel& nearest = meshes.level(mesh, 1);
+    CHECK(nearest.ends[modern::kListFaces] == 21);
+    CHECK(nearest.ends[modern::kListLights] == 2);
+    // The colour entries: each word once by its use.
+    REQUIRE(mesh.entryCount == 8);
+    CHECK(meshes.entry(mesh, 0).word == 0x0F03);
+    CHECK(meshes.entry(mesh, 0).use == modern::EntryUse::Polygon);
+    CHECK(meshes.entry(mesh, 1).word == 0x0F04);
+    CHECK(meshes.entry(mesh, 1).use == modern::EntryUse::Flat);
+    CHECK(meshes.entry(mesh, 7).word == 0x0003);
+    CHECK(meshes.entry(mesh, 7).use == modern::EntryUse::Light);
+    // The part: the nested model, among the model's faces and the shadow's.
+    REQUIRE(mesh.partCount == 1);
+    const modern::MeshPart& part = meshes.part(mesh, 0);
+    CHECK(part.faceNumber == 6);
+    CHECK(part.nested == 0);
+    CHECK(part.inModel);
+    CHECK(part.inShadow);
+    CHECK(mesh.hasShadow);
+    CHECK(meshes.mesh(0).planar);
+    CHECK_FALSE(mesh.planar);
+}
+
+TEST_CASE("modern objects: the mesh's vertices: the decal's layer, the back colour, a smooth face's normals")
+{
+    Shared& g = shared();
+    std::array<modern::MeshVertex, 64> vertices{};
+    struct Kept
+    {
+        std::array<modern::MeshVertex, 64>* out;
+        size_t count = 0;
+    } kept{&vertices};
+    modern::ModelMeshes& meshes = *new modern::ModelMeshes();
+    meshes.build(
+        g.models,
+        [](void* context, const modern::ModelMesh& mesh, std::span<const modern::MeshVertex> v,
+           const std::array<std::span<const uint16_t>, modern::kMeshLists>&) -> uint32_t
+        {
+            Kept& k = *static_cast<Kept*>(context);
+            if (mesh.partCount > 0)
+            {
+                for (size_t i = 0; i < v.size() && i < k.out->size(); ++i)
+                {
+                    (*k.out)[i] = v[i];
+                }
+                k.count = v.size();
+            }
+            return 0;
+        },
+        &kept);
+    delete &meshes;
+    REQUIRE(kept.count == 27);
+    // The square (vertices 0..3): layer 0, its front the first entry, no back; the marking (4..6) a layer over it,
+    // its pattern 8, its clear bits clear.
+    CHECK(vertices[0].layer == 0.0f);
+    CHECK(vertices[0].front == 0.0f);
+    CHECK(vertices[0].back == -1.0f);
+    CHECK(vertices[0].pz == -1.0f);
+    CHECK(vertices[4].layer == 1.0f);
+    CHECK(vertices[4].pattern == 8.0f);
+    CHECK(vertices[4].second == -1.0f);
+    // The L (12..17): front and back, its plane y = 500.
+    CHECK(vertices[12].py == 1.0f);
+    CHECK(vertices[12].pd == 500.0f);
+    CHECK(vertices[12].back >= 0.0f);
+    // The smooth face (18..20): each corner's normal the vertex after its own.
+    CHECK(vertices[18].ny == 1.0f);
+    CHECK(vertices[19].nx == 1.0f);
+    CHECK(vertices[20].nz == 1.0f);
+    CHECK(vertices[18].pz == 1.0f);
+}
+
+TEST_CASE("modern objects: an object's model at its level, its part posed, farther a mark, past its reach nothing")
+{
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    objects.recordLevels(true);
+
+    // At 200 m (6400 units) by day (the camera's flags: the shadows 1, the sun's window 2): the model at its nearest level (its distance 200 - 50 = 150 within 500), the
+    // part, the shadow and the part's.
+    place(g.snapshot, 6400, 3);
+    modern::ModernCamera camera = camera640(g.snapshot);
+    objects.build(g.snapshot, camera);
+    CHECK(objects.sizeFactor() == 1.0f);
+    REQUIRE(objects.levels().size() == 1);
+    CHECK(objects.levels()[0].level == 1);
+    CHECK(objects.levels()[0].lodDistance == 150);
+    size_t models = 0;
+    size_t shadows = 0;
+    const modern::ModelDraw* part = nullptr;
+    for (const modern::ModelDraw& d : objects.draws())
+    {
+        if (d.shadow != modern::ShadowMode::None)
+        {
+            ++shadows;
+            continue;
+        }
+        ++models;
+        if (d.mesh == 0)
+        {
+            part = &d;
+        }
+    }
+    CHECK(models == 2);
+    CHECK(shadows == 2);
+    REQUIRE(part != nullptr);
+    // The part: the pivot (0, 0, 1000), turned a quarter about the heading (its x along -z, its z along x), moved
+    // along its x by 100: at (0, 0, 900) from the object, as classic's 16-bit transform puts it.
+    fixed::Pose classic{fixed::identityAxes(), {0, 0, 0}};
+    classic.position = fixed::toOuter(classic, fixed::Vector3i{0, 0, 1000});
+    fixed::turnHeading(g.trig.tables(), classic.axes, 0x1000);
+    classic.position = fixed::toOuter(classic, fixed::Vector3i{100, 0, 0});
+    CHECK(closeTo(part->origin.x, static_cast<float>(classic.position.x), 1.0f));
+    CHECK(closeTo(part->origin.y, static_cast<float>(classic.position.y), 1.0f));
+    CHECK(closeTo(part->origin.z - 6400.0f, static_cast<float>(classic.position.z), 1.0f));
+    CHECK(closeTo(part->origin.z, 6400.0f + 900.0f, 1.0f));
+    CHECK(closeTo(part->axes[0].z, static_cast<float>(classic.axes.axis[0].z) / kOne, 0.001f));
+    CHECK(closeTo(part->axes[2].x, static_cast<float>(classic.axes.axis[2].x) / kOne, 0.001f));
+    // The colours: the square's flat word 0x0F03 by the ambient (0x2000 * 0xF0 >> 14 = 0x78) in ramp 3's 16 shades.
+    const modern::ModelDraw* rootDraw = nullptr;
+    for (const modern::ModelDraw& d : objects.draws())
+    {
+        rootDraw = d.mesh == 1 && d.shadow == modern::ShadowMode::None ? &d : rootDraw;
+    }
+    REQUIRE(rootDraw != nullptr);
+    const modern::ModelDraw& root = *rootDraw;
+    REQUIRE(root.entryCount == 8);
+    const modern::ShadeEntry& square = objects.entries()[root.firstEntry];
+    CHECK(square.kind == 2.0f);
+    CHECK(square.value == 120.0f);
+    CHECK(square.base == static_cast<float>(10 + ((3 + 2) << 4)));
+    // The lit L: lit by the sun at its nearest level (flags 4).
+    CHECK(objects.entries()[root.firstEntry + 4].kind == 3.0f);
+    // By day no light points.
+    CHECK(root.pointSize == 0.0f);
+
+    // At 1000 m: the far level; at night no shadow; at the nearest level the light points, a pixel each beyond the
+    // model's half size (400).
+    place(g.snapshot, 32000, 0);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    REQUIRE(objects.levels().size() == 1);
+    CHECK(objects.levels()[0].level == 0);
+    CHECK(objects.report().shadows == 0);
+    place(g.snapshot, 15000, 0);
+    objects.build(g.snapshot, camera640(g.snapshot));
+    REQUIRE(objects.levels().size() == 1);
+    CHECK(objects.levels()[0].level == 1);
+    REQUIRE_FALSE(objects.draws().empty());
+    CHECK(objects.draws()[0].pointSize == 1.0f);
+
+    // Beyond half its draw distance (a kind drawn nearer than 20,000): an aircraft a mark, else nothing.
+    place(g.snapshot, 1600 * 32, 1);
+    g.snapshot.objects[0].flags = reborn::sim::kObjectAircraft;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().empty());
+    CHECK(objects.marks().size() == 1);
+    g.snapshot.objects[0].flags = 0;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.marks().empty());
+    // With the detail twice the original's the model is drawn there.
+    objects.setSettings(modern::ObjectSettings{1, 2, 3});
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.sizeFactor() == 2.0f);
+    CHECK_FALSE(objects.draws().empty());
+    // Past the draw distance: nothing; times the distance's multiplier 2 the mark again.
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    place(g.snapshot, 3100 * 32, 1);
+    g.snapshot.objects[0].flags = reborn::sim::kObjectAircraft;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.marks().empty());
+    objects.setSettings(modern::ObjectSettings{2, 1, 3});
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.marks().size() == 1);
+    // At twice the target's size the level and the model's reach are the original's at half the distance.
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    place(g.snapshot, 1600 * 32, 1);
+    modern::ModernCamera big;
+    big.place(g.snapshot.camera, modern::CameraTarget{1280, 960, modern::kFieldOfViewOriginal});
+    objects.build(g.snapshot, big);
+    CHECK(objects.sizeFactor() == 2.0f);
+    CHECK_FALSE(objects.draws().empty());
+}
+
+TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects the cells hold")
+{
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    place(g.snapshot, 6400, 1);
+    g.snapshot.view = scene::ViewKind::Cockpit;
+    g.snapshot.camera.subject.id = 1;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().empty());
+    g.snapshot.camera.subject.id = 2;
+    g.snapshot.objects[0].flags = reborn::sim::kObjectOnGround;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.draws().empty());
+    g.snapshot.objects[0].flags = 0;
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK_FALSE(objects.draws().empty());
+}

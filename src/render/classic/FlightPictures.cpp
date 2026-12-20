@@ -458,6 +458,7 @@ void FlightPictures::firstPicture(sim::World& world)
     // The objects' kinds and models (SHPLIB.LBB's), as the original's start-up loads them.
     const std::span<uint8_t> modelBytes = array<uint8_t>(kModelArena);
     scene::ObjectModels* models = make<scene::ObjectModels>();
+    models_ = models;
     blocks_ = mapFiles_ != nullptr ? make<scene::TerrainBlocks>(*mapFiles_) : nullptr;
     if (modelBytes.empty() || models == nullptr || blocks_ == nullptr)
     {

@@ -1,0 +1,259 @@
+// The objects of a modern picture (.claude/docs/render-modern.md "The objects"): from a frame snapshot, the object
+// list's objects and the map cells' objects around the camera, each within its kind's draw distance times the
+// objects' multiplier and in view, drawn as its model (its level of detail by its size on the target times the detail
+// multiplier: at 640 x 480 with the original's field of view and 1 the original's choice) or, too small for it, as a
+// mark; a model's parts posed from their commands (scene's PartCommands) with the object's state words, in floats;
+// the colours of each draw resolved into the frame's ramps; the shadow by day flattened along the sun onto the ground
+// under the object. Portable, no GL: the renderer draws what this makes.
+#pragma once
+
+#include "data/PictureTables.h"
+#include "render/modern/ModelMeshes.h"
+#include "render/modern/ModernCamera.h"
+#include "render/modern/SmoothMotion.h"
+#include "scene/ModelColours.h"
+#include "scene/TerrainBlocks.h"
+#include "sim/Ground.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+namespace reborn::scene
+{
+struct FrameSnapshot;
+struct DrawnObject;
+struct ObjectModels;
+} // namespace reborn::scene
+
+namespace reborn::render::modern
+{
+
+// The objects' settings (the program's settings, app.md): the draw distance times the kind's, the level of detail by
+// the size on the target times this, the cells' objects kept by their detail level (0..3; 3 all).
+struct ObjectSettings
+{
+    uint32_t distance = 1;
+    uint32_t detail = 1;
+    int32_t cellDetail = 3;
+};
+
+// A colour entry resolved for one draw: what the shaders make of it (the frame index of its shade).
+struct ShadeEntry
+{
+    float kind = 0.0f;  // 0 not drawn, 1 a fixed index (base), 2 flat (value the light), 3 lit by the normal
+    float base = 0.0f;  // the ramp's first frame index, or the fixed index
+    float scale = 0.0f; // the ramp's shades per unit of light (1/8: 32 shades, 1/16: 16)
+    float value = 0.0f; // flat: the light (0..255); lit: the brightness over 1.14
+};
+
+enum class ShadowMode : uint8_t
+{
+    None,     // the model
+    List,     // the shadow's own faces, flattened
+    Flattened // a part's faces flattened inside a shadow (its model has no shadow of its own)
+};
+
+// One model drawn: its mesh at a level, its frame relative to the camera, the eye and the sun in its own frame, its
+// colours.
+struct ModelDraw
+{
+    int32_t mesh = -1;
+    uint16_t level = 0;
+    uint8_t levelFlags = 0;
+    ShadowMode shadow = ShadowMode::None;
+    float layers = 0.0f; // drawn over what lies under it: a flat kind on the ground, a flat part (a marking) on its model
+    std::array<Vec3, 3> axes{}; // the model's axes in the world (their lengths its scale), relative to the camera
+    Vec3 origin{};
+    Vec3 eye{};
+    Vec3 sun{};
+    uint32_t firstEntry = 0;
+    uint16_t entryCount = 0;
+    float depth = 0.0f;     // the origin along the camera's axis
+    float radius = 0.0f;    // world units
+    float pointSize = 0.0f; // the light points' size in the target's pixels; 0 by day
+    uint32_t object = 0;    // its object's number in the picture
+};
+
+// An object too small for its model: a mark at its place, its side in the target's pixels.
+struct MarkDraw
+{
+    Vec3 at{};
+    float size = 1.0f;
+    uint8_t colour = 0; // a frame index
+};
+
+// The level of detail an object's model was given (the tests compare it with classic's).
+struct LevelChoice
+{
+    uint32_t kind = 0;
+    int32_t level = -1; // -1: none
+    int32_t lodDistance = 0;
+    bool cell = false;
+};
+
+struct ObjectsReport
+{
+    uint32_t listObjects = 0; // of the object list, drawn as models
+    uint32_t cellObjects = 0; // of the cells, drawn as models
+    uint32_t marks = 0;
+    uint32_t draws = 0;
+    uint32_t shadows = 0;
+    uint32_t cells = 0;   // the cells looked at
+    uint32_t leftOut = 0; // past the tables' room
+};
+
+class ModernObjects
+{
+public:
+    static constexpr size_t kMaxDraws = 8192;
+    static constexpr size_t kMaxMarks = 16384;
+    static constexpr size_t kMaxEntries = 131072;
+    static constexpr size_t kMaxLevelChoices = 4096;
+    // The cells' objects are looked for at most this far (world units: 64 km), the map's blocks a renderer keeps.
+    static constexpr int32_t kMaxCellReach = 64000 * 32;
+
+    // The kinds and models, their meshes and the picture's tables; they must live while this is used.
+    void setModels(const scene::ObjectModels* models, const ModelMeshes* meshes, const data::PictureTables* tables);
+    // The map's files the cells' objects and the ground under a shadow are read from (null: none).
+    void setMap(sim::MapFiles* files);
+    void setSettings(const ObjectSettings& settings)
+    {
+        settings_ = settings;
+    }
+    // The level choices recorded while building (the tests), at most kMaxLevelChoices; null: none.
+    void recordLevels(bool on)
+    {
+        recordLevels_ = on;
+    }
+
+    // The objects of a picture of the snapshot through the camera; with the smooth motion's refresh made (its poses
+    // smoothed), the list's objects at its poses and the scene's slots and the time of day at its moment.
+    void build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion = nullptr);
+
+    std::span<const ModelDraw> draws() const
+    {
+        return {draws_.data(), drawCount_};
+    }
+    std::span<const MarkDraw> marks() const
+    {
+        return {marks_.data(), markCount_};
+    }
+    std::span<const ShadeEntry> entries() const
+    {
+        return {entries_.data(), entryCount_};
+    }
+    std::span<const LevelChoice> levels() const
+    {
+        return {levels_.data(), levelCount_};
+    }
+    const ObjectsReport& report() const
+    {
+        return report_;
+    }
+    // The size of the target against the original's at 640 x 480, times the detail: the level of detail and the
+    // model's reach are the original's at the distance over it.
+    float sizeFactor() const
+    {
+        return sizeFactor_;
+    }
+
+    // A level of detail of a mesh for a distance (the original's: the last of the leading levels whose distance is
+    // above it; none of them: the first, or none when `nested` asks for none then), -1 when none.
+    static int32_t chooseLevel(const ModelMeshes& meshes, const ModelMesh& mesh, float distance, bool nested);
+
+private:
+    struct Frame
+    {
+        std::array<Vec3, 3> axes{};
+        Vec3 origin{};
+        bool mirrored = false;
+    };
+    struct Item
+    {
+        float lodDistance = 0.0f; // the level of detail's distance over the size factor
+        float halfSize = 0.0f;    // half the object's model's size (the light points)
+        uint32_t object = 0;
+        bool shadows = false; // by day
+        float ground = 0.0f;  // the ground's height under it, relative to the camera
+        float layers = 0.0f;  // the layers it is drawn over what lies under it
+        bool flatten = false; // its draws flattened into a shadow
+    };
+
+    void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
+    void cellObjects(const ModernCamera& camera);
+    float reachOf(const data::ObjectKind& type, int32_t mesh) const;
+    bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
+    void mark(const Vec3& at, float pixels, const ModernCamera& camera);
+    void model(int32_t mesh, const Frame& frame, const scene::ColourWords* colours, bool nested, const Item& item,
+               int depth);
+    void shadow(int32_t mesh, const Frame& frame, const scene::ColourWords& colours, const Item& item, int depth);
+    // The flat parts a model drew, in its order: a later one in the plane of an earlier one is drawn a layer over it
+    // (the original draws a model's faces and parts in order, the later over the earlier).
+    struct FlatPart
+    {
+        Vec3 normal;
+        float distance = 0.0f;
+        float rank = 0.0f;
+    };
+    struct FlatParts
+    {
+        std::array<FlatPart, 32> parts{};
+        size_t count = 0;
+    };
+
+    void childModel(const MeshPart& part, const Frame& posed, scene::ColourWords& moved, const Item& item, int depth,
+                    bool inShadow, FlatParts* flat);
+    float flatRank(int32_t mesh, const Frame& posed, FlatParts& flat) const;
+    void flatten(ModelDraw& draw, const Item& item) const;
+    bool posePart(const ModelMesh& mesh, const MeshPart& part, const Frame& frame, scene::ColourWords& colours,
+                  Frame& out);
+    ModelDraw* addDraw(int32_t mesh, const Frame& frame, const Item& item);
+    void resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const scene::ColourWords& colours);
+    scene::ColourWords ownColours(const data::ModelShape& shape) const;
+    float groundUnder(int32_t x, int32_t z);
+    float sine(int32_t angle) const;
+    float cosine(int32_t angle) const;
+
+    const scene::ObjectModels* models_ = nullptr;
+    const ModelMeshes* meshes_ = nullptr;
+    const data::PictureTables* tables_ = nullptr;
+    ObjectSettings settings_{};
+    std::optional<scene::TerrainBlocks> blocks_;
+    std::optional<sim::Ground> ground_;
+    scene::SceneSlots slots_{};
+    uint32_t seed_ = 0;
+    std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{};
+    bool recordLevels_ = false;
+
+    // The picture's.
+    const scene::FrameSnapshot* snapshot_ = nullptr;
+    const ModernCamera* camera_ = nullptr;
+    uint32_t rootKind_ = 0; // the object being drawn (the level choices)
+    bool rootCell_ = false;
+    int32_t rootLod_ = 0;
+    core::fixed::Vector3i cameraAt_{};
+    Vec3 sunWorld_{};
+    float ambient_ = 0.0f;
+    float sunLight_ = 0.0f;
+    bool day_ = false;
+    bool night_ = false;
+    float sizeFactor_ = 1.0f;
+    float cameraScale_ = 1.0f;
+    std::array<float, 3> lightSizes_{}; // the light points' symbols' sides (1 x 1, the middle, the largest)
+    float markSize_ = 1.0f;
+
+    std::array<ModelDraw, kMaxDraws> draws_{};
+    size_t drawCount_ = 0;
+    std::array<MarkDraw, kMaxMarks> marks_{};
+    size_t markCount_ = 0;
+    std::array<ShadeEntry, kMaxEntries> entries_{};
+    size_t entryCount_ = 0;
+    std::array<LevelChoice, kMaxLevelChoices> levels_{};
+    size_t levelCount_ = 0;
+    ObjectsReport report_{};
+};
+
+} // namespace reborn::render::modern

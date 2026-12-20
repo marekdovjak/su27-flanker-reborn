@@ -1,7 +1,8 @@
 # One reference flight drawn by both renderers and compared (verification.md "The modern picture against classic
 # flat"): reborn flies the flight as headless (its arguments those of tests/frames/<flight>.txt) and at the steps of
 # the recording's first run writes the classic frames and the modern pictures of the same snapshots (--pictures with
-# --renderer modern, drawn in a hidden window at 640 x 480 with the original's look, field of view and reach); frame-diff
+# --renderer modern, drawn in a hidden window at 640 x 480 with the original's look, field of view, reach and
+# detail); frame-diff
 # --rgb gives the share of the view's pixels whose colours agree (the classic 3D world's picture through its colours
 # against the modern picture of the world alone), and with --overlay the share of the overlay's pixels (classic flat's
 # final picture where its overlay drew, against the modern picture with its overlay). The test passes while each
@@ -72,8 +73,10 @@ endfunction()
 set(folder "${OUT}/${FLIGHT}")
 file(REMOVE_RECURSE "${folder}" "${OUT}/${FLIGHT}-user")
 file(MAKE_DIRECTORY "${folder}")
-# The original's reach and detail: the distances' multipliers at 1 (app.md "The settings").
-file(WRITE "${OUT}/${FLIGHT}-user/reborn.ini" "ground-distance = 1\nobject-distance = 1\ndetail = 1\n")
+# The original's reach and detail: the distances' and the detail's multipliers 1, the cells' objects by su27.ini's
+# object detail (app.md "The settings").
+file(WRITE "${OUT}/${FLIGHT}-user/reborn.ini"
+  "ground-distance = 1\nobject-distance = 1\ndetail = 1\nobject-detail = game\n")
 execute_process(COMMAND "${REBORN}" --game "${GAME}" ${arguments} --pictures "${folder}" --picture-steps "${run1}"
     --renderer modern --look flat --size 640x480 --user "${OUT}/${FLIGHT}-user"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)

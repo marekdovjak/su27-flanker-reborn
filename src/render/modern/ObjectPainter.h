@@ -1,0 +1,83 @@
+// The objects of the modern picture drawn with OpenGL (.claude/docs/render-modern.md "The objects"): every model's
+// mesh in buffers of its own (built once), and each picture's draws (ModernObjects) in a depth pass: the faces with
+// the z-buffer, each corner's shade from the draw's colour entries and the frame's palette (continuous between a
+// ramp's shades in the smooth look, its steps in the flat one), the patterns, the lines, the light points, the
+// shadows (translucent, or the original's pattern in the flat look), the marks.
+#pragma once
+
+#include "data/PictureTables.h"
+#include "render/gl/Gl.h"
+#include "render/modern/ModelMeshes.h"
+#include "render/modern/ModernCamera.h"
+#include "render/modern/ModernObjects.h"
+#include "render/modern/SkyBackdrop.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace reborn::render::modern
+{
+
+class ObjectPainter
+{
+public:
+    // The GPU's buffers of the meshes this keeps.
+    static constexpr size_t kMaxBuffers = ModelMeshes::kMaxMeshes;
+
+    // In the current context; false when its programs cannot be made (the driver's log in `log`).
+    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    void destroy();
+
+    // The fill patterns (FSIM.LBB's).
+    void setTables(const data::PictureTables& tables);
+    // Every kind's model built into meshes and buffers (none: the buffers freed).
+    void setModels(const scene::ObjectModels* models);
+    const ModelMeshes& meshes() const
+    {
+        return meshes_;
+    }
+
+    // What the picture's objects need of the scene: the camera's light, the look, the depth's bits.
+    struct Light
+    {
+        float ambient = 0.0f;
+        float sunLight = 0.0f;
+    };
+    // The draws and marks within the pass, the palette's texture bound to unit 1.
+    void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
+              const Light& light, gl::GLuint paletteTexture);
+    // The draws made in the last pass's drawing (the tests).
+    size_t drawn() const
+    {
+        return drawn_;
+    }
+
+private:
+    struct Buffers
+    {
+        gl::GLuint vertices = 0;
+        gl::GLuint indices = 0;
+        std::array<uint32_t, kMeshLists> first{}; // each list's first index in `indices`
+    };
+    static uint32_t upload(void* context, const ModelMesh& mesh, std::span<const MeshVertex> vertices,
+                           const std::array<std::span<const uint16_t>, kMeshLists>& indices);
+    void freeBuffers();
+    void drawModel(const ModernObjects& objects, const ModelDraw& draw, const std::array<float, 16>& projection);
+
+    const gl::Functions* gl_ = nullptr;
+    gl::GLuint program_ = 0;
+    gl::GLint model_ = -1, projection_ = -1, eye_ = -1, sun_ = -1, light_ = -1, entries_ = -1, patterns_ = -1;
+    gl::GLint pointSize_ = -1, shadowMode_ = -1, bias_ = -1, lookUniform_ = -1;
+    gl::GLuint markProgram_ = 0;
+    gl::GLint markProjection_ = -1;
+    gl::GLuint markBuffer_ = 0;
+    std::array<float, 4 * data::kFillPatterns> patternValues_{};
+    ModelMeshes meshes_;
+    std::array<Buffers, kMaxBuffers> buffers_{};
+    size_t bufferCount_ = 0;
+    std::array<float, 4 * 2048> markVertices_{};
+    size_t drawn_ = 0;
+};
+
+} // namespace reborn::render::modern

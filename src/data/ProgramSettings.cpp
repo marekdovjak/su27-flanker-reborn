@@ -297,6 +297,25 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "a multiplier from 1 to 64");
             }
         }
+        else if (sameWord(name, "object-detail"))
+        {
+            if (sameWord(value, "game"))
+            {
+                settings.objectDetail = ProgramSettings::kObjectDetailGame;
+            }
+            else
+            {
+                ok = parseNumber(value, number) && number <= 3;
+                if (ok)
+                {
+                    settings.objectDetail = static_cast<int32_t>(number);
+                }
+                else
+                {
+                    problem(lineNumber, "object-detail takes 0 to 3 or game");
+                }
+            }
+        }
         else if (sameWord(name, "smooth"))
         {
             ok = smoothSettingOf(value, settings.smooth);
@@ -360,6 +379,16 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
     text.add(settings.objectDistance);
     text.add("\ndetail = ");
     text.add(settings.detail);
+    text.add("\n\n# The map cells' objects the modern picture draws by their detail level: 0 (fewest) to 3 (all), or "
+             "game (the\n# game's su27.ini, as the original).\nobject-detail = ");
+    if (settings.objectDetail == ProgramSettings::kObjectDetailGame)
+    {
+        text.add("game");
+    }
+    else
+    {
+        text.add(static_cast<uint32_t>(settings.objectDetail));
+    }
     text.add("\n\n# Smooth motion between the simulation's steps in the modern picture: off, interpolate or predict.\n"
              "smooth = ");
     text.add(smoothSettingName(settings.smooth));

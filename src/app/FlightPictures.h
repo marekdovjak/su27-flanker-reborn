@@ -82,6 +82,15 @@ public:
     {
         return pictures_.sunPicture();
     }
+    // The objects' kinds and models and the cells' objects' detail of the game (null before).
+    const scene::ObjectModels* objectModels() const
+    {
+        return pictures_.objectModels();
+    }
+    int32_t objectDetail() const
+    {
+        return pictures_.objectDetail();
+    }
     // The last picture drawn (kWidth x kHeight frame indices) and the frame's palette after its end.
     std::span<const uint8_t> frame() const
     {

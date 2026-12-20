@@ -434,7 +434,8 @@ motion"): the latest step's time (`stepClock`, the world's clock; its state stan
 s of the day: `stepTimeUs`, `stepLengthUs`), the steps a second (the simulation's rates) and the clock's speed; each
 object's step pose (the drawn one without the original's prediction: an object with `0x4000` its pose, else its drawn
 pose) and velocity in world units a step (the player's aircraft velocity, the others' velocity); the view's camera
-relative to its subject ("The views"). `addFrameInputs` writes
+relative to its subject ("The views"; the cockpit view's subject is left out of its picture by the modern renderer,
+as classic's world does). `addFrameInputs` writes
 the reference frames' inputs from it (`frames.md` "INPT: the picture's inputs"): the time of day's state (the sun, the ambient, the camera's
 flags, the sun's height) as the picture drew with it, its refresh's step and countdown as they are after the picture's
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's

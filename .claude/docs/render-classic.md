@@ -520,7 +520,9 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   camera's flag 1, within the shadow's distance): the shadow's faces through the camera's pose sheared along the sun
   onto the ground, in black, fill mode 2, the shadow's pattern; its parts too (then the model's own faces are not
   drawn inside a part's shadow). Then at the model's shift, projected to pixels when no clipping is needed and the
-  model is beyond 1.5 sizes. Its **level of detail** (`models.md` "The tables"); its vertices; its **side** (the one
+  model is beyond 1.5 sizes. Its **level of detail** (`models.md` "The tables"; an object's own model's level, its
+  kind and distance told to `WorldDraw::setLevelFunction`'s function when one is set: the modern renderer's tests
+  compare their choice with it); its vertices; its **side** (the one
   the eye is most in front of, none: nothing). The faces: lines and loops at the levels with flag 2 (a polyline of
   clipped lines); a polygon (kind 4 only with flag 1) in its front or back colour by the side its first corner's
   normal faces, shaded lit (bit 14 and the level's flag 4: the sun's light along the normal turned into the camera's

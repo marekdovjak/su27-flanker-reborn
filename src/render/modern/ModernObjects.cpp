@@ -1,0 +1,1006 @@
+#include "render/modern/ModernObjects.h"
+
+#include "core/FixedMath.h"
+#include "core/X86.h"
+#include "scene/FrameSnapshot.h"
+#include "scene/ModelParts.h"
+#include "scene/ObjectModels.h"
+#include "sim/SimObject.h"
+
+namespace reborn::render::modern
+{
+
+namespace x86 = core::x86;
+namespace fixed = core::fixed;
+
+namespace
+{
+constexpr float kOne = 16384.0f;
+constexpr float kFlatPartLayers = 4.0f; // a flat part over what it lies on (its plane may only near the curved one)
+constexpr float kSamePlane = 0.999f; // two flat parts' normals this near parallel ...
+constexpr float kPlaneApart = 4.0f;  // ... and their planes this near (world units): the later drawn over the earlier
+constexpr float kNearest = 8.0f; // nothing nearer the camera than this (world units) is drawn
+
+// The original's numbers the objects' drawing reads (render-classic.md "The objects").
+constexpr int32_t kNearKinds = 20000;     // a kind drawn nearer than this: beyond half of it a dot (aircraft only)
+constexpr int32_t kKindsWithShape = 0x16B; // a part's kind below this
+constexpr uint16_t kKindFlat = 0x40;
+constexpr uint16_t kKindCrater = 0x80;
+constexpr uint8_t kColourBase = 10; // the engine's colours from this frame index
+constexpr uint8_t kFarColour = 8;   // the marks'
+constexpr size_t kFarGlyph = 4;     // the dots' fifth symbol: the far objects' and the nearest light points'
+constexpr uint16_t kFlagDay = 0x1;  // the camera's flag: the shadows drawn
+constexpr float kLowestSun = 9502.0f / kOne; // the shadow's sun at least this high (0x251E)
+constexpr int kMaxDepth = 16;                // the parts' nesting followed
+constexpr float kGroundLayers = 2.0f;        // a flat kind's and a crater's layers over the ground
+
+Vec3 add(const Vec3& a, const Vec3& b)
+{
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+Vec3 scaled(const Vec3& a, float k)
+{
+    return {a.x * k, a.y * k, a.z * k};
+}
+
+Vec3 negated(const Vec3& a)
+{
+    return {-a.x, -a.y, -a.z};
+}
+
+// A smoothed coordinate to the simulation's integers, the nearest.
+int32_t roundedUnits(double value)
+{
+    const double held = value > 2147483647.0 ? 2147483647.0 : (value < -2147483648.0 ? -2147483648.0 : value);
+    return static_cast<int32_t>(held < 0.0 ? held - 0.5 : held + 0.5);
+}
+
+Vec3 cross(const Vec3& a, const Vec3& b)
+{
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+
+Vec3 along(const std::array<Vec3, 3>& axes, const Vec3& v)
+{
+    return add(add(scaled(axes[0], v.x), scaled(axes[1], v.y)), scaled(axes[2], v.z));
+}
+
+// The inverse of the axes (as columns) applied to v; v itself when they have no inverse.
+Vec3 inverseAlong(const std::array<Vec3, 3>& m, const Vec3& v)
+{
+    const Vec3& a = m[0];
+    const Vec3& b = m[1];
+    const Vec3& c = m[2];
+    // The rows of the inverse: the cross products over the determinant.
+    const Vec3 r0{b.y * c.z - b.z * c.y, b.z * c.x - b.x * c.z, b.x * c.y - b.y * c.x};
+    const Vec3 r1{c.y * a.z - c.z * a.y, c.z * a.x - c.x * a.z, c.x * a.y - c.y * a.x};
+    const Vec3 r2{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+    const float determinant = dot(a, r0);
+    if (determinant == 0.0f)
+    {
+        return v;
+    }
+    return {dot(r0, v) / determinant, dot(r1, v) / determinant, dot(r2, v) / determinant};
+}
+
+Vec3 unit(const Vec3& v)
+{
+    const float length = squareRoot(dot(v, v));
+    return length > 0.0f ? scaled(v, 1.0f / length) : v;
+}
+
+// A ramp's first frame index and its shades per unit of light (render-classic.md "The objects": ramp 0 grey, 32
+// shades from 0x10; the others 16 from (ramp + 2) << 4; ramp 0xE is 7, else the low 3 bits, 7 as 0).
+void rampOf(uint32_t ramp, ShadeEntry& entry)
+{
+    uint32_t r = 7;
+    if (ramp != 0xE)
+    {
+        r = ramp & 7;
+        if (r == 7)
+        {
+            r = 0;
+        }
+    }
+    entry.base = r == 0 ? static_cast<float>(kColourBase + 0x10) : static_cast<float>(kColourBase + ((r + 2) << 4));
+    entry.scale = r == 0 ? 1.0f / 8.0f : 1.0f / 16.0f;
+}
+
+// The double-precision sine of a binary angle (0x4000 a whole turn), for models drawn without the game's tables.
+float seriesSine(int32_t angle)
+{
+    double x = static_cast<double>(angle & 0x3FFF) * (2.0 * 3.14159265358979323846 / 16384.0);
+    if (x > 3.14159265358979323846)
+    {
+        x -= 2.0 * 3.14159265358979323846;
+    }
+    const double x2 = x * x;
+    double term = x;
+    double sum = 0.0;
+    for (int n = 0; n < 12; ++n)
+    {
+        sum += term;
+        term *= -x2 / static_cast<double>((2 * n + 2) * (2 * n + 3));
+    }
+    return static_cast<float>(sum);
+}
+} // namespace
+
+void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMeshes* meshes,
+                              const data::PictureTables* tables)
+{
+    models_ = models;
+    meshes_ = meshes;
+    tables_ = tables;
+    if (tables_ != nullptr)
+    {
+        seed_ = tables_->drawSeed;
+        for (size_t i = 0; i < data::kModelColourSlots; ++i)
+        {
+            defaultColours_[2 * i] = static_cast<uint8_t>(tables_->defaultModelColours[i]);
+            defaultColours_[2 * i + 1] = static_cast<uint8_t>(tables_->defaultModelColours[i] >> 8);
+        }
+    }
+}
+
+void ModernObjects::setMap(sim::MapFiles* files)
+{
+    blocks_.reset();
+    ground_.reset();
+    if (files != nullptr)
+    {
+        blocks_.emplace(*files);
+        ground_.emplace(*files);
+    }
+}
+
+float ModernObjects::sine(int32_t angle) const
+{
+    if (models_ != nullptr && models_->trig != nullptr)
+    {
+        return static_cast<float>(fixed::sine(models_->trig->tables(), angle)) / kOne;
+    }
+    return seriesSine(angle);
+}
+
+float ModernObjects::cosine(int32_t angle) const
+{
+    if (models_ != nullptr && models_->trig != nullptr)
+    {
+        return static_cast<float>(fixed::cosine(models_->trig->tables(), angle)) / kOne;
+    }
+    return seriesSine(angle + 0x1000);
+}
+
+int32_t ModernObjects::chooseLevel(const ModelMeshes& meshes, const ModelMesh& mesh, float distance, bool nested)
+{
+    if (!mesh.hasLevels)
+    {
+        return 0;
+    }
+    size_t n = 0;
+    while (n < mesh.levelCount && static_cast<float>(meshes.level(mesh, n).distance) > distance)
+    {
+        ++n;
+    }
+    if (n > 0)
+    {
+        return static_cast<int32_t>(n - 1);
+    }
+    return nested ? -1 : 0;
+}
+
+scene::ColourWords ModernObjects::ownColours(const data::ModelShape& shape) const
+{
+    scene::ColourWords own;
+    if (shape.head().colours == 0)
+    {
+        own.bytes = std::span<const uint8_t>(defaultColours_.data(), defaultColours_.size());
+    }
+    else
+    {
+        const std::span<const uint8_t> table = shape.bytesFrom(shape.head().colours);
+        own.bytes = table.size() >= 2 ? table.subspan(2) : std::span<const uint8_t>();
+    }
+    return own;
+}
+
+float ModernObjects::groundUnder(int32_t x, int32_t z)
+{
+    int32_t height = 0;
+    if (ground_)
+    {
+        height = ground_->height(z, x).height;
+    }
+    return static_cast<float>(int64_t{height} - cameraAt_.y);
+}
+
+void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion)
+{
+    drawCount_ = 0;
+    markCount_ = 0;
+    entryCount_ = 0;
+    levelCount_ = 0;
+    report_ = ObjectsReport{};
+    if (models_ == nullptr || meshes_ == nullptr || tables_ == nullptr || !snapshot.viewDrawn)
+    {
+        return;
+    }
+    snapshot_ = &snapshot;
+    cameraAt_ = camera.position;
+    camera_ = &camera;
+    const bool smoothed = motion != nullptr && motion->report().smoothed && motion->objectCount() == snapshot.objectCount;
+    const sim::TimeOfDayState& t = smoothed ? motion->timeOfDay() : snapshot.timeOfDay;
+    if (smoothed)
+    {
+        slots_.set(*tables_, t.cameraFlags, motion->momentSteps(), motion->momentFraction());
+    }
+    else
+    {
+        slots_.set(*tables_, t.cameraFlags, snapshot.stepClock);
+    }
+    sunWorld_ = unit(Vec3{t.sunDirection.x / kOne, t.sunDirection.y / kOne, t.sunDirection.z / kOne});
+    ambient_ = static_cast<float>(t.ambient);
+    sunLight_ = static_cast<float>(t.sunLight);
+    day_ = (t.cameraFlags & kFlagDay) != 0;
+    const std::optional<int16_t> night = slots_.word(0, seed_);
+    night_ = night && (*night & 1) != 0;
+
+    // The size factor: the target's pixels per unit of tangent over the original's (its view's half height over its
+    // corner's tangent), times the detail.
+    const scene::ViewCorners& corners = snapshot.camera.corners;
+    const int32_t top = corners.top < 0 ? -corners.top : corners.top;
+    const int32_t bottom = corners.bottom < 0 ? -corners.bottom : corners.bottom;
+    const int32_t across = top > bottom ? top : bottom;
+    const float original =
+        across > 0 ? static_cast<float>(camera.halfHeight) * corners.distance / static_cast<float>(across) : 0.0f;
+    const float detail = settings_.detail == 0 ? 1.0f : static_cast<float>(settings_.detail);
+    sizeFactor_ = original > 0.0f ? camera.pixelsY / original * detail : detail;
+    cameraScale_ = camera.scale > 0.0f ? camera.scale : 1.0f;
+    const auto side = [&](size_t symbol)
+    {
+        const float width = symbol < tables_->dotSymbols.size()
+                                ? static_cast<float>(tables_->dotSymbols[symbol].symbol().head().width)
+                                : 1.0f;
+        const float pixels = width * cameraScale_;
+        return pixels < 1.0f ? 1.0f : pixels;
+    };
+    lightSizes_ = {side(0), side(data::kTerrainPointSymbol), side(kFarGlyph)};
+    markSize_ = side(kFarGlyph);
+
+    for (size_t i = 0; i < snapshot.objectCount; ++i)
+    {
+        listObject(snapshot.objects[i], smoothed ? &motion->object(i) : nullptr, camera);
+    }
+    cellObjects(camera);
+    report_.draws = static_cast<uint32_t>(drawCount_);
+    report_.marks = static_cast<uint32_t>(markCount_);
+    snapshot_ = nullptr;
+    camera_ = nullptr;
+}
+
+bool ModernObjects::inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const
+{
+    const Vec3 c = camera.toCamera(centre);
+    depth = c.z;
+    if (!(c.z + radius > kNearest))
+    {
+        return false;
+    }
+    const auto outside = [&](float tangent, float across, bool positive)
+    {
+        // The side x = tangent * z (or y): the centre beyond it by more than the radius.
+        const float distance = (positive ? across - tangent * c.z : tangent * c.z - across) /
+                               squareRoot(1.0f + tangent * tangent);
+        return distance > radius;
+    };
+    return !(outside(camera.tangentX(static_cast<float>(camera.width)), c.x, true) ||
+             outside(camera.tangentX(0.0f), c.x, false) ||
+             outside(camera.tangentY(static_cast<float>(camera.height)), c.y, true) ||
+             outside(camera.tangentY(0.0f), c.y, false));
+}
+
+float ModernObjects::reachOf(const data::ObjectKind& type, int32_t mesh) const
+{
+    // The kind's sphere or its model's, whichever is larger, widened by half (the original's tests are as wide: an
+    // object at the view's edge is drawn).
+    const float kind = static_cast<float>(type.radius) * 32.0f;
+    const float model = mesh >= 0 ? meshes_->mesh(mesh).radius : 0.0f;
+    return 1.5f * (kind > model ? kind : model);
+}
+
+void ModernObjects::mark(const Vec3& at, float pixels, const ModernCamera& camera)
+{
+    (void)camera;
+    if (markCount_ >= marks_.size())
+    {
+        ++report_.leftOut;
+        return;
+    }
+    marks_[markCount_++] = MarkDraw{at, pixels < 1.0f ? 1.0f : pixels, static_cast<uint8_t>(kColourBase + kFarColour)};
+}
+
+void ModernObjects::listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose,
+                               const ModernCamera& camera)
+{
+    if ((object.flags & sim::kObjectOnGround) != 0)
+    {
+        return; // the cells hold it
+    }
+    const uint16_t subject = snapshot_->camera.subject.id;
+    const bool hidden = snapshot_->view == scene::ViewKind::Cockpit && subject != 0 && object.id == subject;
+    const uint32_t kind = hidden ? 0 : object.kind;
+    if (models_->shape(kind) == nullptr)
+    {
+        return;
+    }
+    const int32_t meshIndex = meshes_->kindMesh(kind);
+    if (meshIndex < 0)
+    {
+        return;
+    }
+    const data::ObjectKind& type = models_->kinds[kind & 0x1FF];
+    // Where it is: its drawn pose, or the smooth motion's (its distances from the position rounded to the integers).
+    core::fixed::Vector3i p = object.drawn.position;
+    if (pose != nullptr)
+    {
+        p = {roundedUnits(pose->position.x), roundedUnits(pose->position.y), roundedUnits(pose->position.z)};
+    }
+    // The original's distance (the camera's units, metres): its approximate length.
+    const int32_t distance = x86::sar(
+        fixed::approxLength3(x86::sub(cameraAt_.x, p.x), x86::sub(cameraAt_.y, p.y), x86::sub(cameraAt_.z, p.z)), 5);
+    const float reach = static_cast<float>(type.drawDistance) * static_cast<float>(settings_.distance);
+    if (static_cast<float>(distance) > reach)
+    {
+        return;
+    }
+    const Vec3 at = pose != nullptr ? camera.relativeSmoothed(pose->position) : camera.relative(p);
+    float depth = 0.0f;
+    if (!inView(camera, at, reachOf(type, meshIndex), depth))
+    {
+        return;
+    }
+    if (type.drawDistance < kNearKinds &&
+        static_cast<float>(distance) > static_cast<float>(type.drawDistance >> 1) * sizeFactor_)
+    {
+        if ((object.flags & sim::kObjectAircraft) == 0)
+        {
+            return;
+        }
+        const bool pixel =
+            static_cast<float>(distance) > static_cast<float>(x86::mul(type.drawDistance >> 2, int32_t{3})) *
+                                               sizeFactor_;
+        mark(at, pixel ? cameraScale_ : markSize_, camera);
+        return;
+    }
+    // The level of detail's distance: the original's (16 bits) at the original's size, else over the size factor.
+    const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
+    const int16_t nearer = x86::sub(static_cast<int16_t>(held), static_cast<int16_t>(held >> 2));
+    const int32_t lodInt = static_cast<int16_t>(x86::shl(int32_t{nearer}, tables_->modelLodShift & 0x1F));
+    Item item;
+    item.lodDistance = sizeFactor_ == 1.0f
+                           ? static_cast<float>(static_cast<uint16_t>(lodInt))
+                           : static_cast<float>(distance - (distance >> 2)) *
+                                 static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
+    item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
+    item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
+    item.shadows = day_;
+    item.ground = item.shadows ? groundUnder(p.x, p.z) : 0.0f;
+    Frame frame;
+    for (size_t i = 0; i < 3; ++i)
+    {
+        if (pose != nullptr)
+        {
+            const scene::smooth::Vec3d& a = pose->axes[i];
+            frame.axes[i] = Vec3{static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z)};
+        }
+        else
+        {
+            const core::fixed::Vector3s& a = object.drawn.axes.axis[i];
+            frame.axes[i] = Vec3{a.x / kOne, a.y / kOne, a.z / kOne};
+        }
+    }
+    frame.origin = at;
+    std::array<uint8_t, 2 * scene::kModelStateWords> bytes{};
+    scene::ColourWords states;
+    for (size_t i = 0; i < object.stateCount && i < object.states.size(); ++i)
+    {
+        bytes[2 * i] = static_cast<uint8_t>(object.states[i]);
+        bytes[2 * i + 1] = static_cast<uint8_t>(static_cast<uint16_t>(object.states[i]) >> 8);
+    }
+    states.bytes = std::span<const uint8_t>(bytes.data(), 2 * size_t{object.stateCount});
+    ++report_.listObjects;
+    const size_t before = drawCount_;
+    rootKind_ = kind;
+    rootCell_ = false;
+    rootLod_ = lodInt;
+    model(meshIndex, frame, object.stateCount == 0 ? nullptr : &states, false, item, 0);
+    (void)before;
+}
+
+void ModernObjects::cellObjects(const ModernCamera& camera)
+{
+    if (!blocks_)
+    {
+        return;
+    }
+    const core::fixed::Vector3i& c = cameraAt_;
+    // The cells' reach as the original's tiles' tree gives it at level 4 (render-classic.md "The tiles' tree"), in
+    // units of 256, by the altitude; times the objects' multiplier.
+    const int32_t altitude = c.y;
+    int32_t share = 0x4000;
+    if (altitude < 0x2580)
+    {
+        share = 0x154F;
+        if (altitude > 0xC80)
+        {
+            share = static_cast<int16_t>(
+                x86::idiv(int64_t{x86::shl(int32_t{static_cast<int16_t>(altitude)}, 14)}, int32_t{0x2580}).quotient);
+        }
+    }
+    const int32_t reach4 = static_cast<uint16_t>(x86::sar(x86::mul(share, int32_t{1500}), 14) + 0x16B);
+    const int64_t multiplier = settings_.distance == 0 ? 1 : settings_.distance;
+    int64_t reach = int64_t{reach4} * 256 * multiplier;
+    if (reach > kMaxCellReach)
+    {
+        reach = kMaxCellReach;
+    }
+    const int64_t reach256 = reach >> 8;
+    const auto block = [](int64_t at) { return static_cast<int32_t>(at >> 17); };
+    const int32_t zFrom = block(int64_t{c.z} - reach);
+    const int32_t zTo = block(int64_t{c.z} + reach);
+    const int32_t xFrom = block(int64_t{c.x} - reach);
+    const int32_t xTo = block(int64_t{c.x} + reach);
+    const float fullMultiplier = static_cast<float>(multiplier);
+    for (int32_t bz = zFrom; bz <= zTo; ++bz)
+    {
+        for (int32_t bx = xFrom; bx <= xTo; ++bx)
+        {
+            const int64_t centreZ = (int64_t{bz} << 17) + 0x10000;
+            const int64_t centreX = (int64_t{bx} << 17) + 0x10000;
+            const int32_t tile = fixed::approxLength3(static_cast<int32_t>((centreX - c.x) >> 8),
+                                                      static_cast<int32_t>((0 - int64_t{c.y}) >> 8),
+                                                      static_cast<int32_t>((centreZ - c.z) >> 8));
+            if (tile > reach256)
+            {
+                continue;
+            }
+            const data::MapSubBlock* sub = blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
+            if (sub == nullptr)
+            {
+                continue;
+            }
+            ++report_.cells;
+            const data::MapCell& cell = sub->cell(static_cast<size_t>(((bx & 3) << 2) | (bz & 3)));
+            if (!cell.hasObjects)
+            {
+                continue;
+            }
+            const data::CellObjectList list = cell.objectList();
+            for (int32_t i = 0; i < list.count(); ++i)
+            {
+                const data::CellObjectRecord entry = list.entry(i);
+                if (!data::cellObjectKept(entry, models_->kinds, settings_.cellDetail))
+                {
+                    continue;
+                }
+                const uint32_t kind = entry.kind & 0x1FF;
+                const int32_t meshIndex = meshes_->kindMesh(kind);
+                if (models_->shape(kind) == nullptr || meshIndex < 0)
+                {
+                    continue;
+                }
+                const data::ObjectKind& type = models_->kinds[kind];
+                const core::fixed::Vector3i p = {static_cast<int32_t>(centreX + int64_t{entry.x} * 8),
+                                                 int32_t{entry.y} * 8,
+                                                 static_cast<int32_t>(centreZ + int64_t{entry.z} * 8)};
+                const int32_t distance = x86::sar(fixed::approxLength3(x86::sub(c.x, p.x), x86::sub(c.y, p.y),
+                                                                       x86::sub(c.z, p.z)),
+                                                  5);
+                if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier)
+                {
+                    continue;
+                }
+                const Vec3 at = camera.relative(p);
+                float depth = 0.0f;
+                if (!inView(camera, at, reachOf(type, meshIndex), depth))
+                {
+                    continue;
+                }
+                const float over = sizeFactor_ == 1.0f ? static_cast<float>(distance)
+                                                       : static_cast<float>(distance) / sizeFactor_;
+                if (static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7))
+                {
+                    mark(at, markSize_, camera);
+                    continue;
+                }
+                Item item;
+                const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
+                const int32_t lodInt = static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F));
+                item.lodDistance = sizeFactor_ == 1.0f
+                                       ? static_cast<float>(static_cast<uint16_t>(lodInt))
+                                       : static_cast<float>(distance) *
+                                             static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
+                item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
+                item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
+                item.shadows = day_;
+                item.ground = static_cast<float>(int64_t{p.y} - c.y);
+                item.layers = (type.flags & (kKindFlat | kKindCrater)) != 0 ? kGroundLayers : 0.0f;
+                // The ground's axes turned by the entry's heading (negated).
+                Frame frame;
+                const int32_t angle = -int32_t{entry.heading};
+                const float s = sine(angle);
+                const float k = cosine(angle);
+                frame.axes = {Vec3{k, 0.0f, -s}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{s, 0.0f, k}};
+                frame.origin = at;
+                ++report_.cellObjects;
+                rootKind_ = kind;
+                rootCell_ = true;
+                rootLod_ = lodInt;
+                model(meshIndex, frame, nullptr, false, item, 0);
+            }
+        }
+    }
+}
+
+ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& item)
+{
+    if (drawCount_ >= draws_.size())
+    {
+        ++report_.leftOut;
+        return nullptr;
+    }
+    ModelDraw& draw = draws_[drawCount_++];
+    draw = ModelDraw{};
+    draw.mesh = mesh;
+    draw.axes = frame.axes;
+    draw.origin = frame.origin;
+    draw.object = item.object;
+    draw.layers = item.layers;
+    const ModelMesh& m = meshes_->mesh(mesh);
+    float scale = 0.0f;
+    for (const Vec3& axis : frame.axes)
+    {
+        const float length = squareRoot(dot(axis, axis));
+        scale = length > scale ? length : scale;
+    }
+    draw.radius = m.radius * (scale > 0.0f ? scale : 1.0f);
+    draw.depth = camera_ != nullptr ? dot(camera_->axes[2], frame.origin) : 0.0f;
+    draw.eye = inverseAlong(frame.axes, negated(frame.origin));
+    draw.sun = unit(inverseAlong(frame.axes, sunWorld_));
+    return &draw;
+}
+
+void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const scene::ColourWords& colours)
+{
+    if (entryCount_ + mesh.entryCount > entries_.size())
+    {
+        ++report_.leftOut;
+        draw.entryCount = 0;
+        return;
+    }
+    draw.firstEntry = static_cast<uint32_t>(entryCount_);
+    draw.entryCount = mesh.entryCount;
+    for (size_t i = 0; i < mesh.entryCount; ++i)
+    {
+        const ColourEntry& e = meshes_->entry(mesh, i);
+        ShadeEntry out;
+        scene::SlotReads reads;
+        if (e.use == EntryUse::Light)
+        {
+            const uint16_t word = (e.word & data::kModelColourIndexed) == 0
+                                      ? static_cast<uint16_t>(e.word | 0x10)
+                                      : scene::resolveColour(e.word, colours, slots_, seed_, reads);
+            out.kind = 1.0f;
+            out.base = static_cast<float>(kColourBase + tables_->colourRamps[word & 0x1F]);
+        }
+        else
+        {
+            const uint16_t word = scene::resolveColour(e.word, colours, slots_, seed_, reads);
+            if (e.use == EntryUse::Polygon && scene::colourLit(word, draw.levelFlags))
+            {
+                const scene::ColourShade shade = scene::litShade(*tables_, word);
+                rampOf(shade.ramp, out);
+                out.kind = 3.0f;
+                out.value = static_cast<float>(shade.brightness) / kOne;
+            }
+            else
+            {
+                const scene::ColourShade shade = scene::flatShade(*tables_, word);
+                if (shade.own)
+                {
+                    out.kind = 1.0f;
+                    out.base = static_cast<float>(kColourBase + shade.ramp);
+                }
+                else
+                {
+                    rampOf(shade.ramp, out);
+                    out.kind = 2.0f;
+                    int32_t light = static_cast<int16_t>(
+                        x86::sar(x86::mul(static_cast<int32_t>(ambient_), int32_t{shade.brightness}), 14));
+                    light = light < 0 ? 0 : (light > 0xFF ? 0xFF : light);
+                    out.value = static_cast<float>(light);
+                }
+            }
+        }
+        entries_[entryCount_++] = out;
+    }
+}
+
+void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::ColourWords* colours, bool nested,
+                          const Item& item, int depth)
+{
+    if (depth > kMaxDepth || meshIndex < 0)
+    {
+        return;
+    }
+    const ModelMesh& mesh = meshes_->mesh(meshIndex);
+    const scene::ColourWords own = colours == nullptr ? ownColours(mesh.shape) : *colours;
+    // The shadow of the object's own model by day, within the shadow's distance.
+    if (depth == 0 && item.shadows && mesh.hasShadow && static_cast<float>(mesh.shadowDistance) >= item.lodDistance)
+    {
+        shadow(meshIndex, frame, own, item, 0);
+    }
+    const int32_t level = chooseLevel(*meshes_, mesh, item.lodDistance, nested);
+    if (depth == 0 && recordLevels_ && levelCount_ < levels_.size())
+    {
+        levels_[levelCount_++] = LevelChoice{rootKind_, level, rootLod_, rootCell_};
+    }
+    if (level < 0)
+    {
+        return;
+    }
+    const MeshLevel& chosen = meshes_->level(mesh, static_cast<size_t>(level));
+    ModelDraw* draw = addDraw(meshIndex, frame, item);
+    if (draw != nullptr)
+    {
+        draw->level = static_cast<uint16_t>(level);
+        draw->levelFlags = chosen.flags;
+        if (item.flatten)
+        {
+            draw->shadow = ShadowMode::Flattened;
+            flatten(*draw, item);
+        }
+        else
+        {
+            resolveEntries(*draw, mesh, own);
+            if (night_ && chosen.ends[kListLights] > 0)
+            {
+                // The light points: a pixel beyond the half size, else the dots' symbols by the distance.
+                float side = 1.0f;
+                if (!(item.halfSize < item.lodDistance))
+                {
+                    side = lightSizes_[2];
+                    if (item.halfSize * 0.5f < item.lodDistance)
+                    {
+                        side = lightSizes_[0];
+                    }
+                    else if (item.halfSize * 0.25f < item.lodDistance)
+                    {
+                        side = lightSizes_[1];
+                    }
+                }
+                draw->pointSize = side < cameraScale_ ? cameraScale_ : side;
+                if (draw->pointSize < 1.0f)
+                {
+                    draw->pointSize = 1.0f;
+                }
+            }
+        }
+    }
+    FlatParts flat;
+    for (size_t i = 0; i < mesh.partCount; ++i)
+    {
+        const MeshPart& part = meshes_->part(mesh, i);
+        if (!part.inModel || part.faceNumber >= chosen.faceCount)
+        {
+            continue;
+        }
+        scene::ColourWords moved = own;
+        Frame posed;
+        if (!posePart(mesh, part, frame, moved, posed))
+        {
+            continue;
+        }
+        childModel(part, posed, moved, item, depth, false, &flat);
+    }
+}
+
+float ModernObjects::flatRank(int32_t mesh, const Frame& posed, FlatParts& flat) const
+{
+    // The mesh's plane where the part is posed: two of its directions and a point through the part's axes.
+    const ModelMesh& m = meshes_->mesh(mesh);
+    const Vec3& n = m.planeNormal;
+    const Vec3 helper = (n.x > 0.9f || n.x < -0.9f) ? Vec3{0.0f, 1.0f, 0.0f} : Vec3{1.0f, 0.0f, 0.0f};
+    const Vec3 first = cross(n, helper);
+    const Vec3 second = cross(n, first);
+    const Vec3 normal = unit(cross(along(posed.axes, first), along(posed.axes, second)));
+    const Vec3 point = add(posed.origin, along(posed.axes, scaled(n, m.planeDistance)));
+    const float distance = dot(normal, point);
+    float rank = 0.0f;
+    for (size_t i = 0; i < flat.count; ++i)
+    {
+        const FlatPart& earlier = flat.parts[i];
+        const float facing = dot(normal, earlier.normal);
+        const float apart = facing < 0.0f ? distance + earlier.distance : distance - earlier.distance;
+        if ((facing >= kSamePlane || facing <= -kSamePlane) && apart <= kPlaneApart && apart >= -kPlaneApart &&
+            earlier.rank + 1.0f > rank)
+        {
+            rank = earlier.rank + 1.0f;
+        }
+    }
+    if (flat.count < flat.parts.size())
+    {
+        flat.parts[flat.count++] = FlatPart{normal, distance, rank};
+    }
+    return rank;
+}
+
+void ModernObjects::childModel(const MeshPart& part, const Frame& posed, scene::ColourWords& moved, const Item& parent,
+                               int depth, bool inShadow, FlatParts* flat)
+{
+    // A flat part's model (a marking) lies on its model: a layer over it, and over each flat part before it in its
+    // plane.
+    const auto over = [&](int32_t mesh)
+    {
+        Item item = parent;
+        if (mesh >= 0 && meshes_->mesh(mesh).planar)
+        {
+            item.layers += kFlatPartLayers * (1.0f + (flat != nullptr ? flatRank(mesh, posed, *flat) : 0.0f));
+        }
+        return item;
+    };
+    const data::ModelPartRecord record = part.face.part();
+    switch (part.face.kind())
+    {
+    case data::ModelFaceKind::PartModel:
+        if (part.nested >= 0)
+        {
+            if (inShadow)
+            {
+                shadow(part.nested, posed, moved, parent, depth + 1);
+            }
+            else
+            {
+                model(part.nested, posed, &moved, true, over(part.nested), depth + 1);
+            }
+        }
+        break;
+    case data::ModelFaceKind::PartKind:
+    {
+        const int32_t kind = static_cast<int16_t>(record.reference);
+        if (kind > 0 && kind < kKindsWithShape && models_->shape(static_cast<uint32_t>(kind)) != nullptr)
+        {
+            const int32_t mesh = meshes_->kindMesh(static_cast<uint32_t>(kind));
+            if (inShadow)
+            {
+                shadow(mesh, posed, moved, parent, depth + 1);
+            }
+            else
+            {
+                model(mesh, posed, &moved, false, over(mesh), depth + 1);
+            }
+        }
+        break;
+    }
+    case data::ModelFaceKind::PartSlotKind:
+    {
+        const int32_t slot = static_cast<int16_t>(record.reference) & 0xFF;
+        if (slot > 0x80)
+        {
+            break;
+        }
+        scene::SlotReads reads;
+        const int32_t kind = scene::readSlot(false, slot, moved, slots_, seed_, reads);
+        if (kind > 0 && kind < kKindsWithShape && models_->shape(static_cast<uint32_t>(kind)) != nullptr)
+        {
+            const int32_t mesh = meshes_->kindMesh(static_cast<uint32_t>(kind));
+            if (mesh < 0)
+            {
+                break;
+            }
+            if (inShadow)
+            {
+                shadow(mesh, posed, ownColours(meshes_->mesh(mesh).shape), parent, depth + 1);
+            }
+            else
+            {
+                model(mesh, posed, nullptr, false, over(mesh), depth + 1);
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void ModernObjects::flatten(ModelDraw& draw, const Item& item) const
+{
+    // Along the sun onto the ground under the object (the original's flattening: the sun at least 0x251E high).
+    const float up = sunWorld_.y > kLowestSun ? sunWorld_.y : kLowestSun;
+    const float kx = -sunWorld_.x / up;
+    const float kz = -sunWorld_.z / up;
+    for (Vec3& axis : draw.axes)
+    {
+        axis = Vec3{axis.x + kx * axis.y, 0.0f, axis.z + kz * axis.y};
+    }
+    const Vec3 o = draw.origin;
+    const float above = o.y - item.ground;
+    draw.origin = Vec3{o.x + kx * above, item.ground, o.z + kz * above};
+    draw.entryCount = 0;
+}
+
+void ModernObjects::shadow(int32_t meshIndex, const Frame& frame, const scene::ColourWords& colours, const Item& item,
+                           int depth)
+{
+    if (depth > kMaxDepth || meshIndex < 0)
+    {
+        return;
+    }
+    const ModelMesh& mesh = meshes_->mesh(meshIndex);
+    if (!mesh.hasShadow)
+    {
+        // A part's model without a shadow of its own, inside a shadow: its faces at its level, flattened.
+        Item flat = item;
+        flat.flatten = true;
+        model(meshIndex, frame, &colours, false, flat, depth);
+        return;
+    }
+    if (static_cast<float>(mesh.shadowDistance) < item.lodDistance)
+    {
+        return;
+    }
+    if (mesh.indexCount[kListShadow] > 0)
+    {
+        if (ModelDraw* draw = addDraw(meshIndex, frame, item))
+        {
+            draw->shadow = ShadowMode::List;
+            flatten(*draw, item);
+            ++report_.shadows;
+        }
+    }
+    for (size_t i = 0; i < mesh.partCount; ++i)
+    {
+        const MeshPart& part = meshes_->part(mesh, i);
+        if (!part.inShadow)
+        {
+            continue;
+        }
+        scene::ColourWords moved = colours;
+        Frame posed;
+        if (!posePart(mesh, part, frame, moved, posed))
+        {
+            continue;
+        }
+        childModel(part, posed, moved, item, depth, true, nullptr);
+    }
+}
+
+bool ModernObjects::posePart(const ModelMesh& mesh, const MeshPart& part, const Frame& frame,
+                             scene::ColourWords& colours, Frame& out)
+{
+    const data::ModelPartRecord record = part.face.part();
+    if (record.reference == 0)
+    {
+        return false;
+    }
+    scene::SlotReads reads;
+    if (scene::partHidden(record, colours, slots_, seed_, reads))
+    {
+        return false;
+    }
+    out = frame;
+    const int16_t shift = mesh.shape.head().shift;
+    const float unitSize = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
+    std::array<Vec3, 3>& axes = out.axes;
+    out.origin = add(out.origin, along(axes, Vec3{record.pivot[0] * unitSize, record.pivot[1] * unitSize,
+                                                  record.pivot[2] * unitSize}));
+    // Two axes turned: first = c * first + s * second, second = c * second - s * first.
+    const auto turn = [&](size_t first, size_t second, int32_t angle)
+    {
+        const float s = sine(angle);
+        const float c = cosine(angle);
+        const Vec3 a = axes[first];
+        const Vec3 b = axes[second];
+        axes[first] = add(scaled(a, c), scaled(b, s));
+        axes[second] = add(scaled(b, c), scaled(a, -s));
+    };
+    scene::PartCommands commands(mesh.shape, part.face, colours, slots_, seed_);
+    using Op = scene::PartOperation;
+    for (;;)
+    {
+        scene::PartCommand command;
+        const scene::PartStep step = commands.next(command, reads);
+        if (step == scene::PartStep::End)
+        {
+            break;
+        }
+        if (step != scene::PartStep::Command)
+        {
+            return false;
+        }
+        const float value = static_cast<float>(static_cast<int16_t>(command.value)) / kOne;
+        const float move = static_cast<float>(command.value) * unitSize;
+        bool flips = true;
+        switch (command.operation)
+        {
+        case Op::None:
+            break;
+        case Op::Scale:
+            for (Vec3& axis : axes)
+            {
+                axis = scaled(axis, value);
+            }
+            break;
+        case Op::MirroredOnly:
+            flips = out.mirrored;
+            break;
+        case Op::MoveX:
+            out.origin = add(out.origin, scaled(axes[0], move));
+            break;
+        case Op::MoveY:
+            out.origin = add(out.origin, scaled(axes[1], move));
+            break;
+        case Op::MoveZ:
+            out.origin = add(out.origin, scaled(axes[2], move));
+            break;
+        case Op::Roll:
+            turn(1, 2, command.value);
+            break;
+        case Op::RollQuarter:
+            turn(1, 2, 0x1000);
+            break;
+        case Op::RollQuarterBack:
+            turn(1, 2, -0x1000);
+            break;
+        case Op::Heading:
+            turn(2, 0, command.value);
+            break;
+        case Op::HeadingQuarter:
+            turn(2, 0, 0x1000);
+            break;
+        case Op::HeadingQuarterBack:
+            turn(2, 0, -0x1000);
+            break;
+        case Op::Pitch:
+            turn(0, 1, command.value);
+            break;
+        case Op::PitchQuarter:
+            turn(0, 1, 0x1000);
+            break;
+        case Op::PitchQuarterBack:
+            turn(0, 1, -0x1000);
+            break;
+        case Op::ScaleX:
+            axes[0] = scaled(axes[0], value);
+            break;
+        case Op::ScaleY:
+            axes[1] = scaled(axes[1], value);
+            break;
+        case Op::ScaleZ:
+            axes[2] = scaled(axes[2], value);
+            break;
+        }
+        if (flips && command.flip2)
+        {
+            axes[2] = negated(axes[2]);
+            out.mirrored = !out.mirrored;
+        }
+        if (flips && command.flip0)
+        {
+            axes[0] = negated(axes[0]);
+            out.mirrored = !out.mirrored;
+        }
+        if (flips && command.flip1)
+        {
+            axes[1] = negated(axes[1]);
+            out.mirrored = !out.mirrored;
+        }
+    }
+    colours = commands.colours();
+    return true;
+}
+
+} // namespace reborn::render::modern

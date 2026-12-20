@@ -235,6 +235,22 @@ TEST_CASE("program settings: read leniently, written and read back")
     CHECK(again.smooth == settings.smooth);
     CHECK(again.look == settings.look);
     CHECK(again.fieldOfView == settings.fieldOfView);
+    CHECK(again.objectDetail == settings.objectDetail);
+
+    // The objects' detail: 0 to 3 or the game's (su27.ini's), written back as it was read.
+    {
+        ProgramSettings objects;
+        CHECK(readProgramSettings("object-detail = game\n", objects, problems) == 0);
+        CHECK(objects.objectDetail == ProgramSettings::kObjectDetailGame);
+        CHECK(readProgramSettings("object-detail = 4\nobject-detail = 1\n", objects, problems) == 1);
+        CHECK(objects.objectDetail == 1);
+        objects.objectDetail = ProgramSettings::kObjectDetailGame;
+        const size_t objectsLength = writeProgramSettings(objects, written);
+        REQUIRE(objectsLength != 0);
+        ProgramSettings back;
+        CHECK(readProgramSettings(std::string_view(written.data(), objectsLength), back, problems) == 0);
+        CHECK(back.objectDetail == ProgramSettings::kObjectDetailGame);
+    }
 
     // The defaults written read as the defaults; a buffer too small writes nothing.
     const ProgramSettings defaults;
@@ -246,6 +262,7 @@ TEST_CASE("program settings: read leniently, written and read back")
     CHECK(read.renderer == RendererSetting::Modern);
     CHECK(read.look == LookSetting::Smooth);
     CHECK(read.fieldOfView == 0);
+    CHECK(read.objectDetail == 3);
     std::array<char, 16> small{};
     CHECK(writeProgramSettings(defaults, small) == 0);
 }
