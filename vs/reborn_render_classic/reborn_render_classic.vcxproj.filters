@@ -51,12 +51,6 @@
     <ClCompile Include="..\..\src\render\classic\Primitives.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\src\render\classic\ObjectModels.h">
-      <Filter>src\render\classic</Filter>
-    </ClInclude>
-    <ClCompile Include="..\..\src\render\classic\ObjectModels.cpp">
-      <Filter>src\render\classic</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\WorldDraw.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

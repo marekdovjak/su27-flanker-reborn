@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{3EDF53CC-09A9-562C-BE17-2B9C1C4432A6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests">
+      <UniqueIdentifier>{E03DF444-6ADE-52E5-AE7C-9980212D5A31}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\gl">
+      <UniqueIdentifier>{3E5451E9-0923-58E8-980F-D97FD3DF5BF7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tests\gl\GlTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
+    </ClCompile>
+    <None Include="..\..\tests\CMakeLists.txt">
+      <Filter>tests</Filter>
+    </None>
+  </ItemGroup>
+</Project>

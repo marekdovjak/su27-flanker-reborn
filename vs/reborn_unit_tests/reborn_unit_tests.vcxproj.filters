@@ -159,6 +159,9 @@
     <ClCompile Include="..\..\tests\unit\scene\OverlayTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\PictureDataTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>

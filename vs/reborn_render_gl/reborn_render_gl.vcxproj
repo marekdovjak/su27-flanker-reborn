@@ -79,6 +79,8 @@
   <ItemGroup>
     <ClInclude Include="..\..\src\render\gl\Gl.h" />
     <ClCompile Include="..\..\src\render\gl\Gl.cpp" />
+    <ClInclude Include="..\..\src\render\gl\MeshParts.h" />
+    <ClCompile Include="..\..\src\render\gl\MeshParts.cpp" />
     <None Include="..\..\src\render\gl\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

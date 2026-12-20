@@ -146,8 +146,6 @@
     <ClCompile Include="..\..\src\render\classic\DrawList.cpp" />
     <ClInclude Include="..\..\src\render\classic\Primitives.h" />
     <ClCompile Include="..\..\src\render\classic\Primitives.cpp" />
-    <ClInclude Include="..\..\src\render\classic\ObjectModels.h" />
-    <ClCompile Include="..\..\src\render\classic\ObjectModels.cpp" />
     <ClInclude Include="..\..\src\render\classic\WorldDraw.h" />
     <ClCompile Include="..\..\src\render\classic\WorldDraw.cpp" />
     <ClCompile Include="..\..\src\render\classic\WorldObjects.cpp" />

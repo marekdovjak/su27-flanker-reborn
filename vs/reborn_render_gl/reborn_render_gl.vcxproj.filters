@@ -18,6 +18,12 @@
     <ClCompile Include="..\..\src\render\gl\Gl.cpp">
       <Filter>src\render\gl</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\gl\MeshParts.h">
+      <Filter>src\render\gl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\gl\MeshParts.cpp">
+      <Filter>src\render\gl</Filter>
+    </ClCompile>
     <None Include="..\..\src\render\gl\CMakeLists.txt">
       <Filter>src\render\gl</Filter>
     </None>

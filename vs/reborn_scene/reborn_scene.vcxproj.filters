@@ -63,6 +63,36 @@
     <ClCompile Include="..\..\src\scene\Overlay2D.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\ObjectModels.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ObjectModels.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\TerrainBlocks.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\TerrainBlocks.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ModelColours.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ModelColours.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ModelParts.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ModelParts.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\PictureLooks.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\PictureLooks.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <None Include="..\..\src\scene\CMakeLists.txt">
       <Filter>src\scene</Filter>
     </None>

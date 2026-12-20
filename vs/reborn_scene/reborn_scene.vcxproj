@@ -151,6 +151,16 @@
     <ClCompile Include="..\..\src\scene\Hud.cpp" />
     <ClInclude Include="..\..\src\scene\Overlay2D.h" />
     <ClCompile Include="..\..\src\scene\Overlay2D.cpp" />
+    <ClInclude Include="..\..\src\scene\ObjectModels.h" />
+    <ClCompile Include="..\..\src\scene\ObjectModels.cpp" />
+    <ClInclude Include="..\..\src\scene\TerrainBlocks.h" />
+    <ClCompile Include="..\..\src\scene\TerrainBlocks.cpp" />
+    <ClInclude Include="..\..\src\scene\ModelColours.h" />
+    <ClCompile Include="..\..\src\scene\ModelColours.cpp" />
+    <ClInclude Include="..\..\src\scene\ModelParts.h" />
+    <ClCompile Include="..\..\src\scene\ModelParts.cpp" />
+    <ClInclude Include="..\..\src\scene\PictureLooks.h" />
+    <ClCompile Include="..\..\src\scene\PictureLooks.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
