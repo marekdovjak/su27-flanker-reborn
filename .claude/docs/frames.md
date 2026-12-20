@@ -11,14 +11,17 @@ inputs, the 3D world's picture before the cockpit and the HUD, the 2D primitives
 manifest per flight names its frames. State: version 1 specified here; the writer, the reader, the comparison and the
 manifest in `data`; `tools/frame-diff` with its ctest cases (M4 step 1); the inputs and the primitives' kinds as the
 recorder of the references writes them, the references recorded and accepted (M4 step 2, `verification.md` "The
-reference frames"). The references record all three pictures'
+reference frames"); `tools/frame-replay`, which draws a frame's primitives again with this program's rasteriser: every
+reference frame gives the original's 3D world and its final picture pixel for pixel (M4 step 3, "frame-replay"). The
+references record all three pictures'
 parts (`decisions.md` 2026-12-19): the final picture, the 3D world's and the primitives; the format keeps the last two
 optional so that a frame of the data viewer or of a later stage can leave them out.
 
 ## Scope
 
 Owns: the frame's file and its versions, the inputs' names of version 1, the manifest, the rules of the comparison,
-`tools/frame-diff`. Does not own: which flights and steps are recorded and how (`verification.md` "Frames and the
+`tools/frame-diff`, `tools/frame-replay` (what a frame's primitives draw again, how its items name the game's
+symbols, fonts and pictures). Does not own: which flights and steps are recorded and how (`verification.md` "Frames and the
 debriefing", "Recording a reference"), the frame's palette and the game's colours (`pictures.md`), what the
 primitives' fields mean to the rasteriser (`render-classic.md`, M4 step 3), the build of the tool (`build.md`), the
 value types and names shared with the trace (`trace.md`).
@@ -31,11 +34,15 @@ value types and names shared with the trace (`trace.md`).
   differences.
 - `src/data/FrameManifest.h`, `src/data/FrameManifest.cpp` — the manifest and a frame's default file name.
 - `tools/frame-diff/` — the program `frame-diff` and its target.
+- `tools/frame-replay/` — the program `frame-replay` and its target: a frame's primitives drawn again by
+  `render/classic`'s rasteriser and compared.
+- `tests/tools/FrameReplay.cmake` — a reference flight's frames, both runs, replayed (the `ctest` tests
+  `frame-replay-<flight>`).
 - `tests/unit/data/FrameTests.cpp`, `tests/unit/data/FrameCompareTests.cpp` — the format, the manifest and the
   comparison on frames the tests write; every platform.
 - `tests/unit/data/FrameSample.h` — the made-up frame the tests write, with its variations.
-- `tests/tools/FrameSamples.cpp` — `reborn_frame_samples`, the frames, masks and manifests of `frame-diff`'s ctest
-  cases.
+- `tests/tools/FrameSamples.cpp` — `reborn_frame_samples`, the frames, masks and manifests of `frame-diff`'s and
+  `frame-replay`'s ctest cases.
 
 ## The file
 
@@ -114,7 +121,9 @@ size, its palette. The references hold it (`decisions.md` 2026-12-19), so a diff
 apart as the world's or the overlay's. Only the view's rectangle is the world's: outside it the frame holds what the
 previous picture left there (its cockpit, its status line), drawn over before the picture is shown, so two runs of
 the original differ there (**verified** 2026-12-20); the world's pictures are compared inside the view
-(`frame-diff --view`).
+(`frame-diff --view`). The original does not clear its frame before a picture: the world's first items (the ground's
+and the sky's polygons) paint every pixel of the view, in every reference frame (**verified** 2026-12-20 by
+`frame-replay`: no pixel of a view is left as the target held it).
 
 ### KIND and ITEM: the 2D primitives
 
@@ -145,7 +154,8 @@ inclusive, in the frame's pixels). Then:
 | `frame.clear` | `screen` (`u8`): a buffer cleared, 1 the frame shown | |
 | `stamp` | `a`, `b`, `c` (`i32`): the stamp picture copied into the frame | |
 
-A symbol, a font or a picture is named by its hash, not given whole: this program finds it in its own data. A pixel's
+A symbol, a font or a picture is named by its hash, not given whole: this program finds it in its own data
+("frame-replay" says where each of the references' is and what its hash covers). A pixel's
 `colour` is the low byte of the call's argument, the only byte the routine writes (**read**; its callers pass a whole
 register, whose upper bytes are not the colour's and differ between two runs).
 
@@ -281,6 +291,59 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
 A desktop program in `tools/frame-diff/` built by CMake (`build.md`): it uses `data` and the whole standard library;
 not built for Symbian (a phone's frames are compared on the PC).
 
+## frame-replay
+
+```
+frame-replay [options] <frame>...
+frame-replay --manifest [options] <manifest>...
+```
+
+A frame's 2D primitives drawn again by this program's rasteriser (`render-classic.md` "The rasteriser") and compared
+with the original's own pictures of the same frame: M4 step 3's last check, the first frames of this program.
+
+- **The target**: the frame's size; outside the view's rectangle the frame's 3D world's picture (what the previous
+  picture left there, which the world's items do not touch), inside it unknown. So the frame is drawn twice, the view
+  filled with 0 in one and 255 in the other: a pixel the two end with different values is **not drawn** (it kept what
+  the target held, which a frame does not record).
+- **The items** in their order with one rasteriser, its state from 0, each item's drawing state set from its record
+  (the view centre, the clip rectangle, then the colours, the fill mode, the pattern's 8 bytes, the bitmap mode):
+  `polygon` the polygon, `line` the clipped line (slot 1), `line.unclipped` the line (slot 7), `pixel`, `symbol`,
+  `text` (the font, the characters, the count), `picture`. An item into another buffer (`target` 0), `frame.restore`,
+  `frame.clear` and `stamp` are not drawn and are named (none in the references).
+- **The pictures compared**: the items before `world.items` with the 3D world's picture inside the view's rectangle;
+  then all of them with the final picture, the whole frame. Each: the pixels compared, those that differ (the first
+  with both values), those not drawn. A frame is the same when no pixel differs or is not drawn in either and every
+  item was drawn.
+- **The game's data by its hash** (`--game <folder>`), each found once and kept:
+  - a **symbol**: a search of `FSIM.LBB` and every entry of the four libraries for a head of the item's width,
+    height (bit 15 set or not), hot spot and bytes per row whose rows hash to `bits.hash` in drawing order or as
+    held; drawn from a copy of the bytes found. The recorder hashes the rows as drawn (prepared: each byte's bits
+    reversed). The references' (**verified** 2026-12-20): the world's dots of `FSIM.LBB` (`models.md` "Symbols"),
+    three more symbols there, and the HUD's of `hsu27hud.dat`, `hkurs.dat`, `heye.dat` and `tv.dat` of `FS.LBB`;
+  - a **font**: every `*.fnt` of the libraries converted (`pictures.md` "The fonts"); `font.hash` is the hash of the
+    converted font whole, its head and its glyphs: the references' `font8x8.fnt`, `font8x16.fnt` and `fint8x16.fnt`
+    (the status line's) of `FS.LBB`;
+  - a **picture**: every `*.IMG` of the game folder and the libraries, as the file holds it, mapped (the first
+    mapping) and mapped again in the cockpit's or the ADI tape's light by day (`pictures.md`); `hash` covers the
+    picture's `size` bytes: the references' `SW00.IMG` mapped and then in the cockpit's light by day, and `htan.img`
+    mapped (mapped again in the tape's light by day it keeps the same bytes).
+- **Options**: `--game <folder>` (without it no symbol, text or picture is drawn), `--world` (only the 3D world),
+  `--manifest` (every frame of each manifest), `--picture <bmp>` (one frame: its final picture in grey, red where the
+  replay differs, blue where it did not draw), `--pixel <x>,<y>` (every item that changes the pixel, with its values
+  before and after), `--resources` (where each symbol, font and picture used was found).
+- **Exit codes**: 0 every frame the same, 1 a frame differs, 2 a wrong command line, 3 a frame that cannot be read or
+  has no world's picture, primitives, `world.items` or view rectangle, or a game folder that cannot be read.
+
+A desktop program in `tools/frame-replay/` (`build.md`): it uses `data` and `render_classic` and the whole standard
+library; not built for Symbian.
+
+**What the references give** (**verified** 2026-12-20): all 384 frames (the six flights' two runs) the same, the world
+and the final picture, every pixel drawn, no item left out and no anomaly of the rasteriser (`render-classic.md` "Where
+the original fails"). Their items: polygons, clipped lines, pixels and symbols in the world; lines, polygons, symbols,
+texts and pictures (the cockpit's `SW00.IMG`, the ADI's tape) after it; the 8 x 8 transparent patterns' masks the
+original keeps from earlier pictures change none of their pixels (the replay starts them at 0). The six flights take
+about 5 s in Release.
+
 ## Tests
 
 - **Unit tests** (`tests/unit/data/FrameTests.cpp`, `FrameCompareTests.cpp`; every platform, Symbian too): a frame
@@ -300,3 +363,11 @@ not built for Symbian (a phone's frames are compared on the PC).
   `--exclude`, `--mask` (and of another size, not a BMP), a corner moved, an item missing (and `--max`), a colour, an
   input, another size, a newer frame, another version, a damaged frame, a plain BMP, `--picture`, `--dump` (with
   `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one).
+- **ctest of `frame-replay`** (`frame-replay-sample-*`, on the samples' frames of 64 x 48 whose world (a polygon over
+  the view and a pixel) and overlay (a polygon below it) are what their items draw): the command line's errors, a
+  missing file, a frame without `world.items`, the same, `--world`, a pixel that differs, a row not drawn (a clip
+  rectangle a row short), the overlay differing in the final picture only, a kind the replay does not draw,
+  `--pixel`, `--picture`, a manifest with a frame that differs. `frame-replay-<flight>` (with the game and the
+  references): every frame of both runs of `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each `-outside`, exit 0
+  (`verification.md` "The reference frames"). A deliberate fault in the rasteriser (the line's error starting at a
+  quarter of its rows instead of half) fails them (6 to 32 pixels in each frame looked at).

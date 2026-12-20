@@ -278,6 +278,49 @@ if(TARGET frame-diff)
   endforeach()
 endif()
 
+# tools/frame-replay: on the samples' frames whose pictures are what their primitives draw (each case with its exit
+# code and the line it must print), then M4 step 3's last check: every reference frame of each flight, both runs,
+# drawn again by this program's rasteriser, the same as the original's 3D world inside the view and its final picture
+# (frames.md "frame-replay"). Without the game or the reference frames frame-replay-<flight> is reported as skipped.
+if(TARGET frame-replay AND TARGET reborn_frame_samples)
+  # frame_replay_test(<name> <exit code> <regex of the output> <argument>...): the arguments' files in the samples' folder.
+  function(frame_replay_test name exit output)
+    list(JOIN ARGN "|" arguments)
+    add_test(NAME frame-replay-sample-${name}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-replay> "-DARGS=${arguments}" -DEXIT=${exit}
+        "-DOUTPUT=${output}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ExpectExit.cmake
+      WORKING_DIRECTORY ${frames})
+    set_tests_properties(frame-replay-sample-${name} PROPERTIES FIXTURES_REQUIRED frame-samples TIMEOUT 60)
+  endfunction()
+
+  frame_replay_test(help 0 "Usage: frame-replay" --help)
+  frame_replay_test(no-frame 2 "a frame or a manifest needed" --world)
+  frame_replay_test(wrong-option 2 "unknown option --frobnicate" --frobnicate replay-same.bmp)
+  frame_replay_test(no-file 3 "nosuch.bmp: cannot be read" nosuch.bmp)
+  frame_replay_test(no-world-items 3 "a.bmp: no 3D world's picture, primitives, world.items" a.bmp)
+  frame_replay_test(same 0
+    "World .the view 0,0,63,39.: 2560 pixels compared, 0 differ, 0 not drawn.*Final .the whole frame.: 3072 pixels compared, 0 differ, 0 not drawn.*The same.*1 frames replayed, 0 differ"
+    replay-same.bmp)
+  frame_replay_test(world-only 0 "World .the view 0,0,63,39.: 2560 pixels compared, 0 differ, 0 not drawn.*The same" --world
+    replay-overlay.bmp)
+  frame_replay_test(pixel 1 "World .the view 0,0,63,39.: 2560 pixels compared, 1 differ .the first at 5,5: the original 61, the replay 60."
+    replay-pixel.bmp)
+  frame_replay_test(gap 1 "World .the view 0,0,63,39.: 2560 pixels compared, 0 differ, 64 not drawn .the first at 0,39." replay-gap.bmp)
+  frame_replay_test(overlay 1 "World .*0 differ, 0 not drawn.*Final .the whole frame.: 3072 pixels compared, 512 differ .the first at 0,40: the original 71, the replay 70."
+    replay-overlay.bmp)
+  frame_replay_test(unknown-kind 1 "Not drawn: 1 items .the first item 3: frame.clear, which this replay does not draw." replay-unknown.bmp)
+  frame_replay_test(pixel-trace 0 "pixel 5,5: item 0 .polygon. 0 -> 50.*pixel 5,5: item 1 .pixel. 50 -> 60" --pixel 5,5 replay-same.bmp)
+  frame_replay_test(picture 1 "Wrote replay-difference.bmp" --picture replay-difference.bmp replay-pixel.bmp)
+  frame_replay_test(manifest 1 "2 frames replayed, 1 differs" --manifest replay.txt)
+
+  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
+    add_test(NAME frame-replay-${flight}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-replay> "-DGAME=${REBORN_GAME_DIR}"
+        "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameReplay.cmake)
+    set_tests_properties(frame-replay-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Replay skipped:" TIMEOUT 300)
+  endforeach()
+endif()
+
 # M3's gate: each reference flight run by this program's simulation (reborn-headless --trace, also without the app) and
 # compared with the original's recording up to the step tests/tracks/<flight>.txt names (verification.md "The
 # simulation's gate"); with the app the same flight by reborn --headless too (app-sim-<flight>: the same runner, the

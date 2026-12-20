@@ -1,12 +1,14 @@
 // Writes the frames, masks and manifests tools/frame-diff's ctest cases compare (tests/CMakeLists.txt): the sample
 // frame of tests/unit/data/FrameSample.h at 64 x 48 and its variations, the reference's second run, a frame of another
-// version, a damaged one, a plain BMP.
+// version, a damaged one, a plain BMP; and the frames of tools/frame-replay's cases (ReplaySample), whose 3D world's
+// picture and final picture are what their primitives draw.
 //   reborn_frame_samples <folder>
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 
 #include "data/Frame.h"
 #include "unit/data/FrameSample.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -64,6 +66,151 @@ std::vector<uint8_t> frameOf(const SampleFrame& frame)
     if (error != FrameWriteError::None)
     {
         std::fprintf(stderr, "the sample frame was not written: %s\n", std::string(frameWriteErrorText(error)).c_str());
+        std::exit(1);
+    }
+    return sink.bytes_;
+}
+
+// A frame for tools/frame-replay, 64 x 48, its view the top 40 rows, its primitives with the recorder's kinds: the
+// world (a polygon over the whole view, a pixel at 5,5) and the overlay (a polygon over the bottom 8 rows). The 3D
+// world's picture is the view drawn, below it what "the previous picture" left (7); the final picture the same with
+// the overlay. The variations change one thing each.
+struct ReplaySample
+{
+    int16_t worldClipBottom = 39; // 38: the view's last row not drawn
+    uint8_t pixelInPictures = 60; // the pixel's colour in the pictures (the item draws 60)
+    uint8_t overlayInFinal = 70;  // the overlay's colour in the final picture (the item draws 70)
+    bool extraItem = false;       // a frame.clear after the rest: a kind the replay does not draw
+};
+
+std::vector<uint8_t> replayFrameOf(const ReplaySample& variation)
+{
+    constexpr uint32_t kWidth = 64;
+    constexpr uint32_t kHeight = 48;
+    constexpr uint32_t kViewRows = 40;
+    std::vector<uint8_t> world(kWidth * kHeight, 7);
+    for (uint32_t y = 0; y < kViewRows; ++y)
+    {
+        for (uint32_t x = 0; x < kWidth; ++x)
+        {
+            world[y * kWidth + x] = 50;
+        }
+    }
+    world[5 * kWidth + 5] = variation.pixelInPictures;
+    std::vector<uint8_t> final = world;
+    for (uint32_t y = kViewRows; y < kHeight; ++y)
+    {
+        for (uint32_t x = 0; x < kWidth; ++x)
+        {
+            final[y * kWidth + x] = variation.overlayInFinal;
+        }
+    }
+    FramePalette palette{};
+    for (size_t i = 0; i < palette.size(); ++i)
+    {
+        palette[i] = Rgb{static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), 128};
+    }
+    const std::array<TraceProperty, 4> properties = {{
+        {"writer", "the recorder"},
+        {"flight", "track"},
+        {"flight.file", "AIR1.TRK"},
+        {"mode", "FM10"},
+    }};
+    FrameInputs inputs;
+    inputs.add("step", TraceType::U32, 80);
+    inputs.add("picture", TraceType::U32, 75);
+    inputs.add("view", TraceType::U8, 2);
+    inputs.add("view.left", TraceType::I16, 0);
+    inputs.add("view.top", TraceType::I16, 0);
+    inputs.add("view.right", TraceType::I16, kWidth - 1);
+    inputs.add("view.bottom", TraceType::I16, kViewRows - 1);
+    inputs.add("world.items", TraceType::U32, 2);
+
+    // The drawing state every kind starts with, then each kind's own fields (frames.md "KIND and ITEM").
+#define REBORN_STATE_FIELDS                                                                                            \
+    TraceFieldSpec{"target", TraceType::U8, 1}, TraceFieldSpec{"centre.x", TraceType::I16, 2},                         \
+        TraceFieldSpec{"centre.y", TraceType::I16, 2}, TraceFieldSpec{"clip.left", TraceType::I16, 2},                 \
+        TraceFieldSpec{"clip.top", TraceType::I16, 2}, TraceFieldSpec{"clip.right", TraceType::I16, 2},                \
+        TraceFieldSpec{"clip.bottom", TraceType::I16, 2}
+    const std::array<TraceFieldSpec, 11> polygonFields = {{REBORN_STATE_FIELDS,
+                                                           {"colour", TraceType::U8, 1},
+                                                           {"colour2", TraceType::U8, 1},
+                                                           {"fill", TraceType::U8, 1},
+                                                           {"pattern", TraceType::U64, 8}}};
+    const std::array<TraceFieldSpec, 2> pointFields = {{{"x", TraceType::I16, 2}, {"y", TraceType::I16, 2}}};
+    const std::array<TraceFieldSpec, 10> pixelFields = {
+        {REBORN_STATE_FIELDS, {"colour", TraceType::U8, 1}, {"x", TraceType::I32, 4}, {"y", TraceType::I32, 4}}};
+    const std::array<TraceFieldSpec, 8> clearFields = {{REBORN_STATE_FIELDS, {"screen", TraceType::U8, 1}}};
+#undef REBORN_STATE_FIELDS
+    const std::array<FrameKindSpec, 3> kinds = {{
+        {"polygon", polygonFields, pointFields},
+        {"pixel", pixelFields, {}},
+        {"frame.clear", clearFields, {}},
+    }};
+
+    MemorySink sink;
+    FrameWriter writer(sink);
+    FrameHeadSpec head;
+    head.width = kWidth;
+    head.height = kHeight;
+    head.pixels = final;
+    head.palette = &palette;
+    head.properties = properties;
+    head.inputs = &inputs;
+    writer.begin(head);
+    writer.writeWorld(world);
+    writer.writeKinds(kinds);
+
+    FrameValues record;
+    const auto state = [&](int16_t centreX, int16_t centreY, int16_t clipBottom)
+    {
+        record.setInt(0, 1);
+        record.setInt(1, centreX);
+        record.setInt(2, centreY);
+        record.setInt(3, 0);
+        record.setInt(4, 0);
+        record.setInt(5, kWidth - 1);
+        record.setInt(6, clipBottom);
+    };
+    const auto polygon =
+        [&](int16_t centreX, int16_t centreY, int16_t clipBottom, uint8_t colour, std::array<int16_t, 8> corners)
+    {
+        record.layOut(polygonFields);
+        state(centreX, centreY, clipBottom);
+        record.setInt(7, colour);
+        record.setInt(8, 10);
+        std::vector<uint8_t> points;
+        FrameValues point;
+        point.layOut(pointFields);
+        for (size_t i = 0; i < corners.size(); i += 2)
+        {
+            point.setInt(0, corners[i]);
+            point.setInt(1, corners[i + 1]);
+            points.insert(points.end(), point.bytes().begin(), point.bytes().end());
+        }
+        writer.writeItem(0, record.bytes(), points);
+    };
+    // The world: a polygon past the view on every side, relative to the view's centre 32,20; the pixel at 5,5.
+    polygon(32, 20, variation.worldClipBottom, 50, {-40, -30, 40, -30, 40, 30, -40, 30});
+    record.layOut(pixelFields);
+    state(32, 20, 39);
+    record.setInt(7, 60);
+    record.setInt(8, -27);
+    record.setInt(9, -15);
+    writer.writeItem(1, record.bytes());
+    // The overlay: the rows below the view, in the frame's pixels.
+    polygon(0, 0, kHeight - 1, 70, {-5, 40, 70, 40, 70, 60, -5, 60});
+    if (variation.extraItem)
+    {
+        record.layOut(clearFields);
+        state(0, 0, kHeight - 1);
+        record.setInt(7, 1);
+        writer.writeItem(2, record.bytes());
+    }
+    if (writer.finish() != FrameWriteError::None)
+    {
+        std::fprintf(stderr, "a replay sample was not written: %s\n",
+                     std::string(frameWriteErrorText(writer.error())).c_str());
         std::exit(1);
     }
     return sink.bytes_;
@@ -153,6 +300,20 @@ int main(int argc, char** argv)
               save(folder / "size.bmp", frameOf(size)) && save(folder / "newer.bmp", frameOf(newer)) &&
               save(folder / "version.bmp", version) && save(folder / "damaged.bmp", damaged) &&
               save(folder / "plain.bmp", plain) && save(folder / "mask.bmp", mask.bytes_);
+    ReplaySample gap;
+    gap.worldClipBottom = 38;
+    ReplaySample replayPixel;
+    replayPixel.pixelInPictures = 61;
+    ReplaySample overlayColour;
+    overlayColour.overlayInFinal = 71;
+    ReplaySample unknown;
+    unknown.extraItem = true;
+    ok = ok && save(folder / "replay-same.bmp", replayFrameOf({})) &&
+         save(folder / "replay-gap.bmp", replayFrameOf(gap)) &&
+         save(folder / "replay-pixel.bmp", replayFrameOf(replayPixel)) &&
+         save(folder / "replay-overlay.bmp", replayFrameOf(overlayColour)) &&
+         save(folder / "replay-unknown.bmp", replayFrameOf(unknown)) &&
+         saveText(folder / "replay.txt", "step 80 file replay-same.bmp\nstep 160 file replay-pixel.bmp\n");
     ok = ok &&
          saveText(folder / "a.txt",
                   "# the sample flight's frames\nstep 80 file a.bmp\nstep 80 view outside file a-outside.bmp\n") &&

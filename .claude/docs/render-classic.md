@@ -9,8 +9,9 @@ projection, the draw pool and the draw list with their limits and the original's
 presenter, which shows an 8-bit picture through its palette in GL. State (M4 steps 3 and 6): the rasteriser draws the
 same pixels as the original's own routines (**verified** 2026-12-19 over about 17 million random calls) and the
 pipeline computes the same as the original's routines bit for bit through `core`'s x86 layer (**verified** 2026-12-20
-over tens of millions of inputs), "Tests"; the rasteriser's check on the recorded primitives of the reference frames
-(`frame-replay-*`) is to come, on M4 step 2's accepted frames (`verification.md` "The reference frames").
+over tens of millions of inputs), "Tests"; and the primitives the original drew in every reference frame, drawn
+again by this rasteriser, give the original's 3D world and its final picture pixel for pixel (**verified** 2026-12-20,
+384 frames, `frame-replay-*`: `frames.md` "frame-replay").
 **Planned**: the sky, the ground and the models that make the draw items (steps 7, 8), the 2D overlay (step 9),
 classic smooth (M6f).
 
@@ -354,8 +355,11 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   (above): a clip rectangle inverted across x for symbols, texts and pictures, one left of the target for texts; its
   fonts have room before and after them (a wide glyph's rows read backwards). `REBORN_RASTER_BATCH=1` compares after
   every call, to find the one that differs.
-- **Planned** (with M4 step 2's reference frames): `frame-replay-*`, each reference frame's recorded primitives drawn
-  by this rasteriser, equal to the original's 3D world pixel for pixel.
+- `frame-replay-<flight>` (`tools/frame-replay`, with the game and the reference frames; `frames.md` "frame-replay"):
+  every reference frame's recorded primitives drawn by this rasteriser in their order, from the frame's start: those
+  of the 3D world equal to the original's world inside the view, all of them to its final picture (the cockpit's
+  picture, the HUD's symbols and texts, the status line), every pixel, in all 384 frames of `AIR1`, `T_FTOFF_CLIMB`,
+  `T_FREEF_TURNS` and their `-outside`, both runs; no anomaly in any of them.
 - `tests/unit/render/`, every platform: the camera made for 640 x 480 at 4:3, its scale from the corners the views use,
   its faults, placed and looking along; a transform prepared (the eye, the extra shift, the unit), its corners and
   projected points, linked and unlinked; the sphere tests; the clipper on polygons inside, across a side (cut at both

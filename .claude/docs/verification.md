@@ -25,6 +25,8 @@ libraries and the time loop's design (`architecture.md`).
   noise list (the `ctest` tests `reference-*`, "The reference flights").
 - `tests/tools/ReferenceFrames.cmake` — a reference flight's two runs of frames compared by `frame-diff` in what they
   agree on (the `ctest` tests `reference-frames-*`, "The reference frames").
+- `tests/tools/FrameReplay.cmake` — a reference flight's frames, both runs, drawn again by this program's rasteriser
+  with `frame-replay` (the `ctest` tests `frame-replay-*`, "The reference frames").
 - `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
   (the `ctest` tests `sim-*`, "The simulation's gate"), or a trace a phone or the emulator wrote.
 - `tools/symbian/headless/run-flights.sh` — M3's flights on Symbian, in EKA2L1 or on a phone, compared here
@@ -174,6 +176,11 @@ picture and the primitives the rasteriser was given.
 - **The tests**: `ctest`'s `reference-frames-<flight>` (`AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each
   `-outside`) run the flight's lines with `frame-diff --manifest` (`tests/tools/ReferenceFrames.cmake`) and pass only
   when each gives exit 0; without the folder or its `frames/manifest.txt` they are reported as skipped.
+- **The first frames of this program** (M4 step 3): `ctest`'s `frame-replay-<flight>`, the same six, draw every frame
+  of both runs again from its recorded primitives with this program's rasteriser (`frame-replay --game`,
+  `tests/tools/FrameReplay.cmake`; `frames.md` "frame-replay"): the items before `world.items` must give the 3D
+  world's picture inside the view, all of them the final picture, every pixel drawn. **Verified** 2026-12-20: all 384
+  frames the same, the world and the final picture. Skipped without the game or the frames.
 - **Recording them again**: the harness's list (`frames/flights.txt`), two runs each, all 12 at once (223 s: the live
   flights' 3,200 steps are 200 s); each run's trace against the reference with `trace-diff`, each pair under
   `frame-diff --manifest`: what the two runs disagree on is the frame's noise, and a pair whose 3D world differs
@@ -269,6 +276,9 @@ and differs from the whole flight at step 600. The time: all 22 demos and the tw
 **The reference frames** (M4 step 2, accepted 2026-12-20): `AIR1`, `T_FTOFF_CLIMB` and `T_FREEF_TURNS` every 80th
 step, in their views and in F2, twice each, the original as shipped; each pair the same in every final picture,
 palette and primitive and in the 3D world inside the view ("The reference frames" under "The reference flights").
+Their primitives drawn again by this program's rasteriser give every frame's 3D world and final picture pixel for
+pixel (`frame-replay-*`, M4 step 3), so a later difference in a frame of this program points first at the
+primitives the scene makes.
 
 - Classic flat makes 8-bit frames; they are compared pixel by pixel with the original's frames at the same steps,
   wherever two runs of the original agree with each other. The count of differing pixels is reported, not only "equal

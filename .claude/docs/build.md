@@ -4,8 +4,8 @@
 
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
-`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff` and
-`tools/headless` (`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
+`tools/frame-replay` and `tools/headless` (`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
@@ -38,10 +38,13 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
   compared (`verification.md` "The reference flights"); `SimFlight.cmake`, a reference flight run by the simulation and
   compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate");
-  `reborn_frame_samples`, the frames, masks and manifests `frame-diff`'s cases compare (`frames.md` "Tests").
+  `reborn_frame_samples`, the frames, masks and manifests `frame-diff`'s and `frame-replay`'s cases compare
+  (`frames.md` "Tests"); `ReferenceFrames.cmake` and `FrameReplay.cmake`, a reference flight's frames compared and
+  replayed (`verification.md` "The reference frames").
 - `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
 - `tools/frame-diff/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-diff").
+- `tools/frame-replay/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-replay").
 - `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
   headless").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
@@ -82,7 +85,8 @@ tests also compare `core`'s fixed-point math with the original's own routines (`
 about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff` and `tools/headless`),
+`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay` and
+`tools/headless`),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine
@@ -243,7 +247,7 @@ CMake (empty: the tests that need them are skipped).
 - **Tests** are not libraries: `tests/` may include anything.
 - **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
   with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` and
-  `frame-diff` use `data`, `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
+  `frame-diff` use `data`, `frame-replay` `data` and `render_classic`, `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
   the Mac without the app. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
   with the Symbian toolchains: "Building for Symbian"). The check of the includes does not look at them.
 
@@ -301,14 +305,16 @@ time windows, `sim`'s ground and flight model and `render/classic`'s rasteriser 
 "Tests"). The cases of `tools/trace-diff`, also on Linux: `trace-samples` writes the traces into the build folder,
 then each `trace-diff-*` runs the program through `tests/tools/ExpectExit.cmake`, which checks its exit code and a line
 of its output (`trace.md` "Tests"). The cases of `tools/frame-diff` the same way: `frame-samples` writes the frames,
-masks and manifests, each `frame-diff-*` runs the program (`frames.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
+masks and manifests, each `frame-diff-*` runs the program, and each `frame-replay-sample-*` runs `frame-replay` on
+the samples' frames whose pictures are what their primitives draw (`frames.md` "Tests"). The reference flights, `reference-AIR1`, `reference-SWEEP1`,
 `reference-T_FTOFF_CLIMB` and `reference-T_FREEF_TURNS` (M2's gate), compare each flight's two recordings in
 `REBORN_TRACES_DIR` with `trace-diff` and the flight's noise list (`tests/tools/ReferencePair.cmake`, the folder's
 `manifest.txt`); without the folder `ctest` reports them as skipped (`SKIP_REGULAR_EXPRESSION`), on every desktop
 build. M4's reference frames, `reference-frames-<flight>` for `AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS` and each
 `-outside`, compare each flight's two runs with `frame-diff --manifest` as the folder's `frames/manifest.txt` says
 (`tests/tools/ReferenceFrames.cmake`; skipped without the folder or its frames; `verification.md` "The reference
-frames"). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+frames"); `frame-replay-<flight>` for the same six draws every frame of both runs again with `frame-replay --game`
+(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
