@@ -138,12 +138,12 @@ void FrameClock::alignNextToStep()
     const uint64_t perSecond = rates.stepsPerSecond;
     const uint32_t step = static_cast<uint32_t>(static_cast<uint64_t>(at) * perSecond / kMsPerSecond);
     int64_t best = -1;
-    for (const uint32_t candidate : {step, step + 1})
+    const uint32_t candidates[2] = {step, step + 1};
+    for (const uint32_t candidate : candidates)
     {
         const int64_t first = firstMsOfStep(candidate);
         const int64_t distance = first > at ? first - at : at - first;
-        if (first > timeMs && 2 * distance <= periodMs &&
-            (best < 0 || distance < (best > at ? best - at : at - best)))
+        if (first > timeMs && 2 * distance <= periodMs && (best < 0 || distance < (best > at ? best - at : at - best)))
         {
             best = first;
         }

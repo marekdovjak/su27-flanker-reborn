@@ -356,8 +356,8 @@ TEST_CASE("smooth motion: frames paced as the original's, refreshes at 144 Hz: n
                         f.a->timeMs = frameMs;
                         f.motion->takeFrame(*f.a);
                         nextFrameMs = aligned && frameMs == stepMs(clock, perSecond) ? frameMs + 31
-                                      : aligned                                     ? stepMs(clock + 1, perSecond)
-                                                                                    : nextFrameMs + 31;
+                                      : aligned                                      ? stepMs(clock + 1, perSecond)
+                                                                                     : nextFrameMs + 31;
                     }
                     f.motion->refresh(*f.a, static_cast<int64_t>(wallUs - static_cast<double>(frameMs) * 1000.0));
                     REQUIRE(f.motion->report().smoothed);

@@ -176,8 +176,8 @@ private:
     std::array<std::array<scene::smooth::StepPose, kMaxObjects>, kKeptSteps> steps_{};
     std::array<std::array<uint16_t, kMaxObjects>, kKeptSteps> paired_{}; // index + 1 in the step before, 0 none
     size_t newest_ = 0;
-    size_t kept_ = 0;                              // steps kept, the latest among them
-    uint64_t generation_ = 0;                      // new steps handed over
+    size_t kept_ = 0;                          // steps kept, the latest among them
+    uint64_t generation_ = 0;                  // new steps handed over
     std::array<double, kStepLags> stepLags_{}; // the latest steps' lateness (µs of the simulation's time)
     size_t stepLagNext_ = 0;
     std::array<double, kFrameSpans> frameSpans_{}; // the latest frames' advances (µs of the simulation's time)

@@ -51,4 +51,12 @@ None.
 ## Waiting for Marek
 
 1. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time", `roadmap-plan.md` M5 steps
-   7 and 8).
+   7 and 8). Measured (M5 step 8, `verification.md` "Performance"; the frames on the steps' moments): at 144 Hz off
+   30 ms behind and the least even, interpolation 63 ms behind and even, another aircraft 36 pixels off where it is
+   now, prediction 0 ms behind, the evenest, corrections up to 0.1 m and 0.7 degrees (9 pixels) as a roll begins or
+   ends, another aircraft 6 pixels off; a key's effect 76 to 79 ms in every way.
+2. **The world's rate** (Marek's candidates for the modern mode: the player and the world at 128+128 or 256+256
+   steps a second, the original's 128+16 kept): measured as a model in M5 step 8 (every way within 4 to 9 ms behind,
+   a key in 12 to 17 ms, so the choice in item 1 matters little there; the CPU's cost on this PC 1.7 and 3.5 times the
+   original's, small); `--rates` exists for measurements only, the quantities a step not scaled to it (`sim.md` "The
+   rates": a step of its own).

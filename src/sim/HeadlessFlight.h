@@ -74,8 +74,8 @@ struct FlightSetup
     // --rates: the simulation's rates (sim.md "The rates"); the original's by default. Another is a deliberate
     // deviation, recorded in the trace's head (`rates`); the per-step quantities are not scaled to it yet.
     SimRates rates{};
-    std::string_view writer;           // the trace's writer, "<program> <version>"
-    data::TraceSink* trace = nullptr;  // the trace written into it; null: none
+    std::string_view writer;          // the trace's writer, "<program> <version>"
+    data::TraceSink* trace = nullptr; // the trace written into it; null: none
     // A flight in a window with a trace: its head written here at the end, its scripted controls the script's and the
     // keys the window gave (FlightRun::windowKey) at the steps they were read before; the steps and the end into
     // `trace`. Null: the head into `trace` at the start, the window's keys not kept.

@@ -21,13 +21,13 @@ struct Options
     bool glEs2 = false;     // --gl es2: the window's context OpenGL ES 2.0 (--gl core: desktop GL 3.3, the default)
 
     // A flight, in the window or without (app.md "A flight in the window", "A flight without a window").
-    std::string play;         // --play <track>: a track played
-    std::string mission;      // --mission <file>: a mission flown
-    bool headless = false;    // --headless: no window, the steps as fast as they run
-    std::string trace;        // --trace <file>: the state trace written there; empty: none
-    int64_t steps = -1;       // --steps <n>: at most n steps; -1: a track's own
-    uint32_t seed = 0;        // --seed <n>: a mission's stamp (the original takes the system's time)
-    int32_t split = -1;       // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
+    std::string play;      // --play <track>: a track played
+    std::string mission;   // --mission <file>: a mission flown
+    bool headless = false; // --headless: no window, the steps as fast as they run
+    std::string trace;     // --trace <file>: the state trace written there; empty: none
+    int64_t steps = -1;    // --steps <n>: at most n steps; -1: a track's own
+    uint32_t seed = 0;     // --seed <n>: a mission's stamp (the original takes the system's time)
+    int32_t split = -1;    // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
     // --rates <player>+<world>: the player's flight model's and the world's steps a second, 128+16 (the original's,
     // the default), 128+128 or 256+256: a deliberate deviation for measurements (sim.md "The rates")
     sim::SimRates rates{};

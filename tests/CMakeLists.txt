@@ -439,6 +439,8 @@ if(TARGET reborn-headless)
   set_tests_properties(headless-no-game PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs the game")
   add_test(NAME headless-mission-no-steps COMMAND reborn-headless --game . --mission A.MIS)
   set_tests_properties(headless-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
+  add_test(NAME headless-rates-wrong COMMAND reborn-headless --game . --mission A.MIS --steps 1 --rates 128+64)
+  set_tests_properties(headless-rates-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--rates takes 128\\+16")
   add_test(NAME headless-missing COMMAND reborn-headless --game ${CMAKE_CURRENT_SOURCE_DIR} --play NO_SUCH.TRK)
   set_tests_properties(headless-missing PROPERTIES
     PASS_REGULAR_EXPRESSION "NO_SUCH.TRK: cannot be read in the current folder")
@@ -485,6 +487,12 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-split-range
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 8)
   set_tests_properties(app-split-range PROPERTIES PASS_REGULAR_EXPRESSION "--split needs a number from 0 to 7")
+  add_test(NAME app-rates-wrong
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --rates 64+64)
+  set_tests_properties(app-rates-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--rates takes 128\\+16")
+  add_test(NAME app-pacing-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --frame-pacing original)
+  set_tests_properties(app-pacing-headless PROPERTIES PASS_REGULAR_EXPRESSION "--frame-pacing needs a flight in the window")
   add_test(NAME app-clock-and-split
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 0 --clock-from a.trace)
   set_tests_properties(app-clock-and-split PROPERTIES PASS_REGULAR_EXPRESSION "--clock-from and --split: the split is the clock's")

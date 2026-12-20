@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -80,10 +79,11 @@ bool readFlight(const std::string& path, Flight& flight, std::string& error)
     }
     const data::TraceFieldTable& fields = reader.objectFields();
     const auto field = [&](const char* name) -> std::optional<size_t> { return fields.find(name); };
-    const char* names[] = {"id",          "position.x",  "position.y",  "position.z",  "pose.axis0.x",
-                           "pose.axis0.y", "pose.axis0.z", "pose.axis1.x", "pose.axis1.y", "pose.axis1.z",
-                           "pose.axis2.x", "pose.axis2.y", "pose.axis2.z", "velocity.x",  "velocity.y",
-                           "velocity.z",  "aircraft.velocity.x", "aircraft.velocity.y", "aircraft.velocity.z"};
+    const char* names[] = {
+        "id",           "position.x",          "position.y",          "position.z",         "pose.axis0.x",
+        "pose.axis0.y", "pose.axis0.z",        "pose.axis1.x",        "pose.axis1.y",       "pose.axis1.z",
+        "pose.axis2.x", "pose.axis2.y",        "pose.axis2.z",        "velocity.x",         "velocity.y",
+        "velocity.z",   "aircraft.velocity.x", "aircraft.velocity.y", "aircraft.velocity.z"};
     size_t index[19];
     for (size_t i = 0; i < 19; ++i)
     {
@@ -395,18 +395,20 @@ struct Config
 struct Results
 {
     Stat behindMs;
-    Stat jumpM, jumpDeg, jumpPx;  // prediction's corrections of the subject, at each step that came
-    Stat turnErrDeg;              // a refresh's camera turn less the truth's turn over the same refresh
-    Stat horizonErrPx;            // a refresh's move of the horizon less the truth's
-    Stat turnDeg;                 // the truth's turn a refresh (the scale of the above)
-    Stat horizonPx;               // the truth's horizon move a refresh
+    Stat jumpM, jumpDeg, jumpPx;       // prediction's corrections of the subject, at each step that came
+    Stat turnErrDeg;                   // a refresh's camera turn less the truth's turn over the same refresh
+    Stat horizonErrPx;                 // a refresh's move of the horizon less the truth's
+    Stat turnDeg;                      // the truth's turn a refresh (the scale of the above)
+    Stat horizonPx;                    // the truth's horizon move a refresh
     Stat latencyBestMs, latencyMeanMs; // a key: pressed just before the frame that read it; anywhere between frames
-    Stat pairNowPx, pairDrawnPx;  // another object's place on the screen against the truth at the picture's moment,
-                                  // and at the moment the picture stands for
-    Stat pairNowM, pairDrawnM;    // its place relative to the subject (formation), metres
+    Stat pairNowPx, pairDrawnPx; // another object's place on the screen against the truth at the picture's moment,
+                                 // and at the moment the picture stands for
+    Stat pairNowM, pairDrawnM;   // its place relative to the subject (formation), metres
     uint32_t frames = 0;
     uint32_t refreshes = 0;
 };
+
+bool debugJumps = false; // --debug: each correction of the subject over a metre printed
 
 void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>& world, const Config& config,
                const std::array<data::FrameLevel, data::kFrameLevels>& levels, uint32_t fastTimeStep,
@@ -416,8 +418,8 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
     const double stepUs = 1e6 / stepsPerSecond;
     const size_t lastStep = world.size() - 1;
     sim::FrameClock clock;
-    clock.setRates(sim::SimRates{static_cast<uint16_t>(stepsPerSecond),
-                                 static_cast<uint8_t>(config.perStep == 1 ? 8 : 1)});
+    clock.setRates(
+        sim::SimRates{static_cast<uint16_t>(stepsPerSecond), static_cast<uint8_t>(config.perStep == 1 ? 8 : 1)});
     clock.setTables(levels, fastTimeStep);
     clock.resume();
     clock.set(0);
@@ -442,7 +444,7 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
     uint64_t latestDueUs = 0;
     bool first = true;
     uint32_t frames = 0;
-    std::vector<uint64_t> frameAtUs;        // each frame's refresh time
+    std::vector<uint64_t> frameAtUs;                                  // each frame's refresh time
     std::vector<uint32_t> firstFrameOfStep(lastStep + 2, UINT32_MAX); // the frame that ran each step first
     uint32_t stepsRun = 0;
     bool havePrevious = false;
@@ -515,8 +517,8 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
             snapshot->picture = frames;
             snapshot->timeMs = clock.timeMs;
             snapshot->stepClock = reached;
-            snapshot->objectCount = objects.size() < scene::FrameSnapshot::kMaxObjects ? objects.size()
-                                                                                        : scene::FrameSnapshot::kMaxObjects;
+            snapshot->objectCount =
+                objects.size() < scene::FrameSnapshot::kMaxObjects ? objects.size() : scene::FrameSnapshot::kMaxObjects;
             for (size_t i = 0; i < snapshot->objectCount; ++i)
             {
                 scene::DrawnObject& d = snapshot->objects[i];
@@ -563,7 +565,7 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
             results.jumpM.add(report.subjectJumpUnits / kUnitsPerMetre);
             results.jumpDeg.add(report.subjectJumpDegrees);
             results.jumpPx.add(report.subjectJumpDegrees * kPi / 180.0 * screen.focal);
-            if (std::getenv("SMOOTH_MEASURE_DEBUG") != nullptr && report.subjectJumpUnits > 32.0)
+            if (debugJumps && report.subjectJumpUnits > 32.0)
             {
                 std::printf("  jump %.2f m at refresh %llu: moment %.0f drawn %.0f newest %.0f reach %.0f step %u "
                             "since %lld\n",
@@ -654,13 +656,13 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
             const sm::SmoothPose& o = motion->object(i);
             const sm::Vec3d drawnRelative = o.position - drawn.position;
             results.pairNowM.add(sm::length(drawnRelative - relative) / kUnitsPerMetre);
-            results.pairDrawnM.add(
-                sm::length(drawnRelative - (otherDrawn.position - truthDrawn.position)) / kUnitsPerMetre);
+            results.pairDrawnM.add(sm::length(drawnRelative - (otherDrawn.position - truthDrawn.position)) /
+                                   kUnitsPerMetre);
             double x = 0.0, y = 0.0, tx = 0.0, ty = 0.0, dx = 0.0, dy = 0.0;
             const bool seen = project(camera, drawn.position, o.position, screen, x, y);
             const bool trulySeen = project(trueCamera, truth.position, other.position, screen, tx, ty);
-            const bool seenThen = project(cameraOf(truthDrawn.orientation), truthDrawn.position, otherDrawn.position,
-                                          screen, dx, dy);
+            const bool seenThen =
+                project(cameraOf(truthDrawn.orientation), truthDrawn.position, otherDrawn.position, screen, dx, dy);
             if (seen && trulySeen)
             {
                 results.pairNowPx.add(std::hypot(x - tx, y - ty));
@@ -761,6 +763,8 @@ int main(int argc, char** argv)
             wayList = splitList(next());
         else if (a == "--ease")
             easeList = splitList(next());
+        else if (a == "--debug")
+            debugJumps = true;
         else if (a == "--size")
         {
             const std::string v = next();
@@ -806,16 +810,17 @@ int main(int argc, char** argv)
                 flight.steps.size(), subject, fromS, screen.width, screen.height, screen.focal);
     std::printf("%-5s %-9s %-4s %-11s %-5s %6s %6s | %6s %6s %6s %6s | %6s %6s %6s %6s | %6s %6s | %6s %6s %6s %6s "
                 "%6s\n",
-                "world", "pacing", "hz", "way", "ease", "dlyAvg", "dlyMax", "jmpM", "jmpMx", "jmpDeg", "jmpPx",
-                "turnE", "turn", "horE", "hor", "keyMin", "keyAvg", "pairPx", "p95", "thenPx", "pairM", "thenM");
+                "world", "pacing", "hz", "way", "ease", "dlyAvg", "dlyMax", "jmpM", "jmpMx", "jmpDeg", "jmpPx", "turnE",
+                "turn", "horE", "hor", "keyMin", "keyAvg", "pairPx", "p95", "thenPx", "pairM", "thenM");
     for (const std::string& w : worldList)
     {
         const uint32_t perStep = static_cast<uint32_t>(std::stoi(w)) / 16;
         const std::vector<std::vector<ObjectState>> world = worldSteps(flight, perStep);
         for (const std::string& p : pacingList)
         {
-            const Pacing pacing = p == "aligned" ? Pacing::Aligned : p == "each-step" ? Pacing::EachStep
-                                                                                       : Pacing::Original;
+            const Pacing pacing = p == "aligned"     ? Pacing::Aligned
+                                  : p == "each-step" ? Pacing::EachStep
+                                                     : Pacing::Original;
             for (const std::string& h : hzList)
             {
                 for (const std::string& wy : wayList)
@@ -847,17 +852,16 @@ int main(int argc, char** argv)
                             config.easeRefreshes = static_cast<uint32_t>(std::stoi(e));
                         }
                         Results r;
-                        runConfig(flight, world, config, tables->frameLevels, tables->fastTimeStep, screen, fromS,
-                                  toS, r);
+                        runConfig(flight, world, config, tables->frameLevels, tables->fastTimeStep, screen, fromS, toS,
+                                  r);
                         std::printf("%-5s %-9s %-4u %-11s %-5s %6.1f %6.1f | %6.3f %6.2f %6.3f %6.2f | %6.3f %6.3f "
                                     "%6.2f %6.2f | %6.1f %6.1f | %6.2f %6.2f %6.2f %6.2f %6.2f\n",
                                     w.c_str(), pacingName(pacing), config.hz, wayName(way),
                                     way == SmoothWay::Predict ? e.c_str() : "-", r.behindMs.mean(), r.behindMs.max(),
-                                    r.jumpM.mean(), r.jumpM.max(), r.jumpDeg.max(), r.jumpPx.max(),
-                                    r.turnErrDeg.rms(), r.turnDeg.mean(), r.horizonErrPx.rms(), r.horizonPx.mean(),
-                                    r.latencyBestMs.mean(), r.latencyMeanMs.mean(), r.pairNowPx.mean(),
-                                    r.pairNowPx.quantile(0.95), r.pairDrawnPx.mean(), r.pairNowM.mean(),
-                                    r.pairDrawnM.mean());
+                                    r.jumpM.mean(), r.jumpM.max(), r.jumpDeg.max(), r.jumpPx.max(), r.turnErrDeg.rms(),
+                                    r.turnDeg.mean(), r.horizonErrPx.rms(), r.horizonPx.mean(), r.latencyBestMs.mean(),
+                                    r.latencyMeanMs.mean(), r.pairNowPx.mean(), r.pairNowPx.quantile(0.95),
+                                    r.pairDrawnPx.mean(), r.pairNowM.mean(), r.pairDrawnM.mean());
                         std::fflush(stdout);
                     }
                 }
