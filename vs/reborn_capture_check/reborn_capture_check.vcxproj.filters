@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="tests">
+      <UniqueIdentifier>{74A5A892-1242-5152-8069-F36E5E7A2DC1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\app">
+      <UniqueIdentifier>{73C119E5-05A2-563B-9620-CF16034C21EF}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tests\app\CaptureCheck.cpp">
+      <Filter>tests\app</Filter>
+    </ClCompile>
+    <None Include="..\..\tests\CMakeLists.txt">
+      <Filter>tests</Filter>
+    </None>
+  </ItemGroup>
+</Project>

@@ -22,12 +22,12 @@ namespace
 #if defined(REBORN_GAME_DIR_STRING)
 const char* const kGameDir = REBORN_GAME_DIR_STRING;
 #else
-const char* const kGameDir = nullptr;
+const char* kGameDir = nullptr; // not const: MSVC 14.44 (VS 2022) warns C4127 on a constant test
 #endif
 #if defined(REBORN_TRACES_DIR_STRING)
 const char* const kTracesDir = REBORN_TRACES_DIR_STRING;
 #else
-const char* const kTracesDir = nullptr;
+const char* kTracesDir = nullptr; // not const: MSVC 14.44 (VS 2022) warns C4127 on a constant test
 #endif
 
 // A path in the game folder (empty without one).

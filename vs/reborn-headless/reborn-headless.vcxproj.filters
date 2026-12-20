@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="tools">
+      <UniqueIdentifier>{5E3C8657-3241-52D7-A162-3D75FD1649FA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\headless">
+      <UniqueIdentifier>{8C32D9A6-89FB-5BCE-B45E-C1999FC3F642}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tools\headless\HeadlessMain.cpp">
+      <Filter>tools\headless</Filter>
+    </ClCompile>
+    <None Include="..\..\tools\headless\CMakeLists.txt">
+      <Filter>tools\headless</Filter>
+    </None>
+  </ItemGroup>
+</Project>

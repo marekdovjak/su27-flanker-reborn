@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{31FDC937-7074-5F8B-B93C-72AECED3F05E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render">
+      <UniqueIdentifier>{F30A7EB6-207B-50B6-840D-284958A45BFB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\modern">
+      <UniqueIdentifier>{B4D701EB-4527-54C7-A60C-13F4565993FE}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\render\modern\CMakeLists.txt">
+      <Filter>src\render\modern</Filter>
+    </None>
+  </ItemGroup>
+</Project>

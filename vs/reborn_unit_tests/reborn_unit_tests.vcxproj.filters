@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="tests">
+      <UniqueIdentifier>{B69E34E1-DBE5-5594-9E2C-D5AC45ACDE65}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit">
+      <UniqueIdentifier>{7EFE9ABE-673E-5809-8E0B-74A77B796A8A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\core">
+      <UniqueIdentifier>{1B7EDDB5-6475-5E76-8DA9-AF779AA512C2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\data">
+      <UniqueIdentifier>{8086324D-0363-52C9-B28B-5551E81A2963}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\fsimcode">
+      <UniqueIdentifier>{83276ED6-49FD-54E3-A26A-19FB31D48989}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\render">
+      <UniqueIdentifier>{423C8E2F-7078-5AAA-9441-D8764140F23A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\sim">
+      <UniqueIdentifier>{E893A284-0812-50EF-9451-0E52F8B752A1}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tests\unit\Main.cpp">
+      <Filter>tests\unit</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\BuildTests.cpp">
+      <Filter>tests\unit</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\core\X86Tests.cpp">
+      <Filter>tests\unit\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\core\FixedMathTests.cpp">
+      <Filter>tests\unit\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\core\RandomTests.cpp">
+      <Filter>tests\unit\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\core\PoseTests.cpp">
+      <Filter>tests\unit\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\Sha256Tests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\FsimTablesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\LibraryTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\LibraryGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\PictureTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\PictureGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\FontTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\FontGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TraceTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TraceCompareTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MissionTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MapTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MapGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\GroundTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\GroundGameTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\SimTablesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\ObjectKindsTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\WorldTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\WorldGameTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\KeysTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\FlightModelTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TraceKeysTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\FrameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\FrameCompareTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\ModelTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\PictureDataTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\PictureDataGameTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\RasteriserTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
+      <Filter>tests\unit\core</Filter>
+    </ClCompile>
+    <MASM Include="..\..\tests\unit\core\X86Cpu.asm">
+      <Filter>tests\unit\core</Filter>
+    </MASM>
+    <ClInclude Include="..\..\tests\unit\fsimcode\OriginalImage.h">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tests\unit\fsimcode\OriginalImage.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <MASM Include="..\..\tests\unit\fsimcode\OriginalCall.asm">
+      <Filter>tests\unit\fsimcode</Filter>
+    </MASM>
+    <ClCompile Include="..\..\tests\unit\fsimcode\FixedMathOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\PicturesOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\FontsOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\RandomPoseOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\GroundOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\FlightModelOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\TimeOfDayOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <None Include="..\..\tests\CMakeLists.txt">
+      <Filter>tests</Filter>
+    </None>
+  </ItemGroup>
+</Project>
