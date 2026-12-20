@@ -142,7 +142,8 @@ struct Tables
     void randomise(OriginalImage& image, Random& random)
     {
         // The pointer as the image's relocations left it: an address of this process.
-        uint8_t* ramps = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(get<uint32_t>(image.bytesAt(kColourRampsPointer))));
+        const uint32_t pointer = get<uint32_t>(image.bytesAt(kColourRampsPointer));
+        uint8_t* ramps = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(pointer));
         for (size_t i = 0; i < mine.colourRamps.size(); ++i)
         {
             mine.colourRamps[i] = static_cast<uint8_t>(random.next() % 40);

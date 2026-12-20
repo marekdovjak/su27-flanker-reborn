@@ -1,7 +1,7 @@
 // The world's objects (.claude/docs/render-classic.md "The objects"): the object list's objects (SimObject_draw) and
-// the cells' objects (CellObjects_draw) as draw items, a model's item drawn (ModelItem_draw) with its model (DrawModel),
-// its parts' tree (DrawModelParts) and the shading of its colours (ShadeColourLit, ShadeColourFlat, SetShadedColour).
-// Every routine computes as the original's does, through core's x86 layer.
+// the cells' objects (CellObjects_draw) as draw items, a model's item drawn (ModelItem_draw) with its model
+// (DrawModel), its parts' tree (DrawModelParts) and the shading of its colours (Shading.h). Every routine computes as
+// the original's does, through core's x86 layer.
 #include "render/classic/WorldDraw.h"
 
 #include "render/classic/Shading.h"
@@ -685,7 +685,8 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
     {
         for (int16_t i = 0; i < made; ++i)
         {
-            drawCorners_[static_cast<size_t>(i)] = Corner{clip_[static_cast<size_t>(i)].x, clip_[static_cast<size_t>(i)].y};
+            const ScreenPoint& at = clip_[static_cast<size_t>(i)];
+            drawCorners_[static_cast<size_t>(i)] = Corner{at.x, at.y};
         }
         return std::span<const Corner>(drawCorners_.data(), static_cast<size_t>(made));
     };

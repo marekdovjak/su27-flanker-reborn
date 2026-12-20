@@ -161,7 +161,8 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         // The count of its stations' layout (its first word; a layout that does not read: none).
         const std::optional<int16_t> stations =
             record->stationLayout != 0 ? recordAt<int16_t>(*image, record->stationLayout) : std::nullopt;
-        tables.aircraftTypes[i] = {record->kind, record->flags, record->groundHeight, stations ? *stations : int16_t{0}};
+        tables.aircraftTypes[i] = {record->kind, record->flags, record->groundHeight,
+                                   stations ? *stations : int16_t{0}};
     }
     for (size_t i = 0; i < kAirfieldSlots; ++i)
     {

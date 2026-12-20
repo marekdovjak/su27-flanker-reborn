@@ -1,7 +1,7 @@
 // The world's picture as the original's DrawScene makes it for the view camera (.claude/docs/render-classic.md "The
 // sky, the sun and the ground"): the draw list filled by the sky's and the ground's bands, the sun, the tiles' tree
-// around the camera (the tiles' polygons by their styles, points and meshes, the ground's dots, the cells' objects), the
-// objects of the object list (a model near, a glyph farther, a pixel farthest), sorted far to near and drawn by the
+// around the camera (the tiles' polygons by their styles, points and meshes, the ground's dots, the cells' objects),
+// the objects of the object list (a model near, a glyph farther, a pixel farthest), sorted far to near and drawn by the
 // rasteriser through a Painter; a model's item draws its model then, face by face, its parts' tree with them. Every
 // routine computes as the original's does, through core's x86 layer.
 #pragma once

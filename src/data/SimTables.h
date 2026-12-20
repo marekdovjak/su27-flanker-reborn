@@ -24,7 +24,7 @@ inline constexpr uint32_t kOlderAirfieldAddress = 0x463608;  // the sixth slot's
 inline constexpr uint32_t kWeaponTypesAddress = 0x467D30;    // 70 addresses of weapon type records (0: none)
 inline constexpr uint32_t kGearContactAddress = 0x463B84;    // the contact height, the pose's height, the point
 inline constexpr uint32_t kSwitchTravelAddress = 0x465948;   // 7 16-bit travels
-inline constexpr uint32_t kSideKindsAddress = 0x465918;      // two tables of 8 words: the kinds an aircraft's side shows
+inline constexpr uint32_t kSideKindsAddress = 0x465918;      // two tables of 8 words: the kinds of an aircraft's side
 inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0; // the clouds' generator's state before any flight
 inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;     // 8 object kinds a cloud is drawn from
 

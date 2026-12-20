@@ -60,7 +60,10 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
   world's and the objects' drawing on tables and models written by the tests; every platform.
-- `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp` — against the
+- `src/render/classic/Shading.h`, `src/render/classic/Shading.cpp` — a ramp's shade, a colour word flat and lit, the
+  drawing's random numbers.
+- `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
+  `tests/unit/fsimcode/ShadingOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
   "The pictures' ratchet").
@@ -492,7 +495,8 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   frame, plus the ambient) or flat; a patterned face in its colour and pattern, transparent (fill 2), one colour (fill
   0) or two (fill 1), then its outline with flag 2; light points at night only, by the distance against the half size
   markers, or the dots' symbols 0, 2 or 4; parts. A smooth polygon is drawn flat (the software driver).
-- **The shading**: a colour word resolved (bit 15: the scene's slots with bit 14, else the model's colours); flat:
+- **The shading** (`Shading.h`; **verified** against the original's routines, "Tests"): a colour word resolved
+  (bit 15: the scene's slots with bit 14, else the model's colours); flat:
   the ramp drawn of its low 5 bits; self-lit (bit 4) or no brightness: that ramp's base index; else the ambient times
   the brightness (bits 8..11 `<< 4`) `>> 14`. Lit: the default brightness and ramp of the low 4 bits when its own is
   0. A shade from a ramp and a light (0..255): ramp 0 grey, 32 shades from `0x10` (`light >> 3`), the others 16 from
@@ -564,6 +568,13 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
 - `frame-<flight>` (with the app, the game and the reference frames): `verification.md` "The pictures' ratchet". With
   the objects: **verified** 2026-12-20, every frame of the six flights (192 frames, both views), the world's
   primitives the recorded ones in their order and the 3D world's picture inside the view the same pixel for pixel.
+- `tests/unit/fsimcode/ShadingOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the original's
+  `SetShadedColour`, `ShadeColourFlat`, `ShadeColourLit` and `DrawRandom` beside `Shading.h`, the image's colour
+  ramps' table, default brightnesses and ramps, colour base, camera (ambient, sunlight, the sun in camera space, the
+  current transform's axes) and seed written as this program's; the colour, the fill mode's word, the number and the
+  seed compared. **Verified** 2026-12-20: 4 million random calls each (ramps, lights, colour words, normals and axes of
+  every magnitude), no difference; each comparison run against a deliberately wrong copy of this program's routine
+  finds it.
 - `tests/unit/fsimcode/PipelineOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the player's `FSIM.LBB`
   mapped as in `core.md` "Tests", each routine called with the original's records built from this program's and the
   results compared field for field, the division faults as the CPU raises them. Compared: the camera's inverse (3
