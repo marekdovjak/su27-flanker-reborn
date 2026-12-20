@@ -1,0 +1,154 @@
+#include "scene/Overlay.h"
+
+#include "core/X86.h"
+#include "data/Palette.h"
+
+namespace reborn::scene
+{
+
+void OverlayList::begin(const OverlayState& start)
+{
+    count_ = 0;
+    dropped_ = 0;
+    state_ = start;
+    state_.centreX = 0;
+    state_.centreY = 0;
+    state_.clip = OverlayClip{};
+}
+
+void OverlayList::setColour(uint8_t engineColour)
+{
+    state_.colour = static_cast<uint8_t>(engineColour + data::kGameColourBase);
+}
+
+bool OverlayList::narrowClip(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    using core::x86::add;
+    const int16_t left = add(static_cast<int16_t>(x1), state_.centreX);
+    const int16_t right = add(static_cast<int16_t>(x2), state_.centreX);
+    const int16_t top = add(static_cast<int16_t>(y1), state_.centreY);
+    const int16_t bottom = add(static_cast<int16_t>(y2), state_.centreY);
+    OverlayClip& clip = state_.clip;
+    if (left > clip.x1)
+    {
+        clip.x1 = left;
+    }
+    if (right < clip.x2)
+    {
+        clip.x2 = right;
+    }
+    if (top > clip.y1)
+    {
+        clip.y1 = top;
+    }
+    if (bottom < clip.y2)
+    {
+        clip.y2 = bottom;
+    }
+    return clip.x1 <= clip.x2 && clip.y1 <= clip.y2;
+}
+
+OverlayItem* OverlayList::add(OverlayKind kind)
+{
+    if (count_ == kMaxItems)
+    {
+        ++dropped_;
+        return nullptr;
+    }
+    OverlayItem& item = items_[count_++];
+    item = OverlayItem{};
+    item.kind = kind;
+    item.state = state_;
+    return &item;
+}
+
+void OverlayList::line(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    if (OverlayItem* item = add(OverlayKind::Line))
+    {
+        item->x1 = x1;
+        item->y1 = y1;
+        item->x2 = x2;
+        item->y2 = y2;
+    }
+}
+
+void OverlayList::thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width)
+{
+    using core::x86::add;
+    using core::x86::sub;
+    line(x1, y1, x2, y2);
+    if (width <= 1)
+    {
+        return;
+    }
+    const int32_t dy = sub(y2, y1) < 0 ? core::x86::neg(sub(y2, y1)) : sub(y2, y1);
+    const int32_t dx = sub(x2, x1) < 0 ? core::x86::neg(sub(x2, x1)) : sub(x2, x1);
+    if (dy < dx)
+    {
+        line(x1, add(y1, 1), x2, add(y2, 1));
+        if (width > 2)
+        {
+            line(x1, sub(y1, 1), x2, sub(y2, 1));
+        }
+    }
+    else
+    {
+        line(add(x1, 1), y1, add(x2, 1), y2);
+        if (width > 2)
+        {
+            line(sub(x1, 1), y1, sub(x2, 1), y2);
+        }
+    }
+}
+
+void OverlayList::rectangle(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    if (OverlayItem* item = add(OverlayKind::Polygon))
+    {
+        const int16_t left = static_cast<int16_t>(x1);
+        const int16_t top = static_cast<int16_t>(y1);
+        const int16_t right = static_cast<int16_t>(x2);
+        const int16_t bottom = static_cast<int16_t>(y2);
+        item->corners = {OverlayCorner{left, top}, OverlayCorner{right, top}, OverlayCorner{right, bottom},
+                         OverlayCorner{left, bottom}};
+        item->cornerCount = 4;
+    }
+}
+
+void OverlayList::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
+{
+    if (OverlayItem* item = add(OverlayKind::Symbol))
+    {
+        item->symbol = bytes;
+        item->x1 = x;
+        item->y1 = y;
+    }
+}
+
+void OverlayList::text(int32_t x, int32_t y, std::span<const char> characters, int32_t count)
+{
+    if (OverlayItem* item = add(OverlayKind::Text))
+    {
+        item->x1 = x;
+        item->y1 = y;
+        item->count = count;
+        const size_t kept = characters.size() < OverlayItem::kMaxText ? characters.size() : OverlayItem::kMaxText;
+        for (size_t i = 0; i < kept; ++i)
+        {
+            item->text[i] = characters[i];
+        }
+    }
+}
+
+void OverlayList::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
+{
+    if (OverlayItem* item = add(OverlayKind::Picture))
+    {
+        item->picture = bytes;
+        item->x1 = x;
+        item->y1 = y;
+    }
+}
+
+} // namespace reborn::scene

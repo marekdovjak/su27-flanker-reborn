@@ -5,6 +5,9 @@
 #include "data/Palette.h"
 #include "data/Picture.h"
 #include "scene/FrameSnapshot.h"
+#include "scene/Overlay.h"
+#include "scene/Overlay2D.h"
+#include "scene/OverlayData.h"
 #include "scene/ScreenPalette.h"
 #include "scene/Views.h"
 #include "sim/HeadlessFlight.h"
@@ -36,6 +39,11 @@ public:
     {
         return pictures_[i];
     }
+    // A picture's bytes as the drawing takes them (mapped as the picture is).
+    std::span<const uint8_t> bytes(size_t i) const
+    {
+        return bytes_[i];
+    }
     int32_t light() const
     {
         return light_;
@@ -43,6 +51,7 @@ public:
 
 private:
     std::array<data::Picture, kMax> pictures_{};
+    std::array<std::span<uint8_t>, kMax> bytes_{};
     std::array<bool, kMax> adiTape_{};
     size_t count_ = 0;
     int32_t light_ = 0;
@@ -62,6 +71,12 @@ public:
     Views views;
     ScreenPalette palette;
     CockpitPictures cockpitPictures;
+    // The 2D overlay, made at each picture when both are set (the caller's: the list is large): its data loaded
+    // (OverlayData::load adds the cockpit's pictures here), the drawing state the 3D world leaves to it.
+    const OverlayData* overlayData = nullptr;
+    OverlayList* overlay = nullptr;
+    OverlayState overlayStart{};
+    CockpitShown cockpitShown{};
     int32_t glare = 0;     // the sun's glare as the last picture's sun set it
     uint32_t pictures = 0; // the pictures since the flight's first step ended
 

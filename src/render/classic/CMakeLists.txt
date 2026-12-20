@@ -9,6 +9,7 @@ set(sources
   DrawList.h DrawList.cpp
   Primitives.h Primitives.cpp
   WorldDraw.h WorldDraw.cpp
+  OverlayDraw.h OverlayDraw.cpp
 )
 set(depends core data sim scene)
 if(REBORN_BUILD_APP)
