@@ -102,10 +102,14 @@
     <ClCompile Include="..\..\src\app\Capture.cpp" />
     <ClInclude Include="..\..\src\app\ViewerPages.h" />
     <ClCompile Include="..\..\src\app\ViewerPages.cpp" />
+    <ClInclude Include="..\..\src\app\Display.h" />
+    <ClCompile Include="..\..\src\app\Display.cpp" />
     <ClInclude Include="..\..\src\app\Flight.h" />
     <ClCompile Include="..\..\src\app\Flight.cpp" />
     <ClInclude Include="..\..\src\app\FlightPictures.h" />
     <ClCompile Include="..\..\src\app\FlightPictures.cpp" />
+    <ClInclude Include="..\..\src\app\WindowFlight.h" />
+    <ClCompile Include="..\..\src\app\WindowFlight.cpp" />
     <None Include="..\..\src\app\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
