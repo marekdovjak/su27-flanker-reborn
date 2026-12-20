@@ -692,6 +692,10 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
     the Mac's window once by hand when Marek is at it (GL 4.1 core), else in M7. Docs: `build.md`, `render-gl.md`,
     `verification.md` "Determinism across builds".
 
+Found by Marek in the window (2026-12-20), to fix before M5 closes: in `T_FTOFF.MIS` (the take-off training) the
+Su-27's camouflage shows grey where the original shows white in the modern picture (the colour words' ramp and
+brightness in the smooth look against classic flat's palette index).
+
 Each step updates the docs of what it builds (`render-modern.md` from step 4, its Key Files and its traps); each new
 portable test also runs on Symbian (`build.md` "The tests"); a change in `scene` or `render/classic` runs the `frame-*`
 tests, a change in `sim` the `sim-*` tests, a change in `render/modern` or `app` the `modern-agree-*` and the
