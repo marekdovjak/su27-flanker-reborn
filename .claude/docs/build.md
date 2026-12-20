@@ -107,6 +107,13 @@ it is relative; nothing of a machine is in it.
   the next run; nothing is listed by hand. It stops on a compiler, linker or assembler flag it does not map to an
   MSBuild setting, on a folder it cannot name relatively, and on any absolute path in what it writes. Regenerated
   after a larger piece of work or on Marek's request, not after every step; the generated files are not edited.
+- **The solution in Visual Studio 2026's own form**: VS rewrites a `.slnx` it opens into its normalised form, so the
+  generator writes exactly that form and opening the solution leaves it unchanged in git. Each project has
+  `Path`, then `DefaultStartup` (the start-up project), then `Id`: the project's `ProjectGuid` in lower case without
+  braces (VS takes it from the `.vcxproj`; the generator makes it a UUID v5 of the target's name). No `BuildType`
+  lines (Debug and Release are VS's default); the solution's x86 picks a project's Win32 by itself, so a project
+  with Win32 is a single `<Project ... />` line, and a project with only x64 has `<Platform Project="x64" />` and
+  `<Build Solution="*|x86" Project="false" />`. The header comment stays (VS keeps it); CRLF, no BOM.
 - **What it maps**: the compiler's settings of each configuration and platform (Debug and Release; x64 from the x64
   preset, Win32 from the x86 one), the defines of single sources (the game tests'), the include folders
   (`$(RebornRoot)...`, `$(RebornThirdPartyDir)...`), MASM per platform (`X86Cpu.asm` x64, `OriginalCall.asm` Win32
