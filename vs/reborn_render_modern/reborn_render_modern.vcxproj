@@ -89,6 +89,8 @@
     <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernOverlay.h" />
     <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp" />
+    <ClInclude Include="..\..\src\render\modern\ModernGround.h" />
+    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp" />
     <None Include="..\..\src\render\modern\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

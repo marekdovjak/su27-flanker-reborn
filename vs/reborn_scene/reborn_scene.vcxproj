@@ -166,6 +166,8 @@
     <ClCompile Include="..\..\src\scene\PoseSmoothing.cpp" />
     <ClInclude Include="..\..\src\scene\GlyphTrace.h" />
     <ClCompile Include="..\..\src\scene\GlyphTrace.cpp" />
+    <ClInclude Include="..\..\src\scene\GroundMeshes.h" />
+    <ClCompile Include="..\..\src\scene\GroundMeshes.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

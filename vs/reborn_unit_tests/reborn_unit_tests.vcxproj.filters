@@ -183,6 +183,12 @@
     <ClCompile Include="..\..\tests\unit\scene\OverlayFramesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\GroundMeshesTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <Filter>tests\unit\core</Filter>
     </ClCompile>
