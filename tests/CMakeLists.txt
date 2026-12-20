@@ -53,6 +53,9 @@ add_executable(reborn_unit_tests
   unit/data/PictureDataTests.cpp
   unit/data/PictureDataGameTests.cpp
   unit/render/RasteriserTests.cpp
+  unit/render/CameraTests.cpp
+  unit/render/ClipperTests.cpp
+  unit/render/DrawListTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -71,7 +74,8 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
     unit/fsimcode/GroundOriginalTests.cpp unit/fsimcode/FlightModelOriginalTests.cpp
     unit/fsimcode/TimeOfDayOriginalTests.cpp
-    unit/fsimcode/RasteriserOriginalTests.cpp)
+    unit/fsimcode/RasteriserOriginalTests.cpp
+    unit/fsimcode/PipelineOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")

@@ -1,8 +1,11 @@
-# The classic renderer: the original's software rasteriser, portable (every platform, Symbian included, without GL),
-# and beside it with the app the frame presenter, which shows the 8-bit frame through GL (build.md "The libraries and
-# their rules").
+# The classic renderer: the original's software rasteriser and 3D pipeline (camera, clipper, draw list), portable
+# (every platform, Symbian included, without GL), and beside them with the app the frame presenter, which shows the
+# 8-bit frame through GL (build.md "The libraries and their rules").
 set(sources
   Rasteriser.h Rasteriser.cpp RasteriserFill.cpp RasteriserBlit.cpp RasteriserMath.h
+  Camera.h Camera.cpp
+  Clipper.h Clipper.cpp
+  DrawList.h DrawList.cpp
 )
 set(depends core data scene)
 if(REBORN_BUILD_APP)

@@ -49,7 +49,8 @@ if(REBORN_BUILD_APP)
   add_subdirectory(src/platform)
   add_subdirectory(src/render/gl)
 endif()
-# The classic renderer's rasteriser is portable; its frame presenter (GL) only with the app.
+# The classic renderer's rasteriser and 3D pipeline are portable (every platform, Symbian included); its frame
+# presenter (GL) only with the app.
 add_subdirectory(src/render/classic)
 if(REBORN_BUILD_APP)
   add_subdirectory(src/render/modern)
