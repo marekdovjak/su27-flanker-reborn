@@ -421,6 +421,41 @@ TEST_CASE("frame clock: the pictures' pacing, a late picture, the speed, fast ti
     CHECK(clock.level == 0);
 }
 
+TEST_CASE("frame clock: the window's next picture moved onto the nearest step's moment")
+{
+    FrameClock clock;
+    clock.setTables(testLevels(), 1000);
+    clock.resume();
+    clock.advance(clock.pace(1000)); // the first: 71 ms, due at 1071
+    CHECK(clock.timeMs == 71);
+    clock.present(1050);
+    // By the period the next picture's time is 142; the nearest step's first ms 125 (step 2; 188 is farther than half
+    // a period): due 17 ms sooner, its advance 17 ms shorter, the next one a period after it.
+    clock.alignNextToStep();
+    CHECK(clock.alignMs == -17);
+    CHECK(clock.nextDueMs == 1054u);
+    CHECK(clock.pace(1054) == 54);
+    CHECK(clock.alignMs == 0);
+    clock.advance(54);
+    CHECK(clock.timeMs == 125);
+    CHECK(clock.steps == 2);
+    CHECK(clock.part == 0);
+    CHECK(clock.nextDueMs == 1054u + 71);
+    // The next: 196 by the period, step 3's 188 is 8 ms sooner.
+    clock.present(1100);
+    clock.alignNextToStep();
+    CHECK(clock.alignMs == -8);
+    // Not at another speed, nor in fast time: as the original paces.
+    clock.alignMs = 0;
+    clock.speed = 2;
+    clock.alignNextToStep();
+    CHECK(clock.alignMs == 0);
+    clock.speed = 1;
+    clock.fastTime = true;
+    clock.alignNextToStep();
+    CHECK(clock.alignMs == 0);
+}
+
 TEST_CASE("world: a frame runs the steps its time reaches, the 128 Hz steps by the clock's part")
 {
     World& world = freshWorld(data::MissionVersion::FM15);

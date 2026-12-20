@@ -333,14 +333,13 @@ Correction correctionFrom(const SmoothPose& shown, const SmoothPose& corrected, 
     return c;
 }
 
-SmoothPose applyCorrection(const SmoothPose& pose, Correction& correction)
+SmoothPose applyCorrectionShare(const SmoothPose& pose, const Correction& correction, double share)
 {
-    if (correction.left == 0 || correction.refreshes == 0)
+    share = share < 0.0 ? 0.0 : share > 1.0 ? 1.0 : share;
+    if (share == 0.0)
     {
-        correction.left = 0;
         return pose;
     }
-    const double share = static_cast<double>(correction.left) / static_cast<double>(correction.refreshes);
     SmoothPose out;
     out.position = pose.position + share * correction.position;
     if (turnAngle(correction.orientation) > 1e-12)
@@ -353,8 +352,21 @@ SmoothPose applyCorrection(const SmoothPose& pose, Correction& correction)
         out.orientation = pose.orientation;
         out.axes = pose.axes;
     }
-    --correction.left;
     return out;
+}
+
+SmoothPose applyCorrection(const SmoothPose& pose, Correction& correction)
+{
+    if (correction.left == 0 || correction.refreshes == 0)
+    {
+        correction.left = 0;
+        return pose;
+    }
+    // The first refresh after the correction already takes its share off: a correction made at every refresh (steps
+    // as often as the refreshes) still fades.
+    --correction.left;
+    const double share = static_cast<double>(correction.left) / static_cast<double>(correction.refreshes);
+    return applyCorrectionShare(pose, correction, share);
 }
 
 double PictureClock::moment(double estimateUs, double jumpUs)

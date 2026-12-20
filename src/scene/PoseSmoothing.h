@@ -121,9 +121,9 @@ SmoothPose predict(const StepPose* a, const StepPose& b, double steps, double ah
 
 // ---- Prediction's correction, eased ----
 
-// What a new step moved a predicted pose by, taken off over `refreshes` refreshes: at each, the pose drawn is the new
-// prediction plus the correction times left / refreshes, then left falls by one; the jump of a refresh is at most the
-// correction / refreshes.
+// What a new step moved a predicted pose by, taken off over `refreshes` refreshes: at each, left falls by one and the
+// pose drawn is the new prediction plus the correction times left / refreshes (the first refresh already
+// (refreshes - 1) / refreshes, the last none); the jump of a refresh is at most the correction / refreshes.
 struct Correction
 {
     Vec3d position;
@@ -136,6 +136,9 @@ struct Correction
 Correction correctionFrom(const SmoothPose& shown, const SmoothPose& corrected, uint32_t refreshes);
 // The pose with what is left of the correction; one refresh of it used.
 SmoothPose applyCorrection(const SmoothPose& pose, Correction& correction);
+// The pose with a share of the correction (1 all of it, 0 none; clamped): the easing by time, the share falling
+// with the picture's moment since the correction was made.
+SmoothPose applyCorrectionShare(const SmoothPose& pose, const Correction& correction, double share);
 
 // ---- The picture's clock ----
 

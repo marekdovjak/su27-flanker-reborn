@@ -69,7 +69,9 @@ void SmoothMotion::clear()
 {
     kept_ = 0;
     shownValid_ = false;
+    stepLags_ = {};
     frameSpans_ = {};
+    lagUs_ = 0.0;
     clock_.reset();
 }
 
@@ -129,14 +131,36 @@ size_t SmoothMotion::indexBack(size_t i, size_t back) const
     return index;
 }
 
-double SmoothMotion::frameSpanUs() const
+double SmoothMotion::lateBoundUs() const
 {
-    double most = 0.0;
-    for (const double span : frameSpans_)
+    double lag = 0.0;
+    for (const double l : stepLags_)
     {
-        most = span > most ? span : most;
+        lag = l > lag ? l : lag;
     }
-    return most;
+    if (lag <= kAlignedLagUs)
+    {
+        return lag;
+    }
+    double span = 0.0;
+    for (const double s : frameSpans_)
+    {
+        span = s > span ? s : span;
+    }
+    return span > lag ? span : lag;
+}
+
+void SmoothMotion::followLag(double momentUs)
+{
+    const double latest = lateBoundUs();
+    if (latest >= lagUs_)
+    {
+        lagUs_ = latest;
+        return;
+    }
+    const double passed = momentUs > lastMomentUs_ ? momentUs - lastMomentUs_ : 0.0;
+    const double fallen = lagUs_ - kLagFall * passed;
+    lagUs_ = fallen > latest ? fallen : latest;
 }
 
 void SmoothMotion::takeFrame(const scene::FrameSnapshot& snapshot)
@@ -168,7 +192,9 @@ void SmoothMotion::takeFrame(const scene::FrameSnapshot& snapshot)
     {
         // The first, or the clock jumped: nothing before it.
         kept_ = 0;
+        stepLags_ = {};
         frameSpans_ = {};
+        lagUs_ = 0.0;
         shownValid_ = false;
     }
     else if (seenGeneration_ != generation_)
@@ -181,6 +207,13 @@ void SmoothMotion::takeFrame(const scene::FrameSnapshot& snapshot)
     keepSteps(snapshot, newest_);
     pair(newest_);
     ++generation_;
+    // The step's lateness: the frame's time past the step's moment (a step's state is known only from then on).
+    const double lagUs = static_cast<double>(snapshot.timeMs) * 1000.0 - scene::stepTimeUs(snapshot);
+    if (lagUs >= 0.0 && lagUs <= kMostStepsApart * stepUs)
+    {
+        stepLags_[stepLagNext_] = lagUs;
+        stepLagNext_ = (stepLagNext_ + 1) % kStepLags;
+    }
 }
 
 void SmoothMotion::unsmoothed(const scene::FrameSnapshot& snapshot)
@@ -221,6 +254,7 @@ void SmoothMotion::refresh(const scene::FrameSnapshot& latest, int64_t sinceFram
         return;
     }
     report_.smoothed = true;
+    followLag(momentUs);
     const bool newStep = seenGeneration_ != generation_;
     seenGeneration_ = generation_;
     report_.newStep = newStep;
@@ -255,9 +289,9 @@ void SmoothMotion::refresh(const scene::FrameSnapshot& latest, int64_t sinceFram
 
 void SmoothMotion::interpolate(double momentUs, double stepUs)
 {
-    // A step behind and the frames' spacing (a step is known only at the frame after its moment), so the moment
+    // A step behind and the steps' lateness (a step is known only from the frame after its moment), so the moment
     // always lies between two steps kept; never back from the last refresh's (held instead).
-    const double reachUs = stepUs + frameSpanUs();
+    const double reachUs = stepUs + lagUs_;
     report_.reachUs = reachUs;
     const double newestUs = report_.newestUs;
     double at = momentUs - reachUs;
@@ -304,20 +338,28 @@ void SmoothMotion::interpolate(double momentUs, double stepUs)
 
 void SmoothMotion::predict(double momentUs, double stepUs, bool newStep)
 {
-    // Ahead of the latest step by at most a step and the frames' spacing (the next step comes with the frame after
+    // Ahead of the latest step by at most a step and the steps' lateness (the next step comes with the frame after
     // its moment).
-    const double reachUs = stepUs + frameSpanUs();
+    const double reachUs = stepUs + lagUs_;
     report_.reachUs = reachUs;
     const double newestUs = report_.newestUs;
     const double aheadUs = clampTo(momentUs - newestUs, 0.0, reachUs);
     const double ahead = aheadUs / stepUs;
     report_.drawnUs = newestUs + aheadUs;
-    const double lastAhead = clampTo((lastMomentUs_ - newestUs) / stepUs, -reachUs / stepUs, reachUs / stepUs);
     const scene::FrameSnapshot& newest = frames_[newest_];
     const bool haveBefore = kept_ >= 2;
     const scene::FrameSnapshot& before = frames_[entry(1)];
     const double stepsApart = haveBefore ? static_cast<double>(newest.stepClock - before.stepClock) : 0.0;
+    // The moment the poses shown at the last refresh stood for, from the latest step (back to the step before it:
+    // several steps can come between two refreshes).
+    const double lastAhead = clampTo((lastDrawnUs_ - newestUs) / stepUs, -stepsApart, reachUs / stepUs);
     const bool correct = newStep && shownValid_ && haveBefore;
+    if (newStep)
+    {
+        correctedAtUs_ = lastMomentUs_; // the shown poses' refresh: this one already takes its share off
+    }
+    const double easeUs = easeUs_ == kEaseStep ? stepUs : easeUs_;
+    const double easeShare = easeUs > 0.0 ? 1.0 - (momentUs - correctedAtUs_) / easeUs : 0.0;
     for (size_t i = 0; i < newest.objectCount; ++i)
     {
         const uint16_t j = haveBefore ? paired_[newest_][i] : uint16_t{0};
@@ -327,7 +369,11 @@ void SmoothMotion::predict(double momentUs, double stepUs, bool newStep)
         if (newStep)
         {
             corrections_[i] = sm::Correction{};
-            if (correct && j != 0 && j - 1u < shownCount_ && shownIds_[j - 1u] == newest.objects[i].id)
+            // A correction only of a pose that was predicted from two steps: an object's first step after it came
+            // (a start, a jump of the clock, an object new) was shown by one step's speed alone (an aircraft just
+            // placed has none yet): the new step is taken at once.
+            const bool predictedFromTwo = j != 0 && paired_[entry(1)][j - 1u] != 0;
+            if (correct && predictedFromTwo && j - 1u < shownCount_ && shownIds_[j - 1u] == newest.objects[i].id)
             {
                 // What the new step moved the pose shown at the last refresh by, eased away.
                 const sm::SmoothPose atLastMoment = sm::predict(from, steps_[newest_][i], apart, lastAhead);
@@ -346,7 +392,8 @@ void SmoothMotion::predict(double momentUs, double stepUs, bool newStep)
                 }
             }
         }
-        poses_[i] = sm::applyCorrection(predicted, corrections_[i]);
+        poses_[i] = easeUs > 0.0 ? sm::applyCorrectionShare(predicted, corrections_[i], easeShare)
+                                 : sm::applyCorrection(predicted, corrections_[i]);
     }
 }
 

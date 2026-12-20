@@ -419,6 +419,7 @@ struct FlightRun::Parts
     bool tracing = false;
     std::array<char, 65> sha{};
     Line split;
+    Line rates;
     Line seed;
     TraceRunInfo info;
     bool timing = false;
@@ -736,7 +737,7 @@ bool FlightRun::open()
     }
 
     // The world.
-    if (!p.world.make(host, *p.game))
+    if (!p.world.make(host, *p.game, setup.rates))
     {
         logNoMemory(host);
         p.failed();
@@ -817,6 +818,14 @@ bool FlightRun::open()
     p.info.mode = data::missionVersionText(world.version);
     p.info.split = p.split.view();
     p.info.seed = p.seed.view();
+    const SimRates original{};
+    if (setup.rates.stepsPerSecond != original.stepsPerSecond ||
+        setup.rates.flightModelSubSteps != original.flightModelSubSteps)
+    {
+        p.rates << "player " << setup.rates.subStepsPerSecond() << ", world "
+                << static_cast<uint32_t>(setup.rates.stepsPerSecond);
+        p.info.rates = p.rates.view();
+    }
     p.info.controls = p.controls;
     p.info.timeField = clockSplit;
     if (p.tracing)
@@ -1203,6 +1212,18 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             arguments.time = true;
             continue;
         }
+        if (word == "--rates")
+        {
+            if (i + 1 >= words.size())
+            {
+                return {"a value is missing after ", word};
+            }
+            if (!readRates(words[++i], arguments.rates))
+            {
+                return {"--rates takes 128+16 (the original's), 128+128 or 256+256: ", words[i]};
+            }
+            continue;
+        }
         if (word == "--view")
         {
             if (i + 1 >= words.size())
@@ -1314,13 +1335,30 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     return {};
 }
 
+bool readRates(std::string_view text, SimRates& rates)
+{
+    if (text == "128+16")
+    {
+        rates = SimRates{};
+    }
+    else if (text == "128+128" || text == "256+256")
+    {
+        rates = SimRates{static_cast<uint16_t>(text == "128+128" ? 128 : 256), 1};
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
 std::string_view flightArgumentsUsage()
 {
     return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--time]\n"
            "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>]\n"
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
-           "both also [--pictures <folder> --picture-steps <manifest>] [--view outside]\n"
+           "both also [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
@@ -1336,6 +1374,8 @@ std::string_view flightArgumentsUsage()
            "  --pictures <folder>  the classic renderer's pictures written there as frames, with their digests\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view outside    the outside view (F2) from the first step\n"
+           "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
+           "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";
 }
 

@@ -74,7 +74,9 @@ requires and the values it knows:
 
 Optional keys of version 1: `flight.sha256` (the flight file's SHA-256 in hexadecimal), `seed` (the value the
 simulation's random generators start from, in decimal: the mission head's stamp, fixed by the writer for a live
-flight, a track's own for a track). Keys starting `writer.` or `note.` are free and not compared; any other key is
+flight, a track's own for a track), `rates` (`player <n>, world <n>`: the simulation's steps a second when not the
+original's 128 and 16, a deliberate deviation for measurements, `sim.md` "The rates"; written only then, so two traces
+of different rates differ in their heads). Keys starting `writer.` or `note.` are free and not compared; any other key is
 compared. The recorder writes `writer.code` (`the original`, or how much of the code was not the original's: a
 reference is only ever the original).
 

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{855A92D9-5C5A-5070-88D4-E6E0109A0987}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools">
+      <UniqueIdentifier>{4F0B193B-8BDE-54B5-9DD0-0EED5DA7A3A5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\smooth-measure">
+      <UniqueIdentifier>{4EDB7F09-4EFD-52C2-860E-DE02C2DE63C9}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tools\smooth-measure\SmoothMeasure.cpp">
+      <Filter>tools\smooth-measure</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
+    </ClCompile>
+    <None Include="..\..\tools\smooth-measure\CMakeLists.txt">
+      <Filter>tools\smooth-measure</Filter>
+    </None>
+  </ItemGroup>
+</Project>

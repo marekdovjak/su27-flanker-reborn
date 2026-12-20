@@ -346,7 +346,7 @@ void setVector(data::TraceRecordValues& values, size_t first, const core::fixed:
 
 data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
 {
-    std::array<data::TraceProperty, 8> properties{{
+    std::array<data::TraceProperty, 9> properties{{
         {data::kTraceWriter, info.writer},
         {data::kTraceFlight, info.flight},
         {data::kTraceFlightFile, info.flightFile},
@@ -355,9 +355,11 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
         {data::kTraceSplit, info.split},
         {"seed", info.seed},
         {"writer.code", "this program's simulation"},
+        {"rates", info.rates},
     }};
     data::TraceHeadSpec head;
-    head.properties = properties;
+    // The rates only when not the original's (a deliberate deviation, sim.md "The rates").
+    head.properties = std::span<const data::TraceProperty>(properties).first(info.rates.empty() ? 8 : 9);
     head.controls = info.controls;
     timeField_ = info.timeField;
     head.stepFields = std::span<const TraceFieldSpec>(kStepFields).first(timeField_ ? kStepFields.size()

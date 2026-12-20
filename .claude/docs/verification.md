@@ -37,6 +37,8 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tools/ModernAgree.cmake`, `tests/modern/` — a reference flight drawn by both renderers and compared by the
   share of the view's pixels that agree (the `ctest` tests `modern-agree-*`, "The modern picture against classic
   flat").
+- `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps against the truth between them
+  ("Performance", M5 step 8).
 
 The trace's format, its code and `tools/trace-diff`: `trace.md`; the frames' format, its code and `tools/frame-diff`:
 `frames.md`. Planned: `tests/data/`.
@@ -399,11 +401,12 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `size-640x480`, `size-1280x720`, `size-2560x1080` | `--size`, F12 twice (both renderers at that size) |
 | `multipliers-1`, `multipliers-64` | the settings' `ground-distance`, `object-distance` and `detail` at 1 and at 64, their highest (written into the test's `reborn.ini`; a setting that does not read fails the test) |
 | `smooth-off`, `smooth-interpolate`, `smooth-predict` | the settings' `smooth` |
+| `pacing-original` | `--frame-pacing original` at 144 Hz, interpolating: the frames by the original's pacing as it is (the others move them onto the steps' moments, `app.md` "A flight in the window") |
 
 **Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
 they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. Sound off
-joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 16 pass in Release (18 s, the two by
-the wall clock about 5 s each, the rest under a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
+joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 17 pass in Release (24 s, the two by
+the wall clock about 5 s each, the rest about a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
 `windows-msvc`): the Linux and Mac parts build no app; Linux through Mesa in WSL when it runs there.
 
 ## Record and replay
@@ -589,10 +592,78 @@ code.
   in different steps; within 10 ms on the 808), as the steps' did: the phone's own interruptions. A and B are alike
   (B's spread larger on the E7). The heap with the pictures: about 24 MB (their buffers and the models' 4 MB arena
   beside the simulation's 8 MB). How classic flat runs on Symbian (M8) is decided from these.
-- **M5 step 7, the smooth motion's first numbers** (2026-12-20, this PC, Debug, `T_FREEF.MIS` at the normal speed
-  with a roll each way and F2, `--display-clock 144`, 300 frames; `reborn_frame_times_check --smooth`): the drawn
-  state behind the picture's moment on average 56 ms off, 106 ms interpolating (a step and the frames' spacing of the
-  original's level 5), under 1 ms predicting (the most 84 ms: at the start and where a frame came late);
-  prediction's corrections of the player's aircraft at most 0.14 m and 1.1 degrees (a roll begun) after the first step
-  (19 m there, the aircraft placed). M5 step 8 measures them properly: at 60, 144 and 240 Hz, the evenness, the
-  key's latency, the error between two objects.
+- **M5 step 8, the smooth motion measured** (2026-12-20, this PC, Release). `tools/smooth-measure` hands a recorded
+  flight's steps to `render/modern`'s `SmoothMotion` as the window hands its frames (the window loop's display clock
+  and pacing, `sim`'s `FrameClock` with `FSIM.LBB`'s levels) and compares each refresh with the truth at the refresh's
+  moment: `T_FREEF_TURNS` (the original's live flight, rolls each way; the truth between the steps its 128 Hz poses,
+  which lie on the line between two steps: a step's 128 Hz moves are its own constant one, `flight-model.md`; the
+  orientation by the shortest turn) and `SWEEP1` (the original's demo with AI: the player and its moving aircraft
+  within 3 km; their truth between the steps the same line), from 5 s on, the screen 1280 x 720 at the original's
+  vertical angle (831 pixels a radian). The model's delays and corrections agree with the window's own
+  (`--frame-times`' `behind_us` and `jump_mm` at 60, 144 and 240 Hz: off 46 / 32 ms, interpolation 94 / 64 ms,
+  prediction 0, the corrections' largest 0.09 m / 0.08 m and 0.8 / 0.7 degrees, by the original's pacing / by the
+  steps). Run from the build folder: `tools\smooth-measure\Release\smooth-measure.exe --game <game> --trace
+  <traces>\T_FREEF_TURNS-a.trace --subject 1 [--world 16,128,256] [--pacing original,aligned,each-step]
+  [--hz 60,144,240] [--ease step,4,67ms]` (a line per configuration). What the columns are:
+  - **delay**: how far the state drawn is behind the picture's moment, the average (ms);
+  - **jump**: prediction's correction of the player when a step comes, the largest over the flight (m, degrees, and
+    the degrees in pixels at 720 lines);
+  - **uneven**: each refresh's turn of the camera less the truth's turn over the same refresh (RMS, degrees), and the
+    same of the horizon's move on the screen (RMS, pixels, the largest of its left end, middle and right end): 0 is
+    motion as even as the truth's;
+  - **key**: from a key to the first picture that shows its effect (a roll key: the step that reads it turns the path
+    from the next step's 128 Hz moves on), pressed anywhere between two frames, the average (ms); the least is a step
+    (62.5 ms) at the original's rates;
+  - **pair**: another moving aircraft's place on the screen (from the player's cockpit) against the truth at the
+    picture's moment, the average (pixels; `SWEEP1`), and its place relative to the player (formation, m). Against the
+    truth at the moment the picture stands for the error is 0 off, 0.6 pixels (0.02 m) interpolating and the same as
+    above predicting: every object is drawn at the same moment, so none shifts against another.
+
+  **The original's rates (the player's 128 Hz, the world's 16 Hz), the window's frames by the steps** (the default,
+  app.md "A flight in the window"; by the original's pacing the delays are 46 ms off and 94 ms interpolating, the
+  corrections 0.11 m and 0.96 degrees, the pair 22, 52 and 6.6 pixels, the keys 78 and 93 ms off and interpolating);
+  prediction's correction eased over a step's time:
+
+  | Way | Hz | delay | jump m / deg / px | uneven deg / px | key | pair px / m |
+  |---|---|---|---|---|---|---|
+  | off | 60 | 32 | - | 0.128 / 1.49 | 79 | 19 / 7.0 |
+  | | 144 | 30 | - | 0.091 / 1.05 | 76 | 18 / 6.7 |
+  | | 240 | 32 | - | 0.072 / 0.84 | 79 | 19 / 7.0 |
+  | interpolate | 60 | 63 | - | 0.018 / 0.22 | 79 | 36 / 13.9 |
+  | | 144 | 63 | - | 0.008 / 0.09 | 77 | 36 / 13.9 |
+  | | 240 | 63 | - | 0.005 / 0.06 | 79 | 36 / 13.9 |
+  | predict | 60 | 0 | 0.09 / 0.63 / 9 | 0.014 / 0.19 | 79 | 6 / 0.23 |
+  | | 144 | 0 | 0.09 / 0.65 / 9 | 0.006 / 0.08 | 76 | 6 / 0.23 |
+  | | 240 | 0 | 0.09 / 0.68 / 10 | 0.004 / 0.05 | 79 | 6 / 0.24 |
+
+  **The world at 128 Hz and at 256 Hz, modelled** (Marek's candidates 128+128 and 256+256, `sim.md` "The rates": not
+  built; the truth sampled at each 1/128 s or 1/256 s step, its velocity the next step's move, as a world stepped so
+  often would hand over; a frame at each step's moment, at most one a refresh, all the steps due run then; with the
+  original's pacing, frames at most 32 a second, four or eight steps a frame: the delays 19 / 17 ms off and 39 / 35 ms
+  interpolating, little gained):
+
+  | World | Way | Hz | delay | jump m / deg / px | uneven deg / px | key | pair px / m |
+  |---|---|---|---|---|---|---|---|
+  | 128 | off | 60 / 144 / 240 | 4.4 / 4.0 / 4.4 | - | 0.012 / 0.011 / 0.018 deg, 0.15 / 0.13 / 0.21 px | 16 / 12 / 12 | 2.7 / 0.96 |
+  | | interpolate | 60 / 144 / 240 | 8.8 | - | 0.004 / 0.003 / 0.002 deg, 0.06 / 0.04 / 0.02 px | 17 / 13 / 12 | 5.3 / 1.9 |
+  | | predict | 60 / 144 / 240 | 0 | at most 0.09 / 0.09 / 1.2 | 0.004 / 0.004 / 0.003 deg, 0.06 / 0.06 / 0.04 px | 16 / 12 / 12 | 0.9 / 0.02 |
+  | 256 | off | 60 / 144 / 240 | 2.3 | - | 0.008 / 0.008 / 0.005 deg, 0.10 / 0.09 / 0.06 px | 12 / 7 / 6 | 1.5 / 0.5 |
+  | | interpolate | 60 / 144 / 240 | 4.8 | - | 0.003 / 0.002 / 0.001 deg, 0.04 / 0.03 / 0.02 px | 13 / 8 / 6 | 2.9 / 1.1 |
+  | | predict | 60 / 144 / 240 | 0 | at most 0.14 / 0.04 / 0.6 | 0.002 / 0.002 / 0.003 deg, 0.04 px | 12 / 7 / 6 | 1.1 / 0.03 |
+
+  What they show: at the original's rates prediction is the evenest and has no delay, its price a correction of up to
+  9 pixels (0.6 to 0.7 degrees as a roll begins or ends) eased over 62.5 ms; interpolation is nearly as even, exact
+  between its steps, but a step behind (63 ms), which puts another aircraft 36 pixels (14 m) from where it is at the
+  picture's moment; off shows each step for 30 to 60 ms (the uneven column ten times the others'). A key's effect needs
+  a step at these rates whatever the way (76 to 79 ms on average). With the world at 128 Hz and a frame at each step
+  every way is within a few hundredths of a degree a refresh, the delay 4 to 9 ms and a key 12 to 17 ms: the choice
+  between the ways matters little there. The easing over a step's time is evener than over 4 refreshes at 144 and 240
+  Hz (0.006 against 0.010 and 0.004 against 0.007 degrees) and the same at 60 Hz. Interpolation's Hermite curve
+  against the 128 Hz truth at the moment it stands for: within 0.02 m (another aircraft's place relative to the
+  player), so the player's eight poses of a step need not be handed over.
+
+  **The simulation at 128+128 and 256+256** (`--rates`, headless `--time`, `T_FREEF.MIS` for 200 s of its time, the
+  player and the mission's still objects; the AI and the moving objects are not built until M6): 45 µs of the PC's
+  time a second of the flight at 128+16, 75 µs at 128+128, 160 µs at 256+256; the slowest step 0.1 to 0.2 ms. The
+  phones (an estimate): the E7's 0.13 ms a step at 16 Hz (M3 above) gives about 2 ms a second; the world's own work a
+  step (the AI, M6) is multiplied by 8 at 128 Hz and by 16 at 256 Hz.

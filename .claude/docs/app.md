@@ -58,11 +58,12 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
        [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
-       [--smooth off|interpolate|predict] [--hidden-window]                       (a flight in the window)
+       [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
+       [--rates <player>+<world>]                                                  (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
-both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside]
+both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
                                                      (the modern pictures beside the classic frames)
@@ -112,6 +113,12 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   start of the flight's step, let go `held` steps later, 1 when not given; the names the trace's or the recorder's,
   `data::parseKeyScript`, `trace.md` "CTRL"): the same scripted controls in the head as the recorder writes, each read
   after its step. A wrong entry: its place, exit 1. Not with `--controls-from`.
+- `--rates <player>+<world>` (any flight; `reborn-headless` too): the player's flight model's and the world's steps a
+  second, `128+16` (the original's, the default), `128+128` or `256+256` (`sim.md` "The rates"); anything else: exit
+  2. Another than the original's is a deliberate deviation for measurements (the CPU's cost of a faster world, M5 step
+  8): recorded in the trace's head (`rates`, `trace.md`), and the quantities a step are not scaled to it yet, so the
+  flight is not the original's (at `128+128` the path flies as at 128+16 but the engines, the fuel, the controls'
+  keys, the autopilot and the time of day go eight times as fast; at `256+256` the aircraft also flies twice as fast).
 - `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): the split from the clock (`clock` in the head, the step field `time.ms` written): each step's
   frame at the time that trace's `time.ms` gives (a live flight the original flew with its own split); a time that
   reaches no step: exit 1. Not with `--split`.
@@ -132,6 +139,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--smooth off|interpolate|predict` (a flight in the window): the modern picture's smooth motion, above the settings'
   `smooth` (`render-modern.md` "Smooth motion"); anything else, or without a flight in the window (headless, the
   modern pictures): exit 2.
+- `--frame-pacing steps|original` (a flight in the window; else exit 2): `steps` (the default) moves each frame onto
+  the nearest step's moment ("A flight in the window", step 4), `original` keeps the original's pacing as it is. The
+  same trace either way.
 - `--fullscreen` (any window): borderless fullscreen at the start, above the settings' `fullscreen` (Alt+Enter
   switches it).
 - `--display-clock <hz>` (a flight in the window; 1 to 1000, else exit 2): the loop's clock goes on by a refresh of
@@ -252,7 +262,10 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    `0x13`, Pause) and a restart move that break off F12.
 4. The frame, when due: the window's keys into the key queue (and the trace's controls), the frame
    (`FlightRun::windowFrame` at the loop's clock's ms: its steps and its picture), its pacing ended (`present`, at the
-   wall clock's ms, or the loop's with the display clock). The moment the frame was due (the pacing's due time before
+   wall clock's ms, or the loop's with the display clock), then (`--frame-pacing steps`, the default) the next frame
+   moved onto the nearest step's moment (`FrameClock::alignNextToStep`, `sim.md` "The time loop": as many frames as
+   the original's pacing, each step's state known at its moment, so the smooth motion's delay is a step and not a
+   step and the frames' spacing; only at the normal speed). The moment the frame was due (the pacing's due time before
    it ran; the refresh's own at the first frame, or when it was more than a second late) is kept: the flight's time of
    the frame and the loop's clock since that moment go on together. The frame's snapshot is handed to the modern
    renderer whatever is shown (`ModernRenderer::takeFrame`: its smooth motion keeps the latest steps). A frame the flight ended in (the quit, a track's end,
@@ -301,7 +314,7 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`,
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
-| `smooth` | `off`, `interpolate`, `predict` | `off` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step and the frames' spacing behind, or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); the default by Marek's choice after M5 step 8's measurement |
+| `smooth` | `off`, `interpolate`, `predict` | `off` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); the default by Marek's choice after M5 step 8's measurement (`verification.md` "Performance") |
 
 ### The frame times
 
@@ -354,6 +367,10 @@ freef-times.txt` to see the refreshes' times):
 src\app\Release\reborn.exe --game <game> --mission T_FREEF.MIS --trace freef.trace --capture freef.bmp
 src\app\Release\reborn.exe --game <game> --mission T_FTOFF.MIS --trace ftoff.trace --capture ftoff.bmp
 ```
+
+The smooth motion's ways side by side (`render-modern.md` "Smooth motion", the numbers in `verification.md`
+"Performance"): the same flight with `--smooth off`, `--smooth interpolate` and `--smooth predict`, best fullscreen at
+the display's own rate (`--frame-times`' head names it: `display_millihz`).
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,

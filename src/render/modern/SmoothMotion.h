@@ -34,7 +34,7 @@ struct SmoothReport
     double momentUs = 0.0; // the picture's moment (µs of the flight's day): the latest frame's time and since
     double drawnUs = 0.0;  // the moment the poses drawn stand for
     double newestUs = 0.0; // the latest step's moment
-    double reachUs = 0.0;  // interpolation's delay, prediction's farthest (a step and the frames' spacing)
+    double reachUs = 0.0;  // interpolation's delay, prediction's farthest (a step and the steps' lateness)
     // Prediction's correction when a step came (0 otherwise): of the camera's subject, in world units and degrees,
     // and the largest of any object's (world units), and how many objects moved by one.
     double subjectJumpUnits = 0.0;
@@ -57,15 +57,23 @@ public:
     static constexpr size_t kMaxObjects = scene::FrameSnapshot::kMaxObjects;
     // The steps kept: interpolation's moment lies up to a step and the frames' spacing before the latest.
     static constexpr size_t kKeptSteps = 4;
-    // Prediction's correction eased away over so many refreshes.
+    // Prediction's correction eased away over a step's length of the picture's moment (the default: the same time
+    // at every refresh rate), over a time (setEaseUs), or over so many refreshes (setEaseRefreshes).
     static constexpr uint32_t kEaseRefreshes = 4;
     // Two kept steps farther apart than so many steps: a jump of the clock (the latest drawn at once). A frame runs a
     // step or two at the normal speed, a few more with the time sped up (Ctrl+A).
     static constexpr uint32_t kMostStepsApart = 64;
     // The picture's moment moved more than so many steps from the last refresh's: taken as it is (a clock set anew).
     static constexpr uint32_t kClockJumpSteps = 4;
-    // The frames' spacing: the largest advance of so many latest frames.
+    // The steps' lateness: how long after its moment a step's state came (the frame's time past the step's), the
+    // largest of so many latest steps. While it stays within kAlignedLagUs (the frames on the steps' moments, the
+    // window's pacing by the steps) it is the bound; else the frames' spacing (the largest advance of so many latest
+    // frames) is, as a step comes at the latest a frame after its moment. The bound is taken at once when it grows,
+    // followed down slowly (kLagFall of the picture's time) when it falls, so the delay it sets stays even.
+    static constexpr size_t kStepLags = 16;
     static constexpr size_t kFrameSpans = 16;
+    static constexpr double kAlignedLagUs = 2000.0;
+    static constexpr double kLagFall = 0.01;
 
     SmoothMotion() = default;
     SmoothMotion(const SmoothMotion&) = delete;
@@ -82,6 +90,12 @@ public:
     void setEaseRefreshes(uint32_t refreshes)
     {
         ease_ = refreshes;
+        easeUs_ = 0.0;
+    }
+    // The correction eased away over a time of the picture's moment (µs; 0 or less: a step's length).
+    void setEaseUs(double us)
+    {
+        easeUs_ = us > 0.0 ? us : kEaseStep;
     }
 
     // The window's hand-over: the snapshot of each simulation frame as it ran. A new step's is kept beside the latest
@@ -145,25 +159,31 @@ private:
     void pair(size_t slot);
     // The latest's object i in the step kept `back` before: its index there, or kMaxObjects.
     size_t indexBack(size_t i, size_t back) const;
-    double frameSpanUs() const;
+    double lateBoundUs() const;
+    void followLag(double momentUs);
     void unsmoothed(const scene::FrameSnapshot& snapshot);
     void interpolate(double momentUs, double stepUs);
     void predict(double momentUs, double stepUs, bool newStep);
     void composeCamera(const scene::FrameSnapshot& snapshot);
 
     SmoothWay way_ = SmoothWay::Off;
+    static constexpr double kEaseStep = -1.0;
     uint32_t ease_ = kEaseRefreshes;
+    double easeUs_ = kEaseStep; // > 0 a time, kEaseStep a step's length, 0 by refreshes
 
     // The latest steps' frames and their objects as step poses; each one's objects paired with the one before.
     std::array<scene::FrameSnapshot, kKeptSteps> frames_{};
     std::array<std::array<scene::smooth::StepPose, kMaxObjects>, kKeptSteps> steps_{};
     std::array<std::array<uint16_t, kMaxObjects>, kKeptSteps> paired_{}; // index + 1 in the step before, 0 none
     size_t newest_ = 0;
-    size_t kept_ = 0;                              // steps kept, the latest among them
-    uint64_t generation_ = 0;                      // new steps handed over
+    size_t kept_ = 0;                          // steps kept, the latest among them
+    uint64_t generation_ = 0;                  // new steps handed over
+    std::array<double, kStepLags> stepLags_{}; // the latest steps' lateness (µs of the simulation's time)
+    size_t stepLagNext_ = 0;
     std::array<double, kFrameSpans> frameSpans_{}; // the latest frames' advances (µs of the simulation's time)
     size_t frameSpanNext_ = 0;
     int64_t lastFrameMs_ = 0;
+    double lagUs_ = 0.0; // the lateness the reach uses (followLag)
 
     // The refreshes.
     scene::smooth::PictureClock clock_;
@@ -175,6 +195,7 @@ private:
     std::array<uint16_t, kMaxObjects> shownIds_{};
     size_t shownCount_ = 0;
     std::array<scene::smooth::Correction, kMaxObjects> corrections_{};
+    double correctedAtUs_ = 0.0; // the picture's moment the corrections were made at
 
     std::array<scene::smooth::SmoothPose, kMaxObjects> poses_{};
     size_t poseCount_ = 0;
