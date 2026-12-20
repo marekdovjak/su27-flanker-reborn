@@ -13,7 +13,8 @@ the mission and track files read with their records and a track's step records (
 with their heights, tiles, meshes and cells' objects (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
 airfields, weapon types, the gear's contact, the moving parts, the clouds) and the object kinds of `SHPLIB.LBB`'s
 `shplib.bin` (M3 step 4); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
-keys of the time of day and the HUD's layout (`models.md`, M4 step 4). It reads no file itself: the program reads them
+keys of the time of day and the HUD's layout (`models.md`, M4 step 4); the player's settings file `su27.ini`, its object
+detail (M4 step 8, "The settings"). It reads no file itself: the program reads them
 through the platform and gives `data` the bytes.
 
 ## Scope
@@ -55,6 +56,7 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/ViewTables.h`, `src/data/ViewTables.cpp` — the views' tables of `FSIM.LBB` (`scene.md` "The views").
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the 2D overlay's texts, formats, names and values of
   `FSIM.LBB` (`scene.md` "The 2D overlay").
+- `src/data/Settings.h`, `src/data/Settings.cpp` — the player's settings file `su27.ini` ("The settings").
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
   libraries' tests are in `lbb.md`, the pictures' and the fonts' in `pictures.md`, the trace's in `trace.md`, the
@@ -88,12 +90,13 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the sine's first quarter | `0x462454` | 258 unsigned 16-bit | `readTrigTables` |
 | the arctangent of 0 to 1 | `0x462658` | 257 unsigned 16-bit | `readTrigTables` |
 | the game's palette, its count for the nearest colour, the cockpit's kept colours | `0x47E380`, `0x462418`, `0x4632A0` | 236 RGB, a 32-bit count, 7 records (`pictures.md`) | `readGamePalette` |
-| the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the height on the ground (`+0x3B`), the stations' layout (`+0x5B`) | `readSimTables` |
+| the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the height on the ground (`+0x3B`), the stations' layout (`+0x5B`; its first 16 bits the count of stations, the model's stores' words: `scene.md` "The frame snapshot") | `readSimTables` |
 | the airfields | `0x463708` | 6 addresses of records of `0x80` bytes: when the runway is free again (`+6`), the reference point (`+0xA`), the length to the touchdown (`+0x16`), the heading (`+0x1E`, 16 bits) | `readSimTables` |
 | the sixth airfield of the files below `FM15` | `0x463608` | one such record | `readSimTables` |
 | the weapon types | `0x467D30` | 70 addresses (0: none) of records: the category in the kind's bits 8..15 (`+1`), the mass (`+0x1E`), the drag (`+0x22`, a byte), the pylon's kind (`+0x23`), the shot's kind (`+0x2D`) | `readSimTables` |
 | the gear's contact | `0x463B84` | the flight path's height on the ground, the drawn pose's height (32-bit), the contact point (3 × 16-bit) | `readSimTables` |
 | the moving parts' travel | `0x465948` | 7 × 16-bit | `readSimTables` |
+| the sides' kinds | `0x465918` | two tables of 8 × 16-bit, by an aircraft's side: the object kinds its model's state words 10 and 11 name (its markings; SCE 1.5: 0, 324, 326, 327, 325 and 0, 120, 121, 308, 321); read where it lies, 0 past the image | `readSimTables` |
 | the clouds' kinds, the clouds' generator's first state | `0x47BA80`, `0x47BAA0` | 8 × 32-bit, 32-bit | `readSimTables` |
 | the pictures' levels, fast time's first advance | `0x462BB0`, `0x462BA4` | 18 × {the period in ms, the spare ms, the times} (32-bit each), 32-bit ms (`sim.md` "The time loop") | `readSimTables` |
 | the switches' effects | `0x463868` | 4 records of 3 × 32-bit: the drag, the lift and the pitch moment of the gear, the flaps, the air brake and the chute at their whole travel | `readSimTables` |
@@ -150,6 +153,17 @@ and asks a `ShapeLookup` of the caller for each model (`sim`'s `loadGameData` gi
 1.5 keeps 361 of its 362 kinds (**verified** 2026-12-19). Tests (`tests/unit/data/ObjectKindsTests.cpp`): a list
 written by the test, models found, missing and damaged, the 362-kind limit, a list cut short or without its end, a
 name without its end.
+
+## The settings
+
+**Read** (and **verified** 2026-12-20 by the reference frames: the cells' objects of detail 1 to 3 are left out, as the
+game folder's `su27.ini` says). The player's settings file `su27.ini` in the game folder: the head "SU27" (32 bits)
+and the version `0x10A` (32 bits), a block of `0x3A` bytes, the network settings (`0x4E` bytes), the five sides' map
+colours (a byte each, the low 4 bits). The simulation's start reads it once; the block counts only when the head and
+the version are right and the network settings were read whole. Of the block the picture takes the **object detail**
+(`+0x35`, its low 2 bits): the cells' objects kept (`map.md` "The cells' objects"); without the block it stays what
+`FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The block's other bytes (the joystick, the sound, the mirrors) are not read
+yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp` (every platform), the frames for the game's file.
 
 ## SHA-256
 

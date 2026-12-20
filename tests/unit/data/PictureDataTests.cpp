@@ -3,6 +3,7 @@
 // and damaged; every platform. The player's own files: PictureDataGameTests.cpp (the desktop, with the game).
 #include "data/HudLayout.h"
 #include "data/PictureTables.h"
+#include "data/Settings.h"
 #include "data/TimeOfDay.h"
 
 #include "unit/Test.h"
@@ -163,6 +164,13 @@ void makeFile()
     {
         put16(at(kTileRadiiAddress + 2 * i), 6000 >> i);
     }
+    for (uint32_t i = 0; i < kSceneSlots; ++i)
+    {
+        put16(at(kSceneSlotsAddress + 2 * i), 0x8000 + i);
+    }
+    put8(at(kModelLodShiftAddress), 2);
+    put32(at(kDrawSeedAddress), 0x12345678);
+    put32(at(kObjectDetailAddress), 6);
 
     for (uint32_t i = 0; i < kTimeKeys; ++i)
     {
@@ -236,6 +244,13 @@ TEST_CASE("picture tables: read from a PE file at their places")
     CHECK(tables->groundDotPoints[23][1] == -4800);
     CHECK(tables->tileRadii[0] == 6000);
     CHECK(tables->tileRadii[6] == 93);
+    CHECK(tables->sceneSlots[0] == -0x8000);
+    CHECK(tables->sceneSlots[61] == -0x8000 + 61);
+    CHECK(tables->sceneSlots[62] == 0x5678); // the last two slots are the drawing's seed
+    CHECK(tables->sceneSlots[63] == 0x1234);
+    CHECK(tables->modelLodShift == 2);
+    CHECK(tables->drawSeed == 0x12345678);
+    CHECK(tables->objectDetail == 2); // 6 & 3
 }
 
 TEST_CASE("picture tables: damaged places refused")
@@ -478,4 +493,31 @@ TEST_CASE("HUD layout: a damaged layout is refused with its reason and place")
     {
         CHECK(hudLayoutErrorText(static_cast<HudLayoutError>(e)) != "an unknown error");
     }
+}
+
+TEST_CASE("settings: su27.ini's object detail, only with its head, version and network settings whole")
+{
+    std::array<uint8_t, 8 + kSettingsBlock + kSettingsNetwork + 5> file{};
+    const auto put32 = [&file](size_t at, uint32_t v)
+    {
+        for (size_t i = 0; i < 4; ++i)
+        {
+            file[at + i] = static_cast<uint8_t>(v >> (8 * i));
+        }
+    };
+    put32(0, kSettingsMagic);
+    put32(4, kSettingsVersion);
+    file[8 + kSettingsObjectDetail] = 0x06;
+    Settings s = readSettings(file);
+    CHECK(s.read);
+    CHECK(s.objectDetail == 2);
+    // The sides' colours are not needed; the network settings are.
+    CHECK(readSettings(std::span<const uint8_t>(file.data(), 8 + kSettingsBlock + kSettingsNetwork)).read);
+    CHECK_FALSE(readSettings(std::span<const uint8_t>(file.data(), 8 + kSettingsBlock + kSettingsNetwork - 1)).read);
+    put32(4, kSettingsVersion + 1);
+    CHECK_FALSE(readSettings(file).read);
+    put32(4, kSettingsVersion);
+    file[0] = 's';
+    CHECK_FALSE(readSettings(file).read);
+    CHECK_FALSE(readSettings({}).read);
 }

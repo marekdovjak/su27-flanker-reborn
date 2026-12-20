@@ -1,5 +1,7 @@
 #include "render/classic/Primitives.h"
 
+#include "core/X86.h"
+
 #include <array>
 #include <iterator>
 
@@ -145,6 +147,24 @@ void Painter::lineClipped(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
         sink_->add(p);
     }
     raster_.lineClipped(x1, y1, x2, y2);
+}
+
+void Painter::polyline(int32_t count, std::span<const Corner> points, int32_t closed)
+{
+    const int32_t lines = core::x86::sub(count, int32_t{1});
+    size_t at = 0;
+    for (int32_t i = 0; i < lines; ++i, ++at)
+    {
+        if (at + 1 >= points.size())
+        {
+            return;
+        }
+        lineClipped(points[at].x, points[at].y, points[at + 1].x, points[at + 1].y);
+    }
+    if (closed != 0 && at < points.size())
+    {
+        lineClipped(points[at].x, points[at].y, points[0].x, points[0].y);
+    }
 }
 
 void Painter::pixel(int32_t x, int32_t y, uint8_t colour)

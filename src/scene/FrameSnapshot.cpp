@@ -36,7 +36,71 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
         out.flags = object->flags;
         out.side = object->side;
         out.drawn = object->drawn;
+        out.afterGround = false;
+        out.states = {};
+        out.stateCount = object == &world.player ? playerStateWords(world, out.states) : uint8_t{0};
     }
+}
+
+uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStateWords>& states)
+{
+    namespace x86 = core::x86;
+    const sim::PlayerAircraft& p = world.player;
+    const data::SimTables& tables = world.game.tables;
+    const auto fraction = [&](size_t part)
+    {
+        const int32_t whole = tables.switchTravel[part];
+        const auto q = x86::idiv(int64_t{x86::shl(int32_t{p.switches.travel[part]}, 14)}, whole);
+        return static_cast<int16_t>(q.quotient);
+    };
+    states = {};
+    // The aircraft's: word 0 its lamps (the chute out: 4), the switches' parts 0, 1, 2 and 6 as fractions of their
+    // travel, its number, its side's two kinds, the stores' kinds from station 1 on.
+    uint16_t lamps = 0;
+    if ((p.switches.on & sim::Switches::kChute) != 0)
+    {
+        lamps |= 4;
+    }
+    states[4] = fraction(0);
+    states[5] = fraction(1);
+    states[6] = fraction(2);
+    states[9] = fraction(6);
+    states[12] = static_cast<int16_t>(p.number + 0x68);
+    const size_t side = p.side < 8 ? p.side : 0;
+    states[10] = tables.sideKinds[0][side];
+    states[11] = tables.sideKinds[1][side];
+    const int16_t stations =
+        p.typeIndex < tables.aircraftTypes.size() ? tables.aircraftTypes[p.typeIndex].stationCount : int16_t{0};
+    for (int32_t n = 1; n < stations && n < static_cast<int32_t>(p.stations.station.size()) &&
+                        static_cast<size_t>(17 + n) < states.size();
+         ++n)
+    {
+        const int32_t weapon = p.stations.station[static_cast<size_t>(n)].weapon;
+        const bool known = weapon >= 0 && static_cast<size_t>(weapon) < tables.weaponTypes.size() &&
+                           tables.weaponTypes[static_cast<size_t>(weapon)].present;
+        states[static_cast<size_t>(17 + n)] =
+            known ? static_cast<int16_t>(tables.weaponTypes[static_cast<size_t>(weapon)].pylonKind) : int16_t{0};
+    }
+    // The player's: moving and intact (ejected: moving and down), the controls, the leading edge, the engine, the
+    // angle of attack, the Mach number.
+    if ((p.cockpit & sim::kCockpitEjected) != 0)
+    {
+        lamps |= 0x112;
+    }
+    else
+    {
+        lamps |= 0x11;
+    }
+    states[0] = static_cast<int16_t>(lamps);
+    states[1] = static_cast<int16_t>(x86::shl(int32_t{p.controls.roll}, 2));
+    states[2] = static_cast<int16_t>(x86::shl(int32_t{p.controls.pitch}, 2));
+    states[3] = static_cast<int16_t>(x86::shl(int32_t{p.controls.rudder}, 2));
+    states[16] = static_cast<int16_t>(x86::idiv(int64_t{x86::shl(p.leadingEdge, 14)}, int32_t{0x222}).quotient);
+    states[13] = static_cast<int16_t>(p.engines.rpm[0]);
+    states[14] = p.speed > 0x28 ? p.alpha : int16_t{0};
+    states[15] = p.regime == 0 ? p.alpha : int16_t{0x400};
+    states[17] = p.mach;
+    return static_cast<uint8_t>(kModelStateWords);
 }
 
 bool addFrameInputs(const FrameSnapshot& s, data::FrameInputs& inputs)

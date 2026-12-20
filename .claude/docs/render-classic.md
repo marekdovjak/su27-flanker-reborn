@@ -12,16 +12,18 @@ pipeline computes the same as the original's routines bit for bit through `core`
 over tens of millions of inputs), "Tests"; and the primitives the original drew in every reference frame, drawn
 again by this rasteriser, give the original's 3D world and its final picture pixel for pixel (**verified** 2026-12-20,
 384 frames, `frame-replay-*`: `frames.md` "frame-replay"). The world's sky, sun and ground make their draw items as the
-original's do (M4 step 7): in every reference frame their primitives are the original's, and where no object is in
-view the world's picture is the original's pixel for pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay
-is drawn by it item by item (M4 step 9; "The 2D overlay"). **Planned**: the objects' models and the cells' objects
-(step 8), the cloud layer and the radar screen's map (M6), classic smooth (M6f).
+original's do (M4 step 7), and the objects too, the object list's and the cells' (M4 step 8: their models, glyphs and
+pixels, the models' levels of detail, faces, shading, shadows and parts): in every reference frame of the six flights,
+both views, the world's primitives are the original's in their order and its 3D world is the original's pixel for
+pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it item by item (M4 step 9; "The 2D
+overlay"). **Planned**: the smoke, the trails and the effects (with their simulation), the cloud layer and the radar
+screen's map (M6), classic smooth (M6f).
 
 ## Scope
 
 Owns: `src/render/classic/`: the rasteriser (its target, drawing state and routines, what it does where the original
 fails), the camera, the transforms, the clipper, the draw list, the world's drawing (the sky, the sun, the tiles' tree
-and its items, the ground's dots), the primitives recorded as the frames name them, the map's blocks the drawing keeps,
+and its items, the ground's dots, the objects and their models), the primitives recorded as the frames name them, the map's blocks the drawing keeps,
 and the frame presenter. Does not own: the map's files and their records (`map.md`), the picture's tables read from
 `FSIM.LBB` (`models.md`), the pose math
 under the pipeline (`core.md` "The pose math", the camera's inverse included), the GL layer under the presenter
@@ -46,14 +48,18 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/WorldDraw.h`, `src/render/classic/WorldDraw.cpp` — `WorldDraw` (the world's scene: the sky, the
   sun, the tiles' tree and items, the ground's dots, drawn), `TerrainBlocks` (the map's blocks it keeps),
   `terrainOutcode`, the anomalies.
+- `src/render/classic/WorldObjects.cpp` — the objects: the object list's and the cells' items, a model's item drawn
+  (its model, its parts, the shading of its colours), the scene's slots.
+- `src/render/classic/ObjectModels.h`, `src/render/classic/ObjectModels.cpp` — every object kind's numbers and model
+  loaded as the original's start loads them (`loadObjectModels`).
 - `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
   a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
-- `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand; every
-  platform.
+- `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
+  world's and the objects' drawing on tables and models written by the tests; every platform.
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
@@ -347,15 +353,15 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   their own instead of the call stack (at most as many as the entries), the left one always first, which keeps the
   phones' short stacks out of it.
 - **The kinds** (`DrawItemKind`): the controls' indicator, the ground's dots, a polygon, points, a picture, a glyph, a
-  pixel, a model, smoke (what the world's draw: "The items drawn"; the others **planned** with the steps that make
-  them, M4 step 8, M6).
+  pixel, a model, smoke (what the world's draw: "The items drawn", "The objects"; smoke **planned**, M6).
 
 ## The world: the sky, the sun and the ground
 
 All **read** from the original's code; **verified** 2026-12-20 by the reference frames ("Tests"). `WorldDraw::draw`
-makes the view camera's scene for the world (the original's `DrawScene` with its world, its objects left for M4 step 8)
-from a `WorldView` (the camera's pose, the view's rectangle and corners as the views placed them, the time of day's
-camera flags, sun and light, the cloud layer) and draws it through a `Painter`.
+makes the view camera's scene for the world (the original's `DrawScene` with its world) from a `WorldView` (the
+camera's pose, the view's rectangle and corners as the views placed them, the time of day's camera flags, sun and
+light, the cloud layer, the objects with their drawn poses and state words, the subject not drawn, the simulation's
+steps, the object detail) and draws it through a `Painter`.
 
 ### The scene
 
@@ -365,8 +371,10 @@ camera flags, sun and light, the cloud layer) and draws it through a `Painter`.
 - The clip state pushed: the view centre the view's origin, the clip rectangle narrowed to the view (relative to the
   centre); nothing is drawn when it is empty; both put back after.
 - The list begun, the sun's direction into camera space, the root transform (the camera's own pose at shift 0); the
-  world's own transform from it; then the sky, the sun (the sky's chain: the sky first), the ground; the list sorted
-  and drawn from the farthest; the root unlinked.
+  world's own transform from it; then the object list's objects (not those on the ground, `0x800`, which the cells
+  hold, nor the smoke, the trails and the effects), the sky, the sun (the sky's chain: the sky first), the ground with
+  the cells' objects, then the smoke, the trails and the effects; the list sorted and drawn from the farthest; the root
+  unlinked. In the cockpit view the subject's kind is 0 while the scene is made: it is not drawn.
 - The engine's colours are frame indices from the colour base 10 (set at the original's start); a polygon's outline
   sets its own colour and then 14, so every outline is drawn in 14 (the original's slip, kept).
 
@@ -410,7 +418,8 @@ tree from level 0:
 - **Level 0**: the region's tile (none: its quarters), lowered by `0x200` units along up, at shift 7, projected when it
   needs no clipping; given up (and left lowered) when its unit is 9 or more above its shift; its items drawn, then its
   quarters. **Level 2**: the sub-block (none: nothing below it), lowered a quarter as much, at shift 5. **Level 4**: the
-  cell's tile at shift 3 (the cell's objects: step 8); its quarters only when the flags have `0x200`. **Level 6**: the
+  cell's tile at shift 3, then the cell's objects ("The objects"; a fault in the tile leaves them out); its quarters
+  only when the flags have `0x200`. **Level 6**: the
   ground's dots. Levels 1, 3 and 5 only divide.
 - **The quarters**: from the corner, round: a quarter's edges are the region's `>> level`, the block coordinates move by
   `16 >> level`.
@@ -444,6 +453,52 @@ A polygon sets its colours, fill mode and pattern and is drawn (unless its colou
 clipped lines; points are a symbol each in the item's colour (or a pixel each without a symbol); the dots as above;
 the sun's picture. The pool and the list's limits are the original's ("The draw list"); where the original writes
 through an item the full pool did not give, the item is left out (`WorldAnomaly::PoolNull`).
+
+### The objects
+
+All **read** from the original's code; **verified** 2026-12-20 by the reference frames ("Tests"). The kinds' numbers
+(radius, draw distance, flags) and models are `ObjectModels`, loaded by `loadObjectModels` as the original's start loads
+them (`data.md` "The object kinds", `models.md` "The models"); a kind whose model is missing or refused draws nothing.
+
+- **An object of the list** (`drawObject`): its kind without a model: nothing. Its distance from the camera (the
+  camera's units) beyond the kind's draw distance: nothing. Its place in camera space (64-bit, times the camera's
+  scale `>> 14`) and the kind's sphere (radius `<< 5`) out of view: nothing. A kind drawn nearer than 20,000 is, beyond
+  half its draw distance, a dot, for an aircraft (`0x10000`) only: beyond three quarters a pixel, else the far glyph
+  (the dots' fifth symbol), both in colour 8, at the place `half × x / z` (each `>> 5`). Else a model's item: the kind,
+  the sphere test's result, the level of detail's distance (`distance - distance / 4`, 16 bits, `<<` the models'
+  distance shift), its pose (the camera's composed with the drawn pose), its state words (`scene.md` "The model's state
+  words"). The item's depth is the distance. The pool asks 0x12A bytes for a model, 0xD for a glyph, 9 for a pixel.
+- **A cell's objects** (`drawCellObjects`, the ground's transform at level 4): the kept entries (`map.md` "The cells'
+  objects", the object detail of `data.md` "The settings"), each: no model: nothing; its distance (16 bits) beyond the
+  draw distance: nothing; its sphere (radius shifted by `5 - unit`) out of view: nothing. While the kind's radius is at
+  least the distance `>> 7` a model's item: the distance `<<` the shift, the ground's axes reordered (1, 2, 0) turned by
+  the entry's heading (negated), at its place `<< 3` (64-bit); a full pool ends the cell. Else a dot: a pixel when
+  `distance >> 8` is beyond the draw distance, else the glyph. The depth: `0x7F9A` for the flat kinds (`0x40`),
+  `0x7FFA` for the craters (`0x80`), else the distance.
+- **A model's item** (`drawModelItem`): a transform of the item's pose, prepared at shift 0 with the item's sphere
+  result; the model drawn with the item's state words as its colours (none: the model's own); a division fault ends
+  the item (`WorldAnomaly::ModelFault`).
+- **A model** (`drawModel`): an object's own model keeps half its size (the light points). Its colours: those given,
+  else its own table (or the 64 default colours). Its **shadow** (an object's own model or one inside a part, the
+  camera's flag 1, within the shadow's distance): the shadow's faces through the camera's pose sheared along the sun
+  onto the ground, in black, fill mode 2, the shadow's pattern; its parts too (then the model's own faces are not
+  drawn inside a part's shadow). Then at the model's shift, projected to pixels when no clipping is needed and the
+  model is beyond 1.5 sizes. Its **level of detail** (`models.md` "The tables"); its vertices; its **side** (the one
+  the eye is most in front of, none: nothing). The faces: lines and loops at the levels with flag 2 (a polyline of
+  clipped lines); a polygon (kind 4 only with flag 1) in its front or back colour by the side its first corner's
+  normal faces, shaded lit (bit 14 and the level's flag 4: the sun's light along the normal turned into the camera's
+  frame, plus the ambient) or flat; a patterned face in its colour and pattern, transparent (fill 2), one colour (fill
+  0) or two (fill 1), then its outline with flag 2; light points at night only, by the distance against the half size
+  markers, or the dots' symbols 0, 2 or 4; parts. A smooth polygon is drawn flat (the software driver).
+- **The shading**: a colour word resolved (bit 15: the scene's slots with bit 14, else the model's colours); flat:
+  the ramp drawn of its low 5 bits; self-lit (bit 4) or no brightness: that ramp's base index; else the ambient times
+  the brightness (bits 8..11 `<< 4`) `>> 14`. Lit: the default brightness and ramp of the low 4 bits when its own is
+  0. A shade from a ramp and a light (0..255): ramp 0 grey, 32 shades from `0x10` (`light >> 3`), the others 16 from
+  `(ramp + 2) << 4` (`light >> 4`; ramp `0xE` is 7, else the low 3 bits with 7 as 0); the fill solid.
+- **A part** (`drawParts`, `models.md` "The parts"): hidden when its visibility's slot bit is set (the word inverted
+  unless `0x80`); a transform of its own from the current one, its pivot moved in; the commands in order, the
+  random numbers from the drawing's seed (`models.md` "The picture's tables"); an axis flipped toggles the mirrored
+  flag; then its model: the nested one (detail 0), the kind's (below 363, detail 1) or the kind a colour slot names.
 
 ### The primitives recorded
 
@@ -492,13 +547,21 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
 - `tests/unit/render/WorldDrawTests.cpp`, every platform: the primitives' hash, kinds and records; a painter's calls
   with their state; the map's blocks read once each; the bands cover a level view, far to near; a tile's polygon by its
   style nearer than the bands; the sun straight ahead, its glare and picture, none below a cloud layer.
+- `tests/unit/render/WorldObjectsTests.cpp`, every platform: an object near as its model, farther a glyph and a
+  pixel (an aircraft only), nothing past its draw distance, the cockpit's subject and the objects on the ground left
+  out; a colour word shaded flat by the ambient and its ramp, grey, self-lit, the scene's blinking slot, a face not
+  drawn; a patterned face transparent, of one colour and of two; a part drawn and hidden by its slot's bit (inverted or
+  not); the shadow by day only, black in the shadow's pattern.
 - `tests/unit/render/WorldDrawGameTests.cpp` (the desktop, with the game and the reference frames): every frame of both
   runs of the six flights drawn from its own recorded inputs: the camera's scale and half sizes, the glare, and our
   primitives found among the recorded world's, each depth's as a block in the depths' order (inside a block in any
   order: the original's quicksort orders equal depths by what else the list holds; the objects' between); where the
   lists are the same, the world's picture inside the view pixel for pixel. **Verified** 2026-12-20: 384 frames, all
-  57,934 of our primitives found; 122 frames (those with no object in view) the same list and the same picture.
-- `frame-<flight>` (with the app, the game and the reference frames): `verification.md` "The pictures' ratchet".
+  57,934 of our primitives found; 122 frames (those with no object in view) the same list and the same picture. It
+  draws no objects (the player's state needs the flight): `frame-<flight>` does.
+- `frame-<flight>` (with the app, the game and the reference frames): `verification.md` "The pictures' ratchet". With
+  the objects: **verified** 2026-12-20, every frame of the six flights (192 frames, both views), the world's
+  primitives the recorded ones in their order and the 3D world's picture inside the view the same pixel for pixel.
 - `tests/unit/fsimcode/PipelineOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the player's `FSIM.LBB`
   mapped as in `core.md` "Tests", each routine called with the original's records built from this program's and the
   results compared field for field, the division faults as the CPU raises them. Compared: the camera's inverse (3

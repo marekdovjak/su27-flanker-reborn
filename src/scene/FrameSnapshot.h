@@ -20,7 +20,11 @@ class World;
 namespace reborn::scene
 {
 
-// An object as the picture draws it.
+// The most state words an object gives its model (an aircraft's).
+inline constexpr size_t kModelStateWords = 0x1C;
+
+// An object as the picture draws it: its drawn pose, and the state words its model's parts and colours read (the
+// original's drawState: an aircraft's gear, flaps and controls, its side's kinds, its stores).
 struct DrawnObject
 {
     uint16_t id = 0;
@@ -28,7 +32,13 @@ struct DrawnObject
     uint32_t flags = 0;
     uint8_t side = 0;
     core::fixed::Pose drawn{};
+    bool afterGround = false; // the smoke, the trails and the effects: drawn after the ground
+    uint8_t stateCount = 0;   // 0: the model's own colours
+    std::array<int16_t, kModelStateWords> states{};
 };
+
+// The state words of the player's aircraft (PlayerAircraft's drawState).
+uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStateWords>& states);
 
 struct FrameSnapshot
 {

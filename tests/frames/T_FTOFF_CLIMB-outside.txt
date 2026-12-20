@@ -3,5 +3,5 @@
 # inside the view, allow-final of the final picture, that may differ from the original's beyond the two recordings'
 # noise; lowered as M4's steps land (the objects come with step 8, the cockpit's instruments with M6e), never raised.
 args --mission T_FTOFF.MIS --steps 3200 --seed 1234 --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640 --view outside
-allow 11953
-allow-final 11953
+allow 0
+allow-final 0

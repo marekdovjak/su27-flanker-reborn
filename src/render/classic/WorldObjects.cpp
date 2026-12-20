@@ -1,0 +1,1140 @@
+// The world's objects (.claude/docs/render-classic.md "The objects"): the object list's objects (SimObject_draw) and
+// the cells' objects (CellObjects_draw) as draw items, a model's item drawn (ModelItem_draw) with its model (DrawModel),
+// its parts' tree (DrawModelParts) and the shading of its colours (ShadeColourLit, ShadeColourFlat, SetShadedColour).
+// Every routine computes as the original's does, through core's x86 layer.
+#include "render/classic/WorldDraw.h"
+
+#include "render/classic/Shading.h"
+
+#include "core/FixedMath.h"
+#include "core/X86.h"
+#include "sim/SimObject.h"
+
+
+namespace reborn::render::classic
+{
+
+namespace x86 = core::x86;
+namespace fixed = core::fixed;
+using core::fixed::Vector3i;
+
+namespace
+{
+constexpr uint16_t kFlagDay = 0x1;   // the camera's flag: the shadows drawn
+constexpr uint16_t kFlagSun = 0x2;   // the sun's window (5:00..21:00): no light points
+constexpr uint16_t kFlagDusk = 0x40; // the scene's slot 5
+constexpr uint16_t kFlagTwilight = 0x80; // the scene's slot 6
+constexpr uint16_t kFlagRadarMap = 0x4000;
+
+// The model draw flags (the original's global).
+constexpr uint32_t kDrawObjectModel = 0x1; // the object's own model: half its size kept, its shadow drawn
+constexpr uint32_t kDrawInside = 0x2;      // inside a part or the shadow
+constexpr uint32_t kDrawMirrored = 0x10;   // toggled by every axis a part's command flips
+
+// An object kind's flags the drawing reads.
+constexpr uint16_t kKindFlat = 0x40;
+constexpr uint16_t kKindCrater = 0x80;
+constexpr uint16_t kKindOnGround = 0x800;
+constexpr int32_t kDepthFlat = 0x7F9A;
+constexpr int32_t kDepthCrater = 0x7FFA;
+
+// What the makers ask of the pool, the far objects' colour and glyph, the light points' symbols.
+constexpr uint32_t kAskModel = 0x12A;
+constexpr uint32_t kAskGlyph = 0xD;
+constexpr uint32_t kAskPixel = 9;
+constexpr uint8_t kFarColour = 8;
+constexpr size_t kFarGlyph = 4;   // the dots' fifth symbol
+constexpr size_t kLightSmall = 0; // the first: 1 x 1
+constexpr size_t kLightMiddle = data::kTerrainPointSymbol;
+constexpr int32_t kNearKinds = 20000; // a kind drawn nearer than this is a dot beyond half of it (aircraft only)
+constexpr int32_t kKindsWithShape = 0x16B;
+
+// A model's level of detail when the model has no levels.
+constexpr uint8_t kLevelDetail = data::kModelLevelDetail;
+constexpr uint8_t kLevelLines = data::kModelLevelLines;
+constexpr uint8_t kLevelLit = data::kModelLevelLit;
+
+
+int16_t low16(int32_t value)
+{
+    return static_cast<int16_t>(value);
+}
+
+Vector3s negated(const Vector3s& v)
+{
+    return {x86::neg(v.x), x86::neg(v.y), x86::neg(v.z)};
+}
+} // namespace
+
+// ---- the colour slots ----
+
+int32_t WorldDraw::ColourSlots::word(int32_t index, WorldDraw& owner) const
+{
+    const size_t at = 2 * static_cast<size_t>(index);
+    if (index < 0 || at + 2 > bytes.size())
+    {
+        owner.reportModel(WorldAnomaly::ModelData, "a model's colour slot past its table");
+        return 0;
+    }
+    return static_cast<int16_t>(bytes[at] | bytes[at + 1] << 8);
+}
+
+void WorldDraw::reportModel(WorldAnomaly kind, std::string_view message)
+{
+    report(kind, message);
+}
+
+int32_t WorldDraw::sceneSlot(int32_t index)
+{
+    if (index < 0 || static_cast<size_t>(index) >= slots_.size())
+    {
+        report(WorldAnomaly::ModelData, "a scene's slot past the table");
+        return 0;
+    }
+    // The last two slots are the drawing's random generator's seed, as it stands.
+    constexpr int32_t kSeedSlot = static_cast<int32_t>((data::kDrawSeedAddress - data::kSceneSlotsAddress) / 2);
+    if (index == kSeedSlot)
+    {
+        return static_cast<int16_t>(drawSeed_);
+    }
+    if (index == kSeedSlot + 1)
+    {
+        return static_cast<int16_t>(drawSeed_ >> 16);
+    }
+    return slots_[static_cast<size_t>(index)];
+}
+
+// The scene's slots as the picture finds them: FSIM.LBB's, then the night's light points (the time of day's refresh,
+// before 5:00 and after 21:00), the blink clocks the steps write, the dusk's and the twilight's by the camera's flags.
+void WorldDraw::setSceneSlots()
+{
+    slots_ = tables_.sceneSlots;
+    const uint16_t flags = view_->cameraFlags;
+    slots_[0] = (flags & kFlagSun) != 0 ? int16_t{0} : int16_t{7};
+    const uint32_t clock = view_->clock;
+    const int16_t steps = static_cast<int16_t>(clock);
+    slots_[1] = low16(x86::mul(int32_t{steps}, int32_t{-0xCC}));
+    slots_[2] = low16(x86::mul(int32_t{steps}, int32_t{-0x155}));
+    uint32_t phase = clock % 0x60;
+    if (phase > 0x30)
+    {
+        phase = 0x60 - phase;
+    }
+    slots_[3] = low16(static_cast<int32_t>(phase << 12) / 0x30 - 0x800);
+    phase = clock % 0x30;
+    if (phase > 0x18)
+    {
+        phase = 0x30 - phase;
+    }
+    slots_[4] = low16(static_cast<int32_t>(phase << 11) / 0x18);
+    slots_[7] = (clock & 0x10) == 0 ? int16_t{0x1F} : int16_t{8};
+    slots_[5] = (flags & kFlagDusk) != 0 ? int16_t{0x1E} : int16_t{0};
+    slots_[6] = (flags & kFlagTwilight) != 0 ? int16_t{0x1F} : int16_t{0};
+}
+
+// ---- the shading ----
+
+// The shading (Shading.h), its fill solid.
+void WorldDraw::shadeFlat(uint16_t colour)
+{
+    Rasteriser& raster = painter_->rasteriser();
+    raster.setFillMode(0);
+    raster.setColour(flatColour(tables_, colour, camera_.ambient, kColourBase));
+}
+
+void WorldDraw::shadeLit(const Vector3s& normal, uint16_t colour)
+{
+    Rasteriser& raster = painter_->rasteriser();
+    raster.setFillMode(0);
+    raster.setColour(litColour(tables_, colour, normal, camera_.current->pose.axes, camera_.sunDirCamera,
+                               camera_.sunLight, camera_.ambient, kColourBase));
+}
+
+// ---- the object list's objects ----
+
+void WorldDraw::drawObjects(bool afterGround)
+{
+    if (models_ == nullptr)
+    {
+        return;
+    }
+    for (const scene::DrawnObject& object : view_->objects)
+    {
+        if ((object.flags & sim::kObjectOnGround) != 0 || object.afterGround != afterGround)
+        {
+            continue;
+        }
+        drawObject(object);
+    }
+}
+
+// SimObject_draw: nothing for a kind without a model, beyond its draw distance or out of view; a kind drawn nearer
+// than 20,000 is beyond half of it a dot (a pixel beyond three quarters, else a glyph), an aircraft only; else the
+// model in the drawn pose, with the object's state words.
+void WorldDraw::drawObject(const scene::DrawnObject& object)
+{
+    Camera& c = camera_;
+    const uint32_t kind = view_->hiddenId != 0 && object.id == view_->hiddenId ? 0 : object.kind;
+    const data::ModelShape* shape = models_->shape(kind);
+    if (shape == nullptr)
+    {
+        return;
+    }
+    const data::ObjectKind& type = models_->kinds[kind & 0x1FF];
+    const int32_t distance = c.distanceTo(object.drawn.position);
+    if (type.drawDistance < distance)
+    {
+        return;
+    }
+    Vector3i at = fixed::toOuter(c.current->pose, object.drawn.position);
+    at = {fixed::mulShift14Wide(at.x, c.scale.x), fixed::mulShift14Wide(at.y, c.scale.y),
+          fixed::mulShift14Wide(at.z, c.scale.z)};
+    const int32_t clip = sphereInView(at.x, at.y, at.z, x86::shl(int32_t{type.radius}, 5), c.scale.z);
+    if (clip < 0)
+    {
+        return;
+    }
+    if (type.drawDistance < kNearKinds && x86::sar(int32_t{type.drawDistance}, 1) < distance)
+    {
+        if ((object.flags & sim::kObjectAircraft) == 0)
+        {
+            return;
+        }
+        const int32_t across = x86::sar(at.z, 5);
+        const auto x = x86::idiv(int64_t{x86::mul(int32_t{c.halfWidth}, x86::sar(at.x, 5))}, across);
+        const auto y = x86::idiv(int64_t{x86::mul(int32_t{c.halfHeight}, x86::sar(at.y, 5))}, across);
+        if (x.faulted() || y.faulted())
+        {
+            report(WorldAnomaly::ObjectFault, "an object's dot: a division fault (the object left out)");
+            return;
+        }
+        Item item;
+        item.x = low16(x.quotient);
+        item.y = low16(y.quotient);
+        item.colour = kFarColour;
+        if (x86::mul(x86::sar(int32_t{type.drawDistance}, 2), int32_t{3}) < distance)
+        {
+            if (!list_.allocate(kAskPixel))
+            {
+                return;
+            }
+            item.kind = DrawItemKind::Pixel;
+        }
+        else
+        {
+            if (!list_.allocate(kAskGlyph))
+            {
+                return;
+            }
+            item.kind = DrawItemKind::Glyph;
+        }
+        add(item, drawItemBytes(item.kind), distance, {});
+        return;
+    }
+    if (!list_.allocate(kAskModel) || modelItemCount_ >= modelItems_.size())
+    {
+        return;
+    }
+    ModelItem& model = modelItems_[modelItemCount_];
+    model = ModelItem{};
+    model.kind = kind;
+    model.clip = low16(clip);
+    const int16_t near = x86::sub(low16(distance), low16(x86::sar(distance, 2)));
+    model.lodDistance = low16(x86::shl(int32_t{near}, tables_.modelLodShift & 0x1F));
+    model.pose = fixed::compose(c.current->pose, object.drawn);
+    model.stateCount = object.stateCount;
+    for (size_t i = 0; i < object.states.size() && i < object.stateCount; ++i)
+    {
+        model.states[2 * i] = static_cast<uint8_t>(object.states[i]);
+        model.states[2 * i + 1] = static_cast<uint8_t>(static_cast<uint16_t>(object.states[i]) >> 8);
+    }
+    Item item;
+    item.kind = DrawItemKind::Model;
+    item.first = static_cast<uint32_t>(modelItemCount_);
+    if (add(item, drawItemBytes(DrawItemKind::Model, model.stateCount), distance, {}))
+    {
+        ++modelItemCount_;
+    }
+}
+
+// ---- the cells' objects ----
+
+// CellObjects_draw: each kept object whose kind has a model, within its draw distance and in view: its model while
+// its radius is at least 1/128 of the distance (the camera's axes turned by its heading, at its place), farther a
+// glyph and farthest a pixel; the flat kinds and the craters at their fixed depths.
+void WorldDraw::drawCellObjects(const data::MapCell& cell)
+{
+    if (models_ == nullptr || !cell.hasObjects)
+    {
+        return;
+    }
+    Camera& c = camera_;
+    const Transform& view = *c.current;
+    const int16_t radiusShift = static_cast<int16_t>(5 - view.unit);
+    const uint16_t kindMask =
+        (static_cast<uint16_t>(c.flags) & kFlagRadarMap) != 0 ? static_cast<uint16_t>(~kKindOnGround) : uint16_t{0};
+    const core::fixed::Axes axes = {{view.pose.axes.axis[1], view.pose.axes.axis[2], view.pose.axes.axis[0]}};
+    const data::CellObjectList list = cell.objectList();
+    for (int32_t i = 0; i < list.count(); ++i)
+    {
+        const data::CellObjectRecord entry = list.entry(i);
+        if (!data::cellObjectKept(entry, models_->kinds, view_->objectDetail))
+        {
+            continue;
+        }
+        const uint32_t kind = entry.kind & 0x1FF;
+        const data::ObjectKind& type = models_->kinds[kind];
+        if (models_->shape(kind) == nullptr || (kindMask != 0 && (kindMask & type.flags) == 0))
+        {
+            continue;
+        }
+        const Vector3s at = {entry.z, entry.x, entry.y};
+        const int16_t distance = low16(view.distanceTo(at));
+        if (distance > type.drawDistance)
+        {
+            continue;
+        }
+        int16_t radius = type.radius;
+        if (radiusShift > 0)
+        {
+            radius = low16(x86::shl(int32_t{radius}, radiusShift));
+        }
+        else if (radiusShift < 0)
+        {
+            radius = low16(x86::sar(int32_t{radius}, -radiusShift));
+        }
+        Vector3s screen{};
+        const int16_t clip = low16(c.sphereInView(screen, at, radius));
+        if (clip < 0)
+        {
+            continue;
+        }
+        Item item;
+        if (type.radius >= low16(x86::sar(int32_t{distance}, 7)))
+        {
+            if (!list_.allocate(kAskModel) || modelItemCount_ >= modelItems_.size())
+            {
+                return; // the pool is full: the rest of the cell is not drawn
+            }
+            ModelItem& model = modelItems_[modelItemCount_];
+            model = ModelItem{};
+            model.kind = kind;
+            model.clip = clip;
+            model.lodDistance = low16(x86::shl(int32_t{distance}, tables_.modelLodShift & 0x1F));
+            model.pose.axes = axes;
+            const Vector3i offset = {x86::shl(int32_t{entry.z}, 3), x86::shl(int32_t{entry.x}, 3),
+                                     x86::shl(int32_t{entry.y}, 3)};
+            model.pose.position = fixed::toOuter(view.pose, offset);
+            if (entry.heading != 0)
+            {
+                fixed::turnHeading(models_->trig->tables(), model.pose.axes, x86::neg(int32_t{entry.heading}));
+            }
+            item.kind = DrawItemKind::Model;
+            item.first = static_cast<uint32_t>(modelItemCount_);
+        }
+        else
+        {
+            const auto x = x86::idiv(int64_t{x86::mul(int32_t{c.halfWidth}, int32_t{screen.x})}, int32_t{screen.z});
+            const auto y = x86::idiv(int64_t{x86::mul(int32_t{c.halfHeight}, int32_t{screen.y})}, int32_t{screen.z});
+            if (x.faulted() || y.faulted())
+            {
+                report(WorldAnomaly::ObjectFault, "a cell's object's dot: a division fault (the rest of the cell)");
+                return;
+            }
+            item.x = low16(x.quotient);
+            item.y = low16(y.quotient);
+            item.colour = kFarColour;
+            if (low16(x86::sar(int32_t{distance}, 8)) > type.drawDistance)
+            {
+                item.kind = DrawItemKind::Pixel;
+                if (!list_.allocate(kAskPixel))
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                item.kind = DrawItemKind::Glyph;
+                if (!list_.allocate(kAskGlyph))
+                {
+                    continue;
+                }
+            }
+        }
+        int32_t depth = distance;
+        if ((type.flags & (kKindFlat | kKindCrater)) != 0)
+        {
+            depth = (type.flags & kKindFlat) != 0 ? kDepthFlat : kDepthCrater;
+        }
+        const int16_t states = 0;
+        if (add(item, drawItemBytes(item.kind, states), depth, {}) && item.kind == DrawItemKind::Model)
+        {
+            ++modelItemCount_;
+        }
+    }
+}
+
+// ---- a model's item ----
+
+// ModelItem_draw: a transform of the item's pose linked and prepared, the item's sphere test and distance, the model
+// of its kind drawn with its state words as its colours (none: its own). A division fault leaves the rest of it.
+void WorldDraw::drawModelItem(const ModelItem& item, Painter& painter)
+{
+    painter_ = &painter;
+    const data::ModelShape* shape = models_ != nullptr ? models_->shape(item.kind) : nullptr;
+    if (shape == nullptr)
+    {
+        return;
+    }
+    Transform transform;
+    transform.link(camera_);
+    transform.pose = item.pose;
+    transform.prepare(0);
+    drawFlags_ = kDrawObjectModel;
+    modelDistance_ = static_cast<uint16_t>(item.lodDistance);
+    transform.clip = item.clip;
+    modelFault_ = false;
+    depth_ = 0;
+    ColourSlots states;
+    states.bytes = std::span<const uint8_t>(item.states.data(), item.states.size());
+    drawModel(*shape, item.stateCount == 0 ? nullptr : &states, 1);
+    if (modelFault_)
+    {
+        report(WorldAnomaly::ModelFault, "a division fault inside a model: the rest of its item left out");
+    }
+    transform.unlink();
+}
+
+// A face's corners through the vertices the last vertex function made at this depth: clipped (or copied, projected);
+// false with nothing made, and a division fault ends the item.
+bool WorldDraw::facePoints(const Transform& transform, const data::ModelFace& face, int32_t count, int32_t closed,
+                           int16_t& made)
+{
+    made = 0;
+    const ModelBuffer& buffer = modelBuffers_[static_cast<size_t>(depth_)];
+    if (count < 0)
+    {
+        count = 0;
+    }
+    if (static_cast<size_t>(count) > indices_.size())
+    {
+        report(WorldAnomaly::ModelData, "a model's face of more corners than this code holds");
+        return false;
+    }
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const uint16_t index = face.corner(i);
+        if (index >= buffer.made)
+        {
+            report(WorldAnomaly::ModelData, "a model's face names a vertex its level does not make");
+            return false;
+        }
+        indices_[static_cast<size_t>(i)] = index;
+    }
+    const size_t vertices = static_cast<size_t>(buffer.made);
+    const ClipResult result = transform.polygonFromVertices(
+        clip_, std::span<const ClipCorner>(buffer.corners.data(), vertices),
+        std::span<const ScreenPoint>(buffer.points.data(), vertices),
+        std::span<const uint16_t>(indices_.data(), static_cast<size_t>(count)), closed != 0);
+    switch (result.status)
+    {
+    case ClipStatus::Done:
+        made = result.count;
+        return made > 0;
+    case ClipStatus::DivisionFault:
+        modelFault_ = true;
+        return false;
+    default:
+        report(WorldAnomaly::ClipDropped, "a model's polygon dropped where the original's clipper fails");
+        return false;
+    }
+}
+
+// DrawModel: the model through the camera's current transform: its shadow (an object's own model, by day, within the
+// shadow's distance), its level of detail by the distance, its vertices, the faces of the side the eye is most in
+// front of (or all), each by its kind.
+void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colours, int32_t lod)
+{
+    if (depth_ + 1 >= kModelDepth)
+    {
+        report(WorldAnomaly::ModelData, "a model nested deeper than this code follows");
+        return;
+    }
+    ++depth_;
+    struct DepthGuard
+    {
+        int32_t& depth;
+        ~DepthGuard()
+        {
+            --depth;
+        }
+    } guard{depth_};
+
+    Camera& c = camera_;
+    Transform& current = *c.current;
+    Rasteriser& raster = painter_->rasteriser();
+    ModelBuffer& buffer = modelBuffers_[static_cast<size_t>(depth_)];
+    const data::ModelHeadRecord& head = shape.head();
+    const uint16_t savedFlags = static_cast<uint16_t>(drawFlags_);
+    if (drawFlags_ == kDrawObjectModel)
+    {
+        halfSize_ = static_cast<uint32_t>(head.size >> 1);
+    }
+    ColourSlots own;
+    if (colours == nullptr)
+    {
+        if (head.colours == 0)
+        {
+            own.bytes = std::span<const uint8_t>(defaultColours_.data(), defaultColours_.size());
+        }
+        else
+        {
+            const std::span<const uint8_t> table = shape.bytesFrom(head.colours);
+            own.bytes = table.size() >= 2 ? table.subspan(2) : std::span<const uint8_t>();
+        }
+        colours = &own;
+    }
+    const int16_t shift = head.shift;
+
+    // The vertices of a vertex count through a transform into this depth's buffer.
+    const auto makeVertices = [&](const Transform& through, int32_t count) -> bool
+    {
+        if (count < 0)
+        {
+            count = 0;
+        }
+        if (static_cast<size_t>(count) > kModelVertices || count > shape.vertexCount())
+        {
+            report(WorldAnomaly::ModelData, "a model of more vertices than the original's buffer");
+            buffer.made = 0;
+            return false;
+        }
+        for (int32_t i = 0; i < count; ++i)
+        {
+            const data::ModelVertexRecord v = shape.vertex(i);
+            modelSource_[static_cast<size_t>(i)] = {v.x, v.y, v.z};
+        }
+        const std::span<const Vector3s> source(modelSource_.data(), static_cast<size_t>(count));
+        buffer.made = count;
+        if (through.projected)
+        {
+            if (through.points(std::span<ScreenPoint>(buffer.points.data(), static_cast<size_t>(count)), source) !=
+                x86::DivisionFault::None)
+            {
+                modelFault_ = true;
+                return false;
+            }
+        }
+        else
+        {
+            (void)through.corners(std::span<ClipCorner>(buffer.corners.data(), static_cast<size_t>(count)), source);
+        }
+        return true;
+    };
+
+    // The shadow: the shadow's faces through the camera's flattened pose, black in the shadow's pattern.
+    if (shape.hasShadow() && (drawFlags_ & (kDrawObjectModel | kDrawInside)) != 0 &&
+        (static_cast<uint16_t>(c.flags) & kFlagDay) != 0)
+    {
+        const data::ModelShadowHead shadowHead = shape.shadow();
+        if (shadowHead.distance >= modelDistance_)
+        {
+            Transform shadow;
+            shadow.pose = fixed::compose(c.flattened, current.pose);
+            shadow.link(c);
+            shadow.clip = -1;
+            shadow.prepare(static_cast<uint8_t>(shift));
+            if (makeVertices(shadow, shadowHead.vertexCount))
+            {
+                raster.setColour(kColourBase);
+                raster.setFillMode(2);
+                painter_->setPattern(tables_.fillPatterns[data::kShadowPattern].data());
+                const data::ModelFaceList faces = shape.shadowFaces();
+                for (int32_t i = 0; i < static_cast<int16_t>(shadowHead.faceCount) && !modelFault_; ++i)
+                {
+                    const data::ModelFace face = shape.face(faces.face(i));
+                    switch (face.kind())
+                    {
+                    case data::ModelFaceKind::Polygon:
+                    case data::ModelFaceKind::Patterned:
+                    case data::ModelFaceKind::Detail:
+                    {
+                        int16_t made = 0;
+                        if (facePoints(shadow, face, face.cornerCount(), 1, made))
+                        {
+                            for (int16_t p = 0; p < made; ++p)
+                            {
+                                drawCorners_[static_cast<size_t>(p)] =
+                                    Corner{clip_[static_cast<size_t>(p)].x, clip_[static_cast<size_t>(p)].y};
+                            }
+                            painter_->polygon(made,
+                                              std::span<const Corner>(drawCorners_.data(), static_cast<size_t>(made)));
+                        }
+                        break;
+                    }
+                    case data::ModelFaceKind::PartModel:
+                    case data::ModelFaceKind::PartKind:
+                    case data::ModelFaceKind::PartSlotKind:
+                        drawFlags_ |= kDrawInside;
+                        if (face.part().reference != 0)
+                        {
+                            drawParts(shape, face, *colours);
+                        }
+                        drawFlags_ = savedFlags;
+                        break;
+                    default:
+                        break;
+                    }
+                }
+            }
+            shadow.unlink();
+            if (modelFault_)
+            {
+                return;
+            }
+        }
+        if ((drawFlags_ & kDrawInside) != 0)
+        {
+            return;
+        }
+    }
+
+    raster.setBitmapMode(0);
+    raster.setFillMode(0);
+    current.prepare(static_cast<uint8_t>(shift));
+    if (current.clip == 0)
+    {
+        // Near enough to need no clipping: projected to pixels when beyond one and a half sizes.
+        const int32_t size = head.size;
+        const int16_t limit =
+            low16(x86::sar(x86::add(size >> 1, size), (int32_t{shift} + c.distanceShift) & 0x1F));
+        if (static_cast<uint32_t>(current.distanceTo(Vector3s{0, 0, 0})) >
+            static_cast<uint32_t>(static_cast<int32_t>(limit)))
+        {
+            current.projectToPixels();
+        }
+    }
+
+    // The level of detail: the last of the leading levels whose distance is above the object's.
+    uint8_t levelFlags = 0;
+    uint16_t faceCount = 0;
+    uint16_t vertexCount = 0;
+    if (head.levels == 0)
+    {
+        levelFlags = kLevelLines | kLevelLit;
+        faceCount = head.faces == 0 ? uint16_t{0} : shape.faceCount();
+        vertexCount = head.vertices == 0 ? uint16_t{0} : shape.vertexCount();
+    }
+    else
+    {
+        const int32_t levels = shape.levelCount();
+        if (levels > 0)
+        {
+            int32_t n = 0;
+            while (levels > n && shape.level(n).distance > modelDistance_)
+            {
+                ++n;
+            }
+            int32_t chosen = 0;
+            if (n > 0)
+            {
+                chosen = n - 1;
+            }
+            else if (lod == 0)
+            {
+                return;
+            }
+            const data::ModelLevelRecord level = shape.level(chosen);
+            levelFlags = level.flags;
+            faceCount = level.faceCount;
+            vertexCount = level.vertexCount;
+        }
+    }
+    buffer.made = 0;
+    if (head.vertices != 0 && static_cast<int16_t>(vertexCount) > 0 &&
+        !makeVertices(current, static_cast<int16_t>(vertexCount)))
+    {
+        return;
+    }
+
+    // The side the eye is most in front of chooses the faces.
+    int16_t best = 0;
+    uint16_t drawCount = faceCount;
+    data::ModelFaceList sideFaces;
+    if (head.sides != 0 && shape.sideCount() != 0)
+    {
+        for (int32_t i = 0; i < static_cast<int16_t>(shape.sideCount()); ++i)
+        {
+            const data::ModelSideRecord side = shape.side(i);
+            const int16_t dot = low16(fixed::dot14(current.eye, {side.normal[0], side.normal[1], side.normal[2]}));
+            if (dot > best)
+            {
+                sideFaces = shape.sideFaces(i);
+                best = dot;
+            }
+        }
+        if (best == 0)
+        {
+            return;
+        }
+        drawCount = sideFaces.count();
+    }
+
+    drawFlags_ &= ~kDrawObjectModel;
+    const auto points = [this](int16_t made)
+    {
+        for (int16_t i = 0; i < made; ++i)
+        {
+            drawCorners_[static_cast<size_t>(i)] = Corner{clip_[static_cast<size_t>(i)].x, clip_[static_cast<size_t>(i)].y};
+        }
+        return std::span<const Corner>(drawCorners_.data(), static_cast<size_t>(made));
+    };
+    const auto resolve = [&](uint16_t colour) -> uint16_t
+    {
+        if ((colour & data::kModelColourIndexed) == 0)
+        {
+            return colour;
+        }
+        if ((colour & data::kModelColourScene) == 0)
+        {
+            return static_cast<uint16_t>(colours->word(colour & 0x3FFF, *this));
+        }
+        return static_cast<uint16_t>(sceneSlot(colour & 0x3FFF));
+    };
+    for (int32_t k = 0; k < static_cast<int16_t>(drawCount) && !modelFault_; ++k)
+    {
+        int32_t number = k;
+        if (best != 0)
+        {
+            number = sideFaces.face(k);
+            if (static_cast<int16_t>(faceCount) <= static_cast<int16_t>(number))
+            {
+                continue;
+            }
+        }
+        if (number < 0 || number >= shape.faceCount())
+        {
+            report(WorldAnomaly::ModelData, "a model's face number past its faces");
+            continue;
+        }
+        const data::ModelFace face = shape.face(number);
+        int16_t made = 0;
+        switch (face.kind())
+        {
+        case data::ModelFaceKind::Line:
+        case data::ModelFaceKind::Loop:
+            if ((levelFlags & kLevelLines) != 0)
+            {
+                const int32_t closed = face.kind() == data::ModelFaceKind::Loop ? 1 : 0;
+                if (facePoints(current, face, face.cornerCount(), closed, made))
+                {
+                    shadeFlat(resolve(face.line().colour));
+                    painter_->polyline(made, points(made), closed);
+                }
+            }
+            break;
+        case data::ModelFaceKind::Detail:
+            if ((levelFlags & kLevelDetail) == 0)
+            {
+                break;
+            }
+            [[fallthrough]];
+        case data::ModelFaceKind::Polygon:
+        {
+            const data::ModelPolygonRecord polygon = face.polygon();
+            const uint16_t first = face.cornerCount() > 0 ? face.corner(0) : uint16_t{0};
+            if (first >= shape.vertexCount())
+            {
+                report(WorldAnomaly::ModelData, "a model's face's first corner past its vertices");
+                break;
+            }
+            const data::ModelVertexRecord v = shape.vertex(first);
+            const Vector3s normal = {polygon.normal[0], polygon.normal[1], polygon.normal[2]};
+            const int16_t facing = low16(current.facing({v.x, v.y, v.z}, normal));
+            uint16_t word = facing < 0 ? polygon.backColour : polygon.colour;
+            if (word == data::kModelColourNone)
+            {
+                break;
+            }
+            word = resolve(word);
+            if ((word & data::kModelColourScene) == 0 || (levelFlags & kLevelLit) == 0)
+            {
+                shadeFlat(word);
+            }
+            else
+            {
+                shadeLit(facing < 0 ? negated(normal) : normal, word);
+            }
+            if (facePoints(current, face, face.cornerCount(), 1, made))
+            {
+                painter_->polygon(made, points(made));
+            }
+            break;
+        }
+        case data::ModelFaceKind::Patterned:
+        {
+            if (!facePoints(current, face, face.cornerCount(), 1, made))
+            {
+                break;
+            }
+            const data::ModelPatternedRecord patterned = face.patterned();
+            const uint16_t colour = resolve(patterned.colour);
+            if (colour != data::kModelColourNone)
+            {
+                shadeFlat(colour);
+                if (patterned.pattern >= tables_.fillPatterns.size())
+                {
+                    report(WorldAnomaly::ModelData, "a model's pattern past the fill patterns");
+                    painter_->setPattern(tables_.fillPatterns[0].data());
+                }
+                else
+                {
+                    painter_->setPattern(tables_.fillPatterns[patterned.pattern].data());
+                }
+                if (static_cast<int16_t>(patterned.secondColour) == -1)
+                {
+                    raster.setFillMode(2);
+                }
+                else
+                {
+                    const int16_t second = static_cast<int16_t>(resolve(patterned.secondColour));
+                    if (int32_t{colour} == second)
+                    {
+                        raster.setFillMode(0);
+                    }
+                    else
+                    {
+                        const uint8_t firstColour = raster.colour();
+                        shadeFlat(static_cast<uint16_t>(second));
+                        raster.setColour2(raster.colour());
+                        raster.setColour(firstColour);
+                        raster.setFillMode(1);
+                    }
+                }
+                painter_->polygon(made, points(made));
+            }
+            if (static_cast<int16_t>(patterned.outlineColour) != -1 && (levelFlags & kLevelLines) != 0)
+            {
+                shadeFlat(resolve(patterned.outlineColour));
+                painter_->polyline(made, points(made), 1);
+            }
+            break;
+        }
+        case data::ModelFaceKind::Lights:
+            if ((sceneSlot(0) & 1) != 0 && facePoints(current, face, face.cornerCount(), 2, made))
+            {
+                const uint16_t light = face.line().colour;
+                const uint16_t word = (light & data::kModelColourIndexed) == 0 ? static_cast<uint16_t>(light | 0x10)
+                                                                              : resolve(light);
+                const uint8_t ramp = tables_.colourRamps[word & 0x1F];
+                raster.setColour(static_cast<uint8_t>(kColourBase + ramp));
+                if (halfSize_ < modelDistance_)
+                {
+                    painter_->markers(made, points(made), ramp);
+                }
+                else
+                {
+                    size_t symbol = kFarGlyph;
+                    if ((halfSize_ >> 1) < modelDistance_)
+                    {
+                        symbol = kLightSmall;
+                    }
+                    else if ((halfSize_ >> 2) < modelDistance_)
+                    {
+                        symbol = kLightMiddle;
+                    }
+                    painter_->points(made, points(made), symbols_[symbol]);
+                }
+            }
+            break;
+        case data::ModelFaceKind::PartModel:
+        case data::ModelFaceKind::PartKind:
+        case data::ModelFaceKind::PartSlotKind:
+            if (face.part().reference != 0)
+            {
+                drawParts(shape, face, *colours);
+            }
+            drawFlags_ = savedFlags & ~(kDrawObjectModel | kDrawInside);
+            break;
+        default:
+            break;
+        }
+    }
+    if (!modelFault_)
+    {
+        drawFlags_ = savedFlags;
+    }
+}
+
+// DrawModelNested: an object kind's model inside another, at detail 1.
+void WorldDraw::drawNested(const data::ModelShape& shape, const ColourSlots* colours)
+{
+    drawModel(shape, colours, 1);
+}
+
+// DrawModelParts: a part hidden by its visibility's slot bit, else under a transform of its own (the current one, its
+// pivot moved in), its commands each taking a value and turning, moving or scaling the part's axes and flipping them,
+// then its model: one at an offset in this one, an object kind's, or the kind a colour slot names.
+void WorldDraw::drawParts(const data::ModelShape& shape, const data::ModelFace& face, ColourSlots colours)
+{
+    const data::ModelPartRecord part = face.part();
+    const uint16_t visibility = part.visibility;
+    if (visibility != 0)
+    {
+        const int32_t slot = (visibility & 0x70) >> 4;
+        int32_t value = (visibility & 0x8000) != 0 ? sceneSlot(slot) : colours.word(slot, *this);
+        if ((visibility & 0x80) == 0)
+        {
+            value = ~value;
+        }
+        if ((static_cast<uint32_t>(value) & (uint32_t{1} << (((visibility & 0xF) - 1) & 0x1F))) != 0)
+        {
+            return;
+        }
+    }
+
+    Transform transform;
+    transform.beginFromCurrent(camera_);
+    struct Unlink
+    {
+        Transform& t;
+        ~Unlink()
+        {
+            t.unlink();
+        }
+    } unlink{transform};
+
+    const int16_t shift = shape.head().shift;
+    const uint8_t modelShift = static_cast<uint8_t>(shape.head().shift);
+    Vector3i offset = {part.pivot[0], part.pivot[1], part.pivot[2]};
+    if (shift != 0)
+    {
+        offset = {x86::shl(offset.x, modelShift), x86::shl(offset.y, modelShift), x86::shl(offset.z, modelShift)};
+    }
+    transform.pose.position = fixed::toOuter(transform.pose, offset);
+
+    const auto& trig = models_->trig->tables();
+    core::fixed::Axes& axes = transform.pose.axes;
+    const auto scaleAxis = [](Vector3s& axis, int32_t value)
+    {
+        const int32_t k = static_cast<int16_t>(value);
+        axis = {low16(x86::sar(x86::mul(k, int32_t{axis.x}), 14)), low16(x86::sar(x86::mul(k, int32_t{axis.y}), 14)),
+                low16(x86::sar(x86::mul(k, int32_t{axis.z}), 14))};
+    };
+    const auto move = [&](Vector3i to)
+    { transform.pose.position = fixed::toOuter(transform.pose, to); };
+    const auto slotValue = [&](uint16_t word) -> int32_t
+    { return (word & 0x8000) != 0 ? sceneSlot(word & 0x3F) : colours.word(word & 0x3F, *this); };
+
+    int32_t value = 0; // the original reads it before it is set when the first command's source is 0x400..0x700
+    for (int32_t i = 0; i < part.commandCount; ++i)
+    {
+        const data::ModelCommandRecord command = face.command(i);
+        switch (command.word & data::kModelCommandSource)
+        {
+        case 0x000:
+            value = command.argument;
+            break;
+        case 0x100:
+            value = slotValue(command.argument);
+            break;
+        case 0x200:
+        {
+            const data::ModelCommandTable table = shape.commandTable(command.argument);
+            const data::ModelCommandTableHead tableHead = table.head();
+            value = slotValue(tableHead.slot);
+            if (tableHead.count == 1)
+            {
+                const data::ModelTablePoint p = table.point(0);
+                const auto q = x86::idiv(int64_t{x86::mul(value, int32_t{p.y})}, int32_t{p.x});
+                if (q.faulted())
+                {
+                    modelFault_ = true;
+                    return;
+                }
+                value = q.quotient;
+                break;
+            }
+            data::ModelTablePoint a = table.point(0);
+            if (a.x > value)
+            {
+                return;
+            }
+            if (a.x == value)
+            {
+                value = a.y;
+                break;
+            }
+            int32_t n = 1;
+            int32_t at = 0;
+            data::ModelTablePoint b = table.point(1);
+            while (b.x < value)
+            {
+                ++n;
+                if (tableHead.count == n)
+                {
+                    return;
+                }
+                ++at;
+                a = b;
+                b = table.point(at + 1);
+            }
+            if (b.x == value)
+            {
+                value = b.y;
+            }
+            else
+            {
+                const auto q = x86::idiv(
+                    int64_t{x86::mul(x86::sub(value, int32_t{a.x}), int32_t{b.y} - a.y)}, int32_t{b.x} - a.x);
+                if (q.faulted())
+                {
+                    modelFault_ = true;
+                    return;
+                }
+                value = x86::add(q.quotient, int32_t{a.y});
+            }
+            break;
+        }
+        case 0x300:
+            value = drawRandom(drawSeed_, int32_t{command.argument});
+            break;
+        case 0x400:
+        {
+            const size_t on = 2 * static_cast<size_t>(command.argument & 0x3F);
+            colours.bytes = on <= colours.bytes.size() ? colours.bytes.subspan(on) : std::span<const uint8_t>();
+            break;
+        }
+        default:
+            break;
+        }
+        if ((command.word & data::kModelCommandNegate) != 0)
+        {
+            value = x86::neg(value);
+        }
+        uint32_t flags = command.word;
+        switch (flags & data::kModelCommandOperation)
+        {
+        case 0:
+            break;
+        case 5:
+            scaleAxis(axes.axis[0], value);
+            scaleAxis(axes.axis[1], value);
+            scaleAxis(axes.axis[2], value);
+            break;
+        case 6:
+            if ((drawFlags_ & kDrawMirrored) == 0)
+            {
+                flags = 0;
+            }
+            break;
+        case 9:
+            move({x86::shl(value, modelShift & 0x1F), 0, 0});
+            break;
+        case 0xA:
+            fixed::turnRoll(trig, axes, static_cast<int16_t>(value));
+            break;
+        case 0xB:
+            fixed::turnRoll(trig, axes, 0x1000);
+            break;
+        case 0xC:
+            fixed::turnRoll(trig, axes, -0x1000);
+            break;
+        case 0xD:
+            scaleAxis(axes.axis[0], value);
+            break;
+        case 0x11:
+            move({0, x86::shl(value, modelShift & 0x1F), 0});
+            break;
+        case 0x12:
+            fixed::turnHeading(trig, axes, static_cast<int16_t>(value));
+            break;
+        case 0x13:
+            fixed::turnHeading(trig, axes, 0x1000);
+            break;
+        case 0x14:
+            fixed::turnHeading(trig, axes, -0x1000);
+            break;
+        case 0x15:
+            scaleAxis(axes.axis[1], value);
+            break;
+        case 0x19:
+            move({0, 0, x86::shl(value, modelShift & 0x1F)});
+            break;
+        case 0x1A:
+            fixed::turnPitch(trig, axes, static_cast<int16_t>(value));
+            break;
+        case 0x1B:
+            fixed::turnPitch(trig, axes, 0x1000);
+            break;
+        case 0x1C:
+            fixed::turnPitch(trig, axes, -0x1000);
+            break;
+        case 0x1D:
+            scaleAxis(axes.axis[2], value);
+            break;
+        default:
+            return; // any other operation: the part is not drawn
+        }
+        const auto flip = [&](Vector3s& axis)
+        {
+            drawFlags_ ^= kDrawMirrored;
+            axis = negated(axis);
+        };
+        if ((flags & data::kModelCommandFlip2) != 0)
+        {
+            flip(axes.axis[2]);
+        }
+        if ((flags & data::kModelCommandFlip0) != 0)
+        {
+            flip(axes.axis[0]);
+        }
+        if ((flags & data::kModelCommandFlip1) != 0)
+        {
+            flip(axes.axis[1]);
+        }
+    }
+
+    switch (face.kind())
+    {
+    case data::ModelFaceKind::PartKind:
+    {
+        const int32_t kind = static_cast<int16_t>(part.reference);
+        if (kind > 0 && kind < kKindsWithShape)
+        {
+            if (const data::ModelShape* nested = models_->shape(static_cast<uint32_t>(kind)))
+            {
+                drawNested(*nested, &colours);
+            }
+        }
+        break;
+    }
+    case data::ModelFaceKind::PartModel:
+    {
+        const data::ModelShape nested = shape.nested(part.reference);
+        drawModel(nested, &colours, 0);
+        break;
+    }
+    case data::ModelFaceKind::PartSlotKind:
+    {
+        const int32_t slot = static_cast<int16_t>(part.reference) & 0xFF;
+        if (slot > 0x80)
+        {
+            return;
+        }
+        const int32_t kind = colours.word(slot, *this);
+        if (kind > 0 && kind < kKindsWithShape)
+        {
+            if (const data::ModelShape* nested = models_->shape(static_cast<uint32_t>(kind)))
+            {
+                drawNested(*nested, nullptr);
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+} // namespace reborn::render::classic

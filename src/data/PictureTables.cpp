@@ -139,10 +139,21 @@ std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
     }
     tables.defaultModelColours = *colours;
     if (!recordsAt(*image, kGroundDotPointsAddress, kGroundDotPoints, tables.groundDotPoints) ||
-        !recordsAt(*image, kTileRadiiAddress, kTileLevels, tables.tileRadii))
+        !recordsAt(*image, kTileRadiiAddress, kTileLevels, tables.tileRadii) ||
+        !recordsAt(*image, kSceneSlotsAddress, kSceneSlots, tables.sceneSlots))
     {
         return std::nullopt;
     }
+    const std::optional<uint8_t> lodShift = recordAt<uint8_t>(*image, kModelLodShiftAddress);
+    const std::optional<uint32_t> seed = recordAt<uint32_t>(*image, kDrawSeedAddress);
+    const std::optional<int32_t> detail = recordAt<int32_t>(*image, kObjectDetailAddress);
+    if (!lodShift || !seed || !detail)
+    {
+        return std::nullopt;
+    }
+    tables.modelLodShift = *lodShift;
+    tables.drawSeed = *seed;
+    tables.objectDetail = *detail & 3;
     return tables;
 }
 

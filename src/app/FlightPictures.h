@@ -6,6 +6,7 @@
 
 #include "data/FrameManifest.h"
 #include "data/PictureTables.h"
+#include "render/classic/ObjectModels.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/WorldDraw.h"
 #include "scene/Overlay.h"
@@ -74,6 +75,8 @@ private:
     scene::OverlayState worldEnd_{}; // the drawing state the world's last primitives left
     std::unique_ptr<MapFiles> mapFiles_;
     std::unique_ptr<render::classic::TerrainBlocks> blocks_;
+    std::vector<uint8_t> modelBytes_; // the objects' models' files
+    std::unique_ptr<render::classic::ObjectModels> models_;
     std::unique_ptr<render::classic::WorldDraw> draw_;
     std::vector<uint8_t> sun_;
     std::vector<uint8_t> target_; // the final picture
@@ -82,6 +85,7 @@ private:
     bool pending_ = false;
     std::string view_; // the manifest's view of the picture being written
     int32_t worldItems_ = 0;
+    int32_t objectDetail_ = 0; // su27.ini's, else FSIM.LBB's
     std::string error_;
     std::string manifestOut_;
     uint32_t written_ = 0;

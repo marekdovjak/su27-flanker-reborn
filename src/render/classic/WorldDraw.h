@@ -1,8 +1,9 @@
 // The world's picture as the original's DrawScene makes it for the view camera (.claude/docs/render-classic.md "The
 // sky, the sun and the ground"): the draw list filled by the sky's and the ground's bands, the sun, the tiles' tree
-// around the camera (the tiles' polygons by their styles, points and meshes, the ground's dots), sorted far to near and
-// drawn by the rasteriser through a Painter. The objects come with M4 step 8. Every routine computes as the original's
-// does, through core's x86 layer.
+// around the camera (the tiles' polygons by their styles, points and meshes, the ground's dots, the cells' objects), the
+// objects of the object list (a model near, a glyph farther, a pixel farthest), sorted far to near and drawn by the
+// rasteriser through a Painter; a model's item draws its model then, face by face, its parts' tree with them. Every
+// routine computes as the original's does, through core's x86 layer.
 #pragma once
 
 #include "core/Pose.h"
@@ -10,8 +11,10 @@
 #include "data/PictureTables.h"
 #include "render/classic/Camera.h"
 #include "render/classic/DrawList.h"
+#include "render/classic/ObjectModels.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/Rasteriser.h"
+#include "scene/FrameSnapshot.h"
 #include "sim/Ground.h"
 
 #include <array>
@@ -93,6 +96,12 @@ struct WorldView
     int32_t sunHeight = 0; // the glare's most
     bool cloudLayer = false;
     int32_t cloudHeight = 0;
+    // The objects of the object list in its order with their drawn poses and state words; the one whose cockpit is
+    // shown is not drawn (its kind 0 while the cockpit's scene is drawn).
+    std::span<const scene::DrawnObject> objects{};
+    uint16_t hiddenId = 0; // 0: none
+    uint32_t clock = 0;    // the simulation's steps (the scene's blink slots)
+    int32_t objectDetail = 3; // the cells' objects kept: the settings' (su27.ini), else FSIM.LBB's
 };
 
 // Where the drawing met what the original does not survive, or what this code does not draw yet; each counted, the
@@ -106,6 +115,9 @@ enum class WorldAnomaly : uint8_t
     VertexBuffer, // a mesh's vertices past the original's buffer on its stack, or a corner past those made
     RadarMap,     // the radar screen's map (camera flag 0x4000): planned (M6)
     CameraFault,  // a division fault of the camera's preparation or the sky's corners: nothing drawn
+    ModelFault,   // a division fault inside a model's drawing: the rest of its item left out (the original's catch)
+    ModelData,    // a model's colour, slot, pattern or vertex read past what this code holds (the original reads on)
+    ObjectFault,  // a division fault in an object's item: the object left out (the original's catch)
     Count,
 };
 
@@ -122,8 +134,10 @@ class WorldDraw
 public:
     using LogFunction = void (*)(void* context, std::string_view message);
 
-    // The tables (FSIM.LBB's, copied), the map's blocks and the sun's picture (its mapped bytes; empty: none).
-    WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture);
+    // The tables (FSIM.LBB's, copied), the map's blocks and the sun's picture (its mapped bytes; empty: none); the
+    // objects' kinds and models (none: no object drawn), which must live while it draws.
+    WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture,
+              const ObjectModels* models = nullptr);
     WorldDraw(const WorldDraw&) = delete;
     WorldDraw& operator=(const WorldDraw&) = delete;
 
@@ -159,9 +173,29 @@ private:
         int16_t pattern = 0;
         int16_t symbol = -1; // a points item's dot symbol, -1: markers
         int16_t count = 0;   // points, or dots
-        int16_t x = 0;       // an image's place
+        int16_t x = 0;       // an image's, a glyph's or a pixel's place
         int16_t y = 0;
-        uint32_t first = 0; // its points (x, y) or dots (symbol, x, y) in the arena
+        uint32_t first = 0; // its points (x, y) or dots (symbol, x, y) in the arena; a model's item
+    };
+
+    // A model's item (ModelItem): the kind, the sphere test's result, the distance the levels of detail compare, the
+    // pose in camera space, the state words (the room of 128, the rest 0).
+    struct ModelItem
+    {
+        uint32_t kind = 0;
+        int16_t clip = 0;
+        int16_t lodDistance = 0;
+        Pose pose{};
+        int16_t stateCount = 0;
+        std::array<uint8_t, 256> states{};
+    };
+
+    // The words a model's colour words and parts' commands read as its colour slots: its own colour table (and the
+    // file's bytes after it), the defaults' or the item's state words; moved on by a command.
+    struct ColourSlots
+    {
+        std::span<const uint8_t> bytes;
+        int32_t word(int32_t index, WorldDraw& owner) const;
     };
 
     static constexpr size_t kArena = 52000;            // the pool's bytes as shorts, and more
@@ -184,6 +218,22 @@ private:
     bool drawMesh(const data::TerrainMesh& mesh);
     void drawGroundDots();
     void drawItem(const Item& item, Painter& painter);
+
+    // The objects (WorldObjects.cpp).
+    void drawObjects(bool afterGround);
+    void drawObject(const scene::DrawnObject& object);
+    void drawCellObjects(const data::MapCell& cell);
+    void drawModelItem(const ModelItem& item, Painter& painter);
+    void drawModel(const data::ModelShape& shape, const ColourSlots* colours, int32_t lod);
+    void drawParts(const data::ModelShape& shape, const data::ModelFace& part, ColourSlots colours);
+    void drawNested(const data::ModelShape& shape, const ColourSlots* colours);
+    bool facePoints(const Transform& transform, const data::ModelFace& face, int32_t count, int32_t closed,
+                    int16_t& made);
+    void shadeFlat(uint16_t colour);
+    void shadeLit(const Vector3s& normal, uint16_t colour);
+    int32_t sceneSlot(int32_t index);
+    void setSceneSlots();
+    void reportModel(WorldAnomaly kind, std::string_view message);
 
     // The tables as the drawing keeps them (the bands' ground levels are written each picture; the symbols prepared
     // in place by their first drawing).
@@ -224,6 +274,32 @@ private:
     std::array<ScreenPoint, kMeshVertices> projected_{};
     std::array<uint16_t, kClipPoints> indices_{};
     std::array<Corner, kClipPoints> drawCorners_{};
+
+    // The objects' drawing.
+    static constexpr size_t kModelItems = kDrawPoolBytes / 0x12A + 1; // the pool's room of model items
+    static constexpr size_t kModelVertices = 1022;                    // DrawModel's corners on its stack
+    static constexpr int32_t kModelDepth = 24;                        // the nesting followed (SCE 1.5: 6, the shadow)
+    struct ModelBuffer
+    {
+        std::array<ClipCorner, kModelVertices> corners{};
+        std::array<ScreenPoint, kModelVertices> points{};
+        int32_t made = 0; // the vertices the last vertex function made
+    };
+    const ObjectModels* models_ = nullptr;
+    std::array<ModelItem, kModelItems> modelItems_{};
+    size_t modelItemCount_ = 0;
+    std::array<ModelBuffer, kModelDepth> modelBuffers_{};
+    std::array<Vector3s, kModelVertices> modelSource_{};
+    std::array<int16_t, data::kSceneSlots> slots_{};
+    int32_t depth_ = 0;          // the models' nesting being drawn
+    uint32_t drawFlags_ = 0;     // the original's model draw flags: 1 the object's own model, 2 inside a part or the
+                                 // shadow, 0x10 mirrored
+    uint32_t modelDistance_ = 0; // the item's distance for the levels of detail
+    uint32_t halfSize_ = 0;      // half the object's model's size (the light points)
+    bool modelFault_ = false;    // a division fault: the rest of the item left out
+    Painter* painter_ = nullptr;
+    uint32_t drawSeed_ = 0;      // the drawing's random generator
+    std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{}; // the models' default colours as bytes
 
     LogFunction log_ = nullptr;
     void* logContext_ = nullptr;

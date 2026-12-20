@@ -243,11 +243,34 @@ library with the original's formats). The overlay's formats, names and texts are
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
 the view and its camera, the eye's height, the g, the glare, the prediction, the time of day the picture draws with and
-the one after its end, the fade, the frame's palette, every object's drawn pose (at most 512). `addFrameInputs` writes
+the one after its end, the fade, the frame's palette, every object's drawn pose (at most 512) with its kind, flags and
+the state words its model reads (`DrawnObject`). `addFrameInputs` writes
 the reference frames' inputs from it (`frames.md` "INPT: the picture's inputs"): the time of day's state (the sun, the ambient, the camera's
 flags, the sun's height) as the picture drew with it, its refresh's step and countdown as they are after the picture's
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
 items are the renderer's.
+
+### The model's state words
+
+**Read**; **verified** 2026-12-20 by the reference frames (the player's Su-27 drawn in every outside picture). An
+object gives its model 0x1C state words, read as its colour slots by its colour words and its parts' commands
+(`models.md` "The parts"); no words (0): the model's own colours. The player's aircraft (`playerStateWords`):
+
+| Word | Value |
+|---|---|
+| 0 | the lamps: 4 with the chute's switch on; then `0x11` (moving, intact), `0x112` with the ejection |
+| 1, 2, 3 | the roll, pitch and rudder controls `<< 2` |
+| 4, 5, 6, 9 | the moving parts 0, 1, 2 and 6 (`flight-model.md`) as their travel `<< 14` divided by their whole travel (`data.md` "FSIM.LBB as data") |
+| 10, 11 | the side's two kinds (its markings; `data.md` "FSIM.LBB as data") |
+| 12 | the aircraft's number `+ 0x68` |
+| 13 | the first engine's rpm |
+| 14 | the angle of attack when the speed is above `0x28`, else 0 |
+| 15 | the angle of attack in the flight regime 0, else `0x400` |
+| 16 | the leading edge's flaps `<< 14 / 0x222` |
+| 17 | the Mach number |
+| 18.. | the pylons' kinds of the stations 1 to the type's count of stations less one (0: empty) |
+
+Other objects give no words yet: theirs come with their simulation (**planned**).
 
 ## Tests
 

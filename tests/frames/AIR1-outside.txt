@@ -3,5 +3,5 @@
 # inside the view, allow-final of the final picture, that may differ from the original's beyond the two recordings'
 # noise; lowered as M4's steps land (the objects come with step 8, the cockpit's instruments with M6e), never raised.
 args --play AIR1.TRK --view outside
-allow 40833
-allow-final 40833
+allow 0
+allow-final 0

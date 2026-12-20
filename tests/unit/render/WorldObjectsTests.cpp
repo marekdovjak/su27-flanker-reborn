@@ -1,0 +1,483 @@
+// render/classic's objects (src/render/classic/WorldObjects.cpp): an object near as its model, farther a glyph,
+// farthest a pixel; the hidden subject; the colour words' shading, the scene's slots, the patterned faces, the parts'
+// visibility and the shadow, on a model and tables written here; every platform. Against the original's frames: the
+// pictures' ratchet (tests/frames/).
+#include "render/classic/Primitives.h"
+#include "render/classic/WorldDraw.h"
+
+#include "sim/SimObject.h"
+#include "unit/Test.h"
+
+#include <array>
+#include <cstdint>
+#include <new>
+
+using namespace reborn::render::classic;
+namespace data = reborn::data;
+namespace fixed = reborn::core::fixed;
+
+namespace
+{
+constexpr int16_t kOne = 0x4000;
+constexpr uint32_t kKind = 5;
+
+class Kept final : public PrimitiveSink
+{
+public:
+    static constexpr size_t kMax = 256;
+
+    void add(const Primitive& p) override
+    {
+        if (count < kMax)
+        {
+            all[count] = p;
+            all[count].points = {};
+            pointCount[count] = p.points.size();
+            ++count;
+        }
+    }
+    size_t countOf(PrimitiveKind kind) const
+    {
+        size_t n = 0;
+        for (size_t i = 0; i < count; ++i)
+        {
+            n += all[i].kind == kind ? 1 : 0;
+        }
+        return n;
+    }
+    const Primitive* last(PrimitiveKind kind) const
+    {
+        for (size_t i = count; i-- > 0;)
+        {
+            if (all[i].kind == kind)
+            {
+                return &all[i];
+            }
+        }
+        return nullptr;
+    }
+    std::array<Primitive, kMax> all{};
+    std::array<size_t, kMax> pointCount{};
+    size_t count = 0;
+};
+
+class NoMap final : public reborn::sim::MapFiles
+{
+public:
+    std::span<const uint8_t> mapFile(std::string_view) override
+    {
+        return {};
+    }
+};
+
+// A model's bytes (offsets counted from 4 bytes before the file).
+class Bytes
+{
+public:
+    void u8(uint32_t v)
+    {
+        data[size++] = static_cast<uint8_t>(v);
+    }
+    void u16(uint32_t v)
+    {
+        u8(v);
+        u8(v >> 8);
+    }
+    void s16(int32_t v)
+    {
+        u16(static_cast<uint32_t>(v));
+    }
+    void set16(size_t at, uint32_t v)
+    {
+        data[at] = static_cast<uint8_t>(v);
+        data[at + 1] = static_cast<uint8_t>(v >> 8);
+    }
+    uint16_t here() const
+    {
+        return static_cast<uint16_t>(size + data::kModelOffsetBase);
+    }
+    std::span<const uint8_t> bytes() const
+    {
+        return {data.data(), size};
+    }
+    std::array<uint8_t, 1024> data{};
+    size_t size = 0;
+};
+
+// What the sample model holds.
+struct Sample
+{
+    uint16_t colour = 0x0F03;        // the square's front colour word
+    bool patterned = false;          // the square a patterned face (kind 3) instead
+    uint16_t secondColour = 0xFFFF;  // its second colour
+    uint16_t partVisibility = 0;     // a part (a nested square, moved along y) hidden by this word
+    bool shadow = false;             // a shadow of the square
+};
+
+// A square of 400 x 400 in the model's x-y plane facing -z (the camera), then a part of a nested square.
+void writeModel(Bytes& b, const Sample& s)
+{
+    b.size = 0;
+    const auto head = [&b]()
+    {
+        const size_t at = b.size;
+        b.u8(0x2E);
+        b.u8(0);
+        b.u8(0);
+        b.u16(400); // the size
+        b.u16(0);
+        b.u8(0);    // byte 7
+        b.u8(0);
+        b.u16(0);   // the shift
+        for (int i = 0; i < 16; ++i)
+        {
+            b.u8(0);
+        }
+        return at;
+    };
+    const auto square = [&b](size_t at, const Sample& sample)
+    {
+        b.set16(at + 0x11, b.here());
+        b.u16(4);
+        for (const std::array<int16_t, 3> v : {std::array<int16_t, 3>{-200, -200, 0}, {200, -200, 0}, {200, 200, 0},
+                                               {-200, 200, 0}})
+        {
+            b.s16(v[0]);
+            b.s16(v[1]);
+            b.s16(v[2]);
+        }
+        const uint16_t corners = b.here();
+        for (uint16_t i = 0; i < 4; ++i)
+        {
+            b.u16(i);
+        }
+        const uint16_t face = b.here();
+        if (sample.patterned)
+        {
+            b.u8(3);
+            b.u16(4);
+            b.u16(corners);
+            b.u16(sample.colour);
+            b.u16(sample.secondColour);
+            b.u16(0xFFFF); // no outline
+            b.u16(8);      // the pattern
+        }
+        else
+        {
+            b.u8(2);
+            b.u16(4);
+            b.u16(corners);
+            b.u16(sample.colour);
+            b.u16(0xFFFF);
+            b.s16(0);
+            b.s16(0);
+            b.s16(-kOne);
+        }
+        return face;
+    };
+
+    const size_t root = head();
+    const uint16_t face = square(root, s);
+    uint16_t part = 0;
+    size_t partAt = 0;
+    if (s.partVisibility != 0xFFFF)
+    {
+        partAt = b.size;
+        part = b.here();
+        b.u8(0x10);
+        b.u16(0); // the nested model, below
+        b.u16(s.partVisibility);
+        b.s16(0);
+        b.s16(0);
+        b.s16(0);
+        b.u16(1);
+        b.u16(0x0011); // move along y by the argument
+        b.u16(500);
+    }
+    b.set16(root + 0x13, b.here());
+    b.u16(part != 0 ? 2 : 1);
+    b.u16(face);
+    if (part != 0)
+    {
+        b.u16(part);
+    }
+    if (s.shadow)
+    {
+        b.set16(root + 0x17, b.here());
+        b.u16(0x7FFF); // drawn within any distance
+        b.u16(1);
+        b.u16(4);
+        b.u16(0); // the face number
+    }
+    if (part != 0)
+    {
+        const uint16_t nestedAt = b.here();
+        const size_t nested = head();
+        Sample plain;
+        plain.colour = 0x0F05;
+        const uint16_t nestedFace = square(nested, plain);
+        b.set16(nested + 0x13, b.here());
+        b.u16(1);
+        b.u16(nestedFace);
+        b.set16(partAt + 1, nestedAt);
+    }
+}
+
+void sampleTables(data::PictureTables& t)
+{
+    t = data::PictureTables{};
+    t.skyBandsHead = {1, 1};
+    t.skyBands[0] = {0, 1, 1, 0};
+    t.skyBands[1] = {0, 2, 2, 0};
+    for (size_t i = 0; i < t.fillPatterns.size(); ++i)
+    {
+        t.fillPatterns[i].fill(static_cast<uint8_t>(i));
+    }
+    for (size_t i = 0; i < t.colourRamps.size(); ++i)
+    {
+        t.colourRamps[i] = static_cast<uint8_t>(i);
+    }
+    const std::array<uint16_t, data::kTileLevels> radii{5800, 2937, 1475, 775, 450, 312, 275};
+    t.tileRadii = radii;
+}
+
+NoMap g_files;
+Bytes g_bytes;
+data::PictureTables g_tables;
+data::TrigTableData g_trig{};
+ObjectModels g_models;
+std::array<uint8_t, 640 * 480> g_target{};
+Kept g_kept;
+alignas(TerrainBlocks) unsigned char g_blocksStorage[sizeof(TerrainBlocks)];
+alignas(WorldDraw) unsigned char g_drawStorage[sizeof(WorldDraw)];
+std::array<reborn::scene::DrawnObject, 1> g_objects{};
+
+WorldDraw& freshDraw(const Sample& sample, int16_t drawDistance, uint16_t kindFlags = 0)
+{
+    writeModel(g_bytes, sample);
+    g_models.kinds = {};
+    g_models.present = {};
+    g_models.trig = &g_trig;
+    data::ObjectKind& kind = g_models.kinds[kKind];
+    kind.hasShape = true;
+    kind.radius = 400;
+    kind.drawDistance = drawDistance;
+    kind.flags = kindFlags;
+    REQUIRE(g_models.models[kKind].open(g_bytes.bytes()) == data::ModelError::None);
+    g_models.present[kKind] = true;
+    TerrainBlocks& blocks = *new (g_blocksStorage) TerrainBlocks(g_files);
+    sampleTables(g_tables);
+    return *new (g_drawStorage) WorldDraw(g_tables, blocks, {}, &g_models);
+}
+
+// The camera level at a height, looking along +z; the object `ahead` units in front of it, its axes the world's.
+WorldView viewWith(int32_t ahead, uint32_t flags = reborn::sim::kObjectAircraft)
+{
+    WorldView v;
+    v.left = 0;
+    v.top = 0;
+    v.width = 640;
+    v.height = 480;
+    v.right = 639;
+    v.bottom = 479;
+    v.cornerLeft = -10000;
+    v.cornerTop = -7500;
+    v.cornerRight = 10000;
+    v.cornerBottom = 7500;
+    v.cornerDistance = 10000;
+    v.pose.position = {0x100000, 32000, 0x100000};
+    v.pose.axes = fixed::identityAxes();
+    v.pose.axes.axis[1] = {0, static_cast<int16_t>(-kOne), 0};
+    v.ambient = 0x2000;
+    reborn::scene::DrawnObject& o = g_objects[0];
+    o = {};
+    o.id = 7;
+    o.kind = kKind;
+    o.flags = flags;
+    o.drawn.position = {v.pose.position.x, v.pose.position.y, v.pose.position.z + ahead};
+    o.drawn.axes = fixed::identityAxes();
+    v.objects = g_objects;
+    return v;
+}
+
+void drawInto(WorldDraw& draw, const WorldView& view)
+{
+    g_target.fill(0xFF);
+    g_kept.count = 0;
+    Rasteriser raster;
+    raster.setTarget({g_target.data(), static_cast<uint32_t>(g_target.size()), 640});
+    Painter painter(raster, &g_kept);
+    (void)draw.draw(view, painter);
+}
+
+// The polygons of the objects' models (the bands are filled in fill mode 1 at colours 11 and 12).
+size_t modelPolygons()
+{
+    size_t n = 0;
+    for (size_t i = 0; i < g_kept.count; ++i)
+    {
+        const Primitive& p = g_kept.all[i];
+        n += p.kind == PrimitiveKind::Polygon && p.colour != 11 && p.colour != 12 ? 1 : 0;
+    }
+    return n;
+}
+} // namespace
+
+TEST_CASE("world objects: the model near, a glyph and a pixel farther (an aircraft only), nothing past its distance")
+{
+    Sample s;
+    s.partVisibility = 0xFFFF; // no part
+    WorldDraw& draw = freshDraw(s, 10000);
+    drawInto(draw, viewWith(4000));
+    const int32_t near = draw.camera().distanceTo(g_objects[0].drawn.position);
+    REQUIRE(near > 0);
+    CHECK(modelPolygons() == 1);
+    CHECK(g_kept.countOf(PrimitiveKind::Symbol) == 0);
+
+    // A draw distance below 20,000: beyond its half a glyph, beyond three quarters a pixel, both in colour 8.
+    WorldDraw& glyph = freshDraw(s, static_cast<int16_t>(near * 2 - 1));
+    drawInto(glyph, viewWith(4000));
+    CHECK(modelPolygons() == 0);
+    REQUIRE(g_kept.countOf(PrimitiveKind::Symbol) == 1);
+    CHECK(g_kept.last(PrimitiveKind::Symbol)->colour == 18);
+    WorldDraw& pixel = freshDraw(s, static_cast<int16_t>(near + near / 4 - 1));
+    drawInto(pixel, viewWith(4000));
+    CHECK(modelPolygons() == 0);
+    CHECK(g_kept.countOf(PrimitiveKind::Symbol) == 0);
+    REQUIRE(g_kept.countOf(PrimitiveKind::Pixel) == 1);
+    CHECK(g_kept.last(PrimitiveKind::Pixel)->colour == 18);
+    // Not an aircraft: nothing beyond the half.
+    WorldDraw& ground = freshDraw(s, static_cast<int16_t>(near * 2 - 1));
+    drawInto(ground, viewWith(4000, 0));
+    CHECK(g_kept.countOf(PrimitiveKind::Symbol) == 0);
+    CHECK(modelPolygons() == 0);
+    // Past its draw distance: nothing.
+    WorldDraw& far = freshDraw(s, static_cast<int16_t>(near - 1));
+    drawInto(far, viewWith(4000));
+    CHECK(modelPolygons() == 0);
+    CHECK(g_kept.countOf(PrimitiveKind::Pixel) == 0);
+}
+
+TEST_CASE("world objects: the cockpit's subject and the objects on the ground are not drawn")
+{
+    Sample s;
+    s.partVisibility = 0xFFFF;
+    WorldDraw& draw = freshDraw(s, 10000);
+    WorldView view = viewWith(4000);
+    view.hiddenId = 7;
+    drawInto(draw, view);
+    CHECK(modelPolygons() == 0);
+    view.hiddenId = 8;
+    drawInto(draw, view);
+    CHECK(modelPolygons() == 1);
+    drawInto(draw, viewWith(4000, reborn::sim::kObjectAircraft | reborn::sim::kObjectOnGround));
+    CHECK(modelPolygons() == 0);
+}
+
+TEST_CASE("world objects: a colour word shaded flat by the ambient, its ramp, the scene's blinking slot")
+{
+    Sample s;
+    s.partVisibility = 0xFFFF;
+    // Ramp 3, brightness 0xF0: the ambient 0x2000 * 0xF0 >> 14 = 120, ramp 3's 16 shades from (3 + 2) * 16.
+    WorldDraw& draw = freshDraw(s, 10000);
+    drawInto(draw, viewWith(4000));
+    REQUIRE(modelPolygons() == 1);
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->colour == 10 + (120 >> 4) + (5 << 4));
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->fill == 0);
+    // Grey (ramp 0): 32 shades from 0x10.
+    s.colour = 0x0F00;
+    WorldDraw& grey = freshDraw(s, 10000);
+    drawInto(grey, viewWith(4000));
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->colour == 10 + (120 >> 3) + 0x10);
+    // Self-lit (bit 4): the ramp's own index.
+    s.colour = 0x0F13;
+    WorldDraw& self = freshDraw(s, 10000);
+    drawInto(self, viewWith(4000));
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->colour == 10 + 0x13);
+    // The scene's slot 7: 0x1F while the clock's bit 4 is clear, else 8 (no brightness: the ramp's index).
+    s.colour = 0xC007;
+    WorldDraw& blink = freshDraw(s, 10000);
+    WorldView view = viewWith(4000);
+    view.clock = 0x20;
+    drawInto(blink, view);
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->colour == 10 + 0x1F);
+    view.clock = 0x30;
+    drawInto(blink, view);
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->colour == 10 + 8);
+    // A colour of 0xFFFF: the face not drawn.
+    s.colour = 0xFFFF;
+    WorldDraw& none = freshDraw(s, 10000);
+    drawInto(none, viewWith(4000));
+    CHECK(modelPolygons() == 0);
+}
+
+TEST_CASE("world objects: a patterned face: transparent, one colour or two")
+{
+    Sample s;
+    s.partVisibility = 0xFFFF;
+    s.patterned = true;
+    s.colour = 0x0013;
+    s.secondColour = 0xFFFF;
+    WorldDraw& clear = freshDraw(s, 10000);
+    drawInto(clear, viewWith(4000));
+    REQUIRE(modelPolygons() == 1);
+    const Primitive* p = g_kept.last(PrimitiveKind::Polygon);
+    CHECK(p->fill == 2);
+    CHECK(p->colour == 10 + 0x13);
+    CHECK((p->pattern & 0xFF) == 8);
+    s.secondColour = 0x0013;
+    WorldDraw& same = freshDraw(s, 10000);
+    drawInto(same, viewWith(4000));
+    CHECK(g_kept.last(PrimitiveKind::Polygon)->fill == 0);
+    s.secondColour = 0x0014;
+    WorldDraw& two = freshDraw(s, 10000);
+    drawInto(two, viewWith(4000));
+    p = g_kept.last(PrimitiveKind::Polygon);
+    CHECK(p->fill == 1);
+    CHECK(p->colour == 10 + 0x13);
+    CHECK(p->colour2 == 10 + 0x14);
+}
+
+TEST_CASE("world objects: a part drawn moved, hidden by its slot's bit; the shadow by day")
+{
+    Sample s;
+    s.partVisibility = 0;
+    WorldDraw& draw = freshDraw(s, 10000);
+    drawInto(draw, viewWith(4000));
+    REQUIRE(modelPolygons() == 2);
+    // The part's square moved up: higher on the screen than the model's own.
+    REQUIRE(g_kept.pointCount[g_kept.count - 1] == 4);
+    // Hidden by bit 1 of the scene's slot 7 (0x1F at clock 0: the word inverted unless bit 0x80).
+    s.partVisibility = 0x8000 | 0x80 | 0x70 | 1;
+    WorldDraw& hidden = freshDraw(s, 10000);
+    drawInto(hidden, viewWith(4000));
+    CHECK(modelPolygons() == 1);
+    s.partVisibility = 0x8000 | 0x70 | 1; // inverted: the bit clear, drawn
+    WorldDraw& shown = freshDraw(s, 10000);
+    drawInto(shown, viewWith(4000));
+    CHECK(modelPolygons() == 2);
+
+    // The shadow: black (the colour base) in the shadow's pattern, transparent, before the model, by day only.
+    s.partVisibility = 0xFFFF;
+    s.shadow = true;
+    WorldDraw& shadow = freshDraw(s, 10000);
+    WorldView view = viewWith(4000);
+    view.cameraFlags = 1;
+    view.pose.position.y = 600; // low: the shadow on the ground in view
+    g_objects[0].drawn.position.y = 600;
+    view.sunDirection = {0, kOne, 0};
+    drawInto(shadow, view);
+    REQUIRE(modelPolygons() == 2);
+    size_t first = 0;
+    while (first < g_kept.count && (g_kept.all[first].kind != PrimitiveKind::Polygon || g_kept.all[first].fill == 1))
+    {
+        ++first;
+    }
+    REQUIRE(first < g_kept.count);
+    CHECK(g_kept.all[first].colour == 10);
+    CHECK(g_kept.all[first].fill == 2);
+    CHECK((g_kept.all[first].pattern & 0xFF) == data::kShadowPattern);
+    view.cameraFlags = 0;
+    drawInto(shadow, view);
+    CHECK(modelPolygons() == 1);
+}

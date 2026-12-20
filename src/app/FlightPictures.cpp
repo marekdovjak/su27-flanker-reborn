@@ -5,6 +5,7 @@
 #include "data/Library.h"
 #include "data/Mission.h"
 #include "data/Picture.h"
+#include "data/Settings.h"
 #include "platform/Platform.h"
 #include "render/classic/OverlayDraw.h"
 #include "scene/Overlay2D.h"
@@ -22,6 +23,7 @@ constexpr std::string_view kFsimName = "FSIM.LBB";
 constexpr std::string_view kSunPictureName = "sun.img";
 constexpr uint16_t kWidth = 640;
 constexpr uint16_t kHeight = 480;
+constexpr size_t kModelArena = 4 * 1024 * 1024; // the objects' models' files (SCE 1.5's are about 1 MB)
 
 // The world's pictures and primitives start in an empty frame: what lies outside the view is the 2D overlay's.
 class VectorSink final : public data::TraceSink
@@ -174,7 +176,26 @@ void FlightPictures::firstPicture(sim::World& world)
             picture.remap(world.game.palette, data::PictureLight{});
         }
     }
-    draw_ = std::make_unique<render::classic::WorldDraw>(*tables, *blocks_, sun_);
+    // The objects' kinds and models (SHPLIB.LBB's), as the original's start-up loads them.
+    modelBytes_.assign(kModelArena, 0);
+    models_ = std::make_unique<render::classic::ObjectModels>();
+    const render::classic::ObjectModelsResult models =
+        render::classic::loadObjectModels(files_, world.game, modelBytes_, *models_);
+    if (models.error != render::classic::ObjectModelsError::None)
+    {
+        error_ = "the objects' models cannot be read (SHPLIB.LBB)";
+        return;
+    }
+    if (models.refused != 0)
+    {
+        platform::log(("The world's picture: " + std::to_string(models.refused) +
+                       " objects' models are damaged, the first of kind " + std::to_string(models.firstRefused))
+                          .c_str());
+    }
+    draw_ = std::make_unique<render::classic::WorldDraw>(*tables, *blocks_, sun_, models_.get());
+    // The cells' objects kept: the settings' object detail (su27.ini in the game folder), else FSIM.LBB's.
+    const data::Settings settings = data::readSettings(files_.file(data::kSettingsName));
+    objectDetail_ = settings.read ? settings.objectDetail : tables->objectDetail;
     draw_->setLog(&FlightPictures::log, this);
 }
 
@@ -226,6 +247,10 @@ void FlightPictures::picture(sim::World& world)
         view.sunHeight = t.sunHeight;
         view.cloudLayer = world.cloudLayer;
         view.cloudHeight = world.atmosphere.cloudHeight;
+        view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
+        view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_.views.subjectId : uint16_t{0};
+        view.clock = world.clock;
+        view.objectDetail = objectDetail_;
 
         target_.assign(target_.size(), 0);
         render::classic::Painter painter(raster, &recorder);
