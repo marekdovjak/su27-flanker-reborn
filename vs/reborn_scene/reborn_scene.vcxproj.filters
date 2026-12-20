@@ -9,6 +9,30 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\scene\Views.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Views.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\ScreenPalette.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\ScreenPalette.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\FrameSnapshot.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\FrameSnapshot.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\scene\Scene.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Scene.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <None Include="..\..\src\scene\CMakeLists.txt">
       <Filter>src\scene</Filter>
     </None>

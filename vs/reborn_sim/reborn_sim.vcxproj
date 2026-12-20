@@ -168,6 +168,8 @@
     <ClInclude Include="..\..\src\sim\Rates.h" />
     <ClInclude Include="..\..\src\sim\FrameClock.h" />
     <ClCompile Include="..\..\src\sim\FrameClock.cpp" />
+    <ClInclude Include="..\..\src\sim\TimeOfDay.h" />
+    <ClCompile Include="..\..\src\sim\TimeOfDay.cpp" />
     <ClInclude Include="..\..\src\sim\World.h" />
     <ClCompile Include="..\..\src\sim\World.cpp" />
     <ClInclude Include="..\..\src\sim\TraceRecorder.h" />

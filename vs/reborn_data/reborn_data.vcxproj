@@ -186,6 +186,8 @@
     <ClCompile Include="..\..\src\data\TimeOfDay.cpp" />
     <ClInclude Include="..\..\src\data\HudLayout.h" />
     <ClCompile Include="..\..\src\data\HudLayout.cpp" />
+    <ClInclude Include="..\..\src\data\ViewTables.h" />
+    <ClCompile Include="..\..\src\data\ViewTables.cpp" />
     <None Include="..\..\src\data\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

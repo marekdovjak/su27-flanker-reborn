@@ -222,6 +222,11 @@
     <ClCompile Include="..\..\tests\unit\render\CameraTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\ClipperTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\ViewsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>
@@ -259,6 +264,12 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\TimeOfDayOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\SunOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\CockpitViewOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
@@ -284,6 +295,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
+      <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
       <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>

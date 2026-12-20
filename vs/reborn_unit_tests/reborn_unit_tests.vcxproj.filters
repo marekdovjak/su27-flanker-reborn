@@ -19,6 +19,9 @@
     <Filter Include="tests\unit\render">
       <UniqueIdentifier>{423C8E2F-7078-5AAA-9441-D8764140F23A}</UniqueIdentifier>
     </Filter>
+    <Filter Include="tests\unit\scene">
+      <UniqueIdentifier>{63BE3E6E-570C-50A3-99D3-E9663A2DDF88}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests\unit\sim">
       <UniqueIdentifier>{E893A284-0812-50EF-9451-0E52F8B752A1}</UniqueIdentifier>
     </Filter>
@@ -138,6 +141,12 @@
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\ViewsTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <Filter>tests\unit\core</Filter>
     </ClCompile>
@@ -172,6 +181,12 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\TimeOfDayOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\SunOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\CockpitViewOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">

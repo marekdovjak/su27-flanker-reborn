@@ -114,6 +114,12 @@
     <ClCompile Include="..\..\src\sim\FrameClock.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\TimeOfDay.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\TimeOfDay.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\World.h">
       <Filter>src\sim</Filter>
     </ClInclude>

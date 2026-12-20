@@ -182,6 +182,9 @@
     <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj" Condition="'$(Platform)'=='x64'">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
+      <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
       <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
     </ProjectReference>
