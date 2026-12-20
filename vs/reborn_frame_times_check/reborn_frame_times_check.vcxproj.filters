@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{8C64F1CD-7204-577E-89B2-A024DBE56FC3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests">
+      <UniqueIdentifier>{AD9A3FC4-DC82-552B-A97D-F3BE1550B47E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\app">
+      <UniqueIdentifier>{E80D4371-8A1C-5096-8DAD-DCE86824648A}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tests\app\FrameTimesCheck.cpp">
+      <Filter>tests\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
+    </ClCompile>
+    <None Include="..\..\tests\CMakeLists.txt">
+      <Filter>tests</Filter>
+    </None>
+  </ItemGroup>
+</Project>

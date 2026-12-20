@@ -12,6 +12,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\render\modern\ModernRenderer.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <None Include="..\..\src\render\modern\CMakeLists.txt">
       <Filter>src\render\modern</Filter>
     </None>

@@ -34,6 +34,10 @@
       <Build Solution="*|x86" Project="false" />
     </Project>
     <Project Path="reborn_frame_samples/reborn_frame_samples.vcxproj" Id="7d6caf69-773f-5c4f-90fc-18b03e4f6219" />
+    <Project Path="reborn_frame_times_check/reborn_frame_times_check.vcxproj" Id="c5ffc4fc-572c-5510-814c-4f050c3acb8b">
+      <Platform Project="x64" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="reborn_gl_tests/reborn_gl_tests.vcxproj" Id="a51160a1-8f81-5fae-b1b7-16fbd47f74fe">
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />

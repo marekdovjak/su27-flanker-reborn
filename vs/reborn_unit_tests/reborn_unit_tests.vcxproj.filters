@@ -117,6 +117,9 @@
     <ClCompile Include="..\..\tests\unit\data\TraceKeysTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\ProgramFilesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\FrameTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>

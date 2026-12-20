@@ -211,6 +211,7 @@
     <ClCompile Include="..\..\tests\unit\sim\KeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\FlightModelTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TraceKeysTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\ProgramFilesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\FrameTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\FrameCompareTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\ModelTests.cpp" />

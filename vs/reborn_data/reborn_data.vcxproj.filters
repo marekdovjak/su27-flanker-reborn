@@ -186,6 +186,18 @@
     <ClCompile Include="..\..\src\data\Settings.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\ProgramSettings.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\ProgramSettings.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\FrameTimes.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\FrameTimes.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <None Include="..\..\src\data\CMakeLists.txt">
       <Filter>src\data</Filter>
     </None>

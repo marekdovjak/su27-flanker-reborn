@@ -192,6 +192,10 @@
     <ClCompile Include="..\..\src\data\OverlayTables.cpp" />
     <ClInclude Include="..\..\src\data\Settings.h" />
     <ClCompile Include="..\..\src\data\Settings.cpp" />
+    <ClInclude Include="..\..\src\data\ProgramSettings.h" />
+    <ClCompile Include="..\..\src\data\ProgramSettings.cpp" />
+    <ClInclude Include="..\..\src\data\FrameTimes.h" />
+    <ClCompile Include="..\..\src\data\FrameTimes.cpp" />
     <None Include="..\..\src\data\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
