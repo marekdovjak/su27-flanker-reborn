@@ -15,7 +15,8 @@ advance in ms its input, the steps and the 128 Hz part it reaches, the pictures'
 every step; a flight run headless, the same in every program (M3 step 11: `reborn`, `reborn-headless`, the Symbian
 program); the picture's part of the simulation's frame (M4 step 5): the time of day refreshed every 9th picture, the
 drawn poses predicted, the view keys and the cursor buttons handed to the views (`scene.md`), which write the look
-angles back. Not yet: the padlock, the ground point and the other values the picture writes ("What the simulation
+angles back; a flight in reborn's window (M4 step 10): its frames by the wall clock's pacing, the window's keys as the
+original's key messages make them, kept in the trace as its scripted controls. Not yet: the padlock, the ground point and the other values the picture writes ("What the simulation
 reads from the picture"), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys'
 effects on those.
 
@@ -41,7 +42,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
   the keys held, the keyboard's controls each step.
-- `src/sim/Keys.h`, `src/sim/Keys.cpp` — the key codes and the key handler, the key state beside the controls.
+- `src/sim/Keys.h`, `src/sim/Keys.cpp` — the key codes and the key handler, the key state beside the controls; the
+  window's key messages as the key queue's codes (`WindowKeys`).
 - `src/sim/TrackPlayer.h`, `src/sim/TrackPlayer.cpp` — a track's step records played at their clock, its end.
 - `src/sim/World.h`, `src/sim/World.cpp` — the world: the mission loaded, the frame (its key queue, its steps), the
   step.
@@ -51,8 +53,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/TimeOfDay.h`, `src/sim/TimeOfDay.cpp` — the time of day: its keys interpolated, the sun, the camera's flags,
   the day's colours, the cockpit's light, refreshed every 9th picture; the palette at a time of the day.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
-- `src/sim/HeadlessFlight.h`, `src/sim/HeadlessFlight.cpp` — a flight run headless, the same in every program; the
-  headless command line ("A flight run headless").
+- `src/sim/HeadlessFlight.h`, `src/sim/HeadlessFlight.cpp` — a flight run (`FlightRun`): headless, the same in every
+  program, or frame by frame in a window; the headless command line ("A flight run headless", "A flight in a window").
 - `tools/headless/` — `reborn-headless`, the headless simulation as a desktop program of its own.
 - `tools/symbian/headless/` — the same on Symbian, and its flights run in EKA2L1 and on the phones.
 - `src/sim/CMakeLists.txt` — the target (`build.md`).
@@ -499,6 +501,15 @@ block read once and kept, at most 2,048; one more ends the run with an error, ne
 each step is timed (from its frame's start or the step before, without the trace's record) and the log says the
 slowest step, its number, the average and the sum.
 
+A flight runs as a `FlightRun`: `open` (all of the above up to the trace's head, the first picture and the script's
+keys of step 0), its frames, `finish` (the log, the trace's end); `runFlight` is these three with the headless frames
+(`headlessFrame`). A mission's steps: `--steps`, else as many as the `--controls-from` trace has, else no limit (a
+window's flight). At the step limit the keys of the next step are still read, in a frame that runs no step (the frame
+the window would run next): a quit among them ends the flight as the game ends it. Each frame reads the keys in the
+key queue at its start first: a quit among them (the end dialog, not built) ends the flight at once, without the frame's
+steps; headless only step 0's keys are there (the others are read after the step before, at the loop's top of the frame
+before), and a window's keys read before step N end a flight of N steps either way.
+
 `parseFlightArguments` reads the command line of `reborn-headless` and of the Symbian program, the flight's part of
 `reborn`'s with its rules (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission
 <file>` (with `--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` or `--keys`, `--clock-from`,
@@ -506,6 +517,41 @@ slowest step, its number, the average and the sum.
 `reborn` finds it (the path, the game folder, its `MISSION` folder). `reborn-headless` writes the trace as it goes
 (`Wrote <file>: <n> steps`), its log to the error stream, its trace's writer `reborn-headless <version>`; its exit codes
 are `reborn`'s (0, 1, 2).
+
+## A flight in a window
+
+`FlightRun::windowFrame(now)` is a frame of reborn's window (`app.md` "A flight in the window"): the frame's start (an
+empty world's jump), the advance its pacing gives at the wall clock's ms (`FrameClock::pace`, "The time loop"), the
+keys read first (a quit ends the flight there), the steps the time reaches (each recorded in the trace, the script's
+keys of the next after it), the picture and its end; the caller ends the picture's pacing (`FrameClock::present`) and
+decides when the next is due. Before a frame the window's keys go into the key queue (`FlightRun::windowKey`), read
+before the frame's first step; with a trace each is kept as a scripted control at that step (`key.<name>`, 1 pressed, 0
+let go), the script's first within a step, and the trace's head is written at the end (`FlightSetup::traceHead`), so
+the flight replays headless from its own controls (`--controls-from`, `verification.md` "Record and replay"); at most
+16,384 controls in all (more are logged and not kept: that trace does not replay). The split is forced (0 by default,
+`decisions.md`), so the steps never depend on the advances: a flight flown with a key script in the window gives the
+headless trace (`verification.md` "The independence of the simulation").
+
+What a window's keys do that their replay does not: a key read in a frame that runs no step is replayed at the loop's
+top after the step before, where it is read before the frame's end, not after it. The end code is the only state the
+frame's end touches: an ejection (Ctrl+E, code 4) read in a frame without a step is cleared at its end, replayed it is
+cleared too; read before a frame's steps it is seen by the first step (a crash in that very step keeps code 4), replayed
+it is cleared first. Nothing else of the trace differs.
+
+### The window's keys
+
+**Read** (the original's window procedure and its two key routines). The window's key messages reach the key queue by
+their scan code (the key's place, whatever the layout), never by the key's letter; `WindowKeys` makes the same codes
+from a key's place (the PC keyboard's scan code, `0x100` for an extended key):
+
+- A key pressed (`WM_KEYDOWN`, its repeats while held included: a key held repeats as the keyboard repeats it): the
+  scan code's 7 bits; the right Ctrl `0x38` (Alt's), NumLock (extended `0x45`) `0x45` (as Pause), the numpad's /
+  `0x74`; any other extended key its code with `0x20` set (the arrows, Home, End, Page Up and Down, Insert, Delete
+  `0x67`..`0x73`; the numpad's Enter `0x3C`, F2's). A Shift pressed is queued and remembered.
+- A key let go (`WM_KEYUP`): the same code + `0x80`. A Shift let go: with no Shift held any more both remembered
+  Shifts are let go (`0xAA`, `0xB6`), else only its own.
+- The system's keys (`WM_SYSKEYDOWN`, `WM_SYSKEYUP`) never reach the queue: the Alts, every key pressed or let go while
+  an Alt is held, F10 let go; F10 pressed does. So the game's "Alt" (`0x38`) is the right Ctrl.
 
 ## The trace
 
@@ -530,7 +576,8 @@ only the reference has and does not compare them: none in the four references.
   modes and buttons, the radar's keys, the throttle's detents, the trim keys), the keyboard's controls and the buttons
   copied each step, S and Ctrl+A on the clock's speed, the switches' moves, the aircraft's commands (the flaps, air
   brake, wheel brakes, refuelling, the autopilot's holds, the gear, the chute, the ejection), the frame's end, a track's records at their clock and its two
-  ends.
+  ends; the window's keys (each place's code, the extended keys, the system's keys, the Shifts let go) and a script's
+  key given as the window's coming back as its code.
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
   loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder

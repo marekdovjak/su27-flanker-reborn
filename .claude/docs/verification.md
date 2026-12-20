@@ -331,14 +331,23 @@ pictures' moments are those advances, `sim.md` "What the simulation reads from t
 state is the same whatever draws it. A permanent test replays one recorded clock sequence through: headless; each
 renderer; F12 switched during the flight; sound off; irregular drawing times. All traces must be equal. The first
 (M3 step 10): `sim-T_FTOFF_PICTURES`, a recorded clock flown headless with about 3,200 pictures more put between at
-random moments: the same trace as the original's.
+random moments: the same trace as the original's. The window's (M4 step 10, `app.md` "A flight in the window"):
+`app-window-keys`, `T_FREEF.MIS` flown in the window by its wall clock with a key script (sped up by Ctrl+A, F2 and F1
+on the way): the same trace as the same command line headless (**verified** 2026-12-20, 1,200 steps in about 90
+frames).
 
 ## Record and replay
 
 A flight recorded by this program and played back by it gives the same trace. In the older modes the track is enough.
 For `FM15` the split must be the same too: our live flights use a fixed split of 0 (`decisions.md`, 2026-12-19), so
 they replay by themselves. Either way works (M3 step 10): a forced split replays by itself, and a flight flown by the
-clock replays from each step's time (`--clock-from`).
+clock replays from each step's time (`--clock-from`). A flight flown in the window keeps the keys the window gave in its
+trace's scripted controls, each at the step it was read before (`sim.md` "A flight in a window"), and replays headless
+from them (`--controls-from <its trace>`, as many steps as it has): `app-window-press` flies `T_FTOFF.MIS` by keys given
+as the window's (`--press`, by frame, through the window's key messages; a take-off, the gear, the autopilot, the views,
+Escape) and replays it to the same trace (**verified** 2026-12-20, 640 steps). Flown by hand: `app.md` "Flying it by
+hand". What a replay cannot give back: an ejection read before a frame's first step whose step is also a crash
+(`sim.md` "A flight in a window").
 
 ## The simulation's gate
 

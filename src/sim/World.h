@@ -103,8 +103,8 @@ class KeyQueue
 public:
     static constexpr size_t kSlots = 64;
 
-    void push(uint8_t key);
-    uint8_t pop(); // 0: empty
+    bool push(uint8_t key); // false: the queue was full, the key dropped
+    uint8_t pop();          // 0: empty
     bool empty() const
     {
         return read_ == write_;
@@ -147,6 +147,9 @@ public:
     void beginFrame();
     // A key of the frame (the pilot's, or a script's) through the key handler, before the frame's steps.
     void handleKey(uint8_t key);
+    // The key queue read through the key handler, as at the top of the frame's loop (a view key of the window while a
+    // track plays drops the track's own).
+    void readKeys();
     // One 1/16 s step in the original's order: a track's records and its controls (else the pilot's controls read),
     // the events due, the 128 Hz steps before the objects (FM15), the objects' steps, those of the objects they made,
     // the finished removed, the messages delivered, the older modes' step, the clock, the 128 Hz steps after. False
@@ -178,7 +181,7 @@ public:
     bool demoMap = false;   // MAP0.LBB in the map's slot (FM10 tracks)
     bool predictOn = false; // the files below FM15: the pictures predict between the steps
     uint32_t clock = 0;
-    uint8_t split = 0; // the sub-steps the steps run after their objects: the clock's part, or forced
+    uint8_t split = 0;      // the sub-steps the steps run after their objects: the clock's part, or forced
     int8_t forcedSplit = 0; // LoadOptions::split
     int16_t fmStepsDue = 0;
     int16_t fmStepsLeft = 0;

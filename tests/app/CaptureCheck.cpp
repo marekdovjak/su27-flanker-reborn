@@ -1,8 +1,11 @@
-// The check of a capture of the data viewer (ctest, with the game): the BMP the program wrote equals the picture as
-// data converts it, pixel for pixel through the frame's palette (.claude/docs/app.md "Tests").
+// The check of a capture (ctest, with the game): the BMP the program wrote equals the picture as data converts it,
+// pixel for pixel through the frame's palette; or a window flight's capture equals a frame its headless twin wrote, the
+// frame's indices through the frame's own palette (.claude/docs/app.md "Tests").
 //   reborn_capture_check <game folder> <picture: SWnn.IMG or SU27.PCX> <capture.bmp>
+//   reborn_capture_check --frame <frame.bmp> <capture.bmp>
 // Its own reader of the BMP, independent of the program's writer: a 24-bit BI_RGB file, the bottom row first.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "data/Frame.h"
 #include "data/FsimTables.h"
 #include "data/Library.h"
 #include "data/Palette.h"
@@ -78,33 +81,70 @@ bool endsWithNoCase(const std::string& text, const char* end)
 }
 } // namespace
 
+// A frame's final picture through its own palette.
+bool frameExpected(const std::string& path, Expected& expected)
+{
+    const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+    FrameReader reader;
+    if (!bytes || reader.open(*bytes) != FrameError::None)
+    {
+        std::fprintf(stderr, "%s: not a frame\n", path.c_str());
+        return false;
+    }
+    expected.width = static_cast<int32_t>(reader.width());
+    expected.height = static_cast<int32_t>(reader.height());
+    for (uint32_t y = 0; y < reader.height(); ++y)
+    {
+        for (uint32_t x = 0; x < reader.width(); ++x)
+        {
+            expected.pixels.push_back(reader.colour(reader.frame().at(x, y)));
+        }
+    }
+    return true;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 4)
     {
-        std::fprintf(stderr, "Usage: reborn_capture_check <game folder> <SWnn.IMG or SU27.PCX> <capture.bmp>\n");
+        std::fprintf(stderr, "Usage: reborn_capture_check <game folder> <SWnn.IMG or SU27.PCX> <capture.bmp>\n"
+                             "       reborn_capture_check --frame <frame.bmp> <capture.bmp>\n");
         return 2;
     }
     const std::string game = argv[1];
     const std::string name = argv[2];
-    const std::optional<std::vector<uint8_t>> fsim = readFile(game + "/FSIM.LBB");
-    const std::optional<std::vector<uint8_t>> file = readFile(game + "/" + name);
     const std::optional<std::vector<uint8_t>> bmp = readFile(argv[3]);
-    if (!fsim || !file || !bmp)
+    if (!bmp)
     {
-        std::fprintf(stderr, "cannot read FSIM.LBB, %s or %s\n", name.c_str(), argv[3]);
+        std::fprintf(stderr, "cannot read %s\n", argv[3]);
         return 1;
     }
-    const std::optional<GamePalette> palette = readGamePalette(*fsim);
-    if (!palette)
+
+    // The picture as data converts it, through the frame's palette; or the frame's.
+    Expected expected;
+    const std::optional<std::vector<uint8_t>> fsim =
+        game == "--frame" ? std::optional<std::vector<uint8_t>>(std::vector<uint8_t>()) : readFile(game + "/FSIM.LBB");
+    const std::optional<std::vector<uint8_t>> file =
+        game == "--frame" ? std::optional<std::vector<uint8_t>>(std::vector<uint8_t>()) : readFile(game + "/" + name);
+    if (!fsim || !file)
+    {
+        std::fprintf(stderr, "cannot read FSIM.LBB or %s\n", name.c_str());
+        return 1;
+    }
+    const std::optional<GamePalette> palette = game == "--frame" ? std::nullopt : readGamePalette(*fsim);
+    if (game != "--frame" && !palette)
     {
         std::fprintf(stderr, "no palette in FSIM.LBB\n");
         return 1;
     }
-
-    // The picture as data converts it, through the frame's palette.
-    Expected expected;
-    if (endsWithNoCase(name, ".PCX"))
+    if (game == "--frame")
+    {
+        if (!frameExpected(name, expected))
+        {
+            return 1;
+        }
+    }
+    else if (endsWithNoCase(name, ".PCX"))
     {
         PcxPicture picture;
         std::array<Rgb, 256> colours{};

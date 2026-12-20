@@ -1,0 +1,76 @@
+#include "app/Display.h"
+
+#include <string>
+
+namespace reborn::app
+{
+
+Display::~Display()
+{
+    close();
+}
+
+bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
+{
+    if (!platform::startVideo())
+    {
+        platform::log((std::string("The video cannot be started: ") + platform::lastError()).c_str());
+        return false;
+    }
+    video_ = true;
+    if (!window.open(settings))
+    {
+        platform::log((std::string("No window with OpenGL 3.3: ") + platform::lastError()).c_str());
+        close();
+        return false;
+    }
+    const char* missing = "";
+    if (!render::gl::load(gl, &missing))
+    {
+        platform::log((std::string("The OpenGL driver lacks ") + missing).c_str());
+        close();
+        return false;
+    }
+    platform::log((std::string("OpenGL ") + render::gl::contextString(gl, render::gl::kVersion) + " (" +
+                   render::gl::contextString(gl, render::gl::kRenderer) + ", " +
+                   render::gl::contextString(gl, render::gl::kVendor) + ")")
+                      .c_str());
+    if (withPresenter)
+    {
+        char log[1024];
+        if (!presenter.create(gl, log, sizeof log))
+        {
+            platform::log((std::string("The frame presenter's shaders: ") + log).c_str());
+            close();
+            return false;
+        }
+        presenterMade_ = true;
+    }
+    return true;
+}
+
+void Display::close()
+{
+    if (presenterMade_)
+    {
+        presenter.destroy();
+        presenterMade_ = false;
+    }
+    window.close();
+    if (video_)
+    {
+        platform::stopVideo();
+        video_ = false;
+    }
+}
+
+void Display::present()
+{
+    int32_t width = 0;
+    int32_t height = 0;
+    window.pixelSize(width, height);
+    presenter.draw(width, height);
+    window.swap();
+}
+
+} // namespace reborn::app

@@ -3,10 +3,11 @@
 ## Overview
 
 The executable `reborn`: it ties every library together, reads the command line, checks the game folder, opens the
-window and runs the main loop. State (M2 step 4): the check of the game folder, a window with an OpenGL 3.3 context
+window and runs the main loop. State (M4 step 10): the check of the game folder, a window with an OpenGL 3.3 context
 cleared to one colour, F12 written to the log; the data viewer, which pages through the game's palette, pictures and
 fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
-(M3 step 4); no flight is shown yet.
+(M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard in classic
+flat (the world, the cockpit and the HUD's basics, F1 and F2), its trace replaying headless.
 
 ## Scope
 
@@ -24,21 +25,29 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/Files.h`, `src/app/Files.cpp` — a name in a folder, absolute paths, whole files read and written through
   the platform.
 - `src/app/ViewerPages.h`, `src/app/ViewerPages.cpp` — the data viewer's pages from the game folder.
-- `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP.
-- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight without a window: the flight's file and the game's files read
-  through the platform, then `sim`'s headless run (`sim.md` "A flight run headless").
-- `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures written as frames (`--pictures`).
+- `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP, where it goes.
+- `src/app/Display.h`, `src/app/Display.cpp` — the window with its GL functions and the frame presenter.
+- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight's files read through the platform and its setup; the flight
+  without a window, `sim`'s headless run (`sim.md` "A flight run headless").
+- `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
+- `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures: written as frames (`--pictures`),
+  or every one drawn for the window.
 - `src/app/CMakeLists.txt` — the target (`build.md`).
-- `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it.
+- `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it, or
+  with a frame.
+- `tests/tools/WindowFlight.cmake` — a flight in the window against the same flight headless (`app-window-*`).
 
 ## The command line
 
 ```
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]
+reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
+       [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
+       [--frames <n>]                                                             (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
-both flights also [--pictures <folder> --picture-steps <manifest>] [--view outside]
+both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside]
 ```
 
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
@@ -51,18 +60,28 @@ both flights also [--pictures <folder> --picture-steps <manifest>] [--view outsi
   name that is no page: the pages' names, exit 1.
 - `--capture <file>`: writes the first page shown as a BMP (below) and logs "Wrote <path>: <page>, <w> x <h>". A
   relative name goes into the user's folder, an absolute path (`C:\...`, `/...`, `\\server\...`) is taken as it
-  is. Needs `--view`. A capture that cannot be drawn or written: exit 1.
+  is. With a flight in the window: the last picture shown, at the flight's end ("Wrote <path>: the picture of step
+  <n>, 640 x 480"), and beside it `<name>-frame.bmp`, the 8-bit picture the presenter was given as a frame
+  (`frames.md`, without the world's picture and the primitives). Needs `--view` or a flight in the window. A capture
+  that cannot be drawn or written: exit 1.
 - `--user <folder>`: the user's folder in place of the platform's (`platform.md` "The user's folder"), made when
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
-- `--frames <n>`: ends after n pictures; for the tests and the agents. 0: no window at all after the check, but with
-  `--capture` a hidden one whose GL context draws only the capture.
-- `--play <track>`, `--mission <file>`: a track played, a mission flown (one of them), without a window (below). The
-  file is the path given, else the name in the game folder, else in its `MISSION` folder. Needs `--game` and
-  `--headless` (the flight's picture comes later).
+- `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
+  after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
+  window does not pause when the window is left (a test's run must not hang on where the keyboard is).
+- `--play <track>`, `--mission <file>`: a track played, a mission flown (one of them), in the window ("A flight in the
+  window") or with `--headless` without one (below). The file is the path given, else the name in the game folder,
+  else in its `MISSION` folder. Needs `--game`.
 - `--headless`: no window; the flight's steps as fast as they run.
+- `--press <script>`: keys given as the window's own (`Name@picture[+pictures],...`, the names of `--keys`): each
+  pressed before that frame of the window's flight (counted from 0) and let go so many frames later, through the
+  window's key messages as a pressed key's would go (`sim.md` "The window's keys"; Alt's code as the right Ctrl); for
+  the tests: a flight "flown by hand". Only in the window.
 - `--trace <file>`: the flight's state trace (`trace.md`) written there at the end.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
-  needs it (a flight without a pilot has no end of its own).
+  flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
+  a pilot has no end of its own); in the window a mission has no limit without it. At the limit the next step's keys
+  are still read (a quit among them ends the flight, `sim.md` "A flight run headless").
 - `--seed <n>`, `--split <n>`, `--controls-from <trace>`: a mission's stamp (the original takes the system's time;
   default 0), `FM15`'s 1/128 s part of every step (0..7, default 0: `forced N` in the trace), and the scripted
   controls copied from another trace's head into this one's (a reference flight's keys: each `key.<name>` pressed (1) or
@@ -72,7 +91,7 @@ both flights also [--pictures <folder> --picture-steps <manifest>] [--view outsi
   start of the flight's step, let go `held` steps later, 1 when not given; the names the trace's or the recorder's,
   `data::parseKeyScript`, `trace.md` "CTRL"): the same scripted controls in the head as the recorder writes, each read
   after its step. A wrong entry: its place, exit 1. Not with `--controls-from`.
-- `--clock-from <trace>`: the split from the clock (`clock` in the head, the step field `time.ms` written): each step's
+- `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): the split from the clock (`clock` in the head, the step field `time.ms` written): each step's
   frame at the time that trace's `time.ms` gives (a live flight the original flew with its own split); a time that
   reaches no step: exit 1. Not with `--split`.
 - `--irregular-pictures <seed>`: before each frame up to two pictures more by chance, each at a time before the next
@@ -132,15 +151,75 @@ run past the file's end ("a record runs past the file's end", the four `HMASP` m
 that ends inside its last record. A file played that has no step records is flown as a mission without keys (it needs
 `--steps`).
 
+## A flight in the window
+
+`runWindowFlight` (`--play` or `--mission` without `--headless`): the flight's files and setup as headless, the trace's
+head kept for the end (the window's keys go into its scripted controls), `sim`'s `FlightRun` opened (`sim.md` "A
+flight in a window"), a `FlightPictures` that draws every picture (the classic renderer's world and the 2D overlay
+over it, as `--pictures` draws its frames), then the window ("Su-27 Flanker Reborn: <file>", 1280 x 720, resizable)
+with the frame presenter. The loop, at every refresh of the display:
+
+1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, back it goes on
+   (`FrameClock::pause`, `resumeAfterPause`: no frame runs meanwhile, then the lateness, at most a second, catches up;
+   not with `--frames`); F12 pressed writes "F12: the picture's mode (classic flat; the modern picture comes later)" to
+   the log and is never the game's; any other key, pressed, repeated while held or let go, goes by its place through
+   the original's key messages (`sim.md` "The window's keys") to the codes for the next frame.
+2. When the next frame is due (the first at once, then at the time the pacing set: `FrameClock::present`'s due time;
+   the original's levels, at most 32 frames a second, a late frame a level slower, its lateness added to the next
+   advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"): `--press`'s keys of that frame, the
+   window's keys into the key queue (and the trace's controls), the frame (`FlightRun::windowFrame` at the wall
+   clock's ms: its steps and its picture), its pacing ended (`present`), the picture and its palette given to the frame
+   presenter. A frame the flight ended in (the quit, a track's end, `--steps`) ends the loop; so does `--frames`.
+3. The picture shown: the 8-bit frame through its palette, scaled into the window with its 4:3 shape kept, centred,
+   letterboxed (by a whole factor when it fits once), then the swap (vsync); without vsync, or when the swap does not
+   wait, the loop sleeps a millisecond.
+
+At the end `--capture`'s picture is read back, the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
+"the game ended the flight (7)" for Escape or Ctrl+Q; a mission closed or at `--steps` is finished, a track closed
+before its end cut short "the window was closed"), "Ended after <n> pictures", the trace written (its head, then its
+steps: "Wrote <trace>: <n> steps"). Exit codes as headless.
+
+What it shows: the views of `scene.md` (F1 the cockpit with its picture and the HUD's basics, F2 the outside view with
+the status line; the numpad turns them); the objects of the world (`render-classic.md`). With nothing to follow (the
+player's aircraft destroyed and nothing else in the world) the view draws nothing: the world stays black, and only
+Ctrl+Q (the player may no longer command: Escape does nothing) or closing the window ends the flight.
+
+### Flying it by hand
+
+From the build folder (`build\windows-msvc-x64`; `Release` flies smoothly, `Debug` may fall to slower levels), with
+the game folder `<game>`:
+
+```
+src\app\Release\reborn.exe --game <game> --mission T_FREEF.MIS --trace freef.trace --capture freef.bmp
+src\app\Release\reborn.exe --game <game> --mission T_FTOFF.MIS --trace ftoff.trace --capture ftoff.bmp
+```
+
+`T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
+keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,
+numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
+afterburner, four times: full afterburner), G the gear,
+F the flaps, B the air brake, W the wheel brakes, H the autopilot's bank and pitch hold, A its altitude hold; F1 the
+cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
+outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); S pauses, Ctrl+A speeds the time up (S
+again: the normal speed); Escape or Ctrl+Q ends the flight. The capture is the last picture shown (Escape at the moment
+wanted); a relative name goes into the user's folder (`%APPDATA%\Su27 Flanker Reborn\Reborn\`), the trace into the
+current folder. Then the flight replayed headless from its own trace:
+
+```
+src\app\Release\reborn.exe --game <game> --mission T_FREEF.MIS --headless --controls-from freef.trace --trace replay.trace
+tools\trace-diff\Release\trace-diff.exe freef.trace replay.trace
+```
+
+"The same: <n> steps" is the check; a flight flown with `--seed` replays with the same `--seed`.
+
 ## The main loop
 
 Starts the video, opens a 1280x720 window (in the desktop's units, high pixel density) with an OpenGL 3.3 core
 context, loads the GL functions it uses (`render-gl.md`) and logs the context's version, renderer and vendor. Each
 picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode" to the
 log, where the renderers' cycle will be), the viewport to the window's pixel size, the clear colour, the swap
-(vsync where the display has it, adaptive first). At the end it logs how many pictures it drew. **Planned**: the
-simulation's clock and steps (`architecture.md` "Time": the frames paced by `sim::FrameClock`, `sim.md` "The time
-loop"), the renderers, F12's cycle.
+(vsync where the display has it, adaptive first). At the end it logs how many pictures it drew. A flight in the window
+runs its own loop ("A flight in the window"). **Planned**: the modern renderer and F12's cycle (M5).
 
 With `--view` the loop draws the page in place of the clear colour, and the keys page through the pages: Right or
 Page Down the next, Left or Page Up the one before (both round), Home the first, End the last, Escape ends the
@@ -188,15 +267,23 @@ The game folder is only read; a capture goes into the user's folder (`architectu
 In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong-option` (must fail),
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
-file); a flight's command line: `app-play-no-game`, `app-play-no-headless`, `app-trace-no-flight`,
-`app-mission-no-steps`, `app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`,
-`app-keys-and-controls`, `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than
-`outside` with a flight). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
+file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-mission-no-steps` (headless),
+`app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
+`app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
+`app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:
   `sim-<flight>`; `verification.md` "The simulation's gate"). Their pictures written and compared: `frame-<flight>`
   (`verification.md` "The pictures' ratchet").
+- A flight in the window, each a few seconds, run one at a time (`tests/tools/WindowFlight.cmake`; skipped where no
+  window opens): `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
+  the way: the window's trace and the headless one the same), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
+  the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Escape;
+  its trace replayed headless from its own controls: the same), `app-window-capture` (`T_FREEF.MIS`'s last picture
+  read back through the frame presenter: every pixel the 8-bit picture it was given through its palette; against the
+  headless picture of the same step only reported: the palette's fade follows the g picture by picture, `scene.md`
+  "The palette", so a picture depends on the pictures before it).
 - `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both
   show a window for a moment); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and

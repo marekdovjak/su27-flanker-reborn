@@ -10,14 +10,14 @@ namespace reborn::app
 struct Options
 {
     std::string gameFolder; // --game <folder>; empty: none given
-    int64_t frames = -1;    // --frames <n>: ends after n pictures; -1: runs until the window is closed
+    int64_t frames = -1;    // --frames <n>: ends after n pictures (a flight's frames); -1: until it is closed
     bool help = false;      // --help, -h
     bool view = false;      // --view [<file>]: the data viewer
     std::string viewFile;   // the page it starts at; empty: the first
     std::string capture;    // --capture <file>: the page shown first written as BMP; empty: none
     std::string userFolder; // --user <folder>: in place of the platform's user folder; empty: the platform's
 
-    // A flight without a window (app.md "A flight without a window").
+    // A flight, in the window or without (app.md "A flight in the window", "A flight without a window").
     std::string play;         // --play <track>: a track played
     std::string mission;      // --mission <file>: a mission flown
     bool headless = false;    // --headless: no window, the steps as fast as they run
@@ -29,9 +29,10 @@ struct Options
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
     std::string clockFrom;    // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
-    std::string pictures;     // --pictures <folder>: the world's pictures written there as frames; empty: none
+    std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)
     bool outsideView = false; // --view outside with a flight: the outside view chosen at the first step (F2@0)
+    std::string press;        // --press <script>: the window's keys given (Name@picture[+pictures],...)
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

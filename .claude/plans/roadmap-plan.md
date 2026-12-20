@@ -484,6 +484,8 @@ same headless; and the `frame-*` tests run in the local check (M4's gate).
 - The GL layer, 3D at full resolution, 16:9, the cockpit panel centred, the HUD as vectors; F12 cycles modern and
   classic flat.
 - Smooth motion: both ways measured (`architecture.md` "Time"), one chosen and recorded in `decisions.md`.
+- A longer terrain view distance than the original's (Marek, 2026-12-20): the map's tiles and meshes drawn farther
+  out, with a setting; the picture only (its own map blocks, apart from the simulation's), classic modes unchanged.
 - The independence tests (`verification.md`), permanent from here.
 
 Done when the same mission runs smooth at 144 Hz, F12 switches without a hitch and the independence tests pass.

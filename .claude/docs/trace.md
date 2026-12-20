@@ -82,10 +82,12 @@ reference is only ever the original).
 
 A 32-bit count, then each control: the step (32 bits), the value (32 bits, signed), the control's name. From the
 start of that step on, the input has that value (a key: 1 pressed, 0 released; an axis: its position). The steps do
-not go back. A track carries its controls itself: its trace has none.
+not go back. A track carries its controls itself: its trace has none. A flight in reborn's window writes there the
+script's keys and the keys the window gave, each at the step it was read before (the script's first within a step);
+its head is written at the flight's end (`sim.md` "A flight in a window").
 
 The inputs of version 1 are the keys: `key.<name>`, 1 pressed and 0 released, named by the key code the original's
-key queue holds (the PC keyboard's scan code, an extended key's code plus `0x20`):
+key queue holds (the PC keyboard's scan code, an extended key's code with `0x20` set; `sim.md` "The window's keys"):
 
 | Codes | Names |
 |---|---|
@@ -101,8 +103,8 @@ key queue holds (the PC keyboard's scan code, an extended key's code plus `0x20`
 Any other code is `key.0xNN` (two hexadecimal digits; `traceKeyName` and `traceKeyCode` turn a code into its name and
 back). The recorder's key script (`Name@step[+held],...`: a key pressed at the start of the flight's step and let
 go `held` steps later) becomes these controls at one step more, each pressed and let go, sorted by step
-(`parseKeyScript`; its names the trace's, the recorder's own where they differ, or `0x<code>`). The numpad's Enter has the code of `f2`, the right Alt that of
-`f12`: the original cannot tell them apart, nor can the trace.
+(`parseKeyScript`; its names the trace's, the recorder's own where they differ, or `0x<code>`). The numpad's Enter has the code of `f2`, the right Ctrl that of
+`alt`: the original cannot tell them apart, nor can the trace (the Alts themselves never reach the key queue).
 
 ### FLDS: the fields
 

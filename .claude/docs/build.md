@@ -333,10 +333,11 @@ six flies the flight with `reborn --headless --pictures` and compares its frames
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
 `headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
-line of `reborn`: `app-play-no-game`, `app-play-no-headless`,
+line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, `app-press-no-flight`,
 `app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
-`app-pictures-no-flight`, `app-view-flight`; with the game `app-play` and
-`app-play-missing` (`app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
+`app-pictures-no-flight`, `app-view-flight`; with the game `app-play` and `app-play-missing`, and the flights in the
+window `app-window-keys`, `app-window-press`, `app-window-capture` (`tests/tools/WindowFlight.cmake`, a few seconds
+each, one at a time; skipped where no window opens; `app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
 
 ## The style
 
@@ -354,6 +355,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   `abort()` writes no message box, and the system's error boxes are off, so the program ends with the assert's text
   on stderr. A new program made with `add_executable` gets it by calling `reborn_compile_options` as the others do.
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
+- **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
+  writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
+  bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a
+  test's large objects (a 640 x 480 target, a `WorldDraw`) live on the heap, a case's own (`WorldDrawTests.cpp`'s
+  `Scene`), not in static storage; the stack (256 KB in the cases' thread) is too small for them as well.
 - **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - MSVC 14.44 (VS 2022) warns C4127 where a test compares a `const` pointer that is `nullptr` (the game tests without

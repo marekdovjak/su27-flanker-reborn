@@ -1,14 +1,89 @@
-// A flight run without a window (--play, --mission with --headless): the game's data and the flight's file loaded into
-// the simulation, its steps run as fast as they go, its state trace written (.claude/docs/app.md "A flight without a
-// window").
+// A flight run by the program (--play, --mission): the files it reads through the platform and its setup for sim's run,
+// shared by the flight without a window (--headless: its steps as fast as they run, its state trace written;
+// .claude/docs/app.md "A flight without a window") and the flight in the window (app.md "A flight in the window").
 #pragma once
 
 #include "app/CommandLine.h"
+#include "data/Trace.h"
+#include "sim/HeadlessFlight.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace reborn::app
 {
 
-// The flight of the options; the exit code (0 run, 1 a file or the game's data that cannot be had or loaded).
+// The game folder's files, each read once and kept while the flight runs.
+class FolderFiles final : public sim::GameFiles
+{
+public:
+    explicit FolderFiles(std::string folder) : folder_(std::move(folder)) {}
+
+    std::span<const uint8_t> file(std::string_view name) override;
+
+private:
+    std::string folder_;
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
+// The run's log through the platform, its memory from the heap.
+class AppHost final : public sim::FlightHost
+{
+public:
+    void log(std::string_view line) override;
+    std::span<uint8_t> memory(size_t size) override;
+
+private:
+    std::vector<std::unique_ptr<uint8_t[]>> blocks_;
+};
+
+// A trace (or its head) written into memory, then into its file at the end.
+class MemorySink final : public data::TraceSink
+{
+public:
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        bytes_.insert(bytes_.end(), bytes.begin(), bytes.end());
+        return true;
+    }
+    const std::vector<uint8_t>& bytes() const
+    {
+        return bytes_;
+    }
+
+private:
+    std::vector<uint8_t> bytes_;
+};
+
+// What a flight reads before it runs, kept while it runs (the setup's spans point into it).
+struct FlightFiles
+{
+    explicit FlightFiles(const Options& options) : files(options.gameFolder) {}
+
+    FolderFiles files;
+    AppHost host;
+    std::string path; // the flight's file as found
+    std::vector<uint8_t> bytes;
+    std::vector<uint8_t> controls;
+    std::vector<uint8_t> clock;
+    std::string keys;
+    std::string writer;
+    MemorySink trace;
+    MemorySink traceHead; // a window's flight: the trace's head, written at its end
+};
+
+// The flight's file (the path as given, else in the game folder, else in its MISSION folder), the scripted controls'
+// and the clock's traces read, and the setup made from the options; false when a file cannot be read (logged).
+bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetup& setup);
+
+// The trace written at the flight's end (with a head of its own: the head, then the steps); false when it cannot be
+// (logged).
+bool writeFlightTrace(const Options& options, const FlightFiles& files, uint32_t steps);
+
+// The flight of the options without a window; the exit code (0 run, 1 a file or the game's data that cannot be had
+// or loaded).
 int runHeadlessFlight(const Options& options);
 
 } // namespace reborn::app

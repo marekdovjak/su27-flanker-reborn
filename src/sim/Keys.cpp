@@ -515,4 +515,126 @@ bool isViewKey(uint8_t key, bool viewKeysAllowed)
     }
 }
 
+// ---- the window's keys
+
+namespace
+{
+constexpr uint16_t kScanLeftShift = 0x2A;
+constexpr uint16_t kScanRightShift = 0x36;
+constexpr uint16_t kScanAlt = 0x38;
+constexpr uint16_t kScanF10 = 0x44;
+constexpr uint16_t kScanRightCtrl = WindowKeys::kExtended | 0x1D;
+constexpr uint16_t kScanNumLock = WindowKeys::kExtended | 0x45;
+constexpr uint16_t kScanNumSlash = WindowKeys::kExtended | 0x35;
+
+// A key's code as the original's key messages make it: the scan code's 7 bits; the right Ctrl the code of Alt,
+// NumLock (extended) the code of Pause, the numpad's / 0x74; any other extended key its code with 0x20 set.
+uint8_t windowKeyCode(uint16_t scanCode)
+{
+    const uint16_t key = scanCode & (WindowKeys::kExtended | 0x7F);
+    if (key == kScanRightCtrl)
+    {
+        return kKeyAlt;
+    }
+    if (key == kScanNumLock)
+    {
+        return kKeyNumLock;
+    }
+    if (key == kScanNumSlash)
+    {
+        return kKeyNumSlash;
+    }
+    if ((key & WindowKeys::kExtended) != 0)
+    {
+        return static_cast<uint8_t>((key & 0x7F) | 0x20);
+    }
+    return static_cast<uint8_t>(key);
+}
+
+bool isAlt(uint16_t scanCode)
+{
+    return (scanCode & 0x7F) == kScanAlt;
+}
+
+uint8_t shiftBit(uint16_t scanCode)
+{
+    return scanCode == kScanLeftShift ? 1 : (scanCode == kScanRightShift ? 2 : 0);
+}
+} // namespace
+
+size_t WindowKeys::pressed(uint16_t scanCode, std::array<uint8_t, 2>& codes)
+{
+    // The Alts are the system's keys, and so is every key while one is held (the window's own: Alt+B): none reaches
+    // the key queue.
+    if (isAlt(scanCode))
+    {
+        altsHeld_ = static_cast<uint8_t>(altsHeld_ | ((scanCode & kExtended) != 0 ? 2 : 1));
+        return 0;
+    }
+    shiftsHeld_ = static_cast<uint8_t>(shiftsHeld_ | shiftBit(scanCode));
+    if (altsHeld_ != 0)
+    {
+        return 0;
+    }
+    const uint8_t code = windowKeyCode(scanCode);
+    if (code == kKeyLeftShift || code == kKeyRightShift)
+    {
+        shiftsQueued_ = static_cast<uint8_t>(shiftsQueued_ | (code == kKeyLeftShift ? 1 : 2));
+    }
+    codes[0] = code;
+    return 1;
+}
+
+size_t WindowKeys::released(uint16_t scanCode, std::array<uint8_t, 2>& codes)
+{
+    if (isAlt(scanCode))
+    {
+        altsHeld_ = static_cast<uint8_t>(altsHeld_ & ((scanCode & kExtended) != 0 ? ~2 : ~1));
+        return 0;
+    }
+    shiftsHeld_ = static_cast<uint8_t>(shiftsHeld_ & ~shiftBit(scanCode));
+    // F10 and every key let go while an Alt is held are the system's.
+    if (altsHeld_ != 0 || scanCode == kScanF10)
+    {
+        return 0;
+    }
+    const uint8_t code = windowKeyCode(scanCode);
+    if (code != kKeyLeftShift && code != kKeyRightShift)
+    {
+        codes[0] = static_cast<uint8_t>(code | kKeyReleased);
+        return 1;
+    }
+    // A Shift let go: with no Shift held any more both queued Shifts let go, else only its own.
+    size_t count = 0;
+    const uint8_t own = code == kKeyLeftShift ? 1 : 2;
+    const uint8_t letGo = shiftsHeld_ == 0 ? shiftsQueued_ : static_cast<uint8_t>(shiftsQueued_ & own);
+    if ((letGo & 1) != 0)
+    {
+        codes[count++] = static_cast<uint8_t>(kKeyLeftShift | kKeyReleased);
+    }
+    if ((letGo & 2) != 0)
+    {
+        codes[count++] = static_cast<uint8_t>(kKeyRightShift | kKeyReleased);
+    }
+    shiftsQueued_ = static_cast<uint8_t>(shiftsQueued_ & ~letGo);
+    return count;
+}
+
+uint16_t windowScanCode(uint8_t code)
+{
+    if (code == kKeyAlt)
+    {
+        return kScanRightCtrl;
+    }
+    if (code == kKeyNumSlash)
+    {
+        return kScanNumSlash;
+    }
+    if (code >= kKeyHome && code <= kKeyDelete)
+    {
+        return static_cast<uint16_t>(WindowKeys::kExtended | (code - 0x20));
+    }
+    return code;
+}
+
 } // namespace reborn::sim

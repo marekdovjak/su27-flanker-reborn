@@ -94,20 +94,32 @@ enum class Key : uint8_t
 
 enum class EventType : uint8_t
 {
-    Quit,    // the window was closed or the system ends the program
-    KeyDown, // with key and repeat
-    KeyUp,
+    Quit,       // the window was closed or the system ends the program
+    KeyDown,    // with key, scanCode and repeat
+    KeyUp,      // with key and scanCode
+    FocusLost,  // the window no longer has the keyboard (another window in front, minimised)
+    FocusGained // the window has the keyboard again
 };
+
+// A key's place as the PC keyboard's scan code (set 1) names it, whatever the layout: kScanCodeExtended added for a
+// key whose code comes after 0xE0 (the arrows, the right Ctrl and Alt, the numpad's / and Enter, ...).
+constexpr uint16_t kScanCodeExtended = 0x100;
 
 struct Event
 {
     EventType type = EventType::Quit;
     Key key = Key::Unknown;
-    bool repeat = false; // a key held down
+    uint16_t scanCode = 0; // 0: a key without a place on the PC keyboard
+    bool repeat = false;   // a key held down
 };
 
 // The next event, false when none waits.
 bool pollEvent(Event& event);
+
+// A monotonic clock in milliseconds from some moment before the first call.
+uint64_t milliseconds();
+// The program waits at least so many milliseconds.
+void sleep(uint32_t ms);
 
 // The user's folder of the platform, where the program writes its files (Windows: the user's application data),
 // made when it is missing; the path in UTF-8 ends with the platform's separator. Null with lastError() when it cannot

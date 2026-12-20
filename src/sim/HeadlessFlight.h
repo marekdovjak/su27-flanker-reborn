@@ -1,7 +1,8 @@
-// A flight run without a window, the same in every program that runs one (reborn --headless, reborn-headless, the
-// Symbian program): the game's data loaded, the flight's file read and loaded into a world, its steps run as fast as
-// they go, its state trace written (.claude/docs/sim.md "A flight run headless"). The program gives the files' bytes,
-// the memory, the log and the trace's output (FlightHost); nothing here reads a file or allocates by itself.
+// A flight run, the same in every program that runs one (reborn with or without its window, reborn-headless, the
+// Symbian program): the game's data loaded, the flight's file read and loaded into a world, its frames run (headless as
+// fast as they go, in reborn's window by its clock), its state trace written (.claude/docs/sim.md "A flight run
+// headless", "A flight in a window"). The program gives the files' bytes, the memory, the log and the trace's output
+// (FlightHost); nothing here reads a file or allocates by itself.
 #pragma once
 
 #include "data/Trace.h"
@@ -66,12 +67,16 @@ struct FlightSetup
     std::string_view clockPath;        // --clock-from's file, for messages
     std::span<const uint8_t> clock;    // its bytes: each step's frame at its time.ms; empty: a picture after each step
     int64_t irregularPictures = -1;    // --irregular-pictures: the seed of the pictures put between; -1: none
-    int64_t steps = -1;                // --steps; -1: a track's own
+    int64_t steps = -1;                // --steps; -1: a track's own, the controls' trace's, else no limit
     uint32_t seed = 0;                 // --seed
     int32_t split = -1;                // --split; -1: 0
     std::string_view writer;           // the trace's writer, "<program> <version>"
     data::TraceSink* trace = nullptr;  // the trace written into it; null: none
-    bool time = false;                 // every step timed (FlightHost::ticks), the slowest logged
+    // A flight in a window with a trace: its head written here at the end, its scripted controls the script's and the
+    // keys the window gave (FlightRun::windowKey) at the steps they were read before; the steps and the end into
+    // `trace`. Null: the head into `trace` at the start, the window's keys not kept.
+    data::TraceSink* traceHead = nullptr;
+    bool time = false;                   // every step timed (FlightHost::ticks), the slowest logged
     PictureListener* pictures = nullptr; // told of each picture; none: the pictures' simulation part only
     bool drawnPrediction = true;         // World::drawnPrediction
 };
@@ -88,8 +93,54 @@ struct FlightOutcome
     uint64_t allTicks = 0;
 };
 
-// The flight of the setup with the game's files. Logs as reborn --headless does (.claude/docs/app.md "A flight
-// without a window"); the trace is finished in the sink, which the program then closes or writes.
+// A flight run frame by frame: opened, its frames run (headless one after each step, or by the caller with the wall
+// clock: reborn's window), then finished. The setup, the files and the host must live while it runs.
+class FlightRun
+{
+public:
+    FlightRun(GameFiles& files, const FlightSetup& setup, FlightHost& host);
+    ~FlightRun();
+    FlightRun(const FlightRun&) = delete;
+    FlightRun& operator=(const FlightRun&) = delete;
+
+    // The game's data, the flight's file and the scripts read, the world loaded with its ground, the trace's head, the
+    // flight's first picture, the script's keys of the first step: false when the flight cannot run (the reason logged;
+    // finish gives exit code 1).
+    bool open();
+    // The world (after open).
+    World& world();
+
+    // A frame as runFlight runs it: a picture after each step (its time the next step's first ms), or each step's frame
+    // at the time the clock's trace gives, with the irregular pictures put between. False when the flight is over.
+    bool headlessFrame();
+
+    // A key of the window (the key queue's code, sim.md "The window's keys") before the next frame: into the key queue,
+    // read at the top of the frame's loop before the next step; with FlightSetup::traceHead kept for the trace's
+    // scripted controls at that step.
+    void windowKey(uint8_t code);
+    // A frame of the window (sim.md "A flight in a window"): its start (an empty world's jump), the advance its pacing
+    // gives at the wall clock's ms (FrameClock::pace), the steps the time reaches (each recorded, the script's keys of
+    // the next after it), the picture and its end. False when the flight is over: the game ended it (the quit, a
+    // track's end), the step limit, or the trace failed. The caller ends the picture's pacing (FrameClock::present).
+    bool windowFrame(uint32_t nowMs);
+
+    // The steps run so far.
+    uint32_t stepsDone() const;
+
+    // The flight's end: at its step limit the keys of the next step read in a frame without a step (a quit among them
+    // ends the flight as the game does); the log, the trace's end (and its head, with FlightSetup::traceHead).
+    FlightOutcome finish();
+
+    struct Parts;
+
+private:
+    FlightHost& host_;
+    Parts* parts_ = nullptr;
+};
+
+// The flight of the setup with the game's files, headless: FlightRun's open, its headless frames and its finish. Logs
+// as reborn --headless does (.claude/docs/app.md "A flight without a window"); the trace is finished in the sink, which
+// the program then closes or writes.
 FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& host);
 
 // The command line of a headless flight (reborn-headless and the Symbian program; reborn's own takes the same):

@@ -92,16 +92,19 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   `verification.md` "The original's two modes of time").
 - **The clock is an input** (built, M3 step 10: `sim`'s `World::runFrame` and `FrameClock`, `sim.md` "The time
   loop"): the simulation never reads the time itself. The app gives it each frame's advance in ms (paced from the wall
-  clock as the original paces its pictures: the levels, a late picture's lateness, the speed, the pause), so a
-  recorded sequence of advances replays the same state, headless or drawn by any renderer (**verified** 2026-12-19:
-  the original's live flights flown by its own clock replay whole from each step's time).
+  clock as the original paces its pictures: the levels, a late picture's lateness, the speed, the pause; built in the
+  window's flight, M4 step 10, `app.md` "A flight in the window"), so a recorded sequence of advances replays the same
+  state, headless or drawn by any renderer (**verified** 2026-12-19: the original's live flights flown by its own
+  clock replay whole from each step's time). Our live flights force the split (0), so they replay from their keys
+  alone: the window's keys are kept in the trace (`sim.md` "A flight in a window").
 - **The simulation's frames are the original's pictures**: the values the original's simulation reads from its
   picture (the sun every 9th picture, the look angles, the end code cleared) are made once per simulation frame, at the
   original's pacing (at most 32 a second), whatever the display draws; a renderer drawing at 60..240 Hz draws between
   them and writes nothing the simulation reads. So the frames' advances are the whole clock input, and a faster
   display changes no flight (built for the sun and the views' look, M4 step 5; the padlock and the rest with M6c).
-- **The pictures** as often as the display allows (vsync, 60..240 Hz). The classic modes can optionally keep the
-  original's pacing (at most 32 pictures a second) for the full 1997 feel.
+- **The pictures** as often as the display allows (vsync, 60..240 Hz). Classic flat shows each frame's picture at every
+  refresh until the next frame (at most 32 a second, the original's pacing); the modern renderer will draw between
+  them (M5).
 - **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated
   between the two latest 128 Hz states (at most 7.8 ms behind); the other objects, which step at 16 Hz, predicted from
   their latest state by their speed and turn (the original itself predicts drawn positions this way while playing a
@@ -117,7 +120,8 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 - **One thin GL layer** on the feature set of OpenGL ES 2.0, shaders in GLSL ES 1.00 with a version header per
   platform. Windows: desktop GL 3.3 core. macOS: GL 4.1 core while Apple keeps it, ANGLE over Metal as the planned path.
   iOS/iPadOS: ANGLE (or GLES 3 while it works). Android: GLES 3. Symbian: GLES 2.0 through EGL. Anything above ES 2.0
-  (MSAA, anisotropic filtering, more draw distance) is optional.
+  (MSAA, anisotropic filtering) is optional. The modern mode draws the terrain farther than the original
+  (`decisions.md` 2026-12-20), where the platform's power allows.
 - **Classic flat needs no 3D API**: the 8-bit frame goes through the palette into a texture (or a plain blit). So it
   is also the fallback wherever GL fails. The first part stands: `render/classic`'s frame presenter draws an 8-bit
   picture through its palette in a shader (the data viewer, `render-classic.md` "The frame presenter"), and its
