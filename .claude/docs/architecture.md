@@ -117,7 +117,8 @@ simulation's frame, not to a renderer ("Time").
   (MSAA, anisotropic filtering, more draw distance) is optional.
 - **Classic flat needs no 3D API**: the 8-bit frame goes through the palette into a texture (or a plain blit). So it
   is also the fallback wherever GL fails. The first part stands: `render/classic`'s frame presenter draws an 8-bit
-  picture through its palette in a shader (the data viewer, `render-gl.md` "The frame presenter").
+  picture through its palette in a shader (the data viewer, `render-classic.md` "The frame presenter"), and its
+  software rasteriser draws as the original's software driver, portable and without GL (`render-classic.md`).
 - **Classic smooth**: the original's OpenGL 1.1 driver draws the same 2D polygons with shading; here they go through
   the GL layer into a 640x480 texture, then scaled into the window like classic flat.
 - The shim's renderer (MIT, Marek's own code) already draws the original's picture at high resolution, widescreen and

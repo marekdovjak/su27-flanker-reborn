@@ -7,8 +7,8 @@ State (M3): every library exists as a target with its rules; `core`, `data`, `si
 `platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff` and
 `tools/headless` (`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
-the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s 3D pipeline is portable code built
-everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
+the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
+code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
 `render-classic.md`).
 
 ## Scope
@@ -184,7 +184,8 @@ CMake (empty: the tests that need them are skipped).
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
   `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
-  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl`; `platform` nothing of
+  `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
+  built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app); `platform` nothing of
   the game. A `DEPENDS` outside the table stops the configure.
 - **The includes** are checked by the test `includes` (`cmake/CheckIncludes.cmake`): an include in quotes is written
   from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform` and
@@ -243,8 +244,8 @@ the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_D
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
 through). With MSVC on x64 the build enables MASM and adds the tests that compare `core`'s x86 layer with the CPU;
 on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures, fonts and
-time windows, `sim`'s ground and flight model and `render_classic`'s 3D pipeline with the original's routines
-(`OriginalCall.asm` assembled with
+time windows, `sim`'s ground and flight model and `render/classic`'s rasteriser and 3D pipeline (`render-classic.md`
+"Tests") with the original's routines (`OriginalCall.asm` assembled with
 `/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
@@ -273,6 +274,7 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 
 ## Traps
 
+- **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
 - **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.

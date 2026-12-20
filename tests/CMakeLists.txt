@@ -52,6 +52,7 @@ add_executable(reborn_unit_tests
   unit/data/ModelTests.cpp
   unit/data/PictureDataTests.cpp
   unit/data/PictureDataGameTests.cpp
+  unit/render/RasteriserTests.cpp
   unit/render/CameraTests.cpp
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
@@ -73,6 +74,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
     unit/fsimcode/GroundOriginalTests.cpp unit/fsimcode/FlightModelOriginalTests.cpp
     unit/fsimcode/TimeOfDayOriginalTests.cpp
+    unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
@@ -93,8 +95,7 @@ if(REBORN_TRACES_DIR)
   set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::render_classic
-  reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::render_classic reborn::doctest)
 reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
 # needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.

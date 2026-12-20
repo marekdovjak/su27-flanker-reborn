@@ -89,6 +89,13 @@ _Last updated: 2026-12-19_
   EKA2L1, the E7 and the 808; the worst step 2.7 ms on the E7 (budget 15.6). `build.md`, `verification.md`.
 - **M3 is done** (2026-12-19). Next: M4.
 - **M4's steps written** (2026-12-19, below).
+- **M4 steps 1, 3, 4**: ✅ Done (the frames' files and `frame-diff`; the rasteriser, 17M calls the same as the
+  original's; the models, cells' objects, time of day and HUD tables). `frames.md`, `render-classic.md`, `models.md`.
+- **M4 step 2**: in progress. 12 runs recorded (local, provisional); left: the `pixel` colour's low byte, one F2 run's
+  autopilot difference, the frames' noise, the `reference-frames-*` tests.
+- **M4 step 6**: built and compared (the camera, the clipper, the draw list), on the local branch
+  `worktree-agent-a0ed16ad780b482dd` (merge with step 3 left: ten files; two clipper cases and the sort's fault check).
+- **A Visual Studio solution in the repository**: `vs-solution-plan.md`.
 
 ## M0: the Symbian question
 

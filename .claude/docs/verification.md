@@ -210,6 +210,22 @@ and differs from the whole flight at step 600. The time: all 22 demos and the tw
 
 ## Frames and the debriefing
 
+**The reference frames** (M4 step 2, **in progress**; `decisions.md` 2026-12-19): the developer's harness records them
+with the trace, without the shim (the game's own window and software driver, none of the shim's changes to the
+picture): `AIR1` (the drawn poses not predicted), `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, every 80th step, in the views
+they fly in and again with F2 pushed at step 0 (a view key, not one of the trace's controls), twice each. The picture of
+a step is the one drawn after its end: a picture that would run past a wanted step is held there (the next catches up;
+the steps the same), so the tracks are recorded at 8 times the speed too. Each frame holds the final picture, the 3D
+world's picture when the view's scene is drawn and the primitives the rasteriser was given (`frames.md`).
+
+- **The first recording** (**verified** 2026-12-19): 12 runs at once in 216 s; 18 frames a run of `AIR1`, 39 of each
+  live flight, about 0.65 MB a frame. Every run's trace equals its reference but one: `T_FREEF_TURNS` with F2, its
+  second run, differs from step 0 in `player.autopilot.modes` (47 against 35): to be read. The pairs differ: `AIR1`
+  in the pixel items' colour argument only (garbage above its low byte); `T_FREEF_TURNS` in 34 pixels of the
+  cockpit's overlay at step 80 (the world the same); the rest not looked into yet. Stored, provisional, in
+  `REBORN_TRACES_DIR`'s `frames/<flight>[-outside]/run1`, `run2` (each with its `manifest.txt`); the `ctest` tests
+  `reference-frames-*` come when the references are accepted.
+
 - Classic flat makes 8-bit frames; they are compared pixel by pixel with the original's frames at the same steps,
   wherever two runs of the original agree with each other. The count of differing pixels is reported, not only "equal
   or not".
