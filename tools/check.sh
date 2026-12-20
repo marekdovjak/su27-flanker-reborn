@@ -71,12 +71,29 @@ msvc() { cmd.exe //c "tools\\msvc.cmd $*"; }
 report_ok() { grep -qx 'unit.failures=0' "$1" && grep -qx 'unit.end=ok' "$1"; }
 
 msvc_x86() { cmd.exe //c "tools\\msvc-x86.cmd $*"; }
+# A build through MSVC, once more when the linker found a library it had just written corrupt (LNK1235, seen now and
+# then on this machine's NTFS while other builds run): that library is deleted and the build run again.
+msvc_build() { # RUNNER ARGS...
+    local runner=$1 out; shift
+    out=$(mktemp)
+    "$runner" "$@" 2>&1 | tee "$out"
+    local rc=${PIPESTATUS[0]}
+    if [ "$rc" != 0 ] && grep -q 'LNK1235' "$out"; then
+        sed -n 's/^\(.*\.lib\) : fatal error LNK1235.*/\1/p' "$out" | tr -d '\r' | tr '\\' '/' | while read -r lib; do
+            echo "check: $lib corrupt (LNK1235): deleted, built again"
+            rm -f "build/windows-msvc-x64/$lib" "build/windows-msvc-x86/$lib"
+        done
+        "$runner" "$@"; rc=$?
+    fi
+    rm -f "$out"
+    return "$rc"
+}
 
 part_windows() {
     [ -f build/windows-msvc-x64/CMakeCache.txt ] ||
         msvc cmake --preset windows-msvc-x64 $traces_win $game_win || return 1
     for config in debug release; do
-        msvc cmake --build --preset windows-msvc-x64-$config || return 1
+        msvc_build msvc cmake --build --preset windows-msvc-x64-$config || return 1
         msvc ctest --preset windows-msvc-x64-$config || return 1
     done
 }
@@ -85,7 +102,7 @@ part_windows() {
 part_windows_x86() {
     [ -f build/windows-msvc-x86/CMakeCache.txt ] ||
         msvc_x86 cmake --preset windows-msvc-x86 $traces_win $game_win || return 1
-    msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
+    msvc_build msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
     msvc_x86 ctest --preset windows-msvc-x86-release
 }
 part_linux_gcc() { in_wsl "$flights_env bash tools/check-linux.sh gcc"; }
