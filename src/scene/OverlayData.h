@@ -32,9 +32,6 @@ enum class OverlayDataError : uint8_t
 
 std::string_view overlayDataErrorText(OverlayDataError error);
 
-// The cockpit's pictures the cockpit view draws (the original's five: the front and its pans), each with its place.
-inline constexpr size_t kCockpitPictureCount = 5;
-
 class OverlayData
 {
 public:

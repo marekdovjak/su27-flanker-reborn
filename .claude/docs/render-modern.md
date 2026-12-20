@@ -8,7 +8,8 @@ nothing it does reaches the simulation but the scene's overlay list it draws. St
 the sky's and the ground's bands as a backdrop in two looks, the sun's picture, the depth's passes, the map's ground
 (its tiles' polygons, points and dots, its meshes) as far as the ground's distance multiplies the original's reach,
 the smooth motion between the simulation's steps in three ways (off, interpolation, prediction; Marek chooses after
-step 8's measurement), the 2D overlay (the cockpit, the HUD, the status line) at the target's resolution. The objects
+step 8's measurement), the 2D overlay (the cockpit, the HUD, the status line) at the target's resolution, the cockpit's
+pictures beside the panel in a window wider than 4:3 (step 9b). The objects
 and models come with M5 step 6 (`roadmap-plan.md`). Each step is measured against classic flat by the share of the
 view's pixels whose colours agree (`verification.md` "The modern picture against classic flat").
 
@@ -41,7 +42,8 @@ the RGB comparison (`frames.md` "frame-diff").
 - `src/render/modern/OverlayLayout.h`, `src/render/modern/OverlayLayout.cpp` — the overlay's mapping onto a target,
   the HUD's anchor at the nose and its attitude at the picture's moment (portable, no GL).
 - `src/render/modern/ModernOverlay.h`, `src/render/modern/ModernOverlay.cpp` — the 2D overlay drawn: the vectors, the
-  glyphs' atlas, the cockpit's pictures kept and smoothed, the HUD's world-bound parts, the status line.
+  glyphs' atlas, the cockpit's pictures kept and smoothed, the cockpit's sides in a wide window, the HUD's world-bound
+  parts, the status line.
 - `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `render/gl`).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings (the ground's
   distance among them), the game's `sun.img` and the flight's map files; the modern pictures beside the classic frames
@@ -247,7 +249,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
   kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel;
   composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and palette; a picture the
-  list gives twice at the same place (the original draws a chosen one again) drawn once.
+  list gives twice at the same place (the original draws a chosen one again) drawn once. In a window wider than 4:3
+  the cockpit's pictures are drawn with their sides instead ("The cockpit's sides").
 - **The HUD**: anchored at the nose: its items (part `Hud` and the world-bound parts) moved so the HUD's centre pixel's
   centre lies where the subject's axis 0 is projected (`noseOnOverlay`, half a pixel higher as the backdrop draws its
   horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the
@@ -259,6 +262,29 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   turn from its step pose to its pose at the moment (`attitudeAt`: the heading, pitch and bank of both poses' axes as
   the simulation takes them from its axes, their differences added); the nose the anchor is taken from is the
   subject's pose at the moment too.
+
+## The cockpit's sides
+
+In a window wider than 4:3 (at least a whole pixel beside the centred frame on each side) the cockpit fills the sides
+beside the panel with the pictures the pilot's pan would bring there (`scene.md` "The cockpit's sides"), as the
+remastered shim does for its wide frames (its knowledge base 5.15): the cockpit's record in the list (all five
+pictures in the cockpit's light, the pan's offset, the clip) and the clip widened by the columns beside the frame
+(rounded up); `scene`'s `composeCockpit` lays every picture that meets it into one picture of frame indices, and that
+one is drawn as a cockpit's picture is (through the frame's palette, its edges smoothed by the same shader, kept while
+its pictures, light, pan, clip, target and palette stay), where the list's cockpit begins, in place of the list's own
+cockpit pictures. Smoothed as one picture, the panel and its neighbours join without a seam: the stairs of an edge
+that crosses from one picture into the next are made one slope. The sides move with the pan as the panel does (a
+column of the pan moves all of them by 320 of the frame's columns). At 4:3 or narrower, without a cockpit (the outside
+views, ejected) or when the composition fails, the list's own pictures are drawn as they are, so 4:3 is unchanged.
+
+What the sides show (SCE 1.5's pictures): straight ahead the left and right pictures (320 columns each, from the
+frame's rows 51 and 46 down past its bottom) fill the sides to 8:3 (21:9 included), the canopy's arches and the side
+consoles continuing the panel; the world shows above them (beside the canopy's top) and through their glass, as it
+does through the front's. Wider than 8:3,
+beyond them is the world (drawn across the whole window: the view out of the canopy with no frame), and at the bottom
+the far ends' lower pictures where they lie. Looking up or aside, the parts of the sides no picture covers show the
+world, as the original's frame shows it above the panel. The instruments on the side pictures come with the
+instruments (M6e, **planned**: chosen with the widened clip as the pictures are).
 
 ## Drawing and capturing
 
@@ -288,7 +314,10 @@ the original's reach (the user's settings with the distances at 1): the world's 
 HUD's pitch line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the
 cockpit's look pitch, the nose's place against the backdrop's elevation 0), the HUD's angles of axes as the
 simulation's and its attitude moved by a turn; with the context, at 640 x 480 a rectangle and a level line on
-classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080.
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; the
+cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
+them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the
+picture the same with the cockpit's record as without it.
 
 `tests/gl/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
 draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the

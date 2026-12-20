@@ -70,6 +70,7 @@ add_executable(reborn_unit_tests
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
   unit/scene/GroundMeshesTests.cpp
+  unit/scene/CockpitSidesTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

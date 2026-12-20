@@ -34,6 +34,7 @@ void OverlayList::begin(const OverlayState& start)
     state_.clip = OverlayClip{};
     state_.part = OverlayPart::None;
     hud_ = HudRecord{};
+    cockpit_ = CockpitRecord{};
     cockpitLight = 0;
 }
 
