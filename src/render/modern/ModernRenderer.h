@@ -10,6 +10,7 @@
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/SkyBackdrop.h"
+#include "render/modern/SmoothMotion.h"
 
 #include <array>
 #include <cstddef>
@@ -82,12 +83,29 @@ public:
         depthBits_ = bits;
     }
 
+    // The smooth motion's way (render-modern.md "Smooth motion"; off by default: the snapshot drawn as it is).
+    void setSmooth(SmoothWay way)
+    {
+        motion_.setWay(way);
+    }
+    // The window's hand-over: each simulation frame's snapshot as it ran, whatever is shown (the smooth motion keeps
+    // the two latest steps').
+    void takeFrame(const scene::FrameSnapshot& snapshot)
+    {
+        motion_.takeFrame(snapshot);
+    }
+    // The last picture's poses, camera and moment.
+    const SmoothMotion& motion() const
+    {
+        return motion_;
+    }
+
     // The clear colour of a snapshot: the sky's band above the horizon through the frame's palette; black when the
     // view draws nothing (no subject) or without the tables.
     data::Rgb skyColour(const scene::FrameSnapshot& snapshot) const;
 
-    // A refresh's picture of the latest snapshot, `sinceStepUs` after its step ran (for the smooth motion, later),
-    // into the bound framebuffer's area of the size given.
+    // A refresh's picture of the latest snapshot, `sinceStepUs` of the loop's clock after its frame's moment (the
+    // smooth motion's), into the bound framebuffer's area of the size given.
     void draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
 
     // The same picture drawn off the window at the size given (no multisampling, a 16-bit depth) and read back:
@@ -113,6 +131,7 @@ private:
     uint32_t fieldOfView_ = kFieldOfViewOriginal;
     int32_t depthBits_ = 24;
     DrawReport report_{};
+    SmoothMotion motion_{};
 
     gl::GLuint backdropProgram_ = 0;
     gl::GLint backdropSize_ = -1;

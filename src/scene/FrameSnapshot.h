@@ -32,6 +32,10 @@ struct DrawnObject
     uint32_t flags = 0;
     uint8_t side = 0;
     core::fixed::Pose drawn{};
+    // The pose the latest step left (the drawn one without the original's prediction of the files below FM15) and
+    // the velocity, world units a step: what the smooth motion moves between the steps (render-modern.md).
+    core::fixed::Pose pose{};
+    core::fixed::Vector3s velocity{};
     bool afterGround = false; // the smoke, the trails and the effects: drawn after the ground
     uint8_t stateCount = 0;   // 0: the model's own colours
     std::array<int16_t, kModelStateWords> states{};
@@ -49,6 +53,11 @@ struct FrameSnapshot
     uint32_t picture = 0; // the pictures since the flight's first step ended, from 0
     int64_t timeMs = 0;
     int32_t timeSteps = 0;
+    // The latest step's time: the world's clock in steps (its state is the clock's moment, steps / stepsPerSecond s),
+    // the steps a second (the simulation's rates, sim.md "The rates") and the clock's speed (0 stopped).
+    uint32_t stepClock = 0;
+    uint16_t stepsPerSecond = 16;
+    uint16_t speed = 1;
     bool viewDrawn = false; // the view placed its camera (false: no subject, nothing drawn)
     ViewKind view = ViewKind::None;
     ViewCamera camera{};
@@ -71,6 +80,10 @@ struct FrameSnapshot
     size_t objectCount = 0;
     size_t objectsLeftOut = 0;
 };
+
+// The latest step's moment in microseconds of the flight's day (stepClock / stepsPerSecond s); and a step's length.
+double stepTimeUs(const FrameSnapshot& snapshot);
+double stepLengthUs(const FrameSnapshot& snapshot);
 
 // The picture's part of a snapshot from the world and the views (after the frame's steps, before the picture's end).
 void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,

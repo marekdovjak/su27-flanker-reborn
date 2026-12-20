@@ -3,5 +3,5 @@ reborn_add_library(scene
   SOURCES Views.h Views.cpp ScreenPalette.h ScreenPalette.cpp FrameSnapshot.h FrameSnapshot.cpp Scene.h Scene.cpp
     TextFormat.h TextFormat.cpp Overlay.h Overlay.cpp OverlayData.h OverlayData.cpp Hud.h Hud.cpp Overlay2D.h Overlay2D.cpp
     ObjectModels.h ObjectModels.cpp TerrainBlocks.h TerrainBlocks.cpp ModelColours.h ModelColours.cpp ModelParts.h
-    ModelParts.cpp PictureLooks.h PictureLooks.cpp
+    ModelParts.cpp PictureLooks.h PictureLooks.cpp PoseSmoothing.h PoseSmoothing.cpp
 )

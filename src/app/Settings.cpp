@@ -74,6 +74,10 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         data::lookSettingOf(options.look, settings.look);
     }
+    if (!options.smooth.empty())
+    {
+        data::smoothSettingOf(options.smooth, settings.smooth);
+    }
     return settings;
 }
 

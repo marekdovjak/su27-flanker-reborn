@@ -108,6 +108,7 @@ bool ModernCamera::place(const scene::ViewCamera& view, const CameraTarget& targ
     }
 
     position = view.pose.position;
+    fraction = Vec3{};
     for (size_t i = 0; i < 3; ++i)
     {
         const core::fixed::Vector3s& a = view.pose.axes.axis[i];
@@ -122,10 +123,36 @@ bool ModernCamera::place(const scene::ViewCamera& view, const CameraTarget& targ
     return true;
 }
 
+void ModernCamera::refine(const scene::smooth::SmoothPose& pose)
+{
+    // The integers nearest, the rest apart (doubles hold the integers exactly).
+    const auto nearest = [](double v) { return static_cast<int32_t>(v < 0.0 ? v - 0.5 : v + 0.5); };
+    position = core::fixed::Vector3i{nearest(pose.position.x), nearest(pose.position.y), nearest(pose.position.z)};
+    fraction = Vec3{static_cast<float>(pose.position.x - position.x), static_cast<float>(pose.position.y - position.y),
+                    static_cast<float>(pose.position.z - position.z)};
+    for (size_t i = 0; i < 3; ++i)
+    {
+        const scene::smooth::Vec3d& a = pose.axes[i];
+        const double l = scene::smooth::length(a);
+        if (l > 0.0)
+        {
+            axes[i] = Vec3{static_cast<float>(a.x / l), static_cast<float>(a.y / l), static_cast<float>(a.z / l)};
+        }
+    }
+}
+
 Vec3 ModernCamera::relative(const core::fixed::Vector3i& point) const
 {
-    return Vec3{static_cast<float>(int64_t{point.x} - position.x), static_cast<float>(int64_t{point.y} - position.y),
-                static_cast<float>(int64_t{point.z} - position.z)};
+    return Vec3{static_cast<float>(int64_t{point.x} - position.x) - fraction.x,
+                static_cast<float>(int64_t{point.y} - position.y) - fraction.y,
+                static_cast<float>(int64_t{point.z} - position.z) - fraction.z};
+}
+
+Vec3 ModernCamera::relativeSmoothed(const scene::smooth::Vec3d& point) const
+{
+    return Vec3{static_cast<float>(point.x - position.x - fraction.x),
+                static_cast<float>(point.y - position.y - fraction.y),
+                static_cast<float>(point.z - position.z - fraction.z)};
 }
 
 Vec3 ModernCamera::toCamera(const Vec3& relative) const

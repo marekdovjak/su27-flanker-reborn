@@ -232,8 +232,9 @@ void ModernRenderer::setPalette(const data::FramePalette& palette)
 
 void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height)
 {
-    (void)sinceStepUs;
     report_ = DrawReport{};
+    // The objects' poses and the camera for the picture's moment (the snapshot's own with the smooth motion off).
+    motion_.refresh(snapshot, sinceStepUs);
     if (gl_ == nullptr || width <= 0 || height <= 0)
     {
         return;
@@ -254,9 +255,13 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
 
     ModernCamera camera;
     if (!haveTables_ || !snapshot.viewDrawn ||
-        !camera.place(snapshot.camera, CameraTarget{width, height, fieldOfView_}))
+        !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_}))
     {
         return;
+    }
+    if (motion_.report().smoothed)
+    {
+        camera.refine(motion_.cameraPose());
     }
     report_.placed = true;
 
@@ -275,7 +280,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
-    const size_t count = skyBackdrop(camera, snapshot.camera, tables_, snapshot.palette, look_, backdrop_);
+    const size_t count = skyBackdrop(camera, motion_.camera(), tables_, snapshot.palette, look_, backdrop_);
     report_.backdropVertices = count;
     if (count == 0)
     {

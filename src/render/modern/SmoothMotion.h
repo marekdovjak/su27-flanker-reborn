@@ -1,0 +1,189 @@
+// The modern picture's smooth motion (.claude/docs/render-modern.md "Smooth motion"): the snapshots of the latest
+// simulation steps kept, their objects paired by id, and at each refresh every object's pose and the camera made for
+// the picture's moment, by one of three ways: off (the latest frame as it is, as the classic modes), interpolation
+// (a step behind, and the frames' spacing, between the steps kept) or prediction (ahead of the latest step by speed
+// and turn, its correction eased in when the next step comes). The camera is composed from its subject's smoothed
+// pose and the view's camera relative to it. The step's length is the snapshots' (the simulation's rates), never
+// assumed. Portable, no GL.
+#pragma once
+
+#include "scene/FrameSnapshot.h"
+#include "scene/PoseSmoothing.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace reborn::render::modern
+{
+
+enum class SmoothWay : uint8_t
+{
+    Off,
+    Interpolate,
+    Predict,
+};
+
+// What a refresh's smooth motion did: the frame times' and step 8's measurements.
+struct SmoothReport
+{
+    SmoothWay way = SmoothWay::Off;
+    bool smoothed = false; // the poses made for the moment (false: the snapshot's own, drawn as they are)
+    bool newStep = false;  // the first refresh after a new step came
+    uint16_t speed = 1;    // the clock's (0 stopped)
+    double momentUs = 0.0; // the picture's moment (µs of the flight's day): the latest frame's time and since
+    double drawnUs = 0.0;  // the moment the poses drawn stand for
+    double newestUs = 0.0; // the latest step's moment
+    double reachUs = 0.0;  // interpolation's delay, prediction's farthest (a step and the frames' spacing)
+    // Prediction's correction when a step came (0 otherwise): of the camera's subject, in world units and degrees,
+    // and the largest of any object's (world units), and how many objects moved by one.
+    double subjectJumpUnits = 0.0;
+    double subjectJumpDegrees = 0.0;
+    double largestJumpUnits = 0.0;
+    uint32_t corrected = 0;
+
+    // How far the state drawn is behind the picture's moment, in the wall clock's µs (the simulation's time over the
+    // speed): off up to a step and the frames' spacing, interpolation its delay, prediction none while the steps
+    // come in time.
+    double behindUs() const
+    {
+        return (momentUs - drawnUs) / (speed > 1 ? speed : 1);
+    }
+};
+
+class SmoothMotion
+{
+public:
+    static constexpr size_t kMaxObjects = scene::FrameSnapshot::kMaxObjects;
+    // The steps kept: interpolation's moment lies up to a step and the frames' spacing before the latest.
+    static constexpr size_t kKeptSteps = 4;
+    // Prediction's correction eased away over so many refreshes.
+    static constexpr uint32_t kEaseRefreshes = 4;
+    // Two kept steps farther apart than so many steps: a jump of the clock (the latest drawn at once). A frame runs a
+    // step or two at the normal speed, a few more with the time sped up (Ctrl+A).
+    static constexpr uint32_t kMostStepsApart = 64;
+    // The picture's moment moved more than so many steps from the last refresh's: taken as it is (a clock set anew).
+    static constexpr uint32_t kClockJumpSteps = 4;
+    // The frames' spacing: the largest advance of so many latest frames.
+    static constexpr size_t kFrameSpans = 16;
+
+    SmoothMotion() = default;
+    SmoothMotion(const SmoothMotion&) = delete;
+    SmoothMotion& operator=(const SmoothMotion&) = delete;
+
+    void setWay(SmoothWay way)
+    {
+        way_ = way;
+    }
+    SmoothWay way() const
+    {
+        return way_;
+    }
+    void setEaseRefreshes(uint32_t refreshes)
+    {
+        ease_ = refreshes;
+    }
+
+    // The window's hand-over: the snapshot of each simulation frame as it ran. A new step's is kept beside the latest
+    // ones (all dropped when the clock jumped); a frame without a step replaces the latest (its view, camera and
+    // palette).
+    void takeFrame(const scene::FrameSnapshot& snapshot);
+    // Forget the frames handed over (a new flight).
+    void clear();
+
+    // A refresh's poses for the snapshot drawn, `sinceFrameUs` of the loop's clock after its frame's moment. Smoothed
+    // when the way is not off and the snapshot is the latest handed over; else the snapshot's own poses.
+    void refresh(const scene::FrameSnapshot& latest, int64_t sinceFrameUs);
+
+    // The view's camera for the moment: the snapshot's rectangle and corners, its pose rounded to the simulation's
+    // integers (for what is computed as the original's, the sky's elevations), and the same pose exactly (its axes
+    // the camera's right, down and ahead).
+    const scene::ViewCamera& camera() const
+    {
+        return camera_;
+    }
+    const scene::smooth::SmoothPose& cameraPose() const
+    {
+        return cameraPose_;
+    }
+    // The pose of the snapshot's object i at the moment (its drawn pose when not smoothed).
+    const scene::smooth::SmoothPose& object(size_t i) const
+    {
+        return poses_[i];
+    }
+    size_t objectCount() const
+    {
+        return poseCount_;
+    }
+    // The moment the poses stand for in steps and 1/65536 of a step (the scene's turning and blinking slots:
+    // scene::SceneSlots::set).
+    uint32_t momentSteps() const
+    {
+        return momentSteps_;
+    }
+    uint16_t momentFraction() const
+    {
+        return momentFraction_;
+    }
+    // The time of day of the step the moment lies in.
+    const sim::TimeOfDayState& timeOfDay() const
+    {
+        return timeOfDay_;
+    }
+    const SmoothReport& report() const
+    {
+        return report_;
+    }
+
+private:
+    // A kept step, `back` steps kept before the latest (0 the latest).
+    size_t entry(size_t back) const
+    {
+        return (newest_ + kKeptSteps - back) % kKeptSteps;
+    }
+    void keepSteps(const scene::FrameSnapshot& snapshot, size_t slot);
+    void pair(size_t slot);
+    // The latest's object i in the step kept `back` before: its index there, or kMaxObjects.
+    size_t indexBack(size_t i, size_t back) const;
+    double frameSpanUs() const;
+    void unsmoothed(const scene::FrameSnapshot& snapshot);
+    void interpolate(double momentUs, double stepUs);
+    void predict(double momentUs, double stepUs, bool newStep);
+    void composeCamera(const scene::FrameSnapshot& snapshot);
+
+    SmoothWay way_ = SmoothWay::Off;
+    uint32_t ease_ = kEaseRefreshes;
+
+    // The latest steps' frames and their objects as step poses; each one's objects paired with the one before.
+    std::array<scene::FrameSnapshot, kKeptSteps> frames_{};
+    std::array<std::array<scene::smooth::StepPose, kMaxObjects>, kKeptSteps> steps_{};
+    std::array<std::array<uint16_t, kMaxObjects>, kKeptSteps> paired_{}; // index + 1 in the step before, 0 none
+    size_t newest_ = 0;
+    size_t kept_ = 0;                              // steps kept, the latest among them
+    uint64_t generation_ = 0;                      // new steps handed over
+    std::array<double, kFrameSpans> frameSpans_{}; // the latest frames' advances (µs of the simulation's time)
+    size_t frameSpanNext_ = 0;
+    int64_t lastFrameMs_ = 0;
+
+    // The refreshes.
+    scene::smooth::PictureClock clock_;
+    uint64_t seenGeneration_ = 0;
+    double lastMomentUs_ = 0.0;
+    double lastDrawnUs_ = 0.0;
+    bool shownValid_ = false;
+    std::array<scene::smooth::SmoothPose, kMaxObjects> shown_{}; // the last refresh's poses, by the latest's index
+    std::array<uint16_t, kMaxObjects> shownIds_{};
+    size_t shownCount_ = 0;
+    std::array<scene::smooth::Correction, kMaxObjects> corrections_{};
+
+    std::array<scene::smooth::SmoothPose, kMaxObjects> poses_{};
+    size_t poseCount_ = 0;
+    scene::ViewCamera camera_{};
+    scene::smooth::SmoothPose cameraPose_{};
+    uint32_t momentSteps_ = 0;
+    uint16_t momentFraction_ = 0;
+    sim::TimeOfDayState timeOfDay_{};
+    SmoothReport report_{};
+};
+
+} // namespace reborn::render::modern

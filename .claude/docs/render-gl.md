@@ -122,7 +122,7 @@ coplanar layer, the scissor on clears and draws, the colour mask, uniforms of a 
 vertex and index buffers static, streamed and in part replaced, 16- and 32-bit indices, RGBA and one-channel textures
 with nearest sampling, sub-images, clamp and repeat); within 1 where the specification leaves the rounding (blending,
 linear filtering), a range for the mipmap's grey; a multisampled target resolved (inside exact, the edge between) and
-a timer query where the context has them; the modern renderer's own cases (`tests/gl/ModernTests.cpp`,
+a timer query where the context has them; the modern renderer's own cases (`tests/gl/ModernTests.cpp`, `tests/gl/SmoothMotionTests.cpp`,
 `render-modern.md` "Tests") with the same context (`tests/gl/GlTestContext.h`). Without a context: `nextMeshPart` (the order kept, the limit, 65,536 vertices
 a part) and Alt+Enter (`platform.md`). ctest runs it three times: `gl` (desktop GL 3.3), `gl-es2` (OpenGL ES 2.0), and
 `gl-no-optional`; each skipped (exit 77) where no window with that context opens (no display, no driver), with a
