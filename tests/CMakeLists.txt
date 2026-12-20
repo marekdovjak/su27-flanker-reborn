@@ -354,18 +354,30 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   endforeach()
 endif()
 
-# M4's pictures: each reference flight flown by reborn --headless, the world's picture written at the recorded frames'
-# steps (--pictures) and compared with the original's by frame-diff, at most tests/frames/<flight>.txt's pixels
-# differing beyond the two recordings' noise (verification.md "The pictures' ratchet"). Without the game or the
-# reference frames each test is reported as skipped.
-if(REBORN_BUILD_APP AND TARGET frame-diff)
+# M4's pictures: each reference flight flown by reborn-headless (also without the app), the classic renderer's
+# pictures written at the recorded frames' steps (--pictures) and compared with the original's by frame-diff, at most
+# tests/frames/<flight>.txt's pixels differing beyond the two recordings' noise (verification.md "The pictures'
+# ratchet"); with the app the same by reborn --headless (app-frame-<flight>). Each build's frames go to
+# frames/<config>/<flight>, compared across builds by tools/compare-pictures.sh (verification.md "Determinism across
+# builds"). Without the game or the reference frames each test is reported as skipped.
+if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
-    add_test(NAME frame-${flight}
-      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
-        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
-        -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/frames
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameFlight.cmake)
-    set_tests_properties(frame-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Pictures skipped:" TIMEOUT 600)
+    if(TARGET reborn-headless)
+      add_test(NAME frame-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/frames/$<CONFIG>
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameFlight.cmake)
+      set_tests_properties(frame-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Pictures skipped:" TIMEOUT 600)
+    endif()
+    if(REBORN_BUILD_APP)
+      add_test(NAME app-frame-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/app-frames/$<CONFIG>
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameFlight.cmake)
+      set_tests_properties(app-frame-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Pictures skipped:" TIMEOUT 600)
+    endif()
   endforeach()
 endif()
 

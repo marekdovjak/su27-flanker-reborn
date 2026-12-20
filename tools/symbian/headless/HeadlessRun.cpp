@@ -2,11 +2,13 @@
 // and the trace through the Symbian part (HeadlessBridge.h). Built as the portable libraries are (allow-list headers).
 #include "HeadlessBridge.h"
 
+#include "render/classic/FlightPictures.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -137,6 +139,40 @@ private:
     Io& io_;
 };
 
+// The pictures' frames, each a whole file in the folder of --pictures.
+class PictureFolder final : public render::classic::PictureFiles
+{
+public:
+    PictureFolder(Io& io, std::string_view folder) : io_(io), folder_(folder) {}
+    bool write(std::string_view name, std::span<const uint8_t> bytes) override
+    {
+        Path path;
+        path.folder(folder_).add(name);
+        return io_.writeFile(io_.context, path.view().data(), static_cast<unsigned>(path.view().size()), bytes.data(),
+                             static_cast<unsigned>(bytes.size()));
+    }
+
+private:
+    Io& io_;
+    std::string_view folder_;
+};
+
+// A number's decimal digits added to a path or a message.
+void addNumber(Path& text, uint32_t number)
+{
+    std::array<char, 10> digits{};
+    size_t length = 0;
+    do
+    {
+        digits[length++] = static_cast<char>('0' + number % 10);
+        number /= 10;
+    } while (number != 0);
+    while (length > 0)
+    {
+        text.add(std::string_view(&digits[--length], 1));
+    }
+}
+
 class TraceFile final : public data::TraceSink
 {
 public:
@@ -182,14 +218,16 @@ int runFlightLine(Io& io, const char* line, unsigned length)
     // The program's folders (sim.md "A flight run headless"): the game folder when none is named, a relative trace,
     // scripted controls' or clock's file in the test folder.
     bool hasGame = false;
-    std::array<Path, 3> resolved{};
+    std::array<Path, 5> resolved{};
     size_t resolvedCount = 0;
     for (size_t i = 0; i + 1 < count; ++i)
     {
         hasGame = hasGame || words[i] == "--game";
         const std::string_view value = words[i + 1];
         const bool relative = !(value.size() > 1 && value[1] == ':') && !value.empty() && value[0] != '\\';
-        if ((words[i] == "--trace" || words[i] == "--controls-from" || words[i] == "--clock-from") && relative &&
+        if ((words[i] == "--trace" || words[i] == "--controls-from" || words[i] == "--clock-from" ||
+             words[i] == "--pictures" || words[i] == "--picture-steps") &&
+            relative &&
             resolvedCount < resolved.size())
         {
             Path& path = resolved[resolvedCount++];
@@ -262,6 +300,29 @@ int runFlightLine(Io& io, const char* line, unsigned length)
         log(io, message.view());
         return 1;
     }
+    std::span<const uint8_t> manifest;
+    if (!arguments.pictureSteps.empty() && !readFile(io, arguments.pictureSteps, manifest))
+    {
+        Path message;
+        message.add(arguments.pictureSteps).add(": cannot be read");
+        log(io, message.view());
+        return 1;
+    }
+    // --view outside: the outside view's key at the first step, before the script's own keys.
+    Path keys;
+    if (arguments.outsideView)
+    {
+        keys.add("F2@0");
+        if (!arguments.keys.empty())
+        {
+            keys.add(",").add(arguments.keys);
+        }
+        if (keys.length == keys.text.size())
+        {
+            log(io, "The key script is too long");
+            return 2;
+        }
+    }
     const bool tracing = !arguments.trace.empty();
     if (tracing && !io.openTrace(io.context, arguments.trace.data(), static_cast<unsigned>(arguments.trace.size())))
     {
@@ -280,7 +341,7 @@ int runFlightLine(Io& io, const char* line, unsigned length)
     setup.file = file;
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
-    setup.keys = arguments.keys;
+    setup.keys = arguments.outsideView ? keys.view() : arguments.keys;
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = arguments.irregularPictures;
@@ -290,11 +351,58 @@ int runFlightLine(Io& io, const char* line, unsigned length)
     setup.writer = "reborn-headless " REBORN_VERSION;
     setup.trace = tracing ? &trace : nullptr;
     setup.time = arguments.time;
+
+    // --pictures: the classic renderer's pictures at the manifest's steps, drawn as the reference frames are recorded
+    // (the drawn poses without the older files' prediction); with --time their drawing timed.
+    PictureFolder folder(io, arguments.pictures);
+    std::optional<render::classic::FlightPictures> made;
+    const bool picturing = !arguments.pictures.empty();
+    if (picturing)
+    {
+        render::classic::FlightPictures& pictures = made.emplace(files, host);
+        const std::string_view path = found->view();
+        size_t slash = path.size();
+        while (slash > 0 && path[slash - 1] != '\\' && path[slash - 1] != '/')
+        {
+            --slash;
+        }
+        pictures.setProperties(setup.writer, path.substr(slash));
+        if (arguments.time)
+        {
+            pictures.timePictures();
+        }
+        if (!pictures.setSteps(std::string_view(reinterpret_cast<const char*>(manifest.data()), manifest.size()),
+                               folder))
+        {
+            Path message;
+            message.add(arguments.pictureSteps).add(": ").add(pictures.error());
+            log(io, message.view());
+            return 1;
+        }
+        setup.pictures = &pictures;
+        setup.drawnPrediction = false;
+    }
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     const bool closed = !tracing || io.closeTrace(io.context);
     if (outcome.exitCode != 0)
     {
         return outcome.exitCode;
+    }
+    if (picturing)
+    {
+        render::classic::FlightPictures& pictures = *made;
+        if (!pictures.finish())
+        {
+            Path message;
+            message.add(pictures.error());
+            log(io, message.view());
+            return 1;
+        }
+        Path message;
+        message.add("Wrote ");
+        addNumber(message, pictures.framesWritten());
+        message.add(" pictures into ").add(arguments.pictures);
+        log(io, message.view());
     }
     if (!closed)
     {
@@ -307,18 +415,7 @@ int runFlightLine(Io& io, const char* line, unsigned length)
     {
         Path message;
         message.add("Wrote ").add(arguments.trace).add(": ");
-        std::array<char, 10> digits{};
-        size_t length = 0;
-        uint32_t steps = outcome.traceSteps;
-        do
-        {
-            digits[length++] = static_cast<char>('0' + steps % 10);
-            steps /= 10;
-        } while (steps != 0);
-        while (length > 0)
-        {
-            message.add(std::string_view(&digits[--length], 1));
-        }
+        addNumber(message, outcome.traceSteps);
         message.add(" steps");
         log(io, message.view());
     }

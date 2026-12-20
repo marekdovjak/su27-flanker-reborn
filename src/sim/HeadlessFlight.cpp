@@ -1203,8 +1203,22 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             arguments.time = true;
             continue;
         }
+        if (word == "--view")
+        {
+            if (i + 1 >= words.size())
+            {
+                return {"a value is missing after ", word};
+            }
+            if (words[++i] != "outside")
+            {
+                return {"--view with a flight takes only outside: ", words[i]};
+            }
+            arguments.outsideView = true;
+            continue;
+        }
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
-                          word == "--controls-from" || word == "--keys" || word == "--clock-from";
+                          word == "--controls-from" || word == "--keys" || word == "--clock-from" ||
+                          word == "--pictures" || word == "--picture-steps";
         const bool number =
             word == "--steps" || word == "--seed" || word == "--split" || word == "--irregular-pictures";
         if (!text && !number)
@@ -1228,6 +1242,8 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
                                        : word == "--trace"      ? arguments.trace
                                        : word == "--keys"       ? arguments.keys
                                        : word == "--clock-from" ? arguments.clockFrom
+                                       : word == "--pictures"   ? arguments.pictures
+                                       : word == "--picture-steps" ? arguments.pictureSteps
                                                                 : arguments.controlsFrom;
             target = value;
             continue;
@@ -1285,6 +1301,10 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     {
         return {"--clock-from and --split: the split is the clock's", {}};
     }
+    if (arguments.pictures.empty() != arguments.pictureSteps.empty())
+    {
+        return {"--pictures and --picture-steps go together: the folder and the steps written", {}};
+    }
     if (!arguments.mission.empty() && arguments.steps < 0 && arguments.controlsFrom.empty())
     {
         return {"--mission needs --steps (or --controls-from, whose trace's steps it runs): a mission flown without a "
@@ -1300,6 +1320,7 @@ std::string_view flightArgumentsUsage()
            "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>]\n"
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
+           "both also [--pictures <folder> --picture-steps <manifest>] [--view outside]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
@@ -1311,7 +1332,10 @@ std::string_view flightArgumentsUsage()
            "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
            "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
-           "  --time            every step timed, the slowest logged\n"
+           "  --time            every step timed, the slowest logged (with --pictures their drawing too)\n"
+           "  --pictures <folder>  the classic renderer's pictures written there as frames, with their digests\n"
+           "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
+           "  --view outside    the outside view (F2) from the first step\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";
 }
 

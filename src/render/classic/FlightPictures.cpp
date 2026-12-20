@@ -1,0 +1,741 @@
+#include "render/classic/FlightPictures.h"
+
+#include "data/FrameManifest.h"
+#include "data/Library.h"
+#include "data/Map.h"
+#include "data/Mission.h"
+#include "data/Picture.h"
+#include "data/PictureTables.h"
+#include "data/Sha256.h"
+#include "render/classic/OverlayDraw.h"
+#include "render/classic/Primitives.h"
+#include "render/classic/WorldDraw.h"
+#include "scene/FrameSnapshot.h"
+#include "scene/Overlay.h"
+#include "scene/Overlay2D.h"
+#include "scene/OverlayData.h"
+#include "scene/Scene.h"
+#include "sim/GameData.h"
+#include "sim/World.h"
+
+#include <new>
+#include <optional>
+
+namespace reborn::render::classic
+{
+
+namespace
+{
+constexpr std::string_view kFsimName = "FSIM.LBB";
+constexpr std::string_view kSunPictureName = "sun.img";
+constexpr size_t kFrameBytes = 4 * 1024 * 1024; // a frame's file: its two pictures and its primitives' items
+constexpr size_t kManifestBytes = 64 * 1024;    // manifest.txt and digests.txt written
+constexpr size_t kMaxMapBlocks = 2048;
+
+// A line of text built in place.
+class Text
+{
+public:
+    Text& operator<<(std::string_view text)
+    {
+        for (const char c : text)
+        {
+            if (length_ < text_.size())
+            {
+                text_[length_++] = c;
+            }
+        }
+        return *this;
+    }
+    Text& operator<<(uint64_t number)
+    {
+        std::array<char, 20> digits{};
+        size_t count = 0;
+        do
+        {
+            digits[count++] = static_cast<char>('0' + number % 10);
+            number /= 10;
+        } while (number != 0);
+        while (count > 0)
+        {
+            *this << std::string_view(&digits[--count], 1);
+        }
+        return *this;
+    }
+    // Thousandths as a decimal with three places ("1.234").
+    Text& thousandths(uint64_t value)
+    {
+        *this << value / 1000 << std::string_view(".");
+        const uint64_t part = value % 1000;
+        if (part < 100)
+        {
+            *this << std::string_view("0");
+        }
+        if (part < 10)
+        {
+            *this << std::string_view("0");
+        }
+        return *this << part;
+    }
+    std::string_view view() const
+    {
+        return std::string_view(text_.data(), length_);
+    }
+
+private:
+    std::array<char, 512> text_{};
+    size_t length_ = 0;
+};
+
+// A frame's bytes made in a buffer of the host's memory.
+class BufferSink final : public data::TraceSink
+{
+public:
+    explicit BufferSink(std::span<uint8_t> buffer) : buffer_(buffer) {}
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        if (bytes.size() > buffer_.size() - length_)
+        {
+            return false;
+        }
+        for (const uint8_t b : bytes)
+        {
+            buffer_[length_++] = b;
+        }
+        return true;
+    }
+    std::span<const uint8_t> bytes() const
+    {
+        return buffer_.first(length_);
+    }
+
+private:
+    std::span<uint8_t> buffer_;
+    size_t length_ = 0;
+};
+
+template <typename T>
+void destroyObject(void* object)
+{
+    static_cast<T*>(object)->~T();
+}
+} // namespace
+
+// The primitives of a picture kept as they are handed over (their corners and texts copied), laid out as the frame's
+// records only when the frame is written, so the drawing's time holds little of the recording; the drawing state the
+// world's last ones leave (what the 2D overlay starts from: the last polygon's second colour, fill mode and pattern,
+// the last symbol's bitmap mode).
+class FlightPictures::Recorder final : public PrimitiveSink
+{
+public:
+    Recorder(std::span<Primitive> primitives, std::span<Corner> corners, std::span<uint8_t> text)
+        : primitives_(primitives), corners_(corners), text_(text)
+    {
+    }
+
+    scene::OverlayState end{};
+    bool full = false;
+
+    void reset()
+    {
+        end = scene::OverlayState{};
+        count_ = 0;
+        cornerCount_ = 0;
+        textCount_ = 0;
+        full = false;
+    }
+
+    void add(const Primitive& primitive) override
+    {
+        if (primitive.kind == PrimitiveKind::Polygon)
+        {
+            end.colour2 = primitive.colour2;
+            end.fill = primitive.fill;
+            for (size_t i = 0; i < 8; ++i)
+            {
+                end.pattern[i] = static_cast<uint8_t>(primitive.pattern >> (8 * i));
+            }
+        }
+        else if (primitive.kind == PrimitiveKind::Symbol || primitive.kind == PrimitiveKind::Text)
+        {
+            end.bitmapMode = primitive.bitmapMode;
+        }
+        if (count_ == primitives_.size() || primitive.points.size() > corners_.size() - cornerCount_ ||
+            primitive.text.size() > text_.size() - textCount_)
+        {
+            full = true;
+            return;
+        }
+        Primitive& kept = primitives_[count_++];
+        kept = primitive;
+        for (size_t i = 0; i < primitive.points.size(); ++i)
+        {
+            corners_[cornerCount_ + i] = primitive.points[i];
+        }
+        kept.points = corners_.subspan(cornerCount_, primitive.points.size());
+        cornerCount_ += primitive.points.size();
+        for (size_t i = 0; i < primitive.text.size(); ++i)
+        {
+            text_[textCount_ + i] = primitive.text[i];
+        }
+        kept.text = text_.subspan(textCount_, primitive.text.size());
+        textCount_ += primitive.text.size();
+    }
+
+    std::span<const Primitive> primitives() const
+    {
+        return primitives_.first(count_);
+    }
+
+private:
+    std::span<Primitive> primitives_;
+    std::span<Corner> corners_;
+    std::span<uint8_t> text_;
+    size_t count_ = 0;
+    size_t cornerCount_ = 0;
+    size_t textCount_ = 0;
+};
+
+// The map's blocks of the flight's map library, each read once into the host's memory and kept while the flight runs.
+class FlightPictures::MapFiles final : public sim::MapFiles
+{
+public:
+    MapFiles(const data::Library& library, sim::FlightHost& host) : library_(library), host_(host) {}
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        for (size_t i = 0; i < count_; ++i)
+        {
+            if (blocks_[i].name.view() == name)
+            {
+                return blocks_[i].bytes;
+            }
+        }
+        std::span<const uint8_t> bytes;
+        if (const std::optional<data::LibraryEntry> entry = library_.find(name))
+        {
+            const std::span<uint8_t> memory = host_.memory(entry->size);
+            if (memory.size() >= entry->size && library_.read(*entry, memory) == data::LibraryRead::Ok)
+            {
+                bytes = memory.first(entry->size);
+            }
+        }
+        if (count_ < blocks_.size() && name.size() <= blocks_[0].name.text.size())
+        {
+            Block& block = blocks_[count_++];
+            for (size_t i = 0; i < name.size(); ++i)
+            {
+                block.name.text[i] = name[i];
+            }
+            block.name.length = static_cast<uint8_t>(name.size());
+            block.bytes = bytes;
+        }
+        return bytes;
+    }
+
+private:
+    struct Block
+    {
+        data::MapFileName name;
+        std::span<const uint8_t> bytes;
+    };
+
+    const data::Library& library_;
+    sim::FlightHost& host_;
+    std::array<Block, kMaxMapBlocks> blocks_{};
+    size_t count_ = 0;
+};
+
+template <typename T, typename... Arguments>
+T* FlightPictures::make(Arguments&&... arguments)
+{
+    if (madeCount_ == made_.size())
+    {
+        return nullptr;
+    }
+    const std::span<uint8_t> memory = host_.memory(sizeof(T));
+    if (memory.size() < sizeof(T) || reinterpret_cast<uintptr_t>(memory.data()) % alignof(T) != 0)
+    {
+        return nullptr;
+    }
+    T* object = new (memory.data()) T(static_cast<Arguments&&>(arguments)...);
+    made_[madeCount_] = object;
+    destroy_[madeCount_++] = &destroyObject<T>;
+    return object;
+}
+
+template <typename T>
+std::span<T> FlightPictures::array(size_t count)
+{
+    const std::span<uint8_t> memory = host_.memory(count * sizeof(T));
+    if (memory.size() < count * sizeof(T) || reinterpret_cast<uintptr_t>(memory.data()) % alignof(T) != 0)
+    {
+        return {};
+    }
+    T* first = reinterpret_cast<T*>(memory.data());
+    for (size_t i = 0; i < count; ++i)
+    {
+        new (first + i) T();
+    }
+    return std::span<T>(first, count);
+}
+
+FlightPictures::FlightPictures(sim::GameFiles& files, sim::FlightHost& host) : files_(files), host_(host)
+{
+    scene_ = make<scene::Scene>();
+    snapshot_ = make<scene::FrameSnapshot>();
+    overlayData_ = make<scene::OverlayData>();
+    overlay_ = make<scene::OverlayList>();
+    target_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
+    world_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
+    const std::span<Primitive> primitives = array<Primitive>(kMaxPrimitives);
+    const std::span<Corner> corners = array<Corner>(kMaxCorners);
+    const std::span<uint8_t> text = array<uint8_t>(kMaxTextBytes);
+    if (scene_ == nullptr || snapshot_ == nullptr || overlayData_ == nullptr || overlay_ == nullptr ||
+        target_.empty() || world_.empty() || primitives.empty() || corners.empty() || text.empty())
+    {
+        fail("the pictures have no memory");
+        return;
+    }
+    recorder_ = make<Recorder>(primitives, corners, text);
+    if (recorder_ == nullptr)
+    {
+        fail("the pictures have no memory");
+    }
+}
+
+FlightPictures::~FlightPictures()
+{
+    while (madeCount_ > 0)
+    {
+        --madeCount_;
+        destroy_[madeCount_](made_[madeCount_]);
+    }
+}
+
+void FlightPictures::setProperties(std::string_view writer, std::string_view flightFile)
+{
+    writer_ = writer;
+    flightFile_ = flightFile;
+}
+
+const data::FramePalette& FlightPictures::palette() const
+{
+    return snapshot_->palette;
+}
+
+uint32_t FlightPictures::step() const
+{
+    return snapshot_->step;
+}
+
+void FlightPictures::fail(std::string_view a, std::string_view b, std::string_view c)
+{
+    if (errorLength_ != 0)
+    {
+        return; // the first error stays
+    }
+    for (const std::string_view part : {a, b, c})
+    {
+        for (const char ch : part)
+        {
+            if (errorLength_ < error_.size())
+            {
+                error_[errorLength_++] = ch;
+            }
+        }
+    }
+}
+
+bool FlightPictures::append(std::span<char> buffer, size_t& length, std::string_view text)
+{
+    if (text.size() > buffer.size() - length)
+    {
+        return false;
+    }
+    for (const char c : text)
+    {
+        buffer[length++] = c;
+    }
+    return true;
+}
+
+bool FlightPictures::setSteps(std::string_view manifestText, PictureFiles& files)
+{
+    output_ = &files;
+    const std::span<char> text = array<char>(manifestText.size());
+    manifest_ = make<data::FrameManifest>();
+    manifestOut_ = array<char>(kManifestBytes);
+    digests_ = array<char>(kManifestBytes);
+    frameBytes_ = array<uint8_t>(kFrameBytes);
+    if ((text.empty() && !manifestText.empty()) || manifest_ == nullptr || manifestOut_.empty() || digests_.empty() ||
+        frameBytes_.empty())
+    {
+        fail("the pictures have no memory");
+        manifest_ = nullptr;
+        return false;
+    }
+    for (size_t i = 0; i < manifestText.size(); ++i)
+    {
+        text[i] = manifestText[i];
+    }
+    if (manifest_->parse(std::string_view(text.data(), text.size())) != data::FrameManifestError::None)
+    {
+        Text line;
+        line << static_cast<uint64_t>(manifest_->errorLine());
+        fail("the manifest cannot be read (line ", line.view(), ")");
+        manifest_ = nullptr;
+        return false;
+    }
+    done_ = array<bool>(manifest_->count());
+    if (done_.size() != manifest_->count())
+    {
+        fail("the pictures have no memory");
+        manifest_ = nullptr;
+        return false;
+    }
+    append(manifestOut_, manifestLength_, "# The frames of reborn's pictures (the classic renderer's world)\n");
+    return true;
+}
+
+void FlightPictures::log(void* context, std::string_view message)
+{
+    FlightPictures& self = *static_cast<FlightPictures*>(context);
+    Text line;
+    line << std::string_view("The world's picture: ") << message;
+    self.host_.log(line.view());
+}
+
+void FlightPictures::firstPicture(sim::World& world)
+{
+    if (recorder_ == nullptr)
+    {
+        return; // no memory: already failed
+    }
+    // The overlay's data (its cockpit pictures added to the scene's) before the scene's first picture.
+    const scene::OverlayDataError overlayError =
+        overlayData_->load(files_, world.game, host_, scene_->cockpitPictures);
+    if (overlayError != scene::OverlayDataError::None)
+    {
+        fail(scene::overlayDataErrorText(overlayError), ": ", overlayData_->file());
+    }
+    scene_->attach(world, snapshot_);
+    scene_->firstPicture(world);
+
+    // The renderer's data: FSIM.LBB's tables, the flight's map, the sun's picture mapped to the game's colours.
+    const std::optional<data::PictureTables> tables = data::readPictureTables(files_.file(kFsimName));
+    if (!tables)
+    {
+        fail("FSIM.LBB holds not the picture's tables");
+        return;
+    }
+    mapFiles_ = make<MapFiles>(world.demoMap ? world.game.demoMapLibrary : world.game.mapLibrary, host_);
+    if (const std::optional<data::LibraryEntry> entry = world.game.fsLibrary.find(kSunPictureName))
+    {
+        sun_ = array<uint8_t>(entry->size);
+        data::Picture picture;
+        if (sun_.size() != entry->size || world.game.fsLibrary.read(*entry, sun_) != data::LibraryRead::Ok ||
+            picture.open(sun_) != data::PictureError::None)
+        {
+            sun_ = {};
+        }
+        else
+        {
+            picture.remap(world.game.palette, data::PictureLight{});
+        }
+    }
+    blocks_ = mapFiles_ != nullptr ? make<TerrainBlocks>(*mapFiles_) : nullptr;
+    draw_ = blocks_ != nullptr ? make<WorldDraw>(*tables, *blocks_, std::span<const uint8_t>(sun_)) : nullptr;
+    if (draw_ == nullptr)
+    {
+        fail("the pictures have no memory");
+        return;
+    }
+    draw_->setLog(&FlightPictures::log, this);
+}
+
+void FlightPictures::picture(sim::World& world)
+{
+    if (recorder_ == nullptr)
+    {
+        return;
+    }
+    // The scene's picture without its overlay: the overlay starts from the state the 3D world leaves, so it is made
+    // here after the world (at every picture: the cockpit's shown items go on from picture to picture).
+    scene_->picture(world);
+    bool wanted = false;
+    if (draw_ != nullptr && manifest_ != nullptr && snapshot_->viewDrawn)
+    {
+        for (size_t i = 0; i < manifest_->count(); ++i)
+        {
+            if (!done_[i] && manifest_->entry(i).step == snapshot_->step)
+            {
+                done_[i] = true;
+                wanted = true;
+                view_ = manifest_->entry(i).view; // the frame named by the manifest's view
+            }
+        }
+    }
+    // A window's flight draws every picture; only those the manifest names are written.
+    const bool drawn = wanted || (everyPicture_ && draw_ != nullptr);
+    const bool timed = wanted && timing_ && host_.ticksPerSecond() != 0;
+    scene::OverlayState start{};
+    Rasteriser raster;
+    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    recorder_->reset();
+    if (drawn && !snapshot_->viewDrawn)
+    {
+        for (uint8_t& pixel : target_)
+        {
+            pixel = 0; // no subject: nothing of the world
+        }
+    }
+    worldTicks_ = 0;
+    overlayTicks_ = 0;
+    if (drawn && snapshot_->viewDrawn)
+    {
+        // The world drawn as the original's DrawScene draws it into the 3D world's frame.
+        const scene::ViewCamera& c = snapshot_->camera;
+        const sim::TimeOfDayState& t = snapshot_->timeOfDay;
+        WorldView view;
+        view.pose = c.pose;
+        view.left = c.rect.left;
+        view.top = c.rect.top;
+        view.width = c.rect.width;
+        view.height = c.rect.height;
+        view.right = c.rect.right;
+        view.bottom = c.rect.bottom;
+        view.cornerLeft = c.corners.left;
+        view.cornerTop = c.corners.top;
+        view.cornerRight = c.corners.right;
+        view.cornerBottom = c.corners.bottom;
+        view.cornerDistance = c.corners.distance;
+        view.cameraFlags = t.cameraFlags;
+        view.sunDirection = t.sunDirection;
+        view.sunLight = t.sunLight;
+        view.ambient = t.ambient;
+        view.sunHeight = t.sunHeight;
+        view.cloudLayer = world.cloudLayer;
+        view.cloudHeight = world.atmosphere.cloudHeight;
+
+        for (uint8_t& pixel : target_)
+        {
+            pixel = 0;
+        }
+        Painter painter(raster, recorder_);
+        const uint64_t before = timed ? host_.ticks() : 0;
+        draw_->draw(view, painter);
+        worldTicks_ = timed ? host_.ticks() - before : 0;
+        worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
+        for (size_t i = 0; i < target_.size(); ++i)
+        {
+            world_[i] = target_[i];
+        }
+        start = recorder_->end;
+    }
+    if (overlayData_->loaded)
+    {
+        const uint64_t before = timed ? host_.ticks() : 0;
+        scene::buildOverlay(*overlay_, start, *overlayData_, scene_->cockpitPictures, scene_->views,
+                            scene_->cockpitShown, world);
+        if (drawn)
+        {
+            // The overlay over the world: each item recorded as its call, then drawn.
+            std::array<Corner, 4> corners{};
+            for (size_t i = 0; i < overlay_->count(); ++i)
+            {
+                const scene::OverlayItem& item = overlay_->item(i);
+                recorder_->add(overlayPrimitive(item, corners));
+                drawOverlayItem(raster, item);
+            }
+        }
+        overlayTicks_ = timed ? host_.ticks() - before : 0;
+    }
+    if (timed)
+    {
+        const uint32_t step = snapshot_->step;
+        if (times_.pictures == 0 || worldTicks_ > times_.worldSlowest)
+        {
+            times_.worldSlowest = worldTicks_;
+            times_.worldSlowestStep = step;
+        }
+        if (times_.pictures == 0 || overlayTicks_ > times_.overlaySlowest)
+        {
+            times_.overlaySlowest = overlayTicks_;
+            times_.overlaySlowestStep = step;
+        }
+        times_.worldAll += worldTicks_;
+        times_.overlayAll += overlayTicks_;
+        ++times_.pictures;
+    }
+    pending_ = wanted;
+}
+
+void FlightPictures::pictureEnd(sim::World& world, bool coloursChanged)
+{
+    if (recorder_ == nullptr)
+    {
+        return;
+    }
+    scene_->pictureEnd(world, coloursChanged);
+    if (pending_)
+    {
+        pending_ = false;
+        writeFrame(world);
+    }
+}
+
+bool FlightPictures::frameHead(const sim::World& world, data::FrameWriter& writer, bool withCamera)
+{
+    using data::TraceType;
+    data::FrameInputs inputs;
+    scene::addFrameInputs(*snapshot_, inputs);
+    if (withCamera)
+    {
+        // The renderer's camera: its scale, half sizes and view centre; the world's primitives.
+        const Camera& camera = draw_->camera();
+        inputs.add("view.centre.x", TraceType::I16, camera.view.originX);
+        inputs.add("view.centre.y", TraceType::I16, camera.view.originY);
+        inputs.add("camera.scale.x", TraceType::I16, camera.scale.x);
+        inputs.add("camera.scale.y", TraceType::I16, camera.scale.y);
+        inputs.add("camera.scale.z", TraceType::I16, camera.scale.z);
+        inputs.add("camera.half.width", TraceType::I16, camera.halfWidth);
+        inputs.add("camera.half.height", TraceType::I16, camera.halfHeight);
+        inputs.add("world.items", TraceType::U32, worldItems_);
+    }
+    const data::TraceProperty properties[] = {{"writer", writer_},
+                                              {"flight", world.playing ? "track" : "mission"},
+                                              {"flight.file", flightFile_},
+                                              {"mode", data::missionVersionText(world.version)}};
+    const data::FrameHeadSpec head{kWidth, kHeight, target_, &snapshot_->palette, properties, &inputs};
+    return writer.begin(head) == data::FrameWriteError::None;
+}
+
+void FlightPictures::writeFrame(const sim::World& world)
+{
+    std::array<char, 64> name{};
+    const size_t length = data::frameFileName(snapshot_->step, view_, name);
+    const std::string_view fileName(name.data(), length);
+    if (recorder_->full)
+    {
+        fail(fileName, ": more primitives than the pictures keep");
+        return;
+    }
+    BufferSink sink(frameBytes_);
+    data::FrameWriter writer(sink);
+    frameHead(world, writer, true);
+    writer.writeWorld(world_);
+    writer.writeKinds(framePrimitiveKinds());
+    std::array<uint8_t, 4 * kFramePrimitiveMaxPoints> points{};
+    for (const Primitive& primitive : recorder_->primitives())
+    {
+        data::FrameValues values;
+        size_t pointBytes = 0;
+        if (framePrimitiveRecord(primitive, values, points, pointBytes))
+        {
+            writer.writeItem(static_cast<uint16_t>(primitive.kind), values.bytes(),
+                             std::span<const uint8_t>(points.data(), pointBytes));
+        }
+    }
+    const data::FrameWriteError result = writer.finish();
+    if (result != data::FrameWriteError::None)
+    {
+        fail(fileName, ": the frame cannot be made: ", data::frameWriteErrorText(result));
+        return;
+    }
+    if (!output_->write(fileName, sink.bytes()))
+    {
+        fail(fileName, ": cannot be written");
+        return;
+    }
+    // Its digest, as sha256sum writes it.
+    const data::Sha256Digest digest = data::Sha256::of(sink.bytes());
+    std::array<char, 64> hex{};
+    for (size_t i = 0; i < digest.size(); ++i)
+    {
+        hex[2 * i] = "0123456789abcdef"[digest[i] >> 4];
+        hex[2 * i + 1] = "0123456789abcdef"[digest[i] & 15];
+    }
+    Text line;
+    line << std::string_view("step ") << static_cast<uint64_t>(snapshot_->step);
+    if (!view_.empty())
+    {
+        line << std::string_view(" view ") << view_;
+    }
+    line << std::string_view("\n");
+    if (!append(manifestOut_, manifestLength_, line.view()) ||
+        !append(digests_, digestsLength_, std::string_view(hex.data(), hex.size())) ||
+        !append(digests_, digestsLength_, "  ") || !append(digests_, digestsLength_, fileName) ||
+        !append(digests_, digestsLength_, "\n"))
+    {
+        fail("more frames than the manifest's list keeps");
+        return;
+    }
+    ++written_;
+}
+
+bool FlightPictures::writeShownFrame(const sim::World& world, data::TraceSink& sink)
+{
+    data::FrameWriter writer(sink);
+    frameHead(world, writer, false);
+    const data::FrameWriteError result = writer.finish();
+    if (result != data::FrameWriteError::None)
+    {
+        fail("the frame cannot be made: ", data::frameWriteErrorText(result));
+        return false;
+    }
+    return true;
+}
+
+void FlightPictures::logTimes()
+{
+    const uint64_t perSecond = host_.ticksPerSecond();
+    if (!timing_ || perSecond == 0 || times_.pictures == 0)
+    {
+        return;
+    }
+    // In microseconds, written as milliseconds with three places.
+    Text line;
+    line << std::string_view("Pictures timed: ") << static_cast<uint64_t>(times_.pictures)
+         << std::string_view(", the world the slowest ");
+    line.thousandths(times_.worldSlowest * 1000000 / perSecond);
+    line << std::string_view(" ms (step ") << static_cast<uint64_t>(times_.worldSlowestStep)
+         << std::string_view("), on average ");
+    line.thousandths(times_.worldAll * 1000000 / perSecond / times_.pictures);
+    line << std::string_view(" ms; the overlay the slowest ");
+    line.thousandths(times_.overlaySlowest * 1000000 / perSecond);
+    line << std::string_view(" ms (step ") << static_cast<uint64_t>(times_.overlaySlowestStep)
+         << std::string_view("), on average ");
+    line.thousandths(times_.overlayAll * 1000000 / perSecond / times_.pictures);
+    line << std::string_view(" ms");
+    host_.log(line.view());
+}
+
+bool FlightPictures::finish()
+{
+    logTimes();
+    if (errorLength_ != 0)
+    {
+        return false;
+    }
+    if (manifest_ == nullptr)
+    {
+        return true;
+    }
+    const auto bytes = [](std::span<char> text, size_t length) {
+        return std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), length);
+    };
+    if (!output_->write("manifest.txt", bytes(manifestOut_, manifestLength_)))
+    {
+        fail("manifest.txt: cannot be written");
+        return false;
+    }
+    if (!output_->write("digests.txt", bytes(digests_, digestsLength_)))
+    {
+        fail("digests.txt: cannot be written");
+        return false;
+    }
+    return true;
+}
+
+} // namespace reborn::render::classic

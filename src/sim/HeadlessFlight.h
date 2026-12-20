@@ -146,7 +146,8 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 // The command line of a headless flight (reborn-headless and the Symbian program; reborn's own takes the same):
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
-//   [--time]
+//   [--time] [--pictures <folder> --picture-steps <manifest>] [--view outside]
+// The pictures and the view are the program's (render/classic's FlightPictures; the outside view's key F2 at step 0).
 struct FlightArguments
 {
     std::string_view game;
@@ -156,6 +157,9 @@ struct FlightArguments
     std::string_view controlsFrom;
     std::string_view keys;
     std::string_view clockFrom;
+    std::string_view pictures;     // --pictures <folder>: the pictures at the manifest's steps written there
+    std::string_view pictureSteps; // --picture-steps <manifest>
+    bool outsideView = false;      // --view outside
     int64_t irregularPictures = -1;
     int64_t steps = -1;
     uint32_t seed = 0;

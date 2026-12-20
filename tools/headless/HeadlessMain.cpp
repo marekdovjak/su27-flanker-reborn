@@ -2,6 +2,7 @@
 // headless"). The same runner as reborn --headless; the files through the standard library, the log to stderr.
 //   reborn-headless --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>]
 //                   [--split <n>] [--controls-from <trace>] [--time] [--headless]
+#include "render/classic/FlightPictures.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
@@ -109,6 +110,26 @@ private:
     std::vector<std::unique_ptr<uint8_t[]>> blocks_;
 };
 
+// The pictures' frames, each a whole file in the folder of --pictures.
+class PictureFolder final : public render::classic::PictureFiles
+{
+public:
+    explicit PictureFolder(std::string_view folder) : folder_(folder) {}
+    bool write(std::string_view name, std::span<const uint8_t> bytes) override
+    {
+        std::FILE* file = std::fopen(pathIn(folder_, name).c_str(), "wb");
+        if (file == nullptr)
+        {
+            return false;
+        }
+        const bool written = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
+        return std::fclose(file) == 0 && written;
+    }
+
+private:
+    std::string folder_;
+};
+
 // The trace written into its file as it goes.
 class FileSink final : public data::TraceSink
 {
@@ -203,7 +224,11 @@ int main(int argc, char** argv)
     setup.file = bytes;
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
-    setup.keys = arguments.keys;
+    // --view outside: the outside view's key at the first step, before the script's own keys.
+    const std::string keys = arguments.outsideView
+                                 ? (arguments.keys.empty() ? std::string("F2@0") : "F2@0," + std::string(arguments.keys))
+                                 : std::string(arguments.keys);
+    setup.keys = keys;
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = arguments.irregularPictures;
@@ -213,7 +238,47 @@ int main(int argc, char** argv)
     setup.writer = writer;
     setup.trace = traceFile != nullptr ? &sink : nullptr;
     setup.time = arguments.time;
+
+    // --pictures: the classic renderer's pictures at the manifest's steps, drawn as the reference frames are recorded
+    // (the drawn poses without the older files' prediction).
+    std::unique_ptr<render::classic::FlightPictures> pictures;
+    PictureFolder folder(arguments.pictures);
+    std::vector<uint8_t> manifest;
+    if (!arguments.pictures.empty())
+    {
+        if (!readFile(std::string(arguments.pictureSteps), manifest))
+        {
+            logLine(std::string(arguments.pictureSteps) + ": cannot be read");
+            return 1;
+        }
+        const size_t slash = path.find_last_of("/\\");
+        pictures = std::make_unique<render::classic::FlightPictures>(files, host);
+        pictures->setProperties(writer, slash == std::string::npos ? std::string_view(path)
+                                                                   : std::string_view(path).substr(slash + 1));
+        if (arguments.time)
+        {
+            pictures->timePictures();
+        }
+        if (!pictures->setSteps(std::string_view(reinterpret_cast<const char*>(manifest.data()), manifest.size()),
+                                folder))
+        {
+            logLine(std::string(arguments.pictureSteps) + ": " + std::string(pictures->error()));
+            return 1;
+        }
+        setup.pictures = pictures.get();
+        setup.drawnPrediction = false;
+    }
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
+    if (pictures && outcome.exitCode == 0)
+    {
+        if (!pictures->finish())
+        {
+            logLine(std::string(pictures->error()));
+            return 1;
+        }
+        logLine("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " +
+                std::string(arguments.pictures));
+    }
     if (traceFile != nullptr)
     {
         const bool closed = std::fclose(traceFile) == 0;

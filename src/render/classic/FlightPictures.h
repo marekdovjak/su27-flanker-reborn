@@ -1,0 +1,184 @@
+// The classic renderer's pictures of a flight, the same in every program that draws them (reborn's window and
+// --pictures, reborn-headless --pictures, the Symbian headless program): the scene told of each picture, the 2D
+// overlay made at each, and at the steps a frames' manifest names the world (the sky, the sun, the ground) and the
+// overlay drawn and written as a recorded frame (its inputs, the final picture, the 3D world's picture and the
+// primitives of both, as the reference recorder writes them), with each frame's SHA-256 (.claude/docs/render-classic.md
+// "A flight's pictures"). Optionally the world's and the overlay's drawing timed. Portable: the memory and the log
+// are the flight's host's, the files go to a PictureFiles.
+#pragma once
+
+#include "data/Frame.h"
+#include "sim/HeadlessFlight.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace reborn::data
+{
+class FrameManifest;
+}
+
+namespace reborn::scene
+{
+class Scene;
+struct FrameSnapshot;
+class OverlayData;
+class OverlayList;
+} // namespace reborn::scene
+
+namespace reborn::render::classic
+{
+
+class TerrainBlocks;
+class WorldDraw;
+
+// Where the frames go: a whole file by its name in the program's folder of pictures.
+class PictureFiles
+{
+public:
+    virtual bool write(std::string_view name, std::span<const uint8_t> bytes) = 0;
+
+protected:
+    ~PictureFiles() = default;
+};
+
+// The drawing's times over the pictures written (FlightPictures::timePictures), in the host's ticks.
+struct PictureTimes
+{
+    uint32_t pictures = 0;
+    uint64_t worldSlowest = 0; // the 3D world: its list made, sorted and drawn
+    uint32_t worldSlowestStep = 0;
+    uint64_t worldAll = 0;
+    uint64_t overlaySlowest = 0; // the 2D overlay: its list made and drawn
+    uint32_t overlaySlowestStep = 0;
+    uint64_t overlayAll = 0;
+};
+
+class FlightPictures final : public sim::PictureListener
+{
+public:
+    static constexpr uint16_t kWidth = 640;
+    static constexpr uint16_t kHeight = 480;
+    // The primitives one picture may hand over (the world's and the overlay's), their corners and their texts' bytes.
+    static constexpr size_t kMaxPrimitives = 32768;
+    static constexpr size_t kMaxCorners = 262144;
+    static constexpr size_t kMaxTextBytes = 65536;
+
+    // The game's files for FSIM.LBB's tables; the host's memory for everything it keeps, its log for what fails.
+    FlightPictures(sim::GameFiles& files, sim::FlightHost& host);
+    ~FlightPictures();
+    FlightPictures(const FlightPictures&) = delete;
+    FlightPictures& operator=(const FlightPictures&) = delete;
+
+    // The frames' properties: the writer ("<program> <version>") and the flight's file name (both must live).
+    void setProperties(std::string_view writer, std::string_view flightFile);
+    // The frames written at the steps of the manifest's text (data's FrameManifest; copied) into `files`; false with
+    // the reason in error().
+    bool setSteps(std::string_view manifestText, PictureFiles& files);
+    // Every picture drawn (a window's flight), not only those the manifest names.
+    void drawEveryPicture()
+    {
+        everyPicture_ = true;
+    }
+    // The world's and the overlay's drawing of the written pictures timed by the host's counter (none without one).
+    void timePictures()
+    {
+        timing_ = true;
+    }
+
+    void firstPicture(sim::World& world) override;
+    void picture(sim::World& world) override;
+    void pictureEnd(sim::World& world, bool coloursChanged) override;
+
+    // The last picture drawn (kWidth x kHeight frame indices) and the frame's palette after its end.
+    std::span<const uint8_t> frame() const
+    {
+        return target_;
+    }
+    const data::FramePalette& palette() const;
+    // The step whose state the last picture drew (the trace's number of the last step run before it).
+    uint32_t step() const;
+    // The last picture drawn as a frame (its 8-bit picture, its palette, the scene's inputs; no world's picture, no
+    // primitives) into the sink; false when it cannot be made (the reason in error()).
+    bool writeShownFrame(const sim::World& world, data::TraceSink& sink);
+    // What failed so far (no memory, the overlay's data, the renderer's tables, a frame not written); empty: nothing.
+    std::string_view error() const
+    {
+        return std::string_view(error_.data(), errorLength_);
+    }
+
+    // After the flight: the frames' manifest (manifest.txt) and their digests (digests.txt) written, with a manifest;
+    // the times logged when timed. False with the reason in error() (also when a frame could not be written).
+    bool finish();
+
+    uint32_t framesWritten() const
+    {
+        return written_;
+    }
+    const PictureTimes& times() const
+    {
+        return times_;
+    }
+
+    class Recorder;
+
+private:
+    class MapFiles;
+    template <typename T, typename... Arguments>
+    T* make(Arguments&&... arguments);
+    template <typename T>
+    std::span<T> array(size_t count);
+    void fail(std::string_view a, std::string_view b = {}, std::string_view c = {});
+    bool append(std::span<char> buffer, size_t& length, std::string_view text);
+    void writeFrame(const sim::World& world);
+    bool frameHead(const sim::World& world, data::FrameWriter& writer, bool withCamera);
+    void logTimes();
+    static void log(void* context, std::string_view message);
+
+    sim::GameFiles& files_;
+    sim::FlightHost& host_;
+    std::string_view writer_;
+    std::string_view flightFile_;
+    PictureFiles* output_ = nullptr;
+    data::FrameManifest* manifest_ = nullptr;
+    std::span<bool> done_;
+
+    // Each made in the host's memory and destroyed with this.
+    scene::Scene* scene_ = nullptr;
+    scene::FrameSnapshot* snapshot_ = nullptr;
+    scene::OverlayData* overlayData_ = nullptr;
+    scene::OverlayList* overlay_ = nullptr;
+    MapFiles* mapFiles_ = nullptr;
+    TerrainBlocks* blocks_ = nullptr;
+    WorldDraw* draw_ = nullptr;
+    Recorder* recorder_ = nullptr;
+    std::array<void (*)(void*), 16> destroy_{};
+    std::array<void*, 16> made_{};
+    size_t madeCount_ = 0;
+
+    std::span<uint8_t> sun_;
+    std::span<uint8_t> target_; // the final picture
+    std::span<uint8_t> world_;  // the 3D world's picture
+    std::span<uint8_t> frameBytes_;
+    std::span<char> manifestOut_;
+    size_t manifestLength_ = 0;
+    std::span<char> digests_;
+    size_t digestsLength_ = 0;
+
+    bool pending_ = false;
+    std::string_view view_; // the manifest's view of the picture being written
+    bool everyPicture_ = false;
+    bool timing_ = false;
+    int32_t worldItems_ = 0;
+    uint64_t worldTicks_ = 0;   // the last picture's
+    uint64_t overlayTicks_ = 0; //
+    PictureTimes times_{};
+    std::array<char, 512> error_{};
+    size_t errorLength_ = 0;
+    uint32_t written_ = 0;
+};
+
+} // namespace reborn::render::classic

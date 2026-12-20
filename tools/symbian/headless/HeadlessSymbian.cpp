@@ -219,6 +219,30 @@ bool IoCloseTrace(void* context)
     return ok;
 }
 
+bool IoWriteFile(void* context, const char* path, unsigned pathLength, const unsigned char* bytes, unsigned size)
+{
+    Run& run = *static_cast<Run*>(context);
+    TFileName name;
+    if (!ToFileName(path, pathLength, name))
+    {
+        return false;
+    }
+    const TInt folder = run.fs.MkDirAll(name);
+    if (folder != KErrNone && folder != KErrAlreadyExists)
+    {
+        return false;
+    }
+    RFile file;
+    if (file.Replace(run.fs, name, EFileWrite) != KErrNone)
+    {
+        return false;
+    }
+    bool ok = file.Write(TPtrC8(bytes, static_cast<TInt>(size))) == KErrNone;
+    ok = file.Flush() == KErrNone && ok;
+    file.Close();
+    return ok;
+}
+
 unsigned long long IoTicks(void* context)
 {
     Run& run = *static_cast<Run*>(context);
@@ -257,7 +281,7 @@ TInt RunFlights(Run& run)
     }
     reborn::headless::Io io{&run,          &IoLog,       &IoAllocate,
                             &IoReadFile,   &IoOpenTrace, &IoWriteTrace,
-                            &IoCloseTrace, &IoTicks,     static_cast<unsigned long long>(frequency),
+                            &IoCloseTrace, &IoWriteFile, &IoTicks,     static_cast<unsigned long long>(frequency),
                             kGameFolder,   kTestFolder};
     run.fs.MkDirAll(KUserFolder);
     run.fs.MkDirAll(KTestFolder);

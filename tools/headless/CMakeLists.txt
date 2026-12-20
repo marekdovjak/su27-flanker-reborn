@@ -2,7 +2,7 @@
 # headless"): no window, no SDL, no platform; sim's runner with the standard library's files. Built wherever the tests
 # are (Linux and the Mac without the app too); on Symbian the same runner is tests/symbian/headless/.
 add_executable(reborn-headless HeadlessMain.cpp)
-target_link_libraries(reborn-headless PRIVATE reborn::sim)
+target_link_libraries(reborn-headless PRIVATE reborn::sim reborn::render_classic)
 target_compile_definitions(reborn-headless PRIVATE REBORN_VERSION="${PROJECT_VERSION}")
 reborn_compile_options(reborn-headless)
 if(MSVC)
