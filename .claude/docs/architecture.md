@@ -117,7 +117,8 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 - **One thin GL layer** on the feature set of OpenGL ES 2.0, shaders in GLSL ES 1.00 with a version header per
   platform. Windows: desktop GL 3.3 core. macOS: GL 4.1 core while Apple keeps it, ANGLE over Metal as the planned path.
   iOS/iPadOS: ANGLE (or GLES 3 while it works). Android: GLES 3. Symbian: GLES 2.0 through EGL. Anything above ES 2.0
-  (MSAA, anisotropic filtering, more draw distance) is optional.
+  (MSAA, anisotropic filtering) is optional. The modern mode draws the terrain farther than the original
+  (`decisions.md` 2026-12-20), where the platform's power allows.
 - **Classic flat needs no 3D API**: the 8-bit frame goes through the palette into a texture (or a plain blit). So it
   is also the fallback wherever GL fails. The first part stands: `render/classic`'s frame presenter draws an 8-bit
   picture through its palette in a shader (the data viewer, `render-classic.md` "The frame presenter"), and its
