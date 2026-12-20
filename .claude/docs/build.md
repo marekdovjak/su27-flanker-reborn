@@ -391,7 +391,7 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   (`libgl-dev`) and its OpenGL ES Mesa's `libGLESv2` at run time (`libgles2`); without them a window has no GL
   context and the GL tests skip (`platform.md` "Traps").
 - `near` and `far` are macros of the Windows headers, which doctest includes: no name of a test is either.
-- **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`).
+- **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`, and the `windows-vs` part).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"
   dialog (an index out of range of `std::array`, a bad iterator) that waits for a click, so a test or a tool run by a
   script hangs. Every program of this project on Windows gets `cmake/DebugReports.cpp` (`reborn_compile_options`
