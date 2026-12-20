@@ -1,6 +1,7 @@
 #include "render/modern/ModernRenderer.h"
 
 #include "scene/FrameSnapshot.h"
+#include "scene/OverlayData.h"
 #include "scene/PictureLooks.h"
 
 namespace reborn::render::modern
@@ -106,7 +107,7 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     }
     backdropProgram_ = makeProgram(f, kBackdropVertex, kBackdropFragment, kBackdropAttributes, 4, log, logSize);
     sunProgram_ = backdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
-    if (backdropProgram_ == 0 || sunProgram_ == 0)
+    if (backdropProgram_ == 0 || sunProgram_ == 0 || !overlay_.create(f, log, logSize))
     {
         destroy();
         return false;
@@ -137,6 +138,7 @@ void ModernRenderer::destroy()
         return;
     }
     const Functions& f = *gl_;
+    overlay_.destroy();
     if (backdropProgram_ != 0)
     {
         f.deleteProgram(backdropProgram_);
@@ -256,6 +258,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     if (!haveTables_ || !snapshot.viewDrawn ||
         !camera.place(snapshot.camera, CameraTarget{width, height, fieldOfView_}))
     {
+        drawOverlay(nullptr, snapshot, width, height); // the overlay without a world (its HUD where the list has it)
         return;
     }
     report_.placed = true;
@@ -271,6 +274,37 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     {
         f.clear(kDepthBufferBit);
     }
+
+    // The 2D overlay over the world.
+    drawOverlay(&camera, snapshot, width, height);
+}
+
+void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width,
+                                 int32_t height)
+{
+    if (overlayList_ == nullptr || overlayData_ == nullptr || !overlayData_->loaded)
+    {
+        return;
+    }
+    // The HUD anchored where its aircraft's nose is projected.
+    const scene::HudRecord& hud = overlayList_->hud();
+    HudShift shift{};
+    bool anchored = false;
+    for (size_t i = 0; camera != nullptr && hud.drawn && i < snapshot.objectCount; ++i)
+    {
+        if (snapshot.objects[i].id == hud.subjectId)
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            anchored = noseOnOverlay(*camera, overlayMapping(width, height),
+                                     snapshot.objects[i].drawn.axes.axis[0], x, y);
+            shift = anchored ? hudShift(hud, x, y) : HudShift{};
+            break;
+        }
+    }
+    // The HUD's attitude: the latest step's (smoothed between the steps with M5 step 7).
+    overlay_.draw(*overlayList_, *overlayData_, snapshot.palette, snapshot.camera.rect, scene::hudAttitude(hud.inputs),
+                  shift, anchored, width, height);
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)

@@ -41,7 +41,11 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/Overlay.h`, `src/scene/Overlay.cpp` — the overlay list: its items and the drawing state each keeps.
 - `src/scene/Overlay2D.h`, `src/scene/Overlay2D.cpp` — a picture's overlay: the cockpit's items, the status line,
   the HUD's inputs from the world.
-- `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label.
+- `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label; its
+  world-bound parts made again from an attitude (`drawHudWorld`).
+- `src/scene/HudInputs.h` — the HUD's inputs (what the HUD's record keeps).
+- `src/scene/GlyphTrace.h`, `src/scene/GlyphTrace.cpp` — a glyph's bitmap from a font or a symbol, its outline traced
+  (`pictures.md` "The glyphs traced").
 - `src/scene/OverlayData.h`, `src/scene/OverlayData.cpp` — what the overlay draws with, loaded once: the tables, the
   HUD's layout, the fonts, the cockpit's pictures.
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
@@ -182,6 +186,24 @@ and the clip the whole frame). Colours are given in the engine's numbers, the fr
 drawn while no view is drawn. The app's written pictures (`app.md` "The flight's pictures") leave the scene's `overlay` unset and call
 `buildOverlay` themselves at every picture, after the world of a picture they write is drawn, from the state its last
 primitives left.
+
+For the modern renderer (`render-modern.md` "The overlay") the list also keeps:
+
+- **Each item's part** (`OverlayPart`, set by `setPart` while it is drawn): `Cockpit` (the pictures), `Hud`, the HUD's
+  world-bound parts `HudWaypoint` (the waypoint's circle), `HudTape` (the heading tape's frame, ticks and labels),
+  `HudAircraft` (the aircraft symbol), `HudPitch` (the pitch line and its number), `StatusLine`; `None` for the rest.
+  The classic renderer does not read it.
+- **Sub-pixel places** (`fx1` .. `fy2`) and a line's width: the integers' values for the original's calls.
+- **The HUD's record** (`hud()`): whether it was drawn, its inputs, the cockpit's subject (its id), the HUD's centre,
+  and for each world-bound part the item it began at and the drawing state then (`beginHudPart`); the cockpit's light
+  (`cockpitLight`).
+
+`drawHudWorld(list, data, record, attitude)` makes the world-bound parts again from an attitude (`hudAttitude` of the
+inputs: the heading, the pitch, the bank, the director's bank and pitch as floats) into another list, each with its
+recorded state: the waypoint's circle at the director's place unrounded, the tape's ticks and labels slid by the
+heading's part of a step unrounded (the same labels), the aircraft symbol turned by the bank without the original's
+dead zone below `0x2D`, a line of its width from each point to the next, the pitch line at `70 × p / 128` unrounded
+with its number. At the step's own attitude each part lies within a pixel of the original's.
 
 | View | The overlay |
 |---|---|
@@ -355,6 +377,12 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   at two altitudes; the styles past their tables.
 - `tests/unit/scene/OverlayTests.cpp` (every platform): the formats' texts, the tape's labels, the aircraft symbol's
   turn, the list's state and its thick lines, the HUD's box, the list drawn by the rasteriser.
+- `tests/unit/scene/HudWorldTests.cpp` (every platform): a HUD drawn from a layout made by the test: its record (the
+  parts, their first items, the subject); its world-bound parts made again at the step's attitude within a pixel of
+  the list's, the same texts; at sub-pixel attitudes the pitch line, the tape's ticks and labels and the turned
+  aircraft symbol where computed.
+- `tests/unit/scene/GlyphTraceTests.cpp`, `tests/unit/scene/GlyphTraceGameTests.cpp`: `pictures.md` "The glyphs
+  traced".
 - `tests/unit/fsimcode/HudOriginalTests.cpp` (Windows x86, with the game): 40,000 random calls of the original's
   `RotatePoints` (random aspects, angles, points) and 20,000 of its heading label (its `sprintf` the C library's),
   and 112,000 texts of the original's HUD and status line formats against the C library's `sprintf`: the same

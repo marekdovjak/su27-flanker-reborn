@@ -224,6 +224,13 @@ classic 3D world's (`frames.md` "frame-diff"). The test passes while the lowest 
 written; the ratchet is raised as M5's steps land (the script says when it can be), never lowered, kept less than 0.1
 below the measured share (the drivers' rounding). Skipped without the game, the frames or a window with OpenGL.
 
+The overlay the same way (M5 step 9): the modern picture drawn again with the 2D overlay over it
+(`<frame>-modern-overlay.bmp`, `modern-overlay.txt`) against classic flat's final picture in the overlay's pixels
+(`frame-diff --rgb --overlay`: outside the view's rectangle, or where classic's final picture differs from its 3D
+world), ratchets `overlay` and `overlay-average`. 2026-12-20: the cockpit flights' F1 frames 99.30 % lowest and
+99.35 % on average (the HUD's lines and the glyphs' edges antialiased, the HUD a pixel nearer its nose); the status
+line of F2 94.3 to 94.8 % (its glyphs' edges).
+
 2026-12-20, M5 step 4 (the bands and the sun; the ground's tiles, the objects and the models not drawn yet):
 
 | Flight | Lowest | Average | What does not agree |

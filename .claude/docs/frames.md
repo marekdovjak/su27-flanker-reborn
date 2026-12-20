@@ -271,8 +271,8 @@ of each pixel's state on request. Another size is not compared.
 ```
 frame-diff [options] <A> <B>
 frame-diff --manifest [options] <A's manifest> <B's manifest>
-frame-diff --rgb [--manifest] [--agree <percent>] [--view | --rect | --exclude | --mask] [--only frame|world]
-           [--picture <bmp>] <A> <B, an RGB picture>
+frame-diff --rgb [--manifest] [--agree <percent>] [--view | --rect | --exclude | --mask] [--only frame|world |
+           --overlay] [--picture <bmp>] <A> <B, an RGB picture>
 frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
 ```
 
@@ -295,7 +295,9 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
   and their share (in 1/100 percent, rounded down), the first that does not with both colours, those left out; with
   `--agree <percent>` (default 100) "The same" while the share is not below it. With `--manifest` each picture's
   line, then the count, the lowest share with its step, the average and the count below `--agree`. No `--pair`,
-  `--allow` or `--max`.
+  `--allow` or `--max`. With `--overlay` A's final picture in the overlay's pixels only: outside A's view rectangle,
+  and inside it where its final picture differs from its world's (the modern picture with its overlay,
+  `render-modern.md` "The overlay"); no `--only`.
 - `--dump` prints the size, the properties, the inputs with their types, whether the world's picture is there, the
   kinds with their fields and, with `--items`, those items as text; `--export-world` writes the world's picture as a
   BMP with the frame's colours.
@@ -382,7 +384,8 @@ about 5 s in Release.
   input, another size, a newer frame, another version, a damaged frame, a plain BMP, `--picture`, `--dump` (with
   `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one);
   `--rgb` (`frame-diff-rgb-*`: the same, pixels changed with and without `--view`, `--agree`, the final picture, its
-  picture, not an RGB BMP, its refusals, manifests above and below `--agree`).
+  picture, not an RGB BMP, its refusals, manifests above and below `--agree`, `--overlay` against the final picture
+  and against the world's).
 - **ctest of `frame-replay`** (`frame-replay-sample-*`, on the samples' frames of 64 x 48 whose world (a polygon over
   the view and a pixel) and overlay (a polygon below it) are what their items draw): the command line's errors, a
   missing file, a frame without `world.items`, the same, `--world`, a pixel that differs, a row not drawn (a clip

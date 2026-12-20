@@ -3,11 +3,14 @@
 # the recording's first run writes the classic frames and the modern pictures of the same snapshots (--pictures with
 # --renderer modern, drawn in a hidden window at 640 x 480 with the original's look and field of view); frame-diff
 # --rgb gives the share of the view's pixels whose colours agree (the classic 3D world's picture through its colours
-# against the modern picture). The test passes while the lowest share of the flight's pictures is not below
-# tests/modern/<flight>.txt's and their average not below its average:
-#   agree <percent>     the lowest share, at most two decimals
-#   average <percent>   the average share
-# both raised as M5's steps land, never lowered.
+# against the modern picture of the world alone), and with --overlay the share of the overlay's pixels (classic flat's
+# final picture where its overlay drew, against the modern picture with its overlay). The test passes while each
+# lowest share of the flight's pictures is not below tests/modern/<flight>.txt's and each average not below its own:
+#   agree <percent>             the world's lowest share, at most two decimals
+#   average <percent>           the world's average share
+#   overlay <percent>           the overlay's lowest share (the cockpit, the HUD, the status line)
+#   overlay-average <percent>   the overlay's average share
+# all raised as M5's steps land, never lowered.
 # Without the game, the reference frames or a window with OpenGL the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DFRAMES=<tests/frames> -DMODERN=<tests/modern> -DOUT=<folder> -P ModernAgree.cmake
@@ -32,6 +35,8 @@ set(share_file "${MODERN}/${FLIGHT}.txt")
 file(STRINGS "${share_file}" lines)
 set(agree "")
 set(least_average "")
+set(overlay_agree "")
+set(overlay_average "")
 foreach(line IN LISTS lines)
   string(REGEX REPLACE "#.*$" "" line "${line}")
   string(STRIP "${line}" line)
@@ -39,12 +44,16 @@ foreach(line IN LISTS lines)
     set(agree "${CMAKE_MATCH_1}")
   elseif(line MATCHES "^average ([0-9]+(\\.[0-9][0-9]?)?)$")
     set(least_average "${CMAKE_MATCH_1}")
+  elseif(line MATCHES "^overlay ([0-9]+(\\.[0-9][0-9]?)?)$")
+    set(overlay_agree "${CMAKE_MATCH_1}")
+  elseif(line MATCHES "^overlay-average ([0-9]+(\\.[0-9][0-9]?)?)$")
+    set(overlay_average "${CMAKE_MATCH_1}")
   elseif(NOT line STREQUAL "")
-    message(FATAL_ERROR "${share_file}: '${line}' is not 'agree <percent>' or 'average <percent>'")
+    message(FATAL_ERROR "${share_file}: '${line}' is not 'agree', 'average', 'overlay' or 'overlay-average <percent>'")
   endif()
 endforeach()
-if(agree STREQUAL "" OR least_average STREQUAL "")
-  message(FATAL_ERROR "${share_file}: needs 'agree <percent>' and 'average <percent>'")
+if(agree STREQUAL "" OR least_average STREQUAL "" OR overlay_agree STREQUAL "" OR overlay_average STREQUAL "")
+  message(FATAL_ERROR "${share_file}: needs 'agree', 'average', 'overlay' and 'overlay-average <percent>'")
 endif()
 
 # hundredths(<percent> <variable>): a percentage of at most two decimals in 1/100 percent.
@@ -75,40 +84,46 @@ if(NOT result STREQUAL "0")
   message(FATAL_ERROR "reborn ended with ${result}")
 endif()
 
-execute_process(COMMAND "${DIFF}" --rgb --manifest --view --agree ${agree} "${folder}/manifest.txt"
-    "${folder}/modern.txt"
-  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
-if(NOT "${output}" MATCHES "([0-9]+) pictures? compared, the lowest share ([0-9]+\\.[0-9][0-9])% \\((.*)\\), on average ([0-9]+\\.[0-9][0-9])%")
-  message("${output}${errors}")
-  message(FATAL_ERROR "frame-diff ended with ${result} without its summary")
-endif()
-set(count "${CMAKE_MATCH_1}")
-set(lowest "${CMAKE_MATCH_2}")
-set(where "${CMAKE_MATCH_3}")
-set(average "${CMAKE_MATCH_4}")
-message("${FLIGHT}: ${count} pictures, the lowest share of the view's pixels agreeing ${lowest}% (${where}), on average "
-        "${average}%; at least ${agree}% and on average ${least_average}% wanted")
-if(NOT result STREQUAL "0")
-  message("${output}${errors}")
-  message(FATAL_ERROR "A modern picture of ${FLIGHT} agrees with classic flat in less than ${agree}% of the view")
-endif()
-file(STRINGS "${run1}" wanted REGEX "^step ")
-list(LENGTH wanted wanted)
-if(NOT count EQUAL wanted)
-  message(FATAL_ERROR "${count} pictures of ${FLIGHT} compared, the recording has ${wanted}")
-endif()
-# The shares in 1/100 percent: the average held, whether the ratchet can be raised.
-hundredths(${lowest} lowest_hundredths)
-hundredths(${agree} agree_hundredths)
-hundredths(${average} average_hundredths)
-hundredths(${least_average} least_average_hundredths)
-if(average_hundredths LESS least_average_hundredths)
-  message(FATAL_ERROR "The modern pictures of ${FLIGHT} agree with classic flat in ${average}% of the view on average, "
-                      "less than ${least_average}%")
-endif()
-# Raised when a share passes its ratchet by 0.1 or more (the ratchet is kept less than 0.1 below the measured).
-math(EXPR lowest_over "${lowest_hundredths} - ${agree_hundredths}")
-math(EXPR average_over "${average_hundredths} - ${least_average_hundredths}")
-if(lowest_over GREATER_EQUAL 10 OR average_over GREATER_EQUAL 10)
-  message("The ratchet of ${FLIGHT} can be raised: agree ${lowest}, average ${average} (${share_file})")
-endif()
+# compare(<what> <diff's options> <manifest> <least> <least average>): one comparison and its ratchet.
+function(compare what options manifest least least_average)
+  execute_process(COMMAND "${DIFF}" --rgb --manifest ${options} --agree ${least} "${folder}/manifest.txt"
+      "${folder}/${manifest}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+  if(NOT "${output}" MATCHES "([0-9]+) pictures? compared, the lowest share ([0-9]+\\.[0-9][0-9])% \\((.*)\\), on average ([0-9]+\\.[0-9][0-9])%")
+    message("${output}${errors}")
+    message(FATAL_ERROR "frame-diff ended with ${result} without its summary")
+  endif()
+  set(count "${CMAKE_MATCH_1}")
+  set(lowest "${CMAKE_MATCH_2}")
+  set(where "${CMAKE_MATCH_3}")
+  set(average "${CMAKE_MATCH_4}")
+  message("${FLIGHT} (${what}): ${count} pictures, the lowest share agreeing ${lowest}% (${where}), on average "
+          "${average}%; at least ${least}% and on average ${least_average}% wanted")
+  if(NOT result STREQUAL "0")
+    message("${output}${errors}")
+    message(FATAL_ERROR "A modern picture of ${FLIGHT} (${what}) agrees with classic flat in less than ${least}%")
+  endif()
+  file(STRINGS "${run1}" wanted REGEX "^step ")
+  list(LENGTH wanted wanted)
+  if(NOT count EQUAL wanted)
+    message(FATAL_ERROR "${count} pictures of ${FLIGHT} compared, the recording has ${wanted}")
+  endif()
+  # The shares in 1/100 percent: the average held, whether the ratchet can be raised.
+  hundredths(${lowest} lowest_hundredths)
+  hundredths(${least} agree_hundredths)
+  hundredths(${average} average_hundredths)
+  hundredths(${least_average} least_average_hundredths)
+  if(average_hundredths LESS least_average_hundredths)
+    message(FATAL_ERROR "The modern pictures of ${FLIGHT} (${what}) agree with classic flat in ${average}% on "
+                        "average, less than ${least_average}%")
+  endif()
+  # Raised when a share passes its ratchet by 0.1 or more (the ratchet is kept less than 0.1 below the measured).
+  math(EXPR lowest_over "${lowest_hundredths} - ${agree_hundredths}")
+  math(EXPR average_over "${average_hundredths} - ${least_average_hundredths}")
+  if(lowest_over GREATER_EQUAL 10 OR average_over GREATER_EQUAL 10)
+    message("The ratchet of ${FLIGHT} (${what}) can be raised: ${lowest}, average ${average} (${share_file})")
+  endif()
+endfunction()
+
+compare("the world" "--view" "modern.txt" ${agree} ${least_average})
+compare("the overlay" "--overlay" "modern-overlay.txt" ${overlay_agree} ${overlay_average})

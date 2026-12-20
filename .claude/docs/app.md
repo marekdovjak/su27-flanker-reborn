@@ -204,9 +204,10 @@ With `--pictures` and `--renderer modern` (no `--headless`) the headless flight 
 renderer is set up from the settings (`look` above them `--look`, `field-of-view`) and the game's `sun.img`, and at
 the end of each picture whose classic frame was written the same snapshot is drawn by the modern renderer into a
 target of the pictures' size (`--size`, default 640 x 480) and written as a 24-bit BMP beside the frame,
-`<frame's name>-modern.bmp`; at the end `modern.txt` in the folder, a manifest of the modern pictures (`step <n> [view
-<v>] file <name>`, `frames.md` "The manifest"). The log names the size, the look and the field of view, then "Wrote
-<n> modern pictures into <folder> (modern.txt)". No window to be made, the renderer's shaders refused, a picture that
+`<frame's name>-modern.bmp` (the world alone), then again with the 2D overlay over it (`render-modern.md` "The
+overlay"), `<frame's name>-modern-overlay.bmp`; at the end `modern.txt` and `modern-overlay.txt` in the folder, their
+manifests (`step <n> [view <v>] file <name>`, `frames.md` "The manifest"). The log names the size, the look and the
+field of view, then "Wrote <n> modern pictures into <folder> (modern.txt; with the overlay modern-overlay.txt)". No window to be made, the renderer's shaders refused, a picture that
 cannot be drawn or written: exit 1. `ctest`'s `modern-agree-<flight>` compares them with the classic frames
 (`verification.md` "The modern picture against classic flat").
 
@@ -259,10 +260,12 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 set up from the settings (`look`, `field-of-view`), the game's `sun.img` and the window's depth bits: each refresh the
 window's area drawn from the latest snapshot: the camera on the window's pixels (the original's vertical angle, a
 wider window seeing more at the sides), the sky's and the ground's bands as a backdrop in the settings' look, the
-sun's picture; the target cleared to the day's sky colour first (the sky's band just above the horizon in the frame's
-palette, `scene`'s `horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject). It reads only
-the snapshot; nothing it does reaches the simulation. The ground's tiles, the objects and the overlay come with M5
-steps 5 to 9 (`roadmap-plan.md`).
+sun's picture, then the 2D overlay of the latest picture (the flight's pictures' overlay list and its data,
+`setOverlay`; the cockpit and the HUD in 16:9, the status line across, `render-modern.md` "The overlay"); the target
+cleared to the day's sky colour first (the sky's band just above the horizon in the frame's palette, `scene`'s
+`horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject). It reads only the snapshot and
+the overlay's list; nothing it does reaches the simulation. The ground's tiles and the objects come with M5 steps 5
+and 6 (`roadmap-plan.md`).
 
 ### The settings
 

@@ -64,6 +64,15 @@ public:
     {
         return pictures_.tables();
     }
+    // The 2D overlay's list of the latest picture and its data (render/classic's FlightPictures::overlay).
+    const scene::OverlayList* overlay() const
+    {
+        return pictures_.overlay();
+    }
+    const scene::OverlayData* overlayData() const
+    {
+        return pictures_.overlayData();
+    }
     // The sun's picture mapped (empty before the first picture or without it).
     std::span<const uint8_t> sunPicture() const
     {

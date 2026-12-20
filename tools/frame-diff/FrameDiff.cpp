@@ -33,7 +33,8 @@ constexpr std::string_view kUsage =
     "Usage: frame-diff [options] <A> <B>\n"
     "       frame-diff --manifest [options] <A's manifest> <B's manifest>\n"
     "       frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]\n"
-    "       frame-diff --rgb [--manifest] [--agree <percent>] [--only frame|world] [the pixels' options] <A> <B>\n"
+    "       frame-diff --rgb [--manifest] [--agree <percent>] [--only frame|world | --overlay] [the pixels' options]\n"
+    "                  <A> <B>\n"
     "\n"
     "Compares two recorded frames (A, usually the reference, and B): the pixels of the final frame and of the 3D\n"
     "world's frame, the palette, the picture's inputs and the 2D primitives, each when both hold it.\n"
@@ -56,6 +57,8 @@ constexpr std::string_view kUsage =
     "                       --only names) through A's colours against B's, the share of the pixels compared whose\n"
     "                       colours agree; --picture: red where they do not\n"
     "  --agree <percent>    with --rgb: the least share (0 to 100, two decimals) for the same (default 100)\n"
+    "  --overlay            with --rgb: A's final picture, only the overlay's pixels (outside A's view rectangle, or\n"
+    "                       where its final picture differs from its world's)\n"
     "  --help               this text\n"
     "\n"
     "Exit codes: 0 the same, 1 they differ, 2 a wrong command line, 3 a file that cannot be read or is no valid "
@@ -83,6 +86,7 @@ struct Options
     uint32_t lastItem = UINT32_MAX;
     bool help = false;
     bool rgb = false;
+    bool overlay = false;
     uint32_t agree = 10000; // --agree in 1/100 percent
     bool agreeGiven = false;
     bool onlyGiven = false;
@@ -218,6 +222,10 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
         {
             options.rgb = true;
         }
+        else if (argument == "--overlay")
+        {
+            options.overlay = true;
+        }
         else if (argument == "--agree")
         {
             if (!value(text) || !parsePercent(text, options.agree))
@@ -341,6 +349,10 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     if (options.agreeGiven && !options.rgb)
     {
         return "--agree needs --rgb";
+    }
+    if (options.overlay && (!options.rgb || options.onlyGiven))
+    {
+        return "--overlay needs --rgb and takes no --only";
     }
     if (options.rgb)
     {
@@ -1105,11 +1117,41 @@ int compareRgbFiles(const Options& options, const std::string& pathA, const std:
     {
         return kBadFile;
     }
-    const bool world = options.onlyGiven ? options.parts.world : a.reader.hasWorld();
-    if (world && !a.reader.hasWorld())
+    const bool world = options.overlay ? false : options.onlyGiven ? options.parts.world : a.reader.hasWorld();
+    if ((world || options.overlay) && !a.reader.hasWorld())
     {
         std::fprintf(stderr, "%s: no world's frame\n", pathA.c_str());
         return kBadFile;
+    }
+    if (options.overlay)
+    {
+        // The overlay's pixels: outside the view, or where the final picture is not the world's.
+        const std::optional<FrameRect> view = frameViewRect(a.reader);
+        if (!view)
+        {
+            std::fprintf(stderr, "%s: no view rectangle (the inputs view.left .. view.bottom)\n", pathA.c_str());
+            return kBadFile;
+        }
+        const uint32_t width = a.reader.width();
+        const uint32_t height = a.reader.height();
+        if (mask.empty())
+        {
+            mask.assign(static_cast<size_t>(width) * height, 1);
+        }
+        const FramePixels& final = a.reader.frame();
+        const FramePixels& before = a.reader.world();
+        for (uint32_t y = 0; y < height; ++y)
+        {
+            for (uint32_t x = 0; x < width; ++x)
+            {
+                const bool inView = static_cast<int32_t>(x) >= view->left && static_cast<int32_t>(x) <= view->right &&
+                                    static_cast<int32_t>(y) >= view->top && static_cast<int32_t>(y) <= view->bottom;
+                if (inView && final.at(x, y) == before.at(x, y))
+                {
+                    mask[static_cast<size_t>(y) * width + x] = 0;
+                }
+            }
+        }
     }
     if (heads)
     {
@@ -1138,7 +1180,8 @@ int compareRgbFiles(const Options& options, const std::string& pathA, const std:
         return kDiffer;
     }
     share = shareOf(result);
-    std::printf("Colours (%s): %" PRIu64 " pixels compared, %" PRIu64 " agree (%s)", world ? "world" : "frame",
+    std::printf("Colours (%s): %" PRIu64 " pixels compared, %" PRIu64 " agree (%s)",
+                options.overlay ? "overlay" : world ? "world" : "frame",
                 result.compared, result.agree, percentText(share).c_str());
     if (result.differ() != 0)
     {

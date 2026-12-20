@@ -63,6 +63,9 @@ add_executable(reborn_unit_tests
   unit/scene/ViewsTests.cpp
   unit/scene/OverlayTests.cpp
   unit/scene/PictureDataTests.cpp
+  unit/scene/GlyphTraceTests.cpp
+  unit/scene/GlyphTraceGameTests.cpp
+  unit/scene/HudWorldTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
 )
@@ -98,7 +101,7 @@ if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
-    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp
+    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -294,6 +297,11 @@ if(TARGET frame-diff)
     rgb-same.bmp)
   frame_diff_test(rgb-only 2 "--rgb takes --only frame or --only world" --rgb --only frame,world a.bmp rgb-same.bmp)
   frame_diff_test(agree-without-rgb 2 "--agree needs --rgb" --agree 50 a.bmp same.bmp)
+  frame_diff_test(rgb-overlay 0 "Colours .overlay.: [0-9]+ pixels compared, [0-9]+ agree .100.00%." --rgb --overlay
+    a.bmp rgb-frame.bmp)
+  frame_diff_test(rgb-overlay-world 1 "Colours .overlay.: .*They differ" --rgb --overlay a.bmp rgb-same.bmp)
+  frame_diff_test(rgb-overlay-only 2 "--overlay needs --rgb and takes no --only" --rgb --overlay --only frame a.bmp
+    rgb-frame.bmp)
   frame_diff_test(rgb-bad-agree 2 "--agree needs a share from 0 to 100" --rgb --agree 100.5 a.bmp rgb-same.bmp)
   frame_diff_test(rgb-manifest 0
     "Frame step 80:.*100.00%.*Frame step 80 .outside.:.*99.96%.*picture step 160 only in B.*2 pictures compared, the lowest share 99.96% .step 80 .outside.., on average 99.98%; 0 below 99.95%"
@@ -492,7 +500,7 @@ if(REBORN_BUILD_APP)
   # with that context opens (no display, no driver).
   # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
   # without a context; the backdrop and the sun drawn and read back with one; render-modern.md "Tests").
-  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp)
+  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_gl reborn::platform
     reborn::doctest)

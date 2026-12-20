@@ -1,7 +1,7 @@
 // The modern renderer (.claude/docs/render-modern.md): a picture at the target's resolution from the latest frame
 // snapshot and the time since its step. So far: the camera from the view's (any aspect, the field of view's setting,
 // the depth's passes), the sky's and the ground's bands as a backdrop by each pixel's elevation (smooth or flat), the
-// sun's picture. OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
+// sun's picture, the 2D overlay (the cockpit, the HUD as vectors, the status line). OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
 #pragma once
 
 #include "core/Types.h"
@@ -9,6 +9,7 @@
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/ModernOverlay.h"
 #include "render/modern/SkyBackdrop.h"
 
 #include <array>
@@ -19,7 +20,9 @@
 namespace reborn::scene
 {
 struct FrameSnapshot;
-}
+class OverlayData;
+class OverlayList;
+} // namespace reborn::scene
 
 namespace reborn::render::modern
 {
@@ -76,6 +79,21 @@ public:
     {
         fieldOfView_ = degrees;
     }
+    // The 2D overlay drawn over the world (render-modern.md "The overlay"): the scene's list as each picture makes it
+    // and its data (both the caller's, kept while drawn); null: none.
+    void setOverlay(const scene::OverlayList* list, const scene::OverlayData* data)
+    {
+        overlayList_ = list;
+        overlayData_ = data;
+    }
+    void setPictureScaling(PictureScaling scaling)
+    {
+        overlay_.setPictureScaling(scaling);
+    }
+    const OverlayReport& overlayReport() const
+    {
+        return overlay_.report();
+    }
     // The bits of the window's depth buffer (the depth's passes by them); a picture captured off the window has 16.
     void setDepthBits(int32_t bits)
     {
@@ -104,6 +122,7 @@ public:
 private:
     void drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;
@@ -130,6 +149,10 @@ private:
     int32_t sunHotY_ = 0;
     data::FramePalette palette_{};
     bool paletteSet_ = false;
+
+    ModernOverlay overlay_;
+    const scene::OverlayList* overlayList_ = nullptr;
+    const scene::OverlayData* overlayData_ = nullptr;
 };
 
 } // namespace reborn::render::modern
