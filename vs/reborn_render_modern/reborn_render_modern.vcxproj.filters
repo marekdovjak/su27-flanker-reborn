@@ -36,6 +36,18 @@
     <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\OverlayLayout.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernOverlay.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
     <None Include="..\..\src\render\modern\CMakeLists.txt">
       <Filter>src\render\modern</Filter>
     </None>

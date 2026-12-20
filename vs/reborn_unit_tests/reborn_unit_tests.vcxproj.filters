@@ -165,6 +165,15 @@
     <ClCompile Include="..\..\tests\unit\scene\PictureDataTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\GlyphTraceTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\GlyphTraceGameTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\HudWorldTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
