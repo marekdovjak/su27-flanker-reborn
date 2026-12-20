@@ -1,6 +1,7 @@
 # AIR1-outside: AIR1 in the outside view (F2 at the first step).
 # The pictures' ratchet (verification.md "The pictures' ratchet"): allow is the most pixels of the world's picture
-# inside the view that may differ from the original's beyond the two recordings' noise, lowered as M4's steps land
-# (the objects come with step 8), never raised.
+# inside the view, allow-final of the final picture, that may differ from the original's beyond the two recordings'
+# noise; lowered as M4's steps land (the objects come with step 8, the cockpit's instruments with M6e), never raised.
 args --play AIR1.TRK --view outside
 allow 40833
+allow-final 40833

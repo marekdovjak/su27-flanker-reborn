@@ -132,7 +132,7 @@ std::string describe(const data::FrameKind& kind, const Record& r)
     for (size_t i = 0; i < kind.fieldCount; ++i)
     {
         const data::TraceField field = kind.field(i);
-        if (field.offset + field.size <= r.record.size())
+        if (static_cast<size_t>(field.offset) + field.size <= r.record.size())
         {
             text << " " << field.name << "=" << data::traceValue(field, r.record).asInt();
         }
@@ -237,8 +237,8 @@ WorldView viewOf(const data::FrameReader& frame)
     return v;
 }
 
-const char* const kAnomalyNames[] = {"clip dropped", "fault",         "pool null",   "table index",
-                                     "vertex buffer", "radar map",    "camera fault"};
+const char* const kAnomalyNames[] = {"clip dropped",  "fault",     "pool null",   "table index",
+                                     "vertex buffer", "radar map", "camera fault"};
 
 FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesFolder)
 {
@@ -338,7 +338,8 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
             }
 
             const render::classic::Camera& camera = draw->camera();
-            if (camera.scale.x == inputOf(theirs, "camera.scale.x") && camera.scale.y == inputOf(theirs, "camera.scale.y") &&
+            if (camera.scale.x == inputOf(theirs, "camera.scale.x") &&
+                camera.scale.y == inputOf(theirs, "camera.scale.y") &&
                 camera.scale.z == inputOf(theirs, "camera.scale.z") &&
                 camera.halfWidth == inputOf(theirs, "camera.half.width") &&
                 camera.halfHeight == inputOf(theirs, "camera.half.height"))
@@ -443,7 +444,8 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
                         ++result.theirsLeft[std::string(kinds[i]->name)];
                         if (kinds[i]->name == "symbol" && result.firstLeftSymbol.empty())
                         {
-                            result.firstLeftSymbol = where + " #" + std::to_string(i) + ": " + describe(*kinds[i], recorded[i]);
+                            result.firstLeftSymbol =
+                                where + " #" + std::to_string(i) + ": " + describe(*kinds[i], recorded[i]);
                         }
                     }
                 }
@@ -462,14 +464,15 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
                     ++missing;
                 }
                 std::ostringstream text;
-                text << where << ": " << found << " of our " << drawn.size() << " found among their "
-                     << recorded.size() << "; ours #" << missing << " (depth " << drawn[missing].depth
+                text << where << ": " << found << " of our " << drawn.size() << " found among their " << recorded.size()
+                     << "; ours #" << missing << " (depth " << drawn[missing].depth
                      << ") not: " << describe(kindOf(drawn[missing]), drawn[missing]);
                 size_t alike = 0;
                 for (size_t k = 0; k < recorded.size() && alike < 3; ++k)
                 {
-                    if (recorded[k].kind == drawn[missing].kind && recorded[k].points.size() == drawn[missing].points.size() &&
-                        recorded[k].record.size() >= 16 && drawn[missing].record.size() >= 16 &&
+                    if (recorded[k].kind == drawn[missing].kind &&
+                        recorded[k].points.size() == drawn[missing].points.size() && recorded[k].record.size() >= 16 &&
+                        drawn[missing].record.size() >= 16 &&
                         std::equal(recorded[k].record.begin() + 13, recorded[k].record.begin() + 16,
                                    drawn[missing].record.begin() + 13))
                     {

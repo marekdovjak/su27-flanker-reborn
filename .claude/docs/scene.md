@@ -166,7 +166,9 @@ state of its call (centre, clip, colours, fill mode and pattern, bitmap mode, fo
 (`render-classic.md` "The 2D overlay"). The list starts from the state the 3D world left (`Scene::overlayStart`: the
 second colour, the fill mode, the pattern and the bitmap mode are not set again by the overlay; the centre is `(0, 0)`
 and the clip the whole frame). Colours are given in the engine's numbers, the frame's index 10 above them. Nothing is
-drawn while no view is drawn.
+drawn while no view is drawn. The app's written pictures (`app.md` "The flight's pictures") leave the scene's `overlay` unset and call
+`buildOverlay` themselves at every picture, after the world of a picture they write is drawn, from the state its last
+primitives left.
 
 | View | The overlay |
 |---|---|

@@ -8,6 +8,7 @@
 #include "render/classic/Camera.h"
 #include "render/classic/Clipper.h"
 #include "render/classic/DrawList.h"
+#include "render/classic/WorldDraw.h"
 #include "unit/fsimcode/OriginalImage.h"
 
 #include <doctest/doctest.h>
@@ -58,6 +59,8 @@ constexpr uint32_t kTransformDistance = 0x4275E0; // this (transform; point*)
 constexpr uint32_t kCameraDistance = 0x4276A0;    // this (camera; point*)
 constexpr uint32_t kSphereInView = 0x427730;      // cdecl (x, y, z, radius, scale)
 constexpr uint32_t kCameraSphereInView = 0x4277B0; // this (camera; out*, centre*, radius)
+constexpr uint32_t kTerrainOutcode = 0x442B30;    // cdecl (point*), the camera in kTerrainCamera
+constexpr uint32_t kTerrainCamera = 0x465740;     // the tile tree's camera (DrawTerrain sets it)
 constexpr uint32_t kSphereVisible = 0x427840;     // this (camera; centre*, radius)
 constexpr uint32_t kFacing = 0x4278F0;            // this (transform; point*, normal*)
 constexpr uint32_t kVertices2 = 0x44ADD1;         // cdecl (out*, applied*, vertices*, count)
@@ -1589,4 +1592,40 @@ TEST_CASE("original: draw items allocated and put on the list, the pool's and th
         o.callStack(kPoolEnd, nullptr, 0);
     }
     added.check();
+}
+
+// ---- the tile tree ----
+
+TEST_CASE("original: a tile's corner against the view (TerrainOutcode)")
+{
+    if (!available())
+    {
+        return;
+    }
+    // The routine reads the camera through a global: one thread.
+    Comparison outcode("TerrainOutcode");
+    OriginalImage& o = image();
+    std::array<uint8_t, 0x105> camera{};
+    put(o.bytesAt(kTerrainCamera), 0, address(camera.data()));
+    Random random(0x0C0DE5u);
+    for (int i = 0; i < 1000000; ++i)
+    {
+        const Vector3s scale = random.chance(50) ? Vector3s{12288, 16384, 7094}
+                                                 : Vector3s{random.component(), random.component(), random.component()};
+        put(camera.data(), 0x1A, scale.x);
+        put(camera.data(), 0x1C, scale.y);
+        put(camera.data(), 0x1E, scale.z);
+        const int32_t limit = random.chance(50) ? 3000 : 0x7FFF;
+        const Vector3s point = {static_cast<int16_t>(random.around(limit)), static_cast<int16_t>(random.around(limit)),
+                                static_cast<int16_t>(random.around(limit))};
+        const uint32_t args[] = {address(&point)};
+        const OriginalResult r = o.callStack(kTerrainOutcode, args, 1);
+        const uint32_t mine = terrainOutcode(scale, point);
+        outcode.same(r.eax == mine, [&] {
+            return text("(%d, %d, %d) scale (%d, %d, %d): %u / %u", point.x, point.y, point.z, scale.x, scale.y,
+                        scale.z, r.eax, mine);
+        });
+    }
+    put(o.bytesAt(kTerrainCamera), 0, uint32_t{0});
+    outcode.check();
 }

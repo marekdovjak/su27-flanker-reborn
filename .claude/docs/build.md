@@ -295,11 +295,12 @@ on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` 
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
 `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
-`GroundGameTests.cpp`, `WorldGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
+`GroundGameTests.cpp`, `WorldGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp`,
+`WorldDrawGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
 directly. A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
-set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp`, `GroundGameTests.cpp` and `ReferenceFramesGameTests.cpp`
-also get the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
+set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp`,
+`GroundGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp` and `WorldDrawGameTests.cpp` also get the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
 
 `ctest` runs `includes` (the rules above) and `unit`: `reborn_unit_tests`, one doctest program for every library
 (`tests/unit/`; doctest's own `main`, its options such as `--test-case=<filter>` or `--duration=true` pass
@@ -323,13 +324,17 @@ build. M4's reference frames, `reference-frames-<flight>` for `AIR1`, `T_FTOFF_C
 `-outside`, compare each flight's two runs with `frame-diff --manifest` as the folder's `frames/manifest.txt` says
 (`tests/tools/ReferenceFrames.cmake`; skipped without the folder or its frames; `verification.md` "The reference
 frames"); `frame-replay-<flight>` for the same six draws every frame of both runs again with `frame-replay --game`
-(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+(`tests/tools/FrameReplay.cmake`; skipped without the game or the frames); with the app `frame-<flight>` for the same
+six flies the flight with `reborn --headless --pictures` and compares its frames within the ratchet of
+`tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped without the game or the frames;
+`verification.md` "The reference frames"). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
 `headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
 line of `reborn`: `app-play-no-game`, `app-play-no-headless`,
-`app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`; with the game `app-play` and
+`app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
+`app-pictures-no-flight`, `app-view-flight`; with the game `app-play` and
 `app-play-missing` (`app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
 
 ## The style

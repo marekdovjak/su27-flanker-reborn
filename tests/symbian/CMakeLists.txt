@@ -34,6 +34,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/render/CameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ClipperTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/DrawListTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/render/WorldDrawTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/ViewsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/OverlayTests.cpp
 )

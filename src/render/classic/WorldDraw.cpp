@@ -84,17 +84,17 @@ Vector3i scaled(const Vector3s& v, int32_t scale)
     return {fixed::mulShift14Wide(scale, v.x), fixed::mulShift14Wide(scale, v.y), fixed::mulShift14Wide(scale, v.z)};
 }
 
-// TerrainOutcode: a point (x, y, z) of camera space through the camera's scale against the view pyramid (the signs of
-// the 32-bit sums).
-uint32_t terrainOutcode(const Camera& camera, const int16_t (&v)[3])
+} // namespace
+
+uint32_t terrainOutcode(const Vector3s& scale, const Vector3s& v)
 {
     uint32_t code = 0;
-    const int32_t z = x86::sar(x86::mul(int32_t{v[2]}, int32_t{camera.scale.z}), 14);
+    const int32_t z = x86::sar(x86::mul(int32_t{v.z}, int32_t{scale.z}), 14);
     if (z < 1)
     {
         code = 0x10;
     }
-    const int32_t x = x86::sar(x86::mul(int32_t{camera.scale.x}, int32_t{v[0]}), 14);
+    const int32_t x = x86::sar(x86::mul(int32_t{scale.x}, int32_t{v.x}), 14);
     if (x86::add(x, z) < 0)
     {
         code |= 1;
@@ -103,7 +103,7 @@ uint32_t terrainOutcode(const Camera& camera, const int16_t (&v)[3])
     {
         code |= 2;
     }
-    const int32_t y = x86::sar(x86::mul(int32_t{v[1]}, int32_t{camera.scale.y}), 14);
+    const int32_t y = x86::sar(x86::mul(int32_t{v.y}, int32_t{scale.y}), 14);
     if (x86::add(y, z) < 0)
     {
         code |= 4;
@@ -114,7 +114,6 @@ uint32_t terrainOutcode(const Camera& camera, const int16_t (&v)[3])
     }
     return code;
 }
-} // namespace
 
 // ---- the map's blocks ----
 
@@ -173,7 +172,8 @@ const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, u
 // ---- the world's drawing ----
 
 WorldDraw::WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture)
-    : tables_(tables), blocks_(blocks), sun_(sunPicture), camera_(static_cast<int16_t>(kFrameWidth), static_cast<int16_t>(kFrameHeight), 4, 3)
+    : tables_(tables), blocks_(blocks), sun_(sunPicture),
+      camera_(static_cast<int16_t>(kFrameWidth), static_cast<int16_t>(kFrameHeight), 4, 3)
 {
     bands_ = tables_.skyBands;
     for (size_t i = 0; i < symbols_.size(); ++i)
@@ -271,11 +271,9 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
     const int16_t savedCentreY = raster.viewCentreY();
     const ClipRect savedClip = raster.clipRect();
     raster.setViewCentre(camera_.view.originX, camera_.view.originY);
-    const bool visible =
-        raster.narrowClipRect(int32_t{camera_.view.left} - camera_.view.originX,
-                              int32_t{camera_.view.top} - camera_.view.originY,
-                              int32_t{camera_.view.right} - camera_.view.originX,
-                              int32_t{camera_.view.bottom} - camera_.view.originY);
+    const bool visible = raster.narrowClipRect(
+        int32_t{camera_.view.left} - camera_.view.originX, int32_t{camera_.view.top} - camera_.view.originY,
+        int32_t{camera_.view.right} - camera_.view.originX, int32_t{camera_.view.bottom} - camera_.view.originY);
     if (visible)
     {
         result.drawn = true;
@@ -462,9 +460,9 @@ void WorldDraw::drawSky()
             leftCorner = static_cast<int16_t>((leftCorner - 1) & 3);
         }
         --first;
-        slice[static_cast<size_t>(first)] =
-            at[static_cast<size_t>(leftCorner)] == cut ? corner[static_cast<size_t>(leftCorner)]
-                                                         : edgePoint(leftFrom, leftCorner);
+        slice[static_cast<size_t>(first)] = at[static_cast<size_t>(leftCorner)] == cut
+                                                ? corner[static_cast<size_t>(leftCorner)]
+                                                : edgePoint(leftFrom, leftCorner);
         while (at[static_cast<size_t>(rightCorner)] > cut)
         {
             slice[static_cast<size_t>(++last)] = corner[static_cast<size_t>(rightCorner)];
@@ -472,9 +470,9 @@ void WorldDraw::drawSky()
             rightCorner = static_cast<int16_t>((rightCorner + 1) & 3);
         }
         ++last;
-        slice[static_cast<size_t>(last)] =
-            at[static_cast<size_t>(rightCorner)] == cut ? corner[static_cast<size_t>(rightCorner)]
-                                                          : edgePoint(rightFrom, rightCorner);
+        slice[static_cast<size_t>(last)] = at[static_cast<size_t>(rightCorner)] == cut
+                                               ? corner[static_cast<size_t>(rightCorner)]
+                                               : edgePoint(rightFrom, rightCorner);
 
         if (list_.allocate(kAskPolygon))
         {
@@ -665,29 +663,22 @@ void WorldDraw::drawTileTree(int32_t visible)
             const int16_t xx = low16(x86::sar(edgeX_.x, shift));
             const int16_t xy = low16(x86::sar(edgeX_.y, shift));
             const int16_t xz = low16(x86::sar(edgeX_.z, shift));
-            int16_t corner[3] = {low16(x86::sar(int32_t{centre.x} - xx - zx, 1)),
-                                 low16(x86::sar(int32_t{centre.y} - xy - zy, 1)),
-                                 low16(x86::sar(int32_t{centre.z} - xz - zz, 1))};
-            uint32_t outside = terrainOutcode(c, corner);
-            corner[0] = x86::add(corner[0], zx);
-            corner[1] = x86::add(corner[1], zy);
-            corner[2] = x86::add(corner[2], zz);
-            outside &= terrainOutcode(c, corner);
-            corner[0] = x86::add(corner[0], xx);
-            corner[1] = x86::add(corner[1], xy);
-            corner[2] = x86::add(corner[2], xz);
-            outside &= terrainOutcode(c, corner);
-            corner[0] = x86::sub(corner[0], zx);
-            corner[1] = x86::sub(corner[1], zy);
-            corner[2] = x86::sub(corner[2], zz);
-            if ((terrainOutcode(c, corner) & outside) != 0)
+            Vector3s corner = {low16(x86::sar(int32_t{centre.x} - xx - zx, 1)),
+                               low16(x86::sar(int32_t{centre.y} - xy - zy, 1)),
+                               low16(x86::sar(int32_t{centre.z} - xz - zz, 1))};
+            uint32_t outside = terrainOutcode(c.scale, corner);
+            corner = {x86::add(corner.x, zx), x86::add(corner.y, zy), x86::add(corner.z, zz)};
+            outside &= terrainOutcode(c.scale, corner);
+            corner = {x86::add(corner.x, xx), x86::add(corner.y, xy), x86::add(corner.z, xz)};
+            outside &= terrainOutcode(c.scale, corner);
+            corner = {x86::sub(corner.x, zx), x86::sub(corner.y, zy), x86::sub(corner.z, zz)};
+            if ((terrainOutcode(c.scale, corner) & outside) != 0)
             {
                 return;
             }
         }
     }
-    tileDistance_ = static_cast<uint16_t>(
-        fixed::approxLength3(centre.x, centre.y, int32_t{centre.z} - focus_));
+    tileDistance_ = static_cast<uint16_t>(fixed::approxLength3(centre.x, centre.y, int32_t{centre.z} - focus_));
     if (reach_[level] < tileDistance_)
     {
         return;
@@ -854,8 +845,8 @@ bool WorldDraw::drawPolygon(const data::TerrainPolygon& polygon)
     }
     const auto clipOf = [&](int32_t corners, ClipResult& result)
     {
-        result = terrain_.terrainPolygon(clip_, std::span<const Vertex2>(vertices2_.data(), static_cast<size_t>(corners)),
-                                         true);
+        result = terrain_.terrainPolygon(
+            clip_, std::span<const Vertex2>(vertices2_.data(), static_cast<size_t>(corners)), true);
         return clipped(result);
     };
     const int32_t half = x86::sar(count + (count < 0 ? 1 : 0), 1);
@@ -979,8 +970,8 @@ bool WorldDraw::drawPoints(const data::TerrainPoints& points)
         const data::MapPointRecord point = points.point(i);
         vertices2_[static_cast<size_t>(i)] = Vertex2{point.z, point.x};
     }
-    const ClipResult result = c.current->terrainPolygon(
-        clip_, std::span<const Vertex2>(vertices2_.data(), static_cast<size_t>(count)), true);
+    const ClipResult result =
+        c.current->terrainPolygon(clip_, std::span<const Vertex2>(vertices2_.data(), static_cast<size_t>(count)), true);
     if (!clipped(result))
     {
         return false;
@@ -1141,10 +1132,10 @@ bool WorldDraw::drawMesh(const data::TerrainMesh& mesh)
             report(WorldAnomaly::VertexBuffer, "a mesh's face names a vertex not made");
             continue;
         }
-        const ClipResult result = terrain_.polygonFromVertices(
-            clip_, std::span<const ClipCorner>(corners_.data(), count),
-            std::span<const ScreenPoint>(projected_.data(), count), std::span<const uint16_t>(indices_.data(), corners),
-            true);
+        const ClipResult result =
+            terrain_.polygonFromVertices(clip_, std::span<const ClipCorner>(corners_.data(), count),
+                                         std::span<const ScreenPoint>(projected_.data(), count),
+                                         std::span<const uint16_t>(indices_.data(), corners), true);
         if (!clipped(result))
         {
             return false;

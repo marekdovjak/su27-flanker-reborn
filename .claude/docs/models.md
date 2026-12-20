@@ -4,7 +4,8 @@
 
 What the classic picture draws from that the simulation does not need: the models of `SHPLIB.LBB` (`*.ssh`), the
 symbols (the HUD's glyphs, the dots), the picture's tables of `FSIM.LBB` (the sky's and the ground's bands, the ground's
-and the meshes' styles, the colour ramps, the colours' default brightness, the dots' symbols, the fill patterns), the
+and the meshes' styles, the colour ramps, the colours' default brightness, the dots' symbols, the fill patterns, the
+ground's dots, the tiles' spheres), the
 time of day's tables of `FSIM.LBB` and its keys `c*.bin` of `FS.LBB`, and the HUD's layout `hsu27hud.dat`. State (M4 step
 4): `data` reads each as the original reads it, every damaged case refused with its reason and where it lies; every
 model of SHPLIB.LBB, every key and the HUD's layout of SCE 1.5 read; the time windows' flags the same as the original's
@@ -147,6 +148,8 @@ In `FSIM.LBB` (**read**; **verified** 2026-12-19 by reading the developer's file
 | the dots' symbols | `0x4658A8` | 8 addresses of symbols, 1 x 1 to 3 x 3 pixels |
 | the fill patterns | `0x465EA8` | 8 bytes each, 17 from clear (0) to solid (16); the shadow's is number 8 (`0x465EE8`) |
 | the models' default colours | `0x465E20` | 64 colour words, all 0 in the file |
+| the ground's dots | `0x462A90` | 24 points of two 16-bit coordinates (z, x) in a level-6 tile's frame (`render-classic.md` "The tiles' items") |
+| the tiles' spheres | `0x465750` | 7 radii (16 bits), one a level of the tiles' tree: 5800 at level 0 down to 275 at level 6 |
 
 The tables used with remapped ramps (the ramps' brightness, the radar screen's ramps) are not read yet (M6).
 

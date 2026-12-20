@@ -1,13 +1,15 @@
-// The first pictures of a flight (--pictures with --headless): the scene told of each picture, and at the steps a
-// manifest names the classic renderer's world (the sky, the sun, the ground) drawn and written as a recorded frame, its
-// inputs, the 3D world's picture and its primitives as the reference recorder writes them, for frame-diff
-// (.claude/docs/app.md "The flight's pictures").
+// The first pictures of a flight (--pictures with --headless): the scene told of each picture, its 2D overlay made at
+// each, and at the steps a manifest names the classic renderer's world (the sky, the sun, the ground) and the overlay
+// drawn and written as a recorded frame: its inputs, the final picture, the 3D world's picture and the primitives of
+// both as the reference recorder writes them, for frame-diff (.claude/docs/app.md "The flight's pictures").
 #pragma once
 
 #include "data/FrameManifest.h"
 #include "data/PictureTables.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/WorldDraw.h"
+#include "scene/Overlay.h"
+#include "scene/OverlayData.h"
 #include "scene/Scene.h"
 #include "sim/HeadlessFlight.h"
 
@@ -23,7 +25,8 @@ class FlightPictures final : public sim::PictureListener
 {
 public:
     // The frames written into `folder` at the manifest's steps; the game's files for FSIM.LBB's tables.
-    FlightPictures(std::string folder, std::string writer, std::string flightFile, sim::GameFiles& files);
+    FlightPictures(std::string folder, std::string writer, std::string flightFile, sim::GameFiles& files,
+                   sim::FlightHost& host);
     ~FlightPictures();
 
     // The manifest's text (data's FrameManifest); false with the reason in error.
@@ -59,17 +62,22 @@ private:
     std::string writer_;
     std::string flightFile_;
     sim::GameFiles& files_;
+    sim::FlightHost& host_;
     std::string manifestText_;
     std::unique_ptr<data::FrameManifest> manifest_;
     std::vector<bool> done_;
 
     scene::Scene scene_;
     std::unique_ptr<scene::FrameSnapshot> snapshot_;
+    std::unique_ptr<scene::OverlayData> overlayData_;
+    std::unique_ptr<scene::OverlayList> overlay_;
+    scene::OverlayState worldEnd_{}; // the drawing state the world's last primitives left
     std::unique_ptr<MapFiles> mapFiles_;
     std::unique_ptr<render::classic::TerrainBlocks> blocks_;
     std::unique_ptr<render::classic::WorldDraw> draw_;
     std::vector<uint8_t> sun_;
-    std::vector<uint8_t> target_;
+    std::vector<uint8_t> target_; // the final picture
+    std::vector<uint8_t> world_;  // the 3D world's picture
     std::vector<Record> records_;
     bool pending_ = false;
     std::string view_; // the manifest's view of the picture being written

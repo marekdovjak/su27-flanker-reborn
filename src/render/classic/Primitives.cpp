@@ -43,9 +43,9 @@ constexpr TraceFieldSpec kPolygonFields[] = {REBORN_STATE_FIELDS,
                                              {"fill", TraceType::U8, 1},
                                              {"pattern", TraceType::U64, 8}};
 constexpr TraceFieldSpec kPolygonPoint[] = {{"x", TraceType::I16, 2}, {"y", TraceType::I16, 2}};
-constexpr TraceFieldSpec kLineFields[] = {REBORN_STATE_FIELDS,          {"colour", TraceType::U8, 1},
-                                          {"x1", TraceType::I32, 4},     {"y1", TraceType::I32, 4},
-                                          {"x2", TraceType::I32, 4},     {"y2", TraceType::I32, 4}};
+constexpr TraceFieldSpec kLineFields[] = {REBORN_STATE_FIELDS,       {"colour", TraceType::U8, 1},
+                                          {"x1", TraceType::I32, 4}, {"y1", TraceType::I32, 4},
+                                          {"x2", TraceType::I32, 4}, {"y2", TraceType::I32, 4}};
 constexpr TraceFieldSpec kPixelFields[] = {
     REBORN_STATE_FIELDS, {"colour", TraceType::U8, 1}, {"x", TraceType::I32, 4}, {"y", TraceType::I32, 4}};
 constexpr TraceFieldSpec kSymbolFields[] = {REBORN_STATE_FIELDS,
@@ -59,20 +59,15 @@ constexpr TraceFieldSpec kSymbolFields[] = {REBORN_STATE_FIELDS,
                                             {"hot.y", TraceType::I16, 2},
                                             {"row_bytes", TraceType::I16, 2},
                                             {"bits.hash", TraceType::U32, 4}};
-constexpr TraceFieldSpec kTextFields[] = {REBORN_STATE_FIELDS,
-                                          {"colour", TraceType::U8, 1},
-                                          {"bitmap_mode", TraceType::U8, 1},
-                                          {"x", TraceType::I32, 4},
-                                          {"y", TraceType::I32, 4},
-                                          {"count", TraceType::I32, 4},
-                                          {"font", TraceType::U8, 1},
-                                          {"font.height", TraceType::I16, 2},
-                                          {"font.hash", TraceType::U32, 4}};
+constexpr TraceFieldSpec kTextFields[] = {
+    REBORN_STATE_FIELDS,        {"colour", TraceType::U8, 1},       {"bitmap_mode", TraceType::U8, 1},
+    {"x", TraceType::I32, 4},   {"y", TraceType::I32, 4},           {"count", TraceType::I32, 4},
+    {"font", TraceType::U8, 1}, {"font.height", TraceType::I16, 2}, {"font.hash", TraceType::U32, 4}};
 constexpr TraceFieldSpec kTextPoint[] = {{"c", TraceType::U8, 1}};
 constexpr TraceFieldSpec kPictureFields[] = {REBORN_STATE_FIELDS,          {"x", TraceType::I32, 4},
-                                             {"y", TraceType::I32, 4},      {"head", TraceType::U16, 2},
-                                             {"width", TraceType::I16, 2},  {"height", TraceType::I16, 2},
-                                             {"size", TraceType::U32, 4},   {"hash", TraceType::U32, 4}};
+                                             {"y", TraceType::I32, 4},     {"head", TraceType::U16, 2},
+                                             {"width", TraceType::I16, 2}, {"height", TraceType::I16, 2},
+                                             {"size", TraceType::U32, 4},  {"hash", TraceType::U32, 4}};
 constexpr TraceFieldSpec kRestoreFields[] = {REBORN_STATE_FIELDS, {"hash", TraceType::U32, 4}};
 constexpr TraceFieldSpec kClearFields[] = {REBORN_STATE_FIELDS, {"screen", TraceType::U8, 1}};
 constexpr TraceFieldSpec kStampFields[] = {
@@ -80,11 +75,16 @@ constexpr TraceFieldSpec kStampFields[] = {
 #undef REBORN_STATE_FIELDS
 
 constexpr data::FrameKindSpec kKinds[] = {
-    {"polygon", kPolygonFields, kPolygonPoint}, {"line", kLineFields, {}},
-    {"line.unclipped", kLineFields, {}},       {"pixel", kPixelFields, {}},
-    {"symbol", kSymbolFields, {}},             {"text", kTextFields, kTextPoint},
-    {"picture", kPictureFields, {}},           {"frame.restore", kRestoreFields, {}},
-    {"frame.clear", kClearFields, {}},         {"stamp", kStampFields, {}},
+    {"polygon", kPolygonFields, kPolygonPoint},
+    {"line", kLineFields, {}},
+    {"line.unclipped", kLineFields, {}},
+    {"pixel", kPixelFields, {}},
+    {"symbol", kSymbolFields, {}},
+    {"text", kTextFields, kTextPoint},
+    {"picture", kPictureFields, {}},
+    {"frame.restore", kRestoreFields, {}},
+    {"frame.clear", kClearFields, {}},
+    {"stamp", kStampFields, {}},
 };
 static_assert(static_cast<size_t>(PrimitiveKind::Count) <= std::size(kKinds));
 } // namespace
@@ -220,6 +220,85 @@ void Painter::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
     raster_.picture(bytes, x, y);
 }
 
+Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>& corners)
+{
+    const scene::OverlayState& s = item.state;
+    Primitive p;
+    p.centreX = s.centreX;
+    p.centreY = s.centreY;
+    p.clip = {s.clip.x1, s.clip.y1, s.clip.x2, s.clip.y2};
+    p.colour = s.colour;
+    p.x = item.x1;
+    p.y = item.y1;
+    switch (item.kind)
+    {
+    case scene::OverlayKind::Line:
+        p.kind = PrimitiveKind::Line;
+        p.x2 = item.x2;
+        p.y2 = item.y2;
+        break;
+    case scene::OverlayKind::Polygon:
+    {
+        p.kind = PrimitiveKind::Polygon;
+        p.colour2 = s.colour2;
+        p.fill = s.fill;
+        for (size_t i = 0; i < 8; ++i)
+        {
+            p.pattern |= uint64_t{s.pattern[i]} << (8 * i);
+        }
+        const size_t n = item.cornerCount < corners.size() ? item.cornerCount : corners.size();
+        for (size_t i = 0; i < n; ++i)
+        {
+            corners[i] = Corner{item.corners[i].x, item.corners[i].y};
+        }
+        p.points = std::span<const Corner>(corners.data(), n);
+        break;
+    }
+    case scene::OverlayKind::Symbol:
+    {
+        p.kind = PrimitiveKind::Symbol;
+        p.bitmapMode = s.bitmapMode;
+        const std::span<const uint8_t> bytes = item.symbol;
+        p.width = static_cast<int16_t>(read16(bytes, 0));
+        const uint16_t height = read16(bytes, 2);
+        p.height = static_cast<int16_t>(height & 0x7FFF);
+        p.hotX = static_cast<int16_t>(read16(bytes, 4));
+        p.hotY = static_cast<int16_t>(read16(bytes, 6));
+        p.rowBytes = static_cast<int16_t>(read16(bytes, 8));
+        size_t rows = 0;
+        if (p.height > 0 && p.rowBytes > 0)
+        {
+            rows = static_cast<size_t>(p.height) * static_cast<size_t>(p.rowBytes);
+        }
+        const std::span<const uint8_t> own = bytes.size() > 10 ? bytes.subspan(10) : std::span<const uint8_t>();
+        p.hash = primitiveHash(own.first(rows < own.size() ? rows : own.size()), (height & 0x8000) == 0);
+        break;
+    }
+    case scene::OverlayKind::Text:
+    {
+        p.kind = PrimitiveKind::Text;
+        p.bitmapMode = s.bitmapMode;
+        p.count = item.count;
+        p.font = static_cast<uint8_t>(s.font);
+        p.fontHeight = static_cast<int16_t>(read16(s.fontBytes, 4));
+        p.hash = primitiveHash(s.fontBytes);
+        const size_t n = item.count < 0 ? 0 : static_cast<size_t>(item.count);
+        p.text = std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(item.text.data()),
+                                          n < item.text.size() ? n : item.text.size());
+        break;
+    }
+    case scene::OverlayKind::Picture:
+        p.kind = PrimitiveKind::Picture;
+        p.head = read16(item.picture, 0);
+        p.width = static_cast<int16_t>(read16(item.picture, 2));
+        p.height = static_cast<int16_t>(read16(item.picture, 4));
+        p.size = static_cast<uint32_t>(item.picture.size());
+        p.hash = primitiveHash(item.picture);
+        break;
+    }
+    return p;
+}
+
 std::span<const data::FrameKindSpec> framePrimitiveKinds()
 {
     return kKinds;
@@ -304,6 +383,23 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
         set(f++, primitive.hash);
         break;
     case PrimitiveKind::Text:
+        set(f++, primitive.colour);
+        set(f++, primitive.bitmapMode);
+        set(f++, primitive.x);
+        set(f++, primitive.y);
+        set(f++, primitive.count);
+        set(f++, primitive.font);
+        set(f++, primitive.fontHeight);
+        set(f++, primitive.hash);
+        if (primitive.text.size() > points.size())
+        {
+            return false;
+        }
+        for (const uint8_t c : primitive.text)
+        {
+            points[pointBytes++] = c;
+        }
+        break;
     case PrimitiveKind::Count:
         return false;
     }

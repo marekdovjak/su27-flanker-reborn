@@ -22,6 +22,10 @@
 namespace reborn::render::classic
 {
 
+// TerrainOutcode: a point of camera space through the camera's scale against the view's pyramid (the signs of 32-bit
+// sums): 0x10 nearer than 1, 1 left of -z, 2 right of z, 4 above -z, 8 below z.
+uint32_t terrainOutcode(const Vector3s& scale, const Vector3s& point);
+
 // The engine's colours are frame indices from this base (the original sets it at its start).
 inline constexpr uint8_t kColourBase = 10;
 
@@ -107,9 +111,9 @@ enum class WorldAnomaly : uint8_t
 
 struct WorldDrawResult
 {
-    bool drawn = false;       // the view's rectangle was not empty
-    int32_t glare = 0;        // the sun's glare as its drawing set it
-    int32_t entries = 0;      // the draw list's entries
+    bool drawn = false;  // the view's rectangle was not empty
+    int32_t glare = 0;   // the sun's glare as its drawing set it
+    int32_t entries = 0; // the draw list's entries
     SortResult sort = SortResult::Sorted;
 };
 

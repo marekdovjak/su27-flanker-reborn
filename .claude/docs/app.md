@@ -27,6 +27,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP.
 - `src/app/Flight.h`, `src/app/Flight.cpp` — a flight without a window: the flight's file and the game's files read
   through the platform, then `sim`'s headless run (`sim.md` "A flight run headless").
+- `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures written as frames (`--pictures`).
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it.
 
@@ -37,6 +38,7 @@ reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] 
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
+both flights also [--pictures <folder> --picture-steps <manifest>] [--view outside]
 ```
 
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
@@ -76,6 +78,10 @@ reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--s
 - `--irregular-pictures <seed>`: before each frame up to two pictures more by chance, each at a time before the next
   step's start (they run no step, only the 128 Hz steps their part has reached): the same trace (`verification.md`
   "The independence of the simulation"). The log counts the pictures.
+- `--pictures <folder>`, `--picture-steps <manifest>` (together, with a flight): the flight's pictures at the steps a
+  frames' manifest names (`frames.md` "The manifest") written into the folder as frames ("The flight's pictures").
+- `--view outside` (with a flight): the outside view chosen at the first step (the key `F2` at step 0, before the
+  script's keys; not with `--controls-from`). Any other view with a flight: exit 2.
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
 
 The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
@@ -102,6 +108,22 @@ stopped before its end) or "the game ended the flight (<code>)". The log: "Playe
 "Flew") with the end, with a clock or irregular pictures "Pictures: <n>, <m> of them put between without a step", for
 a track "The track's records read: <n> of <m>", what the simulation did not make yet (AI aircraft, units), "Wrote
 <trace>: <n> steps".
+
+### The flight's pictures
+
+With `--pictures` the flight's frames tell a `FlightPictures` (`src/app/FlightPictures.cpp`) of each picture: the scene
+(`scene.md`), the 2D overlay's data loaded at the first picture, and at each picture whose step a line of the manifest
+names (the first picture of that step) the classic renderer's world drawn (`render-classic.md` "The world: the sky,
+the sun and the ground") into an empty 640 x 480 frame, then the scene's overlay made from the drawing state the
+world left and drawn over it (the overlay is made at every picture: the cockpit's shown items go on from one to the
+next). At the picture's end the frame is written (`frames.md`): the final picture and its palette, the inputs
+(`scene::addFrameInputs`, the renderer's `view.centre.*`, `camera.scale.*`, `camera.half.*`, `world.items`), the 3D
+world's picture, the primitives of the world then of the overlay as the recorder writes them; named as the manifest's
+line names it (`frameFileName` with its view), and at the end `manifest.txt` with a line per frame written. The drawn
+poses are drawn without the older files' prediction, as the reference frames are recorded (`verification.md` "Known
+differences"). The log: "Wrote <n> pictures into <folder>"; a manifest that does not read, a frame that cannot be made
+or written, or the overlay's data missing: exit 1. The folder must exist. `ctest`'s `frame-<flight>` compares the
+frames with the original's (`verification.md` "The pictures' ratchet").
 
 Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records
 run past the file's end ("a record runs past the file's end", the four `HMASP` missions of `mission.md`) and a track
@@ -166,11 +188,13 @@ In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-play-no-headless`, `app-trace-no-flight`,
 `app-mission-no-steps`, `app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`,
-`app-keys-and-controls`. Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
+`app-keys-and-controls`, `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than
+`outside` with a flight). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:
-  `sim-<flight>`; `verification.md` "The simulation's gate").
+  `sim-<flight>`; `verification.md` "The simulation's gate"). Their pictures written and compared: `frame-<flight>`
+  (`verification.md` "The pictures' ratchet").
 - `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both
   show a window for a moment); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and

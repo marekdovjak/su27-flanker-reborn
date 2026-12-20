@@ -175,8 +175,8 @@ int runHeadlessFlight(const Options& options)
             return kExitFailed;
         }
         const size_t slash = path.find_last_of("/\\");
-        pictures = std::make_unique<FlightPictures>(options.pictures, writer,
-                                                    slash == std::string::npos ? path : path.substr(slash + 1), files);
+        pictures = std::make_unique<FlightPictures>(
+            options.pictures, writer, slash == std::string::npos ? path : path.substr(slash + 1), files, host);
         if (!pictures->setSteps(std::string(manifest.begin(), manifest.end()), error))
         {
             platform::log((options.pictureSteps + ": " + error).c_str());
@@ -199,8 +199,8 @@ int runHeadlessFlight(const Options& options)
             platform::log(error.c_str());
             return kExitFailed;
         }
-        platform::log(("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " + options.pictures)
-                          .c_str());
+        platform::log(
+            ("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " + options.pictures).c_str());
     }
     if (!options.trace.empty())
     {

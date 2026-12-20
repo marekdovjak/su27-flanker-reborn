@@ -32,6 +32,8 @@ libraries and the time loop's design (`architecture.md`).
 - `tools/symbian/headless/run-flights.sh` — M3's flights on Symbian, in EKA2L1 or on a phone, compared here
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
+- `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
+  with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The reference frames").
 
 The trace's format, its code and `tools/trace-diff`: `trace.md`; the frames' format, its code and `tools/frame-diff`:
 `frames.md`. Planned: `tests/data/`.
@@ -134,6 +136,21 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   each run `tools/trace-diff` with the noise list on the flight's two traces (`tests/tools/ReferencePair.cmake`) and
   pass only on its exit 0; without the folder they are reported as skipped, a folder without the flight or its files
   fails. They are M2's gate ("The gate by stage") and run in the local check.
+- **The world drawn from the frames' inputs** (M4 step 7; `render-classic.md` "Tests"): every frame of both runs
+  drawn by the classic renderer from its own recorded camera and time of day: our sky's, sun's and ground's
+  primitives all among the recorded world's, by depth, and the world's picture the same where the lists are (the
+  frames with no object in view). **Verified** 2026-12-20: 384 frames, 122 the same list and picture.
+- **The pictures' ratchet** (M4 step 7): `ctest`'s `frame-<flight>`, the same six, fly the flight with `reborn
+  --headless --pictures` (`app.md` "The flight's pictures"; the arguments in `tests/frames/<flight>.txt`, the steps of
+  the recording's run 1) and compare the frames written with `frame-diff --manifest --pair <run 2>`
+  (`tests/tools/FrameFlight.cmake`): the 3D world inside the view (`--only world --view`) and the final picture
+  (`--only frame`), each picture allowed at most the flight's `allow` and `allow-final` differing pixels beyond the
+  two runs' noise, and every picture of the recording written. The ratchet is lowered as the steps land (the script
+  says when it can be), never raised. 2026-12-20 (the world without its objects, the cockpit without its
+  instruments): `AIR1` 61,591 / 61,591, `AIR1-outside` 40,833 / 40,833, `T_FTOFF_CLIMB` 1,853 / 20,833,
+  `T_FTOFF_CLIMB-outside` 11,953 / 11,953, `T_FREEF_TURNS` 164 / 19,313, `T_FREEF_TURNS-outside` 9,389 / 9,389;
+  67 of the 192 world's pictures the same pixel for pixel (those with no object in view). Skipped without the game
+  or the frames.
 - **Recording them again**: the harness's list (`flights.txt`) recorded with two runs each, all at once (the 8 runs
   took 206 s: the live flights' 3,200 steps are 200 s); then `trace-diff` on each pair. A field that differs goes
   into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
@@ -367,7 +384,7 @@ passed stays in the gate.
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
-| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests") |
+| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames") |
 | M5 | the independence tests |
 | M6 | each part's reference flights as it ends; at the end every set |
 

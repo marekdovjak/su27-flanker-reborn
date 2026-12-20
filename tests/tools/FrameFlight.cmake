@@ -1,10 +1,12 @@
 # One reference flight's pictures drawn by this program and compared with the original's recorded frames
-# (verification.md "The pictures' ratchet"): reborn --headless flies the flight and writes the world's picture at the
-# steps of the recording's first run (--pictures, --picture-steps), then frame-diff compares the 3D world's pictures
-# inside the view, the second run's disagreements left out as noise. The flight's file in tests/frames/ gives:
+# (verification.md "The pictures' ratchet"): reborn --headless flies the flight and writes its pictures at the steps
+# of the recording's first run (--pictures, --picture-steps), then frame-diff compares the 3D world's pictures inside
+# the view and the final pictures whole, the second run's disagreements left out as noise. The flight's file in
+# tests/frames/ gives:
 #   args <reborn's arguments for the flight>   (the game folder, --headless and the pictures' options are added)
-#   allow <n>                                    the most differing pixels a picture may have: lowered as M4's steps
-#                                                land, never raised
+#   allow <n>                                    the most differing pixels a world's picture may have inside the view
+#   allow-final <n>                              the most differing pixels a final picture may have
+# Both are lowered as M4's steps land, never raised.
 # Without the game or the reference frames the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DFRAMES=<tests/frames> -DOUT=<folder> -P FrameFlight.cmake
@@ -25,6 +27,7 @@ set(flight_file "${FRAMES}/${FLIGHT}.txt")
 file(STRINGS "${flight_file}" lines)
 set(arguments "")
 set(allow "")
+set(allow_final "")
 foreach(line IN LISTS lines)
   string(REGEX REPLACE "#.*$" "" line "${line}")
   string(STRIP "${line}" line)
@@ -32,12 +35,14 @@ foreach(line IN LISTS lines)
     separate_arguments(arguments UNIX_COMMAND "${CMAKE_MATCH_1}")
   elseif(line MATCHES "^allow ([0-9]+)$")
     set(allow "${CMAKE_MATCH_1}")
+  elseif(line MATCHES "^allow-final ([0-9]+)$")
+    set(allow_final "${CMAKE_MATCH_1}")
   elseif(NOT line STREQUAL "")
-    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...' or 'allow <n>'")
+    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'allow <n>' or 'allow-final <n>'")
   endif()
 endforeach()
-if(arguments STREQUAL "" OR allow STREQUAL "")
-  message(FATAL_ERROR "${flight_file}: needs 'args ...' and 'allow <n>'")
+if(arguments STREQUAL "" OR allow STREQUAL "" OR allow_final STREQUAL "")
+  message(FATAL_ERROR "${flight_file}: needs 'args ...', 'allow <n>' and 'allow-final <n>'")
 endif()
 
 set(folder "${OUT}/${FLIGHT}")
@@ -51,31 +56,42 @@ if(NOT result STREQUAL "0")
   message(FATAL_ERROR "reborn ended with ${result}")
 endif()
 
-execute_process(COMMAND "${DIFF}" --manifest --pair "${run2}" --only world --view --allow ${allow} "${run1}"
-    "${folder}/manifest.txt"
-  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
-# The most differing pixels of a picture: what the ratchet can be lowered to.
-string(REGEX MATCHALL "World: [0-9]+ pixels compared, [0-9]+ differ" worlds "${output}")
-set(most 0)
-set(pictures 0)
-foreach(world IN LISTS worlds)
-  string(REGEX REPLACE "^.*compared, ([0-9]+) differ$" "\\1" n "${world}")
-  if(n GREATER most)
-    set(most ${n})
-  endif()
-  math(EXPR pictures "${pictures} + 1")
-endforeach()
-string(REGEX MATCH "[0-9]+ frames? compared, [0-9]+ differs?" summary "${output}")
-message("${FLIGHT}: ${summary} beyond ${allow} pixels; ${pictures} pictures, the most differing pixels ${most}")
-if(NOT result STREQUAL "0")
-  message("${output}${errors}")
-  message(FATAL_ERROR "frame-diff ended with ${result}: a picture of ${FLIGHT} differs in more than ${allow} pixels")
-endif()
 file(STRINGS "${run1}" wanted REGEX "^step ")
 list(LENGTH wanted wanted)
-if(NOT pictures EQUAL wanted)
-  message(FATAL_ERROR "${pictures} pictures of ${FLIGHT} compared, the recording has ${wanted}")
-endif()
-if(most LESS allow)
-  message("The ratchet of ${FLIGHT} can be lowered to ${most} (${flight_file})")
-endif()
+
+# compare(<frame-diff's parts> <the line's name> <allowed> <the output's picture word>): one comparison of the flight.
+function(compare parts name allowed word)
+  set(extra "")
+  if(parts STREQUAL "world")
+    set(extra --view)
+  endif()
+  execute_process(COMMAND "${DIFF}" --manifest --pair "${run2}" --only ${parts} ${extra} --allow ${allowed} "${run1}"
+      "${folder}/manifest.txt"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+  # The most differing pixels of a picture: what the ratchet can be lowered to.
+  string(REGEX MATCHALL "${word}: [0-9]+ pixels compared, [0-9]+ differ" pictures "${output}")
+  set(most 0)
+  set(count 0)
+  foreach(picture IN LISTS pictures)
+    string(REGEX REPLACE "^.*compared, ([0-9]+) differ$" "\\1" n "${picture}")
+    if(n GREATER most)
+      set(most ${n})
+    endif()
+    math(EXPR count "${count} + 1")
+  endforeach()
+  string(REGEX MATCH "[0-9]+ frames? compared, [0-9]+ differs?" summary "${output}")
+  message("${FLIGHT} ${parts}: ${summary} beyond ${allowed} pixels; ${count} pictures, the most differing pixels ${most}")
+  if(NOT result STREQUAL "0")
+    message("${output}${errors}")
+    message(FATAL_ERROR "frame-diff ended with ${result}: a picture of ${FLIGHT} (${parts}) differs in more than ${allowed} pixels")
+  endif()
+  if(NOT count EQUAL wanted)
+    message(FATAL_ERROR "${count} pictures of ${FLIGHT} (${parts}) compared, the recording has ${wanted}")
+  endif()
+  if(most LESS allowed)
+    message("The ratchet of ${FLIGHT} can be lowered: ${name} ${most} (${flight_file})")
+  endif()
+endfunction()
+
+compare(world allow ${allow} World)
+compare(frame allow-final ${allow_final} Frame)

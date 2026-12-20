@@ -197,7 +197,7 @@ TEST_CASE("primitives: the hash, the kinds and a record laid out as the recorder
     CHECK(static_cast<int16_t>(points[0] | (points[1] << 8)) == -321);
     CHECK(static_cast<int16_t>(points[6] | (points[7] << 8)) == -6);
 
-    p.kind = PrimitiveKind::Text; // not one a painter hands over
+    p.kind = PrimitiveKind::Count; // no kind
     CHECK_FALSE(framePrimitiveRecord(p, values, points, pointBytes));
 }
 
@@ -312,8 +312,8 @@ TEST_CASE("world drawing: the sky's and the ground's bands cover the view, far t
     // The farthest first: the ground's bands below the horizon (0x7FFE) before the sky's.
     CHECK(g_kept.all[0].depth == 0x7FFE);
     CHECK(g_kept.all[g_kept.count - 1].depth < 0x7FFE);
-    CHECK(g_target[0] == 11);          // the top row the sky's first band
-    CHECK(g_target[479 * 640] == 17); // the last ground band, below everything
+    CHECK(g_target[0] == 11);         // the top row the sky's first band
+    CHECK(g_target[479 * 640] == 15); // the first ground band: its level (-altitude / 2) below the view's bottom
 }
 
 TEST_CASE("world drawing: a tile's polygon by its style, nearer than the bands")

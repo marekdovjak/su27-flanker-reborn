@@ -6,6 +6,9 @@
 
 #include "data/Frame.h"
 #include "render/classic/Rasteriser.h"
+#include "scene/Overlay.h"
+
+#include <array>
 
 #include <cstdint>
 #include <span>
@@ -33,14 +36,14 @@ struct Primitive
     int16_t centreX = 0;
     int16_t centreY = 0;
     ClipRect clip{};
-    uint8_t colour = 0;  // a frame index: the rasteriser's colour (a pixel's: its own)
-    uint8_t colour2 = 0; // polygon
-    uint8_t fill = 0;    // polygon: the fill mode's low byte
-    uint64_t pattern = 0; // polygon: the pattern's 8 bytes, the first lowest
+    uint8_t colour = 0;     // a frame index: the rasteriser's colour (a pixel's: its own)
+    uint8_t colour2 = 0;    // polygon
+    uint8_t fill = 0;       // polygon: the fill mode's low byte
+    uint64_t pattern = 0;   // polygon: the pattern's 8 bytes, the first lowest
     uint8_t bitmapMode = 0; // symbol
-    int32_t x = 0;       // pixel, symbol, picture; a line's first end
+    int32_t x = 0;          // pixel, symbol, picture; a line's first end
     int32_t y = 0;
-    int32_t x2 = 0;      // a line's second end
+    int32_t x2 = 0; // a line's second end
     int32_t y2 = 0;
     // A symbol's head (the height without bit 15) and the FNV-1a hash of its rows as drawn (prepared: each byte's
     // bits reversed); a picture's head word, size and the hash of its bytes.
@@ -53,7 +56,12 @@ struct Primitive
     uint32_t size = 0;
     uint32_t hash = 0;
     std::span<const Corner> points; // a polygon's corners (valid only during the call)
-    int32_t depth = 0;              // the depth of the draw list's item it draws (not recorded; for comparisons)
+    // A text's count as given, its font (the frames' number), the font's height and hash, its characters.
+    int32_t count = 0;
+    uint8_t font = 0;
+    int16_t fontHeight = 0;
+    std::span<const uint8_t> text;
+    int32_t depth = 0; // the depth of the draw list's item it draws (not recorded; for comparisons)
 };
 
 // Where a painter hands its primitives.
@@ -112,6 +120,10 @@ private:
     const uint8_t* pattern_ = nullptr;
     int32_t depth_ = 0;
 };
+
+// A primitive of the scene's 2D overlay as the recorder sees the item's call (before it is drawn: a symbol's rows
+// hashed as its drawing will lay them); a polygon's corners put into `corners`.
+Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>& corners);
 
 // The kinds of the frames' KIND block as the recorder of the references writes them.
 std::span<const data::FrameKindSpec> framePrimitiveKinds();

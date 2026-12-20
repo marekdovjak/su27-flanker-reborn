@@ -9,16 +9,19 @@ for the ground's height under a point and the coarse height of a region; it neve
 step 6, M4 step 4): `data` reads both levels of block whole, the cells' objects and the polygons' and points' items
 included, every damaged case refused with its reason; `sim`'s `Ground` gives
 the ground's height and a region's coarse height as the original computes them, the same as the original's own
-routines over millions of points (Windows x86) and as the references' recorded height under the player. Planned: the
-line of sight and a segment's hit on the ground (the AI, the radar, the weapons; M6), the cells' objects as the
-simulation keeps them (the ground objects in their cells, M6), the picture of the map (M4).
+routines over millions of points (Windows x86) and as the references' recorded height under the player; the classic
+renderer draws the tiles' polygons, points and meshes from blocks it keeps apart from the simulation's
+(`render-classic.md` "The tiles' tree", M4 step 7). Planned: the line of sight and a segment's hit on the ground (the
+AI, the radar, the weapons; M6), the cells' objects as the simulation keeps them (the ground objects in their cells,
+M6) and as the picture draws them (M4 step 8), the radar screen's map (M6).
 
 ## Scope
 
 Owns: the map blocks' format and names, the coordinates of blocks, the cells' objects as the files hold them, the
 ground's height and the regions' coarse heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
 of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height
-(`flight-model.md`), the drawing of the map (M4).
+(`flight-model.md`), the drawing of the tiles and the blocks the drawing keeps (`render-classic.md` "The world: the
+sky, the sun and the ground").
 
 ## Key Files
 

@@ -6,6 +6,8 @@
 #include "data/Mission.h"
 #include "data/Picture.h"
 #include "platform/Platform.h"
+#include "render/classic/OverlayDraw.h"
+#include "scene/Overlay2D.h"
 #include "sim/GameData.h"
 #include "sim/World.h"
 
@@ -34,14 +36,31 @@ public:
 };
 } // namespace
 
-// The primitives of a picture as the frame's records.
+// The primitives of a picture as the frame's records; the drawing state the last ones leave (what the 2D overlay
+// starts from: the last polygon's second colour, fill mode and pattern, the last symbol's bitmap mode).
 class FlightPictures::Recorder final : public render::classic::PrimitiveSink
 {
 public:
     explicit Recorder(std::vector<Record>& records) : records_(records) {}
 
+    scene::OverlayState end{};
+
     void add(const render::classic::Primitive& primitive) override
     {
+        if (primitive.kind == render::classic::PrimitiveKind::Polygon)
+        {
+            end.colour2 = primitive.colour2;
+            end.fill = primitive.fill;
+            for (size_t i = 0; i < 8; ++i)
+            {
+                end.pattern[i] = static_cast<uint8_t>(primitive.pattern >> (8 * i));
+            }
+        }
+        else if (primitive.kind == render::classic::PrimitiveKind::Symbol ||
+                 primitive.kind == render::classic::PrimitiveKind::Text)
+        {
+            end.bitmapMode = primitive.bitmapMode;
+        }
         data::FrameValues values;
         std::array<uint8_t, 4 * render::classic::kFramePrimitiveMaxPoints> points{};
         size_t pointBytes = 0;
@@ -90,9 +109,12 @@ private:
     std::map<std::string, std::vector<uint8_t>> blocks_;
 };
 
-FlightPictures::FlightPictures(std::string folder, std::string writer, std::string flightFile, sim::GameFiles& files)
+FlightPictures::FlightPictures(std::string folder, std::string writer, std::string flightFile, sim::GameFiles& files,
+                               sim::FlightHost& host)
     : folder_(std::move(folder)), writer_(std::move(writer)), flightFile_(std::move(flightFile)), files_(files),
-      snapshot_(std::make_unique<scene::FrameSnapshot>()), target_(static_cast<size_t>(kWidth) * kHeight)
+      host_(host), snapshot_(std::make_unique<scene::FrameSnapshot>()),
+      overlayData_(std::make_unique<scene::OverlayData>()), overlay_(std::make_unique<scene::OverlayList>()),
+      target_(static_cast<size_t>(kWidth) * kHeight), world_(static_cast<size_t>(kWidth) * kHeight)
 {
 }
 
@@ -120,6 +142,12 @@ void FlightPictures::log(void* context, std::string_view message)
 
 void FlightPictures::firstPicture(sim::World& world)
 {
+    // The overlay's data (its cockpit pictures added to the scene's) before the scene's first picture.
+    const scene::OverlayDataError overlayError = overlayData_->load(files_, world.game, host_, scene_.cockpitPictures);
+    if (overlayError != scene::OverlayDataError::None)
+    {
+        error_ = std::string(scene::overlayDataErrorText(overlayError)) + ": " + std::string(overlayData_->file());
+    }
     scene_.attach(world, snapshot_.get());
     scene_.firstPicture(world);
 
@@ -152,58 +180,77 @@ void FlightPictures::firstPicture(sim::World& world)
 
 void FlightPictures::picture(sim::World& world)
 {
+    // The scene's picture without its overlay: the overlay starts from the state the 3D world leaves, so it is made
+    // here after the world (at every picture: the cockpit's shown items go on from picture to picture).
     scene_.picture(world);
-    if (!draw_ || !manifest_ || !snapshot_->viewDrawn)
-    {
-        return;
-    }
     bool wanted = false;
-    for (size_t i = 0; i < manifest_->count(); ++i)
+    if (draw_ && manifest_ && snapshot_->viewDrawn)
     {
-        if (!done_[i] && manifest_->entry(i).step == snapshot_->step)
+        for (size_t i = 0; i < manifest_->count(); ++i)
         {
-            done_[i] = true;
-            wanted = true;
-            view_ = std::string(manifest_->entry(i).view); // the frame named by the manifest's view, as the recording
+            if (!done_[i] && manifest_->entry(i).step == snapshot_->step)
+            {
+                done_[i] = true;
+                wanted = true;
+                view_ = std::string(manifest_->entry(i).view); // the frame named by the manifest's view
+            }
         }
     }
-    if (!wanted)
-    {
-        return;
-    }
-    // The world drawn as the original's DrawScene draws it into the 3D world's frame.
-    const scene::ViewCamera& c = snapshot_->camera;
-    const sim::TimeOfDayState& t = snapshot_->timeOfDay;
-    render::classic::WorldView view;
-    view.pose = c.pose;
-    view.left = c.rect.left;
-    view.top = c.rect.top;
-    view.width = c.rect.width;
-    view.height = c.rect.height;
-    view.right = c.rect.right;
-    view.bottom = c.rect.bottom;
-    view.cornerLeft = c.corners.left;
-    view.cornerTop = c.corners.top;
-    view.cornerRight = c.corners.right;
-    view.cornerBottom = c.corners.bottom;
-    view.cornerDistance = c.corners.distance;
-    view.cameraFlags = t.cameraFlags;
-    view.sunDirection = t.sunDirection;
-    view.sunLight = t.sunLight;
-    view.ambient = t.ambient;
-    view.sunHeight = t.sunHeight;
-    view.cloudLayer = world.cloudLayer;
-    view.cloudHeight = world.atmosphere.cloudHeight;
-
-    target_.assign(target_.size(), 0);
+    scene::OverlayState start{};
     render::classic::Rasteriser raster;
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     records_.clear();
     Recorder recorder(records_);
-    render::classic::Painter painter(raster, &recorder);
-    draw_->draw(view, painter);
-    worldItems_ = static_cast<int32_t>(records_.size());
-    pending_ = true;
+    if (wanted)
+    {
+        // The world drawn as the original's DrawScene draws it into the 3D world's frame.
+        const scene::ViewCamera& c = snapshot_->camera;
+        const sim::TimeOfDayState& t = snapshot_->timeOfDay;
+        render::classic::WorldView view;
+        view.pose = c.pose;
+        view.left = c.rect.left;
+        view.top = c.rect.top;
+        view.width = c.rect.width;
+        view.height = c.rect.height;
+        view.right = c.rect.right;
+        view.bottom = c.rect.bottom;
+        view.cornerLeft = c.corners.left;
+        view.cornerTop = c.corners.top;
+        view.cornerRight = c.corners.right;
+        view.cornerBottom = c.corners.bottom;
+        view.cornerDistance = c.corners.distance;
+        view.cameraFlags = t.cameraFlags;
+        view.sunDirection = t.sunDirection;
+        view.sunLight = t.sunLight;
+        view.ambient = t.ambient;
+        view.sunHeight = t.sunHeight;
+        view.cloudLayer = world.cloudLayer;
+        view.cloudHeight = world.atmosphere.cloudHeight;
+
+        target_.assign(target_.size(), 0);
+        render::classic::Painter painter(raster, &recorder);
+        draw_->draw(view, painter);
+        worldItems_ = static_cast<int32_t>(records_.size());
+        world_ = target_;
+        start = recorder.end;
+    }
+    if (overlayData_->loaded)
+    {
+        scene::buildOverlay(*overlay_, start, *overlayData_, scene_.cockpitPictures, scene_.views, scene_.cockpitShown,
+                            world);
+        if (wanted)
+        {
+            // The overlay over the world: each item recorded as its call, then drawn.
+            std::array<render::classic::Corner, 4> corners{};
+            for (size_t i = 0; i < overlay_->count(); ++i)
+            {
+                const scene::OverlayItem& item = overlay_->item(i);
+                recorder.add(render::classic::overlayPrimitive(item, corners));
+                render::classic::drawOverlayItem(raster, item);
+            }
+        }
+    }
+    pending_ = wanted;
 }
 
 void FlightPictures::pictureEnd(sim::World& world, bool coloursChanged)
@@ -240,7 +287,7 @@ void FlightPictures::writeFrame(const sim::World& world)
     VectorSink sink;
     data::FrameWriter writer(sink);
     writer.begin(head);
-    writer.writeWorld(target_);
+    writer.writeWorld(world_);
     writer.writeKinds(render::classic::framePrimitiveKinds());
     for (const Record& r : records_)
     {

@@ -28,7 +28,7 @@ constexpr std::array<Section, 2> kSections{{
     {0x462000, 0x4000, 0x400},
     {0x47B000, 0x1000, 0x4400},
 }};
-constexpr size_t kFileSize = 0x4400;
+constexpr size_t kFileSize = 0x5400;
 
 using File = std::array<uint8_t, kFileSize>;
 

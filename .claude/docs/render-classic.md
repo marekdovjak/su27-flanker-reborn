@@ -11,14 +11,19 @@ same pixels as the original's own routines (**verified** 2026-12-19 over about 1
 pipeline computes the same as the original's routines bit for bit through `core`'s x86 layer (**verified** 2026-12-20
 over tens of millions of inputs), "Tests"; and the primitives the original drew in every reference frame, drawn
 again by this rasteriser, give the original's 3D world and its final picture pixel for pixel (**verified** 2026-12-20,
-384 frames, `frame-replay-*`: `frames.md` "frame-replay"). The scene's 2D overlay is drawn by it item by item
-(M4 step 9; "The 2D overlay"). **Planned**: the sky, the ground and the models that make the draw items (steps 7, 8),
-classic smooth (M6f).
+384 frames, `frame-replay-*`: `frames.md` "frame-replay"). The world's sky, sun and ground make their draw items as the
+original's do (M4 step 7): in every reference frame their primitives are the original's, and where no object is in
+view the world's picture is the original's pixel for pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay
+is drawn by it item by item (M4 step 9; "The 2D overlay"). **Planned**: the objects' models and the cells' objects
+(step 8), the cloud layer and the radar screen's map (M6), classic smooth (M6f).
 
 ## Scope
 
 Owns: `src/render/classic/`: the rasteriser (its target, drawing state and routines, what it does where the original
-fails), the camera, the transforms, the clipper, the draw list, and the frame presenter. Does not own: the pose math
+fails), the camera, the transforms, the clipper, the draw list, the world's drawing (the sky, the sun, the tiles' tree
+and its items, the ground's dots), the primitives recorded as the frames name them, the map's blocks the drawing keeps,
+and the frame presenter. Does not own: the map's files and their records (`map.md`), the picture's tables read from
+`FSIM.LBB` (`models.md`), the pose math
 under the pipeline (`core.md` "The pose math", the camera's inverse included), the GL layer under the presenter
 (`render-gl.md`), the palette and what a frame index shows, the pictures' and fonts' formats (`pictures.md`), the
 window (`platform.md`), the views that place the camera and the time of day that gives it the sun (`architecture.md`,
@@ -38,6 +43,11 @@ window (`platform.md`), the views that place the camera and the time of day that
   outcodes, `ClipResult`.
 - `src/render/classic/DrawList.h`, `src/render/classic/DrawList.cpp` — `DrawPool`, `DrawList`, `sortDrawList`, the
   draw items' kinds and sizes.
+- `src/render/classic/WorldDraw.h`, `src/render/classic/WorldDraw.cpp` — `WorldDraw` (the world's scene: the sky, the
+  sun, the tiles' tree and items, the ground's dots, drawn), `TerrainBlocks` (the map's blocks it keeps),
+  `terrainOutcode`, the anomalies.
+- `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
+  a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
@@ -46,6 +56,8 @@ window (`platform.md`), the views that place the camera and the time of day that
   platform.
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
+- `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
+  "The pictures' ratchet").
 
 ## The rasteriser
 
@@ -302,12 +314,12 @@ a closed polygon of fewer than 3 corners whose walk ends behind the near plane, 
 walk ends behind it (about one in a million of the test's random polygons, **verified** 2026-12-20: the original never
 returns where the bound here stops), and on outcodes that do not match their coordinates; the side codes have room for 76 corners before they run on into its three corners and then its own step
 routines; it writes on past its output and, with indices, reads past them. Here each of those stops the polygon, which
-is dropped (count 0), and the result says why (`ClipStatus`): **the caller logs the first of each kind** (planned with
-the frames, M4 step 7). The side codes running into the three corners are kept byte for byte (the clipper keeps that
+is dropped (count 0), and the result says why (`ClipStatus`): the caller logs the first of each kind (the world's
+drawing: `WorldAnomaly::ClipDropped`). The side codes running into the three corners are kept byte for byte (the clipper keeps that
 part of the original's working memory as bytes); only past it is the polygon dropped. A loop is told by a bound on the
 walk's rounds (32 per corner and 64, far above what a polygon that ends takes). A division fault stops the polygon too,
 with the points written before it; in the original it raises the CPU's exception, caught only around the terrain's
-levels (`map.md`, M4 step 7).
+levels ("The tiles' tree").
 
 ## The draw list
 
@@ -335,8 +347,111 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   their own instead of the call stack (at most as many as the entries), the left one always first, which keeps the
   phones' short stacks out of it.
 - **The kinds** (`DrawItemKind`): the controls' indicator, the ground's dots, a polygon, points, a picture, a glyph, a
-  pixel, a model, smoke (what each draws: **planned** with the rasteriser and the steps that make them, M4 steps 3, 7
-  and 8).
+  pixel, a model, smoke (what the world's draw: "The items drawn"; the others **planned** with the steps that make
+  them, M4 step 8, M6).
+
+## The world: the sky, the sun and the ground
+
+All **read** from the original's code; **verified** 2026-12-20 by the reference frames ("Tests"). `WorldDraw::draw`
+makes the view camera's scene for the world (the original's `DrawScene` with its world, its objects left for M4 step 8)
+from a `WorldView` (the camera's pose, the view's rectangle and corners as the views placed them, the time of day's
+camera flags, sun and light, the cloud layer) and draws it through a `Painter`.
+
+### The scene
+
+- The camera: its view rectangle, its corners (then prepared), the view's right and bottom as the view keeps them, its
+  pose (axes 0 right, 1 down, 2 ahead); its scale and half sizes are what the frames record as `camera.scale.*` and
+  `camera.half.*`.
+- The clip state pushed: the view centre the view's origin, the clip rectangle narrowed to the view (relative to the
+  centre); nothing is drawn when it is empty; both put back after.
+- The list begun, the sun's direction into camera space, the root transform (the camera's own pose at shift 0); the
+  world's own transform from it; then the sky, the sun (the sky's chain: the sky first), the ground; the list sorted
+  and drawn from the farthest; the root unlinked.
+- The engine's colours are frame indices from the colour base 10 (set at the original's start); a polygon's outline
+  sets its own colour and then 14, so every outline is drawn in 14 (the original's slip, kept).
+
+### The sky's and the ground's bands
+
+`FSIM.LBB`'s bands (`models.md` "The picture's tables") from the top down; the ground's bands' levels written each
+picture from the altitude: the last one `0x8201` (below everything), the others from `-(y >> 1)` up, each next one
+`level - (level >> 2)`, `0x8201` where the level is below `-0x4000`.
+
+- **The view's corners' elevations**: the horizon's dip `(isqrt(y >> 5) << 14) / 1500` plus the view axis' climb
+  (axis 2's y), the corners' offsets `bottom * axis1.y / distance` and `right * axis0.y / distance` (32-bit divisions,
+  16-bit sums): the four screen corners (`±(width / 2 + 1)`, `±(height / 2 + 1)`) with an elevation each.
+- **The slices**: from the highest corner down, each band from its level to the next band's cuts a slice of the view: a
+  polygon whose sides are walked round both ways from the highest corner (a side's point where the elevation is the
+  cut, interpolated in 32 bits), each slice's first two points the last slice's ends. The bands above the highest
+  corner are passed over; a band below the horizon is skipped while the cut is less than `0x200` above its level. A
+  level view (all corners at one elevation) is one polygon of the band there.
+- **The items**: polygons in the band's colours and pattern, filled (the software driver's fill mode 1), no outline,
+  at depth `0x7FFE` below the horizon (the cut below 0) and from `0x7FE0` one nearer each above it.
+
+### The sun
+
+Drawn when the camera's flags have `2` and the camera is not below a cloud layer's top (its height + `0x3200`). The
+sun's direction in camera space at least `0x346C` ahead: the glare (`scene.md` "A picture"), and the sun's picture
+(`sun.img`) at depth `0x7F9B`, its place `half × (scale × direction >> 14) / (scale.z × ahead >> 14)` across and up.
+No reference frame shows it.
+
+### The tiles' tree
+
+The ground's transform: the map's axes (z, x, y) of the world's, at the camera's position. The camera's block (its
+position `>> 17`, rounded to a region) and the square of regions around it: 1 ring up to 32,000 units of altitude, 2
+above, 3 above `0x27100`, 4 above `0x55F00` (a map view: 8 above `0x138800`, 16 above `0x30D400`). Each level's reach
+by the altitude (`0x57E4`, twice `3000` and twice `1500` times a share that falls below `0x2580` of altitude, twice
+`0xFA`; a map view's `0xE947` and `0x5DC`), each plus `0x16B8 >> level`. The regions walked row by row, each tile's
+tree from level 0:
+
+- **The tests**: the tile's centre (its position `>> 8`) against the view by the camera's scale and the level's
+  sphere (`FSIM.LBB`'s seven radii; outside: nothing); from level 3 on, its four corners' outcodes
+  (`terrainOutcode`), all outside one side: nothing; its distance from the eye (`approxLength3`) past the level's reach:
+  nothing.
+- **Level 0**: the region's tile (none: its quarters), lowered by `0x200` units along up, at shift 7, projected when it
+  needs no clipping; given up (and left lowered) when its unit is 9 or more above its shift; its items drawn, then its
+  quarters. **Level 2**: the sub-block (none: nothing below it), lowered a quarter as much, at shift 5. **Level 4**: the
+  cell's tile at shift 3 (the cell's objects: step 8); its quarters only when the flags have `0x200`. **Level 6**: the
+  ground's dots. Levels 1, 3 and 5 only divide.
+- **The quarters**: from the corner, round: a quarter's edges are the region's `>> level`, the block coordinates move by
+  `16 >> level`.
+- **A fault**: a division fault in a tile's items ends that tile's items (the original's catch around the levels' draws):
+  the lift is not undone and the quarters follow (`WorldAnomaly::Fault`).
+- **The blocks**: read through `TerrainBlocks`, the drawing's own cache over the map's library (the original shares one
+  with the simulation; which blocks are kept changes no picture). The original's detail of the ground is 0 (nothing
+  sets it).
+
+### The tiles' items
+
+- **A polygon** (by its style, `models.md`): style 5 never; style 1 with the flags' `0x10` its first half of points as
+  points of colour `0xE` and the fourth dot symbol at the style's depth; with the flags' `4` only styles 1 and 8 go on.
+  Its detail size halved (and halved again above the ground's detail) chooses: an outline of its first half of points in
+  the style's outline colour (none: nothing), or the polygon filled in the style's fill mode, colours and pattern; at
+  the style's depth.
+- **Points** (with the flags' `8`): each point the third dot symbol in the colour's ramp, at `0x7F9B`.
+- **A mesh** (with the flags' `0x1000`): its distance (from the eye, the level's units) beyond `0x4650` or its sphere
+  outside the view: nothing. Near (within `0xFA0` of its radius and 5,000): its near faces (from the far faces' end)
+  with all vertices, each face facing the eye (`facing >= -5`) at its first corner's distance plus `facing >> 6`, in
+  the mesh styles 9 to 16 by the face's number. Else its low faces (the flags without `0x2000`, style 0) or its far
+  faces (style by the distance, 1 to 8), each one nearer than the last from the mesh's distance. Filled, no outline.
+- **The ground's dots** (level 6, not projected): 8 of `FSIM.LBB`'s 24 points beyond a distance of `0x3E`, else all;
+  each in view a dot whose size grows as it nears (`6 - (length >> (shift + 10))`: a pixel at 0 or less, else that dot
+  symbol), at `0x7E0B`. All drawn in light grey (7) when the pixel under the first is one of the day's colours `0xDC`,
+  `0xE2`, else in black.
+
+### The items drawn
+
+A polygon sets its colours, fill mode and pattern and is drawn (unless its colour is `0xFF`), then its outline as
+clipped lines; points are a symbol each in the item's colour (or a pixel each without a symbol); the dots as above;
+the sun's picture. The pool and the list's limits are the original's ("The draw list"); where the original writes
+through an item the full pool did not give, the item is left out (`WorldAnomaly::PoolNull`).
+
+### The primitives recorded
+
+`Painter` hands each rasteriser call to a `PrimitiveSink` before drawing it, with the state it is drawn in (the view
+centre, the clip rectangle, the colours, the fill mode's byte, the pattern's 8 bytes, the bitmap mode) and the depth of
+the item that drew it (not recorded). `framePrimitiveRecord` lays it out as the frames' kinds (`frames.md` "KIND and
+ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows hashed in the order they are drawn,
+`overlayPrimitive` an overlay item's. So a picture of this program is written as a frame and compared item by item.
 
 ## Tests
 
@@ -374,6 +489,16 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   projected points, linked and unlinked; the sphere tests; the clipper on polygons inside, across a side (cut at both
   edges), outside, behind, two corners, indexed, and where the original goes wrong (past the input, a full output, a
   division by 0); the pool's limits, the list's 2,000, the sort's order of equal depths and an endless part.
+- `tests/unit/render/WorldDrawTests.cpp`, every platform: the primitives' hash, kinds and records; a painter's calls
+  with their state; the map's blocks read once each; the bands cover a level view, far to near; a tile's polygon by its
+  style nearer than the bands; the sun straight ahead, its glare and picture, none below a cloud layer.
+- `tests/unit/render/WorldDrawGameTests.cpp` (the desktop, with the game and the reference frames): every frame of both
+  runs of the six flights drawn from its own recorded inputs: the camera's scale and half sizes, the glare, and our
+  primitives found among the recorded world's, each depth's as a block in the depths' order (inside a block in any
+  order: the original's quicksort orders equal depths by what else the list holds; the objects' between); where the
+  lists are the same, the world's picture inside the view pixel for pixel. **Verified** 2026-12-20: 384 frames, all
+  57,934 of our primitives found; 122 frames (those with no object in view) the same list and the same picture.
+- `frame-<flight>` (with the app, the game and the reference frames): `verification.md` "The pictures' ratchet".
 - `tests/unit/fsimcode/PipelineOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the player's `FSIM.LBB`
   mapped as in `core.md` "Tests", each routine called with the original's records built from this program's and the
   results compared field for field, the division faults as the CPU raises them. Compared: the camera's inverse (3
@@ -389,7 +514,8 @@ puts each on the list with a depth; the list is sorted, then drawn from its firs
   projected or not) and the projected copy; the sort (200,000 lists of up to 2,000 entries, many equal depths, depths
   of 16 bits and beyond: the original's stack overflow caught and its guard page put back, so the lists it recurses on
   for ever must be the ones `SortResult::Endless` names); the pool and the list (300 scenes of up to 2,600 items: the
-  allocations, the list's limit, the pool's counters). The comparisons of routines with no global state run on up to
-  8 threads. Without the game the cases pass with a message. Deliberate faults (a cofactor of the inverse, the vertex
+  allocations, the list's limit, the pool's counters); `TerrainOutcode` (a million points and scales, on one thread:
+  it reads its camera through a global). The comparisons of routines with no global state run on up to 8 threads.
+  Without the game the cases pass with a message. Deliberate faults (a cofactor of the inverse, the vertex
   functions' near outcode, the scale's z, the clipper's y side, the sort's pivot not cut to 16 bits) fail them with
   tens of thousands to millions of differences.

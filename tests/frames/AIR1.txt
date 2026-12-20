@@ -1,6 +1,7 @@
 # AIR1: the demo track AIR1.TRK played (FM10), its world's pictures against the original's reference frames.
 # The pictures' ratchet (verification.md "The pictures' ratchet"): allow is the most pixels of the world's picture
-# inside the view that may differ from the original's beyond the two recordings' noise, lowered as M4's steps land
-# (the objects come with step 8), never raised.
+# inside the view, allow-final of the final picture, that may differ from the original's beyond the two recordings'
+# noise; lowered as M4's steps land (the objects come with step 8, the cockpit's instruments with M6e), never raised.
 args --play AIR1.TRK
 allow 61591
+allow-final 61591
