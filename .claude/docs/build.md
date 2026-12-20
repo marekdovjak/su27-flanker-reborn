@@ -348,6 +348,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`).
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
+- **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
+  writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
+  bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a
+  test's large objects (a 640 x 480 target, a `WorldDraw`) live on the heap, a case's own (`WorldDrawTests.cpp`'s
+  `Scene`), not in static storage; the stack (256 KB in the cases' thread) is too small for them as well.
 - **`REQUIRE` inside a lambda that returns a value** builds with doctest (it throws) but not on Symbian, whose minimal framework's `REQUIRE` is a `return;`: use `CHECK` there.
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - MSVC 14.44 (VS 2022) warns C4127 where a test compares a `const` pointer that is `nullptr` (the game tests without
