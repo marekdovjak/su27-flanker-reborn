@@ -57,7 +57,8 @@ constexpr const char* kModelVertex =
     "    value = clamp(value, 0.0, 255.0);\n"
     "    if (light.z > 0.5)\n"
     "    {\n"
-    "        return e.y + clamp(value * e.z - 0.5, 0.0, 1.0 / e.z - 1.0);\n"
+    // A ramp's shades: 0..255 by the scale's step, 32 (grey, 1/8) or 16 (1/16), so its top is 256 * scale - 1.
+    "        return e.y + clamp(value * e.z - 0.5, 0.0, 256.0 * e.z - 1.0);\n"
     "    }\n"
     "    return e.y + floor(value * e.z);\n"
     "}\n"
