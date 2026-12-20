@@ -14,6 +14,8 @@ client answers with its own Hello. Facts: .claude/docs/architecture.md "Running 
     python coda.py HOST:PORT get PHONE_PATH [LOCAL]                copy a file from the phone (or print it)
     python coda.py HOST:PORT remove PHONE_PATH [--missing-ok]      delete a file on the phone
     python coda.py HOST:PORT install PACKAGE.sisx [DRIVE]          copy to C:\Data and install, no questions asked
+    python coda.py HOST:PORT uninstall UID [UID ...]               remove installed packages by their UID (E527000A or
+                                                                   0xE527000A); one not installed is skipped
     python coda.py HOST:PORT run EXE [ARG ...] [--timeout S] [--after S] [--poll S]
                                                                    start a program in \sys\bin, wait for its end
                                                                    (asks nothing for --after s, then every --poll s)
@@ -234,6 +236,20 @@ def install(coda, package, drive="C"):
     finally:
         remove(coda, remote, missing_ok=True)
     return remote
+
+
+def uninstall(coda, uid):
+    """Removes the package of this UID (SymbianInstall's uninstall takes it as hex digits); False when not installed."""
+    digits = uid.lower().removeprefix("0x").upper()
+    if len(digits) != 8 or any(c not in "0123456789ABCDEF" for c in digits):
+        raise CodaError(f"{uid}: not a UID")
+    answer = coda.command("SymbianInstall", "uninstall", digits)
+    error = answer[0] if answer else None
+    if error is None:
+        return True
+    if isinstance(error, dict) and error.get("Format") == "item not found":
+        return False
+    raise CodaError(f"uninstall {digits}: {error.get('Format', error) if isinstance(error, dict) else error}")
 
 
 def run(coda, executable, arguments, timeout=60.0, after=0.0, poll=2.0):
@@ -559,6 +575,11 @@ def main(arguments):
             sys.stdout.write(data.decode("latin-1"))
     elif action == "install":
         print("installed", install(coda, arguments[2], arguments[3] if len(arguments) > 3 else "C"))
+    elif action == "uninstall":
+        if len(arguments) < 3:
+            raise CodaError("uninstall needs a UID")
+        for uid in arguments[2:]:
+            print(uid, "uninstalled" if uninstall(coda, uid) else "not installed")
     elif action == "run":
         rest = arguments[3:]
         options = {"--timeout": 60.0, "--after": 0.0, "--poll": 2.0}

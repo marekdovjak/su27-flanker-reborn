@@ -107,6 +107,9 @@ The second build; the official toolchain (GCCE 4.4, Carbide) lives in the same V
 4. **Check**: `python -I tools/symbian/coda/coda.py <address>:1534 hello` lists the phone's services;
    `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with
    the PC (`build/probe/host/msvc-x64.txt` first, from the probe's host build).
+   **Tidying up**: the project's programs are packages with UIDs `E5270001`..`E527000D`;
+   `coda.py <address>:1534 uninstall E5270001 E5270002 ...` removes them (CODA's SymbianInstall `uninstall`, the UID as
+   eight hex digits; one not installed is skipped); the checks install what they run again.
 5. **The game's files on the memory card** (allowed by Marek, 2026-12-19, `decisions.md`): in
    `E:\Data\Su27FlankerReborn\Game\`, laid out as the PC's game folder (`architecture.md` "Data": the program's
    folders on Symbian). `tools/symbian/headless/run-flights.sh phone` puts there only what M3's flights need (the five

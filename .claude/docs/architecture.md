@@ -270,7 +270,7 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
 **Verified** 2026-12-17 on the E7 (Belle Refresh) and the 808 (Belle FP1).
 
 - **CODA**, Belle's debug agent (installed in step 1), speaks TCF and installs, starts and reads files without a
-  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|size|get|remove|install|run|debug|call>`
+  question on the phone's screen. `tools/symbian/coda/coda.py HOST:PORT <hello|put|size|get|remove|install|uninstall|run|debug|call>`
   is this project's client; `tools/symbian/probe/run-on-phone.sh HOST:PORT <name>` installs both probes, waits 10 s
   (an installation keeps the phone busy afterwards), runs each with `-quiet` (no end note) asking CODA nothing while
   it times its steps, fetches the reports into `build/probe/phone/<name>/` and runs `compare.py`, which
