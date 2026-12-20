@@ -42,6 +42,12 @@ struct DrawReport
     size_t depthPasses = 0;      // the depth's passes, far to near
     std::array<DepthPass, 4> passes{};
     GroundReport ground{}; // the ground's chunks and building
+    // The CPU's time of the picture's parts by the clock given (setClock; -1 without one), µs: the ground chosen and
+    // built (its building alone in ground.buildUs), the objects decided, the depth's passes drawn, the overlay drawn.
+    int64_t groundUs = -1;
+    int64_t objectsUs = -1;
+    int64_t passesUs = -1;
+    int64_t overlayUs = -1;
 };
 
 // The sun's picture: its frame indices and where each is drawn (the gaps of a picture of runs are not), its size and
@@ -72,6 +78,14 @@ public:
     bool create(const gl::Functions& functions, char* log = nullptr, size_t logSize = 0);
     // Frees what it made; the context must still be current.
     void destroy();
+
+    // A clock of µs (the platform's) the report's times are taken by; null: none taken.
+    using Clock = uint64_t (*)();
+    void setClock(Clock clock)
+    {
+        clock_ = clock;
+        ground_.setClock(clock);
+    }
 
     // The picture's tables (FSIM.LBB's): the bands, the patterns.
     void setTables(const data::PictureTables& tables);
@@ -207,6 +221,7 @@ private:
 
     ModernGround ground_;
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
+    Clock clock_ = nullptr;
     ModernOverlay overlay_;
     const scene::OverlayList* overlayList_ = nullptr;
     const scene::OverlayData* overlayData_ = nullptr;

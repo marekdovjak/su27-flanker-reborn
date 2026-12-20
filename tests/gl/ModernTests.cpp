@@ -455,3 +455,69 @@ TEST_CASE("modern renderer: the depth's passes reported, none without a view")
     CHECK_FALSE(drawn.renderer->report().placed);
     CHECK(drawn.renderer->report().depthPasses == 0);
 }
+
+TEST_CASE("modern renderer: every part from the smooth motion's camera (the backdrop's horizon is the ground's)")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    for (const modern::Look look : {modern::Look::Flat, modern::Look::Smooth})
+    {
+        Drawn drawn;
+        REQUIRE(drawn.make(*context));
+        drawn.renderer->setLook(look);
+        drawn.renderer->setSmooth(modern::SmoothWay::Predict);
+        // Two steps of a subject climbing 0x4000 units a step, the outside view 100 units behind it: prediction
+        // draws the camera half a step higher than the latest snapshot's.
+        auto atStep = [&](uint32_t clock)
+        {
+            scene::FrameSnapshot& s = *drawn.snapshot;
+            const scene::ViewCamera view = levelCamera(0);
+            s.stepClock = clock;
+            s.stepsPerSecond = 16;
+            s.speed = 1;
+            s.step = clock;
+            s.picture = clock;
+            s.timeMs = (int64_t{clock} * 1000 + 15) / 16;
+            s.timeSteps = static_cast<int32_t>(clock);
+            s.view = scene::ViewKind::Outside;
+            s.objectCount = 1;
+            scene::DrawnObject& o = s.objects[0];
+            o.id = 7;
+            o.pose.axes = reborn::core::fixed::identityAxes();
+            o.pose.position = {1000, 0x2000 + static_cast<int32_t>(clock - 100) * 0x4000, 2100};
+            o.velocity = {0, 0x4000, 0};
+            o.drawn = o.pose;
+            s.camera = view;
+            s.camera.pose.position = {1000, o.pose.position.y, 2000};
+            s.camera.subject = scene::CameraSubject{7, false, {0, 0, -100}, view.pose.axes};
+            drawn.renderer->takeFrame(s);
+        };
+        atStep(100);
+        atStep(101);
+        drawn.rgba.assign(640 * 480 * 4, 0);
+        REQUIRE(drawn.renderer->capture(*drawn.snapshot, 31250, 640, 480, drawn.rgba));
+        const modern::SmoothMotion& motion = drawn.renderer->motion();
+        REQUIRE(motion.report().smoothed);
+        const scene::ViewCamera& view = motion.camera();
+        REQUIRE(view.pose.position.y > drawn.snapshot->camera.pose.position.y + 0x100);
+
+        // The ground's horizon (its cut and haze) is the backdrop's: taken from the smooth motion's camera.
+        modern::ModernCamera camera;
+        REQUIRE(camera.place(view, modern::CameraTarget{640, 480, 0}));
+        camera.refine(motion.cameraPose());
+        const bool dipped = look == modern::Look::Flat;
+        const modern::SkyElevation expected = modern::skyElevation(camera, view, dipped);
+        const modern::GroundReport& ground = drawn.renderer->report().ground;
+        CHECK(ground.viewAltitude == view.pose.position.y);
+        CHECK(ground.horizon.ok == expected.ok);
+        CHECK(ground.horizon.at == expected.at);
+        CHECK(ground.horizon.perX == expected.perX);
+        CHECK(ground.horizon.perY == expected.perY);
+        if (dipped)
+        {
+            // The snapshot's camera (the latest step's altitude) would have cut it elsewhere.
+            const modern::SkyElevation stale = modern::skyElevation(camera, drawn.snapshot->camera, dipped);
+            CHECK(stale.at != expected.at);
+        }
+    }
+}

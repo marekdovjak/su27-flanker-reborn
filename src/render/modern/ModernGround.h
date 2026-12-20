@@ -41,11 +41,16 @@ struct GroundReport
     uint32_t chunksPending = 0;  // wanted and not built yet
     uint32_t chunksDrawn = 0;    // drawn in some depth pass
     uint32_t stepsBuilt = 0;     // the build's steps in this picture (a region's tile, a sub-block, an upload)
+    int64_t buildUs = -1;        // their CPU time by the clock given (setClock), µs; -1 without a clock
     uint32_t chunksMade = 0;     // since the start
     uint32_t dots = 0;           // the dots near the camera
     uint32_t seaSquares = 0;      // the smooth look's sea past the map's last regions: the regions' squares
     float reach = 0.0f;          // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
     scene::GroundCounts counts{}; // the chunks made so far, added up
+    // The horizon the ground's cut and haze were taken from: the view's camera the picture's camera was placed from
+    // (the smooth motion's, as the backdrop's).
+    SkyElevation horizon{};
+    int32_t viewAltitude = 0;
 };
 
 class ModernGround
@@ -77,11 +82,18 @@ public:
     {
         look_ = look;
     }
+    // A clock of µs the building is timed by (the report's buildUs); null: not timed.
+    void setClock(uint64_t (*clock)())
+    {
+        timer_ = clock;
+    }
 
     // Before a picture's depth passes: the chunks around the camera chosen, built a little (`complete`: every one
-    // wanted, before the picture), the dots near the camera made.
-    void prepare(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, bool complete);
-    // In a depth pass (its depth cleared): the ground at sea level, the dots, the meshes.
+    // wanted, before the picture), the dots near the camera made, the horizon's cut and haze taken from `view` (the
+    // view's camera `camera` was placed from: the smooth motion's at the picture's moment, the backdrop's).
+    void prepare(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot,
+                 bool complete);
+    // In a depth pass (its depth cleared): the ground at sea level, the dots, the meshes; `camera` the one prepared.
     void draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
 
     const GroundReport& report() const
@@ -121,6 +133,7 @@ private:
     core::fixed::Vector3i chunkCentre(const Chunk& chunk) const;
     void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
+    void takeHorizon(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
     void attributes(gl::GLuint buffer);
 
@@ -134,7 +147,8 @@ private:
     Look look_ = Look::Smooth;
     GroundReport report_{};
     scene::GroundCounts made_{};
-    uint32_t clock_ = 0;
+    uint32_t clock_ = 0; // the pictures prepared (a chunk's last use)
+    uint64_t (*timer_)() = nullptr;
     uint32_t chunksMade_ = 0;
 
     std::array<Chunk, kChunks> chunks_{};
@@ -156,6 +170,7 @@ private:
     std::array<scene::GroundVertex, 4 * scene::GroundSquares::kMaxSquares> sea_{};
     size_t seaVertices_ = 0;
     core::fixed::Vector3i seaEye_{};
+    data::Rgb haze_{}; // the smooth look's haze colour (the ground's at the horizon)
 
     gl::GLuint program_ = 0;
     gl::GLuint dotBuffer_ = 0;

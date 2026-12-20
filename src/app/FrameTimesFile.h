@@ -34,7 +34,7 @@ public:
     bool oldest(int64_t& us, bool wait);
 
 private:
-    static constexpr size_t kQueries = 8;
+    static constexpr size_t kQueries = 32;
     const render::gl::Functions* gl_ = nullptr;
     std::array<render::gl::GLuint, kQueries> queries_{};
     size_t first_ = 0; // the oldest pending
