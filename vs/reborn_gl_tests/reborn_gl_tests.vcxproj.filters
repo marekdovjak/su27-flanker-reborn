@@ -15,6 +15,12 @@
     <ClCompile Include="..\..\tests\gl\GlTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\tests\gl\GlTestContext.h">
+      <Filter>tests\gl</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\tests\gl\ModernTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
     </ClCompile>

@@ -47,7 +47,7 @@
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32;_WINDOWS;DOCTEST_CONFIG_USE_STD_HEADERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -78,7 +78,7 @@
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;DOCTEST_CONFIG_USE_STD_HEADERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RebornRoot)tests;$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;$(RebornThirdPartyDir)doctest-2.5.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -92,6 +92,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\tests\gl\GlTests.cpp" />
+    <ClInclude Include="..\..\tests\gl\GlTestContext.h" />
+    <ClCompile Include="..\..\tests\gl\ModernTests.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>
@@ -101,11 +103,23 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
+    <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
+      <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
+      <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
+      <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
+      <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
     </ProjectReference>
     <ProjectReference Include="..\SDL3\SDL3.vcxproj">
       <Project>{36C3F9BD-B130-59EE-AA9D-4DF0C1362F2E}</Project>

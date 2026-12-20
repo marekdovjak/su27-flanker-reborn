@@ -243,7 +243,11 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    (F12 among them counted as the window's F12).
 3. F12: each press counted switches the mode, modern and classic flat in turn (classic smooth joins in M6f), from this
    refresh on, logged ("F12: classic flat", "F12: the modern picture"); classic flat's drawing of the 8-bit picture
-   follows (`render-classic.md` "A flight's pictures").
+   follows (`render-classic.md` "A flight's pictures"). Under a debugger on Windows, F12 also breaks into the
+   debugger before the program sees it: Windows' user debugger hot key (`UserDebuggerHotKey` under
+   `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug`, 0 = F12) runs a breakpoint in a new thread of the
+   debugged process. Continue (F5) goes on and the program then gets its F12; the value set to another key (e.g.
+   `0x13`, Pause) and a restart move that break off F12.
 4. The frame, when due: the window's keys into the key queue (and the trace's controls), the frame
    (`FlightRun::windowFrame` at the loop's clock's ms: its steps and its picture), its pacing ended (`present`, at the
    wall clock's ms, or the loop's with the display clock). The moment the frame was due (the pacing's due time before
