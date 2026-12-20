@@ -1,7 +1,9 @@
 // The modern renderer's 2D overlay (.claude/docs/render-modern.md "The overlay"): the overlay's mapping onto any
 // target, the HUD's anchor (its pitch line at 0 on the drawn horizon at 4:3, 16:9 and 21:9, computed), the HUD's
-// angles and its attitude at a moment, and the list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's glyphs
-// traced, the parts outside the view black, the status line across a wide target.
+// angles and its attitude at a moment, and the list drawn on the hidden window's context: at 640 x 480 a rectangle and
+// a level line on classic's pixels, a text's glyphs traced, the parts outside the view black, the status line across a
+// wide target; the cockpit's sides in 16:9 and 21:9 (pictures the test writes) the same in every pixel as the three
+// pictures drawn as one, the sides covered, and 4:3 unchanged.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -343,4 +345,146 @@ TEST_CASE("modern overlay: a text's glyphs traced and drawn, the status line acr
     CHECK(is(drawn.pixel(1660, 1056), palette[42], 2));
     // Above the bar, outside the centred frame: the world (the sky), not black.
     CHECK_FALSE(is(drawn.pixel(50, 500), palette[0], 4));
+}
+
+namespace
+{
+// A cockpit picture of form 1 written by the test: `width` x 480 from the frame's column `left` (its hot spot so), its
+// pixels a slanted edge continuous over the frame's columns (red below it, green above), a staircase to smooth.
+std::vector<uint8_t> edgePicture(int32_t left, int32_t width)
+{
+    std::vector<uint8_t> file;
+    const auto put16 = [&](int32_t v)
+    {
+        file.push_back(static_cast<uint8_t>(static_cast<uint32_t>(v) & 0xFF));
+        file.push_back(static_cast<uint8_t>((static_cast<uint32_t>(v) >> 8) & 0xFF));
+    };
+    put16(0x0149);
+    put16(width);
+    put16(480);
+    put16(-left);
+    put16(0);
+    put16(0);
+    for (int32_t y = 0; y < 480; ++y)
+    {
+        for (int32_t x = left; x < left + width; ++x)
+        {
+            file.push_back(y * 3 > x + 300 ? 40 : 41);
+        }
+    }
+    return file;
+}
+
+struct EdgeCockpit
+{
+    std::vector<uint8_t> front = edgePicture(0, 640);
+    std::vector<uint8_t> leftSide = edgePicture(-320, 320);
+    std::vector<uint8_t> rightSide = edgePicture(640, 320);
+
+    // The list as the cockpit makes it straight ahead: the front chosen, all five recorded (two of them none).
+    void cockpit(scene::OverlayList& list, bool recorded) const
+    {
+        list.setCentre(0, 0);
+        list.setPart(scene::OverlayPart::Cockpit);
+        scene::CockpitRecord& record = list.cockpit();
+        record.drawn = recorded;
+        record.start = static_cast<uint16_t>(list.count());
+        record.state = list.state();
+        record.pictures = {front, leftSide, rightSide, std::span<const uint8_t>{}, std::span<const uint8_t>{}};
+        list.picture(front, 0, 0);
+        list.setPart(scene::OverlayPart::None);
+    }
+    // The three as one picture of the columns the clip widened by `extra` holds, no cockpit recorded.
+    static void one(scene::OverlayList& list, const std::vector<uint8_t>& whole, int32_t extra)
+    {
+        list.setClip(scene::OverlayClip{static_cast<int16_t>(-extra), 0, static_cast<int16_t>(639 + extra), 479});
+        list.setPart(scene::OverlayPart::Cockpit);
+        list.picture(whole, 0, 0);
+        list.setPart(scene::OverlayPart::None);
+    }
+};
+
+// How many pixels of the columns given differ by more than `within` in a channel.
+size_t differing(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, int32_t width, int32_t height,
+                 int32_t from, int32_t to, int within)
+{
+    size_t count = 0;
+    for (int32_t y = 0; y < height; ++y)
+    {
+        for (int32_t x = from; x < to; ++x)
+        {
+            const size_t i = (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
+            for (size_t c = 0; c < 3; ++c)
+            {
+                const int d = static_cast<int>(a[i + c]) - static_cast<int>(b[i + c]);
+                if (d > within || -d > within)
+                {
+                    ++count;
+                    break;
+                }
+            }
+        }
+    }
+    return count;
+}
+} // namespace
+
+TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the panel without a seam; 4:3 unchanged")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    const EdgeCockpit cockpit;
+    const data::FramePalette palette = overlayPalette();
+    for (const int32_t width : {1920, 2560})
+    {
+        CAPTURE(width);
+        const modern::OverlayMapping mapping = modern::overlayMapping(width, 1080);
+        const int32_t extra = static_cast<int32_t>(std::ceil(mapping.left / mapping.scale));
+        // The front with its sides composed.
+        Overlaid sides;
+        REQUIRE(sides.make(*context));
+        cockpit.cockpit(*sides.list, true);
+        REQUIRE(sides.capture(width, 1080));
+        const modern::OverlayReport& report = sides.renderer->overlayReport();
+        CHECK(report.sides);
+        CHECK(report.sidePictures == 3);
+        CHECK(report.pictures == 1);
+        // Kept: drawn again as it is; another palette draws the composed picture again, not composes it.
+        std::vector<uint8_t> first = sides.rgba;
+        REQUIRE(sides.capture(width, 1080));
+        CHECK(report.sides);
+        CHECK(report.picturesMade == 0);
+        CHECK(sides.rgba == first);
+        sides.snapshot->palette[50] = data::Rgb{1, 2, 3};
+        REQUIRE(sides.capture(width, 1080));
+        CHECK(report.picturesMade == 1);
+        CHECK(report.sidePictures == 3);
+        CHECK(sides.rgba == first);
+        // The three as one picture of the same columns drawn alone in the same wide clip.
+        const std::vector<uint8_t> whole = edgePicture(-extra, 640 + 2 * extra);
+        Overlaid one;
+        REQUIRE(one.make(*context));
+        EdgeCockpit::one(*one.list, whole, extra);
+        REQUIRE(one.capture(width, 1080));
+        CHECK_FALSE(one.renderer->overlayReport().sides);
+        // Every pixel the same: the edge smoothed across the seams as within one picture.
+        CHECK(differing(sides.rgba, one.rgba, width, 1080, 0, width, 0) == 0);
+        // The sides covered: the target's first and last columns show the edge's colours, not the sky.
+        CHECK(is(sides.pixel(2, 1070), palette[40], 2));
+        CHECK(is(sides.pixel(2, 10), palette[41], 2));
+        CHECK(is(sides.pixel(width - 3, 10), palette[41], 2));
+    }
+    // 4:3: the record changes nothing.
+    {
+        Overlaid recorded;
+        REQUIRE(recorded.make(*context));
+        cockpit.cockpit(*recorded.list, true);
+        REQUIRE(recorded.capture(1440, 1080));
+        CHECK_FALSE(recorded.renderer->overlayReport().sides);
+        Overlaid plain;
+        REQUIRE(plain.make(*context));
+        cockpit.cockpit(*plain.list, false);
+        REQUIRE(plain.capture(1440, 1080));
+        CHECK(recorded.rgba == plain.rgba);
+    }
 }

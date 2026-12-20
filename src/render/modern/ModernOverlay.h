@@ -2,11 +2,12 @@
 // target's resolution over the 3D world, the 640 x 480 frame scaled to the height and centred (OverlayLayout.h):
 // the cockpit's pictures through the frame's palette, their edges smoothed when enlarged (the remastered shim's
 // smooth_pixels shader, ported to GLSL ES 1.00), each drawn once into a picture of the target's size kept while its
-// inputs stay; the lines as antialiased vectors at sub-pixel places; the texts' characters and the symbols as the
-// outlines traced from the original's glyphs (scene's GlyphTrace), drawn once into an atlas at several times their
-// size and sampled through its mipmaps; each item within its clip; the HUD's world-bound parts made again from the
-// attitude given (scene's drawHudWorld), the HUD moved to its anchor; the status line across the width. OpenGL ES
-// 2.0's features only. Holds its buffers (several MB): make it on the heap.
+// inputs stay; in a window wider than 4:3 the cockpit's pictures beside the panel too, composed with it into one
+// picture (scene's CockpitSides); the lines as antialiased vectors at sub-pixel places; the texts' characters and the
+// symbols as the outlines traced from the original's glyphs (scene's GlyphTrace), drawn once into an atlas at several
+// times their size and sampled through its mipmaps; each item within its clip; the HUD's world-bound parts made again
+// from the attitude given (scene's drawHudWorld), the HUD moved to its anchor; the status line across the width. OpenGL
+// ES 2.0's features only. Holds its buffers (several MB): make it on the heap.
 #pragma once
 
 #include "core/Types.h"
@@ -39,6 +40,8 @@ struct OverlayReport
     size_t glyphsTraced = 0;  // glyphs traced into the atlas
     size_t glyphsMissing = 0; // characters or symbols not drawn (not traced, or no room)
     bool hudAnchored = false; // the HUD moved to its anchor
+    bool sides = false;       // the cockpit drawn with its sides (a window wider than 4:3)
+    size_t sidePictures = 0;  // the cockpit's pictures composed then
     HudShift shift{};
 };
 
@@ -145,6 +148,10 @@ private:
     const Cell* cell(const uint8_t* source, uint16_t code, std::span<const uint8_t> bytes);
     bool place(Cell& c);
     bool makeKept(Kept& kept, const scene::OverlayItem& item);
+    void upload(Kept& kept, const uint8_t* indices, const uint8_t* drawn, int32_t width, int32_t height);
+    bool render(Kept& kept, float x, float y, const scene::OverlayClip& clip);
+    void drawKept(const Kept& kept);
+    bool prepareSides(const scene::CockpitRecord& record);
     void colour(uint8_t index);
     void restoreTarget();
     void updateMipmaps();
@@ -192,6 +199,13 @@ private:
     scene::GlyphBitmap* glyph_ = nullptr;
 
     std::array<Kept, kMaxKept> kept_{};
+    // The cockpit with its sides: kept while the pictures, their light, place and the target stay.
+    Kept sides_{};
+    std::array<const uint8_t*, scene::kCockpitPictureCount> sideBytes_{};
+    size_t sidePictures_ = 0;
+    bool sideCanvas_ = false; // the composed picture is in sides_'s indices
+    uint8_t* canvasIndices_ = nullptr;
+    uint8_t* canvasDrawn_ = nullptr;
     uint8_t* pictureBytes_ = nullptr; // a picture's copy (its mapping wants its bytes), its pixels expanded
     uint8_t* pictureIndices_ = nullptr;
     uint8_t* pictureDrawn_ = nullptr;

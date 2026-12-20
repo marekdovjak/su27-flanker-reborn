@@ -63,6 +63,8 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/GroundMeshes.h`, `src/scene/GroundMeshes.cpp` — the ground's meshes for the modern renderer: a chunk of
   the map as triangles, the layers' order, the meshes' colour by height, the original's reach by the altitude, the
   drawn surface's height.
+- `src/scene/CockpitSides.h`, `src/scene/CockpitSides.cpp` — the cockpit's sides in a wide window: the clip widened,
+  the cockpit's pictures that meet it composed into one.
 - `src/scene/PoseSmoothing.h`, `src/scene/PoseSmoothing.cpp` — the smooth motion's math: the square root and the
   trigonometry, quaternions, interpolation, prediction, the correction eased, the picture's clock.
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
@@ -76,6 +78,8 @@ layout"), the frames' file (`frames.md`).
   part's visibility and commands, the bands' levels and the styles (every platform).
 - `tests/unit/scene/SmoothingTests.cpp` — the smooth motion's math on poses the tests give, the scene's slots between
   the steps (every platform).
+- `tests/unit/scene/CockpitSidesTests.cpp` — the cockpit's sides composed on pictures the test writes (every
+  platform).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
   (the desktop, with the game and the frames).
 - `tests/unit/scene/GroundMeshesTests.cpp` — the ground's meshes on blocks written by the test (every platform).
@@ -212,6 +216,9 @@ For the modern renderer (`render-modern.md` "The overlay") the list also keeps:
 - **The HUD's record** (`hud()`): whether it was drawn, its inputs, the cockpit's subject (its id), the HUD's centre,
   and for each world-bound part the item it began at and the drawing state then (`beginHudPart`); the cockpit's light
   (`cockpitLight`).
+- **The cockpit's record** (`cockpit()`): whether the cockpit was drawn, the item its pictures begin at, the drawing
+  state then (the pan's offset as the centre, the clip) and all five pictures' bytes in the cockpit's light, chosen
+  or not ("The cockpit's sides").
 
 `drawHudWorld(list, data, record, attitude)` makes the world-bound parts again from an attitude (`hudAttitude` of the
 inputs: the heading, the pitch, the bank, the director's bank and pitch as floats) into another list, each with its
@@ -234,8 +241,30 @@ chosen again and the bits cleared: each of the five cockpit pictures (`sw00.img`
 names count up) is chosen when its box (from its hot point, its width and height, sums in 16 bits) meets the clip;
 a chosen picture is drawn once while chosen and again with the items, so the first picture after a choice draws it
 twice (**verified**: the frames record it so). The HUD is chosen when its box (`-0x7F, -0x7F` to `0x7F, 0x74` around
-`(0x13F, 0xB0)` from the centre, sums in 16 bits) meets the clip. In SCE 1.5 the day's cockpit is one picture of
-640×775 at `(0, 0)`.
+`(0x13F, 0xB0)` from the centre, sums in 16 bits) meets the clip. In SCE 1.5 the five pictures lie side by side
+(their heads, **verified** 2026-12-20 on the files; the columns and rows from the pan's offset):
+
+| Picture | Size | Columns | Rows | What |
+|---|---|---|---|---|
+| `sw00.img` | 640×775 | 0 .. 639 | -53 .. 721 | the front: the panel, the HUD's glass, the canopy's front |
+| `sw01.img` | 320×671 | -320 .. -1 | 51 .. 721 | left of it: the canopy's arch, the left console |
+| `sw02.img` | 320×676 | 640 .. 959 | 46 .. 721 | right of it: the canopy's arch, the right console |
+| `sw03.img` | 640×168 | -960 .. -321 | 554 .. 721 | below, at the far left |
+| `sw04.img` | 640×170 | 960 .. 1599 | 552 .. 721 | below, at the far right |
+
+Straight ahead the pan's offset is `(0, 0)`: the frame shows the front from its row 53 on (`pictures.md`), the
+neighbours would begin at the frame's rows 51 and 46; a column of the pan across moves them all by `0x140` (320).
+
+### The cockpit's sides
+
+The modern renderer in a window wider than 4:3 (`render-modern.md` "The cockpit's sides") shows the cockpit beyond the
+frame's 640 columns: the pictures the pilot's pan would bring there. The original's own cockpit does it when given a
+wider frame (the remastered shim's knowledge base 5.15): its choice by the clip picks the neighbours. Here the list
+stays the original's; the cockpit's record keeps all five pictures, and `composeCockpit` (`CockpitSides.h`) does the
+choice with the clip widened (`widenedClip`: the clip's edges at the frame's edges moved out by the columns beside it):
+every picture whose box meets the wider clip is laid, in the original's order, into one picture of frame indices over
+the region they cover within it, their gaps left undrawn. At the frame's own clip it holds exactly the pictures the
+original chooses.
 
 ### The HUD
 
@@ -441,6 +470,11 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   `CockpitView_command` (random pans, states, keys but the padlock's, the ejection, the HUD's height): the pan, its
   angles, the picture's offset, the state, the view's bottom and the fire control's look the same (**verified**
   2026-12-20).
+- `tests/unit/scene/CockpitSidesTests.cpp` (every platform), five pictures the test writes laid out as the cockpit's:
+  the clip widened only at the frame's edges; at the frame's own clip only the front; widened, all five in their
+  places, every pixel of the canvas the cockpit's at its place (the edges between them continuing, a picture's gap
+  undrawn, the world above the sides); moved with the pan; nothing without a cockpit, with a damaged picture or too
+  little room.
 - `tests/unit/fsimcode/SunOriginalTests.cpp` (Windows x86, with the game): 1,000,000 calls of the original's
   `UpdateSunNow` (random keys, clocks, countdowns, camera flags, fades, glares, cockpit lights, game colours), the
   palette's routines captured: the time of day's results, the cockpit's light and its pictures' remaps, the fade, the

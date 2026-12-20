@@ -116,6 +116,21 @@ struct OverlayItem
     float width = 1.0f;
 };
 
+// The cockpit's pictures the cockpit view draws (the original's five: the front and its pans), each with its place.
+inline constexpr size_t kCockpitPictureCount = 5;
+
+// The cockpit as its list drew it, for the modern renderer to fill a window wider than 4:3 with the pictures beside
+// the panel (.claude/docs/render-modern.md "The cockpit's sides"): every one of the five pictures (mapped in the
+// cockpit's light, chosen or not), the item the cockpit's pictures begin at and the drawing state then (the cockpit
+// picture's offset as the centre, the clip).
+struct CockpitRecord
+{
+    bool drawn = false;
+    uint16_t start = 0;
+    OverlayState state{};
+    std::array<std::span<const uint8_t>, kCockpitPictureCount> pictures{};
+};
+
 // The HUD as its list drew it (drawHud), for the modern renderer to draw its world-bound parts again from another
 // attitude: the inputs, and for each part whether it was drawn, the item it began at and the drawing state then.
 struct HudRecord
@@ -165,6 +180,15 @@ public:
     const HudRecord& hud() const
     {
         return hud_;
+    }
+    // The cockpit as drawn into this list (drawn false: no cockpit).
+    CockpitRecord& cockpit()
+    {
+        return cockpit_;
+    }
+    const CockpitRecord& cockpit() const
+    {
+        return cockpit_;
     }
     // The cockpit pictures' light as their bytes are mapped (Scene's CockpitPictures; 0 none): a renderer that keeps
     // a picture's copy knows by it when the bytes changed.
@@ -229,6 +253,7 @@ private:
     size_t dropped_ = 0;
     OverlayState state_{};
     HudRecord hud_{};
+    CockpitRecord cockpit_{};
 };
 
 } // namespace reborn::scene

@@ -44,6 +44,15 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     list.cockpitLight = pictures.light();
     list.setPart(OverlayPart::Cockpit);
     const OverlayState& state = list.state();
+    // All five recorded for the modern renderer's wide windows (the sides beside the panel).
+    CockpitRecord& record = list.cockpit();
+    record.drawn = true;
+    record.start = static_cast<uint16_t>(list.count());
+    record.state = state;
+    for (size_t i = 0; i < kCockpitPictureCount; ++i)
+    {
+        record.pictures[i] = pictures.bytes(data.cockpitPicture[i]);
+    }
     if ((views.cockpit.state & (kCockpitChooseItems | kCockpitChooseItems2)) != 0)
     {
         // The pictures that show are drawn as they are chosen; then the HUD's box; the instruments M6e.

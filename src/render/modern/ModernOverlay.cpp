@@ -1,6 +1,7 @@
 #include "render/modern/ModernOverlay.h"
 
 #include "data/Picture.h"
+#include "scene/CockpitSides.h"
 #include "scene/OverlayData.h"
 
 namespace reborn::render::modern
@@ -296,6 +297,8 @@ ModernOverlay::~ModernOverlay()
     delete[] pictureIndices_;
     delete[] pictureDrawn_;
     delete[] pictureRgba_;
+    delete[] canvasIndices_;
+    delete[] canvasDrawn_;
     delete tracer_;
     delete glyph_;
     delete world_;
@@ -382,6 +385,8 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         pictureIndices_ = new uint8_t[kMaxPicturePixels];
         pictureDrawn_ = new uint8_t[kMaxPicturePixels];
         pictureRgba_ = new uint8_t[kMaxPicturePixels * 4];
+        canvasIndices_ = new uint8_t[kMaxPicturePixels];
+        canvasDrawn_ = new uint8_t[kMaxPicturePixels];
     }
     cellCount_ = 0;
     shelfX_ = shelfY_ = shelfHeight_ = 0;
@@ -430,6 +435,14 @@ void ModernOverlay::destroy()
         }
         kept = Kept{};
     }
+    deleteTarget(f, sides_.target);
+    if (sides_.indices != 0)
+    {
+        f.deleteTextures(1, &sides_.indices);
+    }
+    sides_ = Kept{};
+    sideBytes_ = {};
+    sideCanvas_ = false;
     cellCount_ = 0;
     gl_ = nullptr;
 }
@@ -896,7 +909,6 @@ void ModernOverlay::drawSymbol(const scene::OverlayItem& item, float shiftX, flo
 
 bool ModernOverlay::makeKept(Kept& kept, const scene::OverlayItem& item)
 {
-    const Functions& f = *gl_;
     kept.width = kept.height = 0;
     if (kept.indices == 0 || kept.indexBytes != item.picture.data() || kept.indexSize != item.picture.size() ||
         kept.indexLight != lightNow_)
@@ -921,22 +933,7 @@ bool ModernOverlay::makeKept(Kept& kept, const scene::OverlayItem& item)
         {
             return false;
         }
-        for (size_t i = 0; i < pixels; ++i)
-        {
-            pictureRgba_[i * 4] = pictureIndices_[i];
-            pictureRgba_[i * 4 + 1] = 0;
-            pictureRgba_[i * 4 + 2] = 0;
-            pictureRgba_[i * 4 + 3] = pictureDrawn_[i] != 0 ? 255 : 0;
-        }
-        if (kept.indices == 0)
-        {
-            f.genTextures(1, &kept.indices);
-        }
-        f.activeTexture(kTexture0);
-        f.bindTexture(kTexture2d, kept.indices);
-        f.pixelStorei(kUnpackAlignment, 4);
-        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), pw, ph, 0, kRgba, kUnsignedByte, pictureRgba_);
-        setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
+        upload(kept, pictureIndices_, pictureDrawn_, pw, ph);
         const bool hot = picture.form() != data::PictureForm::Plain;
         kept.pictureWidth = pw;
         kept.pictureHeight = ph;
@@ -946,13 +943,41 @@ bool ModernOverlay::makeKept(Kept& kept, const scene::OverlayItem& item)
         kept.indexSize = item.picture.size();
         kept.indexLight = lightNow_;
     }
-    const int32_t w = kept.pictureWidth;
-    const int32_t h = kept.pictureHeight;
     const float px = static_cast<float>(item.state.centreX) + item.fx1 - static_cast<float>(kept.hotX);
     const float py = static_cast<float>(item.state.centreY) + item.fy1 - static_cast<float>(kept.hotY);
+    return render(kept, px, py, item.state.clip);
+}
+
+void ModernOverlay::upload(Kept& kept, const uint8_t* indices, const uint8_t* drawn, int32_t pw, int32_t ph)
+{
+    const Functions& f = *gl_;
+    const size_t pixels = static_cast<size_t>(pw) * static_cast<size_t>(ph);
+    for (size_t i = 0; i < pixels; ++i)
+    {
+        pictureRgba_[i * 4] = indices[i];
+        pictureRgba_[i * 4 + 1] = 0;
+        pictureRgba_[i * 4 + 2] = 0;
+        pictureRgba_[i * 4 + 3] = drawn[i] != 0 ? 255 : 0;
+    }
+    if (kept.indices == 0)
+    {
+        f.genTextures(1, &kept.indices);
+    }
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, kept.indices);
+    f.pixelStorei(kUnpackAlignment, 4);
+    f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), pw, ph, 0, kRgba, kUnsignedByte, pictureRgba_);
+    setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
+}
+
+bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayClip& clip)
+{
+    const Functions& f = *gl_;
+    kept.width = kept.height = 0;
+    const int32_t w = kept.pictureWidth;
+    const int32_t h = kept.pictureHeight;
 
     // Its region of the target: the picture's pixels within the clip.
-    const scene::OverlayClip& clip = item.state.clip;
     int32_t left = floorOf(mapping_.x(px));
     int32_t right = ceilingOf(mapping_.x(px + static_cast<float>(w)));
     int32_t top = floorOf(mapping_.y(py));
@@ -1078,16 +1103,21 @@ void ModernOverlay::drawPicture(const scene::OverlayItem& item)
         }
     }
     found->lastFrame = frame_;
-    if (found->width == 0)
+    drawKept(*found);
+}
+
+void ModernOverlay::drawKept(const Kept& kept)
+{
+    if (kept.width == 0)
     {
         return;
     }
     ++report_.pictures;
     const Functions& f = *gl_;
-    const float left = static_cast<float>(found->left);
-    const float top = static_cast<float>(found->top);
-    const float right = left + static_cast<float>(found->width);
-    const float bottom = top + static_cast<float>(found->height);
+    const float left = static_cast<float>(kept.left);
+    const float top = static_cast<float>(kept.top);
+    const float right = left + static_cast<float>(kept.width);
+    const float bottom = top + static_cast<float>(kept.height);
     // Its texture's rows from the bottom: the region's top is its last row.
     const std::array<float, 16> quadVertices = {left,  top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
                                                 left,  bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
@@ -1097,7 +1127,7 @@ void ModernOverlay::drawPicture(const scene::OverlayItem& item)
     f.useProgram(keptProgram_);
     f.uniform2f(keptSize_, static_cast<GLfloat>(mapping_.width), static_cast<GLfloat>(mapping_.height));
     f.activeTexture(kTexture0);
-    f.bindTexture(kTexture2d, found->target.texture);
+    f.bindTexture(kTexture2d, kept.target.texture);
     f.bindBuffer(kArrayBuffer, buffer_);
     streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(sizeof quadVertices), quadVertices.data());
     f.enableVertexAttribArray(0);
@@ -1107,6 +1137,78 @@ void ModernOverlay::drawPicture(const scene::OverlayItem& item)
     f.drawArrays(kTriangleStrip, 0, 4);
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
+}
+
+// The cockpit with its sides in a window wider than the frame (render-modern.md "The cockpit's sides"): the clip
+// widened by the columns beside the frame, the five pictures that meet it composed into one picture (scene's
+// CockpitSides) and that drawn as a cockpit's picture is; kept while its inputs stay. False at 4:3 (or narrower),
+// without a cockpit, or when the composition fails: then the list's own pictures are drawn.
+bool ModernOverlay::prepareSides(const scene::CockpitRecord& record)
+{
+    if (!record.drawn || mapping_.left < 1.0f)
+    {
+        return false;
+    }
+    const int32_t extra = ceilingOf(mapping_.left / mapping_.scale);
+    const scene::OverlayClip clip = scene::widenedClip(record.state.clip, extra);
+    std::array<const uint8_t*, scene::kCockpitPictureCount> bytes{};
+    for (size_t i = 0; i < bytes.size(); ++i)
+    {
+        bytes[i] = record.pictures[i].data();
+    }
+    Kept& kept = sides_;
+    const float x = static_cast<float>(record.state.centreX);
+    const float y = static_cast<float>(record.state.centreY);
+    // The composed picture stays while its pictures, their light, the pan and the clip do; its drawing while the
+    // target, the scaling and the palette do too.
+    const bool sameCanvas = sideCanvas_ && sideBytes_ == bytes && kept.light == lightNow_ && kept.x == x &&
+                            kept.y == y && kept.clip.x1 == clip.x1 && kept.clip.y1 == clip.y1 &&
+                            kept.clip.x2 == clip.x2 && kept.clip.y2 == clip.y2;
+    if (sameCanvas && kept.used && kept.targetWidth == mapping_.width && kept.targetHeight == mapping_.height &&
+        kept.scaling == scaling_ && kept.palette == palette_)
+    {
+        report_.sidePictures = sidePictures_;
+        return true;
+    }
+    kept.used = false;
+    if (!sameCanvas)
+    {
+        sideCanvas_ = false;
+        scene::CockpitScratch scratch;
+        scratch.bytes = std::span<uint8_t>(pictureBytes_, kMaxPictureBytes);
+        scratch.pixels = std::span<uint8_t>(pictureIndices_, kMaxPicturePixels);
+        scratch.mask = std::span<uint8_t>(pictureDrawn_, kMaxPicturePixels);
+        scratch.indices = std::span<uint8_t>(canvasIndices_, kMaxPicturePixels);
+        scratch.drawn = std::span<uint8_t>(canvasDrawn_, kMaxPicturePixels);
+        scene::CockpitCanvas canvas;
+        if (!scene::composeCockpit(record, clip, scratch, canvas))
+        {
+            return false;
+        }
+        upload(kept, canvasIndices_, canvasDrawn_, canvas.width, canvas.height);
+        kept.pictureWidth = canvas.width;
+        kept.pictureHeight = canvas.height;
+        kept.hotX = canvas.left; // the composed picture's top left in the frame
+        kept.hotY = canvas.top;
+        sideBytes_ = bytes;
+        kept.light = lightNow_;
+        kept.x = x;
+        kept.y = y;
+        kept.clip = clip;
+        sidePictures_ = canvas.pictures;
+        sideCanvas_ = true;
+    }
+    kept.scaling = scaling_;
+    if (!render(kept, static_cast<float>(kept.hotX), static_cast<float>(kept.hotY), clip))
+    {
+        return false;
+    }
+    kept.used = true;
+    kept.targetWidth = mapping_.width;
+    kept.targetHeight = mapping_.height;
+    kept.palette = palette_;
+    report_.sidePictures = sidePictures_;
+    return true;
 }
 
 // ---- the list ----
@@ -1215,6 +1317,19 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         box(0, top, view.left - 1, bottom);
         box(view.right + 1, top, last, bottom);
     }
+    // The cockpit with its sides (a window wider than 4:3), drawn where the list's cockpit begins in place of the
+    // list's own cockpit pictures.
+    const scene::CockpitRecord& cockpit = list.cockpit();
+    const bool sides = prepareSides(cockpit);
+    report_.sides = sides;
+    restoreTarget();
+    const auto drawSides = [&](size_t at)
+    {
+        if (sides && cockpit.start == at)
+        {
+            drawKept(sides_);
+        }
+    };
     // The world-bound parts that begin at an item, drawn before it.
     const auto worldParts = [&](size_t at, bool last)
     {
@@ -1240,9 +1355,14 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     };
     for (size_t i = 0; i < list.count(); ++i)
     {
+        drawSides(i);
         worldParts(i, false);
         const scene::OverlayItem& item = list.item(i);
         if (hud.drawn && scene::worldBound(item.state.part))
+        {
+            continue;
+        }
+        if (sides && item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit)
         {
             continue;
         }
@@ -1267,6 +1387,7 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         const bool moved = hudPart(item.state.part);
         drawItem(item, moved ? sx : 0.0f, moved ? sy : 0.0f);
     }
+    drawSides(list.count());
     worldParts(list.count(), true);
     f.disable(kScissorTest);
     f.disable(kBlend);
