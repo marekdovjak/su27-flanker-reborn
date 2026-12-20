@@ -172,6 +172,11 @@ read the scene's 64 slots. `FSIM.LBB`'s values stand, but for those the picture 
 | 7 | `0x1F` while the steps' bit 4 is clear, else 8 (a blinking light) |
 | 62, 63 | the drawing's seed as it stands (its low and high word) |
 
+The modern picture's smooth motion sets them at its poses' moment between two steps (`SceneSlots::set` with a
+fraction of a step, `render-modern.md` "Smooth motion"): slots 1 and 2 turn on by the fraction's share of a step,
+slots 3 and 4 swing on by it (the same folds in 1/65536 of a step), slot 7 blinks by the whole step; a fraction of 0 is
+the original's.
+
 ## The time of day
 
 **Read**; **verified** 2026-12-19 on SCE 1.5's files, and the flags against the original's own routine (x86). By

@@ -1,8 +1,12 @@
 // reborn_frame_times_check: a --frame-times file read back through data's reader and checked (.claude/docs/app.md
 // "The frame times"): every refresh's line reads, the refreshes counted from 0 without a gap, the F12 switches as
 // many as expected and each one the mode's change, a mode's line between them the same mode; with --clock <hz> the
-// loop's clock a refresh of that rate per line, the swap the clock's, no refresh missed. Prints a summary.
+// loop's clock a refresh of that rate per line, the swap the clock's, no refresh missed; with --smooth <way> every
+// modern refresh drawn by that way, the drawn state behind the picture's moment measured, never below 0 nor a second
+// or more. Prints a summary (with the smooth motion's: how far behind on average and at most, prediction's largest
+// correction).
 //   reborn_frame_times_check <file> [--switches <n>] [--clock <hz>] [--start modern|classic]
+//                            [--smooth off|interpolate|predict]
 // Exit 0 when it holds, 1 when not, 2 a wrong command line.
 #include "data/FrameTimes.h"
 
@@ -19,13 +23,15 @@ int main(int argc, char** argv)
 {
     if (argc < 2)
     {
-        std::fputs("Usage: reborn_frame_times_check <file> [--switches <n>] [--clock <hz>] [--start modern|classic]\n",
+        std::fputs("Usage: reborn_frame_times_check <file> [--switches <n>] [--clock <hz>] [--start modern|classic]\n"
+                   "                                [--smooth off|interpolate|predict]\n",
                    stderr);
         return 2;
     }
     long long switchesExpected = -1;
     long long clockHz = 0;
     int startMode = -1;
+    int smoothWay = -1;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -40,6 +46,11 @@ int main(int argc, char** argv)
         else if (option == "--start")
         {
             startMode = std::string_view(argv[i + 1]) == "classic" ? 1 : 0;
+        }
+        else if (option == "--smooth")
+        {
+            const std::string_view way = argv[i + 1];
+            smoothWay = way == "interpolate" ? 1 : way == "predict" ? 2 : 0;
         }
         else
         {
@@ -89,6 +100,12 @@ int main(int argc, char** argv)
     int64_t cpuMax = 0;
     int64_t gpuMax = 0;
     int64_t frameMax = 0;
+    int64_t behindSum = 0;
+    int64_t behindMax = 0;
+    uint64_t behindCount = 0;
+    int64_t jumpMmMax = 0;
+    int64_t jumpMilliDegreesMax = 0;
+    uint64_t jumps = 0;
     FrameTimesMode mode = FrameTimesMode::Modern;
     while (reader.next(record))
     {
@@ -127,6 +144,27 @@ int main(int argc, char** argv)
         {
             fail(record.refresh, "a time below 0");
         }
+        if (smoothWay >= 0 && record.mode == FrameTimesMode::Modern)
+        {
+            if (static_cast<int>(record.smooth) != smoothWay)
+            {
+                fail(record.refresh, "a modern refresh drawn by another smooth way");
+            }
+            if (record.behindUs < 0 || record.behindUs >= 1000000)
+            {
+                fail(record.refresh, "the drawn state not measured, or behind the moment by less than 0 or a second");
+            }
+            behindSum += record.behindUs;
+            behindMax = record.behindUs > behindMax ? record.behindUs : behindMax;
+            ++behindCount;
+            if (record.jumpMm != 0 || record.jumpMilliDegrees != 0)
+            {
+                ++jumps;
+            }
+            jumpMmMax = record.jumpMm > jumpMmMax ? record.jumpMm : jumpMmMax;
+            jumpMilliDegreesMax =
+                record.jumpMilliDegrees > jumpMilliDegreesMax ? record.jumpMilliDegrees : jumpMilliDegreesMax;
+        }
         if (clockHz != 0)
         {
             const int64_t expected = static_cast<int64_t>(record.refresh * 1000000ull / static_cast<uint64_t>(clockHz));
@@ -164,5 +202,17 @@ int main(int argc, char** argv)
                 static_cast<unsigned long long>(switches), static_cast<unsigned long long>(missed),
                 static_cast<long long>(cpuMax), static_cast<long long>(gpuMax),
                 static_cast<unsigned long long>(gpuMeasured), static_cast<long long>(frameMax));
+    if (smoothWay >= 0)
+    {
+        if (behindCount == 0)
+        {
+            fail(0, "no modern refresh to measure the smooth motion by");
+        }
+        std::printf("the smooth motion: behind the moment %lld us on average, %lld at most; prediction's corrections "
+                    "of the camera's subject %llu, the largest %lld mm and %lld 1/1000 degree\n",
+                    static_cast<long long>(behindCount == 0 ? 0 : behindSum / static_cast<int64_t>(behindCount)),
+                    static_cast<long long>(behindMax), static_cast<unsigned long long>(jumps),
+                    static_cast<long long>(jumpMmMax), static_cast<long long>(jumpMilliDegreesMax));
+    }
     return failures == 0 ? 0 : 1;
 }

@@ -41,6 +41,8 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     }
     // The cockpit's items at the cockpit picture's offset (a shake would move them a pixel down: none yet).
     list.setCentre(views.cockpit.pictureX, views.cockpit.pictureY);
+    list.cockpitLight = pictures.light();
+    list.setPart(OverlayPart::Cockpit);
     const OverlayState& state = list.state();
     if ((views.cockpit.state & (kCockpitChooseItems | kCockpitChooseItems2)) != 0)
     {
@@ -64,9 +66,11 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
             list.picture(pictures.bytes(data.cockpitPicture[i]), 0, 0);
         }
     }
+    list.setPart(OverlayPart::None);
     if (shown.hud)
     {
         drawHud(list, data, hudInputs(world), world.game.trigTables());
+        list.hud().subjectId = views.subjectId;
     }
     list.setCentre(0, 0);
 }
@@ -99,6 +103,7 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
                     const sim::SimObject* looked, const core::fixed::TrigTables& trig)
 {
     const data::OverlayTables& t = data.tables;
+    list.setPart(OverlayPart::StatusLine);
     list.setBitmapMode(0);
     list.setColour(kBlack);
     list.line(0, kStatusLineRule, kStatusLineRight, kStatusLineRule);
@@ -150,6 +155,7 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     }
     list.text(kStatusTextX, kStatusBarTop, line, static_cast<int32_t>(length));
     list.setFont(OverlayFont::Font8x8, data.font8x8);
+    list.setPart(OverlayPart::None);
 }
 
 void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayData& data,

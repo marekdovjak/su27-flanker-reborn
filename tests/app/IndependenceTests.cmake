@@ -6,8 +6,8 @@
 #
 # The table, one way a line: "<way>|<MODE>|<the way's own arguments>|<settings: name=value,...>|<note>". A new way of
 # drawing (a renderer, a smooth way, a setting) is a new line. The note is printed by the test: what it waits for.
-# The settings start checking when the program uses them: the distances and the detail with M5 steps 5 and 6, smooth
-# with step 7 (until then they are read and stored, and the test passes on the rest).
+# The settings start checking when the program uses them: the distances and the detail with M5 steps 5 and 6 (until
+# then they are read and stored, and the test passes on the rest).
 set(reborn_independence_flight
   "--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10")
 set(reborn_independence_ways
@@ -32,8 +32,8 @@ set(reborn_independence_ways
   "multipliers-64|keys|--display-clock 60|ground-distance=64,object-distance=64,detail=64|pending M5 step 6: the object distance and the detail are not used yet (the ground distance is)"
   # Each smooth way.
   "smooth-off|keys|--display-clock 144|smooth=off|"
-  "smooth-interpolate|keys|--display-clock 144|smooth=interpolate|pending M5 step 7: smooth motion is not drawn yet"
-  "smooth-predict|keys|--display-clock 144|smooth=predict|pending M5 step 7: smooth motion is not drawn yet"
+  "smooth-interpolate|keys|--display-clock 144|smooth=interpolate|"
+  "smooth-predict|keys|--display-clock 144|smooth=predict|"
 )
 
 set(reborn_independence_tests "")

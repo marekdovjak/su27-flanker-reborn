@@ -1,7 +1,10 @@
 # T_FREEF_TURNS-outside: the modern picture against classic flat at the reference frames' steps (verification.md "The
 # modern picture against classic flat"): the lowest share of the view's pixels whose colours agree (agree) and
 # their average, in percent, kept below the measured by less than 0.1 (the drivers' rounding); raised as M5's steps
-# land, never lowered. M5 step 5: the sky's and the ground's bands, the sun, the ground's tiles at the original's
+# land, never lowered; the same for the overlay's pixels (overlay, overlay-average: the cockpit, the HUD, the status
+# line, M5 step 9). M5 step 5: the sky's and the ground's bands, the sun, the ground's tiles at the original's
 # reach; classic flat's objects and models not drawn yet.
 agree 87.2
 average 93.3
+overlay 94.4
+overlay-average 94.8

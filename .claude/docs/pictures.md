@@ -34,6 +34,10 @@ the frame's palette with its fade and glare (`scene.md` "The palette").
 - `tests/unit/data/FontTests.cpp` — fonts written by the test, whole and damaged; every platform.
 - `tests/unit/data/FontGameTests.cpp` — the game's fonts (the desktop, with the game).
 - `tests/unit/fsimcode/FontsOriginalTests.cpp` — against the original's conversion (Windows x86, with the game).
+- `src/scene/GlyphTrace.h`, `src/scene/GlyphTrace.cpp` — the glyphs traced: a glyph's bitmap, its outline as triangles.
+- `tests/unit/scene/GlyphTraceTests.cpp`, `tests/unit/scene/GlyphFit.h` — glyphs made by the test traced, every platform.
+- `tests/unit/scene/GlyphTraceGameTests.cpp` — every glyph of the game's fonts and the HUD's symbols traced (the
+  desktop, with the game).
 
 ## The frame and the game's palette
 
@@ -222,6 +226,24 @@ original takes these and then draws from bytes the font does not have:
 
 None of the game's fonts is refused; nothing else changes what a font gives.
 
+## The glyphs traced
+
+For the modern renderer (`render-modern.md` "The overlay") the fonts' characters and the HUD's symbols are drawn as
+outlines, not pixels. `fontGlyph` takes a converted font's character, `symbolGlyph` a symbol's bitmap and its hot spot
+(`render-classic.md` "Symbols and text") into a `GlyphBitmap` (at most 512 on a side: the HUD's heading ticks are 394
+wide); `GlyphTracer::trace` makes its outline as triangles, the pixels' centres at the integers, y down. The method is
+the remastered shim's `glyph.cpp` (MIT, by the same author), ported without the Windows GDI and without the standard
+library's containers (fixed arrays, on the heap): the glyph split into the parts whose pixels hang together; a part
+with a full 2 x 2 block of pixels (a letter's stroke, an arrow) an area, its outline followed along the pixels' edges,
+its stairs made slopes and its corners kept, filled; any other part (a scale, a circle, a tick) a line followed from
+pixel to pixel, straightened where it is meant straight, a pixel wide as the original's lines. A lone pixel is its
+square; a level or upright edge stays on the pixel's edge.
+
+Each outline lies within a pixel of its bitmap both ways: every point of the triangles within a pixel's distance of a
+set pixel's square, every set pixel's centre within a pixel of the triangles (`tests/unit/scene/GlyphFit.h`).
+**Verified** 2026-12-20 on all five fonts' 256 characters and the HUD layout's 19 glyphs: the farthest outline point
+0.96 pixel from its bitmap (`font6x8`), 0.58 in the others and 0.84 in the HUD's; the farthest pixel 0.71.
+
 ## Tests
 
 - `tests/unit/data/PictureTests.cpp` (every platform, Symbian with A and B included): the palette read from a PE file
@@ -264,3 +286,9 @@ None of the game's fonts is refused; nothing else changes what a font gives.
   bytes), every size up to 8 bytes, and the files it takes but `data` refuses (no rows, no columns, the wrapped heads,
   one of 2 MB); the same refusals, the same bytes of every converted font, and the file freed where the original
   frees it. A deliberate fault (the older form's glyphs not transposed) fails it.
+- `tests/unit/scene/GlyphTraceTests.cpp` (every platform, Symbian with A and B included): an empty glyph, one too
+  large refused, a lone pixel two triangles, a rectangle exactly its area, a staired diagonal, lines a pixel wide, a
+  circle, each within a pixel both ways; a glyph's bitmap from a converted font and from a symbol.
+- `tests/unit/scene/GlyphTraceGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; without it the cases pass with a
+  message): every character of the five fonts and every glyph of the HUD's layout traced, each within a pixel both
+  ways (above).

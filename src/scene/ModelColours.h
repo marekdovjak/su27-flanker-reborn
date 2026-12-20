@@ -22,7 +22,10 @@ namespace reborn::scene
 class SceneSlots
 {
 public:
-    void set(const data::PictureTables& tables, uint16_t cameraFlags, uint32_t clock);
+    // `fraction` (1/65536 of a step) puts the picture's moment between the steps (the smooth motion's, render-modern.md
+    // "Smooth motion"): the turning slots (1, 2) and the swinging ones (3, 4) at the moment, the blinking one (7) by
+    // its whole step; 0 gives the original's.
+    void set(const data::PictureTables& tables, uint16_t cameraFlags, uint32_t clock, uint16_t fraction = 0);
 
     // The slot's word, its two last the seed's low and high word; nothing past the table.
     std::optional<int16_t> word(int32_t index, uint32_t seed) const;

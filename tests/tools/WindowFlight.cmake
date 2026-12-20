@@ -10,7 +10,7 @@
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
-# The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times,
+# The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times, --smooth,
 # --fullscreen, --hidden-window) are left out of the headless run. SETTINGS (name=value,...) are written into the user's
 # folder's reborn.ini before the window's run, and a setting that does not read fails the test; NOTE is printed first
 # (what a test waits for: the independence tests' table, tests/app/IndependenceTests.cmake). With TIMES the window's flight writes its --frame-times, then
@@ -42,7 +42,7 @@ set(skip FALSE)
 foreach(argument IN LISTS arguments)
   if(skip)
     set(skip FALSE)
-  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times)$")
+  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth)$")
     set(skip TRUE)
   elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
     list(APPEND flight_arguments "${argument}")

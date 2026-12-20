@@ -1,7 +1,8 @@
 // The modern renderer (.claude/docs/render-modern.md): a picture at the target's resolution from the latest frame
 // snapshot and the time since its step. So far: the camera from the view's (any aspect, the field of view's setting,
 // the depth's passes), the sky's and the ground's bands as a backdrop by each pixel's elevation (smooth or flat), the
-// sun's picture, the map's ground (ModernGround). OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
+// sun's picture, the map's ground (ModernGround), the 2D overlay (the cockpit, the HUD as vectors, the status line).
+// OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
 #pragma once
 
 #include "core/Types.h"
@@ -10,7 +11,9 @@
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernGround.h"
+#include "render/modern/ModernOverlay.h"
 #include "render/modern/SkyBackdrop.h"
+#include "render/modern/SmoothMotion.h"
 
 #include <array>
 #include <cstddef>
@@ -20,7 +23,9 @@
 namespace reborn::scene
 {
 struct FrameSnapshot;
-}
+class OverlayData;
+class OverlayList;
+} // namespace reborn::scene
 
 namespace reborn::render::modern
 {
@@ -89,18 +94,50 @@ public:
     {
         fieldOfView_ = degrees;
     }
+    // The 2D overlay drawn over the world (render-modern.md "The overlay"): the scene's list as each picture makes it
+    // and its data (both the caller's, kept while drawn); null: none.
+    void setOverlay(const scene::OverlayList* list, const scene::OverlayData* data)
+    {
+        overlayList_ = list;
+        overlayData_ = data;
+    }
+    void setPictureScaling(PictureScaling scaling)
+    {
+        overlay_.setPictureScaling(scaling);
+    }
+    const OverlayReport& overlayReport() const
+    {
+        return overlay_.report();
+    }
     // The bits of the window's depth buffer (the depth's passes by them); a picture captured off the window has 16.
     void setDepthBits(int32_t bits)
     {
         depthBits_ = bits;
     }
 
+    // The smooth motion's way (render-modern.md "Smooth motion"; off by default: the snapshot drawn as it is).
+    void setSmooth(SmoothWay way)
+    {
+        motion_.setWay(way);
+    }
+    // The window's hand-over: each simulation frame's snapshot as it ran, whatever is shown (the smooth motion keeps
+    // the two latest steps').
+    void takeFrame(const scene::FrameSnapshot& snapshot)
+    {
+        motion_.takeFrame(snapshot);
+    }
+    // The last picture's poses, camera and moment.
+    const SmoothMotion& motion() const
+    {
+        return motion_;
+    }
+
     // The clear colour of a snapshot: the sky's band above the horizon through the frame's palette; black when the
     // view draws nothing (no subject) or without the tables.
     data::Rgb skyColour(const scene::FrameSnapshot& snapshot) const;
 
-    // A refresh's picture of the latest snapshot, `sinceStepUs` after its step ran (for the smooth motion, later),
-    // into the bound framebuffer's area of the size given.
+    // A refresh's picture of the latest snapshot, `sinceStepUs` of the loop's clock after its frame's moment (the
+    // smooth motion's), into the bound framebuffer's area of the size given.
     void draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
 
     // The same picture drawn off the window at the size given (no multisampling, a 16-bit depth) and read back:
@@ -117,6 +154,7 @@ public:
 private:
     void drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;
@@ -126,6 +164,7 @@ private:
     uint32_t fieldOfView_ = kFieldOfViewOriginal;
     int32_t depthBits_ = 24;
     DrawReport report_{};
+    SmoothMotion motion_{};
 
     gl::GLuint backdropProgram_ = 0;
     gl::GLint backdropSize_ = -1;
@@ -146,6 +185,9 @@ private:
 
     ModernGround ground_;
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
+    ModernOverlay overlay_;
+    const scene::OverlayList* overlayList_ = nullptr;
+    const scene::OverlayData* overlayData_ = nullptr;
 };
 
 } // namespace reborn::render::modern

@@ -9,6 +9,7 @@
 #include "core/FixedMath.h"
 #include "core/Types.h"
 #include "data/HudLayout.h"
+#include "scene/HudInputs.h"
 #include "scene/Overlay.h"
 
 #include <span>
@@ -40,51 +41,26 @@ enum HudSymbol : uint32_t
     kHudRouteData = 0x8000,   // the route's speed and altitude (navigation)
 };
 
-// The navigation's modes (the HUD's names of them).
-enum HudNavMode : int32_t
+// The attitude the HUD's world-bound parts are drawn at, in the HUD's own units at a sub-unit precision: the heading,
+// the pitch and the bank (14-bit angles, 0x4000 a turn), the director's bank and pitch (the waypoint's circle).
+struct HudAttitude
 {
-    kNavNone = 0,
-    kNavLanding = 3,
+    float heading = 0.0f;
+    float pitch = 0.0f;
+    float bank = 0.0f;
+    float directorBank = 0.0f;
+    float directorPitch = 0.0f;
 };
 
-// What the HUD reads, as the original keeps it.
-struct HudInputs
-{
-    // The player's aircraft.
-    int32_t speed = 0;
-    bool onWheels = false;         // regime 0
-    int32_t airDensity = 1;        // the least speed in the air is that of the dynamic pressure 0x1E at it
-    int32_t heightAboveGround = 0; // metres
-    int32_t contactHeight = 0;     // the gear's contact height, 1/32 m
-    int32_t smoothedAltitude = 0;
-    int32_t heading = 0; // 14 bits
-    int32_t bank = 0;
-    int32_t pitch = 0;
-    int16_t sinkRate = 0; // the flight path's step's y (the landing's scale)
-    uint32_t failures = 0;
-    uint16_t cockpitFlags = 0;
-    uint32_t simClock = 0; // the blinking letters
-    // The master mode and the navigation.
-    int16_t masterMode = 0;
-    int32_t navMode = kNavNone;
-    uint32_t hudSymbols = 0;
-    int32_t directorBank = 0; // the waypoint's circle's place (angles)
-    int32_t directorPitch = 0;
-    int32_t wantedSpeed = 0;
-    int16_t wantedAltitude = 0;
-    int32_t waypointDistance = 0;
-    int32_t landingPhase = 0; // 2: the landing cross instead of the pitch line
-    int32_t localizer = 0;
-    int32_t glidePath = 0;
-    // The fire control's (M6c; 0 until then).
-    bool sensorOn = false;
-    bool lockHeld = false;
-    bool radarSearching = false;
-    bool eosSearching = false;
-    bool searchBlocked = false;
-    bool canFire = false;
-    int16_t flightTime = 0;
-};
+// A step's attitude: the inputs' angles as they are.
+HudAttitude hudAttitude(const HudInputs& in);
+
+// The HUD's parts that lie on the world (the waypoint's circle, the heading tape, the aircraft symbol, the pitch line
+// and its number) drawn again into `out` at the attitude, at sub-pixel places, each part as the record says it was
+// drawn (its drawing state, its items tagged with its part); the numbers (the pitch line's) are the record's. The
+// aircraft symbol is turned exactly (the original's copy below 0x2D of bank is not kept) and drawn as one line of its
+// width per pair of points. `out` is not begun: the parts are added to it.
+void drawHudWorld(OverlayList& out, const OverlayData& data, const HudRecord& hud, const HudAttitude& attitude);
 
 // The HUD into the list at the cockpit's view centre (the list's centre is the cockpit picture's offset): the view
 // moved to the HUD's centre and clipped to its box, the HUD's colour, its parts in the original's order.

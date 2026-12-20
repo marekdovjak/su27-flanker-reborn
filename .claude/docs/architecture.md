@@ -105,21 +105,30 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 - **The pictures** as often as the display allows (vsync, 60..240 Hz; built, M5 step 3, `app.md` "A flight in the
   window"): the window's loop parts the simulation's frames (paced as the original, at most 32 a second) from the
   display's refreshes; each refresh draws the mode shown (modern by default, F12 cycles it with classic flat at the
-  next refresh) from the latest frame snapshot and the loop's time since the latest frame ran. Classic flat shows
+  next refresh) from the latest frame snapshot and the loop's time since the latest frame was due. Classic flat shows
   each frame's picture at every refresh until the next frame and draws its 8-bit picture only while it is shown; the
   scene, the time of day and the views run at every simulation frame whatever is shown. The modern renderer draws
-  between the frames (so far only the day's sky colour; its smooth motion with step 7). The loop's clock is the wall
-  clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a window
-  flight at 60, 144 or 240 Hz, fast and the same each time).
-- **Smooth motion**, to be decided after measuring both ways in M5 (`roadmap-plan.md` M5 steps 7 and 8). Our live
-  flights force the split to 0 (`decisions.md` 2026-12-19): all eight 128 Hz steps run with each 1/16 s step, so the
-  whole state, the player's included, moves once every 62.5 ms, and the two latest states are always a step apart.
-  The two ways, each for every object and the camera alike: **interpolation**, drawn between the two latest steps, one
-  step (62.5 ms) late but every object at the same moment (the player along its eight 128 Hz poses if the simulation
-  hands them over); **prediction**, moved ahead from the latest step by its speed and turn (the original itself
-  predicts drawn positions so while playing an older track) and eased into the next step when it comes: no delay, but
-  a small correction where the motion changed. Mixing them (the player interpolated, the others predicted) would shift
-  the others against the player by up to 62.5 ms (19 m at 300 m/s): bad for formation flying and the gunsight.
+  between the frames (so far the sky, the ground's bands and the sun) by the smooth motion's way. The loop's clock is
+  the wall clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a
+  window flight at 60, 144 or 240 Hz, fast and the same each time).
+- **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; the default decided after step 8's
+  measurement, `decisions.md` "Waiting" 1). Our live flights force the split to 0 (`decisions.md` 2026-12-19): all eight
+  128 Hz steps run with each 1/16 s step, so the whole state, the player's included, moves once a step (62.5 ms), and a
+  step's state is known only at the first frame after its moment (frames at most 32 a second). The window hands each
+  frame's snapshot to the modern renderer, which keeps the latest steps' and draws each refresh at its own moment (the
+  frame's time and the loop's clock since the frame was due), every object and the camera alike (the camera composed
+  from its subject's pose), by one of three ways: **off**, the latest frame as it is (the classic modes' picture);
+  **interpolation**, between the kept steps a step and the frames' spacing behind (about 100 ms at the original's
+  pacing; never ahead of the simulation, every object at the same moment; the player along its eight 128 Hz poses only
+  if step 8 asks for them, the simulation then handing them over as a record); **prediction**, ahead of the latest step
+  by its speed and its turn of the last two steps (the original itself predicts drawn positions so while playing an
+  older track), at most a step and the frames' spacing, and eased into the next step over a few refreshes when it comes:
+  no delay, but a small correction where the motion changed (measured: a tenth of a metre and up to a degree as a roll
+  begins, first numbers in `verification.md` "Performance"). The step's length is always the snapshots' (the
+  simulation's rates are parameters, `decisions.md` 2026-12-19). Mixing the ways (the player interpolated, the others
+  predicted) would shift the others against the player by up to a step (19 m at 300 m/s): bad for formation flying and
+  the gunsight. Nothing of it reaches the simulation: the same trace with each way (`verification.md` "The independence
+  of the simulation").
 - **Precision**: the modern renderer takes positions as the simulation's integers and makes them relative to the
   camera before going to `float`; orientations are interpolated as quaternions. The simulation's precision stays the
   original's; only the picture becomes finer.

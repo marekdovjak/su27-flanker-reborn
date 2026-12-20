@@ -111,6 +111,16 @@ public:
     const data::PictureTables* tables() const;
     // The flight's map blocks (its map library, each file read once and kept), made at the first picture; null before.
     sim::MapFiles* mapFiles() const;
+    // The 2D overlay's list as the latest picture made it and the data it draws with (loaded at the first picture),
+    // for the modern renderer; they live as long as this.
+    const scene::OverlayList* overlay() const
+    {
+        return overlay_;
+    }
+    const scene::OverlayData* overlayData() const
+    {
+        return overlayData_;
+    }
     // The sun's picture (sun.img of FS.LBB, mapped to the game's colours), read at the first picture; empty before
     // or without it.
     std::span<const uint8_t> sunPicture() const
