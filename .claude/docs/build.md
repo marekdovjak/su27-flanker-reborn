@@ -171,12 +171,16 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
   emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
   through each, and over `/mnt/c` that made the configure take minutes instead of seconds.
-- **A, GCC 14.2 with the Belle SDK** (in the Symbian VM): `tests/symbian/build-gcc14.cmd`, sent with
-  `tools/symbian/vm/send.sh`, compiles the same sources by the commands of the M0 programs (no CMake): the
+- **A, GCC 14.2 with the Belle SDK**: `tests/symbian/build-gcc14.cmd` runs natively on Windows 11 when the Symbian
+  tools are in `C:\Symbian` (GCC 14.2 in `gcc-14.2.0`, the Qt SDK 1.2.1's Belle SDK in `SymbianSR1Qt474` with its
+  product header `include/symbian_os.hrh`, GCC's own preprocessor for the resource, the keys `keys\dev.key` and
+  `dev.cer`; `setup.md`), else in the Symbian VM, sent with `tools/symbian/vm/send.sh`. Either way it compiles the same sources by the commands of the M0 programs (no CMake): the
   portable ones (the libraries once for both programs) with only the compiler's freestanding headers, the Symbian
   parts with the SDK's; `build/symbian/reborn_unit_gcc14.sisx`, `build/symbian/reborn_headless_gcc14.sisx` and their
   `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
-  symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`. A's freestanding library is the strict check of the allow list:
+  symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`.
+  The objects go to the linker through response files (`lib.rsp`, `tests.rsp`, `headless.rsp` in the work folder
+  `C:\reborn-build\unit-gcc14`): the list is longer than cmd's 8,191 characters. A's freestanding library is the strict check of the allow list:
   a standard header outside it does not compile there. A is also where `int32_t` is `long`, not `int` (`core.md`):
   code that mixes them compiles on the desktop and fails here. Warnings are errors for the portable sources only
   (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
@@ -243,7 +247,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its pictures against Windows x64 Release's |
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
-| `symbian-a-emulator` | with `--vm`: `tests/symbian/build-gcc14.cmd` in the VM (its runner open), then the same in EKA2L1 with `gcc14` |
+| `symbian-a-emulator` | `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
 | `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights and pictures (`setup.md` "A Mac"); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 

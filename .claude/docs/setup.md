@@ -76,9 +76,14 @@ The main Symbian build (`decisions.md`). Everything lives in the WSL user's home
    reborn_crash_clang.exe 30 build/emu/check log` (in WSL, from the repository) shows the five `RDebug` lines in
    `build/emu/check/run.log` and ends with 0.
 
-## Symbian, compiler A: GCC 14.2 in the Windows 7 VM
+## Symbian, compiler A: GCC 14.2 on Windows 11 (or in the Windows 7 VM)
 
-The second build; the official toolchain (GCCE 4.4, Carbide) lives in the same VM.
+The second build. **Natively on Windows 11** (no VM): the Symbian tools in `C:\Symbian`, as Marek's own Symbian
+devkit sets them up: GCCE4Symbian's GCC 14.2 in `C:\Symbian\gcc-14.2.0`, the Qt SDK 1.2.1's Belle SDK in
+`C:\Symbian\SymbianSR1Qt474` (its `epoc32\tools` with `elf2e32`, `makesis`, `signsis`, `rcomp`), the self-signed keys
+`C:\Symbian\keys\dev.key` and `dev.cer` (made once by the SDK's `makekeys`). `tests/symbian/build-gcc14.cmd` and
+`tools/check.sh` use them when they are there (**verified** 2026-12-20: built, and passing in EKA2L1). Without
+them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same VM.
 
 1. **VirtualBox** on the PC.
 2. **The VM**: its folder (`W7.vbox` and the disks, with the Nokia Belle, Symbian^3 and S60 5th Edition SDKs, Perl,

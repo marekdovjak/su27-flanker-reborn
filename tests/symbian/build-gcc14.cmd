@@ -2,18 +2,41 @@
 rem Builds the portable unit tests and the headless simulation (tools\symbian\headless\) for Symbian with compiler A,
 rem GCCE4Symbian's GCC 14.2, against the Nokia Symbian Belle SDK 1.0, by the steps of the M0 programs
 rem (tools/symbian/budget/build-gcc14.cmd; GCCE4Symbian's SDK headers fixed in a copy by
-rem tools/symbian/probe/fix-gcce4symbian-headers.ps1). Runs in the Symbian VM.
+rem tools/symbian/probe/fix-gcce4symbian-headers.ps1). Runs natively on Windows 11 with the Symbian tools in C:\Symbian
+rem (GCC 14.2 in C:\Symbian\gcc-14.2.0, the Qt SDK 1.2.1's Belle SDK in C:\Symbian\SymbianSR1Qt474, the keys in
+rem C:\Symbian\keys: build.md "Building for Symbian"), else in the Symbian VM (the Nokia Belle SDK 1.0).
 rem Results: build\symbian\reborn_unit_gcc14.sisx and reborn_headless_gcc14.sisx, each with its ELF and symbols beside
 rem it (.elf).
 setlocal
 
 set TAG=gcc14
+if exist "C:\Symbian\gcc-14.2.0\bin\arm-none-symbianelf-g++.exe" if exist "C:\Symbian\SymbianSR1Qt474\epoc32\tools\elf2e32.exe" goto native
+rem The VM: the Nokia Belle SDK 1.0, GCC copied from the host's share, the SDK's own preprocessor for the resource.
 set SDK=C:\Nokia\devices\Nokia_Symbian_Belle_SDK_v1.0
 set E=C:/Nokia/devices/Nokia_Symbian_Belle_SDK_v1.0/epoc32
 set GCC=C:\gcc-14.2.0
 if "%GCC14_SOURCE%"=="" set GCC14_SOURCE=Z:\gcce4symbian\gcc-14.2.0
 set WORK=C:\reborn-build\unit-gcc14
 set KEYS=C:\reborn-keys
+set KEYNAME=reborn-dev
+set SDKDEF=-D__Nokia_Symbian_Belle_SDK_v1_0__
+set PRODUCT=%E%/include/variant/Symbian_OS.hrh
+set RSSCPP=%SDK%\epoc32\tools\sbs\win32\mingw\bin\cpp.exe
+goto paths_set
+:native
+rem Windows 11: the Qt SDK 1.2.1's Belle SDK (its product header in include\, not include\variant\), GCC's own
+rem preprocessor for the resource (the SDK's cpp.exe crashes on Windows 11), the keys made by makekeys once.
+set SDK=C:\Symbian\SymbianSR1Qt474
+set E=C:/Symbian/SymbianSR1Qt474/epoc32
+set GCC=C:\Symbian\gcc-14.2.0
+set WORK=C:\reborn-build\unit-gcc14
+set KEYS=C:\Symbian\keys
+set KEYNAME=dev
+rem The platform's define GCCE4Symbian's e32cmn.h asks for: the same Belle as the VM's SDK.
+set SDKDEF=-D__Nokia_Symbian_Belle_SDK_v1_0__
+set PRODUCT=%E%/include/symbian_os.hrh
+set RSSCPP=%GCC%\bin\arm-none-symbianelf-cpp.exe -x c -P
+:paths_set
 set REPO=%~dp0..\..
 set OUT=%REPO%\build\symbian
 rem The project's version, from CMakeLists.txt's project(... VERSION x.y.z ...).
@@ -25,7 +48,7 @@ if not exist "%GCC%\bin\arm-none-symbianelf-g++.exe" (
     robocopy "%GCC14_SOURCE%" "%GCC%" /E /NFL /NDL /NJH /NJS /NP >nul
     if not exist "%GCC%\bin\arm-none-symbianelf-g++.exe" (echo GCC 14.2 not found in %GCC14_SOURCE% & exit /b 1)
 )
-set PATH=%GCC%\bin;%PATH%
+set PATH=%GCC%\bin;%SDK%\epoc32\tools;%PATH%
 
 if exist "%WORK%" rmdir /s /q "%WORK%"
 mkdir "%WORK%\obj" || exit /b 1
@@ -41,7 +64,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO%\tools\symbian\probe\
 if not "%errorlevel%"=="0" (echo fixing the headers failed & exit /b 1)
 
 set ARCH=-march=armv5t -mthumb-interwork -mthumb -mfloat-abi=soft
-set DEFS=-D__MARM_THUMB__ -D__MARM_INTERWORK__ -D_UNICODE -D__SYMBIAN32__ -D__EPOC32__ -D__MARM__ -D__EABI__ -D__MARM_ARMV5__ -D__GCCE__ -D__EXE__ -DNDEBUG -D__Nokia_Symbian_Belle_SDK_v1_0__ -D__PRODUCT_INCLUDE__=\"%E%/include/variant/Symbian_OS.hrh\"
+set DEFS=-D__MARM_THUMB__ -D__MARM_INTERWORK__ -D_UNICODE -D__SYMBIAN32__ -D__EPOC32__ -D__MARM__ -D__EABI__ -D__MARM_ARMV5__ -D__GCCE__ -D__EXE__ -DNDEBUG %SDKDEF% -D__PRODUCT_INCLUDE__=\"%PRODUCT%\"
 set SYSINC=-I%WORK%/fix -I%E%/include -I%E%/include/mw -I%E%/include/platform/mw -I%E%/include/platform -I%E%/include/variant
 set PREINC=-include %WORK%/fix/gcce/gcce.h
 set CXX=arm-none-symbianelf-g++ -std=c++20 -O2 -Wall -Wno-unknown-pragmas -ffp-contract=off -Werror=address-of-packed-member %ARCH% %DEFS%
@@ -50,19 +73,17 @@ rem The portable libraries, their tests and the headless program's portable part
 rem compiler's own (freestanding) headers; warnings are errors here (not in the Symbian part: the SDK's own headers
 rem warn).
 set PORTABLE=%CXX% -Wextra -Werror -fno-exceptions -fno-rtti -DREBORN_TEST_MINIMAL -DREBORN_VERSION=\"%VERSION%\" -I%WORK%/src -I%WORK%/tests
-set OBJECTS=
+rem The objects go into response files (cmd's line is limited to 8,191 characters): lib.rsp, tests.rsp, headless.rsp.
+set LIST=%WORK%\lib.rsp
 for %%f in (src\data\Sha256 src\data\GameFiles src\data\PeImage src\data\FsimTables src\data\Library src\data\FileLookup src\data\Palette src\data\Pcx src\data\Picture src\data\Font src\data\Trace src\data\TraceCompare src\data\TraceKeys src\data\Frame src\data\FrameCompare src\data\FrameManifest src\data\Mission src\data\TrackSteps src\data\Map src\sim\Ground src\data\SimTables src\data\ObjectKinds src\data\Model src\data\Symbol src\data\PictureTables src\data\TimeOfDay src\data\HudLayout src\data\Settings src\data\ProgramSettings src\data\FrameTimes src\data\ViewTables src\data\OverlayTables src\sim\ObjectList src\sim\Events src\sim\GameData src\sim\Airfields src\sim\Stations src\sim\FlightGroup src\sim\Atmosphere src\sim\Engines src\sim\Controls src\sim\PlayerAircraft src\sim\PlayerStep src\sim\PlayerRegimes src\sim\PlayerCommand src\sim\Input src\sim\Keys src\sim\TrackPlayer src\sim\FrameClock src\sim\World src\sim\TraceRecorder src\sim\HeadlessFlight src\sim\TimeOfDay src\scene\Views src\scene\ScreenPalette src\scene\FrameSnapshot src\scene\Scene src\scene\TextFormat src\scene\Overlay src\scene\OverlayData src\scene\Hud src\scene\Overlay2D src\scene\ObjectModels src\scene\TerrainBlocks src\scene\ModelColours src\scene\ModelParts src\scene\PictureLooks src\scene\PoseSmoothing src\render\classic\Rasteriser src\render\classic\RasteriserFill src\render\classic\RasteriserBlit src\render\classic\Camera src\render\classic\Clipper src\render\classic\DrawList src\render\classic\OverlayDraw src\render\classic\Primitives src\render\classic\WorldDraw src\render\classic\WorldObjects src\render\classic\Shading src\render\classic\FlightPictures src\scene\GlyphTrace src\scene\GroundMeshes src\scene\CockpitSides) do (
     call :compile %%f || exit /b 1
 )
-set LIBRARIES=%OBJECTS%
-set OBJECTS=
+set LIST=%WORK%\tests.rsp
 for %%f in (tests\unit\TestRunner tests\unit\BuildTests tests\unit\core\X86Tests tests\unit\core\FixedMathTests tests\unit\core\RandomTests tests\unit\core\PoseTests tests\unit\data\Sha256Tests tests\unit\data\FsimTablesTests tests\unit\data\LibraryTests tests\unit\data\PictureTests tests\unit\data\FontTests tests\unit\data\TraceTests tests\unit\data\TraceCompareTests tests\unit\data\MissionTests tests\unit\data\MapTests tests\unit\sim\GroundTests tests\unit\data\SimTablesTests tests\unit\data\ObjectKindsTests tests\unit\sim\WorldTests tests\unit\sim\KeysTests tests\unit\sim\FlightModelTests tests\unit\data\TraceKeysTests tests\unit\data\ProgramFilesTests tests\unit\data\FrameTests tests\unit\data\FrameCompareTests tests\unit\data\ModelTests tests\unit\data\PictureDataTests tests\unit\render\RasteriserTests tests\unit\render\CameraTests tests\unit\render\ClipperTests tests\unit\render\DrawListTests tests\unit\render\WorldDrawTests tests\unit\render\WorldObjectsTests tests\unit\scene\ViewsTests tests\unit\scene\OverlayTests tests\unit\scene\PictureDataTests tests\unit\scene\SmoothingTests tests\unit\scene\GlyphTraceTests tests\unit\scene\HudWorldTests tests\unit\scene\GroundMeshesTests tests\unit\scene\CockpitSidesTests) do (
     call :compile %%f || exit /b 1
 )
-set TESTS=%OBJECTS%
-set OBJECTS=
+set LIST=%WORK%\headless.rsp
 call :compile headless\HeadlessRun || exit /b 1
-set HEADLESS=%OBJECTS%
 
 rem The Symbian parts, as Raptor compiles user code (exceptions on, the SDK's gcce.h first).
 %CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ -DREBORN_UNIT_TAG=\"%TAG%\" %PREINC% %SYSINC% -I%WORK%/tests -c "%WORK%\tests\symbian\UnitTestsSymbian.cpp" -o "%WORK%\obj\UnitTestsSymbian.o"
@@ -70,23 +91,25 @@ if not "%errorlevel%"=="0" (echo compiling the unit tests' Symbian part failed &
 %CXX% -fexceptions -D__SUPPORT_CPP_EXCEPTIONS__ -DREBORN_HEADLESS_TAG=\"%TAG%\" %PREINC% %SYSINC% -c "%WORK%\headless\HeadlessSymbian.cpp" -o "%WORK%\obj\HeadlessSymbian.o"
 if not "%errorlevel%"=="0" (echo compiling the headless program's Symbian part failed & exit /b 1)
 
-if not exist "%KEYS%\reborn-dev.key" (echo the key of tools\symbian\build-hello.cmd is missing: run it once & exit /b 1)
+if not exist "%KEYS%\%KEYNAME%.key" (echo the key %KEYS%\%KEYNAME%.key is missing: build.md "Building for Symbian" & exit /b 1)
 if not exist "%OUT%" mkdir "%OUT%"
-set PORTOBJ=%LIBRARIES% %TESTS%
+set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\tests.rsp"
 set MORELIBS=
 call :program reborn_unit_gcc14 0xE527000A "Reborn unit tests %TAG%" "%WORK%\obj\UnitTestsSymbian.o" || exit /b 1
-set PORTOBJ=%LIBRARIES% %HEADLESS%
+set PORTOBJ="@%WORK%\lib.rsp" "@%WORK%\headless.rsp"
 set MORELIBS=%E%/release/armv5/lib/hal.dso
 call :program reborn_headless_gcc14 0xE527000C "Reborn headless %TAG%" "%WORK%\obj\HeadlessSymbian.o" || exit /b 1
 exit /b 0
 
-rem Compiles one portable source (its path from the work folder, without .cpp) and adds its object to OBJECTS.
+rem Compiles one portable source (its path from the work folder, without .cpp) and adds its object to LIST's response
+rem file (forward slashes: GCC reads a backslash there as an escape).
 :compile
 set FILE=%1
 set OBJ=%WORK%\obj\%FILE:\=_%.o
 %PORTABLE% -c "%WORK%\%FILE%.cpp" -o "%OBJ%"
 if not "%errorlevel%"=="0" (echo compiling %FILE% failed & exit /b 1)
-set OBJECTS=%OBJECTS% "%OBJ%"
+set OBJF=%OBJ:\=/%
+>>"%LIST%" echo "%OBJF%"
 exit /b 0
 
 rem Links, converts, registers, packs and signs one program:
@@ -105,7 +128,7 @@ if not "%errorlevel%"=="0" (echo linking %NAME% failed & exit /b 1)
 if not "%errorlevel%"=="0" (echo elf2e32 failed for %NAME% & exit /b 1)
 
 set RINC=-I%E%/include -I%E%/include/mw -I%E%/include/platform/mw -I%E%/include/platform -I%E%/include/variant
-%SDK%\epoc32\tools\sbs\win32\mingw\bin\cpp.exe -DLANGUAGE_sc -DLANGUAGE_SC -nostdinc -undef -Wno-trigraphs -D_UNICODE -include %E%/include/variant/Symbian_OS.hrh -DREBORN_UNIT_APP_FILE=\"%NAME%\" -DREBORN_UNIT_UID3=%UID3% %RINC% "%WORK%\tests\symbian\data\reborn_unit_reg.rss" -o "%WORK%\%NAME%_reg.rpp"
+%RSSCPP% -DLANGUAGE_sc -DLANGUAGE_SC -nostdinc -undef -Wno-trigraphs -D_UNICODE -include %PRODUCT% -DREBORN_UNIT_APP_FILE=\"%NAME%\" -DREBORN_UNIT_UID3=%UID3% %RINC% "%WORK%\tests\symbian\data\reborn_unit_reg.rss" -o "%WORK%\%NAME%_reg.rpp"
 if not "%errorlevel%"=="0" (echo preprocessing the registration of %NAME% failed & exit /b 1)
 %SDK%\epoc32\tools\rcomp.exe -m045,046,047 -u "-o%WORK%\%NAME%_reg.rsc" "-s%WORK%\%NAME%_reg.rpp"
 if not "%errorlevel%"=="0" (echo rcomp failed for %NAME% & exit /b 1)
@@ -121,7 +144,7 @@ if not "%errorlevel%"=="0" (echo rcomp failed for %NAME% & exit /b 1)
 ) > "%WORK%\%NAME%.pkg"
 pushd "%WORK%" || exit /b 1
 makesis "%NAME%.pkg" "%NAME%.sis" || (popd & echo makesis failed for %NAME% & exit /b 1)
-signsis -s "%NAME%.sis" "%NAME%.sisx" "%KEYS%\reborn-dev.cer" "%KEYS%\reborn-dev.key" || (popd & echo signsis failed for %NAME% & exit /b 1)
+signsis -s "%NAME%.sis" "%NAME%.sisx" "%KEYS%\%KEYNAME%.cer" "%KEYS%\%KEYNAME%.key" || (popd & echo signsis failed for %NAME% & exit /b 1)
 popd
 copy /y "%WORK%\%NAME%.sisx" "%OUT%\" >nul || exit /b 1
 copy /y "%WORK%\%NAME%.exe.sym" "%OUT%\%NAME%.elf" >nul || exit /b 1

@@ -3,7 +3,8 @@
 # Git Bash on the Windows development machine (setup.md); WSL does the Linux and Symbian parts.
 #   tools/check.sh                    Windows MSVC x64 (Debug and Release) and x86, Linux GCC and Clang,
 #                                     Symbian B in EKA2L1
-#   tools/check.sh --vm               also Symbian A, built in the VM (its runner must be open) and run in EKA2L1
+#   tools/check.sh --vm               also Symbian A in EKA2L1, built in the VM (its runner must be open); with the
+#                                     Symbian tools in C:\\Symbian (build.md) A is built natively and runs without --vm
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
@@ -143,8 +144,16 @@ emulate() { # TAG: the unit tests (build/symbian/reborn_unit_TAG.sisx) in EKA2L1
     fi
 }
 part_symbian_b() { in_wsl "bash tests/symbian/build-clang.sh" && emulate clang; }
+# Symbian A natively on Windows 11 when the Symbian tools are in C:\\Symbian (build.md "Building for Symbian"), else
+# in the VM through its runner (--vm).
+native_symbian_a() { [ -f /c/Symbian/gcc-14.2.0/bin/arm-none-symbianelf-g++.exe ] &&
+    [ -f /c/Symbian/SymbianSR1Qt474/epoc32/tools/elf2e32.exe ]; }
 part_symbian_a() {
-    echo "call $vm_repo\\tests\\symbian\\build-gcc14.cmd" | bash tools/symbian/vm/send.sh unit-gcc14 900 || return 1
+    if native_symbian_a; then
+        cmd.exe //c "tests\\symbian\\build-gcc14.cmd" || return 1
+    else
+        echo "call $vm_repo\\tests\\symbian\\build-gcc14.cmd" | bash tools/symbian/vm/send.sh unit-gcc14 900 || return 1
+    fi
     emulate gcc14
 }
 part_phone() {
@@ -211,7 +220,8 @@ wanted windows && run windows-msvc-x86 part_windows_x86
 wanted linux && run linux-gcc part_linux_gcc
 wanted linux && run linux-clang part_linux_clang
 wanted symbian && run symbian-b-emulator part_symbian_b
-{ [ $with_vm = 1 ] || [ "$only" = vm ]; } && run symbian-a-emulator part_symbian_a
+{ [ $with_vm = 1 ] || [ "$only" = vm ] || { native_symbian_a && { [ -z "$only" ] || [ "$only" = symbian ]; }; }; } &&
+    run symbian-a-emulator part_symbian_a
 if [ ${#phones[@]} -gt 0 ] && { [ -z "$only" ] || [ "$only" = phones ]; }; then
     for phone in "${phones[@]}"; do
         set -- $phone
