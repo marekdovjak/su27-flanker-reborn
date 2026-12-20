@@ -8,12 +8,16 @@
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
-# Without the game, or where no window can be opened (no display), the test says so in a line ctest reports as
-# skipped. Every run has a time limit; the window closes itself after FRAMES pictures at most (--frames; also
+# The window's own options (--press, --renderer, --display-clock, --frame-times, --fullscreen, --hidden-window) are
+# left out of the headless run. With TIMES the window's flight writes its --frame-times, then
+# reborn_frame_times_check (TIMES_CHECK) reads them back with TIMES as its options. The window's run has a user's
+# folder of its own (--user: the settings' defaults) and is never shown (--hidden-window: drawn and swapped off the
+# desktop). Without the game, or where no window can be opened (no display), the test says so in a line ctest reports
+# as skipped. Every run has a time limit; the window closes itself after FRAMES pictures at most (--frames; also
 # --steps, Escape).
-#   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DGAME=<folder>
-#         -DMODE=keys|press|capture -DMISSION=<file> "-DARGS=<the flight's arguments>" -DFRAMES=<n> -DOUT=<folder>
-#         -DNAME=<test> -P WindowFlight.cmake
+#   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DTIMES_CHECK=<reborn_frame_times_check>
+#         -DGAME=<folder> -DMODE=keys|press|capture -DMISSION=<file> "-DARGS=<the flight's arguments>" -DFRAMES=<n>
+#         -DOUT=<folder> -DNAME=<test> ["-DTIMES=<the check's options>"] -P WindowFlight.cmake
 cmake_minimum_required(VERSION 3.28)
 
 if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
@@ -23,6 +27,19 @@ endif()
 
 separate_arguments(arguments UNIX_COMMAND "${ARGS}")
 file(MAKE_DIRECTORY "${OUT}")
+
+# The arguments without the window's own options (with their values; --fullscreen alone).
+set(flight_arguments "")
+set(skip FALSE)
+foreach(argument IN LISTS arguments)
+  if(skip)
+    set(skip FALSE)
+  elseif(argument MATCHES "^--(press|renderer|display-clock|frame-times)$")
+    set(skip TRUE)
+  elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
+    list(APPEND flight_arguments "${argument}")
+  endif()
+endforeach()
 set(window_trace "${OUT}/${NAME}-window.trace")
 set(headless_trace "${OUT}/${NAME}-headless.trace")
 file(REMOVE "${window_trace}" "${headless_trace}")
@@ -34,8 +51,15 @@ if(MODE STREQUAL "capture")
   file(REMOVE "${capture}")
   set(capture_arguments --capture "${capture}")
 endif()
+set(times_arguments "")
+set(frame_times "${OUT}/${NAME}.frametimes")
+if(TIMES)
+  file(REMOVE "${frame_times}")
+  set(times_arguments --frame-times "${frame_times}")
+endif()
+file(REMOVE_RECURSE "${OUT}/${NAME}-user")
 execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${arguments} --frames ${FRAMES}
-    --trace "${window_trace}" ${capture_arguments}
+    --trace "${window_trace}" --user "${OUT}/${NAME}-user" --hidden-window ${capture_arguments} ${times_arguments}
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
 if(NOT result STREQUAL "0")
   if("${output}${errors}" MATCHES "The video cannot be started|No window with OpenGL")
@@ -68,7 +92,7 @@ if(MODE STREQUAL "capture")
   file(WRITE "${OUT}/${NAME}-manifest.txt" "step ${step}\n")
   set(headless_arguments "")
   set(skip FALSE)
-  foreach(argument IN LISTS arguments)
+  foreach(argument IN LISTS flight_arguments)
     if(skip)
       set(skip FALSE)
     elseif(argument STREQUAL "--steps")
@@ -93,21 +117,10 @@ if(MODE STREQUAL "capture")
   message("Against the headless picture of step ${step} (reported only): ${output}${errors}")
   return()
 elseif(MODE STREQUAL "keys")
-  set(headless_arguments ${arguments})
+  set(headless_arguments ${flight_arguments})
 elseif(MODE STREQUAL "press")
   # The window's keys replayed from its trace; the seed and the split as the window's.
-  set(headless_arguments "")
-  set(skip FALSE)
-  foreach(argument IN LISTS arguments)
-    if(skip)
-      set(skip FALSE)
-    elseif(argument STREQUAL "--press")
-      set(skip TRUE)
-    else()
-      list(APPEND headless_arguments "${argument}")
-    endif()
-  endforeach()
-  list(APPEND headless_arguments --controls-from "${window_trace}")
+  set(headless_arguments ${flight_arguments} --controls-from "${window_trace}")
 else()
   message(FATAL_ERROR "MODE must be keys, press or capture: '${MODE}'")
 endif()
@@ -125,4 +138,15 @@ execute_process(COMMAND "${DIFF}" "${window_trace}" "${headless_trace}"
 message("${output}${errors}")
 if(NOT result STREQUAL "0")
   message(FATAL_ERROR "The window's trace and the headless one differ (trace-diff ${result})")
+endif()
+
+# The frame times read back.
+if(TIMES)
+  separate_arguments(times_options UNIX_COMMAND "${TIMES}")
+  execute_process(COMMAND "${TIMES_CHECK}" "${frame_times}" ${times_options}
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The window's frame times do not hold (reborn_frame_times_check ${result})")
+  endif()
 endif()

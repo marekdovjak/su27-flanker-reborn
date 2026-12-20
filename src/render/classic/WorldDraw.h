@@ -60,8 +60,8 @@ struct WorldView
     // The objects of the object list in its order with their drawn poses and state words; the one whose cockpit is
     // shown is not drawn (its kind 0 while the cockpit's scene is drawn).
     std::span<const scene::DrawnObject> objects{};
-    uint16_t hiddenId = 0; // 0: none
-    uint32_t clock = 0;    // the simulation's steps (the scene's blink slots)
+    uint16_t hiddenId = 0;    // 0: none
+    uint32_t clock = 0;       // the simulation's steps (the scene's blink slots)
     int32_t objectDetail = 3; // the cells' objects kept: the settings' (su27.ini), else FSIM.LBB's
 };
 
@@ -116,6 +116,12 @@ public:
     // list filled (the sky, the sun, the ground), sorted and drawn through the painter. The painter's rasteriser holds
     // the frame's target, centre and clip rectangle as the picture found them.
     WorldDrawResult draw(const WorldView& view, Painter& painter);
+
+    // The tables it draws with.
+    const data::PictureTables& tables() const
+    {
+        return tables_;
+    }
 
     // The camera as the last picture prepared it (its scale and half sizes are the frames' inputs).
     const Camera& camera() const
@@ -255,7 +261,7 @@ private:
     uint32_t halfSize_ = 0;      // half the object's model's size (the light points)
     bool modelFault_ = false;    // a division fault: the rest of the item left out
     Painter* painter_ = nullptr;
-    uint32_t drawSeed_ = 0;      // the drawing's random generator
+    uint32_t drawSeed_ = 0;                                             // the drawing's random generator
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{}; // the models' default colours as bytes
 
     LogFunction log_ = nullptr;

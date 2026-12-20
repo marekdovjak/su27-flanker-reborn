@@ -285,7 +285,10 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
   and the ground's bands with the ground's levels written each picture from the altitude (`render-classic.md` "The
   sky's and the ground's bands"); the ground polygons' styles (5 never drawn, 1 with its dots, 8 always filled); the
   meshes' styles (the low faces' 0, the far faces' 1..8 by the distance beyond the near one, the near faces' 9..16 by
-  the face's number). A number past a table: nothing (the renderer's anomaly; the original reads on).
+  the face's number). A number past a table: nothing (the renderer's anomaly; the original reads on). The sky's band
+  just above the horizon (`horizonSkyBand`: the last before the ground's) and a band's colour seen as one
+  (`bandColour`: its two colours mixed by its 4 x 4 pattern's share of set bits, through the frame's palette, each
+  channel rounded): the modern picture's sky colour (`app.md` "The modern picture").
 
 ## The frame snapshot
 

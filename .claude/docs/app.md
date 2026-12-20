@@ -3,11 +3,13 @@
 ## Overview
 
 The executable `reborn`: it ties every library together, reads the command line, checks the game folder, opens the
-window and runs the main loop. State (M4 step 10): the check of the game folder, a window with an OpenGL 3.3 context
+window and runs the main loop. State (M5 step 3): the check of the game folder, a window with an OpenGL 3.3 context
 cleared to one colour, F12 written to the log; the data viewer, which pages through the game's palette, pictures and
 fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
-(M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard in classic
-flat (the world, the cockpit and the HUD's basics, F1 and F2), its trace replaying headless.
+(M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
+simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
+(so far only the day's sky colour) or classic flat (the world, the cockpit and the HUD's basics, F1 and F2), F12
+cycling them; its frame times written; the program's settings file; its trace replaying headless.
 
 ## Scope
 
@@ -31,7 +33,14 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   without a window, `sim`'s headless run (`sim.md` "A flight run headless").
 - `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
-  program's files): written as frames (`--pictures`), or every one drawn for the window.
+  program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
+- `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), the command line above it.
+- `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
+- `src/data/ProgramSettings.h`, `src/data/ProgramSettings.cpp` — the settings file's text read and written (portable).
+- `src/data/FrameTimes.h`, `src/data/FrameTimes.cpp` — the frame times' format written and read (portable).
+- `src/render/modern/` — the modern renderer (so far the day's sky colour; `render-modern.md` from M5 step 4).
+- `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
+- `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back (every platform).
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it, or
   with a frame.
@@ -43,7 +52,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>] [--gl es2|core]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
-       [--frames <n>]                                                             (a flight in the window)
+       [--frames <n>] [--renderer modern|classic] [--fullscreen] [--display-clock <hz>] [--frame-times <file>]
+       [--hidden-window]                                                          (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
@@ -104,6 +114,19 @@ both headless flights also [--pictures <folder> --picture-steps <manifest>] [--v
   frames' manifest names (`frames.md` "The manifest") written into the folder as frames ("The flight's pictures").
 - `--view outside` (with a flight): the outside view chosen at the first step (the key `F2` at step 0, before the
   script's keys; not with `--controls-from`). Any other view with a flight: exit 2.
+- `--renderer modern|classic` (a flight in the window): the picture at the start, above the settings' `renderer`;
+  anything else: exit 2.
+- `--fullscreen` (any window): borderless fullscreen at the start, above the settings' `fullscreen` (Alt+Enter
+  switches it).
+- `--display-clock <hz>` (a flight in the window; 1 to 1000, else exit 2): the loop's clock goes on by a refresh of
+  that rate per picture, without waiting (the swap waits for nothing): a window flight at 60, 144 or 240 Hz runs as
+  fast as it draws and the same each time (the tests and the agents).
+- `--frame-times <file>` (a flight in the window): each refresh's times written there ("The frame times"); a path as
+  given (relative: the current folder).
+- `--hidden-window` (any window): the window drawn and swapped but never shown (the tests: nothing on the desktop, the
+  keyboard's focus left where it is).
+- `--renderer`, `--display-clock` and `--frame-times` without a flight in the window (with `--headless` or without a
+  flight), `--fullscreen` or `--hidden-window` with `--headless`: exit 2.
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
 
 The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
@@ -160,28 +183,96 @@ that ends inside its last record. A file played that has no step records is flow
 
 ## A flight in the window
 
-`runWindowFlight` (`--play` or `--mission` without `--headless`): the flight's files and setup as headless, the trace's
-head kept for the end (the window's keys go into its scripted controls), `sim`'s `FlightRun` opened (`sim.md` "A
-flight in a window"), a `FlightPictures` that draws every picture (the classic renderer's world and the 2D overlay
-over it, as `--pictures` draws its frames), then the window ("Su-27 Flanker Reborn: <file>", 1280 x 720, resizable)
-with the frame presenter. The loop, at every refresh of the display:
+`runWindowFlight` (`--play` or `--mission` without `--headless`): the flight's files and setup as headless, the
+settings read ("The settings"), the trace's head kept for the end (the window's keys go into its scripted controls),
+`sim`'s `FlightRun` opened (`sim.md` "A flight in a window"), a `FlightPictures` that draws every picture while classic
+flat is shown (the classic renderer's world and the 2D overlay over it, as `--pictures` draws its frames; the scene,
+the time of day, the views and the overlay's list are made at every picture whatever is shown), then the window ("Su-27
+Flanker Reborn: <file>", 1280 x 720, resizable, the settings' samples, swap and fullscreen) with the frame presenter
+and the modern renderer, which takes the picture's tables (`FSIM.LBB`'s) from the classic one. The log names the mode
+at the start, the display's refresh rate, the display clock and the samples had. The loop parts the simulation's
+frames (paced as the original, at most 32 a second) from the display's refreshes; at every refresh:
 
 1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, back it goes on
    (`FrameClock::pause`, `resumeAfterPause`: no frame runs meanwhile, then the lateness, at most a second, catches up;
-   not with `--frames`); F12 pressed writes "F12: the picture's mode (classic flat; the modern picture comes later)" to
-   the log and is never the game's; any other key, pressed, repeated while held or let go, goes by its place through
-   the original's key messages (`sim.md` "The window's keys") to the codes for the next frame.
-2. When the next frame is due (the first at once, then at the time the pacing set: `FrameClock::present`'s due time;
-   the original's levels, at most 32 frames a second, a late frame a level slower, its lateness added to the next
-   advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"): `--press`'s keys of that frame, the
-   window's keys into the key queue (and the trace's controls), the frame (`FlightRun::windowFrame` at the wall
-   clock's ms: its steps and its picture), its pacing ended (`present`), the picture and its palette given to the frame
-   presenter. A frame the flight ended in (the quit, a track's end, `--steps`) ends the loop; so does `--frames`.
-3. The picture shown: the 8-bit frame through its palette, scaled into the window with its 4:3 shape kept, centred,
-   letterboxed (by a whole factor when it fits once), then the swap (vsync); without vsync, or when the swap does not
-   wait, the loop sleeps a millisecond.
+   not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's; any other
+   key, pressed, repeated while held or let go, goes by its place through the original's key messages (`sim.md` "The
+   window's keys") to the codes for the next frame.
+2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
+   rate per refresh before. Whether the next frame is due by it (the first at once, then at the time the pacing set:
+   `FrameClock::present`'s due time; the original's levels, a late frame a level slower, its lateness added to the next
+   advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"); when due, `--press`'s keys of that frame
+   (F12 among them counted as the window's F12).
+3. F12: each press counted switches the mode, modern and classic flat in turn (classic smooth joins in M6f), from this
+   refresh on, logged ("F12: classic flat", "F12: the modern picture"); classic flat's drawing of the 8-bit picture
+   follows (`render-classic.md` "A flight's pictures").
+4. The frame, when due: the window's keys into the key queue (and the trace's controls), the frame
+   (`FlightRun::windowFrame` at the loop's clock's ms: its steps and its picture), its pacing ended (`present`, at the
+   wall clock's ms, or the loop's with the display clock). A frame the flight ended in (the quit, a track's end,
+   `--steps`) ends the loop after this refresh's picture; so does `--frames` (counted in frames).
+5. The picture of the mode shown, from the latest frame: classic flat its 8-bit frame through its palette, scaled into
+   the window with its 4:3 shape kept, centred, letterboxed (by a whole factor when it fits once), given to the frame
+   presenter when a frame ran or the mode changed (a picture made while modern was shown drawn now: the world from the
+   latest snapshot, the overlay's list as made then); modern from the latest snapshot and the loop's time since the
+   latest frame ran (`render/modern`: so far the window cleared to the day's sky colour, "The modern picture"). Then
+   the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
+   when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line.
 
-At the end `--capture`'s picture is read back, the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
+### The modern picture
+
+`render/modern`'s `ModernRenderer` (portable, OpenGL ES 2.0's features): each refresh the window's area cleared to the
+day's sky colour: the sky's band just above the horizon (the last band before the ground's, `models.md` "The picture's tables")
+in the frame's palette after the picture's end (the time of day's colours, the fade and the glare in it), its two
+colours mixed by its 4 x 4 pattern's share of set bits (`scene`'s `horizonSkyBand` and `bandColour`); black while the
+view draws nothing (no subject). It reads only the snapshot; nothing it does reaches the simulation. The camera, the
+sky's bands, the ground and the objects come with M5 steps 4 to 9 (`roadmap-plan.md`).
+
+### The settings
+
+The program's own settings: `reborn.ini` in the user's folder (`platform.md` "The user's folder"; `--user`'s with it);
+the original's `su27.ini` stays the original's (`data.md`). Lines `name = value`, `#` a comment, names and words in any
+case; read at the start of any window (the flight's, the viewer's, the main loop's); made with every setting, its
+default and a comment when missing ("Wrote <path>: the settings' defaults"). A line that does not read is logged with
+its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`).
+
+| Setting | Values | Default | What |
+|---|---|---|---|
+| `renderer` | `modern`, `classic` | `modern` | the picture at a flight's start |
+| `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
+| `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
+| `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` "Waiting" 5) |
+| `smooth` | `off`, `interpolate`, `predict` | `off` | **planned**: M5 step 7; the default by Marek's choice (step 8) |
+
+### The frame times
+
+`--frame-times <file>`: a text of this program's own (`data`'s `FrameTimes`, portable, written and read back). The
+head: `reborn-frame-times 1`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
+the system gives it (0 unknown); `display_clock_hz` (0: the wall clock); then the columns' line, and a line per refresh
+of whitespace-separated fields:
+
+| Column | What |
+|---|---|
+| `refresh` | the refresh's number from 0 |
+| `time_us` | the loop's clock at the refresh's start, from the first refresh's (with the display clock exactly `refresh` × 10⁶ / hz, rounded down) |
+| `interval_us` | the wall clock from the swap before to this refresh's swap (0 at the first) |
+| `swap` | `vsync`, `adaptive`, `off` (the swap interval in force) or `clock` (the display clock) |
+| `cpu_us` | the renderer's CPU time: classic flat its 8-bit picture given to the presenter (and a picture drawn late) and drawn; modern its draw. A frame's own classic picture is drawn inside the frame (`frame_us`) |
+| `gpu_us` | the GPU's time of the same, by timer queries (`render-gl.md` "The optional features"); -1 without them or for a disjoint result. A line waits for its query's result (a few refreshes) before it is written |
+| `frame_us` | the simulation frame's time run in this refresh (its steps and its picture), -1 when none ran |
+| `step` | the step the picture drew (the trace's number of the last step run) |
+| `since_us` | the loop's clock since the latest frame ran (the modern picture's input for its smooth motion) |
+| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock |
+| `mode` | `modern` or `classic` |
+| `switch` | 1 when F12 switched the mode at this refresh |
+
+At the end the log says "Wrote <file>: <n> refreshes" and, for any window flight, "Refreshes: <n>, <m> missed; F12
+switched <k> times".
+
+At the end `--capture`'s picture is read back (classic flat: as below; the modern picture: drawn again off the window
+at the window's pixel size and read back, "Wrote <path>: the modern picture of step <n>, <w> x <h>", nothing beside
+it), the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
 "the game ended the flight (7)" for Escape or Ctrl+Q; a mission closed or at `--steps` is finished, a track closed
 before its end cut short "the window was closed"), "Ended after <n> pictures", the trace written (its head, then its
 steps: "Wrote <trace>: <n> steps"). Exit codes as headless.
@@ -194,7 +285,9 @@ Ctrl+Q (the player may no longer command: Escape does nothing) or closing the wi
 ### Flying it by hand
 
 From the build folder (`build\windows-msvc-x64`; `Release` flies smoothly, `Debug` may fall to slower levels), with
-the game folder `<game>`:
+the game folder `<game>` (the picture at the start is the settings', modern by default: so far only the sky's colour;
+F12 shows classic flat and back; `--renderer classic` starts in it; add `--fullscreen` and `--frame-times
+freef-times.txt` to see the refreshes' times):
 
 ```
 src\app\Release\reborn.exe --game <game> --mission T_FREEF.MIS --trace freef.trace --capture freef.bmp
@@ -203,7 +296,7 @@ src\app\Release\reborn.exe --game <game> --mission T_FTOFF.MIS --trace ftoff.tra
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,
-numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
+F12 the picture (modern, classic flat), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, H the autopilot's bank and pitch hold, A its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
@@ -225,10 +318,11 @@ Starts the video, opens a 1280x720 window (in the desktop's units, high pixel de
 context (OpenGL ES 2.0 with `--gl es2`), loads the GL functions it uses (`render-gl.md`) and logs the context's
 version, renderer and vendor and its optional features ("OpenGL's optional features: ..."). Alt+Enter switches the
 window to borderless fullscreen and back (the platform's, `platform.md`). Each
-picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode" to the
-log, where the renderers' cycle will be), the viewport to the window's pixel size, the clear colour, the swap
-(vsync where the display has it, adaptive first). At the end it logs how many pictures it drew. A flight in the window
-runs its own loop ("A flight in the window"). **Planned**: the modern renderer and F12's cycle (M5).
+picture: the events (the window closed ends the loop; F12 pressed, not held, writes "F12: the picture's mode (a
+flight's)" to the log: the renderers' cycle is a flight's), the viewport to the window's pixel size, the clear colour,
+the swap (vsync where the display has it, adaptive first). The settings' `fullscreen` (or `--fullscreen`) at the
+start. At the end it logs how many pictures it drew. A flight in the window runs its own loop ("A flight in the
+window").
 
 With `--view` the loop draws the page in place of the clear colour, and the keys page through the pages: Right or
 Page Down the next, Left or Page Up the one before (both round), Home the first, End the last, Escape ends the
@@ -280,23 +374,28 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
-other than `es2` or `core`). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
+other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,
+`app-renderer-no-flight` (the display's options without a flight in the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
 (`render-gl.md` "Tests"). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:
   `sim-<flight>`; `verification.md` "The simulation's gate"). Their pictures written and compared: `app-frame-<flight>`
   (by `reborn-headless`: `frame-<flight>`; `verification.md` "The pictures' ratchet").
-- A flight in the window, each a few seconds, run one at a time (`tests/tools/WindowFlight.cmake`; skipped where no
-  window opens): `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
+- A flight in the window, each a few seconds, run one at a time, its window hidden (`--hidden-window`) and its own
+  user's folder (`--user`, so the settings' defaults) (`tests/tools/WindowFlight.cmake`; skipped where no window
+  opens): `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
   the way: the window's trace and the headless one the same), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
   the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Escape;
   its trace replayed headless from its own controls: the same), `app-window-capture` (`T_FREEF.MIS`'s last picture
-  read back through the frame presenter: every pixel the 8-bit picture it was given through its palette; against the
+  in classic flat (`--renderer classic`) read back through the frame presenter: every pixel the 8-bit picture it was given through its palette; against the
   headless picture of the same step only reported: the palette's fade follows the g picture by picture, `scene.md`
-  "The palette", so a picture depends on the pictures before it).
-- `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both
-  show a window for a moment); `app-view-unknown`: a file that is no page is refused.
+  "The palette", so a picture depends on the pictures before it), `app-window-f12` (`app-window-keys`' flight at a
+  display clock of 144 Hz with F12 pressed at five frames by `--press`: the same trace as headless; its
+  `--frame-times` read back by `reborn_frame_times_check`: every line reads, five switches, each the mode's change,
+  a refresh of 1/144 s per line, nothing missed).
+- `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both in
+  a hidden window); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and
   `app-capture-pcx` `su27.bmp` by its absolute path, each from a hidden window (`--frames 0`); then
   `app-capture-cockpit-equal` and `app-capture-pcx-equal` (`reborn_capture_check`, its own BMP reader) compare every

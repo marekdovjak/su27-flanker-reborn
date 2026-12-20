@@ -102,9 +102,15 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   original's pacing (at most 32 a second), whatever the display draws; a renderer drawing at 60..240 Hz draws between
   them and writes nothing the simulation reads. So the frames' advances are the whole clock input, and a faster
   display changes no flight (built for the sun and the views' look, M4 step 5; the padlock and the rest with M6c).
-- **The pictures** as often as the display allows (vsync, 60..240 Hz). Classic flat shows each frame's picture at every
-  refresh until the next frame (at most 32 a second, the original's pacing); the modern renderer will draw between
-  them (M5).
+- **The pictures** as often as the display allows (vsync, 60..240 Hz; built, M5 step 3, `app.md` "A flight in the
+  window"): the window's loop parts the simulation's frames (paced as the original, at most 32 a second) from the
+  display's refreshes; each refresh draws the mode shown (modern by default, F12 cycles it with classic flat at the
+  next refresh) from the latest frame snapshot and the loop's time since the latest frame ran. Classic flat shows
+  each frame's picture at every refresh until the next frame and draws its 8-bit picture only while it is shown; the
+  scene, the time of day and the views run at every simulation frame whatever is shown. The modern renderer draws
+  between the frames (so far only the day's sky colour; its smooth motion with step 7). The loop's clock is the wall
+  clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a window
+  flight at 60, 144 or 240 Hz, fast and the same each time).
 - **Smooth motion**, to be decided after measuring both ways in M5 (`roadmap-plan.md` M5 steps 7 and 8). Our live
   flights force the split to 0 (`decisions.md` 2026-12-19): all eight 128 Hz steps run with each 1/16 s step, so the
   whole state, the player's included, moves once every 62.5 ms, and the two latest states are always a step apart.

@@ -74,4 +74,32 @@ bool writeWholeFile(const std::string& path, std::span<const uint8_t> bytes, std
     return true;
 }
 
+namespace
+{
+// The user's folder's parts on the platform (Windows: %APPDATA%\<organisation>\<application>).
+constexpr const char* kUserOrganisation = "Su27 Flanker Reborn";
+constexpr const char* kUserApplication = "Reborn";
+} // namespace
+
+bool userFolder(const Options& options, std::string& folder)
+{
+    folder = options.userFolder;
+    if (folder.empty())
+    {
+        const char* platformFolder = platform::userFolder(kUserOrganisation, kUserApplication);
+        if (platformFolder == nullptr)
+        {
+            platform::log((std::string("The user's folder cannot be had: ") + platform::lastError()).c_str());
+            return false;
+        }
+        folder = platformFolder;
+    }
+    else if (!platform::makeFolder(folder.c_str()))
+    {
+        platform::log((folder + ": the user's folder cannot be made (" + platform::lastError() + ")").c_str());
+        return false;
+    }
+    return true;
+}
+
 } // namespace reborn::app

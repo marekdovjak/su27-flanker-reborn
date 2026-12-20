@@ -47,6 +47,7 @@ add_executable(reborn_unit_tests
   unit/sim/KeysTests.cpp
   unit/sim/FlightModelTests.cpp
   unit/data/TraceKeysTests.cpp
+  unit/data/ProgramFilesTests.cpp
   unit/data/FrameTests.cpp
   unit/data/FrameCompareTests.cpp
   unit/data/ModelTests.cpp
@@ -467,20 +468,38 @@ if(REBORN_BUILD_APP)
   # The command line's --gl.
   add_test(NAME app-gl-wrong COMMAND reborn --gl es3)
   set_tests_properties(app-gl-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--gl takes es2 or core: es3")
+  # The display's options: --renderer's names, --display-clock's range, all three only with a flight in the window.
+  add_test(NAME app-renderer-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --renderer smooth)
+  set_tests_properties(app-renderer-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--renderer takes modern or classic: smooth")
+  add_test(NAME app-display-clock-range
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --display-clock 0)
+  set_tests_properties(app-display-clock-range PROPERTIES
+    PASS_REGULAR_EXPRESSION "--display-clock needs a refresh rate from 1 to 1000 Hz: 0")
+  add_test(NAME app-renderer-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --frame-times t.txt)
+  set_tests_properties(app-renderer-headless PROPERTIES
+    PASS_REGULAR_EXPRESSION "--renderer, --display-clock and --frame-times need a flight in the window")
+  add_test(NAME app-renderer-no-flight COMMAND reborn --renderer classic)
+  set_tests_properties(app-renderer-no-flight PROPERTIES
+    PASS_REGULAR_EXPRESSION "--renderer, --display-clock and --frame-times need a flight in the window")
 
   # The check of a capture against the picture as data converts it (its own BMP reader).
   add_executable(reborn_capture_check app/CaptureCheck.cpp)
   target_link_libraries(reborn_capture_check PRIVATE reborn::data reborn::sim)
   reborn_compile_options(reborn_capture_check)
+  # The check of a --frame-times file read back through data's reader.
+  add_executable(reborn_frame_times_check app/FrameTimesCheck.cpp)
+  target_link_libraries(reborn_frame_times_check PRIVATE reborn::data)
+  reborn_compile_options(reborn_frame_times_check)
 
   if(REBORN_GAME_DIR)
     # Local: the real game folder is found and a window draws a few pictures.
-    add_test(NAME app-game COMMAND reborn --game ${REBORN_GAME_DIR} --frames 30)
+    add_test(NAME app-game COMMAND reborn --game ${REBORN_GAME_DIR} --frames 30 --hidden-window)
     set_tests_properties(app-game PROPERTIES
       PASS_REGULAR_EXPRESSION "Found Su-27 Flanker SCE 1\\.5.*OpenGL [3-9]\\..*Ended after 30 pictures")
 
     # The viewer pages through its pages in a window; a name that is no page is refused.
-    add_test(NAME app-view COMMAND reborn --game ${REBORN_GAME_DIR} --view --frames 30)
+    add_test(NAME app-view COMMAND reborn --game ${REBORN_GAME_DIR} --view --frames 30 --hidden-window)
     set_tests_properties(app-view PROPERTIES
       PASS_REGULAR_EXPRESSION "Page 1 of [0-9]+: palette.*Ended after 30 pictures")
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
@@ -501,11 +520,13 @@ if(REBORN_BUILD_APP)
     # none can open): T_FREEF.MIS given a key script, faster by Ctrl+A, F2 and F1 on the way, the same trace as
     # headless; T_FTOFF.MIS flown by keys given as the window's (a take-off: the throttle, the stick, the gear, a
     # Shift, the flaps, the autopilot, the views, Escape at the end), the same trace again from its own controls
-    # headless; T_FREEF.MIS's last picture in the window, read back through the frame presenter, the same as headless.
+    # headless; T_FREEF.MIS's last picture in the window, read back through the frame presenter, the same as headless;
+    # T_FREEF.MIS as app-window-keys flies it at a display clock of 144 Hz with F12 pressed five times (--press), the
+    # same trace as headless, its --frame-times read back (five switches, a refresh of 144 Hz per line).
     if(TARGET trace-diff)
       set(window_test ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
-        -DCHECK=$<TARGET_FILE:reborn_capture_check> "-DGAME=${REBORN_GAME_DIR}"
-        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/window)
+        -DCHECK=$<TARGET_FILE:reborn_capture_check> -DTIMES_CHECK=$<TARGET_FILE:reborn_frame_times_check>
+        "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/window)
       add_test(NAME app-window-keys
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-keys -DFRAMES=400
           "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10"
@@ -516,9 +537,14 @@ if(REBORN_BUILD_APP)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       add_test(NAME app-window-capture
         COMMAND ${window_test} -DMODE=capture -DMISSION=T_FREEF.MIS -DNAME=app-window-capture -DFRAMES=60
-          "-DARGS=--seed 1234 --keys H@8,Left@30+10"
+          "-DARGS=--seed 1234 --renderer classic --keys H@8,Left@30+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
-      set_tests_properties(app-window-keys app-window-press app-window-capture PROPERTIES
+      add_test(NAME app-window-f12
+        COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-f12 -DFRAMES=400
+          "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10 --press f12@10,f12@30,f12@32,f12@50,f12@70 --display-clock 144"
+          "-DTIMES=--switches 5 --clock 144 --start modern"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
     endif()
 

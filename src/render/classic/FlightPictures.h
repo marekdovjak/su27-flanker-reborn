@@ -19,7 +19,8 @@
 namespace reborn::data
 {
 class FrameManifest;
-}
+struct PictureTables;
+} // namespace reborn::data
 
 namespace reborn::scene
 {
@@ -27,6 +28,7 @@ class Scene;
 struct FrameSnapshot;
 class OverlayData;
 class OverlayList;
+struct OverlayState;
 class TerrainBlocks;
 } // namespace reborn::scene
 
@@ -34,6 +36,7 @@ namespace reborn::render::classic
 {
 
 class WorldDraw;
+class Rasteriser;
 
 // Where the frames go: a whole file by its name in the program's folder of pictures.
 class PictureFiles
@@ -78,11 +81,29 @@ public:
     // The frames written at the steps of the manifest's text (data's FrameManifest; copied) into `files`; false with
     // the reason in error().
     bool setSteps(std::string_view manifestText, PictureFiles& files);
-    // Every picture drawn (a window's flight), not only those the manifest names.
-    void drawEveryPicture()
+    // Every picture drawn (a window's flight while classic flat is shown), not only those the manifest names; with
+    // false again only those. The scene and the overlay's list are made at every picture either way.
+    void drawEveryPicture(bool every = true)
     {
-        everyPicture_ = true;
+        everyPicture_ = every;
     }
+    // The latest picture drawn now if it was not when it was made (classic flat shown again by F12 between two
+    // frames): the world from the latest snapshot, the overlay's list as that picture made it (from an empty start,
+    // so its items that inherit the state the world leaves may differ from the original's for this one picture).
+    // false before the first picture or without the renderer's data.
+    bool drawLatest(const sim::World& world);
+    // Whether the last picture's 8-bit picture is drawn (frame() holds it).
+    bool latestDrawn() const
+    {
+        return lastDrawn_;
+    }
+    // The latest frame snapshot (after the first picture).
+    const scene::FrameSnapshot& snapshot() const
+    {
+        return *snapshot_;
+    }
+    // The picture's tables (FSIM.LBB's), read at the first picture; null before or when they do not read.
+    const data::PictureTables* tables() const;
     // The world's and the overlay's drawing of the written pictures timed by the host's counter (none without one).
     void timePictures()
     {
@@ -127,6 +148,8 @@ public:
 
 private:
     class MapFiles;
+    scene::OverlayState drawWorld(const sim::World& world, Rasteriser& raster, bool timed);
+    void drawOverlay(Rasteriser& raster);
     template <typename T, typename... Arguments>
     T* make(Arguments&&... arguments);
     template <typename T>
@@ -171,9 +194,11 @@ private:
     bool pending_ = false;
     std::string_view view_; // the manifest's view of the picture being written
     bool everyPicture_ = false;
+    bool lastDrawn_ = false; // the last picture's 8-bit picture drawn
+    bool pictured_ = false;  // a picture made
     bool timing_ = false;
     int32_t worldItems_ = 0;
-    int32_t objectDetail_ = 0; // su27.ini's, else FSIM.LBB's
+    int32_t objectDetail_ = 0;  // su27.ini's, else FSIM.LBB's
     uint64_t worldTicks_ = 0;   // the last picture's
     uint64_t overlayTicks_ = 0; //
     PictureTimes times_{};

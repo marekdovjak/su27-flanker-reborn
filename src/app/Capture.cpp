@@ -7,10 +7,6 @@ namespace reborn::app
 {
 namespace
 {
-// The user's folder's parts on the platform (Windows: %APPDATA%\<organisation>\<application>).
-constexpr const char* kUserOrganisation = "Su27 Flanker Reborn";
-constexpr const char* kUserApplication = "Reborn";
-
 void put16(std::vector<uint8_t>& out, uint32_t value)
 {
     out.push_back(static_cast<uint8_t>(value));
@@ -80,20 +76,9 @@ bool capturePath(const Options& options, std::string& path)
         path = options.capture;
         return true;
     }
-    std::string folder = options.userFolder;
-    if (folder.empty())
+    std::string folder;
+    if (!userFolder(options, folder))
     {
-        const char* platformFolder = platform::userFolder(kUserOrganisation, kUserApplication);
-        if (platformFolder == nullptr)
-        {
-            platform::log((std::string("The user's folder cannot be had: ") + platform::lastError()).c_str());
-            return false;
-        }
-        folder = platformFolder;
-    }
-    else if (!platform::makeFolder(folder.c_str()))
-    {
-        platform::log((folder + ": the user's folder cannot be made (" + platform::lastError() + ")").c_str());
         return false;
     }
     path = pathIn(folder, options.capture);

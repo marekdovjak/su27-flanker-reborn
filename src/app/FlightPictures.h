@@ -41,10 +41,28 @@ public:
         pictures_.pictureEnd(world, coloursChanged);
     }
 
-    // Every picture drawn (a window's flight), not only those the manifest names.
-    void drawEveryPicture()
+    // Every picture drawn (a window's flight while classic flat is shown), not only those the manifest names.
+    void drawEveryPicture(bool every = true)
     {
-        pictures_.drawEveryPicture();
+        pictures_.drawEveryPicture(every);
+    }
+    // The latest picture drawn now if it was not when it was made (render/classic's FlightPictures::drawLatest).
+    bool drawLatest(const sim::World& world)
+    {
+        return pictures_.drawLatest(world);
+    }
+    bool latestDrawn() const
+    {
+        return pictures_.latestDrawn();
+    }
+    // The latest frame snapshot (after the first picture) and the picture's tables (null before).
+    const scene::FrameSnapshot& snapshot() const
+    {
+        return pictures_.snapshot();
+    }
+    const data::PictureTables* tables() const
+    {
+        return pictures_.tables();
     }
     // The last picture drawn (kWidth x kHeight frame indices) and the frame's palette after its end.
     std::span<const uint8_t> frame() const

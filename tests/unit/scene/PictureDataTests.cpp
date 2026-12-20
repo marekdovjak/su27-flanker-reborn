@@ -345,3 +345,24 @@ TEST_CASE("scene: the sky's bands' ground levels and the styles")
     CHECK(meshStyle(t, 16) == &t.meshStyles[16]);
     CHECK(meshStyle(t, -1) == nullptr);
 }
+
+TEST_CASE("scene: the sky's band above the horizon and a band's colour seen as one")
+{
+    data::PictureTables t = sampleTables();
+    REQUIRE(horizonSkyBand(t) == &t.skyBands[1]); // the ground's from 2 on
+    data::FramePalette palette{};
+    palette[10 + 3] = {200, 100, 0};
+    palette[10 + 7] = {0, 50, 255};
+    data::SkyBandRecord band{0, 3, 7, 0};
+    // Pattern 0 clear: the second colour; a pattern past the table: solid, the colour.
+    CHECK(bandColour(t, band, palette) == data::Rgb{0, 50, 255});
+    band.pattern = static_cast<uint8_t>(t.fillPatterns.size());
+    CHECK(bandColour(t, band, palette) == data::Rgb{200, 100, 0});
+    // Half the 4 x 4 bits set (only the low 4 bits of rows 0..3 count): the mean, rounded.
+    t.fillPatterns[3] = {0xF5, 0x0A, 0x05, 0xFA, 0xFF, 0xFF, 0xFF, 0xFF};
+    band.pattern = 3;
+    CHECK(bandColour(t, band, palette) == data::Rgb{100, 75, 128});
+
+    t.skyBandsHead = {0, 3};
+    CHECK(horizonSkyBand(t) == nullptr);
+}

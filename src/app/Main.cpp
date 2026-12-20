@@ -7,6 +7,7 @@
 #include "app/Files.h"
 #include "app/Flight.h"
 #include "app/GameCheck.h"
+#include "app/Settings.h"
 #include "app/ViewerPages.h"
 #include "app/WindowFlight.h"
 #include "data/GameFiles.h"
@@ -95,7 +96,11 @@ int run(const reborn::app::Options& options, Viewer* viewer)
     platform::WindowSettings settings;
     settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
     settings.title = "Su-27 Flanker Reborn";
-    settings.hidden = options.frames == 0;
+    settings.hidden = options.frames == 0 || options.hiddenWindow;
+    if (!settings.hidden)
+    {
+        settings.fullscreen = app::loadSettings(options).fullscreen; // the settings', or --fullscreen
+    }
     if (!display.open(settings, viewer != nullptr))
     {
         return kExitFailed;
@@ -125,8 +130,8 @@ int run(const reborn::app::Options& options, Viewer* viewer)
             }
             else if (event.type == platform::EventType::KeyDown && event.key == platform::Key::F12 && !event.repeat)
             {
-                // F12 will cycle the picture: modern, classic flat, classic smooth (architecture.md).
-                logf("F12: the picture's mode (its renderers come later)");
+                // F12 cycles the pictures of a flight (app.md "A flight in the window"); here only logged.
+                logf("F12: the picture's mode (a flight's)");
             }
             else if (event.type == platform::EventType::KeyDown && viewer != nullptr)
             {

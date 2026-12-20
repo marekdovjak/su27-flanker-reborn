@@ -4,6 +4,7 @@
 // the meshes' styles chosen as the original chooses them. Through core's x86 layer.
 #pragma once
 
+#include "data/Palette.h"
 #include "data/PictureTables.h"
 
 #include <array>
@@ -71,5 +72,14 @@ inline const data::MeshStyleRecord* meshStyle(const data::PictureTables& tables,
                ? nullptr
                : &tables.meshStyles[static_cast<size_t>(style)];
 }
+
+// The band of the sky just above the horizon (the last before the ground's); null when the table has none.
+const data::SkyBandRecord* horizonSkyBand(const data::PictureTables& tables);
+
+// A band's colour seen as one: its two colours (frame indices: the game's colour + kGameColourBase) mixed by the share
+// of set bits in its 4 x 4 fill pattern (set: the colour, clear: the second, as the software driver fills a band),
+// through the frame's palette, each channel rounded to the nearest.
+data::Rgb bandColour(const data::PictureTables& tables, const data::SkyBandRecord& band,
+                     const data::FramePalette& palette);
 
 } // namespace reborn::scene

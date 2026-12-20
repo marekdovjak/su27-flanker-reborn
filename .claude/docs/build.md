@@ -35,7 +35,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
 - `tests/gl/` — `reborn_gl_tests`, the GL layer drawn in a hidden window and read back (`render-gl.md` "Tests").
-- `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture (`app.md` "Tests").
+- `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture, and
+  `reborn_frame_times_check`, a `--frame-times` file read back (`app.md` "Tests").
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
   exit code and output checked (`trace.md` "Tests"); `ReferencePair.cmake`, a reference flight's two recordings
   compared (`verification.md` "The reference flights"); `SimFlight.cmake`, a reference flight run by the simulation and
@@ -123,8 +124,9 @@ it is relative; nothing of a machine is in it.
   (`$(RebornRoot)...`, `$(RebornThirdPartyDir)...`), MASM per platform (`X86Cpu.asm` x64, `OriginalCall.asm` Win32
   with `/safeseh`), the system libraries of the link line, and project references from CMake's dependencies (an
   executable references every library it links: MSBuild does not pass static libraries on). A target the x86 preset
-  does not build (`reborn`, `platform`, `render_gl`, `render_modern`, SDL3, `reborn_capture_check`) has only x64 and
-  is not built in the solution's x86. An interface library (`core`, `audio`, `render_modern`) is a utility
+  does not build (`reborn`, `platform`, `render_gl`, `render_modern`, SDL3, `reborn_capture_check`,
+  `reborn_frame_times_check`) has only x64 and is not built in the solution's x86. An interface library (`core`,
+  `audio`) is a utility
   project with its folder's headers.
 - **`vs/Reborn.props`** (by hand, imported by every project): `RebornRoot`, the toolset of the MSBuild that runs
   (`$(DefaultPlatformToolset)`: v145 under VS 2026, v143 under VS 2022), outputs in `build/vs/<platform>/<config>/`
@@ -257,7 +259,8 @@ CMake (empty: the tests that need them are skipped).
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
   `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
-  built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app); `platform` nothing of
+  built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
+  `render_modern` is built with the app, M5 step 12 brings its portable code to Linux, the Mac and Symbian); `platform` nothing of
   the game. A `DEPENDS` outside the table stops the configure.
 - **Neither renderer uses the other**: what both read of the picture (the objects' models, the map's blocks each keeps
   in its own cache, the scene's slots, the colour words' resolution and shades, a part's commands decoded, the bands

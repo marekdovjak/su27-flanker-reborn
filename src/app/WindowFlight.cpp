@@ -5,8 +5,11 @@
 #include "app/Files.h"
 #include "app/Flight.h"
 #include "app/FlightPictures.h"
+#include "app/FrameTimesFile.h"
+#include "app/Settings.h"
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
+#include "render/modern/ModernRenderer.h"
 #include "sim/Keys.h"
 #include "sim/World.h"
 
@@ -21,6 +24,19 @@ namespace reborn::app
 namespace
 {
 constexpr int kExitFailed = 1;
+constexpr uint16_t kScanF12 = 0x58; // F12's place (set 1): the program's key, never the game's
+
+// The picture's modes F12 cycles (classic smooth joins in M6f).
+enum class Mode : uint8_t
+{
+    Modern,
+    Classic
+};
+
+const char* modeName(Mode mode)
+{
+    return mode == Mode::Modern ? "the modern picture" : "classic flat";
+}
 
 std::string baseName(const std::string& path)
 {
@@ -62,6 +78,7 @@ int runWindowFlight(const Options& options)
     {
         return kExitFailed;
     }
+    const data::ProgramSettings settings = loadSettings(options);
     // The keys the window gives go into the trace's scripted controls: its head is written at the end.
     if (!options.trace.empty())
     {
@@ -69,7 +86,8 @@ int runWindowFlight(const Options& options)
     }
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
-    pictures.drawEveryPicture();
+    Mode mode = settings.renderer == data::RendererSetting::Classic ? Mode::Classic : Mode::Modern;
+    pictures.drawEveryPicture(mode == Mode::Classic);
     setup.pictures = &pictures;
 
     sim::FlightRun run(files.files, setup, files.host);
@@ -86,23 +104,68 @@ int runWindowFlight(const Options& options)
 
     // --frames 0: the flight loaded, no window, no frame.
     Display display;
+    render::modern::ModernRenderer modern;
+    GpuTimer gpuTimer;
+    FrameTimesFile frameTimes;
+    bool modernMade = false;
+    const uint32_t displayClock = options.displayClock;
     if (options.frames != 0)
     {
-        platform::WindowSettings settings;
-        settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
+        platform::WindowSettings window;
+        window.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
         const std::string title = "Su-27 Flanker Reborn: " + flightName;
-        settings.title = title.c_str();
-        if (!display.open(settings, true))
+        window.title = title.c_str();
+        window.samples = static_cast<int32_t>(settings.antialiasing);
+        window.fullscreen = settings.fullscreen;
+        window.hidden = options.hiddenWindow;
+        // The display clock waits for nothing.
+        window.swapInterval = displayClock != 0                           ? platform::SwapInterval::Off
+                              : settings.swap == data::SwapSetting::Off   ? platform::SwapInterval::Off
+                              : settings.swap == data::SwapSetting::Vsync ? platform::SwapInterval::Vsync
+                                                                          : platform::SwapInterval::Adaptive;
+        if (!display.open(window, true))
         {
             return kExitFailed;
         }
+        if (!modern.create(display.gl))
+        {
+            platform::log("The modern renderer cannot be made");
+            return kExitFailed;
+        }
+        modernMade = true;
+        if (pictures.tables() != nullptr)
+        {
+            modern.setTables(*pictures.tables());
+        }
         display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
         display.presenter.setPalette(pictures.palette());
+        if (!options.frameTimes.empty())
+        {
+            gpuTimer.create(display.gl);
+            data::FrameTimesHead head;
+            const std::string writer = files.writer;
+            head.writer = writer;
+            head.displayMilliHz = display.window.refreshMilliHz();
+            head.displayClockHz = displayClock;
+            if (!frameTimes.open(options.frameTimes, head))
+            {
+                return kExitFailed;
+            }
+        }
+        const uint32_t milliHz = display.window.refreshMilliHz();
+        platform::log(
+            (std::string("The picture: ") + modeName(mode) + "; the display " +
+             (milliHz != 0 ? std::to_string(milliHz / 1000) + "." + std::to_string(milliHz % 1000 / 100) + " Hz"
+                           : std::string("of an unknown rate")) +
+             (displayClock != 0 ? ", the loop's clock " + std::to_string(displayClock) + " Hz" : "") + ", " +
+             std::to_string(display.window.samples()) + " samples")
+                .c_str());
     }
 
-    // The frames: each due as the pacing says (FrameClock::pace at its start, present at its end; at most 32 a
-    // second), its picture shown at every refresh of the display until the next. The window left pauses the flight
-    // (not with --frames: a test's run must not hang on where the keyboard is).
+    // The loop, at every refresh of the display: the events; the next simulation frame when it is due (paced as the
+    // original: FrameClock::pace at its start, present at its end; at most 32 a second); the picture of the mode
+    // shown from the latest frame; the swap. The window left pauses the flight (not with --frames: a test's run must
+    // not hang on where the keyboard is).
     sim::World& world = run.world();
     sim::FrameClock& clock = world.frameClock;
     const bool pauseWhenLeft = options.frames < 0;
@@ -110,10 +173,25 @@ int runWindowFlight(const Options& options)
     std::vector<uint8_t> keys; // the window's codes for the next frame
     size_t nextPress = 0;
     int64_t frames = 0;
+    uint64_t refreshes = 0;
+    uint32_t switches = 0;  // F12 pressed, not taken yet
+    uint64_t switched = 0;  // F12's switches taken
+    uint64_t missedAll = 0; // refreshes missed
     bool running = options.frames != 0;
     bool first = true;
     bool failed = false;
     std::array<uint8_t, 2> codes{};
+    const uint64_t startUs = platform::microseconds();
+    uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
+    uint64_t lastSwapUs = 0;
+    // The loop's clock: the wall clock's, or with --display-clock a refresh of that rate per picture.
+    const auto loopUs = [&]() -> uint64_t
+    { return displayClock != 0 ? startUs + refreshes * 1000000u / displayClock : platform::microseconds(); };
+    const auto giveKey = [&](uint16_t place, bool pressed)
+    {
+        const size_t count = pressed ? windowKeys.pressed(place, codes) : windowKeys.released(place, codes);
+        keys.insert(keys.end(), codes.begin(), codes.begin() + static_cast<std::ptrdiff_t>(count));
+    };
     while (running)
     {
         platform::Event event;
@@ -140,20 +218,17 @@ int runWindowFlight(const Options& options)
                 break;
             case platform::EventType::KeyDown:
             case platform::EventType::KeyUp:
-                if (event.key == platform::Key::F12)
+                if (event.key == platform::Key::F12 || event.scanCode == kScanF12)
                 {
-                    // F12 is the program's: the picture's mode (modern comes in M5), never the game's.
+                    // F12 is the program's: the picture's mode at this refresh, never the game's.
                     if (event.type == platform::EventType::KeyDown && !event.repeat)
                     {
-                        platform::log("F12: the picture's mode (classic flat; the modern picture comes later)");
+                        ++switches;
                     }
                 }
                 else if (event.scanCode != 0)
                 {
-                    const size_t count = event.type == platform::EventType::KeyDown
-                                             ? windowKeys.pressed(event.scanCode, codes)
-                                             : windowKeys.released(event.scanCode, codes);
-                    keys.insert(keys.end(), codes.begin(), codes.begin() + static_cast<std::ptrdiff_t>(count));
+                    giveKey(event.scanCode, event.type == platform::EventType::KeyDown);
                 }
                 break;
             }
@@ -163,85 +238,223 @@ int runWindowFlight(const Options& options)
             break;
         }
 
-        const uint32_t now = static_cast<uint32_t>(platform::milliseconds());
-        if (!clock.paused && (first || static_cast<int32_t>(now - clock.nextDueMs) >= 0))
+        const uint64_t refreshUs = loopUs();
+        const uint32_t now = static_cast<uint32_t>(refreshUs / 1000);
+        const bool frameDue = !clock.paused && (first || static_cast<int32_t>(now - clock.nextDueMs) >= 0);
+        if (frameDue)
         {
-            first = false;
-            // --press: the keys given before this frame, as the window gives them.
+            // --press: the keys given before this frame, as the window gives them (F12 the program's).
             for (; nextPress < presses.size() && presses[nextPress].step <= static_cast<uint64_t>(frames); ++nextPress)
             {
                 const uint16_t place = sim::windowScanCode(presses[nextPress].code);
-                const size_t count =
-                    presses[nextPress].pressed ? windowKeys.pressed(place, codes) : windowKeys.released(place, codes);
-                keys.insert(keys.end(), codes.begin(), codes.begin() + static_cast<std::ptrdiff_t>(count));
+                if (place == kScanF12)
+                {
+                    switches += presses[nextPress].pressed ? 1 : 0;
+                }
+                else
+                {
+                    giveKey(place, presses[nextPress].pressed);
+                }
             }
+        }
+        // F12: modern and classic flat in turn, from this refresh on.
+        const bool switchedNow = switches != 0;
+        const Mode before = mode;
+        for (; switches != 0; --switches)
+        {
+            mode = mode == Mode::Modern ? Mode::Classic : Mode::Modern;
+            ++switched;
+            platform::log((std::string("F12: ") + modeName(mode)).c_str());
+        }
+        if (mode != before)
+        {
+            pictures.drawEveryPicture(mode == Mode::Classic);
+        }
+
+        int64_t frameUs = -1;
+        if (frameDue)
+        {
+            first = false;
             for (const uint8_t code : keys)
             {
                 run.windowKey(code);
             }
             keys.clear();
+            const uint64_t frameStart = platform::microseconds();
             const bool flying = run.windowFrame(now);
+            frameUs = static_cast<int64_t>(platform::microseconds() - frameStart);
             ++frames;
-            clock.present(static_cast<uint32_t>(platform::milliseconds()));
+            latestFrameUs = refreshUs;
+            clock.present(displayClock != 0 ? now : static_cast<uint32_t>(platform::milliseconds()));
             if (!pictures.error().empty())
             {
                 platform::log(pictures.error().c_str());
                 failed = true;
                 break;
             }
-            display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
-            display.presenter.setPalette(pictures.palette());
             if (!flying || (options.frames > 0 && frames >= options.frames))
             {
                 running = false;
             }
         }
-        const uint64_t before = platform::milliseconds();
-        display.present();
-        if (platform::milliseconds() - before < 2)
+
+        // The picture of the mode shown from the latest frame.
+        int32_t width = 0;
+        int32_t height = 0;
+        display.window.pixelSize(width, height);
+        const uint64_t drawStart = platform::microseconds();
+        const bool gpuMeasured = frameTimes.isOpen() && gpuTimer.begin();
+        if (mode == Mode::Classic)
+        {
+            if (frameDue || mode != before)
+            {
+                pictures.drawLatest(world); // drawn already when the frame ran in classic flat
+                display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
+                display.presenter.setPalette(pictures.palette());
+            }
+            display.presenter.draw(width, height);
+        }
+        else
+        {
+            modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestFrameUs), width, height);
+        }
+        if (gpuMeasured)
+        {
+            gpuTimer.end();
+        }
+        const int64_t cpuUs = static_cast<int64_t>(platform::microseconds() - drawStart);
+        const uint64_t swapStart = platform::microseconds();
+        display.window.swap();
+        const uint64_t swapEnd = platform::microseconds();
+
+        // The refresh's times: missed refreshes by the swap's interval against the display's period (vsync only).
+        const uint32_t milliHz = display.window.refreshMilliHz();
+        const platform::SwapInterval swap = display.window.swapInterval();
+        const int64_t intervalUs = refreshes == 0 ? 0 : static_cast<int64_t>(swapEnd - lastSwapUs);
+        uint32_t missed = 0;
+        if (displayClock == 0 && milliHz != 0 && swap != platform::SwapInterval::Off && refreshes != 0)
+        {
+            const int64_t periodUs = static_cast<int64_t>(1000000000ull / milliHz);
+            if (intervalUs * 2 > periodUs * 3)
+            {
+                missed = static_cast<uint32_t>((intervalUs + periodUs / 2) / periodUs - 1);
+            }
+        }
+        missedAll += missed;
+        lastSwapUs = swapEnd;
+        if (frameTimes.isOpen())
+        {
+            data::FrameTimeRecord record;
+            record.refresh = refreshes;
+            record.timeUs = static_cast<int64_t>(refreshUs - startUs);
+            record.intervalUs = intervalUs;
+            record.swap = displayClock != 0                       ? data::FrameTimesSwap::Clock
+                          : swap == platform::SwapInterval::Off   ? data::FrameTimesSwap::Off
+                          : swap == platform::SwapInterval::Vsync ? data::FrameTimesSwap::Vsync
+                                                                  : data::FrameTimesSwap::Adaptive;
+            record.cpuUs = cpuUs;
+            record.frameUs = frameUs;
+            record.step = pictures.step();
+            record.sinceUs = static_cast<int64_t>(refreshUs - latestFrameUs);
+            record.missed = missed;
+            record.mode = mode == Mode::Modern ? data::FrameTimesMode::Modern : data::FrameTimesMode::Classic;
+            record.switched = switchedNow;
+            frameTimes.add(record, gpuMeasured);
+            frameTimes.flush(gpuTimer, false);
+        }
+        ++refreshes;
+        if (displayClock == 0 && swapEnd - swapStart < 200)
         {
             platform::sleep(1); // no vsync (or a hidden window): no busy loop
         }
     }
-    // --capture: the last picture shown, read back at its own size through the frame presenter.
+    // --capture: the last picture shown, read back at its own size (classic flat: 640 x 480 through the frame
+    // presenter, with its 8-bit picture beside it; modern: the window's size).
     if (!capture.empty() && frames > 0 && !failed)
     {
-        std::vector<uint8_t> rgba(static_cast<size_t>(FlightPictures::kWidth) * FlightPictures::kHeight * 4);
         std::string error;
-        if (!display.presenter.capture(rgba))
+        if (mode == Mode::Classic)
         {
-            platform::log("The capture cannot be drawn: the driver draws no picture off the window");
-            failed = true;
-        }
-        else if (!writeWholeFile(capture, bmpFromBottomUpRgba(rgba, FlightPictures::kWidth, FlightPictures::kHeight),
-                                 error))
-        {
-            platform::log(error.c_str());
-            failed = true;
-        }
-        else
-        {
-            platform::log(("Wrote " + capture + ": the picture of step " + std::to_string(pictures.step()) + ", " +
-                           std::to_string(FlightPictures::kWidth) + " x " + std::to_string(FlightPictures::kHeight))
-                              .c_str());
-            // Beside it the 8-bit picture the presenter was given, as a frame (frames.md): what it must show.
-            const std::string frame =
-                (capture.size() > 4 ? capture.substr(0, capture.size() - 4) : capture) + "-frame.bmp";
-            if (!pictures.writeShownFrame(world, frame, error))
+            std::vector<uint8_t> rgba(static_cast<size_t>(FlightPictures::kWidth) * FlightPictures::kHeight * 4);
+            if (!display.presenter.capture(rgba))
+            {
+                platform::log("The capture cannot be drawn: the driver draws no picture off the window");
+                failed = true;
+            }
+            else if (!writeWholeFile(capture,
+                                     bmpFromBottomUpRgba(rgba, FlightPictures::kWidth, FlightPictures::kHeight), error))
             {
                 platform::log(error.c_str());
                 failed = true;
             }
             else
             {
-                platform::log(("Wrote " + frame + ": its 8-bit picture and palette").c_str());
+                platform::log(("Wrote " + capture + ": the picture of step " + std::to_string(pictures.step()) + ", " +
+                               std::to_string(FlightPictures::kWidth) + " x " + std::to_string(FlightPictures::kHeight))
+                                  .c_str());
+                // Beside it the 8-bit picture the presenter was given, as a frame (frames.md): what it must show.
+                const std::string frame =
+                    (capture.size() > 4 ? capture.substr(0, capture.size() - 4) : capture) + "-frame.bmp";
+                if (!pictures.writeShownFrame(world, frame, error))
+                {
+                    platform::log(error.c_str());
+                    failed = true;
+                }
+                else
+                {
+                    platform::log(("Wrote " + frame + ": its 8-bit picture and palette").c_str());
+                }
             }
         }
+        else
+        {
+            int32_t width = 0;
+            int32_t height = 0;
+            display.window.pixelSize(width, height);
+            std::vector<uint8_t> rgba(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+            const uint64_t nowUs = loopUs();
+            if (width <= 0 || height <= 0 ||
+                !modern.capture(pictures.snapshot(), static_cast<int64_t>(nowUs - latestFrameUs), width, height, rgba))
+            {
+                platform::log("The capture cannot be drawn: the driver draws no picture off the window");
+                failed = true;
+            }
+            else if (!writeWholeFile(capture, bmpFromBottomUpRgba(rgba, width, height), error))
+            {
+                platform::log(error.c_str());
+                failed = true;
+            }
+            else
+            {
+                platform::log(("Wrote " + capture + ": the modern picture of step " + std::to_string(pictures.step()) +
+                               ", " + std::to_string(width) + " x " + std::to_string(height))
+                                  .c_str());
+            }
+        }
+    }
+    if (!frameTimes.close(gpuTimer))
+    {
+        failed = true;
+    }
+    else if (!options.frameTimes.empty() && options.frames != 0)
+    {
+        platform::log(("Wrote " + options.frameTimes + ": " + std::to_string(refreshes) + " refreshes").c_str());
+    }
+    gpuTimer.destroy();
+    if (modernMade)
+    {
+        modern.destroy();
     }
     display.close();
 
     const sim::FlightOutcome outcome = run.finish();
     platform::log(("Ended after " + std::to_string(frames) + " pictures").c_str());
+    if (refreshes != 0)
+    {
+        platform::log(("Refreshes: " + std::to_string(refreshes) + ", " + std::to_string(missedAll) +
+                       " missed; F12 switched " + std::to_string(switched) + " times")
+                          .c_str());
+    }
     if (failed || outcome.exitCode != 0)
     {
         return kExitFailed;

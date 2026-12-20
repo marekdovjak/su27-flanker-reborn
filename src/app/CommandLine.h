@@ -34,6 +34,13 @@ struct Options
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)
     bool outsideView = false; // --view outside with a flight: the outside view chosen at the first step (F2@0)
     std::string press;        // --press <script>: the window's keys given (Name@picture[+pictures],...)
+
+    // The display (app.md "A flight in the window", "The settings"): above the settings file's.
+    std::string renderer;      // --renderer modern|classic: the picture at the start; empty: the settings'
+    bool fullscreen = false;   // --fullscreen: borderless fullscreen at the start (else the settings')
+    uint32_t displayClock = 0; // --display-clock <hz>: the loop's clock on by a refresh of that rate per picture; 0 off
+    std::string frameTimes;    // --frame-times <file>: each refresh's times written there; empty: none
+    bool hiddenWindow = false; // --hidden-window: the window never shown (tests: drawn, swapped, never on the desktop)
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

@@ -1,0 +1,218 @@
+// data's files of this program itself: the frame times (--frame-times) written and read back, damaged ones refused;
+// the program's settings (reborn.ini) read leniently and written; every platform.
+#include "data/FrameTimes.h"
+#include "data/ProgramSettings.h"
+
+#include "unit/Test.h"
+
+#include <array>
+#include <cstdint>
+#include <limits>
+#include <span>
+#include <string_view>
+
+using namespace reborn::data;
+
+namespace
+{
+
+// A text built in a buffer of its own.
+struct Buffer
+{
+    std::array<char, 8192> bytes{};
+    size_t length = 0;
+
+    bool add(size_t written)
+    {
+        length += written;
+        return written != 0;
+    }
+    std::span<char> rest()
+    {
+        return std::span<char>(bytes).subspan(length);
+    }
+    std::string_view text() const
+    {
+        return std::string_view(bytes.data(), length);
+    }
+};
+
+FrameTimeRecord sampleRecord(uint64_t refresh)
+{
+    FrameTimeRecord record;
+    record.refresh = refresh;
+    record.timeUs = static_cast<int64_t>(refresh) * 6944;
+    record.intervalUs = refresh == 0 ? 0 : 6944;
+    record.swap = refresh % 2 == 0 ? FrameTimesSwap::Clock : FrameTimesSwap::Adaptive;
+    record.cpuUs = 120 + static_cast<int64_t>(refresh);
+    record.gpuUs = refresh == 1 ? -1 : 77;
+    record.frameUs = refresh % 4 == 0 ? 3100 : -1;
+    record.step = static_cast<uint32_t>(refresh / 4);
+    record.sinceUs = static_cast<int64_t>(refresh % 4) * 6944;
+    record.missed = refresh == 3 ? 2 : 0;
+    record.mode = refresh >= 2 ? FrameTimesMode::Classic : FrameTimesMode::Modern;
+    record.switched = refresh == 2;
+    return record;
+}
+
+bool sameRecord(const FrameTimeRecord& a, const FrameTimeRecord& b)
+{
+    return a.refresh == b.refresh && a.timeUs == b.timeUs && a.intervalUs == b.intervalUs && a.swap == b.swap &&
+           a.cpuUs == b.cpuUs && a.gpuUs == b.gpuUs && a.frameUs == b.frameUs && a.step == b.step &&
+           a.sinceUs == b.sinceUs && a.missed == b.missed && a.mode == b.mode && a.switched == b.switched;
+}
+
+} // namespace
+
+TEST_CASE("frame times: written and read back")
+{
+    Buffer buffer;
+    FrameTimesHead head;
+    head.writer = "reborn 0.5.0";
+    head.displayMilliHz = 143998;
+    head.displayClockHz = 144;
+    REQUIRE(buffer.add(formatFrameTimesHead(head, buffer.rest())));
+    for (uint64_t i = 0; i < 6; ++i)
+    {
+        REQUIRE(buffer.add(formatFrameTimeRecord(sampleRecord(i), buffer.rest())));
+    }
+
+    FrameTimesReader reader;
+    FrameTimesHead read;
+    REQUIRE(reader.open(buffer.text(), read) == FrameTimesError::None);
+    CHECK(read.writer == "reborn 0.5.0");
+    CHECK(read.displayMilliHz == 143998);
+    CHECK(read.displayClockHz == 144);
+    FrameTimeRecord record;
+    uint64_t count = 0;
+    while (reader.next(record))
+    {
+        CHECK(sameRecord(record, sampleRecord(count)));
+        ++count;
+    }
+    CHECK(reader.error() == FrameTimesError::None);
+    CHECK(count == 6);
+}
+
+TEST_CASE("frame times: a line that does not fit is not written")
+{
+    std::array<char, 10> small{};
+    CHECK(formatFrameTimeRecord(sampleRecord(1), small) == 0);
+    CHECK(formatFrameTimesHead(FrameTimesHead{}, small) == 0);
+    std::array<char, kMaxFrameTimeLine> line{};
+    FrameTimeRecord wide = sampleRecord(1);
+    wide.refresh = std::numeric_limits<uint64_t>::max();
+    wide.timeUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.intervalUs = std::numeric_limits<int64_t>::max();
+    wide.cpuUs = std::numeric_limits<int64_t>::max();
+    wide.gpuUs = std::numeric_limits<int64_t>::max();
+    wide.frameUs = std::numeric_limits<int64_t>::max();
+    wide.sinceUs = std::numeric_limits<int64_t>::max();
+    wide.step = std::numeric_limits<uint32_t>::max();
+    wide.missed = std::numeric_limits<uint32_t>::max();
+    wide.swap = FrameTimesSwap::Adaptive;
+    CHECK(formatFrameTimeRecord(wide, line) != 0);
+}
+
+TEST_CASE("frame times: damaged files refused")
+{
+    FrameTimesReader reader;
+    FrameTimesHead head;
+    CHECK(reader.open("", head) == FrameTimesError::NotFrameTimes);
+    CHECK(reader.open("reborn-trace 1\n", head) == FrameTimesError::NotFrameTimes);
+    CHECK(reader.open("reborn-frame-times 2\n", head) == FrameTimesError::NewerVersion);
+    CHECK(reader.open("reborn-frame-times 1\nwriter x\n", head) == FrameTimesError::NoColumns);
+    CHECK(reader.open("reborn-frame-times 1\nfrobnicate 3\n", head) == FrameTimesError::BadHead);
+    CHECK(reader.open("reborn-frame-times 1\ndisplay_millihz x\n", head) == FrameTimesError::BadHead);
+    CHECK(reader.open("reborn-frame-times 1\ncolumns refresh time_us\n", head) == FrameTimesError::NoColumns);
+
+    // Columns separated by tabs and extra spaces read.
+    const std::string_view spaced = "reborn-frame-times 1\r\n"
+                                    "columns  refresh\ttime_us interval_us swap cpu_us gpu_us frame_us step since_us "
+                                    "missed mode switch\r\n"
+                                    "\n"
+                                    "0 0 0 vsync 1 -1 -1 0 0 0 modern 0\r\n"
+                                    "1 16666 16666 warp 1 -1 -1 0 0 0 modern 0\n";
+    REQUIRE(reader.open(spaced, head) == FrameTimesError::None);
+    FrameTimeRecord record;
+    REQUIRE(reader.next(record));
+    CHECK(record.swap == FrameTimesSwap::Vsync);
+    CHECK(record.gpuUs == -1);
+    CHECK_FALSE(reader.next(record));
+    CHECK(reader.error() == FrameTimesError::BadRecord);
+    CHECK(reader.line() == 5);
+
+    // A field too many, one missing, a mode unknown, a switch not 0 or 1.
+    for (const std::string_view line :
+         {std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 0 9"),
+          std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern"), std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 smooth 0"),
+          std::string_view("0 0 0 vsync 1 -1 -1 0 0 0 modern 2"),
+          std::string_view("-1 0 0 vsync 1 -1 -1 0 0 0 modern 0")})
+    {
+        Buffer buffer;
+        REQUIRE(buffer.add(formatFrameTimesHead(FrameTimesHead{}, buffer.rest())));
+        for (const char c : line)
+        {
+            buffer.bytes[buffer.length++] = c;
+        }
+        REQUIRE(reader.open(buffer.text(), head) == FrameTimesError::None);
+        CHECK_FALSE(reader.next(record));
+        CHECK(reader.error() == FrameTimesError::BadRecord);
+    }
+}
+
+TEST_CASE("program settings: read leniently, written and read back")
+{
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 4> problems{};
+    const std::string_view text = "# a comment\n"
+                                  "renderer = Classic   # the original's\r\n"
+                                  "fullscreen=on\n"
+                                  "antialiasing = 3\n"
+                                  "ground-distance = 16\n"
+                                  "object-distance = 0\n"
+                                  "detail = 3\n"
+                                  "smooth = predict\n"
+                                  "swap = vsync\n"
+                                  "speed = 11\n"
+                                  "just words\n";
+    const size_t count = readProgramSettings(text, settings, problems);
+    CHECK(settings.renderer == RendererSetting::Classic);
+    CHECK(settings.fullscreen);
+    CHECK(settings.antialiasing == ProgramSettings{}.antialiasing); // 3 refused: the default kept
+    CHECK(settings.groundDistance == 16);
+    CHECK(settings.objectDistance == ProgramSettings{}.objectDistance);
+    CHECK(settings.detail == 3);
+    CHECK(settings.smooth == SmoothSetting::Predict);
+    CHECK(settings.swap == SwapSetting::Vsync);
+    REQUIRE(count == 4);
+    CHECK(problems[0].line == 4);
+    CHECK(problems[1].line == 6);
+    CHECK(problems[2].line == 10);
+    CHECK(problems[3].line == 11);
+
+    std::array<char, kMaxProgramSettingsText> written{};
+    const size_t length = writeProgramSettings(settings, written);
+    REQUIRE(length != 0);
+    ProgramSettings again;
+    CHECK(readProgramSettings(std::string_view(written.data(), length), again, problems) == 0);
+    CHECK(again.renderer == settings.renderer);
+    CHECK(again.fullscreen == settings.fullscreen);
+    CHECK(again.antialiasing == settings.antialiasing);
+    CHECK(again.swap == settings.swap);
+    CHECK(again.groundDistance == settings.groundDistance);
+    CHECK(again.objectDistance == settings.objectDistance);
+    CHECK(again.detail == settings.detail);
+    CHECK(again.smooth == settings.smooth);
+
+    // The defaults written read as the defaults; a buffer too small writes nothing.
+    const ProgramSettings defaults;
+    const size_t defaultLength = writeProgramSettings(defaults, written);
+    REQUIRE(defaultLength != 0);
+    ProgramSettings read;
+    read.renderer = RendererSetting::Classic;
+    CHECK(readProgramSettings(std::string_view(written.data(), defaultLength), read, problems) == 0);
+    CHECK(read.renderer == RendererSetting::Modern);
+    std::array<char, 16> small{};
+    CHECK(writeProgramSettings(defaults, small) == 0);
+}

@@ -335,7 +335,13 @@ renderer; F12 switched during the flight; sound off; irregular drawing times. Al
 random moments: the same trace as the original's. The window's (M4 step 10, `app.md` "A flight in the window"):
 `app-window-keys`, `T_FREEF.MIS` flown in the window by its wall clock with a key script (sped up by Ctrl+A, F2 and F1
 on the way): the same trace as the same command line headless (**verified** 2026-12-20, 1,200 steps in about 90
-frames).
+frames). F12 and the display's rate (M5 step 3): `app-window-f12`, the same flight at a display clock of 144 Hz
+(`--display-clock 144`: the loop's clock a refresh of 1/144 s per picture, no waiting) with F12 pressed five times
+(`--press`: modern, classic flat and back), the same trace as headless; its `--frame-times` read back by
+`reborn_frame_times_check` (five switches, each the mode's change, a refresh of 1/144 s per line, nothing missed).
+The window tests run their window hidden (`--hidden-window`), each in its own user's folder (`--user`: the settings'
+defaults, so the modern picture at the start). The rest of the list (each smooth way, irregular refreshes, the window's
+sizes, the multipliers) is M5 step 10.
 
 ## Record and replay
 

@@ -158,6 +158,27 @@ bool Window::setFullscreen(bool fullscreen)
     return SDL_SetWindowFullscreen(window, fullscreen);
 }
 
+uint32_t Window::refreshMilliHz() const
+{
+    if (window_ == nullptr)
+    {
+        return 0;
+    }
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(static_cast<SDL_Window*>(window_));
+    const SDL_DisplayMode* mode = display != 0 ? SDL_GetCurrentDisplayMode(display) : nullptr;
+    if (mode == nullptr || mode->refresh_rate <= 0.0f)
+    {
+        return 0;
+    }
+    if (mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0)
+    {
+        return static_cast<uint32_t>((static_cast<uint64_t>(mode->refresh_rate_numerator) * 1000 +
+                                      static_cast<uint64_t>(mode->refresh_rate_denominator) / 2) /
+                                     static_cast<uint64_t>(mode->refresh_rate_denominator));
+    }
+    return static_cast<uint32_t>(mode->refresh_rate * 1000.0f + 0.5f);
+}
+
 bool Window::fullscreen() const
 {
     return window_ != nullptr && (SDL_GetWindowFlags(static_cast<SDL_Window*>(window_)) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -484,6 +505,11 @@ bool pollEvent(Event& event)
 uint64_t milliseconds()
 {
     return SDL_GetTicks();
+}
+
+uint64_t microseconds()
+{
+    return SDL_GetTicksNS() / 1000;
 }
 
 void sleep(uint32_t ms)

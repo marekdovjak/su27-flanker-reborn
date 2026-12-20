@@ -1,0 +1,110 @@
+// The frame times of a flight in the window (reborn's --frame-times), this project's own text format: a head (the
+// format's name and version, the writer, the display's rate, the loop's clock), the columns' line, then a line per
+// refresh of the display: its time, the swap's interval, the renderer's CPU and GPU time, the simulation frame's time,
+// the step drawn and the time since it, the refreshes missed, the picture's mode and an F12 switch
+// (.claude/docs/app.md "The frame times"). Written line by line and read back; portable.
+#pragma once
+
+#include "core/Types.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace reborn::data
+{
+
+inline constexpr std::string_view kFrameTimesMagic = "reborn-frame-times";
+inline constexpr uint32_t kFrameTimesVersion = 1;
+// The columns of a record's line, in order.
+inline constexpr std::string_view kFrameTimesColumns =
+    "columns refresh time_us interval_us swap cpu_us gpu_us frame_us step since_us missed mode switch";
+
+// How the refresh's swap waited (platform's SwapInterval), or the display clock (--display-clock: no wait).
+enum class FrameTimesSwap : uint8_t
+{
+    Off,
+    Vsync,
+    Adaptive,
+    Clock
+};
+
+// The picture's mode a refresh drew.
+enum class FrameTimesMode : uint8_t
+{
+    Modern,
+    Classic
+};
+
+struct FrameTimesHead
+{
+    std::string_view writer;     // "reborn <version>"
+    uint32_t displayMilliHz = 0; // the display's refresh rate in 1/1000 Hz as the system gives it; 0 unknown
+    uint32_t displayClockHz = 0; // --display-clock's rate; 0: the wall clock
+};
+
+struct FrameTimeRecord
+{
+    uint64_t refresh = 0;   // from 0
+    int64_t timeUs = 0;     // the loop's clock at the refresh's start, from the first refresh's
+    int64_t intervalUs = 0; // the wall clock from the swap before to this refresh's swap (0 at the first)
+    FrameTimesSwap swap = FrameTimesSwap::Vsync;
+    int64_t cpuUs = 0;    // the renderer's CPU time
+    int64_t gpuUs = -1;   // the renderer's GPU time; -1 not measured (no timer queries, or a disjoint result)
+    int64_t frameUs = -1; // the simulation frame's time run in this refresh; -1 none ran
+    uint32_t step = 0;    // the step the picture drew (the trace's number of the last step run)
+    int64_t sinceUs = 0;  // the loop's clock since that step's frame ran
+    uint32_t missed = 0;  // refreshes missed before this one's swap (by the swap's interval; 0 with the clock)
+    FrameTimesMode mode = FrameTimesMode::Modern;
+    bool switched = false; // F12 switched the mode at this refresh
+};
+
+std::string_view frameTimesSwapName(FrameTimesSwap swap);
+std::string_view frameTimesModeName(FrameTimesMode mode);
+
+// The head's lines (with the columns' line) into `out`: their length, 0 when it does not fit.
+size_t formatFrameTimesHead(const FrameTimesHead& head, std::span<char> out);
+// A record's line (with its end) into `out`: its length, 0 when it does not fit (kMaxFrameTimeLine always does).
+inline constexpr size_t kMaxFrameTimeLine = 256;
+size_t formatFrameTimeRecord(const FrameTimeRecord& record, std::span<char> out);
+
+enum class FrameTimesError : uint8_t
+{
+    None,
+    NotFrameTimes, // the first line is not the format's name
+    NewerVersion,  // a version this program does not read
+    BadHead,       // a head line that is no known word with its value
+    NoColumns,     // the columns' line missing or other than this version's
+    BadRecord,     // a record's line with a field missing, too many or one that does not read
+};
+
+std::string_view frameTimesErrorText(FrameTimesError error);
+
+// The frame times read from their text (which must live as long as the reader and the head's views): the head by
+// open, then the records one by one.
+class FrameTimesReader
+{
+public:
+    FrameTimesError open(std::string_view text, FrameTimesHead& head);
+    // The next record: false at the end or on an error (error() says which).
+    bool next(FrameTimeRecord& record);
+    FrameTimesError error() const
+    {
+        return error_;
+    }
+    // The line of the error, from 1.
+    uint32_t line() const
+    {
+        return line_;
+    }
+
+private:
+    bool nextLine(std::string_view& line);
+
+    std::string_view rest_;
+    FrameTimesError error_ = FrameTimesError::None;
+    uint32_t line_ = 0;
+};
+
+} // namespace reborn::data

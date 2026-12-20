@@ -90,6 +90,8 @@ public:
     // window stays as it is.
     bool setFullscreen(bool fullscreen);
     bool fullscreen() const;
+    // The refresh rate of the window's display in 1/1000 Hz as the system gives it; 0 when it is not known.
+    uint32_t refreshMilliHz() const;
     // What the context got: the window's samples (0 none) and depth bits.
     int32_t samples() const
     {
@@ -183,6 +185,8 @@ bool pollEvent(Event& event);
 
 // A monotonic clock in milliseconds from some moment before the first call.
 uint64_t milliseconds();
+// The same clock in microseconds (the frame times).
+uint64_t microseconds();
 // The program waits at least so many milliseconds.
 void sleep(uint32_t ms);
 

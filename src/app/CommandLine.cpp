@@ -83,9 +83,47 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.headless = true;
         }
+        else if (argument == "--fullscreen")
+        {
+            options.fullscreen = true;
+        }
+        else if (argument == "--hidden-window")
+        {
+            options.hiddenWindow = true;
+        }
+        else if (argument == "--renderer")
+        {
+            std::string_view kind;
+            if (!value(kind))
+            {
+                return false;
+            }
+            if (kind != "modern" && kind != "classic")
+            {
+                error = "--renderer takes modern or classic: " + std::string(kind);
+                return false;
+            }
+            options.renderer = kind;
+        }
+        else if (argument == "--display-clock")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            uint32_t hz = 0;
+            const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), hz);
+            if (result != std::errc{} || end != text.data() + text.size() || hz < 1 || hz > 1000)
+            {
+                error = "--display-clock needs a refresh rate from 1 to 1000 Hz: " + std::string(text);
+                return false;
+            }
+            options.displayClock = hz;
+        }
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
-                 argument == "--press")
+                 argument == "--press" || argument == "--frame-times")
         {
             std::string_view text;
             if (!value(text))
@@ -98,13 +136,14 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                         (argument == "--keys" || argument == "--press" ? " needs a script" : " needs a file");
                 return false;
             }
-            std::string& target = argument == "--play"         ? options.play
-                                  : argument == "--mission"    ? options.mission
-                                  : argument == "--trace"      ? options.trace
-                                  : argument == "--keys"       ? options.keys
-                                  : argument == "--clock-from" ? options.clockFrom
-                                  : argument == "--press"      ? options.press
-                                                               : options.controlsFrom;
+            std::string& target = argument == "--play"          ? options.play
+                                  : argument == "--mission"     ? options.mission
+                                  : argument == "--trace"       ? options.trace
+                                  : argument == "--keys"        ? options.keys
+                                  : argument == "--clock-from"  ? options.clockFrom
+                                  : argument == "--press"       ? options.press
+                                  : argument == "--frame-times" ? options.frameTimes
+                                                                : options.controlsFrom;
             target = text;
         }
         else if (argument == "--steps" || argument == "--seed" || argument == "--split" ||
@@ -235,6 +274,18 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--press needs the window: it gives the window's keys (without --headless)";
         return false;
     }
+    if ((!flight || options.headless) &&
+        (!options.renderer.empty() || options.displayClock != 0 || !options.frameTimes.empty()))
+    {
+        error = "--renderer, --display-clock and --frame-times need a flight in the window: --play <track> or "
+                "--mission <file> without --headless";
+        return false;
+    }
+    if (options.headless && (options.fullscreen || options.hiddenWindow))
+    {
+        error = "--fullscreen and --hidden-window need a window (without --headless)";
+        return false;
+    }
     if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() ||
                                     !options.keys.empty() || !options.clockFrom.empty()))
     {
@@ -286,14 +337,16 @@ const char* usage()
            "              [--gl es2|core]\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
-           "              [--view outside] [--capture <file>] [--frames <n>]       (a flight in the window)\n"
+           "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
+           "              [--fullscreen] [--display-clock <hz>] [--frame-times <file>]  (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
            "       (both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside])\n"
            "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
-           "  view; S pauses, Ctrl+A speeds the time up; Escape (or closing the window) ends the flight\n"
+           "  view; S pauses, Ctrl+A speeds the time up; F12 the picture (modern, classic flat); Alt+Enter\n"
+           "  fullscreen; Escape (or closing the window) ends the flight\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
            "  --view [<file>]   the data viewer: the game's palette, pictures and fonts, from the page of the file\n"
            "                    (sw00.img, SU27.PCX, fint8x16.fnt, palette, ...); keys: Right, Left, Page Down,\n"
@@ -304,6 +357,8 @@ const char* usage()
            "  --user <folder>   the user's folder, in place of the system's\n"
            "  --frames <n>      end after n pictures (a flight's: its frames; for tests)\n"
            "  --gl es2|core     the window's OpenGL: es2 an OpenGL ES 2.0 context, core desktop GL 3.3 (default)\n"
+           "  --fullscreen      borderless fullscreen at the start (also the settings' fullscreen = on)\n"
+           "  --hidden-window   the window drawn but never shown (for tests)\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
            "  --headless        no window: the flight's steps as fast as they run\n"
@@ -320,6 +375,12 @@ const char* usage()
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view outside    with a flight: the outside view chosen at the first step (the key F2)\n"
+           "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
+           "  --display-clock <hz>  the window's loop goes on by a refresh of that rate per picture, without\n"
+           "                    waiting (for tests: a flight at 60, 144, 240 Hz, fast and the same each time)\n"
+           "  --frame-times <file>  each refresh's times written there (the renderer's CPU and GPU time, the\n"
+           "                    simulation frame's, missed refreshes, F12)\n"
+           "  The settings: reborn.ini in the user's folder (made with its defaults when missing)\n"
            "  --help, -h        this text\n";
 }
 

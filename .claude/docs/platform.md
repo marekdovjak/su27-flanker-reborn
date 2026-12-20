@@ -7,7 +7,7 @@ input events, files and the user's folder, the log. It knows nothing of the game
 later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
-lost and had again, a clock in milliseconds and a sleep, reading and writing a file, the user's folder, the log.
+lost and had again, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log.
 
 ## Scope
 
@@ -18,7 +18,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 
 - `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
-  `glProcAddress`, `Key`, `Event`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `sleep`, `userFolder`,
+  `glProcAddress`, `Key`, `Event`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
   `makeFolder`, `InputFile`, `OutputFile`.
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -47,9 +47,10 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   - `fullscreen`: borderless over the whole display, the desktop's mode kept (SDL's fullscreen without a display
     mode); `setFullscreen` switches it later, `fullscreen()` says which. A hidden window stays as it is.
 
-  `pixelSize` gives the drawing area in pixels, `setTitle` names it. `WindowSettings::hidden` makes one that is never
-  shown: its context draws only off the window (the viewer's capture with `--frames 0`, `app.md`; the GL tests,
-  `render-gl.md`).
+  `pixelSize` gives the drawing area in pixels, `setTitle` names it, `refreshMilliHz` the refresh rate of its display
+  in 1/1000 Hz as the system gives it (0 unknown). `WindowSettings::hidden` makes one that is never shown: its
+  context draws off the window, and into its own buffers, which are swapped without waiting (the viewer's capture
+  with `--frames 0`, the tests' windows with `--hidden-window`, `app.md`; the GL tests, `render-gl.md`).
 - **Alt+Enter** is the window's own key: the backend switches the window between fullscreen and a window when an Enter
   (the main one or the numpad's) is pressed with an Alt held, and that Enter never reaches the program: neither its
   press, nor its repeats, nor its letting go, whenever the Alt is let go (`AltEnter`, portable, tested without a
@@ -65,7 +66,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
-- **The time**: `milliseconds` a monotonic clock (SDL's ticks), `sleep` waits at least so many milliseconds.
+- **The time**: `milliseconds` a monotonic clock (SDL's ticks), `microseconds` the same clock finer (SDL's
+  nanoseconds' ticks, for the frame times), `sleep` waits at least so many milliseconds.
 - **Files**: `InputFile` reads a file from its start to its end, `OutputFile` writes one from its start (made, or
   emptied when it is there; `close` says whether the last bytes were written), the path in UTF-8. A failed open
   leaves the system's reason in `lastError()` without the path (SDL's "Couldn't open <path>:" is cut off), so the

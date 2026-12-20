@@ -212,8 +212,15 @@ text box's routine); a picture. The same calls as the original's driver makes, s
 `FlightPictures` (`FlightPictures.h`), a `sim::PictureListener`, is the same in every program that draws a flight
 (`reborn`'s window and `--pictures`, `app.md` "The flight's pictures"; `reborn-headless --pictures`; the Symbian
 headless program, `build.md` "Building for Symbian"): the scene told of each picture, the 2D overlay made at each, and
-at each picture a frames' manifest names (or every picture, in a window) the world drawn (the objects from the
-snapshot, the cells' objects by `su27.ini`'s object detail, else FSIM.LBB's) and the overlay over it. Portable: every
+at each picture a frames' manifest names (or every picture, in a window while classic flat is shown:
+`drawEveryPicture`) the world drawn (the objects from the snapshot, the cells' objects by `su27.ini`'s object detail,
+else FSIM.LBB's) and the overlay over it, one rasteriser for both (the overlay goes on from the state the world left).
+The scene and the overlay's list are made at every picture, drawn or not (the overlay's list then from an empty
+start). `drawLatest` draws the latest picture late when it was not drawn (classic flat shown again by F12 between two
+frames): the world from the latest snapshot, the overlay's list as that picture made it (from the empty start, so
+its items that inherit what the world leaves may differ from the original's for that one picture; the next frame's
+is the original's again). The window's loop reads the latest snapshot (`snapshot`) and the tables the world draws
+with (`tables`) for the modern renderer (`app.md` "A flight in the window"). Portable: every
 object, buffer, map block and model it keeps comes from the flight's host's memory once (none per picture; about
 10 MB with the models' 4 MB arena), its messages go to the host's log, and its frames to a `PictureFiles` the program
 gives (a whole file by its name).

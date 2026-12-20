@@ -326,6 +326,11 @@ const data::FramePalette& FlightPictures::palette() const
     return snapshot_->palette;
 }
 
+const data::PictureTables* FlightPictures::tables() const
+{
+    return draw_ != nullptr ? &draw_->tables() : nullptr;
+}
+
 uint32_t FlightPictures::step() const
 {
     return snapshot_->step;
@@ -415,8 +420,7 @@ void FlightPictures::firstPicture(sim::World& world)
         return; // no memory: already failed
     }
     // The overlay's data (its cockpit pictures added to the scene's) before the scene's first picture.
-    const scene::OverlayDataError overlayError =
-        overlayData_->load(files_, world.game, host_, scene_->cockpitPictures);
+    const scene::OverlayDataError overlayError = overlayData_->load(files_, world.game, host_, scene_->cockpitPictures);
     if (overlayError != scene::OverlayDataError::None)
     {
         fail(scene::overlayDataErrorText(overlayError), ": ", overlayData_->file());
@@ -503,66 +507,18 @@ void FlightPictures::picture(sim::World& world)
             }
         }
     }
-    // A window's flight draws every picture; only those the manifest names are written.
+    // A window's flight draws every picture while it is shown; only those the manifest names are written.
     const bool drawn = wanted || (everyPicture_ && draw_ != nullptr);
     const bool timed = wanted && timing_ && host_.ticksPerSecond() != 0;
-    scene::OverlayState start{};
-    Rasteriser raster;
-    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
-    recorder_->reset();
-    if (drawn && !snapshot_->viewDrawn)
-    {
-        for (uint8_t& pixel : target_)
-        {
-            pixel = 0; // no subject: nothing of the world
-        }
-    }
     worldTicks_ = 0;
     overlayTicks_ = 0;
-    if (drawn && snapshot_->viewDrawn)
+    scene::OverlayState start{};
+    Rasteriser raster; // the world's, then the overlay's
+    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    recorder_->reset();
+    if (drawn)
     {
-        // The world drawn as the original's DrawScene draws it into the 3D world's frame.
-        const scene::ViewCamera& c = snapshot_->camera;
-        const sim::TimeOfDayState& t = snapshot_->timeOfDay;
-        WorldView view;
-        view.pose = c.pose;
-        view.left = c.rect.left;
-        view.top = c.rect.top;
-        view.width = c.rect.width;
-        view.height = c.rect.height;
-        view.right = c.rect.right;
-        view.bottom = c.rect.bottom;
-        view.cornerLeft = c.corners.left;
-        view.cornerTop = c.corners.top;
-        view.cornerRight = c.corners.right;
-        view.cornerBottom = c.corners.bottom;
-        view.cornerDistance = c.corners.distance;
-        view.cameraFlags = t.cameraFlags;
-        view.sunDirection = t.sunDirection;
-        view.sunLight = t.sunLight;
-        view.ambient = t.ambient;
-        view.sunHeight = t.sunHeight;
-        view.cloudLayer = world.cloudLayer;
-        view.cloudHeight = world.atmosphere.cloudHeight;
-        view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
-        view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_->views.subjectId : uint16_t{0};
-        view.clock = world.clock;
-        view.objectDetail = objectDetail_;
-
-        for (uint8_t& pixel : target_)
-        {
-            pixel = 0;
-        }
-        Painter painter(raster, recorder_);
-        const uint64_t before = timed ? host_.ticks() : 0;
-        draw_->draw(view, painter);
-        worldTicks_ = timed ? host_.ticks() - before : 0;
-        worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
-        for (size_t i = 0; i < target_.size(); ++i)
-        {
-            world_[i] = target_[i];
-        }
-        start = recorder_->end;
+        start = drawWorld(world, raster, timed);
     }
     if (overlayData_->loaded)
     {
@@ -571,17 +527,12 @@ void FlightPictures::picture(sim::World& world)
                             scene_->cockpitShown, world);
         if (drawn)
         {
-            // The overlay over the world: each item recorded as its call, then drawn.
-            std::array<Corner, 4> corners{};
-            for (size_t i = 0; i < overlay_->count(); ++i)
-            {
-                const scene::OverlayItem& item = overlay_->item(i);
-                recorder_->add(overlayPrimitive(item, corners));
-                drawOverlayItem(raster, item);
-            }
+            drawOverlay(raster);
         }
         overlayTicks_ = timed ? host_.ticks() - before : 0;
     }
+    lastDrawn_ = drawn;
+    pictured_ = true;
     if (timed)
     {
         const uint32_t step = snapshot_->step;
@@ -600,6 +551,92 @@ void FlightPictures::picture(sim::World& world)
         ++times_.pictures;
     }
     pending_ = wanted;
+}
+
+scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasteriser& raster, bool timed)
+{
+    scene::OverlayState start{};
+    for (uint8_t& pixel : target_)
+    {
+        pixel = 0; // without a subject nothing of the world
+    }
+    if (!snapshot_->viewDrawn)
+    {
+        return start;
+    }
+    // The world drawn as the original's DrawScene draws it into the 3D world's frame.
+    const scene::ViewCamera& c = snapshot_->camera;
+    const sim::TimeOfDayState& t = snapshot_->timeOfDay;
+    WorldView view;
+    view.pose = c.pose;
+    view.left = c.rect.left;
+    view.top = c.rect.top;
+    view.width = c.rect.width;
+    view.height = c.rect.height;
+    view.right = c.rect.right;
+    view.bottom = c.rect.bottom;
+    view.cornerLeft = c.corners.left;
+    view.cornerTop = c.corners.top;
+    view.cornerRight = c.corners.right;
+    view.cornerBottom = c.corners.bottom;
+    view.cornerDistance = c.corners.distance;
+    view.cameraFlags = t.cameraFlags;
+    view.sunDirection = t.sunDirection;
+    view.sunLight = t.sunLight;
+    view.ambient = t.ambient;
+    view.sunHeight = t.sunHeight;
+    view.cloudLayer = world.cloudLayer;
+    view.cloudHeight = world.atmosphere.cloudHeight;
+    view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
+    view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_->views.subjectId : uint16_t{0};
+    view.clock = world.clock;
+    view.objectDetail = objectDetail_;
+
+    Painter painter(raster, recorder_);
+    const uint64_t before = timed ? host_.ticks() : 0;
+    draw_->draw(view, painter);
+    worldTicks_ = timed ? host_.ticks() - before : 0;
+    worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
+    for (size_t i = 0; i < target_.size(); ++i)
+    {
+        world_[i] = target_[i];
+    }
+    return recorder_->end;
+}
+
+void FlightPictures::drawOverlay(Rasteriser& raster)
+{
+    // The overlay over the world: each item recorded as its call, then drawn.
+    std::array<Corner, 4> corners{};
+    for (size_t i = 0; i < overlay_->count(); ++i)
+    {
+        const scene::OverlayItem& item = overlay_->item(i);
+        recorder_->add(overlayPrimitive(item, corners));
+        drawOverlayItem(raster, item);
+    }
+}
+
+bool FlightPictures::drawLatest(const sim::World& world)
+{
+    if (recorder_ == nullptr || draw_ == nullptr || !pictured_)
+    {
+        return false;
+    }
+    if (lastDrawn_)
+    {
+        return true;
+    }
+    // The world now; the overlay as the picture made it (from an empty start: no world was drawn then).
+    Rasteriser raster;
+    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    recorder_->reset();
+    drawWorld(world, raster, false);
+    if (overlayData_->loaded)
+    {
+        drawOverlay(raster);
+    }
+    lastDrawn_ = true;
+    return true;
 }
 
 void FlightPictures::pictureEnd(sim::World& world, bool coloursChanged)
@@ -753,9 +790,8 @@ bool FlightPictures::finish()
     {
         return true;
     }
-    const auto bytes = [](std::span<char> text, size_t length) {
-        return std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), length);
-    };
+    const auto bytes = [](std::span<char> text, size_t length)
+    { return std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), length); };
     if (!output_->write("manifest.txt", bytes(manifestOut_, manifestLength_)))
     {
         fail("manifest.txt: cannot be written");
