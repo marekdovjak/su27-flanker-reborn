@@ -147,6 +147,7 @@
     <ClCompile Include="..\..\src\scene\Overlay.cpp" />
     <ClInclude Include="..\..\src\scene\OverlayData.h" />
     <ClCompile Include="..\..\src\scene\OverlayData.cpp" />
+    <ClInclude Include="..\..\src\scene\HudInputs.h" />
     <ClInclude Include="..\..\src\scene\Hud.h" />
     <ClCompile Include="..\..\src\scene\Hud.cpp" />
     <ClInclude Include="..\..\src\scene\Overlay2D.h" />
@@ -163,6 +164,10 @@
     <ClCompile Include="..\..\src\scene\PictureLooks.cpp" />
     <ClInclude Include="..\..\src\scene\PoseSmoothing.h" />
     <ClCompile Include="..\..\src\scene\PoseSmoothing.cpp" />
+    <ClInclude Include="..\..\src\scene\GlyphTrace.h" />
+    <ClCompile Include="..\..\src\scene\GlyphTrace.cpp" />
+    <ClInclude Include="..\..\src\scene\GroundMeshes.h" />
+    <ClCompile Include="..\..\src\scene\GroundMeshes.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

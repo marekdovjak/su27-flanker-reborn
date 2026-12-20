@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "scene/HudInputs.h"
 
 #include <array>
 #include <span>
@@ -33,6 +34,30 @@ enum class OverlayFont : uint8_t
     Status = 3,
 };
 
+// What an item is part of, for the modern renderer (.claude/docs/render-modern.md "The overlay"): the cockpit's
+// pictures, the HUD's parts fixed on the cockpit, the HUD's parts that lie on the world (made again at each of the
+// display's refreshes from the attitude, the item's own place left), the status line (across the window's width).
+// The classic renderer draws every item alike.
+enum class OverlayPart : uint8_t
+{
+    None = 0,
+    Cockpit,     // a cockpit picture
+    Hud,         // the HUD's texts, symbols and lines fixed on its glass
+    HudWaypoint, // the waypoint's circle at the director's bank and pitch
+    HudTape,     // the heading tape: its frame, ticks and labels
+    HudAircraft, // the aircraft symbol turned by the bank
+    HudPitch,    // the pitch line and its number
+    StatusLine,  // the outside views' status line
+};
+inline constexpr size_t kOverlayParts = 8;
+
+// Whether a part lies on the world (its place made from the attitude at each refresh).
+constexpr bool worldBound(OverlayPart part)
+{
+    return part == OverlayPart::HudWaypoint || part == OverlayPart::HudTape || part == OverlayPart::HudAircraft ||
+           part == OverlayPart::HudPitch;
+}
+
 // The clip rectangle in the frame's pixels, both corners inside.
 struct OverlayClip
 {
@@ -55,6 +80,7 @@ struct OverlayState
     uint8_t bitmapMode = 0;
     OverlayFont font = OverlayFont::None;
     std::span<const uint8_t> fontBytes; // the converted font (data's Font)
+    OverlayPart part = OverlayPart::None;
 };
 
 struct OverlayCorner
@@ -79,6 +105,29 @@ struct OverlayItem
     std::span<const uint8_t> picture; // the picture's bytes, its colours mapped
     std::array<char, kMaxText> text{};
     int32_t count = 0; // the text's count as given
+    // The same places at a sub-pixel precision (the modern renderer's): the integers' values for the original's
+    // calls; the HUD's world-bound parts made at a refresh (drawHudWorld) have their own. A line's width in pixels
+    // across its run (rows when flatter than 45 degrees, columns when steeper), centred on the place: 1 for the
+    // original's lines.
+    float fx1 = 0.0f;
+    float fy1 = 0.0f;
+    float fx2 = 0.0f;
+    float fy2 = 0.0f;
+    float width = 1.0f;
+};
+
+// The HUD as its list drew it (drawHud), for the modern renderer to draw its world-bound parts again from another
+// attitude: the inputs, and for each part whether it was drawn, the item it began at and the drawing state then.
+struct HudRecord
+{
+    bool drawn = false;
+    HudInputs inputs{};
+    uint16_t subjectId = 0; // the aircraft whose cockpit the HUD is in (its nose the HUD's boresight)
+    int16_t centreX = 0;    // the HUD's centre in the frame (its boresight's pixel)
+    int16_t centreY = 0;
+    std::array<bool, kOverlayParts> parts{};
+    std::array<uint16_t, kOverlayParts> start{};
+    std::array<OverlayState, kOverlayParts> state{};
 };
 
 // The list and the drawing state its calls change (the original's drawing calls, in their order).
@@ -108,6 +157,18 @@ public:
     {
         return state_;
     }
+    // The HUD as drawn into this list (drawn false: no HUD).
+    HudRecord& hud()
+    {
+        return hud_;
+    }
+    const HudRecord& hud() const
+    {
+        return hud_;
+    }
+    // The cockpit pictures' light as their bytes are mapped (Scene's CockpitPictures; 0 none): a renderer that keeps
+    // a picture's copy knows by it when the bytes changed.
+    int32_t cockpitLight = 0;
 
     // The state.
     void setCentre(int16_t x, int16_t y)
@@ -134,11 +195,23 @@ public:
         state_.font = font;
         state_.fontBytes = bytes;
     }
+    // The part the next items belong to.
+    void setPart(OverlayPart part)
+    {
+        state_.part = part;
+    }
+    // The part begins here: its drawing state and its first item recorded in the HUD's record (a HUD part).
+    void beginHudPart(OverlayPart part);
     // The rasteriser's slot 13: the clip narrowed to (x1, y1)..(x2, y2) + the view centre; true when not empty.
     bool narrowClip(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 
     // The calls.
     void line(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+    // A line at sub-pixel places of a width (the modern renderer's; the integers its places rounded down).
+    void lineAt(float x1, float y1, float x2, float y2, float width);
+    // A symbol or a text at a sub-pixel place (the modern renderer's).
+    void symbolAt(std::span<uint8_t> bytes, float x, float y);
+    void textAt(float x, float y, std::span<const char> characters, int32_t count);
     // A line and beside it one more (width 2) or two (3 and up) a pixel down, or right when steeper than 45 degrees.
     void thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width);
     // The polygon of the rectangle's four corners (x1, y1), (x2, y1), (x2, y2), (x1, y2), each cut to 16 bits.
@@ -155,6 +228,7 @@ private:
     size_t count_ = 0;
     size_t dropped_ = 0;
     OverlayState state_{};
+    HudRecord hud_{};
 };
 
 } // namespace reborn::scene

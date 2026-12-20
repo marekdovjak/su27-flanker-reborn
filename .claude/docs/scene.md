@@ -43,7 +43,11 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/Overlay.h`, `src/scene/Overlay.cpp` — the overlay list: its items and the drawing state each keeps.
 - `src/scene/Overlay2D.h`, `src/scene/Overlay2D.cpp` — a picture's overlay: the cockpit's items, the status line,
   the HUD's inputs from the world.
-- `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label.
+- `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label; its
+  world-bound parts made again from an attitude (`drawHudWorld`).
+- `src/scene/HudInputs.h` — the HUD's inputs (what the HUD's record keeps).
+- `src/scene/GlyphTrace.h`, `src/scene/GlyphTrace.cpp` — a glyph's bitmap from a font or a symbol, its outline traced
+  (`pictures.md` "The glyphs traced").
 - `src/scene/OverlayData.h`, `src/scene/OverlayData.cpp` — what the overlay draws with, loaded once: the tables, the
   HUD's layout, the fonts, the cockpit's pictures.
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
@@ -56,6 +60,9 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/ModelParts.h`, `src/scene/ModelParts.cpp` — a part's visibility and its commands decoded.
 - `src/scene/PictureLooks.h`, `src/scene/PictureLooks.cpp` — the sky's bands with the ground's levels, the ground's
   and the meshes' styles.
+- `src/scene/GroundMeshes.h`, `src/scene/GroundMeshes.cpp` — the ground's meshes for the modern renderer: a chunk of
+  the map as triangles, the layers' order, the meshes' colour by height, the original's reach by the altitude, the
+  drawn surface's height.
 - `src/scene/PoseSmoothing.h`, `src/scene/PoseSmoothing.cpp` — the smooth motion's math: the square root and the
   trigonometry, quaternions, interpolation, prediction, the correction eased, the picture's clock.
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
@@ -71,6 +78,9 @@ layout"), the frames' file (`frames.md`).
   the steps (every platform).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
   (the desktop, with the game and the frames).
+- `tests/unit/scene/GroundMeshesTests.cpp` — the ground's meshes on blocks written by the test (every platform).
+- `tests/unit/scene/GroundMeshesGameTests.cpp` — every chunk of both maps made, the drawn surface under the
+  references' player against `sim`'s ground (the desktop, with the game and the traces).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
   view's command and the original's once-a-picture sun and palette against the original's own routines (Windows x86).
 - `tests/unit/fsimcode/HudOriginalTests.cpp` — the symbol's turn, the tape's label and the texts against the
@@ -192,6 +202,24 @@ drawn while no view is drawn. The app's written pictures (`app.md` "The flight's
 `buildOverlay` themselves at every picture, after the world of a picture they write is drawn, from the state its last
 primitives left.
 
+For the modern renderer (`render-modern.md` "The overlay") the list also keeps:
+
+- **Each item's part** (`OverlayPart`, set by `setPart` while it is drawn): `Cockpit` (the pictures), `Hud`, the HUD's
+  world-bound parts `HudWaypoint` (the waypoint's circle), `HudTape` (the heading tape's frame, ticks and labels),
+  `HudAircraft` (the aircraft symbol), `HudPitch` (the pitch line and its number), `StatusLine`; `None` for the rest.
+  The classic renderer does not read it.
+- **Sub-pixel places** (`fx1` .. `fy2`) and a line's width: the integers' values for the original's calls.
+- **The HUD's record** (`hud()`): whether it was drawn, its inputs, the cockpit's subject (its id), the HUD's centre,
+  and for each world-bound part the item it began at and the drawing state then (`beginHudPart`); the cockpit's light
+  (`cockpitLight`).
+
+`drawHudWorld(list, data, record, attitude)` makes the world-bound parts again from an attitude (`hudAttitude` of the
+inputs: the heading, the pitch, the bank, the director's bank and pitch as floats) into another list, each with its
+recorded state: the waypoint's circle at the director's place unrounded, the tape's ticks and labels slid by the
+heading's part of a step unrounded (the same labels), the aircraft symbol turned by the bank without the original's
+dead zone below `0x2D`, a line of its width from each point to the next, the pitch line at `70 × p / 128` unrounded
+with its number. At the step's own attitude each part lies within a pixel of the original's.
+
 | View | The overlay |
 |---|---|
 | F1 the cockpit | the panel ejected: nothing; else the cockpit's pictures and the HUD, then the instruments (M6e) |
@@ -299,6 +327,47 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
   (`bandColour`: its two colours mixed by its 4 x 4 pattern's share of set bits, through the frame's palette, each
   channel rounded): the modern picture's sky colour (`app.md` "The modern picture").
 
+## The ground's meshes
+
+**Implemented** (M5 step 5); the colour by height **read** from the original's OpenGL driver. `GroundMeshes` makes the
+map's ground into triangles for the modern renderer (`render-modern.md` "The ground"), portable and without GL; the
+renderer keeps them on the GPU and chooses per picture what it draws.
+
+- **A chunk** (`GroundChunkBuilder`): a region (65.5 km) with its 16 sub-blocks and their cells (`map.md`): `begin`
+  with the region's corner and the room given, `addRegion`, `addSubBlock` for each present, `finish`. Positions in
+  metres from the region's centre (x east, y up, z the map's z), each tile's points in its level's units (the region's
+  tile 4 m, a sub-block's 1 m, a cell's 1/4 m) from its block's centre. The ground lies at sea level: nothing is
+  lowered as classic flat lowers its tiles (`render-classic.md` "The tiles' tree"), so the drawn ground is where the
+  simulation's is (`sim::Ground`: 0 where no mesh face holds the point).
+- **The tiles' polygons** (filled when the detail size is at least 2 and they have 3 corners): cut into triangles by
+  ear clipping in integers (repeated and straight corners dropped; a polygon of no area makes nothing; one that has no
+  ear left is closed as a fan and counted as forced: none in SCE 1.5); style 5, a style past the table or more than
+  `0x400` corners left out. Each vertex keeps its tile's centre and level (the renderer's reach) and its style; the
+  colours are frame indices (`10 +` the game's), a style's second colour and pattern (fill modes 1, 2, 4 and 5; the
+  others solid). The **style 1 dots**: the first half of a style 1 polygon's corners, each a square of the dot
+  symbol 3's side in colour `0xE`, drawn by the renderer when the camera's flag `0x10` is set (their polygon's layer +
+  1). The **points** items: a square each of the symbol's side, its colour ramp's colour (`render-classic.md` "The
+  tiles' items").
+- **The layers** (`groundLayers`): the ground's ten styles ranked by their depths (`models.md`: the deeper first,
+  equal ones by number), layer `2 × rank`, the style 1 dots `+1`, the points last (20). `finish` sorts the sea level's
+  triangles by layer (a counting sort, stable); the renderer draws them in that order without depth: the original's
+  painter's order of the ground, so coplanar layers never fight.
+- **The meshes** (`render-classic.md` "The tiles' items": every face set): each face's triangles as a fan, with
+  their own vertices per set (near; far and low), the kind telling which (`MeshNear`, `MeshFar` not low, `MeshLow` of
+  both). A vertex's normal is the sum of its faces' normals in the set (Newell's, turned to the face's stored normal's
+  side), made unit: the shape unchanged, the shading smooth across faces. A vertex keeps its mesh's centre and radius
+  (the renderer's choice of the set and the far style). The near faces' colour (`meshShading`), as the original's
+  OpenGL driver colours a mesh: over the near faces, the lowest and highest style colour and vertex height; a corner at
+  height 0 its face's own colour, else `lowest + trunc((y - lowY) × (highest - lowest) / (highY - lowY))` (8-bit);
+  one colour only: every corner its face's (the driver then fills the face flat, else smooth between its corners).
+- **The reach** (`groundReach`): the original's numbers by the altitude (`render-classic.md` "The tiles' tree"): the
+  rings of regions (1 to 4) and each level's reach in metres (a tile's centre at most so far): sub-blocks about
+  35.6 km (19.6 km on the ground), cells 14.9 km, the dots' tiles 2.7 km.
+- **The drawn height** (`drawnMeshHeight`): the near faces' surface under a point (the highest triangle holding it),
+  for the test against `sim::Ground`.
+- **Counts** (`GroundCounts`): polygons filled, left out and forced, points, dots, meshes and faces, sub-blocks,
+  cells; `full` when the room given was too small (the part left out).
+
 ## The smooth motion's math
 
 `scene::smooth` (`PoseSmoothing`), portable and without `<cmath>`: what the modern renderer's smooth motion does to a
@@ -398,8 +467,29 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   model's inverted word; a model's part written by the test, its commands decoded (each source, the colours moved on,
   a table interpolated, negation, the flips, an unknown operation, a value before a table); the bands' ground levels
   at two altitudes; the styles past their tables.
+- `tests/unit/scene/GroundMeshesTests.cpp` (every platform): the reach and rings by the altitude; the layers' order
+  (equal depths by number); the near faces' colour by height (the lowest and highest, the share truncated, one colour);
+  a chunk written by the test (a region with four polygons: style 3 deepest, style 5 and one too fine left out; a
+  sub-block with a mesh of a near and a low face, a style 1 triangle, an L in a cell and a points item): the counts,
+  the triangles' layers in order, the units of each level, the L's triangles covering its area, the dots' and points'
+  squares, the mesh's centre, colours, normal and the drawn height on its slope; polygons of no area, repeated and
+  straight corners; too little room.
+- `tests/unit/scene/GroundMeshesGameTests.cpp` (the desktop, with the game, and `REBORN_TRACES_DIR` for the second
+  case): every chunk of `MAP.LBB` and `MAP0.LBB` made (155 each, 525 sub-blocks, 14,383 polygons filled, none forced,
+  4 left out; 834 and 929 meshes), the sea level's triangles before the meshes', the largest chunk within the room
+  (34,297 vertices); the player's points of the four references (8,961) under the drawn surface against
+  `sim::Ground`: within 1.25 m everywhere (the simulation's heights are whole metres on a face's plane through its first
+  corner); 16 points of T_FTOFF_CLIMB's climb lie over a face the original's own test refuses (its outline's test,
+  `map.md` "The ground's heights"), drawn 100 m high where the simulation's ground is 0 m: the original draws it so
+  too (**measured** 2026-12-20).
 - `tests/unit/scene/OverlayTests.cpp` (every platform): the formats' texts, the tape's labels, the aircraft symbol's
   turn, the list's state and its thick lines, the HUD's box, the list drawn by the rasteriser.
+- `tests/unit/scene/HudWorldTests.cpp` (every platform): a HUD drawn from a layout made by the test: its record (the
+  parts, their first items, the subject); its world-bound parts made again at the step's attitude within a pixel of
+  the list's, the same texts; at sub-pixel attitudes the pitch line, the tape's ticks and labels and the turned
+  aircraft symbol where computed.
+- `tests/unit/scene/GlyphTraceTests.cpp`, `tests/unit/scene/GlyphTraceGameTests.cpp`: `pictures.md` "The glyphs
+  traced".
 - `tests/unit/fsimcode/HudOriginalTests.cpp` (Windows x86, with the game): 40,000 random calls of the original's
   `RotatePoints` (random aspects, angles, points) and 20,000 of its heading label (its `sprintf` the C library's),
   and 112,000 texts of the original's HUD and status line formats against the C library's `sprintf`: the same

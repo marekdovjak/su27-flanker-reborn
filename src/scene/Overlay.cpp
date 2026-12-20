@@ -6,6 +6,24 @@
 namespace reborn::scene
 {
 
+namespace
+{
+// A place rounded down to an integer (within the 32 bits' range).
+int32_t floorOf(float v)
+{
+    if (!(v > -2.0e9f))
+    {
+        return -2000000000;
+    }
+    if (!(v < 2.0e9f))
+    {
+        return 2000000000;
+    }
+    const int32_t i = static_cast<int32_t>(v);
+    return static_cast<float>(i) > v ? i - 1 : i;
+}
+} // namespace
+
 void OverlayList::begin(const OverlayState& start)
 {
     count_ = 0;
@@ -14,6 +32,21 @@ void OverlayList::begin(const OverlayState& start)
     state_.centreX = 0;
     state_.centreY = 0;
     state_.clip = OverlayClip{};
+    state_.part = OverlayPart::None;
+    hud_ = HudRecord{};
+    cockpitLight = 0;
+}
+
+void OverlayList::beginHudPart(OverlayPart part)
+{
+    state_.part = part;
+    const size_t index = static_cast<size_t>(part);
+    if (index < kOverlayParts)
+    {
+        hud_.parts[index] = true;
+        hud_.start[index] = static_cast<uint16_t>(count_);
+        hud_.state[index] = state_;
+    }
 }
 
 void OverlayList::setColour(uint8_t engineColour)
@@ -70,6 +103,48 @@ void OverlayList::line(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
         item->y1 = y1;
         item->x2 = x2;
         item->y2 = y2;
+        item->fx1 = static_cast<float>(x1);
+        item->fy1 = static_cast<float>(y1);
+        item->fx2 = static_cast<float>(x2);
+        item->fy2 = static_cast<float>(y2);
+    }
+}
+
+void OverlayList::lineAt(float x1, float y1, float x2, float y2, float width)
+{
+    if (OverlayItem* item = add(OverlayKind::Line))
+    {
+        item->x1 = floorOf(x1);
+        item->y1 = floorOf(y1);
+        item->x2 = floorOf(x2);
+        item->y2 = floorOf(y2);
+        item->fx1 = x1;
+        item->fy1 = y1;
+        item->fx2 = x2;
+        item->fy2 = y2;
+        item->width = width;
+    }
+}
+
+void OverlayList::symbolAt(std::span<uint8_t> bytes, float x, float y)
+{
+    const size_t before = count_;
+    symbol(bytes, floorOf(x), floorOf(y));
+    if (count_ != before)
+    {
+        items_[count_ - 1].fx1 = x;
+        items_[count_ - 1].fy1 = y;
+    }
+}
+
+void OverlayList::textAt(float x, float y, std::span<const char> characters, int32_t count)
+{
+    const size_t before = count_;
+    text(floorOf(x), floorOf(y), characters, count);
+    if (count_ != before)
+    {
+        items_[count_ - 1].fx1 = x;
+        items_[count_ - 1].fy1 = y;
     }
 }
 
@@ -123,6 +198,8 @@ void OverlayList::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
         item->symbol = bytes;
         item->x1 = x;
         item->y1 = y;
+        item->fx1 = static_cast<float>(x);
+        item->fy1 = static_cast<float>(y);
     }
 }
 
@@ -132,6 +209,8 @@ void OverlayList::text(int32_t x, int32_t y, std::span<const char> characters, i
     {
         item->x1 = x;
         item->y1 = y;
+        item->fx1 = static_cast<float>(x);
+        item->fy1 = static_cast<float>(y);
         item->count = count;
         const size_t kept = characters.size() < OverlayItem::kMaxText ? characters.size() : OverlayItem::kMaxText;
         for (size_t i = 0; i < kept; ++i)
@@ -148,6 +227,8 @@ void OverlayList::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
         item->picture = bytes;
         item->x1 = x;
         item->y1 = y;
+        item->fx1 = static_cast<float>(x);
+        item->fy1 = static_cast<float>(y);
     }
 }
 

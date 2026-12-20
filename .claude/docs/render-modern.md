@@ -4,19 +4,23 @@
 
 `render/modern` draws a flight's picture from the frame snapshot with OpenGL (ES 2.0's features, `render-gl.md`) at the
 window's own resolution: the picture F12 shows by default (`app.md` "The modern picture"). It reads only the snapshot;
-nothing it does reaches the simulation. State (M5 step 7): the camera, the sky's and the ground's bands as a backdrop in
-two looks, the sun's picture, the depth's passes (empty so far), the smooth motion between the simulation's steps in
-three ways (off, interpolation, prediction; Marek chooses after step 8's measurement). The ground's tiles and meshes,
-the objects and models, the overlay and the cockpit come with M5 steps 5 to 9 (`roadmap-plan.md`). Each step is measured
-against classic flat by the share of the view's pixels whose colours agree (`verification.md` "The modern picture
-against classic flat").
+nothing it does reaches the simulation but the scene's overlay list it draws. State (M5 steps 5, 7 and 9): the camera,
+the sky's and the ground's bands as a backdrop in two looks, the sun's picture, the depth's passes, the map's ground
+(its tiles' polygons, points and dots, its meshes) as far as the ground's distance multiplies the original's reach,
+the smooth motion between the simulation's steps in three ways (off, interpolation, prediction; Marek chooses after
+step 8's measurement), the 2D overlay (the cockpit, the HUD, the status line) at the target's resolution. The objects
+and models come with M5 step 6 (`roadmap-plan.md`). Each step is measured against classic flat by the share of the
+view's pixels whose colours agree (`verification.md` "The modern picture against classic flat").
 
 ## Scope
 
-Owns the modern picture: its camera, the backdrop, the sun, the depth's passes, the smooth motion (the steps kept, the
-poses and the camera made for a refresh's moment), its shaders and the pictures it captures for the comparison. The
-smooth motion's math on single poses is `scene`'s (`scene.md` "The smooth motion's math"). Not here: the view's camera,
-the palette, the bands' tables and their colours (`scene.md`, `models.md`), the GL layer (`render-gl.md`), the classic
+Owns the modern picture: its camera, the backdrop, the sun, the depth's passes, the ground's cache on the GPU and its
+drawing, the smooth motion (the steps kept, the poses and the camera made for a refresh's moment), the 2D overlay's
+drawing, its shaders and the pictures it captures for the comparison. The smooth motion's math on single poses is
+`scene`'s (`scene.md` "The smooth motion's math"). Not here: the view's camera, the palette, the bands' tables and
+their colours, the overlay's list, its parts and the HUD's world-bound parts made again (`scene.md`, `models.md`), the
+ground's triangles made from the map's blocks (`scene.md` "The ground's meshes"), the blocks themselves (`map.md`), the
+glyphs traced (`pictures.md` "The glyphs traced"), the GL layer (`render-gl.md`), the classic
 renderer the comparison is made with (`render-classic.md`), the window's loop and the modern pictures' run (`app.md`),
 the RGB comparison (`frames.md` "frame-diff").
 
@@ -26,15 +30,23 @@ the RGB comparison (`frames.md` "frame-diff").
   projection, the field of view, positions relative to the camera, the matrix, the depth's passes.
 - `src/render/modern/SkyBackdrop.h`, `src/render/modern/SkyBackdrop.cpp` — the elevation over the target, the bands'
   slices, the backdrop's triangles in both looks, the sun's place.
+- `src/render/modern/ModernGround.h`, `src/render/modern/ModernGround.cpp` — the ground: the chunks wanted around the
+  camera, built a little each picture and kept on the GPU, the dots near the camera, drawn in each depth's pass.
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
-  tables and the sun's picture given, the frames handed over, a picture drawn, a picture captured.
+  tables, the sun's picture and the map's files given, the frames handed over, a picture drawn, a picture captured.
 - `src/render/modern/SmoothMotion.h`, `src/render/modern/SmoothMotion.cpp` — the smooth motion: the latest steps
   kept and paired, the picture's moment, the three ways, the camera composed, the report for the frame times.
+- `src/render/modern/OverlayLayout.h`, `src/render/modern/OverlayLayout.cpp` — the overlay's mapping onto a target,
+  the HUD's anchor at the nose and its attitude at the picture's moment (portable, no GL).
+- `src/render/modern/ModernOverlay.h`, `src/render/modern/ModernOverlay.cpp` — the 2D overlay drawn: the vectors, the
+  glyphs' atlas, the cockpit's pictures kept and smoothed, the HUD's world-bound parts, the status line.
 - `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `render/gl`).
-- `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings and the game's
-  `sun.img`; the modern pictures beside the classic frames (`app.md`).
+- `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings (the ground's
+  distance among them), the game's `sun.img` and the flight's map files; the modern pictures beside the classic frames
+  (`app.md`).
 - `tests/gl/ModernTests.cpp`, `tests/gl/GlTestContext.h` — its tests in `reborn_gl_tests`.
 - `tests/gl/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context needed).
+- `tests/gl/ModernOverlayTests.cpp` — the overlay's mapping, the HUD's anchor and attitude, the overlay drawn.
 - `tests/modern/`, `tests/tools/ModernAgree.cmake` — the comparison with classic flat per reference flight.
 
 ## The camera
@@ -55,7 +67,7 @@ a distance) and the target's size:
 - **The depth's passes** (`depthPasses`): from 8 units to 400 km, more than one depth buffer holds at its bits. The
   range is split geometrically, each pass at most `2^bits / 1024` far over near (24 bits: 2 passes; 16 bits: 4), the
   farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
-  target has 16. Nothing is drawn in them yet (the ground and the objects, M5 steps 5 and 6).
+  target has 16. The ground is drawn in each (below); the objects come with M5 step 6.
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -92,6 +104,52 @@ original's `0x346C` ahead is not followed: the picture's place is the projected 
 nearest sampling; its hot spot (forms 1 and 2; form 0's top left corner, `render-classic.md` "Pictures") at the
 projected place, scaled by the target's pixels per the original's, its corner on whole pixels. The glare is the
 palette's (`scene.md`).
+
+## The ground
+
+`ModernGround`: the map's ground (`map.md`) as `scene`'s chunks (`scene.md` "The ground's meshes": a region's tile,
+its 16 sub-blocks and their cells as triangles, metres from the region's centre) kept on the GPU.
+
+- **The cache**: at most `kChunks` (320) chunks, each in at most 8 parts of at most 65,536 vertices (16-bit indices,
+  `render/gl`'s `nextMeshPart`), the sea level's parts and the meshes' apart. Each picture (`prepare`) wants the
+  regions around the camera's: smooth, those whose square comes within the haze's end (below); flat, the original's
+  rings (1 to 4 by the altitude, `render-classic.md` "The tiles' tree") times the ground's distance; at most 8 rings.
+  A chunk not wanted is kept until its slot is needed (the least recently wanted, never one of this picture).
+- **The building**, a little each picture: the nearest chunk wanted and not built first, in 19 steps (the region's
+  block read and added, each sub-block's, the layers sorted, the upload); a step that reads a block or uploads is
+  heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256). A block is
+  read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
+  library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 7 ms
+  (the largest 34,297 vertices, 46,605 indices), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS
+  at 144 Hz misses no refresh by it.
+- **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
+  triangle with it):
+  - The tiles' polygons, points and style 1 dots (`GroundKind` 0 to 2) when their tile's centre is within the
+    original's reach of its level (region, sub-block, cell: `scene`'s `groundReach`, the altitude's share and
+    distances) times the ground's distance; a style by the camera's flags (with `0x4` only style 8 filled, style 5
+    never), the points by `0x8`, the style 1 dots by `0x10` (`models.md` "The time of day").
+  - The meshes within the meshes' reach: the sub-blocks' reach times the ground's distance (so no mesh disappears
+    while its ground is drawn; the original's own limit `0x4650` is not used). Near faces within `4000 m` beyond its
+    radius and `5000 m` (both times the ground's distance), else the far set with the far style by `1750 m` steps,
+    the low set when the camera's flag `0x2000` is off; the meshes only with the flag `0x1000`.
+  - The dots near the camera (flag `0x200`): made each picture on the CPU as the original makes them
+    (`render-classic.md` "The tiles' items": the level 6 tiles the tree reaches unprojected, 24 points or 8, the
+    symbol's side by the distance), the original's reach, not multiplied; light grey when the colour under the first
+    dot is one of the day's two (the topmost polygon there or the ground's band), else black.
+- **The order**: in each depth's pass, the sea level's parts first without the depth test (nothing lies below sea
+  level, so the layers' painter's order alone is right and nothing fights), the dots, then the meshes with the depth
+  test (less) and writes. The sea level's fragments above the horizon's level are discarded (the original's sky bands
+  are drawn over its ground there). A chunk is drawn in a pass when its sphere (its highest point) meets the pass's
+  depths and the view's four sides.
+- **The looks**: flat, the original's colours from the frame's palette (frame indices `10 +` the game's), each
+  pattern chosen per pixel 4 x 4 as the backdrop's, the far styles by distance; smooth, every mesh its near faces
+  shaded by height as the original's OpenGL driver does it (`scene.md` "The ground's meshes": the colour per corner),
+  lit by the sun through the vertex's normal (ambient + sun light × the normal toward the sun, over the same for flat
+  ground, kept between 0.5 and 1.5), the polygons' two colours mixed by the pattern's share, and a haze from 15 % of
+  the haze's end to its end toward the ground's colour at the horizon (`groundHorizonColour`): the haze's end is the
+  meshes' reach, so the ground's end is never an edge.
+- **Not yet**: the map's own end (the original's sea polygons end with the map's regions, past them the ground's band:
+  as classic flat shows it), the shadows of models on the ground (M5 step 6).
 
 ## Smooth motion
 
@@ -144,14 +202,57 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   for them: `sim` would give them to the snapshot as a record only, and interpolation would follow them for the
   player).
 
+## The overlay
+
+The scene's overlay list as each picture makes it (`scene.md` "The 2D overlay"; the app gives it with
+`setOverlay(list, data)`, `render/classic`'s `FlightPictures::overlay()`), drawn over the world at the target's
+resolution, after the depth's passes; without a placed camera (no tables, no view) alone, the HUD unmoved.
+`overlayReport()` says what it did (items, pictures made and drawn, glyphs traced and missing, the HUD's anchor).
+
+- **The mapping** (`OverlayLayout`): the original's 640 x 480 frame scaled to the target's height and centred across
+  (`decisions.md` 2026-12-17), the world on both sides; the frame's pixel `i` spans `left + i × s` to
+  `left + (i + 1) × s`. The outside views' status line (part `StatusLine`) runs from the target's left edge, its
+  places from the frame's last column on kept at the target's right edge, so its bar spans the width (the shim's
+  widescreen status line, its knowledge base 5.15). Each item is clipped by its clip rectangle, mapped (a scissor).
+- **Outside the view's rectangle** (the cockpit's panel rows) the frame is black first, as classic's frame there;
+  the cockpit's pictures cover it.
+- **Lines and rectangles** as vectors: a line a quad around its ends' pixel centres, its length plus a pixel, its
+  width (1, or the HUD's 2 and 3) a pixel across its run (rows when flatter than 45 degrees, columns when steeper,
+  the rasteriser's), a pixel more round it; the fragment's cover the box filter's on each axis (analytic, no
+  multisampling needed). A rectangle the box of its corners (columns both included, the last row not), solid. At 640 x
+  480 a level line and a rectangle fill exactly classic's pixels.
+- **Texts and symbols** as outlines: each glyph (a font's character, a HUD symbol) traced once (`scene`'s
+  `GlyphTracer`), its triangles drawn into a 2048 x 2048 atlas at up to 8 texels per pixel with a pixel's border,
+  then its mipmaps made; a glyph drawn as a quad of its cell, sampled trilinearly. A symbol's hot spot at its place;
+  a text's characters at the font's width apart. The atlas starts again when full.
+- **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
+  the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
+  edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
+  kept, neighbours of nearly the same colour blended), at 640 x 480 or `PictureScaling::Nearest` the nearest pixel;
+  composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and palette; a picture the
+  list gives twice at the same place (the original draws a chosen one again) drawn once.
+- **The HUD**: anchored at the nose: its items (part `Hud` and the world-bound parts) moved so the HUD's centre pixel's
+  centre lies where the subject's axis 0 is projected (`noseOnOverlay`, half a pixel higher as the backdrop draws its
+  horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the
+  original's own is about 1.4 pixels off: at 640 x 480 the shift is that much). Its glass (the clip) stays. The
+  world-bound parts (`scene`'s `drawHudWorld`: the waypoint circle, the heading tape, the aircraft symbol by bank, the
+  pitch line) are made again each refresh from the attitude at the picture's moment at sub-pixel places and drawn
+  where the list began them; the list's own items of those parts left out; the numbers stay the step's. The attitude
+  is the step's (`hudAttitude` of the HUD's inputs), moved, while the smooth motion makes the poses, by the subject's
+  turn from its step pose to its pose at the moment (`attitudeAt`: the heading, pitch and bank of both poses' axes as
+  the simulation takes them from its axes, their differences added); the nose the anchor is taken from is the
+  subject's pose at the moment too.
+
 ## Drawing and capturing
 
 `ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the smooth motion's refresh (its poses and camera; the
-snapshot's own when off or not handed over), the viewport, the clear, the camera placed from the smooth motion's
-(nothing more without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes;
-what it did in `report()`, the smooth motion's in `motion().report()`. The objects' poses for a picture are
-`motion().object(i)` of the snapshot's object i. `capture` draws into a target of its own (`render-gl.md` "Drawing with
-the layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The
+snapshot's own when off or not handed over), the viewport, the clear, the camera placed from the smooth motion's (only
+the overlay without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes
+(the ground in each), the overlay; what it did in `report()` (the ground's: `GroundReport`, the chunks wanted,
+pending, built and drawn, the dots, the reach, the counts made), the overlay's in `overlayReport()`, the smooth
+motion's in `motion().report()`. The objects' poses for a picture are `motion().object(i)` of the snapshot's object i.
+`capture` builds the ground completely first, then draws into a target of its own (`render-gl.md` "Drawing with the
+layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The
 flight's pictures"). The shaders are GLSL ES 1.00, high precision where the fragment shader has it.
 
 ## Tests
@@ -162,7 +263,15 @@ projection at 640 x 480, the vertical angle kept at 16:9, the field of view's se
 places than passes, and the bands' slices (the thin bands skipped, a level view); with the hidden window's context
 the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
-camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights.
+camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
+the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
+`overlay-average`). The ground's triangles: `scene.md` "Tests".
+
+`tests/gl/ModernOverlayTests.cpp`: without a context the overlay's mapping (centred, the status line across), the
+HUD's pitch line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the
+cockpit's look pitch, the nose's place against the backdrop's elevation 0), the HUD's angles of axes as the
+simulation's and its attitude moved by a turn; with the context, at 640 x 480 a rectangle and a level line on
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080.
 
 `tests/gl/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
 draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the
@@ -177,7 +286,15 @@ refresh moves a constant motion by the same distance in both ways (no hold, no j
 
 - `near` and `far` are macros of the Windows headers: no name of that spelling in a header a Windows file includes.
 - The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make
-  it on the heap.
+  it on the heap. The overlay's tracer and pictures' buffers are its own heap blocks (megabytes).
+- The ground's scratch (a chunk's vertices and indices, about 15 MB) and the chunks' table are on the heap; a chunk
+  that does not fit is drawn in part (`GroundCounts::full`): the room is the measured largest chunk's with margin.
+- The sea level's ground has no depth: anything drawn after it in a pass must be above sea level or be depth tested
+  against what was drawn with depth only.
+- GLSL ES 1.00: `half` is reserved, a loop's index is an `int` with a constant bound (the shim's `for (next ...)` with
+  a float made an `int` loop and a `break`).
+- The overlay draws into the bound framebuffer: drawing a glyph into the atlas or a picture into its kept target binds
+  their own; the one bound before (`GL_FRAMEBUFFER_BINDING`, a capture's target) and the viewport are put back.
 - `ModernCamera::relative` of a braced position is the integer one; a smoothed position goes to
   `relativeSmoothed` (an overload of the same name would make `relative({x, y, z})` ambiguous).
 - The pattern's rows go by the target's rows from its top (`gl_FragCoord` counts from the bottom): the fragment

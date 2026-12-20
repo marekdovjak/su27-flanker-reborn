@@ -1,0 +1,1064 @@
+#include "render/modern/ModernGround.h"
+
+#include "core/X86.h"
+#include "data/Symbol.h"
+#include "render/gl/MeshParts.h"
+#include "scene/FrameSnapshot.h"
+#include "scene/PictureLooks.h"
+
+#include <new>
+
+namespace reborn::render::modern
+{
+
+using namespace gl;
+
+namespace
+{
+
+// The fragment shader's precision: high where the driver has it in fragments.
+#define REBORN_FRAGMENT_PRECISION                                                                                      \
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"                                                                              \
+    "precision highp float;\n"                                                                                         \
+    "#else\n"                                                                                                          \
+    "precision mediump float;\n"                                                                                       \
+    "#endif\n"
+
+// The ground's vertex (scene's GroundVertex) as five vectors.
+constexpr const char* kAttributes[] = {"place", "normalStyle", "colours", "centre", "corner"};
+
+// Which vertices this picture draws (the tiles' reach, the camera's flags, the meshes' sets by the distance), the
+// colours: the smooth look's meshes by their shade through the palette's part in `shades`, lit by the sun; the rest
+// by their frame indices (looked up by the fragments). A vertex left out goes beyond the far plane with its triangle.
+constexpr const char* kVertex =
+    "attribute vec4 place;\n"       // metres from the chunk's centre (x, y up, z); the kind
+    "attribute vec4 normalStyle;\n" // the normal; a polygon's style
+    "attribute vec4 colours;\n"     // the shade, the colour, the second colour (frame indices), the pattern
+    "attribute vec4 centre;\n"      // the tile's centre and level, or the mesh's centre and radius (metres)
+    "attribute vec4 corner;\n"      // a dot's corner and side (the original's pixels)
+    "uniform mat4 matrix;\n"
+    "uniform vec3 offset;\n"  // the chunk's centre from the camera (world units)
+    "uniform vec4 reach;\n"   // the tiles' reach at levels 0, 2 and 4, the meshes' (metres)
+    "uniform vec4 meshes;\n"  // near: within the radius plus x and at most y; the far styles' step; 1: the far set
+    "uniform vec4 flags;\n"   // the smooth look, the points, the style 1 dots
+    "uniform float styleDrawn[10];\n"
+    "uniform vec3 farStyles[9];\n"
+    "uniform vec4 patternRows[18];\n"
+    "uniform float patternShare[18];\n"
+    "uniform vec3 shades[32];\n"
+    "uniform float shadeBase;\n"
+    "uniform vec3 sun;\n"
+    "uniform vec3 light;\n" // the ambient, the sun's light, the light of the ground at sea level
+    "uniform vec3 pixel;\n" // clip units per pixel across and up, the target's pixels per the original's
+    "varying vec3 relative;\n"
+    "varying vec4 indices;\n" // the colour, the second, the pattern's share, 1: cut at the horizon
+    "varying vec4 rows;\n"
+    "varying vec4 shaded;\n"
+    "void main()\n"
+    "{\n"
+    "    float kind = place.w;\n"
+    "    vec3 rel = offset + place.xyz * 32.0;\n"
+    "    relative = rel / 32000.0;\n"
+    "    bool keep = true;\n"
+    "    vec3 look = colours.yzw;\n"
+    "    shaded = vec4(0.0);\n"
+    "    if (kind < 2.5)\n"
+    "    {\n"
+    "        float d = length(offset + vec3(centre.x, 0.0, centre.z) * 32.0) / 32.0;\n"
+    "        keep = d <= (centre.w < 1.0 ? reach.x : (centre.w < 3.0 ? reach.y : reach.z));\n"
+    "        if (kind < 0.5)\n"
+    "        {\n"
+    "            keep = keep && styleDrawn[int(normalStyle.w + 0.5)] > 0.5;\n"
+    "        }\n"
+    "        else if (kind < 1.5)\n"
+    "        {\n"
+    "            keep = keep && flags.z > 0.5;\n"
+    "        }\n"
+    "        else\n"
+    "        {\n"
+    "            keep = keep && flags.y > 0.5;\n"
+    "        }\n"
+    "    }\n"
+    "    else if (kind < 5.5)\n"
+    "    {\n"
+    "        float d = length(offset + centre.xyz * 32.0) / 32.0;\n"
+    "        keep = d <= reach.w;\n"
+    "        bool near = flags.x > 0.5 || (d - centre.w - meshes.x < 0.0 && d <= meshes.y);\n"
+    "        if (near)\n"
+    "        {\n"
+    "            keep = keep && kind < 3.5;\n"
+    "        }\n"
+    "        else if (meshes.w > 0.5)\n"
+    "        {\n"
+    "            float beyond = d - centre.w - meshes.x;\n"
+    "            float steps = beyond >= 8.0 * meshes.z ? 7.0 : (beyond < 0.0 ? -floor(-beyond / meshes.z) : "
+    "floor(beyond / meshes.z));\n"
+    "            keep = keep && kind > 3.5;\n"
+    "            look = farStyles[int(clamp(steps + 1.0, 0.0, 8.0) + 0.5)];\n"
+    "        }\n"
+    "        else\n"
+    "        {\n"
+    "            keep = keep && kind > 4.5;\n"
+    "            look = farStyles[0];\n"
+    "        }\n"
+    "        if (flags.x > 0.5)\n"
+    "        {\n"
+    "            float lit = light.x + light.y * max(dot(normalStyle.xyz, sun), 0.0);\n"
+    "            float factor = clamp(lit / max(light.z, 0.001), 0.5, 1.5);\n"
+    "            shaded = vec4(shades[int(clamp(colours.x - shadeBase, 0.0, 31.0) + 0.5)] * factor, 1.0);\n"
+    "        }\n"
+    "    }\n"
+    "    int pattern = int(look.z + 0.5);\n"
+    "    rows = patternRows[pattern];\n"
+    "    indices = vec4(look.x, look.y, patternShare[pattern], kind < 0.5 ? 1.0 : 0.0);\n"
+    "    gl_Position = matrix * vec4(rel, 1.0);\n"
+    "    if (corner.z > 0.0)\n"
+    "    {\n"
+    "        keep = keep && gl_Position.w > 0.0;\n"
+    "        gl_Position.xy += corner.xy * corner.z * pixel.z * 0.5 * pixel.xy * gl_Position.w;\n"
+    "    }\n"
+    "    if (!keep)\n"
+    "    {\n"
+    "        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n"
+    "    }\n"
+    "}\n";
+
+// The colours: the smooth look's shade, the two colours mixed by the pattern's share, or (flat) chosen per pixel by
+// the 4 x 4 pattern in the target's pixels; the haze to the horizon's colour; the ground at sea level not above the
+// horizon (the original's sky is drawn over it there).
+constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
+    "uniform sampler2D palette;\n"
+    "uniform vec4 horizon;\n" // the elevation at the target's pixel (from its top left), the horizon's level
+    "uniform vec4 target;\n"  // its height, the smooth look, the haze's start and end (km)
+    "uniform vec3 hazeColour;\n"
+    "varying vec3 relative;\n"
+    "varying vec4 indices;\n"
+    "varying vec4 rows;\n"
+    "varying vec4 shaded;\n"
+    "void main()\n"
+    "{\n"
+    "    if (indices.w > 0.5 && horizon.x + horizon.y * gl_FragCoord.x + horizon.z * (target.x - gl_FragCoord.y) > "
+    "horizon.w)\n"
+    "    {\n"
+    "        discard;\n"
+    "    }\n"
+    "    vec3 c;\n"
+    "    if (shaded.w > 0.5)\n"
+    "    {\n"
+    "        c = shaded.rgb;\n"
+    "    }\n"
+    "    else\n"
+    "    {\n"
+    "        vec3 a = texture2D(palette, vec2((floor(indices.x + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+    "        vec3 b = texture2D(palette, vec2((floor(indices.y + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+    "        if (target.y > 0.5)\n"
+    "        {\n"
+    "            c = mix(b, a, indices.z);\n"
+    "        }\n"
+    "        else\n"
+    "        {\n"
+    "            float column = mod(floor(gl_FragCoord.x), 4.0);\n"
+    "            float row = mod(target.x - 1.0 - floor(gl_FragCoord.y), 4.0);\n"
+    "            float bits = floor(dot(rows, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
+    "            c = mix(b, a, mod(floor(bits / exp2(column)), 2.0));\n"
+    "        }\n"
+    "    }\n"
+    "    if (target.y > 0.5)\n"
+    "    {\n"
+    "        float t = clamp((length(relative) - target.z) / (target.w - target.z), 0.0, 1.0);\n"
+    "        c = mix(c, hazeColour, t * t * (3.0 - 2.0 * t));\n"
+    "    }\n"
+    "    fragmentColour = vec4(c, 1.0);\n"
+    "}\n";
+
+#undef REBORN_FRAGMENT_PRECISION
+
+// The camera's flags the ground reads (the time of day's windows, models.md).
+constexpr uint16_t kFlagUnfilled = 0x4;
+constexpr uint16_t kFlagPoints = 0x8;
+constexpr uint16_t kFlagStyleOneDots = 0x10;
+constexpr uint16_t kFlagDots = 0x200;
+constexpr uint16_t kFlagMeshes = 0x1000;
+constexpr uint16_t kFlagMeshesFar = 0x2000;
+
+constexpr float kDotKind = 6.0f;          // the dots near the camera (made each picture)
+constexpr int32_t kRegionUnits = 0x200000; // a region's side in world units
+constexpr float kHalfDiagonal = 46341.0f;  // a region's half diagonal (metres)
+constexpr float kRegionMetres = 65536.0f;
+// The farthest ground (metres): short of the depth's passes' far end (400 km) and of the rings kept.
+constexpr float kMostReach = 380000.0f;
+constexpr size_t kChunkVertices = scene::GroundChunkBuilder::kChunkVertices;
+constexpr size_t kChunkIndices = scene::GroundChunkBuilder::kChunkIndices;
+constexpr uint16_t kStyleSolid = 17;
+constexpr uint8_t kDotsLight = 7; // the dots' colours: light grey over two of the day's colours, else black
+constexpr uint8_t kDotsDark = 0;
+
+const void* offsetPointer(size_t bytes)
+{
+    return reinterpret_cast<const void*>(static_cast<uintptr_t>(bytes));
+}
+
+float floatOf(int64_t value)
+{
+    return static_cast<float>(value);
+}
+
+int32_t floorDiv(int64_t value, int64_t by)
+{
+    const int64_t q = value / by;
+    return static_cast<int32_t>(q * by > value ? q - 1 : q);
+}
+
+// Whether a polygon item holds a point (its tile's units), its edges by the even-odd rule.
+bool holds(const data::TerrainPolygon& polygon, float z, float x)
+{
+    const int32_t count = polygon.head().count;
+    bool inside = false;
+    for (int32_t i = 0, j = count - 1; i < count; j = i++)
+    {
+        const data::MapPointRecord a = polygon.point(i);
+        const data::MapPointRecord b = polygon.point(j);
+        if ((a.z > z) != (b.z > z))
+        {
+            const float at = static_cast<float>(a.x) + (z - static_cast<float>(a.z)) *
+                                                             static_cast<float>(b.x - a.x) /
+                                                             static_cast<float>(b.z - a.z);
+            if (x < at)
+            {
+                inside = !inside;
+            }
+        }
+    }
+    return inside;
+}
+
+} // namespace
+
+struct ModernGround::Scratch
+{
+    scene::GroundChunkBuilder builder;
+    std::array<scene::GroundVertex, kChunkVertices> vertices{};
+    std::array<uint32_t, kChunkIndices> indices{};
+    std::array<uint32_t, kChunkIndices> sorted{};
+    std::array<uint32_t, kChunkVertices> vertexMap{};
+    std::array<uint32_t, kMaxPartVertices> partVertices{};
+    std::array<uint16_t, kChunkIndices> partIndices{};
+    std::array<scene::GroundVertex, kMaxPartVertices> partData{};
+};
+
+ModernGround::~ModernGround()
+{
+    delete scratch_;
+}
+
+bool ModernGround::create(const Functions& functions, char* log, size_t logSize)
+{
+    destroy();
+    gl_ = &functions;
+    const Functions& f = functions;
+    program_ = makeProgram(f, kVertex, kFragment, kAttributes, 5, log, logSize);
+    if (program_ == 0)
+    {
+        gl_ = nullptr;
+        return false;
+    }
+    if (scratch_ == nullptr)
+    {
+        scratch_ = new (std::nothrow) Scratch;
+    }
+    if (scratch_ == nullptr)
+    {
+        destroy();
+        return false;
+    }
+    if (haveTables_)
+    {
+        scratch_->builder.setTables(tables_);
+    }
+    const auto at = [&](const char* name) { return f.getUniformLocation(program_, name); };
+    u_.matrix = at("matrix");
+    u_.offset = at("offset");
+    u_.reach = at("reach");
+    u_.meshes = at("meshes");
+    u_.flags = at("flags");
+    u_.styleDrawn = at("styleDrawn");
+    u_.farStyles = at("farStyles");
+    u_.patternRows = at("patternRows");
+    u_.patternShare = at("patternShare");
+    u_.shades = at("shades");
+    u_.shadeBase = at("shadeBase");
+    u_.sun = at("sun");
+    u_.light = at("light");
+    u_.pixel = at("pixel");
+    u_.horizon = at("horizon");
+    u_.target = at("target");
+    u_.hazeColour = at("hazeColour");
+    u_.palette = at("palette");
+    f.genBuffers(1, &dotBuffer_);
+    f.genBuffers(1, &dotIndices_);
+    f.genTextures(1, &paletteTexture_);
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, paletteTexture_);
+    setSampling(f, Filter::Nearest, Wrap::ClampToEdge);
+    // The dots' quads: two triangles each.
+    std::array<uint16_t, 6 * kMaxDots> quads{};
+    for (size_t i = 0; i < kMaxDots; ++i)
+    {
+        const uint16_t v = static_cast<uint16_t>(4 * i);
+        const std::array<uint16_t, 6> q{v, static_cast<uint16_t>(v + 1), static_cast<uint16_t>(v + 2), v,
+                                        static_cast<uint16_t>(v + 2), static_cast<uint16_t>(v + 3)};
+        for (size_t k = 0; k < 6; ++k)
+        {
+            quads[6 * i + k] = q[k];
+        }
+    }
+    f.bindBuffer(kElementArrayBuffer, dotIndices_);
+    f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(sizeof quads), quads.data(), kStaticDraw);
+    paletteSet_ = false;
+    return true;
+}
+
+void ModernGround::destroy()
+{
+    if (gl_ != nullptr)
+    {
+        for (Chunk& chunk : chunks_)
+        {
+            freeChunk(chunk);
+        }
+        const Functions& f = *gl_;
+        if (program_ != 0)
+        {
+            f.deleteProgram(program_);
+        }
+        for (GLuint* buffer : {&dotBuffer_, &dotIndices_})
+        {
+            if (*buffer != 0)
+            {
+                f.deleteBuffers(1, buffer);
+            }
+        }
+        if (paletteTexture_ != 0)
+        {
+            f.deleteTextures(1, &paletteTexture_);
+        }
+    }
+    program_ = dotBuffer_ = dotIndices_ = paletteTexture_ = 0;
+    building_ = nullptr;
+    gl_ = nullptr;
+}
+
+void ModernGround::setTables(const data::PictureTables& tables)
+{
+    tables_ = tables;
+    layers_ = scene::groundLayers(tables_);
+    haveTables_ = true;
+    if (scratch_ != nullptr)
+    {
+        scratch_->builder.setTables(tables_);
+    }
+    for (Chunk& chunk : chunks_)
+    {
+        freeChunk(chunk);
+    }
+}
+
+void ModernGround::setMapFiles(sim::MapFiles* files)
+{
+    for (Chunk& chunk : chunks_)
+    {
+        freeChunk(chunk);
+    }
+    files_ = files;
+    blocks_.reset();
+    if (files_ != nullptr)
+    {
+        blocks_.emplace(*files_);
+    }
+}
+
+void ModernGround::setDistance(uint32_t multiplier)
+{
+    multiplier_ = multiplier < 1 ? 1 : (multiplier > 64 ? 64 : multiplier);
+}
+
+void ModernGround::freeChunk(Chunk& chunk)
+{
+    if (gl_ != nullptr)
+    {
+        for (size_t i = 0; i < chunk.partCount; ++i)
+        {
+            gl_->deleteBuffers(1, &chunk.parts[i].vertices);
+            gl_->deleteBuffers(1, &chunk.parts[i].indices);
+        }
+    }
+    if (building_ == &chunk)
+    {
+        building_ = nullptr;
+    }
+    chunk = Chunk{};
+}
+
+ModernGround::Chunk* ModernGround::find(uint16_t z, uint16_t x)
+{
+    for (Chunk& chunk : chunks_)
+    {
+        if (chunk.used && chunk.z == z && chunk.x == x)
+        {
+            return &chunk;
+        }
+    }
+    return nullptr;
+}
+
+ModernGround::Chunk* ModernGround::take(uint16_t z, uint16_t x)
+{
+    Chunk* slot = nullptr;
+    for (Chunk& chunk : chunks_)
+    {
+        if (!chunk.used)
+        {
+            slot = &chunk;
+            break;
+        }
+        if (chunk.lastUse != clock_ && (slot == nullptr || chunk.lastUse < slot->lastUse))
+        {
+            slot = &chunk;
+        }
+    }
+    if (slot == nullptr)
+    {
+        return nullptr;
+    }
+    freeChunk(*slot);
+    slot->used = true;
+    slot->z = z;
+    slot->x = x;
+    return slot;
+}
+
+core::fixed::Vector3i ModernGround::chunkCentre(const Chunk& chunk) const
+{
+    return {data::mapBlockCentre(chunk.x, data::MapLevel::Region), 0,
+            data::mapBlockCentre(chunk.z, data::MapLevel::Region)};
+}
+
+int32_t ModernGround::buildStep()
+{
+    if (building_ == nullptr)
+    {
+        // The nearest chunk wanted and not made.
+        float best = 0.0f;
+        for (Chunk& chunk : chunks_)
+        {
+            if (chunk.used && chunk.wanted && !chunk.built && (building_ == nullptr || chunk.highest < best))
+            {
+                building_ = &chunk;
+                best = chunk.highest; // the distance while not built
+            }
+        }
+        if (building_ == nullptr)
+        {
+            return 0;
+        }
+        buildStep_ = 0;
+        scratch_->builder.begin(building_->z, building_->x, scratch_->vertices, scratch_->indices);
+    }
+    Chunk& chunk = *building_;
+    scene::GroundChunkBuilder& builder = scratch_->builder;
+    int32_t work = 1;
+    if (buildStep_ == 0)
+    {
+        if (const data::MapRegion* region = blocks_->region(chunk.z, chunk.x))
+        {
+            chunk.present = true;
+            builder.addRegion(*region);
+            work = 2;
+        }
+    }
+    else if (buildStep_ <= 16)
+    {
+        const int32_t s = buildStep_ - 1;
+        const uint16_t z = static_cast<uint16_t>(chunk.z + 4 * (s & 3));
+        const uint16_t x = static_cast<uint16_t>(chunk.x + 4 * (s >> 2));
+        if (const data::MapSubBlock* sub = blocks_->subBlock(z, x))
+        {
+            chunk.present = true;
+            builder.addSubBlock(z, x, *sub);
+            work = 2;
+        }
+    }
+    else if (buildStep_ == 17)
+    {
+        builder.finish(scratch_->sorted); // the layers sorted: a step of its own
+        work = chunk.present ? 2 : 1;
+    }
+    else
+    {
+        upload(chunk);
+        building_ = nullptr;
+        work = chunk.present ? 2 : 1;
+    }
+    ++buildStep_;
+    return work;
+}
+
+void ModernGround::upload(Chunk& chunk)
+{
+    const Functions& f = *gl_;
+    scene::GroundChunkBuilder& builder = scratch_->builder;
+    chunk.built = true;
+    chunk.highest = builder.highest();
+    ++chunksMade_;
+    const scene::GroundCounts& counts = builder.counts();
+    made_.polygons += counts.polygons;
+    made_.polygonsLeftOut += counts.polygonsLeftOut;
+    made_.polygonsForced += counts.polygonsForced;
+    made_.points += counts.points;
+    made_.styleOneDots += counts.styleOneDots;
+    made_.meshes += counts.meshes;
+    made_.meshFaces += counts.meshFaces;
+    made_.subBlocks += counts.subBlocks;
+    made_.cells += counts.cells;
+    made_.full = made_.full || counts.full;
+    if (!chunk.present || builder.indexCount() == 0)
+    {
+        return;
+    }
+    // The sea level's triangles and the meshes' apart, each in parts of at most 65,536 vertices (16-bit indices).
+    const size_t vertexCount = builder.vertexCount();
+    for (size_t i = 0; i < vertexCount; ++i)
+    {
+        scratch_->vertexMap[i] = kNoPartVertex;
+    }
+    const std::span<const uint32_t> all(scratch_->indices.data(), builder.indexCount());
+    for (int range = 0; range < 2; ++range)
+    {
+        const std::span<const uint32_t> indices =
+            range == 0 ? all.first(builder.flatIndexCount()) : all.subspan(builder.flatIndexCount());
+        size_t first = 0;
+        while (first * 3 < indices.size() && chunk.partCount < kMaxParts)
+        {
+            const MeshPart part = nextMeshPart(indices, first, std::span<uint32_t>(scratch_->vertexMap.data(), vertexCount),
+                                               scratch_->partVertices, scratch_->partIndices);
+            if (part.triangleCount == 0)
+            {
+                break;
+            }
+            for (size_t i = 0; i < part.vertexCount; ++i)
+            {
+                scratch_->partData[i] = scratch_->vertices[scratch_->partVertices[i]];
+            }
+            Part& made = chunk.parts[chunk.partCount++];
+            made.mesh = range == 1;
+            made.count = static_cast<int32_t>(3 * part.triangleCount);
+            f.genBuffers(1, &made.vertices);
+            f.genBuffers(1, &made.indices);
+            f.bindBuffer(kArrayBuffer, made.vertices);
+            f.bufferData(kArrayBuffer, static_cast<GLsizeiptr>(part.vertexCount * sizeof(scene::GroundVertex)),
+                         scratch_->partData.data(), kStaticDraw);
+            f.bindBuffer(kElementArrayBuffer, made.indices);
+            f.bufferData(kElementArrayBuffer, static_cast<GLsizeiptr>(3 * part.triangleCount * sizeof(uint16_t)),
+                         scratch_->partIndices.data(), kStaticDraw);
+            first += part.triangleCount;
+        }
+    }
+}
+
+void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, bool complete)
+{
+    const uint32_t made = report_.chunksMade;
+    report_ = GroundReport{};
+    report_.chunksMade = made;
+    drawnCount_ = 0;
+    dotVertices_ = 0;
+    shownAny_ = {};
+    if (gl_ == nullptr || !haveTables_ || !blocks_ || scratch_ == nullptr)
+    {
+        return;
+    }
+    ++clock_;
+    const core::fixed::Vector3i& eye = camera.position;
+    reach_ = scene::groundReach(eye.y);
+    const float m = static_cast<float>(multiplier_);
+    meshReach_ = m * reach_.metres[2];
+    meshReach_ = meshReach_ < kMostReach ? meshReach_ : kMostReach;
+    report_.reach = meshReach_;
+    const bool smooth = look_ == Look::Smooth;
+    int32_t rings = smooth ? static_cast<int32_t>((meshReach_ + kHalfDiagonal) / kRegionMetres) + 1
+                           : reach_.rings * static_cast<int32_t>(multiplier_);
+    rings = rings > kMaxRings ? kMaxRings : rings;
+
+    for (Chunk& chunk : chunks_)
+    {
+        chunk.wanted = false;
+    }
+    const uint16_t centreZ = data::mapBlockCorner(data::mapBlockOf(eye.z), data::MapLevel::Region);
+    const uint16_t centreX = data::mapBlockCorner(data::mapBlockOf(eye.x), data::MapLevel::Region);
+    for (int32_t i = -rings; i <= rings; ++i)
+    {
+        for (int32_t k = -rings; k <= rings; ++k)
+        {
+            const uint16_t z = static_cast<uint16_t>(centreZ + 16 * i);
+            const uint16_t x = static_cast<uint16_t>(centreX + 16 * k);
+            // The square's nearest point to the eye (metres, across the ground).
+            const auto nearest = [](int64_t centre, int64_t at)
+            {
+                int64_t d = centre - at;
+                d = d < 0 ? -d : d;
+                d -= kRegionUnits / 2;
+                return d < 0 ? 0.0f : floatOf(d) / 32.0f;
+            };
+            const float dz = nearest(data::mapBlockCentre(z, data::MapLevel::Region), eye.z);
+            const float dx = nearest(data::mapBlockCentre(x, data::MapLevel::Region), eye.x);
+            const float distance = squareRoot(dz * dz + dx * dx);
+            if (smooth && distance > meshReach_)
+            {
+                continue;
+            }
+            Chunk* chunk = find(z, x);
+            if (chunk == nullptr && (chunk = take(z, x)) == nullptr)
+            {
+                continue;
+            }
+            chunk->wanted = true;
+            chunk->lastUse = clock_;
+            ++report_.chunksWanted;
+            if (!chunk->built)
+            {
+                chunk->highest = distance; // the build's order: the nearest first
+            }
+        }
+    }
+
+    // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk); all of it
+    // before a complete one.
+    uint32_t heavy = 0;
+    for (uint32_t steps = 0; complete || steps < 256; ++steps)
+    {
+        const int32_t work = buildStep();
+        if (work == 0)
+        {
+            break;
+        }
+        ++report_.stepsBuilt;
+        heavy += work == 2 ? 1 : 0;
+        if (!complete && heavy >= kHeavySteps)
+        {
+            break;
+        }
+    }
+    report_.chunksMade = chunksMade_;
+    report_.counts = made_;
+
+    for (Chunk& chunk : chunks_)
+    {
+        if (!chunk.used)
+        {
+            continue;
+        }
+        ++report_.chunksKept;
+        if (chunk.wanted && !chunk.built)
+        {
+            ++report_.chunksPending;
+        }
+        if (chunk.wanted && chunk.built && chunk.present && chunk.partCount > 0 && drawnCount_ < drawn_.size())
+        {
+            drawn_[drawnCount_++] = &chunk;
+        }
+    }
+    makeDots(camera, snapshot);
+    report_.dots = static_cast<uint32_t>(dotVertices_ / 4);
+}
+
+bool ModernGround::visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const
+{
+    core::fixed::Vector3i centre = chunkCentre(chunk);
+    centre.y = static_cast<int32_t>(chunk.highest * 16.0f);
+    const Vec3 c = camera.toCamera(camera.relative(centre));
+    const float r = (kHalfDiagonal + chunk.highest * 0.5f) * 32.0f;
+    if (c.z + r < pass.nearPlane || c.z - r > pass.farPlane)
+    {
+        return false;
+    }
+    const auto outside = [&](float tangent, float across, float sign)
+    {
+        // The side plane across = tangent * z; outside when the centre lies beyond it by more than the radius.
+        const float d = sign * (across - tangent * c.z) / squareRoot(1.0f + tangent * tangent);
+        return d > r;
+    };
+    return !(outside(camera.tangentX(static_cast<float>(camera.width)), c.x, 1.0f) ||
+             outside(camera.tangentX(0.0f), c.x, -1.0f) ||
+             outside(camera.tangentY(static_cast<float>(camera.height)), c.y, 1.0f) ||
+             outside(camera.tangentY(0.0f), c.y, -1.0f));
+}
+
+uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z,
+                                     int32_t x)
+{
+    // The frame index the original's picture has under the first dot when the dots are drawn: the topmost polygon
+    // there (the tiles at sea level; the meshes are drawn after the dots), else the ground's band at its elevation.
+    const uint16_t flags = snapshot.timeOfDay.cameraFlags;
+    const uint16_t blockZ = data::mapBlockOf(z);
+    const uint16_t blockX = data::mapBlockOf(x);
+    int32_t bestRank = -1;
+    const data::GroundStyleRecord* best = nullptr;
+    const auto look = [&](const data::TerrainTile& tile, uint16_t bz, uint16_t bx, data::MapLevel level, float unit)
+    {
+        const float pz = floatOf(int64_t{z} - data::mapBlockCentre(bz, level)) / unit;
+        const float px = floatOf(int64_t{x} - data::mapBlockCentre(bx, level)) / unit;
+        data::TerrainItemCursor cursor = tile.items();
+        data::TerrainItem item;
+        while (cursor.next(item))
+        {
+            if (item.classId != data::MapClass::Polygon)
+            {
+                continue;
+            }
+            const data::TerrainPolygon polygon = item.polygon();
+            const int16_t style = polygon.head().style;
+            const data::GroundStyleRecord* record = scene::groundStyle(tables_, style);
+            if (record == nullptr || style == scene::kStyleNeverDrawn || polygon.head().detailSize < 2 ||
+                ((flags & kFlagUnfilled) != 0 && style != scene::kStyleAlwaysFilled) ||
+                layers_.rank[static_cast<size_t>(style)] <= bestRank || !holds(polygon, pz, px))
+            {
+                continue;
+            }
+            bestRank = layers_.rank[static_cast<size_t>(style)];
+            best = record;
+        }
+    };
+    if (const data::MapRegion* region = blocks_->region(blockZ, blockX))
+    {
+        look(region->tile(), blockZ, blockX, data::MapLevel::Region, 128.0f);
+    }
+    if (const data::MapSubBlock* sub = blocks_->subBlock(blockZ, blockX))
+    {
+        look(sub->tile(), blockZ, blockX, data::MapLevel::SubBlock, 32.0f);
+        look(sub->cell(static_cast<size_t>(((blockX & 3) << 2) | (blockZ & 3))).tile, blockZ, blockX,
+             data::MapLevel::Cell, 8.0f);
+    }
+    float px = 0.0f;
+    float py = 0.0f;
+    const Vec3 c = camera.toCamera(camera.relative({x, 0, z}));
+    camera.project(c, px, py);
+    const int32_t column = static_cast<int32_t>(px / camera.scale) & 3;
+    const int32_t row = static_cast<int32_t>(py / camera.scale) & 3;
+    const auto chosen = [&](uint8_t colour, uint8_t colour2, size_t pattern)
+    {
+        const uint8_t bits = pattern < tables_.fillPatterns.size() ? tables_.fillPatterns[pattern][row] : 0xFF;
+        return static_cast<uint8_t>((((bits >> column) & 1) != 0 ? colour : colour2) + data::kGameColourBase);
+    };
+    if (best != nullptr)
+    {
+        return best->fillMode == 0 ? static_cast<uint8_t>(best->colour + data::kGameColourBase)
+                                   : static_cast<uint8_t>(chosen(best->colour, best->colour2, best->pattern));
+    }
+    const SkyElevation elevation = skyElevation(camera, snapshot.camera);
+    scene::SkyBands bands(tables_);
+    bands.setGroundLevels(snapshot.camera.pose.position.y);
+    const float e = elevation(px, py);
+    for (int32_t b = 0; bands.band(b) != nullptr; ++b)
+    {
+        if (static_cast<float>(bands.band(b)->level) <= e)
+        {
+            return chosen(bands.band(b)->colour, bands.band(b)->colour2, bands.band(b)->pattern);
+        }
+    }
+    return 0;
+}
+
+void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
+{
+    // The original's dots (render-classic.md "The tiles' items"): on the tiles of level 6 (1 km) near the camera
+    // that the tree reaches unprojected (every tile around them no farther ahead than 1.25 of its sphere), each 24
+    // points of FSIM.LBB's table (8 when the tile's centre is beyond 0x3E), a dot whose size grows as it nears.
+    if ((snapshot.timeOfDay.cameraFlags & kFlagDots) == 0)
+    {
+        return;
+    }
+    const core::fixed::Vector3i& eye = camera.position;
+    const Vec3& ahead = camera.axes[2];
+    const int64_t tileUnits = int64_t{1} << 15;
+    const int32_t tz = floorDiv(eye.z, tileUnits);
+    const int32_t tx = floorDiv(eye.x, tileUnits);
+    for (int32_t i = -3; i <= 3; ++i)
+    {
+        for (int32_t k = -3; k <= 3; ++k)
+        {
+            const int64_t cz = (int64_t{tz + i} << 15) + (tileUnits >> 1);
+            const int64_t cx = (int64_t{tx + k} << 15) + (tileUnits >> 1);
+            bool reached = true;
+            float distance6 = 0.0f;
+            for (int32_t level = 0; level <= 6 && reached; ++level)
+            {
+                const int64_t side = int64_t{kRegionUnits} >> level;
+                const int64_t lz = floorDiv(cz, side) * side + side / 2;
+                const int64_t lx = floorDiv(cx, side) * side + side / 2;
+                const Vec3 rel{floatOf(lx - eye.x), floatOf(-int64_t{eye.y}), floatOf(lz - eye.z)};
+                const float depth = dot(rel, ahead) / 256.0f; // the original's units of a tile's centre (8 m)
+                const float radius = static_cast<float>(tables_.tileRadii[static_cast<size_t>(level)]);
+                const float distance = squareRoot(dot(rel, rel)) / 32.0f;
+                reached = depth + radius > 0.0f && depth <= 1.25f * radius + 1.0f &&
+                          distance <= reach_.metres[static_cast<size_t>(level)];
+                distance6 = distance;
+            }
+            const uint16_t blockZ = data::mapBlockOf(static_cast<int32_t>(cz));
+            const uint16_t blockX = data::mapBlockOf(static_cast<int32_t>(cx));
+            if (!reached || blocks_->subBlock(blockZ, blockX) == nullptr)
+            {
+                continue;
+            }
+            const size_t count = distance6 / 8.0f > 62.0f ? 8 : data::kGroundDotPoints;
+            size_t first = dotVertices_;
+            for (size_t p = 0; p < count && dotVertices_ + 4 <= dots_.size(); ++p)
+            {
+                const int64_t z = cz + 2 * int64_t{tables_.groundDotPoints[p][0]};
+                const int64_t x = cx + 2 * int64_t{tables_.groundDotPoints[p][1]};
+                const Vec3 rel{floatOf(x - eye.x), floatOf(-int64_t{eye.y}), floatOf(z - eye.z)};
+                const Vec3 c = camera.toCamera(rel);
+                float px = 0.0f;
+                float py = 0.0f;
+                if (!camera.project(c, px, py) || px < 0.0f || py < 0.0f || px >= static_cast<float>(camera.width) ||
+                    py >= static_cast<float>(camera.height))
+                {
+                    continue;
+                }
+                if (first == dotVertices_)
+                {
+                    const uint8_t under =
+                        underFirstDot(camera, snapshot, static_cast<int32_t>(z), static_cast<int32_t>(x));
+                    dotColour_ = (under == 0xDC || under == 0xE2) ? kDotsLight : kDotsDark;
+                }
+                const int32_t index = 6 - static_cast<int32_t>(squareRoot(dot(rel, rel)) / 4096.0f);
+                const float size =
+                    index < 1 ? 1.0f
+                              : static_cast<float>(
+                                    tables_.dotSymbols[static_cast<size_t>(index & 7)].symbol().head().width);
+                constexpr std::array<std::array<float, 2>, 4> corners{
+                    {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
+                for (const auto& corner : corners)
+                {
+                    scene::GroundVertex& v = dots_[dotVertices_++];
+                    v = scene::GroundVertex{};
+                    v.x = rel.x / 32.0f;
+                    v.y = rel.y / 32.0f;
+                    v.z = rel.z / 32.0f;
+                    v.kind = kDotKind;
+                    v.shade = v.colour = v.colour2 = static_cast<float>(dotColour_ + data::kGameColourBase);
+                    v.pattern = kStyleSolid;
+                    v.cornerX = corner[0];
+                    v.cornerY = corner[1];
+                    v.size = size;
+                }
+            }
+        }
+    }
+}
+
+void ModernGround::attributes(GLuint buffer)
+{
+    const Functions& f = *gl_;
+    f.bindBuffer(kArrayBuffer, buffer);
+    for (GLuint i = 0; i < 5; ++i)
+    {
+        f.enableVertexAttribArray(i);
+        f.vertexAttribPointer(i, 4, kFloat, kFalse, static_cast<GLsizei>(sizeof(scene::GroundVertex)),
+                              offsetPointer(i * 4 * sizeof(float)));
+    }
+}
+
+void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot,
+                               const DepthPass& pass)
+{
+    const Functions& f = *gl_;
+    std::array<float, 16> matrix{};
+    camera.matrix(pass.nearPlane, pass.farPlane, matrix);
+    f.uniformMatrix4fv(u_.matrix, 1, kFalse, matrix.data());
+    const float m = static_cast<float>(multiplier_);
+    const bool smooth = look_ == Look::Smooth;
+    const uint16_t flags = snapshot.timeOfDay.cameraFlags;
+    const auto capped = [&](size_t level)
+    {
+        const float r = m * reach_.metres[level];
+        return r < kMostReach ? r : kMostReach;
+    };
+    f.uniform4f(u_.reach, capped(0), capped(2), capped(4), meshReach_);
+    f.uniform4f(u_.meshes, m * 4000.0f, m * 5000.0f, m * 1750.0f, (flags & kFlagMeshesFar) != 0 ? 1.0f : 0.0f);
+    f.uniform4f(u_.flags, smooth ? 1.0f : 0.0f, (flags & kFlagPoints) != 0 ? 1.0f : 0.0f,
+                (flags & kFlagStyleOneDots) != 0 ? 1.0f : 0.0f, 1.0f);
+    std::array<float, data::kGroundStyles> drawn{};
+    for (size_t s = 0; s < drawn.size(); ++s)
+    {
+        drawn[s] = s != static_cast<size_t>(scene::kStyleNeverDrawn) &&
+                           ((flags & kFlagUnfilled) == 0 || s == static_cast<size_t>(scene::kStyleAlwaysFilled))
+                       ? 1.0f
+                       : 0.0f;
+    }
+    f.uniform1fv(u_.styleDrawn, static_cast<GLsizei>(drawn.size()), drawn.data());
+    std::array<float, 27> far{};
+    for (size_t s = 0; s < 9; ++s)
+    {
+        const data::MeshStyleRecord& style = tables_.meshStyles[s];
+        far[3 * s] = static_cast<float>((style.colour + data::kGameColourBase) & 0xFF);
+        far[3 * s + 1] = static_cast<float>((style.colour2 + data::kGameColourBase) & 0xFF);
+        far[3 * s + 2] = style.pattern >= 0 && static_cast<size_t>(style.pattern) < data::kFillPatterns
+                             ? static_cast<float>(style.pattern)
+                             : kStyleSolid;
+    }
+    f.uniform3fv(u_.farStyles, 9, far.data());
+    std::array<float, 4 * 18> rows{};
+    std::array<float, 18> share{};
+    for (size_t p = 0; p < 18; ++p)
+    {
+        int32_t set = 0;
+        for (size_t r = 0; r < 4; ++r)
+        {
+            const uint8_t bits = p < data::kFillPatterns ? static_cast<uint8_t>(tables_.fillPatterns[p][r] & 0x0F)
+                                                         : uint8_t{0x0F};
+            rows[4 * p + r] = static_cast<float>(bits);
+            for (int b = 0; b < 4; ++b)
+            {
+                set += (bits >> b) & 1;
+            }
+        }
+        share[p] = static_cast<float>(set) / 16.0f;
+    }
+    f.uniform4fv(u_.patternRows, 18, rows.data());
+    f.uniform1fv(u_.patternShare, 18, share.data());
+
+    // The meshes' shades: the palette from the lowest of the near styles' colours.
+    int32_t base = 255;
+    for (size_t s = 9; s < data::kMeshStyles; ++s)
+    {
+        const int32_t c = (tables_.meshStyles[s].colour + data::kGameColourBase) & 0xFF;
+        base = c < base ? c : base;
+    }
+    std::array<float, 3 * 32> shades{};
+    for (size_t i = 0; i < 32; ++i)
+    {
+        const data::Rgb& rgb = snapshot.palette[static_cast<size_t>((base + static_cast<int32_t>(i)) & 0xFF)];
+        shades[3 * i] = rgb.r / 255.0f;
+        shades[3 * i + 1] = rgb.g / 255.0f;
+        shades[3 * i + 2] = rgb.b / 255.0f;
+    }
+    f.uniform3fv(u_.shades, 32, shades.data());
+    f.uniform1f(u_.shadeBase, static_cast<float>(base));
+    const core::fixed::Vector3s& s = snapshot.timeOfDay.sunDirection;
+    Vec3 sun{s.x / 16384.0f, s.y / 16384.0f, s.z / 16384.0f};
+    const float length = squareRoot(dot(sun, sun));
+    if (length > 0.0f)
+    {
+        sun = Vec3{sun.x / length, sun.y / length, sun.z / length};
+    }
+    f.uniform3f(u_.sun, sun.x, sun.y, sun.z);
+    const float ambient = snapshot.timeOfDay.ambient / 16384.0f;
+    const float light = snapshot.timeOfDay.sunLight / 16384.0f;
+    f.uniform3f(u_.light, ambient, light, ambient + light * (sun.y > 0.0f ? sun.y : 0.0f));
+    f.uniform3f(u_.pixel, 2.0f / static_cast<float>(camera.width), 2.0f / static_cast<float>(camera.height),
+                camera.scale);
+    const SkyElevation elevation = skyElevation(camera, snapshot.camera);
+    f.uniform4f(u_.horizon, elevation.at, elevation.perX, elevation.perY,
+                elevation.ok ? static_cast<float>(horizonLevel(tables_)) : 1.0e9f);
+    const float hazeEnd = meshReach_ / 1000.0f;
+    f.uniform4f(u_.target, static_cast<float>(camera.height), smooth ? 1.0f : 0.0f, 0.15f * hazeEnd, hazeEnd);
+    const data::Rgb haze = groundHorizonColour(snapshot.camera, tables_, snapshot.palette);
+    f.uniform3f(u_.hazeColour, haze.r / 255.0f, haze.g / 255.0f, haze.b / 255.0f);
+    f.uniform1i(u_.palette, 0);
+}
+
+void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass)
+{
+    if (gl_ == nullptr || (drawnCount_ == 0 && dotVertices_ == 0))
+    {
+        return;
+    }
+    const Functions& f = *gl_;
+    f.useProgram(program_);
+    if (!paletteSet_ || !(palette_ == snapshot.palette))
+    {
+        std::array<uint8_t, 256 * 4> rgba{};
+        for (size_t i = 0; i < snapshot.palette.size(); ++i)
+        {
+            rgba[i * 4] = snapshot.palette[i].r;
+            rgba[i * 4 + 1] = snapshot.palette[i].g;
+            rgba[i * 4 + 2] = snapshot.palette[i].b;
+            rgba[i * 4 + 3] = 255;
+        }
+        f.activeTexture(kTexture0);
+        f.bindTexture(kTexture2d, paletteTexture_);
+        f.pixelStorei(kUnpackAlignment, 4);
+        f.texImage2D(kTexture2d, 0, static_cast<GLint>(kRgba), 256, 1, 0, kRgba, kUnsignedByte, rgba.data());
+        palette_ = snapshot.palette;
+        paletteSet_ = true;
+    }
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, paletteTexture_);
+    setUniforms(camera, snapshot, pass);
+
+    std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shown{};
+    for (size_t i = 0; i < drawnCount_; ++i)
+    {
+        shown[i] = visible(camera, *drawn_[i], pass);
+    }
+    const auto drawParts = [&](bool meshes)
+    {
+        for (size_t i = 0; i < drawnCount_; ++i)
+        {
+            if (!shown[i])
+            {
+                continue;
+            }
+            const Chunk& chunk = *drawn_[i];
+            const Vec3 offset = camera.relative(chunkCentre(chunk));
+            f.uniform3f(u_.offset, offset.x, offset.y, offset.z);
+            for (size_t p = 0; p < chunk.partCount; ++p)
+            {
+                if (chunk.parts[p].mesh != meshes)
+                {
+                    continue;
+                }
+                attributes(chunk.parts[p].vertices);
+                f.bindBuffer(kElementArrayBuffer, chunk.parts[p].indices);
+                f.drawElements(kTriangles, chunk.parts[p].count, kUnsignedShort, nullptr);
+            }
+        }
+    };
+    // The ground at sea level in its layers' order, without depth: nothing lies below it, so it hides nothing.
+    f.disable(kDepthTest);
+    f.depthMask(kFalse);
+    drawParts(false);
+    for (size_t i = 0; i < drawnCount_; ++i)
+    {
+        if (shown[i] && !shownAny_[i])
+        {
+            shownAny_[i] = true;
+            ++report_.chunksDrawn;
+        }
+    }
+    if (dotVertices_ > 0)
+    {
+        f.uniform3f(u_.offset, 0.0f, 0.0f, 0.0f);
+        f.bindBuffer(kArrayBuffer, dotBuffer_);
+        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(dotVertices_ * sizeof(scene::GroundVertex)), dots_.data());
+        attributes(dotBuffer_);
+        f.bindBuffer(kElementArrayBuffer, dotIndices_);
+        f.drawElements(kTriangles, static_cast<GLsizei>(dotVertices_ / 4 * 6), kUnsignedShort, nullptr);
+    }
+    // The meshes over it, with depth.
+    if ((snapshot.timeOfDay.cameraFlags & kFlagMeshes) != 0)
+    {
+        f.enable(kDepthTest);
+        f.depthFunc(kLess);
+        f.depthMask(kTrue);
+        drawParts(true);
+    }
+    for (GLuint i = 0; i < 5; ++i)
+    {
+        f.disableVertexAttribArray(i);
+    }
+    f.disable(kDepthTest);
+    f.depthMask(kTrue);
+}
+
+} // namespace reborn::render::modern

@@ -248,6 +248,11 @@ private:
     size_t count_ = 0;
 };
 
+sim::MapFiles* FlightPictures::mapFiles() const
+{
+    return mapFiles_;
+}
+
 template <typename T, typename... Arguments>
 T* FlightPictures::make(Arguments&&... arguments)
 {

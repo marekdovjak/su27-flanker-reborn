@@ -21,6 +21,9 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     modern.setLook(settings.look == data::LookSetting::Flat ? render::modern::Look::Flat
                                                             : render::modern::Look::Smooth);
     modern.setFieldOfView(settings.fieldOfView);
+    modern.setMapFiles(pictures.mapFiles());
+    modern.setGroundDistance(settings.groundDistance);
+    modern.setOverlay(pictures.overlay(), pictures.overlayData());
 
     // The sun's picture: its frame indices and where they are drawn (a picture of runs has gaps), at its hot spot
     // (forms 1 and 2; form 0 has none, as the original draws it).
@@ -111,6 +114,7 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
     list_ = "# The modern pictures of reborn (render/modern), " + std::to_string(width_) + " x " +
             std::to_string(height_) + ", the look " +
             (settings.look == data::LookSetting::Flat ? std::string("flat") : std::string("smooth")) + "\n";
+    overlayList_ = "# The same with the 2D overlay\n";
     platform::log(("The modern pictures: " + std::to_string(width_) + " x " + std::to_string(height_) + ", the look " +
                    (settings.look == data::LookSetting::Flat ? "flat" : "smooth") + ", the field of view " +
                    (settings.fieldOfView == 0 ? std::string("the original's")
@@ -161,19 +165,35 @@ void ModernPictures::pictureEnd(sim::World& world, bool coloursChanged)
     std::array<char, 64> name{};
     const size_t length = data::frameFileName(snapshot.step, view, name);
     const std::string file = std::string(name.data(), length > 4 ? length - 4 : length) + "-modern.bmp";
-    if (!modern_->capture(snapshot, 0, width_, height_, rgba_))
-    {
-        error_ = file + ": the modern picture cannot be drawn: the driver draws no picture off the window";
-        return;
-    }
+    // The world alone (compared with classic flat's world), then with the 2D overlay over it (compared with classic
+    // flat's final picture in the overlay's pixels).
+    const std::string overlayFile = file.substr(0, file.size() - 4) + "-overlay.bmp";
     std::string error;
-    if (!writeWholeFile(pathIn(folder_, file), bmpFromBottomUpRgba(rgba_, width_, height_), error))
+    for (const bool withOverlay : {false, true})
     {
-        error_ = error;
-        return;
+        if (withOverlay)
+        {
+            modern_->setOverlay(classic_.overlay(), classic_.overlayData());
+        }
+        else
+        {
+            modern_->setOverlay(nullptr, nullptr);
+        }
+        const std::string& picture = withOverlay ? overlayFile : file;
+        if (!modern_->capture(snapshot, 0, width_, height_, rgba_))
+        {
+            error_ = picture + ": the modern picture cannot be drawn: the driver draws no picture off the window";
+            return;
+        }
+        if (!writeWholeFile(pathIn(folder_, picture), bmpFromBottomUpRgba(rgba_, width_, height_), error))
+        {
+            error_ = error;
+            return;
+        }
+        std::string& list = withOverlay ? overlayList_ : list_;
+        list += "step " + std::to_string(snapshot.step) + (view.empty() ? "" : " view " + std::string(view)) +
+                " file " + picture + "\n";
     }
-    list_ += "step " + std::to_string(snapshot.step) + (view.empty() ? "" : " view " + std::string(view)) + " file " +
-             file + "\n";
     ++written_;
 }
 
@@ -184,7 +204,9 @@ bool ModernPictures::finish(std::string& error)
         error = error_;
         return false;
     }
-    return writeWholeFile(pathIn(folder_, "modern.txt"), std::vector<uint8_t>(list_.begin(), list_.end()), error);
+    return writeWholeFile(pathIn(folder_, "modern.txt"), std::vector<uint8_t>(list_.begin(), list_.end()), error) &&
+           writeWholeFile(pathIn(folder_, "modern-overlay.txt"),
+                          std::vector<uint8_t>(overlayList_.begin(), overlayList_.end()), error);
 }
 
 } // namespace reborn::app

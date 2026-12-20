@@ -192,7 +192,7 @@ int runHeadlessFlight(const Options& options)
                 return kExitFailed;
             }
             platform::log(("Wrote " + std::to_string(modern->written()) + " modern pictures into " + options.pictures +
-                           " (modern.txt)")
+                           " (modern.txt; with the overlay modern-overlay.txt)")
                               .c_str());
         }
     }
