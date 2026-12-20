@@ -294,7 +294,8 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
 the view and its camera, the eye's height, the g, the glare, the prediction, the time of day the picture draws with and
-the one after its end, the fade, the frame's palette, every object's drawn pose (at most 512) with its kind, flags and
+the one after its end, the fade, the frame's palette, the world's cloud layer and its height (the modern renderer
+hides the sun below its top, `render-modern.md` "The sun"), every object's drawn pose (at most 512) with its kind, flags and
 the state words its model reads (`DrawnObject`). `addFrameInputs` writes
 the reference frames' inputs from it (`frames.md` "INPT: the picture's inputs"): the time of day's state (the sun, the ambient, the camera's
 flags, the sun's height) as the picture drew with it, its refresh's step and countdown as they are after the picture's

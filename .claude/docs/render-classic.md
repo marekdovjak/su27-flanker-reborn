@@ -220,7 +220,8 @@ start). `drawLatest` draws the latest picture late when it was not drawn (classi
 frames): the world from the latest snapshot, the overlay's list as that picture made it (from the empty start, so
 its items that inherit what the world leaves may differ from the original's for that one picture; the next frame's
 is the original's again). The window's loop reads the latest snapshot (`snapshot`) and the tables the world draws
-with (`tables`) for the modern renderer (`app.md` "A flight in the window"). Portable: every
+with (`tables`) and the sun's picture it read (`sunPicture`) for the modern renderer (`app.md` "A flight in the
+window"). Portable: every
 object, buffer, map block and model it keeps comes from the flight's host's memory once (none per picture; about
 10 MB with the models' 4 MB arena), its messages go to the host's log, and its frames to a `PictureFiles` the program
 gives (a whole file by its name).

@@ -34,6 +34,9 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 - `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
   with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The reference frames").
+- `tests/tools/ModernAgree.cmake`, `tests/modern/` — a reference flight drawn by both renderers and compared by the
+  share of the view's pixels that agree (the `ctest` tests `modern-agree-*`, "The modern picture against classic
+  flat").
 
 The trace's format, its code and `tools/trace-diff`: `trace.md`; the frames' format, its code and `tools/frame-diff`:
 `frames.md`. Planned: `tests/data/`.
@@ -207,6 +210,33 @@ picture and the primitives the rasteriser was given.
   flights' 3,200 steps are 200 s); each run's trace against the reference with `trace-diff`, each pair under
   `frame-diff --manifest`: what the two runs disagree on is the frame's noise, and a pair whose 3D world differs
   inside the view, or whose final pictures or primitives differ, is looked into before it replaces the folder's.
+
+### The modern picture against classic flat
+
+M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
+size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights
+(`tests/tools/ModernAgree.cmake`): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
+and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
+hidden window at 640 x 480 in the flat look with the original's field of view (`app.md` "The flight's pictures");
+`frame-diff --rgb --manifest --view` gives each picture's share of the view's pixels whose colours agree with the
+classic 3D world's (`frames.md` "frame-diff"). The test passes while the lowest share is not below
+`tests/modern/<flight>.txt`'s `agree` and their average not below its `average`, every picture of the recording
+written; the ratchet is raised as M5's steps land (the script says when it can be), never lowered, kept less than 0.1
+below the measured share (the drivers' rounding). Skipped without the game, the frames or a window with OpenGL.
+
+2026-12-20, M5 step 4 (the bands and the sun; the ground's tiles, the objects and the models not drawn yet):
+
+| Flight | Lowest | Average | What does not agree |
+|---|---|---|---|
+| `AIR1` | 0.00 % | 52.79 % | on the runway: classic's airfield fills the view |
+| `AIR1-outside` | 68.97 % | 80.32 % | the aircraft, the airfield |
+| `T_FTOFF_CLIMB` | 47.00 % | 54.95 % | the airfield and the ground's tiles at the start |
+| `T_FTOFF_CLIMB-outside` | 30.96 % | 38.76 % | the ground's tiles (the sea) below the aircraft |
+| `T_FREEF_TURNS` | 77.06 % | 94.55 % | the ground's tiles low in a turn, the bands' edges a pixel apart |
+| `T_FREEF_TURNS-outside` | 77.00 % | 91.44 % | the aircraft |
+
+Above the ground classic draws, the bands agree but for single pixels where a band's edge crosses a row: the classic
+edge walk's rounding (`render-classic.md` "The polygon") against the exact line.
 
 ## The oracle
 
@@ -421,7 +451,7 @@ passed stays in the gate.
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
 | M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames"): the world of every reference frame, both views, pixel for pixel (`allow 0`) |
-| M5 | the independence tests (`app-window-independence-*`, "The independence of the simulation") |
+| M5 | the independence tests (`app-window-independence-*`, "The independence of the simulation"); the modern picture against classic flat (`modern-agree-*`, "The modern picture against classic flat") |
 | M6 | each part's reference flights as it ends; at the end every set |
 
 ## Determinism across builds

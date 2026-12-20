@@ -717,3 +717,63 @@ TEST_CASE("frame: the manifest")
     CHECK(written == "1234567-outside.bmp");
     CHECK(frameFileName(80, "outside", std::span<char>(name).first(16)) == 0);
 }
+
+TEST_CASE("frame: a BMP of RGB colours, 24 bits bottom up and 32 bits top down")
+{
+    // 3 x 2 pixels of 24 bits: rows of 9 bytes padded to 12, the bottom row first.
+    std::array<uint8_t, 14 + 40 + 24> bytes{};
+    bytes[0] = 'B';
+    bytes[1] = 'M';
+    bytes[10] = 14 + 40;
+    bytes[14] = 40;
+    bytes[18] = 3; // width
+    bytes[22] = 2; // height: bottom up
+    bytes[26] = 1;
+    bytes[28] = 24;
+    // The bottom row's first pixel: blue 1, green 2, red 3; the top row's last: 7, 8, 9.
+    bytes[54] = 1;
+    bytes[55] = 2;
+    bytes[56] = 3;
+    bytes[54 + 12 + 6] = 7;
+    bytes[54 + 12 + 7] = 8;
+    bytes[54 + 12 + 8] = 9;
+    BmpRgb bmp;
+    REQUIRE(readBmpRgb(bytes, bmp) == BmpError::None);
+    CHECK(bmp.width == 3);
+    CHECK(bmp.height == 2);
+    CHECK(bmp.stride == 12);
+    CHECK(bmp.at(0, 1) == Rgb{3, 2, 1});
+    CHECK(bmp.at(2, 0) == Rgb{9, 8, 7});
+    CHECK(bmp.at(1, 0) == Rgb{});
+    CHECK(readBmpRgb(std::span<const uint8_t>(bytes).first(bytes.size() - 1), bmp) == BmpError::CutShort);
+    std::array<uint8_t, bytes.size()> wrong = bytes;
+    wrong[28] = 8;
+    CHECK(readBmpRgb(wrong, bmp) == BmpError::Form);
+    wrong = bytes;
+    wrong[30] = 3; // compressed (bit fields)
+    CHECK(readBmpRgb(wrong, bmp) == BmpError::Form);
+    wrong = bytes;
+    wrong[1] = 'X';
+    CHECK(readBmpRgb(wrong, bmp) == BmpError::NotBmp);
+
+    // 32 bits, top down: 2 x 1.
+    std::array<uint8_t, 14 + 40 + 8> wide{};
+    wide[0] = 'B';
+    wide[1] = 'M';
+    wide[10] = 14 + 40;
+    wide[14] = 40;
+    wide[18] = 2;
+    wide[22] = 0xFF; // height -1
+    wide[23] = 0xFF;
+    wide[24] = 0xFF;
+    wide[25] = 0xFF;
+    wide[26] = 1;
+    wide[28] = 32;
+    wide[54 + 4] = 10;
+    wide[54 + 5] = 20;
+    wide[54 + 6] = 30;
+    REQUIRE(readBmpRgb(wide, bmp) == BmpError::None);
+    CHECK_FALSE(bmp.bottomUp);
+    CHECK(bmp.pixelBytes == 4);
+    CHECK(bmp.at(1, 0) == Rgb{30, 20, 10});
+}

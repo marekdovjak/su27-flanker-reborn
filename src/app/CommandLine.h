@@ -43,7 +43,11 @@ struct Options
     bool hiddenWindow = false; // --hidden-window: the window never shown (tests: drawn, swapped, never on the desktop)
     int32_t windowWidth = 0;   // --size <w>x<h>: the window's size at the start, in the desktop's units; 0: 1280 x 720
     int32_t windowHeight = 0;
-    int64_t irregularRefreshes = -1; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
+    int64_t irregularRefreshes = -1;
+    std::string look; // --look smooth|flat: the modern picture's look; empty: the settings'
+    // --pictures with --renderer modern without --headless: the flight as headless's, the modern pictures drawn in a
+    // hidden window at --size (default 640 x 480) beside the classic frames (set by parseCommandLine).
+    bool modernPictures = false; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

@@ -175,7 +175,10 @@ TEST_CASE("program settings: read leniently, written and read back")
                                   "smooth = predict\n"
                                   "swap = vsync\n"
                                   "speed = 11\n"
-                                  "just words\n";
+                                  "just words\n"
+                                  "look = Flat\n"
+                                  "field-of-view = 70\n"
+                                  "field-of-view = 200\n";
     const size_t count = readProgramSettings(text, settings, problems);
     CHECK(settings.renderer == RendererSetting::Classic);
     CHECK(settings.fullscreen);
@@ -185,7 +188,9 @@ TEST_CASE("program settings: read leniently, written and read back")
     CHECK(settings.detail == 3);
     CHECK(settings.smooth == SmoothSetting::Predict);
     CHECK(settings.swap == SwapSetting::Vsync);
-    REQUIRE(count == 4);
+    CHECK(settings.look == LookSetting::Flat);
+    CHECK(settings.fieldOfView == 70); // 200 refused: 70 kept
+    REQUIRE(count == 5);
     CHECK(problems[0].line == 4);
     CHECK(problems[1].line == 6);
     CHECK(problems[2].line == 10);
@@ -204,6 +209,8 @@ TEST_CASE("program settings: read leniently, written and read back")
     CHECK(again.objectDistance == settings.objectDistance);
     CHECK(again.detail == settings.detail);
     CHECK(again.smooth == settings.smooth);
+    CHECK(again.look == settings.look);
+    CHECK(again.fieldOfView == settings.fieldOfView);
 
     // The defaults written read as the defaults; a buffer too small writes nothing.
     const ProgramSettings defaults;
@@ -213,6 +220,8 @@ TEST_CASE("program settings: read leniently, written and read back")
     read.renderer = RendererSetting::Classic;
     CHECK(readProgramSettings(std::string_view(written.data(), defaultLength), read, problems) == 0);
     CHECK(read.renderer == RendererSetting::Modern);
+    CHECK(read.look == LookSetting::Smooth);
+    CHECK(read.fieldOfView == 0);
     std::array<char, 16> small{};
     CHECK(writeProgramSettings(defaults, small) == 0);
 }

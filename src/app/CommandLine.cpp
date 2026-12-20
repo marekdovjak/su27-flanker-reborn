@@ -91,6 +91,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.hiddenWindow = true;
         }
+        else if (argument == "--look")
+        {
+            std::string_view look;
+            if (!value(look))
+            {
+                return false;
+            }
+            if (look != "smooth" && look != "flat")
+            {
+                error = "--look takes smooth or flat: " + std::string(look);
+                return false;
+            }
+            options.look = look;
+        }
         else if (argument == "--size")
         {
             std::string_view text;
@@ -284,16 +298,32 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "a flight needs the game: --game <folder>";
         return false;
     }
+    // --pictures with --renderer modern (without --headless): the flight run as headless, its modern pictures drawn
+    // in a hidden window's GL beside the classic frames.
+    options.modernPictures = flight && !options.headless && !options.pictures.empty() && options.renderer == "modern";
+    if (options.modernPictures && (!options.press.empty() || options.displayClock != 0 || !options.frameTimes.empty() ||
+                                   !options.capture.empty() || options.fullscreen || options.irregularRefreshes >= 0))
+    {
+        error = "--pictures with --renderer modern flies as headless: no --press, --display-clock, --frame-times, "
+                "--irregular-refreshes, --capture or --fullscreen";
+        return false;
+    }
+    if (!options.look.empty() && (!flight || options.headless))
+    {
+        error = "--look needs a flight in the window or its modern pictures: --play <track> or --mission <file> "
+                "without --headless";
+        return false;
+    }
     if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0 || !options.press.empty()))
     {
         error = "--headless, --trace, --steps and --press need a flight: --play <track> or --mission <file>";
         return false;
     }
-    if (flight && !options.headless &&
+    if (flight && !options.headless && !options.modernPictures &&
         (!options.clockFrom.empty() || options.irregularPictures >= 0 || !options.pictures.empty()))
     {
-        error = "--clock-from, --irregular-pictures and --pictures need --headless: the window's flight runs by its "
-                "own clock and shows its pictures";
+        error = "--clock-from, --irregular-pictures and --pictures need --headless (or --pictures with --renderer "
+                "modern): the window's flight runs by its own clock and shows its pictures";
         return false;
     }
     if (options.headless && !options.press.empty())
@@ -354,7 +384,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--view outside and --controls-from: the view's key and the trace's controls, one script at a time";
         return false;
     }
-    if (!options.mission.empty() && options.headless && options.steps < 0 && options.controlsFrom.empty())
+    if (!options.mission.empty() && (options.headless || options.modernPictures) && options.steps < 0 &&
+        options.controlsFrom.empty())
     {
         error = "--mission needs --steps (or --controls-from, whose trace's steps it runs) with --headless: a mission "
                 "flown without a pilot has no end of its own yet";
@@ -377,6 +408,9 @@ const char* usage()
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
            "       (both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside])\n"
+           "       reborn --game <folder> (--play <track> | --mission <file>) --pictures <folder> --picture-steps\n"
+           "              <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [the headless options]\n"
+           "              (the modern pictures beside the classic frames, drawn in a hidden window)\n"
            "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
            "  view; S pauses, Ctrl+A speeds the time up; F12 the picture (modern, classic flat); Alt+Enter\n"
            "  fullscreen; Escape (or closing the window) ends the flight\n"
@@ -410,6 +444,7 @@ const char* usage()
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view outside    with a flight: the outside view chosen at the first step (the key F2)\n"
            "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
+           "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --display-clock <hz>  the window's loop goes on by a refresh of that rate per picture, without\n"
            "                    waiting (for tests: a flight at 60, 144, 240 Hz, fast and the same each time)\n"
            "  --irregular-refreshes <seed>  with --display-clock: each refresh after a chance interval, a quarter\n"

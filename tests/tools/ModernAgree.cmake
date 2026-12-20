@@ -1,0 +1,114 @@
+# One reference flight drawn by both renderers and compared (verification.md "The modern picture against classic
+# flat"): reborn flies the flight as headless (its arguments those of tests/frames/<flight>.txt) and at the steps of
+# the recording's first run writes the classic frames and the modern pictures of the same snapshots (--pictures with
+# --renderer modern, drawn in a hidden window at 640 x 480 with the original's look and field of view); frame-diff
+# --rgb gives the share of the view's pixels whose colours agree (the classic 3D world's picture through its colours
+# against the modern picture). The test passes while the lowest share of the flight's pictures is not below
+# tests/modern/<flight>.txt's and their average not below its average:
+#   agree <percent>     the lowest share, at most two decimals
+#   average <percent>   the average share
+# both raised as M5's steps land, never lowered.
+# Without the game, the reference frames or a window with OpenGL the test says so in a line ctest reports as skipped.
+#   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
+#         -DFRAMES=<tests/frames> -DMODERN=<tests/modern> -DOUT=<folder> -P ModernAgree.cmake
+cmake_minimum_required(VERSION 3.28)
+
+if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
+  message("Modern pictures skipped: no game folder (REBORN_GAME_DIR '${GAME}')")
+  return()
+endif()
+set(run1 "${DIR}/frames/${FLIGHT}/run1/manifest.txt")
+if(NOT DIR OR NOT EXISTS "${run1}")
+  message("Modern pictures skipped: no reference frames of ${FLIGHT} (REBORN_TRACES_DIR '${DIR}')")
+  return()
+endif()
+
+# The flight's arguments (tests/frames/<flight>.txt) and the share (tests/modern/<flight>.txt).
+file(STRINGS "${FRAMES}/${FLIGHT}.txt" lines REGEX "^args ")
+list(GET lines 0 line)
+string(REGEX REPLACE "^args " "" line "${line}")
+separate_arguments(arguments UNIX_COMMAND "${line}")
+set(share_file "${MODERN}/${FLIGHT}.txt")
+file(STRINGS "${share_file}" lines)
+set(agree "")
+set(least_average "")
+foreach(line IN LISTS lines)
+  string(REGEX REPLACE "#.*$" "" line "${line}")
+  string(STRIP "${line}" line)
+  if(line MATCHES "^agree ([0-9]+(\\.[0-9][0-9]?)?)$")
+    set(agree "${CMAKE_MATCH_1}")
+  elseif(line MATCHES "^average ([0-9]+(\\.[0-9][0-9]?)?)$")
+    set(least_average "${CMAKE_MATCH_1}")
+  elseif(NOT line STREQUAL "")
+    message(FATAL_ERROR "${share_file}: '${line}' is not 'agree <percent>' or 'average <percent>'")
+  endif()
+endforeach()
+if(agree STREQUAL "" OR least_average STREQUAL "")
+  message(FATAL_ERROR "${share_file}: needs 'agree <percent>' and 'average <percent>'")
+endif()
+
+# hundredths(<percent> <variable>): a percentage of at most two decimals in 1/100 percent.
+function(hundredths percent variable)
+  if(percent MATCHES "^([0-9]+)\\.([0-9])$")
+    set(value "${CMAKE_MATCH_1}${CMAKE_MATCH_2}0")
+  elseif(percent MATCHES "^([0-9]+)\\.([0-9][0-9])$")
+    set(value "${CMAKE_MATCH_1}${CMAKE_MATCH_2}")
+  else()
+    set(value "${percent}00")
+  endif()
+  string(REGEX REPLACE "^0+([0-9])" "\\1" value "${value}")
+  set(${variable} ${value} PARENT_SCOPE)
+endfunction()
+
+set(folder "${OUT}/${FLIGHT}")
+file(REMOVE_RECURSE "${folder}" "${OUT}/${FLIGHT}-user")
+file(MAKE_DIRECTORY "${folder}")
+execute_process(COMMAND "${REBORN}" --game "${GAME}" ${arguments} --pictures "${folder}" --picture-steps "${run1}"
+    --renderer modern --look flat --size 640x480 --user "${OUT}/${FLIGHT}-user"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+if(NOT result STREQUAL "0")
+  if("${output}${errors}" MATCHES "The video cannot be started|No window with OpenGL")
+    message("Modern pictures skipped: no window here (${output}${errors})")
+    return()
+  endif()
+  message("${output}${errors}")
+  message(FATAL_ERROR "reborn ended with ${result}")
+endif()
+
+execute_process(COMMAND "${DIFF}" --rgb --manifest --view --agree ${agree} "${folder}/manifest.txt"
+    "${folder}/modern.txt"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+if(NOT "${output}" MATCHES "([0-9]+) pictures? compared, the lowest share ([0-9]+\\.[0-9][0-9])% \\((.*)\\), on average ([0-9]+\\.[0-9][0-9])%")
+  message("${output}${errors}")
+  message(FATAL_ERROR "frame-diff ended with ${result} without its summary")
+endif()
+set(count "${CMAKE_MATCH_1}")
+set(lowest "${CMAKE_MATCH_2}")
+set(where "${CMAKE_MATCH_3}")
+set(average "${CMAKE_MATCH_4}")
+message("${FLIGHT}: ${count} pictures, the lowest share of the view's pixels agreeing ${lowest}% (${where}), on average "
+        "${average}%; at least ${agree}% and on average ${least_average}% wanted")
+if(NOT result STREQUAL "0")
+  message("${output}${errors}")
+  message(FATAL_ERROR "A modern picture of ${FLIGHT} agrees with classic flat in less than ${agree}% of the view")
+endif()
+file(STRINGS "${run1}" wanted REGEX "^step ")
+list(LENGTH wanted wanted)
+if(NOT count EQUAL wanted)
+  message(FATAL_ERROR "${count} pictures of ${FLIGHT} compared, the recording has ${wanted}")
+endif()
+# The shares in 1/100 percent: the average held, whether the ratchet can be raised.
+hundredths(${lowest} lowest_hundredths)
+hundredths(${agree} agree_hundredths)
+hundredths(${average} average_hundredths)
+hundredths(${least_average} least_average_hundredths)
+if(average_hundredths LESS least_average_hundredths)
+  message(FATAL_ERROR "The modern pictures of ${FLIGHT} agree with classic flat in ${average}% of the view on average, "
+                      "less than ${least_average}%")
+endif()
+# Raised when a share passes its ratchet by 0.1 or more (the ratchet is kept less than 0.1 below the measured).
+math(EXPR lowest_over "${lowest_hundredths} - ${agree_hundredths}")
+math(EXPR average_over "${average_hundredths} - ${least_average_hundredths}")
+if(lowest_over GREATER_EQUAL 10 OR average_over GREATER_EQUAL 10)
+  message("The ratchet of ${FLIGHT} can be raised: agree ${lowest}, average ${average} (${share_file})")
+endif()

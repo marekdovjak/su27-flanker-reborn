@@ -12,8 +12,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace reborn::data;
@@ -218,6 +220,58 @@ std::vector<uint8_t> replayFrameOf(const ReplaySample& variation)
 
 } // namespace
 
+// An RGB picture (a BMP of 24 bits, bottom up) of a frame's world (or its final picture) through its colours, with
+// the pixels named changed: the modern renderer's picture as frame-diff --rgb reads it.
+std::vector<uint8_t> rgbOf(const std::vector<uint8_t>& frame, bool world,
+                           std::initializer_list<std::pair<uint32_t, uint32_t>> changed)
+{
+    FrameReader reader;
+    if (reader.open(frame) != FrameError::None)
+    {
+        return {};
+    }
+    const FramePixels& pixels = world ? reader.world() : reader.frame();
+    const uint32_t width = reader.width();
+    const uint32_t height = reader.height();
+    const uint32_t stride = (width * 3 + 3) & ~3u;
+    std::vector<uint8_t> bmp(54 + static_cast<size_t>(stride) * height);
+    const auto put32 = [&](size_t at, uint32_t value)
+    {
+        for (size_t i = 0; i < 4; ++i)
+        {
+            bmp[at + i] = static_cast<uint8_t>(value >> (8 * i));
+        }
+    };
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    put32(2, static_cast<uint32_t>(bmp.size()));
+    put32(10, 54);
+    put32(14, 40);
+    put32(18, width);
+    put32(22, height);
+    bmp[26] = 1;
+    bmp[28] = 24;
+    for (uint32_t y = 0; y < height; ++y)
+    {
+        for (uint32_t x = 0; x < width; ++x)
+        {
+            Rgb c = reader.colour(pixels.at(x, y));
+            for (const auto& [cx, cy] : changed)
+            {
+                if (cx == x && cy == y)
+                {
+                    c.g = static_cast<uint8_t>(c.g ^ 0x40);
+                }
+            }
+            const size_t at = 54 + static_cast<size_t>(height - 1 - y) * stride + static_cast<size_t>(x) * 3;
+            bmp[at] = c.b;
+            bmp[at + 1] = c.g;
+            bmp[at + 2] = c.r;
+        }
+    }
+    return bmp;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2)
@@ -314,6 +368,13 @@ int main(int argc, char** argv)
          save(folder / "replay-overlay.bmp", replayFrameOf(overlayColour)) &&
          save(folder / "replay-unknown.bmp", replayFrameOf(unknown)) &&
          saveText(folder / "replay.txt", "step 80 file replay-same.bmp\nstep 160 file replay-pixel.bmp\n");
+    // The RGB pictures of frame-diff --rgb: a's world as it is, with a pixel changed in the view (20,7) and one below
+    // it (5,45, the overlay's rows); a's final picture.
+    ok = ok && save(folder / "rgb-same.bmp", rgbOf(a, true, {})) &&
+         save(folder / "rgb-pixels.bmp", rgbOf(a, true, {{20, 7}, {5, 45}})) &&
+         save(folder / "rgb-frame.bmp", rgbOf(a, false, {})) &&
+         saveText(folder / "rgb.txt",
+                  "step 80 file rgb-same.bmp\nstep 80 view outside file rgb-pixels.bmp\nstep 160 file rgb-same.bmp\n");
     ok = ok &&
          saveText(folder / "a.txt",
                   "# the sample flight's frames\nstep 80 file a.bmp\nstep 80 view outside file a-outside.bmp\n") &&

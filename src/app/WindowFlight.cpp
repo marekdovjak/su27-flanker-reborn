@@ -6,6 +6,7 @@
 #include "app/Flight.h"
 #include "app/FlightPictures.h"
 #include "app/FrameTimesFile.h"
+#include "app/ModernPictures.h"
 #include "app/Settings.h"
 #include "core/Random.h"
 #include "data/TraceKeys.h"
@@ -15,6 +16,7 @@
 #include "sim/World.h"
 
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -105,7 +107,10 @@ int runWindowFlight(const Options& options)
 
     // --frames 0: the flight loaded, no window, no frame.
     Display display;
-    render::modern::ModernRenderer modern;
+    // The modern renderer keeps its backdrop's corners (about 100 KB): on the heap.
+    const std::unique_ptr<render::modern::ModernRenderer> modernMade_ =
+        std::make_unique<render::modern::ModernRenderer>();
+    render::modern::ModernRenderer& modern = *modernMade_;
     GpuTimer gpuTimer;
     FrameTimesFile frameTimes;
     bool modernMade = false;
@@ -133,16 +138,15 @@ int runWindowFlight(const Options& options)
         {
             return kExitFailed;
         }
-        if (!modern.create(display.gl))
+        std::array<char, 1024> glLog{};
+        if (!modern.create(display.gl, glLog.data(), glLog.size()))
         {
-            platform::log("The modern renderer cannot be made");
+            platform::log((std::string("The modern renderer cannot be made: ") + glLog.data()).c_str());
             return kExitFailed;
         }
         modernMade = true;
-        if (pictures.tables() != nullptr)
-        {
-            modern.setTables(*pictures.tables());
-        }
+        setUpModern(modern, pictures, settings);
+        modern.setDepthBits(display.window.depthBits());
         display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
         display.presenter.setPalette(pictures.palette());
         if (!options.frameTimes.empty())

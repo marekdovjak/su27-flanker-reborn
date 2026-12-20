@@ -1,0 +1,106 @@
+// The modern picture's backdrop (.claude/docs/render-modern.md "The sky and the ground's bands", "The sun"): the sky's
+// and the ground's bands of FSIM.LBB by each pixel's elevation above the dipped horizon, the elevation computed as the
+// original's sky computes it (the horizon's dip from the altitude, the view axis' climb, the corners' offsets: an
+// affine function of the screen), the bands' levels and the ground's from the altitude (scene's SkyBands), the colours
+// from the frame's palette. Two looks: smooth (the original's OpenGL driver's: a gradient from band to band, the sky
+// and the ground apart at the horizon) and flat (the bands as the classic renderer slices them, each in its two colours
+// and its 4 x 4 pattern in the target's pixels). Made as triangles over the target, the colour linear in the
+// elevation inside each; and the sun's place. Portable, no GL.
+#pragma once
+
+#include "data/Palette.h"
+#include "data/PictureTables.h"
+#include "render/modern/ModernCamera.h"
+#include "scene/PictureLooks.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace reborn::scene
+{
+struct FrameSnapshot;
+}
+
+namespace reborn::render::modern
+{
+
+enum class Look : uint8_t
+{
+    Smooth, // the original's OpenGL driver's look (decided 2026-12-20): the default
+    Flat,   // the original's flat colours and patterns, as classic flat
+};
+
+// The elevation over the target: e(x, y) = at + perX * x + perY * y (in the original's units, 0x4000 the zenith's
+// sine), x and y the target's continuous pixels; the original's integers it is made of; the highest and the lowest
+// elevation at the corners (the original's corners: half a pixel of the original beyond the target's edges).
+struct SkyElevation
+{
+    bool ok = false; // false: the corners' distance faults (nothing drawn, as the original's sky)
+    int32_t centre = 0;
+    int32_t dx = 0; // at the right corner
+    int32_t dy = 0; // at the bottom corner
+    float at = 0.0f;
+    float perX = 0.0f;
+    float perY = 0.0f;
+    int32_t highest = 0;
+    int32_t lowest = 0;
+
+    float operator()(float x, float y) const
+    {
+        return at + perX * x + perY * y;
+    }
+};
+
+SkyElevation skyElevation(const ModernCamera& camera, const scene::ViewCamera& view);
+
+// A slice of the bands as the original's sky makes them: the band, the elevation at its top and at its bottom.
+struct BandSlice
+{
+    int32_t band = 0;
+    int32_t top = 0;
+    int32_t bottom = 0;
+};
+
+// The slices from the highest elevation down to the lowest (the original's loop: the bands above the highest passed
+// over; below the horizon a band skipped while the cut is less than 0x200 above its level; a level view one slice);
+// their count (at most out.size()).
+size_t sliceBands(const scene::SkyBands& bands, int32_t highest, int32_t lowest, std::span<BandSlice> out);
+
+// A corner of the backdrop's triangles: the target's pixels, its colours (0..1) and the pattern's rows (each 0..15,
+// bit `column & 3` set: the colour, clear: colour2; the rows by `row & 3` from the target's top).
+struct BackdropVertex
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    std::array<float, 3> colour{};
+    std::array<float, 3> colour2{};
+    std::array<float, 4> rows{};
+};
+
+// The most corners the backdrop makes (a slice or a piece is at most 6 corners, 4 triangles).
+inline constexpr size_t kMaxBackdropVertices = 2048;
+
+// The backdrop's triangles for the picture: the bands' levels set from the camera's altitude; their corners' count
+// (0: nothing, the elevation faults or no band).
+size_t skyBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const data::PictureTables& tables,
+                   const data::FramePalette& palette, Look look, std::span<BackdropVertex> out);
+
+// The camera's flag that shows the sun (the time of day's windows).
+inline constexpr uint16_t kCameraFlagSun = 2;
+// How high above the cloud layer's height the camera must be to see the sun (the original's).
+inline constexpr int32_t kSunAboveClouds = 0x3200;
+
+struct SunPlace
+{
+    bool shown = false;
+    float x = 0.0f; // where its picture's hot spot goes (the target's continuous pixels)
+    float y = 0.0f;
+};
+
+// The sun's place: shown when the camera's flags show it, the camera is not below the clouds' top and the sun is
+// ahead of it (whether its picture reaches the target is the drawing's).
+SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+
+} // namespace reborn::render::modern

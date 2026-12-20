@@ -147,6 +147,28 @@ struct Bmp8
 
 BmpError readBmp8(std::span<const uint8_t> bytes, Bmp8& bmp);
 
+// An uncompressed BMP of 24 or 32 bits (blue, green, red[, unused] a pixel): a picture of RGB colours, as the modern
+// renderer's pictures and the program's captures are written.
+struct BmpRgb
+{
+    std::span<const uint8_t> bytes; // the rows
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t stride = 0;
+    uint32_t pixelBytes = 3;
+    bool bottomUp = true;
+
+    // x < width, y < height; y = 0 the top row.
+    Rgb at(uint32_t x, uint32_t y) const
+    {
+        const uint32_t row = bottomUp ? height - 1 - y : y;
+        const size_t at = static_cast<size_t>(row) * stride + static_cast<size_t>(x) * pixelBytes;
+        return Rgb{bytes[at + 2], bytes[at + 1], bytes[at]};
+    }
+};
+
+BmpError readBmpRgb(std::span<const uint8_t> bytes, BmpRgb& bmp);
+
 // Writes an 8-bit BMP as a frame's first part: bottom up, 256 colours, the rows at kFramePixelOffset. `pixels` top
 // down, width x height, no padding.
 bool writeBmp8(TraceSink& sink, uint32_t width, uint32_t height, std::span<const uint8_t> pixels,

@@ -10,6 +10,7 @@
 #include "platform/Platform.h"
 #include "render/gl/Gl.h"
 #include "render/gl/MeshParts.h"
+#include "gl/GlTestContext.h"
 
 #include <array>
 #include <cstdio>
@@ -28,6 +29,16 @@ using gl::GLuint64;
 namespace
 {
 gl::Functions* context = nullptr; // the hidden window's functions; null in the cases that need none
+} // namespace
+
+// The hidden window's functions for the other files' cases (tests/gl/GlTestContext.h); null without.
+gl::Functions* glTestContext()
+{
+    return context;
+}
+
+namespace
+{
 bool optionalFeatures = true;     // --no-optional: loaded without the optional features
 constexpr int kSize = 64;         // the target's width and height
 

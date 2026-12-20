@@ -34,7 +34,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
-- `tests/gl/` — `reborn_gl_tests`, the GL layer drawn in a hidden window and read back (`render-gl.md` "Tests").
+- `tests/gl/` — `reborn_gl_tests`, the GL layer and the modern renderer drawn in a hidden window and read back
+  (`render-gl.md` "Tests", `render-modern.md` "Tests").
 - `tests/app/` — `reborn_capture_check`, the program's capture against the converted picture, and
   `reborn_frame_times_check`, a `--frame-times` file read back (`app.md` "Tests").
 - `tests/tools/` — `reborn_trace_samples`, the traces `trace-diff`'s cases compare, and `ExpectExit.cmake`, a program's
@@ -43,7 +44,9 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   compared, or a trace a phone or the emulator wrote only compared (`verification.md` "The simulation's gate");
   `reborn_frame_samples`, the frames, masks and manifests `frame-diff`'s and `frame-replay`'s cases compare
   (`frames.md` "Tests"); `ReferenceFrames.cmake` and `FrameReplay.cmake`, a reference flight's frames compared and
-  replayed (`verification.md` "The reference frames").
+  replayed (`verification.md` "The reference frames"); `ModernAgree.cmake`, a reference flight drawn by both renderers
+  and compared (`verification.md` "The modern picture against classic flat").
+- `tests/modern/` — each reference flight's share of the view's pixels the modern picture agrees in.
 - `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
 - `tools/frame-diff/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-diff").
@@ -348,7 +351,10 @@ frames"); `frame-replay-<flight>` for the same six draws every frame of both run
 six flies the flight with `reborn-headless --pictures` (every desktop build) and compares its frames within the
 ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped without the game or the frames;
 `verification.md` "The reference frames"), each configuration's into `tests/frames/<config>/<flight>/`; with the app
-`app-frame-<flight>` the same with `reborn --headless --pictures` (`tests/app-frames/<config>/`). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+`app-frame-<flight>` the same with `reborn --headless --pictures` (`tests/app-frames/<config>/`), and
+`modern-agree-<flight>` draws the same steps with the modern renderer in a hidden window and compares them with
+`frame-diff --rgb` within `tests/modern/<flight>.txt` (`tests/tools/ModernAgree.cmake`, `tests/modern-pictures/<config>/`;
+skipped without the game, the frames or a window with OpenGL). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,

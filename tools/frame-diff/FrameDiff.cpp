@@ -33,6 +33,7 @@ constexpr std::string_view kUsage =
     "Usage: frame-diff [options] <A> <B>\n"
     "       frame-diff --manifest [options] <A's manifest> <B's manifest>\n"
     "       frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]\n"
+    "       frame-diff --rgb [--manifest] [--agree <percent>] [--only frame|world] [the pixels' options] <A> <B>\n"
     "\n"
     "Compares two recorded frames (A, usually the reference, and B): the pixels of the final frame and of the 3D\n"
     "world's frame, the palette, the picture's inputs and the 2D primitives, each when both hold it.\n"
@@ -50,6 +51,11 @@ constexpr std::string_view kUsage =
     "                       (of the world's frame when --only names world and not frame)\n"
     "  --dump <frame>       print the frame's head, inputs and kinds; with --items those primitives\n"
     "  --export-world <bmp> with --dump: write the 3D world's frame as a BMP\n"
+    "  --rgb                B is a picture of RGB colours (a BMP of 24 or 32 bits, the modern renderer's; with\n"
+    "                       --manifest its manifest names them): A's world (else its final picture, or the one\n"
+    "                       --only names) through A's colours against B's, the share of the pixels compared whose\n"
+    "                       colours agree; --picture: red where they do not\n"
+    "  --agree <percent>    with --rgb: the least share (0 to 100, two decimals) for the same (default 100)\n"
     "  --help               this text\n"
     "\n"
     "Exit codes: 0 the same, 1 they differ, 2 a wrong command line, 3 a file that cannot be read or is no valid "
@@ -76,6 +82,12 @@ struct Options
     uint32_t firstItem = 0;
     uint32_t lastItem = UINT32_MAX;
     bool help = false;
+    bool rgb = false;
+    uint32_t agree = 10000; // --agree in 1/100 percent
+    bool agreeGiven = false;
+    bool onlyGiven = false;
+    bool allowGiven = false;
+    bool maxGiven = false;
 };
 
 bool parseNumber(std::string_view text, uint64_t limit, uint64_t& value)
@@ -94,6 +106,29 @@ bool parseNumber(std::string_view text, uint64_t limit, uint64_t& value)
         value = value * 10 + static_cast<uint64_t>(c - '0');
     }
     return value <= limit;
+}
+
+// A percentage with at most two decimals ("62.5", "100", "0.07") in 1/100 percent; false past 100.
+bool parsePercent(std::string_view text, uint32_t& hundredths)
+{
+    const size_t dot = text.find('.');
+    uint64_t whole = 0;
+    if (!parseNumber(text.substr(0, dot), 100, whole))
+    {
+        return false;
+    }
+    uint64_t fraction = 0;
+    if (dot != std::string_view::npos)
+    {
+        const std::string_view decimals = text.substr(dot + 1);
+        if (decimals.empty() || decimals.size() > 2 || !parseNumber(decimals, 99, fraction))
+        {
+            return false;
+        }
+        fraction *= decimals.size() == 1 ? 10 : 1;
+    }
+    hundredths = static_cast<uint32_t>(whole * 100 + fraction);
+    return hundredths <= 10000;
 }
 
 bool parseRect(std::string_view text, FrameRect& rect)
@@ -179,6 +214,18 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
         {
             options.manifest = true;
         }
+        else if (argument == "--rgb")
+        {
+            options.rgb = true;
+        }
+        else if (argument == "--agree")
+        {
+            if (!value(text) || !parsePercent(text, options.agree))
+            {
+                return "--agree needs a share from 0 to 100 (at most two decimals)";
+            }
+            options.agreeGiven = true;
+        }
         else if (argument == "--view")
         {
             options.view = true;
@@ -211,6 +258,7 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
             {
                 return "--only needs frame, world, palette, inputs or items, comma-separated";
             }
+            options.onlyGiven = true;
         }
         else if (argument == "--allow")
         {
@@ -218,6 +266,7 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
             {
                 return "--allow needs a number";
             }
+            options.allowGiven = true;
         }
         else if (argument == "--max")
         {
@@ -227,6 +276,7 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
                 return "--max needs a number from 1";
             }
             options.max = static_cast<uint32_t>(max);
+            options.maxGiven = true;
         }
         else if (argument == "--items")
         {
@@ -287,6 +337,22 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     if (options.manifest && !options.picture.empty())
     {
         return "--picture needs two frames, not --manifest";
+    }
+    if (options.agreeGiven && !options.rgb)
+    {
+        return "--agree needs --rgb";
+    }
+    if (options.rgb)
+    {
+        if (!options.pair.empty() || options.allowGiven || options.maxGiven)
+        {
+            return "--rgb compares colours: no --pair, --allow or --max";
+        }
+        const FrameParts& parts = options.parts;
+        if (options.onlyGiven && (parts.palette || parts.inputs || parts.items || parts.frame == parts.world))
+        {
+            return "--rgb takes --only frame or --only world";
+        }
     }
     options.a = files[0];
     options.b = files[1];
@@ -985,6 +1051,179 @@ int compareManifests(const Options& options)
     return differ == 0 ? kSame : kDiffer;
 }
 
+// An RGB picture read, or a message on stderr.
+struct RgbPicture
+{
+    std::vector<uint8_t> bytes;
+    BmpRgb bmp;
+};
+
+bool openRgb(const std::string& path, RgbPicture& picture)
+{
+    if (!readFile(path, picture.bytes))
+    {
+        std::fprintf(stderr, "%s: cannot be read\n", path.c_str());
+        return false;
+    }
+    const BmpError error = readBmpRgb(picture.bytes, picture.bmp);
+    if (error != BmpError::None)
+    {
+        std::fprintf(stderr, "%s: %s\n", path.c_str(),
+                     error == BmpError::Form ? "not an uncompressed BMP of 24 or 32 bits"
+                                             : text(bmpErrorText(error)).c_str());
+        return false;
+    }
+    return true;
+}
+
+// The share of a colours' comparison in 1/100 percent, rounded down (all of none compared).
+uint32_t shareOf(const FrameColourComparison& colours)
+{
+    return colours.compared == 0 ? 10000u : static_cast<uint32_t>(colours.agree * 10000u / colours.compared);
+}
+
+std::string percentText(uint32_t hundredths)
+{
+    char line[32];
+    std::snprintf(line, sizeof line, "%u.%02u%%", static_cast<unsigned>(hundredths / 100),
+                  static_cast<unsigned>(hundredths % 100));
+    return line;
+}
+
+// A frame against an RGB picture (--rgb): kSame when the share agreeing is not below --agree, kDiffer, kBadFile.
+int compareRgbFiles(const Options& options, const std::string& pathA, const std::string& pathB, bool heads,
+                    uint32_t& share)
+{
+    Frame a;
+    RgbPicture b;
+    if (!openFrame(pathA, a) || !openRgb(pathB, b))
+    {
+        return kBadFile;
+    }
+    std::vector<uint8_t> mask;
+    if (!makeMask(options, a.reader, mask))
+    {
+        return kBadFile;
+    }
+    const bool world = options.onlyGiven ? options.parts.world : a.reader.hasWorld();
+    if (world && !a.reader.hasWorld())
+    {
+        std::fprintf(stderr, "%s: no world's frame\n", pathA.c_str());
+        return kBadFile;
+    }
+    if (heads)
+    {
+        std::printf("A: %s: %s\n", pathA.c_str(), summary(a.reader).c_str());
+        std::printf("B: %s: an RGB picture, %u x %u\n", pathB.c_str(), static_cast<unsigned>(b.bmp.width),
+                    static_cast<unsigned>(b.bmp.height));
+    }
+    FramePalette colours{};
+    for (uint32_t i = 0; i < colours.size(); ++i)
+    {
+        colours[i] = a.reader.colour(static_cast<uint8_t>(i));
+    }
+    const FramePixels& pixels = world ? a.reader.world() : a.reader.frame();
+    std::vector<uint8_t> states;
+    if (!options.picture.empty())
+    {
+        states.assign(static_cast<size_t>(a.reader.width()) * a.reader.height(), 0);
+    }
+    const FrameColourComparison result = compareFrameColours(pixels, colours, b.bmp, mask, states);
+    if (!result.sameSize)
+    {
+        std::printf("They differ: A is %u x %u, B %u x %u.\n", static_cast<unsigned>(a.reader.width()),
+                    static_cast<unsigned>(a.reader.height()), static_cast<unsigned>(b.bmp.width),
+                    static_cast<unsigned>(b.bmp.height));
+        share = 0;
+        return kDiffer;
+    }
+    share = shareOf(result);
+    std::printf("Colours (%s): %" PRIu64 " pixels compared, %" PRIu64 " agree (%s)", world ? "world" : "frame",
+                result.compared, result.agree, percentText(share).c_str());
+    if (result.differ() != 0)
+    {
+        std::printf(", the first that does not at %u,%u: A (%s), B (%s)", static_cast<unsigned>(result.firstX),
+                    static_cast<unsigned>(result.firstY), colourText(result.firstA).c_str(),
+                    colourText(result.firstB).c_str());
+    }
+    std::printf("; %" PRIu64 " left out by the mask\n", result.leftOut);
+    if (!options.picture.empty())
+    {
+        if (!writePicture(options.picture, a.reader, pixels, states))
+        {
+            std::fprintf(stderr, "%s: cannot be written\n", options.picture.c_str());
+            return kBadFile;
+        }
+        std::printf("Wrote %s\n", options.picture.c_str());
+    }
+    if (share < options.agree)
+    {
+        std::printf("They differ: %s agree, at least %s wanted.\n", percentText(share).c_str(),
+                    percentText(options.agree).c_str());
+        return kDiffer;
+    }
+    std::printf("The same: %s agree, at least %s wanted.\n", percentText(share).c_str(),
+                percentText(options.agree).c_str());
+    return kSame;
+}
+
+// Each frame of A's manifest against B's RGB picture of the same step and view (--rgb --manifest): the lowest share.
+int compareRgbManifests(const Options& options)
+{
+    Manifest a;
+    Manifest b;
+    if (!openManifest(options.a, a) || !openManifest(options.b, b))
+    {
+        return kBadFile;
+    }
+    uint32_t compared = 0;
+    uint32_t differ = 0;
+    uint32_t lowest = 10000;
+    std::string lowestName;
+    uint64_t sum = 0;
+    for (size_t i = 0; i < a.manifest.count(); ++i)
+    {
+        const FrameManifestEntry& entry = a.manifest.entry(i);
+        std::printf("Frame %s:\n", frameName(entry).c_str());
+        const std::optional<size_t> inB = b.manifest.find(entry.step, entry.view);
+        if (!inB)
+        {
+            std::printf("Only in A: %s\n", a.file(entry).c_str());
+            ++differ;
+            lowest = 0;
+            lowestName = frameName(entry);
+            continue;
+        }
+        uint32_t share = 0;
+        const int result = compareRgbFiles(options, a.file(entry), b.file(b.manifest.entry(*inB)), false, share);
+        if (result == kBadFile)
+        {
+            return kBadFile;
+        }
+        ++compared;
+        sum += share;
+        differ += result == kDiffer ? 1 : 0;
+        if (share < lowest || lowestName.empty())
+        {
+            lowest = share < lowest ? share : lowest;
+            lowestName = frameName(entry);
+        }
+    }
+    for (size_t i = 0; i < b.manifest.count(); ++i)
+    {
+        const FrameManifestEntry& entry = b.manifest.entry(i);
+        if (!a.manifest.find(entry.step, entry.view))
+        {
+            std::printf("Note: picture %s only in B: not compared\n", frameName(entry).c_str());
+        }
+    }
+    std::printf("%u picture%s compared, the lowest share %s (%s), on average %s; %u below %s.\n",
+                static_cast<unsigned>(compared), compared == 1 ? "" : "s", percentText(lowest).c_str(),
+                lowestName.c_str(), percentText(compared == 0 ? 0 : static_cast<uint32_t>(sum / compared)).c_str(),
+                static_cast<unsigned>(differ), percentText(options.agree).c_str());
+    return differ == 0 ? kSame : kDiffer;
+}
+
 int dump(const Options& options)
 {
     Frame frame;
@@ -1100,6 +1339,12 @@ int main(int argc, char** argv)
     if (!options.dump.empty())
     {
         return dump(options);
+    }
+    if (options.rgb)
+    {
+        uint32_t share = 0;
+        return options.manifest ? compareRgbManifests(options)
+                                : compareRgbFiles(options, options.a, options.b, true, share);
     }
     return options.manifest ? compareManifests(options)
                             : compareFiles(options, options.a, options.b, options.pair, true);

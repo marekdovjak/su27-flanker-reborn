@@ -38,7 +38,9 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
 - `src/data/ProgramSettings.h`, `src/data/ProgramSettings.cpp` — the settings file's text read and written (portable).
 - `src/data/FrameTimes.h`, `src/data/FrameTimes.cpp` — the frame times' format written and read (portable).
-- `src/render/modern/` — the modern renderer (so far the day's sky colour; `render-modern.md` from M5 step 4).
+- `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the modern renderer set up from the settings and the
+  game's `sun.img`; the modern pictures beside the classic frames (`--pictures` with `--renderer modern`).
+- `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
 - `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back (every platform).
 - `src/app/CMakeLists.txt` — the target (`build.md`).
@@ -61,6 +63,9 @@ reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
 both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside]
+reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
+       --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
+                                                     (the modern pictures beside the classic frames)
 ```
 
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
@@ -115,10 +120,15 @@ both headless flights also [--pictures <folder> --picture-steps <manifest>] [--v
   "The independence of the simulation"). The log counts the pictures.
 - `--pictures <folder>`, `--picture-steps <manifest>` (together, with a flight): the flight's pictures at the steps a
   frames' manifest names (`frames.md` "The manifest") written into the folder as frames ("The flight's pictures").
+  With `--renderer modern` and without `--headless` the flight runs as headless and the modern picture of each frame's
+  snapshot is written beside it ("The modern pictures"); `--press`, `--display-clock`, `--irregular-refreshes`,
+  `--frame-times`, `--capture` and `--fullscreen` are refused with it (exit 2).
 - `--view outside` (with a flight): the outside view chosen at the first step (the key `F2` at step 0, before the
   script's keys; not with `--controls-from`). Any other view with a flight: exit 2.
 - `--renderer modern|classic` (a flight in the window): the picture at the start, above the settings' `renderer`;
   anything else: exit 2.
+- `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
+  settings' `look`; anything else: exit 2.
 - `--fullscreen` (any window): borderless fullscreen at the start, above the settings' `fullscreen` (Alt+Enter
   switches it).
 - `--display-clock <hz>` (a flight in the window; 1 to 1000, else exit 2): the loop's clock goes on by a refresh of
@@ -130,7 +140,8 @@ both headless flights also [--pictures <folder> --picture-steps <manifest>] [--v
   refreshes at irregular moments must not move the trace (`verification.md` "The independence of the simulation").
   The log's line of the picture names it.
 - `--size <w>x<h>` (any window): the window's size at the start in the desktop's units (`platform.md` "The window";
-  each from 64 to 16384, else exit 2; default 1280 x 720); the log's line of the picture names the pixels had.
+  each from 64 to 16384, else exit 2; default 1280 x 720); the log's line of the picture names the pixels had. With
+  the modern pictures their size (default 640 x 480).
 - `--frame-times <file>` (a flight in the window): each refresh's times written there ("The frame times"); a path as
   given (relative: the current folder).
 - `--hidden-window` (any window): the window drawn and swapped but never shown (the tests: nothing on the desktop, the
@@ -186,6 +197,19 @@ drawn as none. The folder must exist. `ctest`'s `app-frame-<flight>` compares th
 frames with the original's (`verification.md` "The pictures' ratchet"); `frame-<flight>` does the same with
 `reborn-headless --pictures`, whose frames differ from these only in the writer's name.
 
+### The modern pictures
+
+With `--pictures` and `--renderer modern` (no `--headless`) the headless flight above runs with a `ModernPictures`
+(`src/app/ModernPictures.cpp`) around its `FlightPictures`: a hidden window gives a GL context (`--gl`'s), the modern
+renderer is set up from the settings (`look` above them `--look`, `field-of-view`) and the game's `sun.img`, and at
+the end of each picture whose classic frame was written the same snapshot is drawn by the modern renderer into a
+target of the pictures' size (`--size`, default 640 x 480) and written as a 24-bit BMP beside the frame,
+`<frame's name>-modern.bmp`; at the end `modern.txt` in the folder, a manifest of the modern pictures (`step <n> [view
+<v>] file <name>`, `frames.md` "The manifest"). The log names the size, the look and the field of view, then "Wrote
+<n> modern pictures into <folder> (modern.txt)". No window to be made, the renderer's shaders refused, a picture that
+cannot be drawn or written: exit 1. `ctest`'s `modern-agree-<flight>` compares them with the classic frames
+(`verification.md` "The modern picture against classic flat").
+
 Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records
 run past the file's end ("a record runs past the file's end", the four `HMASP` missions of `mission.md`) and a track
 that ends inside its last record. A file played that has no step records is flown as a mission without keys (it needs
@@ -231,12 +255,14 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 
 ### The modern picture
 
-`render/modern`'s `ModernRenderer` (portable, OpenGL ES 2.0's features): each refresh the window's area cleared to the
-day's sky colour: the sky's band just above the horizon (the last band before the ground's, `models.md` "The picture's tables")
-in the frame's palette after the picture's end (the time of day's colours, the fade and the glare in it), its two
-colours mixed by its 4 x 4 pattern's share of set bits (`scene`'s `horizonSkyBand` and `bandColour`); black while the
-view draws nothing (no subject). It reads only the snapshot; nothing it does reaches the simulation. The camera, the
-sky's bands, the ground and the objects come with M5 steps 4 to 9 (`roadmap-plan.md`).
+`render/modern`'s `ModernRenderer` (portable, OpenGL ES 2.0's features, `render-modern.md`), made on the heap and
+set up from the settings (`look`, `field-of-view`), the game's `sun.img` and the window's depth bits: each refresh the
+window's area drawn from the latest snapshot: the camera on the window's pixels (the original's vertical angle, a
+wider window seeing more at the sides), the sky's and the ground's bands as a backdrop in the settings' look, the
+sun's picture; the target cleared to the day's sky colour first (the sky's band just above the horizon in the frame's
+palette, `scene`'s `horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject). It reads only
+the snapshot; nothing it does reaches the simulation. The ground's tiles, the objects and the overlay come with M5
+steps 5 to 9 (`roadmap-plan.md`).
 
 ### The settings
 
@@ -245,7 +271,7 @@ the original's `su27.ini` stays the original's (`data.md`). Lines `name = value`
 case; read at the start of any window (the flight's, the viewer's, the main loop's); made with every setting, its
 default and a comment when missing ("Wrote <path>: the settings' defaults"). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`).
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`).
 
 | Setting | Values | Default | What |
 |---|---|---|---|
@@ -254,6 +280,8 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`)
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
 | `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
+| `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
+| `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
 | `smooth` | `off`, `interpolate`, `predict` | `off` | **planned**: M5 step 7; the default by Marek's choice (step 8) |
 
 ### The frame times

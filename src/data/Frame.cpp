@@ -346,6 +346,43 @@ BmpError readBmp8(std::span<const uint8_t> bytes, Bmp8& bmp)
     return BmpError::None;
 }
 
+BmpError readBmpRgb(std::span<const uint8_t> bytes, BmpRgb& bmp)
+{
+    bmp = BmpRgb{};
+    if (bytes.size() < kBmpHeadsSize)
+    {
+        return BmpError::NotBmp;
+    }
+    const BmpFileHeadRecord file = readRecord<BmpFileHeadRecord>(bytes);
+    if (file.magic[0] != 'B' || file.magic[1] != 'M')
+    {
+        return BmpError::NotBmp;
+    }
+    const BmpInfoHeadRecord info = readRecord<BmpInfoHeadRecord>(bytes.subspan(sizeof(BmpFileHeadRecord)));
+    const int64_t height = info.height < 0 ? -static_cast<int64_t>(info.height) : info.height;
+    if (info.size < sizeof(BmpInfoHeadRecord) || info.width < 1 || info.width > static_cast<int32_t>(kFrameMaxSide) ||
+        height < 1 || height > kFrameMaxSide || info.planes != 1 || (info.bitCount != 24 && info.bitCount != 32) ||
+        info.compression != 0 || file.pixelOffset < sizeof(BmpFileHeadRecord) + static_cast<uint64_t>(info.size))
+    {
+        return BmpError::Form;
+    }
+    const uint32_t width = static_cast<uint32_t>(info.width);
+    const uint32_t pixelBytes = info.bitCount / 8u;
+    const uint32_t stride = (width * pixelBytes + 3) & ~uint32_t{3};
+    const uint64_t rowsEnd = file.pixelOffset + static_cast<uint64_t>(stride) * static_cast<uint64_t>(height);
+    if (rowsEnd > bytes.size())
+    {
+        return BmpError::CutShort;
+    }
+    bmp.width = width;
+    bmp.height = static_cast<uint32_t>(height);
+    bmp.stride = stride;
+    bmp.pixelBytes = pixelBytes;
+    bmp.bottomUp = info.height > 0;
+    bmp.bytes = bytes.subspan(file.pixelOffset, static_cast<size_t>(rowsEnd - file.pixelOffset));
+    return BmpError::None;
+}
+
 bool writeBmp8(TraceSink& sink, uint32_t width, uint32_t height, std::span<const uint8_t> pixels,
                const FramePalette& palette)
 {

@@ -2,6 +2,8 @@
 
 #include "app/Files.h"
 #include "app/FlightPictures.h"
+#include "app/ModernPictures.h"
+#include "app/Settings.h"
 #include "platform/Platform.h"
 #include "sim/GameData.h"
 
@@ -133,6 +135,7 @@ int runHeadlessFlight(const Options& options)
     // --pictures: the world's pictures at the manifest's steps, drawn as the reference frames are recorded (the drawn
     // poses without the older files' prediction, verification.md "Known differences").
     std::unique_ptr<FlightPictures> pictures;
+    std::unique_ptr<ModernPictures> modern;
     if (!options.pictures.empty())
     {
         std::vector<uint8_t> manifest;
@@ -153,6 +156,16 @@ int runHeadlessFlight(const Options& options)
         }
         setup.pictures = pictures.get();
         setup.drawnPrediction = false;
+        // With --renderer modern: the modern pictures of the same snapshots beside the frames, in a hidden window.
+        if (options.modernPictures)
+        {
+            modern = std::make_unique<ModernPictures>(*pictures, options.pictures);
+            if (!modern->open(options, loadSettings(options), std::string(manifest.begin(), manifest.end())))
+            {
+                return kExitFailed;
+            }
+            setup.pictures = modern.get();
+        }
     }
 
     const sim::FlightOutcome outcome = sim::runFlight(files.files, setup, files.host);
@@ -170,6 +183,17 @@ int runHeadlessFlight(const Options& options)
         }
         platform::log(
             ("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " + options.pictures).c_str());
+        if (modern)
+        {
+            if (!modern->finish(error))
+            {
+                platform::log(error.c_str());
+                return kExitFailed;
+            }
+            platform::log(("Wrote " + std::to_string(modern->written()) + " modern pictures into " + options.pictures +
+                           " (modern.txt)")
+                              .c_str());
+        }
     }
     return writeFlightTrace(options, files, outcome.traceSteps) ? 0 : kExitFailed;
 }

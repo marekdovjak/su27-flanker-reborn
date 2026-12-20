@@ -226,6 +226,64 @@ TEST_CASE("frame compare: masks and the view's rectangle")
     CHECK(frameViewRect(c.reader)->bottom == 2);
 }
 
+TEST_CASE("frame compare: a frame's colours against an RGB picture")
+{
+    const Opened a(SampleFrame{});
+    REQUIRE(a.ok);
+    const FramePixels& world = a.reader.world();
+    FramePalette colours{};
+    for (uint32_t i = 0; i < colours.size(); ++i)
+    {
+        colours[i] = a.reader.colour(static_cast<uint8_t>(i));
+    }
+    // The world through its colours as rows of B, G, R, top down (16 pixels: 48 bytes a row, a multiple of 4).
+    std::array<uint8_t, 16 * 12 * 3> rows{};
+    for (uint32_t y = 0; y < 12; ++y)
+    {
+        for (uint32_t x = 0; x < 16; ++x)
+        {
+            const Rgb c = colours[world.at(x, y)];
+            const size_t at = (static_cast<size_t>(y) * 16 + x) * 3;
+            rows[at] = c.b;
+            rows[at + 1] = c.g;
+            rows[at + 2] = c.r;
+        }
+    }
+    BmpRgb b;
+    b.bytes = rows;
+    b.width = 16;
+    b.height = 12;
+    b.stride = 48;
+    b.bottomUp = false;
+    FrameColourComparison same = compareFrameColours(world, colours, b, {});
+    CHECK(same.sameSize);
+    CHECK(same.compared == 16 * 12);
+    CHECK(same.agree == 16 * 12);
+    CHECK(same.differ() == 0);
+
+    // Two pixels changed, one of them left out by the mask; the states.
+    rows[(2 * 16 + 5) * 3] ^= 1;
+    rows[(10 * 16 + 1) * 3 + 2] ^= 0x80;
+    std::array<uint8_t, 16 * 12> mask{};
+    frameMaskRect(mask, 16, 12, FrameRect{0, 0, 15, 8}, 1);
+    std::array<uint8_t, 16 * 12> states{};
+    const FrameColourComparison masked = compareFrameColours(world, colours, b, mask, states);
+    CHECK(masked.compared == 16 * 9);
+    CHECK(masked.agree == 16 * 9 - 1);
+    CHECK(masked.leftOut == 16 * 3);
+    CHECK(masked.firstX == 5);
+    CHECK(masked.firstY == 2);
+    CHECK(masked.firstB.b == (colours[world.at(5, 2)].b ^ 1));
+    CHECK(states[2 * 16 + 5] == static_cast<uint8_t>(FramePixelState::Differs));
+    CHECK(states[10 * 16 + 1] == static_cast<uint8_t>(FramePixelState::LeftOut));
+    CHECK(states[0] == static_cast<uint8_t>(FramePixelState::Same));
+    CHECK(compareFrameColours(world, colours, b, {}).differ() == 2);
+
+    // Another size: not compared.
+    b.width = 15;
+    CHECK_FALSE(compareFrameColours(world, colours, b, {}).sameSize);
+}
+
 TEST_CASE("frame compare: the palette, the inputs, the properties, the sizes")
 {
     const Opened a(SampleFrame{});

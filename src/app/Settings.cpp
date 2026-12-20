@@ -70,6 +70,10 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         settings.fullscreen = true;
     }
+    if (!options.look.empty())
+    {
+        data::lookSettingOf(options.look, settings.look);
+    }
     return settings;
 }
 

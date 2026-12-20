@@ -28,10 +28,11 @@ value types and names shared with the trace (`trace.md`).
 
 ## Key Files
 
-- `src/data/Frame.h`, `src/data/Frame.cpp` — the BMP's and the frame part's records, `readBmp8` and `writeBmp8`,
+- `src/data/Frame.h`, `src/data/Frame.cpp` — the BMP's and the frame part's records, `readBmp8`, `readBmpRgb` and
+  `writeBmp8`,
   `FrameWriter` (into a `TraceSink`) with `FrameInputs` and `FrameValues`, `FrameReader` and `FrameItemCursor`.
 - `src/data/FrameCompare.h`, `src/data/FrameCompare.cpp` — the mask, `compareFramePixels`, `compareFrames` and its
-  differences.
+  differences, `compareFrameColours` (a frame against an RGB picture).
 - `src/data/FrameManifest.h`, `src/data/FrameManifest.cpp` — the manifest and a frame's default file name.
 - `tools/frame-diff/` — the program `frame-diff` and its target.
 - `tools/frame-replay/` — the program `frame-replay` and its target: a frame's primitives drawn again by
@@ -188,7 +189,8 @@ program, its Symbian build and the tests write the same bytes.
   properties, the inputs by index or name, the world (`hasWorld`, `world()`), the kinds (`FrameKind`: its fields by
   index or name) and the items (`items()`, a cursor; `traceValue` a field's value in a record).
 - **`readBmp8`** reads any uncompressed 8-bit BMP (top down or bottom up, 1 to 256 colours, a gap before its rows), for
-  a mask from an editor; `writeBmp8` writes the frame's BMP part (also a plain picture).
+  a mask from an editor; `writeBmp8` writes the frame's BMP part (also a plain picture). **`readBmpRgb`** reads an
+  uncompressed BMP of 24 or 32 bits (top down or bottom up): the modern renderer's pictures (`render-modern.md`).
 
 **From another program** (the recorder of the references): compile `src/data/Frame.cpp` and `src/data/Trace.cpp`
 with `src/data/Frame.h`, `src/data/Trace.h`, `src/data/Palette.h` and `src/core/Types.h` from this repository (C++20,
@@ -259,11 +261,18 @@ disagree on is the noise, left out (`verification.md` "Frames and the debriefing
 
 `FrameParts` chooses the parts compared.
 
+**A frame against an RGB picture** (`compareFrameColours`): the modern renderer's picture of a frame's snapshot
+against the frame's final or 3D world's picture through the frame's colours, pixel by pixel with the mask: the pixels
+compared, those whose colour is the same (all three channels exact), those left out, the first that is not; a picture
+of each pixel's state on request. Another size is not compared.
+
 ## frame-diff
 
 ```
 frame-diff [options] <A> <B>
 frame-diff --manifest [options] <A's manifest> <B's manifest>
+frame-diff --rgb [--manifest] [--agree <percent>] [--view | --rect | --exclude | --mask] [--only frame|world]
+           [--picture <bmp>] <A> <B, an RGB picture>
 frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
 ```
 
@@ -281,10 +290,17 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
 - **Two manifests**: each frame of A's manifest against B's of the same step and view (and A's pair's when given):
   each compared as above; a frame only in A differs, one only in B is named; then the count of frames compared and
   of those that differ.
+- **`--rgb`**: B (or each frame of B's manifest) an RGB picture (`readBmpRgb`) against A's 3D world (its final
+  picture with `--only frame`, or when A has no world) through A's colours: the pixels compared, those that agree
+  and their share (in 1/100 percent, rounded down), the first that does not with both colours, those left out; with
+  `--agree <percent>` (default 100) "The same" while the share is not below it. With `--manifest` each picture's
+  line, then the count, the lowest share with its step, the average and the count below `--agree`. No `--pair`,
+  `--allow` or `--max`.
 - `--dump` prints the size, the properties, the inputs with their types, whether the world's picture is there, the
   kinds with their fields and, with `--items`, those items as text; `--export-world` writes the world's picture as a
   BMP with the frame's colours.
-- **Exit codes**: 0 the same (no difference, no picture with more differing pixels than `--allow`), 1 they differ, 2
+- **Exit codes**: 0 the same (no difference, no picture with more differing pixels than `--allow`, with `--rgb` no
+  share below `--agree`), 1 they differ, 2
   a wrong command line, 3 a file that cannot be read or is no valid frame, manifest or mask (with the reason and the
   byte, or the manifest's line), a pair or a mask of another size than A.
 
@@ -353,16 +369,20 @@ about 5 s in Release.
   reason, each case (the BMP's form, no frame part, a missing, misplaced or twice block, damaged properties, inputs,
   kinds, items, world and end, bytes after it); the frame cut at every length (always refused) and every byte changed
   (refused or read whole); a newer frame with an unknown block, an input of an unknown type and more fields of a kind;
-  the manifest, its errors and the default names. The comparison: equal frames, a pixel changed (and its picture), the
+  the manifest, its errors and the default names; an RGB BMP of 24 bits bottom up and of 32 top down, its refusals.
+  The comparison: equal frames, a pixel changed (and its picture), the
   world's pixel, the pair's noise (pixels, colours, inputs, a corner) and a difference beside it, a pair of another
   size, masks (the view's rectangle, rectangles clipped, a mask of another size), the palette, an input changed and of
-  another type, a property, another size, a corner moved, an item missing, the list cut short, the sink stopping.
+  another type, a property, another size, a corner moved, an item missing, the list cut short, the sink stopping; a frame's colours against an
+  RGB picture (the same, pixels changed, the mask and the states, another size).
 - **ctest** (`frame-samples` writes the frames; `frame-diff-*` run the program, each with its exit code and the line
   it must print): the command line's errors, a missing file, equal, a pixel, `--allow`, the world's pixel, `--only`,
   the pair's noise (enough and not), a pair of another size, the overlay changed with and without `--view`, `--rect`,
   `--exclude`, `--mask` (and of another size, not a BMP), a corner moved, an item missing (and `--max`), a colour, an
   input, another size, a newer frame, another version, a damaged frame, a plain BMP, `--picture`, `--dump` (with
-  `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one).
+  `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one);
+  `--rgb` (`frame-diff-rgb-*`: the same, pixels changed with and without `--view`, `--agree`, the final picture, its
+  picture, not an RGB BMP, its refusals, manifests above and below `--agree`).
 - **ctest of `frame-replay`** (`frame-replay-sample-*`, on the samples' frames of 64 x 48 whose world (a polygon over
   the view and a pixel) and overlay (a polygon below it) are what their items draw): the command line's errors, a
   missing file, a frame without `world.items`, the same, `--world`, a pixel that differs, a row not drawn (a clip

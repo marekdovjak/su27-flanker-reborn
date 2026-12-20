@@ -1,14 +1,17 @@
-// The modern renderer (.claude/docs/render-modern.md once it draws the world; now app.md "A flight in the window"):
-// a picture at the window's resolution and refresh rate from the latest frame snapshot and the time since its step.
-// So far it draws only the clear colour of the day's sky: the sky's band above the horizon in the frame's palette.
-// OpenGL ES 2.0's features only; it writes nothing the simulation reads.
+// The modern renderer (.claude/docs/render-modern.md): a picture at the target's resolution from the latest frame
+// snapshot and the time since its step. So far: the camera from the view's (any aspect, the field of view's setting,
+// the depth's passes), the sky's and the ground's bands as a backdrop by each pixel's elevation (smooth or flat), the
+// sun's picture. OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
 #pragma once
 
 #include "core/Types.h"
 #include "data/Palette.h"
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
+#include "render/modern/ModernCamera.h"
+#include "render/modern/SkyBackdrop.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -21,20 +24,63 @@ struct FrameSnapshot;
 namespace reborn::render::modern
 {
 
+// What the last picture drew (the tests and the frame times).
+struct DrawReport
+{
+    bool placed = false;         // the camera placed (false: the target cleared black)
+    size_t backdropVertices = 0; // the backdrop's triangles' corners
+    bool sunDrawn = false;       // the sun's picture drawn (some of it on the target)
+    size_t depthPasses = 0;      // the depth's passes, far to near
+    std::array<DepthPass, 4> passes{};
+};
+
+// The sun's picture: its frame indices and where each is drawn (the gaps of a picture of runs are not), its size and
+// hot spot (the point drawn at the sun's place).
+struct SunPicture
+{
+    std::span<const uint8_t> indices; // width x height, the top row first
+    std::span<const uint8_t> drawn;   // the same, 0 a gap
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t hotX = 0;
+    int32_t hotY = 0;
+};
+
 class ModernRenderer
 {
 public:
+    // The nearest and the farthest the 3D world is drawn from the camera (world units, 1/32 m) until the ground's and
+    // the objects' distances set them (M5 steps 5 and 6).
+    static constexpr float kNear = 8.0f;
+    static constexpr float kFar = 400000.0f * 32.0f;
+
     ModernRenderer() = default;
     ModernRenderer(const ModernRenderer&) = delete;
     ModernRenderer& operator=(const ModernRenderer&) = delete;
 
-    // In the current context; false when what it needs cannot be made.
-    bool create(const gl::Functions& functions);
+    // In the current context; false when its programs cannot be made (the driver's log in `log`).
+    bool create(const gl::Functions& functions, char* log = nullptr, size_t logSize = 0);
     // Frees what it made; the context must still be current.
     void destroy();
 
-    // The picture's tables (FSIM.LBB's): the sky's bands.
+    // The picture's tables (FSIM.LBB's): the bands, the patterns.
     void setTables(const data::PictureTables& tables);
+    // The sun's picture (copied into a texture; an empty one: no sun).
+    void setSunPicture(const SunPicture& picture);
+    void setLook(Look look)
+    {
+        look_ = look;
+    }
+    // The vertical field of view in degrees (kFieldOfViewMin..Max), or kFieldOfViewOriginal.
+    void setFieldOfView(uint32_t degrees)
+    {
+        fieldOfView_ = degrees;
+    }
+    // The bits of the window's depth buffer (the depth's passes by them); a picture captured off the window has 16.
+    void setDepthBits(int32_t bits)
+    {
+        depthBits_ = bits;
+    }
 
     // The clear colour of a snapshot: the sky's band above the horizon through the frame's palette; black when the
     // view draws nothing (no subject) or without the tables.
@@ -42,17 +88,48 @@ public:
 
     // A refresh's picture of the latest snapshot, `sinceStepUs` after its step ran (for the smooth motion, later),
     // into the bound framebuffer's area of the size given.
-    void draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height) const;
+    void draw(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height);
 
-    // The same picture drawn off the window at the size given and read back: width x height pixels of R, G, B, A,
-    // the bottom row first. false when `rgba` is too small or the driver cannot draw off the window.
+    // The same picture drawn off the window at the size given (no multisampling, a 16-bit depth) and read back:
+    // width x height pixels of R, G, B, A, the bottom row first. false when `rgba` is too small or the driver cannot
+    // draw off the window.
     bool capture(const scene::FrameSnapshot& snapshot, int64_t sinceStepUs, int32_t width, int32_t height,
-                 std::span<uint8_t> rgba) const;
+                 std::span<uint8_t> rgba);
+
+    const DrawReport& report() const
+    {
+        return report_;
+    }
 
 private:
+    void drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void setPalette(const data::FramePalette& palette);
+
     const gl::Functions* gl_ = nullptr;
-    bool haveSky_ = false;
+    bool haveTables_ = false;
     data::PictureTables tables_{};
+    Look look_ = Look::Smooth;
+    uint32_t fieldOfView_ = kFieldOfViewOriginal;
+    int32_t depthBits_ = 24;
+    DrawReport report_{};
+
+    gl::GLuint backdropProgram_ = 0;
+    gl::GLint backdropSize_ = -1;
+    gl::GLuint backdropBuffer_ = 0;
+    std::array<BackdropVertex, kMaxBackdropVertices> backdrop_{};
+
+    gl::GLuint sunProgram_ = 0;
+    gl::GLint sunSize_ = -1;
+    gl::GLuint sunBuffer_ = 0;
+    gl::GLuint sunTexture_ = 0;
+    gl::GLuint paletteTexture_ = 0;
+    int32_t sunWidth_ = 0;
+    int32_t sunHeight_ = 0;
+    int32_t sunHotX_ = 0;
+    int32_t sunHotY_ = 0;
+    data::FramePalette palette_{};
+    bool paletteSet_ = false;
 };
 
 } // namespace reborn::render::modern

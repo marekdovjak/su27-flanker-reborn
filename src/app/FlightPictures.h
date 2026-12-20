@@ -64,6 +64,11 @@ public:
     {
         return pictures_.tables();
     }
+    // The sun's picture mapped (empty before the first picture or without it).
+    std::span<const uint8_t> sunPicture() const
+    {
+        return pictures_.sunPicture();
+    }
     // The last picture drawn (kWidth x kHeight frame indices) and the frame's palette after its end.
     std::span<const uint8_t> frame() const
     {

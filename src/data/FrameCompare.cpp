@@ -268,6 +268,59 @@ std::optional<FrameRect> frameViewRect(const FrameReader& frame)
     return FrameRect{clamp(*left), clamp(*top), clamp(*right), clamp(*bottom)};
 }
 
+FrameColourComparison compareFrameColours(const FramePixels& a, const FramePalette& colours, const BmpRgb& b,
+                                          std::span<const uint8_t> mask, std::span<uint8_t> states)
+{
+    FrameColourComparison result;
+    if (a.width != b.width || a.height != b.height)
+    {
+        result.sameSize = false;
+        return result;
+    }
+    const size_t pixels = static_cast<size_t>(a.width) * a.height;
+    const bool useMask = mask.size() == pixels;
+    const bool useStates = states.size() == pixels;
+    for (uint32_t y = 0; y < a.height; ++y)
+    {
+        for (uint32_t x = 0; x < a.width; ++x)
+        {
+            const size_t at = static_cast<size_t>(y) * a.width + x;
+            FramePixelState state = FramePixelState::Same;
+            if (useMask && mask[at] == 0)
+            {
+                state = FramePixelState::LeftOut;
+                ++result.leftOut;
+            }
+            else
+            {
+                ++result.compared;
+                const Rgb colourA = colours[a.at(x, y)];
+                const Rgb colourB = b.at(x, y);
+                if (colourA == colourB)
+                {
+                    ++result.agree;
+                }
+                else
+                {
+                    if (result.differ() == 1)
+                    {
+                        result.firstX = x;
+                        result.firstY = y;
+                        result.firstA = colourA;
+                        result.firstB = colourB;
+                    }
+                    state = FramePixelState::Differs;
+                }
+            }
+            if (useStates)
+            {
+                states[at] = static_cast<uint8_t>(state);
+            }
+        }
+    }
+    return result;
+}
+
 FramePixelComparison compareFramePixels(const FramePixels& a, const FramePixels& b, const FramePixels* pair,
                                         std::span<const uint8_t> mask, std::span<uint8_t> states)
 {

@@ -151,6 +151,24 @@ std::string_view swapSettingName(SwapSetting swap)
     return "adaptive";
 }
 
+std::string_view lookSettingName(LookSetting look)
+{
+    return look == LookSetting::Flat ? "flat" : "smooth";
+}
+
+bool lookSettingOf(std::string_view name, LookSetting& look)
+{
+    for (const LookSetting value : {LookSetting::Smooth, LookSetting::Flat})
+    {
+        if (sameWord(name, lookSettingName(value)))
+        {
+            look = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool rendererSettingOf(std::string_view name, RendererSetting& renderer)
 {
     for (const RendererSetting value : {RendererSetting::Modern, RendererSetting::Classic})
@@ -287,6 +305,30 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "smooth takes off, interpolate or predict");
             }
         }
+        else if (sameWord(name, "look"))
+        {
+            ok = lookSettingOf(value, settings.look);
+            if (!ok)
+            {
+                problem(lineNumber, "look takes smooth or flat");
+            }
+        }
+        else if (sameWord(name, "field-of-view"))
+        {
+            if (sameWord(value, "original"))
+            {
+                settings.fieldOfView = 0;
+            }
+            else if (parseNumber(value, number) && number >= ProgramSettings::kMinFieldOfView &&
+                     number <= ProgramSettings::kMaxFieldOfView)
+            {
+                settings.fieldOfView = number;
+            }
+            else
+            {
+                problem(lineNumber, "field-of-view takes original or 20 to 120 degrees");
+            }
+        }
         else
         {
             problem(lineNumber, "an unknown setting");
@@ -321,6 +363,21 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
     text.add("\n\n# Smooth motion between the simulation's steps in the modern picture: off, interpolate or predict.\n"
              "smooth = ");
     text.add(smoothSettingName(settings.smooth));
+    text.add(
+        "\n\n# The modern picture's look: smooth (the original's OpenGL driver's: gradients, shading) or flat (the\n"
+        "# original's flat colours and patterns).\nlook = ");
+    text.add(lookSettingName(settings.look));
+    text.add(
+        "\n\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window shows more at "
+        "the\n# sides) or 20 to 120 degrees.\nfield-of-view = ");
+    if (settings.fieldOfView == 0)
+    {
+        text.add("original");
+    }
+    else
+    {
+        text.add(settings.fieldOfView);
+    }
     text.add("\n");
     return text.ok ? text.length : 0;
 }

@@ -60,6 +60,31 @@ struct FramePixelComparison
 FramePixelComparison compareFramePixels(const FramePixels& a, const FramePixels& b, const FramePixels* pair,
                                         std::span<const uint8_t> mask, std::span<uint8_t> states = {});
 
+// A frame's picture against a picture of RGB colours (a renderer's that draws no frame indices, the modern one's):
+// the pixels compared, those whose colours agree, the first that does not (row by row from the top).
+struct FrameColourComparison
+{
+    bool sameSize = true; // false: not compared
+    uint64_t compared = 0;
+    uint64_t agree = 0;
+    uint64_t leftOut = 0; // by the mask
+    uint32_t firstX = 0;
+    uint32_t firstY = 0;
+    Rgb firstA;
+    Rgb firstB;
+
+    uint64_t differ() const
+    {
+        return compared - agree;
+    }
+};
+
+// A's pixels through A's colours against B's colours; with a mask (width x height, empty: every pixel) those it leaves
+// out are not compared. `states`, when not empty (width x height), gets each pixel's FramePixelState (Same where the
+// colours agree).
+FrameColourComparison compareFrameColours(const FramePixels& a, const FramePalette& colours, const BmpRgb& b,
+                                          std::span<const uint8_t> mask, std::span<uint8_t> states = {});
+
 enum class FrameDifferenceKind : uint8_t
 {
     Property,   // a property: `name`, `textA`/`textB` where `hasA`/`hasB`

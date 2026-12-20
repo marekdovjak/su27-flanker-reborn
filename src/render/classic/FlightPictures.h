@@ -104,6 +104,12 @@ public:
     }
     // The picture's tables (FSIM.LBB's), read at the first picture; null before or when they do not read.
     const data::PictureTables* tables() const;
+    // The sun's picture (sun.img of FS.LBB, mapped to the game's colours), read at the first picture; empty before
+    // or without it.
+    std::span<const uint8_t> sunPicture() const
+    {
+        return sun_;
+    }
     // The world's and the overlay's drawing of the written pictures timed by the host's counter (none without one).
     void timePictures()
     {

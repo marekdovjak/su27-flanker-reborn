@@ -278,6 +278,28 @@ if(TARGET frame-diff)
   frame_diff_test(manifest-noise 0 "Note: not in A's pair.*2 frames compared, 0 differ" --manifest --pair pair.txt a.txt
     b-noisy.txt)
   frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view or file" --manifest bad.txt a.txt)
+  # --rgb: a frame against an RGB picture (the modern renderer's), the share of the pixels whose colours agree.
+  frame_diff_test(rgb-same 0 "Colours .world.: 3072 pixels compared, 3072 agree .100.00%.; 0 left out.*The same: 100.00% agree, at least 100.00% wanted"
+    --rgb a.bmp rgb-same.bmp)
+  frame_diff_test(rgb-pixels 1 "3072 pixels compared, 3070 agree .99.93%., the first that does not at 20,7: A .*They differ: 99.93% agree"
+    --rgb a.bmp rgb-pixels.bmp)
+  frame_diff_test(rgb-view 1 "2560 pixels compared, 2559 agree .99.96%., the first that does not at 20,7.*512 left out by the mask"
+    --rgb --view a.bmp rgb-pixels.bmp)
+  frame_diff_test(rgb-agree 0 "The same: 99.93% agree, at least 99.90% wanted" --rgb --agree 99.9 a.bmp rgb-pixels.bmp)
+  frame_diff_test(rgb-frame 0 "Colours .frame.: 3072 pixels compared, 3072 agree" --rgb --only frame a.bmp rgb-frame.bmp)
+  frame_diff_test(rgb-picture 1 "Wrote rgb-difference.bmp.*They differ" --rgb --picture rgb-difference.bmp a.bmp
+    rgb-pixels.bmp)
+  frame_diff_test(rgb-not-rgb 3 "same.bmp: not an uncompressed BMP of 24 or 32 bits" --rgb a.bmp same.bmp)
+  frame_diff_test(rgb-pair 2 "--rgb compares colours: no --pair, --allow or --max" --rgb --pair pair.bmp a.bmp
+    rgb-same.bmp)
+  frame_diff_test(rgb-only 2 "--rgb takes --only frame or --only world" --rgb --only frame,world a.bmp rgb-same.bmp)
+  frame_diff_test(agree-without-rgb 2 "--agree needs --rgb" --agree 50 a.bmp same.bmp)
+  frame_diff_test(rgb-bad-agree 2 "--agree needs a share from 0 to 100" --rgb --agree 100.5 a.bmp rgb-same.bmp)
+  frame_diff_test(rgb-manifest 0
+    "Frame step 80:.*100.00%.*Frame step 80 .outside.:.*99.96%.*picture step 160 only in B.*2 pictures compared, the lowest share 99.96% .step 80 .outside.., on average 99.98%; 0 below 99.95%"
+    --rgb --manifest --view --agree 99.95 a.txt rgb.txt)
+  frame_diff_test(rgb-manifest-below 1 "2 pictures compared, the lowest share 99.96%.*1 below 99.97%" --rgb --manifest --view
+    --agree 99.97 a.txt rgb.txt)
 
   # M4's reference frames, each flight recorded twice by the original: the two runs the same in what they agree on
   # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"). Local material, never
@@ -380,6 +402,16 @@ if(TARGET frame-diff)
           -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/app-frames/$<CONFIG>
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameFlight.cmake)
       set_tests_properties(app-frame-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Pictures skipped:" TIMEOUT 600)
+      # M5's modern picture against classic flat at the same steps (verification.md "The modern picture against
+      # classic flat"): the lowest share of the view's pixels agreeing not below tests/modern/<flight>.txt's.
+      add_test(NAME modern-agree-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DMODERN=${CMAKE_CURRENT_SOURCE_DIR}/modern
+          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/modern-pictures/$<CONFIG>
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ModernAgree.cmake)
+      set_tests_properties(modern-agree-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Modern pictures skipped:"
+        TIMEOUT 600)
     endif()
   endforeach()
 endif()
@@ -458,8 +490,12 @@ if(REBORN_BUILD_APP)
   # The GL layer drawn in a hidden window and read back (render-gl.md "Tests"): desktop GL 3.3, OpenGL ES 2.0 (the
   # driver's ES profile; Mesa's on Linux), and the path without the optional features. Skipped (77) where no window
   # with that context opens (no display, no driver).
-  add_executable(reborn_gl_tests gl/GlTests.cpp)
-  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_gl reborn::platform reborn::doctest)
+  # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
+  # without a context; the backdrop and the sun drawn and read back with one; render-modern.md "Tests").
+  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp)
+  target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_gl reborn::platform
+    reborn::doctest)
   reborn_compile_options(reborn_gl_tests)
   add_test(NAME gl COMMAND reborn_gl_tests --gl core)
   add_test(NAME gl-es2 COMMAND reborn_gl_tests --gl es2)
@@ -491,6 +527,23 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --irregular-refreshes 7)
   set_tests_properties(app-irregular-refreshes-no-clock PROPERTIES
     PASS_REGULAR_EXPRESSION "--irregular-refreshes needs --display-clock")
+  # The modern picture's look; the modern pictures beside the classic frames (--pictures with --renderer modern) fly
+  # as headless in a hidden window: none of the window's own options.
+  add_test(NAME app-look-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --look shaded)
+  set_tests_properties(app-look-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--look takes smooth or flat: shaded")
+  add_test(NAME app-look-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --look flat)
+  set_tests_properties(app-look-headless PROPERTIES
+    PASS_REGULAR_EXPRESSION "--look needs a flight in the window or its modern pictures")
+  add_test(NAME app-modern-pictures-window-options
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --steps 1 --pictures p --picture-steps m.txt
+      --renderer modern --display-clock 60)
+  set_tests_properties(app-modern-pictures-window-options PROPERTIES
+    PASS_REGULAR_EXPRESSION "--pictures with --renderer modern flies as headless: no --press, --display-clock")
+  add_test(NAME app-pictures-classic-window
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --pictures p --renderer classic)
+  set_tests_properties(app-pictures-classic-window PROPERTIES
+    PASS_REGULAR_EXPRESSION "--pictures need --headless .or --pictures with --renderer modern.")
   add_test(NAME app-renderer-no-flight COMMAND reborn --renderer classic)
   set_tests_properties(app-renderer-no-flight PROPERTIES
     PASS_REGULAR_EXPRESSION "--renderer, --display-clock and --frame-times need a flight in the window")

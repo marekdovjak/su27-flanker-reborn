@@ -30,6 +30,12 @@ enum class SwapSetting : uint8_t
     Adaptive
 };
 
+enum class LookSetting : uint8_t
+{
+    Smooth, // the original's OpenGL driver's look (decided 2026-12-20)
+    Flat    // the original's flat colours and patterns
+};
+
 enum class SmoothSetting : uint8_t
 {
     Off,
@@ -42,6 +48,9 @@ struct ProgramSettings
     // The multipliers' range (1: the original's reach and choice).
     static constexpr uint32_t kMaxMultiplier = 64;
     static constexpr uint32_t kMaxSamples = 16;
+    // The vertical field of view's range in degrees (0: the original's, about 47).
+    static constexpr uint32_t kMinFieldOfView = 20;
+    static constexpr uint32_t kMaxFieldOfView = 120;
 
     RendererSetting renderer = RendererSetting::Modern;
     bool fullscreen = false;
@@ -52,6 +61,8 @@ struct ProgramSettings
     uint32_t objectDistance = 4; // the objects' draw distance, times the kind's
     uint32_t detail = 2;         // the models' level of detail by their size on the screen, times
     SmoothSetting smooth = SmoothSetting::Off;
+    LookSetting look = LookSetting::Smooth; // the modern picture's look
+    uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
 };
 
 // A line that did not read: its number (from 1) and why.
@@ -73,9 +84,11 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
 std::string_view rendererSettingName(RendererSetting renderer);
 std::string_view smoothSettingName(SmoothSetting smooth);
 std::string_view swapSettingName(SwapSetting swap);
+std::string_view lookSettingName(LookSetting look);
 // A name to its value; false when it is none.
 bool rendererSettingOf(std::string_view name, RendererSetting& renderer);
 bool smoothSettingOf(std::string_view name, SmoothSetting& smooth);
 bool swapSettingOf(std::string_view name, SwapSetting& swap);
+bool lookSettingOf(std::string_view name, LookSetting& look);
 
 } // namespace reborn::data
