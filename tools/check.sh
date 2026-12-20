@@ -7,7 +7,9 @@
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
-#   tools/check.sh --only windows|linux|symbian|vm|phones|mac
+#   tools/check.sh --only windows|vs|linux|symbian|vm|phones|mac
+# The Windows part also checks the Visual Studio solution: vs/ regenerated (tools/vs/generate.py) must equal the
+# committed one, and the solution builds (x64 Debug) with the newest Visual Studio's MSBuild.
 # With the game folder (REBORN_GAME_DIR, else the Windows x64 build folder's) and the reference traces, every part
 # also flies M3's reference flights (sim-* on the desktop, tools/symbian/headless/run-flights.sh on Symbian) and, with
 # the reference frames, M4's pictures (frame-*), each build's frames compared byte for byte with Windows x64
@@ -165,6 +167,19 @@ part_mac() {
     bash tools/compare-pictures.sh "$pictures_base" build/check/mac-frames
 }
 
+# The Visual Studio solution: up to date with CMake's build and building (build.md "The Visual Studio solution").
+part_vs() {
+    python tools/vs/generate.py || return 1
+    if ! git diff --quiet -- vs || [ -n "$(git ls-files --others --exclude-standard -- vs)" ]; then
+        echo "vs/ is not up to date: commit the regenerated files (git status vs)"
+        return 1
+    fi
+    local vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" msbuild
+    msbuild=$("$vswhere" -latest -prerelease -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | head -1 | tr -d '\r')
+    [ -n "$msbuild" ] || { echo "no MSBuild found by vswhere"; return 1; }
+    echo "MSBuild: $msbuild"
+    "$msbuild" vs/Su27FlankerReborn.slnx -m -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
+}
 names=()
 results=()
 run() { # NAME FUNCTION [ARGS]: one part, its log, its line in the table
@@ -183,6 +198,7 @@ wanted() { [ -z "$only" ] || [ "$only" = "$1" ]; }
 
 wanted windows && run windows-msvc part_windows
 wanted windows && run windows-msvc-x86 part_windows_x86
+{ wanted windows || [ "$only" = vs ]; } && run windows-vs part_vs
 wanted linux && run linux-gcc part_linux_gcc
 wanted linux && run linux-clang part_linux_clang
 wanted symbian && run symbian-b-emulator part_symbian_b
