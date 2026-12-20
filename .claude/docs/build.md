@@ -327,6 +327,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - `cmake -P` scripts need their own `cmake_minimum_required`, or `if(... IN_LIST ...)` is not understood.
 - MSVC 14.44 (VS 2022) warns C4127 where a test compares a `const` pointer that is `nullptr` (the game tests without
   `REBORN_GAME_DIR`); 14.52 (VS 2026) does not. The fallbacks are plain pointers (`const char* kGameDir = nullptr`).
+- MSBuild warns MSB8029 on every project of a checkout under the temporary folder (`%TEMP%`): its outputs there;
+  `-p:IgnoreWarnIntDirInTempDetected=true` quiets it for such a throw-away clone.
 - `vcvars64.bat` runs `vswhere.exe` by name: `tools/msvc.cmd` puts its folder on the `PATH` first.
 - `add_library(STATIC)` without sources is an error in CMake: hence the interface targets.
 - GCC 14 (A) warns where the other compilers do not, and only A's build shows it (`--vm`):
