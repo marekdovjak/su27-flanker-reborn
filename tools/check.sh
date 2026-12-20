@@ -178,6 +178,15 @@ part_vs() {
     msbuild=$("$vswhere" -latest -prerelease -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | head -1 | tr -d '\r')
     [ -n "$msbuild" ] || { echo "no MSBuild found by vswhere"; return 1; }
     echo "MSBuild: $msbuild"
+    local out=build/check/windows-vs-msbuild.txt lib
+    "$msbuild" vs/Su27FlankerReborn.slnx -m -p:Configuration=Debug -p:Platform=x64 -v:m -nologo > "$out" 2>&1 &&
+        { cat "$out"; return 0; }
+    cat "$out"
+    # A .lib MSVC wrote damaged (LNK1235, build.md "Traps"): delete it and build once more.
+    lib=$(grep -o '[^ ]*\.lib : fatal error LNK1235' "$out" | head -1 | sed 's/ : fatal.*//' | tr '\\' '/')
+    [ -n "$lib" ] || return 1
+    echo "LNK1235 in $lib: deleted, building again"
+    rm -f "$lib"
     "$msbuild" vs/Su27FlankerReborn.slnx -m -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
 }
 names=()
