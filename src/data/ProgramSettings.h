@@ -64,7 +64,7 @@ struct ProgramSettings
     // (the game's su27.ini, as the original and classic flat).
     static constexpr int32_t kObjectDetailGame = -1;
     int32_t objectDetail = 3;
-    SmoothSetting smooth = SmoothSetting::Off;
+    SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
 };
