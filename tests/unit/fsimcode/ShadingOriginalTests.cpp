@@ -141,11 +141,12 @@ struct Tables
 
     void randomise(OriginalImage& image, Random& random)
     {
-        const uint32_t ramps = get<uint32_t>(image.bytesAt(kColourRampsPointer));
+        // The pointer as the image's relocations left it: an address of this process.
+        uint8_t* ramps = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(get<uint32_t>(image.bytesAt(kColourRampsPointer))));
         for (size_t i = 0; i < mine.colourRamps.size(); ++i)
         {
             mine.colourRamps[i] = static_cast<uint8_t>(random.next() % 40);
-            image.bytesAt(ramps)[i] = mine.colourRamps[i];
+            ramps[i] = mine.colourRamps[i];
         }
         for (size_t i = 0; i < mine.defaultBrightness.size(); ++i)
         {
@@ -173,8 +174,10 @@ uint64_t compare(const char* name, uint64_t calls, uint32_t seed, const std::fun
             first = what;
         }
     }
-    MESSAGE(name << ": " << calls << " calls, " << differences << " differences" << (first.empty() ? "" : ", the first: ")
-                 << first);
+    const std::string line = std::string(name) + ": " + std::to_string(calls) + " calls, " +
+                             std::to_string(differences) + " differences" +
+                             (first.empty() ? std::string() : ", the first: " + first);
+    MESSAGE(line);
     return differences;
 }
 
