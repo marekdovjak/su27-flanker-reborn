@@ -694,7 +694,10 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
 
 Found by Marek in the window (2026-12-20), to fix before M5 closes: in `T_FTOFF.MIS` (the take-off training) the
 Su-27's camouflage shows grey where the original shows white in the modern picture (the colour words' ramp and
-brightness in the smooth look against classic flat's palette index).
+brightness in the smooth look against classic flat's palette index). Classic flat draws it white with a lit gradient on top (Marek's
+screenshots). And the aircraft's shadow: its overlapping triangles darken the ground more than once (patches darker
+than the rest); the shadow must darken each pixel once, evenly, as classic's even pattern (e.g. the shadow's faces
+written to depth and drawn with a strict depth test, or a stencil).
 
 Each step updates the docs of what it builds (`render-modern.md` from step 4, its Key Files and its traps); each new
 portable test also runs on Symbian (`build.md` "The tests"); a change in `scene` or `render/classic` runs the `frame-*`
