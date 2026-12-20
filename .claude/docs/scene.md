@@ -5,20 +5,26 @@
 The picture's side of a flight, between the simulation and the renderers (`architecture.md` "The simulation and the
 picture"): which view is shown and where its camera is each picture, the palette the frame shows (the time of day's
 day colours, the fade by the player's g, the sun's glare), the cockpit's pictures in the cockpit's light, and the
-frame snapshot a renderer draws from. State (M4 step 5): the cockpit view F1 and the outside view F2 with their
-cameras, keys and commands, the peek; the palette and the glare; the cockpit's pictures mapped by the time of day's
-light; the frame snapshot and the reference frames' inputs written from it. The views' cameras, the time of day and
-the palette agree with every recorded reference frame's inputs (**verified** 2026-12-20, "Tests"). Not yet: the other
-views F3..F11 (M6e), the padlock and the targets (M6b, M6c), the 2D overlay list (M4 step 7 on), the drawing itself
-(`render-classic.md`).
+frame snapshot a renderer draws from, and the 2D overlay drawn over the 3D world. State (M4 step 9): the cockpit view
+F1 and the outside view F2 with their cameras, keys and commands, the peek; the palette and the glare; the cockpit's
+pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
+2D overlay: the cockpit's pictures, the HUD in the navigation mode and the outside views' status line. The views'
+cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
+and pixels with every frame's (**verified** 2026-12-20, "Tests"). Not yet: the other views F3..F11 (M6e), the padlock
+and the targets (M6b, M6c), the cockpit's instruments (M6e), the HUD's weapon modes and the navigation computer's
+waypoint (M6c), the radio's messages, the drawing itself (`render-classic.md`).
 
 ## Scope
 
 Owns: `src/scene/`; the views and their cameras' poses, rectangles and corners; the palette's fade and glare; when
-the cockpit's pictures are mapped again; the frame snapshot; the frames' inputs as this code writes them. Does not
+the cockpit's pictures are mapped again; the frame snapshot; the frames' inputs as this code writes them; the 2D
+overlay's list, the HUD, the status line and the texts' formatting, the overlay's tables read from `FSIM.LBB`
+(`src/data/OverlayTables.*`). Does not
 own: the time of day's computation and the drawn poses' prediction, which the simulation keeps (`sim.md` "The time of
 day", "The drawn poses"), the view keys' way through the key handler (`sim.md` "The keys"), the renderer's camera and
-its projection (`render-classic.md`), the pictures' mapping itself (`pictures.md`), the frames' file (`frames.md`).
+its projection (`render-classic.md`), the overlay's drawing by the rasteriser (`render-classic.md` "The 2D
+overlay"), the pictures' mapping itself and the fonts (`pictures.md`), the HUD's layout file (`models.md` "The HUD's
+layout"), the frames' file (`frames.md`).
 
 ## Key Files
 
@@ -29,13 +35,27 @@ its projection (`render-classic.md`), the pictures' mapping itself (`pictures.md
 - `src/scene/FrameSnapshot.h`, `src/scene/FrameSnapshot.cpp` — the frame snapshot and the reference frames' inputs.
 - `src/scene/Scene.h`, `src/scene/Scene.cpp` — the scene of a flight: told of each picture by the frames' loop
   (`sim::PictureListener`), the cockpit's pictures in the cockpit's light.
+- `src/scene/Overlay.h`, `src/scene/Overlay.cpp` — the overlay list: its items and the drawing state each keeps.
+- `src/scene/Overlay2D.h`, `src/scene/Overlay2D.cpp` — a picture's overlay: the cockpit's items, the status line,
+  the HUD's inputs from the world.
+- `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label.
+- `src/scene/OverlayData.h`, `src/scene/OverlayData.cpp` — what the overlay draws with, loaded once: the tables, the
+  HUD's layout, the fonts, the cockpit's pictures.
+- `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
+- `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`.
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/scene/ViewsTests.cpp` — the cockpit's command and pan, its corners, the fade, the blend, the glare, the
   time of day's cadence and cockpit light, the drawn poses' shift, the view keys (every platform).
 - `tests/unit/scene/ReferenceFramesGameTests.cpp` — every reference frame's inputs and palette against a headless
   flight with the scene (the desktop, with the game and the frames).
+- `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
+  list drawn (every platform).
+- `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
+  (the desktop, with the game and the frames).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
   view's command and the original's once-a-picture sun and palette against the original's own routines (Windows x86).
+- `tests/unit/fsimcode/HudOriginalTests.cpp` — the symbol's turn, the tape's label and the texts against the
+  original's routines and its C library (Windows x86).
 
 ## A picture
 
@@ -135,6 +155,88 @@ amount >> 14)` in bytes) and set as the frame's entries 10..245.
 `CockpitPictures`: the cockpit's pictures and the ADI's tape mapped as the original loads them, then again with the
 time of day's cockpit light whenever it changes (7 kept colours, the tape 1: `pictures.md` "The cockpit's light").
 
+## The 2D overlay
+
+**Read**, and **verified** 2026-12-20 by the reference frames. After the 3D world the original draws, through the
+same driver and in the same frame, the cockpit's items or the status line: lines, polygons, symbols, texts and
+pictures in the original's 640×480 coordinates, each relative to the view centre and cut by the clip rectangle.
+`buildOverlay` (`Overlay2D.h`), called by `Scene::picture` after the snapshot when the scene has its `overlay` and
+`overlayData`, writes them into an `OverlayList` as the original calls its driver; each item keeps the whole drawing
+state of its call (centre, clip, colours, fill mode and pattern, bitmap mode, font), so a renderer draws it alone
+(`render-classic.md` "The 2D overlay"). The list starts from the state the 3D world left (`Scene::overlayStart`: the
+second colour, the fill mode, the pattern and the bitmap mode are not set again by the overlay; the centre is `(0, 0)`
+and the clip the whole frame). Colours are given in the engine's numbers, the frame's index 10 above them. Nothing is
+drawn while no view is drawn.
+
+| View | The overlay |
+|---|---|
+| F1 the cockpit | the panel ejected: nothing; else the cockpit's pictures and the HUD, then the instruments (M6e) |
+| F2 the outside view | the status line |
+| F3..F11 | the status line too (**planned**, with those views: not the map's and the clock's) |
+
+### The cockpit's items
+
+The cockpit's items are drawn at the cockpit picture's offset (`pictureX`, `pictureY` of the pan; a shake would move
+it a pixel down, **planned**). Whenever the pan sets the choice's bits (`0x30` of the cockpit's state), the items are
+chosen again and the bits cleared: each of the five cockpit pictures (`sw00.img`..`sw04.img`, in the order their
+names count up) is chosen when its box (from its hot point, its width and height, sums in 16 bits) meets the clip;
+a chosen picture is drawn once while chosen and again with the items, so the first picture after a choice draws it
+twice (**verified**: the frames record it so). The HUD is chosen when its box (`-0x7F, -0x7F` to `0x7F, 0x74` around
+`(0x13F, 0xB0)` from the centre, sums in 16 bits) meets the clip. In SCE 1.5 the day's cockpit is one picture of
+640×775 at `(0, 0)`.
+
+### The HUD
+
+`drawHud` draws the HUD as the original does, from `hsu27hud.dat` (`models.md` "The HUD's layout"); nothing with the
+HUD's failure (`0x2000` of the failures). The centre moves to the HUD's `(0x13F, 0xB0)` and the clip to its box cut by
+the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In order:
+
+1. **The master mode's part** (the navigation's, mode 0; the others' come with the fire control, M6c): the mode's
+   name from the navigation mode's (`НАВ`, `МАРШ`, `ВОЗВ`, `ПОС`); in the landing mode the sink rate's scale and its
+   mark; the aircraft symbol, the fixed lines, the boresight and, but in mode 0, the waypoint's distance; the
+   waypoint's circle at the director's bank and pitch when the symbols ask for it; the route's speed and altitude
+   when asked; the pitch line, or in the landing's last phase the landing cross (the localizer and the glide path).
+2. The cross near the ground (the cockpit's flag `0x2000`).
+3. **The speed** (font 8×16, `%4d`): in the air no less than the speed of the least dynamic pressure at the air's
+   density (`isqrt((0x1E << 18) / density)`), then `× 9 / 5` (km/h), less its last digit. **The altitude**: below 600
+   units above the ground the height less the gear's contact height `>> 5`, no less than 0 (`%3dp`); else the smoothed
+   altitude less its last digit (`%4d`).
+4. **The heading tape** (font 8×8): the centre moved to the tape's place, the clip narrowed to its box (none left:
+   nothing of the tape); its frame; the value `heading × -3600 / 0x4000` (in tenths of a degree) kept within the
+   tape's limits; its ticks slid by the value's part of a label step; the labels each side, the first at the value's
+   step, then lower to the left and higher to the right, each the value's tens brought into 0..36 (`%2.2d`; 36 is
+   kept).
+5. The boresight, the fixed lines; **the aircraft symbol**: its points turned by the bank with the screen's aspect
+   (below `0x2D` of angle a copy), a thick line of its width from each point to the next.
+6. The letters (font 8×16): the sensor's (blinking while locked), the radar's or the optical search's, `С`, `ПР`
+   (blinking while the weapon can fire) or `ПР` and `ОТВ`: the fire control's, none in the reference flights.
+7. **The pitch line** (font 8×8): `pitch >> 5` (16 bits), the line at `y = 70 × p >> 7` and its number
+   `|p| × 0x5A >> 7` (`%2d`) beside it.
+8. The weapon's time of flight (M6c); the waypoint's distance in tenths (`/ 0xC80`, `%3d.%1d`); the mode's name, its
+   five bytes drawn (the last a zero, a glyph of the font).
+
+The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation's mode; the
+fire control's and the navigation computer's (the director, the route, the waypoint's distance, the landing) are 0
+until M6c.
+
+### The status line
+
+The outside views' status line, at the frame's bottom (**read**; **verified** in F2): bitmap mode 0, colour 0, the
+rule from `(0, 0x1CE)` to `(0x27F, 0x1CE)`, colour 7 a filled rectangle `(0, 0x1CF)`..`(0x27F, 0x1E0)`, colour 0 the
+text at `(10, 0x1CF)` in the status font (`fint8x16.fnt`), then the font 8×8 set again. The text is the original's
+format with: the view's name; the object's name (the player's aircraft unnamed in every reference: **guess**, its
+callsign from the settings, none set); its side (`Me`, `Friend` for the player's side, `Enemy`); its speed
+`((speed × 9) & 0xFFFF) / 50 × 10`; its heading in degrees from its velocity (standing: its nose) as
+`(-atan2(-v.z, v.x)) & 0x3FFF` × 45 / 2048; its altitude `y / 0x140 × 10`; its climb `v.y >> 1`; the time of day from
+the steps' clock (`steps >> 4` seconds) as `hh:mm:ss`. No object, or one not alive: no name, no side, zeros.
+
+### The texts
+
+`formatText` formats as the original's C library does for the conversions its formats use: `%d`, `%i`, `%s`, `%%`
+with the flags `-` and `0`, a width, a precision and the sizes `l`, `h` (**verified** 2026-12-20 against the C
+library with the original's formats). The overlay's formats, names and texts are read from `FSIM.LBB`
+(`readOverlayTables`), the HUD's Cyrillic bytes as the fonts number them.
+
 ## The frame snapshot
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
@@ -168,3 +270,17 @@ items are the renderer's.
   colours, and our own flight's palette; the wall-clock inputs' agreement reported only. **Verified** 2026-12-20 on the
   six flights (`AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS`, each also outside): every exact input of all 384 frames of
   the two runs, the time of day at the runs' refreshes and both palettes the same.
+- `tests/unit/scene/OverlayTests.cpp` (every platform): the formats' texts, the tape's labels, the aircraft symbol's
+  turn, the list's state and its thick lines, the HUD's box, the list drawn by the rasteriser.
+- `tests/unit/fsimcode/HudOriginalTests.cpp` (Windows x86, with the game): 40,000 random calls of the original's
+  `RotatePoints` (random aspects, angles, points) and 20,000 of its heading label (its `sprintf` the C library's),
+  and 112,000 texts of the original's HUD and status line formats against the C library's `sprintf`: the same
+  (**verified** 2026-12-20).
+- `tests/unit/scene/OverlayFramesGameTests.cpp` (the desktop, with the game and `frames/`; skipped without): each
+  flight flown headless with the scene and its overlay; at each frame of the manifest, the overlay started from the
+  state the frame's 3D world left, then against both runs: the primitives after `world.items` item by item and field
+  by field (the symbols', fonts' and pictures' hashes as the recorder makes them; in F1 the items before the
+  instruments, which are counted), then our overlay drawn by the rasteriser over the frame's own 3D world against
+  its final picture, wherever the runs agree and no instrument's primitive lies. **Verified** 2026-12-20 on the six
+  flights: every item the same (AIR1 298 in 36 frames of F1 and 108 in 36 of F2; T_FTOFF_CLIMB and T_FREEF_TURNS
+  1404 in 78 of F1 and 234 in 78 of F2) and every compared pixel the same.

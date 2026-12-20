@@ -16,8 +16,9 @@ original's 8-bit frame (**verified** 2026-12-19, below).
 Owns: the game's palette and the frame's indices, the nearest colour, the cockpit's light as far as the mapping uses it,
 the PCX picture, the `*.IMG` format and the mapping, the `*.fnt` format and its conversion. Does not own: where a file
 is found (`lbb.md`), `FSIM.LBB` as a PE file (`data.md` "FSIM.LBB as data"), drawing a picture into a frame and showing
-it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`), drawing a text with a font (planned
-with the renderer), the time of day that sets the day's colours and the cockpit's light (`sim.md` "The time of day"),
+it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`), drawing a text with a font
+(`render-classic.md` "Symbols and text"), where the overlay draws the cockpit's pictures and its texts (`scene.md`
+"The 2D overlay"), the time of day that sets the day's colours and the cockpit's light (`sim.md` "The time of day"),
 the frame's palette with its fade and glare (`scene.md` "The palette").
 
 ## Key Files
@@ -113,7 +114,9 @@ viewer's capture has the same colour in every pixel.
 ## The `*.IMG` pictures
 
 **Read**, and **verified** 2026-12-19 on every picture of SCE 1.5 (the size of each by the original's own routine,
-the mapping byte for byte, the x86 test). All little-endian:
+the mapping byte for byte, the x86 test). The cockpit draws five of them, `sw00.img`..`sw04.img` (the name in
+`FSIM.LBB` with its digits counted up; **read**), at their hot spots from the cockpit's offset (`scene.md` "The
+cockpit's items"); `sw05.img`..`sw07.img` are not loaded. All little-endian:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -170,7 +173,9 @@ The original draws its text with bitmap fonts of 256 glyphs, one per byte of a t
 | `font6x8.fnt` | drawing | 6 x 8 | 2054 | never: `FSIM.LBB` does not name it |
 
 A font is read as any data file (`lbb.md` "Finding a game file") and converted at once into the form its text is drawn
-from; `kWesternFontName`, `kFont8x8Name` and `kFont8x16Name` (`Font.h`) are the names it loads.
+from; `kWesternFontName`, `kFont8x8Name` and `kFont8x16Name` (`Font.h`) are the names it loads. The overlay reads
+the three names from `FSIM.LBB` and keeps the converted fonts (`scene.md` "The 2D overlay": the HUD's numbers and
+letters in `font8x16.fnt`, its tape's and pitch's in `font8x8.fnt`, the status line in `fint8x16.fnt`).
 
 ### The two forms
 

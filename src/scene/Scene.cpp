@@ -18,6 +18,7 @@ data::PictureError CockpitPictures::add(const data::GamePalette& palette, std::s
         return error;
     }
     picture.remap(palette, data::PictureLight{});
+    bytes_[count_] = bytes.first(picture.size());
     adiTape_[count_] = adiTape;
     ++count_;
     if (light_ != 0)
@@ -73,6 +74,10 @@ void Scene::picture(sim::World& world)
     {
         const uint32_t step = static_cast<uint32_t>(world.clock - loadClock_ - 1u);
         takeSnapshot(world, views, glare, step, pictures, *snapshot_);
+    }
+    if (overlay != nullptr && overlayData != nullptr)
+    {
+        buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);
     }
     ++pictures;
 }

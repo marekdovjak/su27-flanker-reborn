@@ -6,6 +6,7 @@ set(sources
   Camera.h Camera.cpp
   Clipper.h Clipper.cpp
   DrawList.h DrawList.cpp
+  OverlayDraw.h OverlayDraw.cpp
 )
 set(depends core data scene)
 if(REBORN_BUILD_APP)

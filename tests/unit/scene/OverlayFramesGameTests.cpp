@@ -1,0 +1,794 @@
+// The 2D overlay against the reference frames (the desktop, with REBORN_GAME_DIR and REBORN_TRACES_DIR holding frames/;
+// without them the case says so and passes): each flight of frames/flights.txt flown headless with the scene and its
+// overlay (a picture after each step), and at each step its run1 manifest names (.claude/docs/scene.md "Tests"):
+// - the primitives: ours item by item and field by field against the recorded ones after `world.items` (in the
+//   cockpit view the first ones: the instruments the original draws after the HUD come with M6e and are counted);
+// - the pixels: our overlay drawn by the rasteriser over the frame's own 3D world, against the frame's final picture,
+//   wherever the two runs agree: the outside view's whole frame, the cockpit view's wherever no instrument's
+//   primitive lies (each instrument line and polygon drawn into a mask, each symbol's, text's and picture's box).
+#define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "data/Font.h"
+#include "data/Frame.h"
+#include "data/FrameManifest.h"
+#include "data/Trace.h"
+#include "render/classic/OverlayDraw.h"
+#include "render/classic/Rasteriser.h"
+#include "scene/Scene.h"
+#include "sim/HeadlessFlight.h"
+#include "sim/World.h"
+
+#include <doctest/doctest.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+using namespace reborn;
+
+namespace
+{
+#if defined(REBORN_GAME_DIR_STRING) && defined(REBORN_TRACES_DIR_STRING)
+const char* const kGameDir = REBORN_GAME_DIR_STRING;
+const char* const kTracesDir = REBORN_TRACES_DIR_STRING;
+#else
+const char* const kGameDir = nullptr;
+const char* const kTracesDir = nullptr;
+#endif
+
+std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
+{
+    std::FILE* file = std::fopen(path.string().c_str(), "rb");
+    if (file == nullptr)
+    {
+        return std::nullopt;
+    }
+    std::vector<uint8_t> bytes;
+    uint8_t buffer[65536];
+    size_t got = 0;
+    while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
+    {
+        bytes.insert(bytes.end(), buffer, buffer + got);
+    }
+    std::fclose(file);
+    return bytes;
+}
+
+class Folder final : public sim::GameFiles
+{
+public:
+    std::span<const uint8_t> file(std::string_view name) override
+    {
+        auto found = files_.find(std::string(name));
+        if (found == files_.end())
+        {
+            std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / std::string(name));
+            found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
+        }
+        return found->second;
+    }
+
+private:
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
+class Host final : public sim::FlightHost
+{
+public:
+    void log(std::string_view line) override
+    {
+        lines += std::string(line) + "\n";
+    }
+    std::span<uint8_t> memory(size_t size) override
+    {
+        blocks_.push_back(std::make_unique<uint8_t[]>(size));
+        return {blocks_.back().get(), size};
+    }
+    std::string lines;
+
+private:
+    std::vector<std::unique_ptr<uint8_t[]>> blocks_;
+};
+
+struct FlightLine
+{
+    std::string name;
+    std::string file;
+    bool play = false;
+    int64_t steps = -1;
+    uint32_t seed = 0;
+    std::string keys;
+};
+
+std::vector<FlightLine> readFlights(const std::filesystem::path& path)
+{
+    std::vector<FlightLine> flights;
+    const std::optional<std::vector<uint8_t>> bytes = readFile(path);
+    if (!bytes)
+    {
+        return flights;
+    }
+    std::istringstream text(std::string(bytes->begin(), bytes->end()));
+    std::string line;
+    while (std::getline(text, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
+        if (line.empty() || line[0] == '#')
+        {
+            continue;
+        }
+        std::istringstream words(line);
+        FlightLine flight;
+        words >> flight.name >> flight.file;
+        flight.play = flight.file.size() > 4 && flight.file.substr(flight.file.size() - 4) == ".TRK";
+        std::string word;
+        while (words >> word)
+        {
+            const size_t equals = word.find('=');
+            const std::string key = word.substr(0, equals);
+            const std::string value = equals == std::string::npos ? std::string() : word.substr(equals + 1);
+            if (key == "steps")
+            {
+                flight.steps = std::stoll(value);
+            }
+            else if (key == "seed")
+            {
+                flight.seed = static_cast<uint32_t>(std::stoul(value, nullptr, 16));
+            }
+            else if (key == "keys")
+            {
+                flight.keys = flight.keys.empty() ? value : value + "," + flight.keys;
+            }
+            else if (key == "view")
+            {
+                const size_t colon = value.find(':');
+                const std::string script = colon == std::string::npos ? std::string() : value.substr(colon + 1);
+                flight.keys = flight.keys.empty() ? script : flight.keys + "," + script;
+            }
+        }
+        flights.push_back(flight);
+    }
+    return flights;
+}
+
+// The 32-bit FNV-1a hash the recorder names a symbol's rows, a font and a picture by (frames.md "KIND and ITEM").
+uint32_t fnv1a(std::span<const uint8_t> bytes)
+{
+    uint32_t hash = 2166136261u;
+    for (const uint8_t byte : bytes)
+    {
+        hash ^= byte;
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+// A recorded frame's kinds' fields by name.
+class Fields
+{
+public:
+    explicit Fields(const data::FrameReader& frame)
+    {
+        for (uint16_t k = 0; k < frame.kindCount(); ++k)
+        {
+            const data::FrameKind& kind = frame.kind(k);
+            std::map<std::string, data::TraceField, std::less<>> fields;
+            for (size_t i = 0; i < kind.fieldCount; ++i)
+            {
+                const data::TraceField field = kind.field(i);
+                fields.emplace(std::string(field.name), field);
+            }
+            std::map<std::string, data::TraceField, std::less<>> points;
+            for (size_t i = 0; i < kind.pointFieldCount; ++i)
+            {
+                const data::TraceField field = kind.pointField(i);
+                points.emplace(std::string(field.name), field);
+            }
+            names_.emplace_back(kind.name);
+            fields_.push_back(std::move(fields));
+            points_.push_back(std::move(points));
+        }
+    }
+    const std::string& kind(const data::FrameItem& item) const
+    {
+        return names_[item.kind];
+    }
+    const std::map<std::string, data::TraceField, std::less<>>& fields(const data::FrameItem& item) const
+    {
+        return fields_[item.kind];
+    }
+    std::optional<int64_t> get(const data::FrameItem& item, std::string_view name) const
+    {
+        const auto& fields = fields_[item.kind];
+        const auto found = fields.find(name);
+        return found == fields.end() ? std::nullopt
+                                     : std::optional<int64_t>(data::traceValue(found->second, item.record).asInt());
+    }
+    uint64_t bits(const data::FrameItem& item, std::string_view name) const
+    {
+        const auto& fields = fields_[item.kind];
+        const auto found = fields.find(name);
+        return found == fields.end() ? 0 : data::traceValue(found->second, item.record).bits();
+    }
+    std::optional<int64_t> point(const data::FrameItem& item, uint16_t place, std::string_view name) const
+    {
+        const auto& points = points_[item.kind];
+        const auto found = points.find(name);
+        return found == points.end()
+                   ? std::nullopt
+                   : std::optional<int64_t>(data::traceValue(found->second, item.point(place)).asInt());
+    }
+
+private:
+    std::vector<std::string> names_;
+    std::vector<std::map<std::string, data::TraceField, std::less<>>> fields_;
+    std::vector<std::map<std::string, data::TraceField, std::less<>>> points_;
+};
+
+const char* kindName(scene::OverlayKind kind)
+{
+    switch (kind)
+    {
+    case scene::OverlayKind::Line:
+        return "line";
+    case scene::OverlayKind::Polygon:
+        return "polygon";
+    case scene::OverlayKind::Symbol:
+        return "symbol";
+    case scene::OverlayKind::Text:
+        return "text";
+    case scene::OverlayKind::Picture:
+        return "picture";
+    }
+    return "?";
+}
+
+// Our item's fields as the recorder writes them.
+std::map<std::string, int64_t> ourFields(const scene::OverlayItem& item, const scene::OverlayData& data)
+{
+    const scene::OverlayState& s = item.state;
+    std::map<std::string, int64_t> f{
+        {"target", 1},           {"centre.x", s.centreX},   {"centre.y", s.centreY},   {"clip.left", s.clip.x1},
+        {"clip.top", s.clip.y1}, {"clip.right", s.clip.x2}, {"clip.bottom", s.clip.y2}};
+    switch (item.kind)
+    {
+    case scene::OverlayKind::Line:
+        f["colour"] = s.colour;
+        f["x1"] = item.x1;
+        f["y1"] = item.y1;
+        f["x2"] = item.x2;
+        f["y2"] = item.y2;
+        break;
+    case scene::OverlayKind::Polygon:
+    {
+        f["colour"] = s.colour;
+        f["colour2"] = s.colour2;
+        f["fill"] = s.fill;
+        uint64_t pattern = 0;
+        for (size_t i = 0; i < 8; ++i)
+        {
+            pattern |= static_cast<uint64_t>(s.pattern[i]) << (8 * i);
+        }
+        f["pattern"] = static_cast<int64_t>(pattern);
+        break;
+    }
+    case scene::OverlayKind::Symbol:
+    {
+        f["colour"] = s.colour;
+        f["bitmap_mode"] = s.bitmapMode;
+        f["x"] = item.x1;
+        f["y"] = item.y1;
+        data::Symbol symbol;
+        symbol.open(item.symbol);
+        const data::SymbolHeadRecord& head = symbol.head();
+        f["width"] = head.width;
+        f["height"] = symbol.rows();
+        f["hot.x"] = head.hotX;
+        f["hot.y"] = head.hotY;
+        f["row_bytes"] = head.bytesPerRow;
+        // The rows as drawn: each byte's bits reversed unless prepared already.
+        std::vector<uint8_t> rows(item.symbol.begin() + sizeof(data::SymbolHeadRecord), item.symbol.end());
+        if ((head.height & data::kSymbolDrawingOrder) == 0)
+        {
+            for (uint8_t& b : rows)
+            {
+                b = data::reversedBits(b);
+            }
+        }
+        f["bits.hash"] = fnv1a(rows);
+        break;
+    }
+    case scene::OverlayKind::Text:
+        f["colour"] = s.colour;
+        f["bitmap_mode"] = s.bitmapMode;
+        f["x"] = item.x1;
+        f["y"] = item.y1;
+        f["count"] = item.count;
+        f["font"] = static_cast<int64_t>(s.font);
+        f["font.height"] = s.fontBytes.size() >= 6 ? (s.fontBytes[4] | s.fontBytes[5] << 8) : 0;
+        f["font.hash"] = fnv1a(s.fontBytes);
+        break;
+    case scene::OverlayKind::Picture:
+        f["x"] = item.x1;
+        f["y"] = item.y1;
+        f["head"] = item.picture.size() >= 2 ? (item.picture[0] | item.picture[1] << 8) : 0;
+        f["width"] = item.picture.size() >= 4 ? (item.picture[2] | item.picture[3] << 8) : 0;
+        f["height"] = item.picture.size() >= 6 ? (item.picture[4] | item.picture[5] << 8) : 0;
+        f["size"] = static_cast<int64_t>(item.picture.size());
+        f["hash"] = fnv1a(item.picture);
+        break;
+    }
+    (void)data;
+    return f;
+}
+
+struct FlightResult
+{
+    std::string name;
+    std::string error;
+    uint32_t frames = 0;          // frames of the two runs compared
+    uint32_t itemsCompared = 0;   // our items against theirs
+    uint32_t itemsDiffer = 0;     // items with a field that differs
+    uint32_t instrumentItems = 0; // theirs after ours (the cockpit's instruments, M6e)
+    uint32_t countDiffer = 0;     // the outside view: a count of items that differs
+    uint64_t pixelsCompared = 0;
+    uint64_t pixelsDiffer = 0;
+    uint64_t pixelsLeftOut = 0;            // the instruments' and the runs' noise
+    std::string first;                     // the first difference
+    std::map<std::string, uint32_t> kinds; // our items by kind
+};
+
+class Pictures final : public sim::PictureListener
+{
+public:
+    Pictures(const std::filesystem::path& folder, const data::FrameManifest& manifest, FlightResult& result,
+             sim::GameFiles& files, sim::FlightHost& host)
+        : folder_(folder), manifest_(manifest), result_(result), files_(files), host_(host)
+    {
+        snapshot_ = std::make_unique<scene::FrameSnapshot>();
+        overlay_ = std::make_unique<scene::OverlayList>();
+        data_ = std::make_unique<scene::OverlayData>();
+    }
+
+    void firstPicture(sim::World& world) override
+    {
+        const scene::OverlayDataError error = data_->load(files_, world.game, host_, scene_.cockpitPictures);
+        if (error != scene::OverlayDataError::None)
+        {
+            result_.error = std::string(scene::overlayDataErrorText(error)) + ": " + std::string(data_->file());
+        }
+        scene_.attach(world, snapshot_.get());
+        loadClock_ = world.clock;
+        scene_.overlayData = data_.get();
+        scene_.overlay = overlay_.get();
+        scene_.firstPicture(world);
+    }
+    void picture(sim::World& world) override
+    {
+        // The step whose state the picture draws (the scene's snapshot's): its frames read first, so that the overlay
+        // starts from the state run 1's 3D world left.
+        const uint32_t step = static_cast<uint32_t>(world.clock - loadClock_ - 1u);
+        std::optional<data::FrameManifestEntry> entry;
+        for (size_t i = 0; i < manifest_.count(); ++i)
+        {
+            if (manifest_.entry(i).step == step)
+            {
+                entry = manifest_.entry(i);
+            }
+        }
+        if (!entry || !read(*entry))
+        {
+            scene_.picture(world);
+            return;
+        }
+        scene_.overlayStart = worldEnd(frames_[0]);
+        scene_.picture(world);
+        if (snapshot_->step != step)
+        {
+            result_.error = "the snapshot's step " + std::to_string(snapshot_->step) + ", ours " + std::to_string(step);
+        }
+        for (size_t r = 0; r < 2; ++r)
+        {
+            compareRun(frames_[r], frames_[1 - r], "run" + std::to_string(r + 1) + "/" + fileName_);
+        }
+    }
+    void pictureEnd(sim::World& world, bool coloursChanged) override
+    {
+        scene_.pictureEnd(world, coloursChanged);
+    }
+
+private:
+    void differ(const std::string& what)
+    {
+        if (result_.first.empty())
+        {
+            result_.first = what;
+        }
+    }
+
+    bool read(const data::FrameManifestEntry& entry)
+    {
+        char name[64];
+        const size_t length = data::frameFileName(entry.step, entry.view, name);
+        fileName_ = entry.file.empty() ? std::string(name, length) : std::string(entry.file);
+        for (size_t r = 0; r < 2; ++r)
+        {
+            std::optional<std::vector<uint8_t>> bytes = readFile(folder_ / ("run" + std::to_string(r + 1)) / fileName_);
+            frames_[r].close();
+            if (!bytes)
+            {
+                result_.error = "run" + std::to_string(r + 1) + "/" + fileName_ + " cannot be read";
+                return false;
+            }
+            bytes_[r] = std::move(*bytes);
+            if (frames_[r].open(bytes_[r]) != data::FrameError::None || !frames_[r].hasWorld() ||
+                !frames_[r].hasItems())
+            {
+                result_.error = "run" + std::to_string(r + 1) + "/" + fileName_ + " cannot be read";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The drawing state the 3D world left: its last polygon's second colour, fill mode and pattern, the last bitmap
+    // mode.
+    static scene::OverlayState worldEnd(const data::FrameReader& frame)
+    {
+        const Fields fields(frame);
+        const uint32_t worldItems = static_cast<uint32_t>(frame.input("world.items")->value.asInt());
+        scene::OverlayState start;
+        data::FrameItemCursor cursor = frame.items();
+        data::FrameItem item;
+        while (cursor.next(item) && item.index < worldItems)
+        {
+            if (fields.kind(item) == "polygon")
+            {
+                start.colour2 = static_cast<uint8_t>(*fields.get(item, "colour2"));
+                start.fill = static_cast<uint8_t>(*fields.get(item, "fill"));
+                const uint64_t pattern = fields.bits(item, "pattern");
+                for (size_t i = 0; i < 8; ++i)
+                {
+                    start.pattern[i] = static_cast<uint8_t>(pattern >> (8 * i));
+                }
+            }
+            if (const std::optional<int64_t> mode = fields.get(item, "bitmap_mode"))
+            {
+                start.bitmapMode = static_cast<uint8_t>(*mode);
+            }
+        }
+        return start;
+    }
+
+    // Our overlay against a run's frame; `pair` the other run, whose disagreements are noise.
+    void compareRun(const data::FrameReader& theirs, const data::FrameReader& pair, const std::string& where)
+    {
+        ++result_.frames;
+        const Fields fields(theirs);
+        const uint32_t worldItems = static_cast<uint32_t>(theirs.input("world.items")->value.asInt());
+        const bool cockpit = theirs.input("view")->value.asInt() == 1;
+
+        std::vector<data::FrameItem> items;
+        data::FrameItemCursor cursor = theirs.items();
+        data::FrameItem item;
+        while (cursor.next(item))
+        {
+            if (item.index >= worldItems)
+            {
+                items.push_back(item);
+            }
+        }
+        const scene::OverlayList& ours = *overlay_;
+
+        // The primitives.
+        for (size_t i = 0; i < ours.count(); ++i)
+        {
+            result_.kinds[kindName(ours.item(i).kind)]++;
+        }
+        if (!cockpit && ours.count() != items.size())
+        {
+            ++result_.countDiffer;
+            differ(where + ": " + std::to_string(items.size()) + " items recorded, " + std::to_string(ours.count()) +
+                   " ours");
+        }
+        const size_t compared = ours.count() < items.size() ? ours.count() : items.size();
+        if (cockpit)
+        {
+            result_.instrumentItems += static_cast<uint32_t>(items.size() - compared);
+        }
+        for (size_t i = 0; i < compared; ++i)
+        {
+            ++result_.itemsCompared;
+            const data::FrameItem& t = items[i];
+            const scene::OverlayItem& o = ours.item(i);
+            std::string problem;
+            if (fields.kind(t) != kindName(o.kind))
+            {
+                problem = "kind " + fields.kind(t) + " ours " + kindName(o.kind);
+            }
+            else
+            {
+                const std::map<std::string, int64_t> mine = ourFields(o, *data_);
+                for (const auto& [field, value] : mine)
+                {
+                    const std::optional<int64_t> recorded =
+                        field == "pattern" ? std::optional<int64_t>(static_cast<int64_t>(fields.bits(t, field)))
+                                           : fields.get(t, field);
+                    if (recorded && *recorded != value)
+                    {
+                        problem += field + " " + std::to_string(*recorded) + " ours " + std::to_string(value) + "; ";
+                    }
+                }
+                if (o.kind == scene::OverlayKind::Polygon)
+                {
+                    if (t.pointCount != o.cornerCount)
+                    {
+                        problem += "corners " + std::to_string(t.pointCount);
+                    }
+                    for (uint16_t p = 0; p < t.pointCount && p < o.cornerCount; ++p)
+                    {
+                        if (*fields.point(t, p, "x") != o.corners[p].x || *fields.point(t, p, "y") != o.corners[p].y)
+                        {
+                            problem += "corner " + std::to_string(p) + "; ";
+                        }
+                    }
+                }
+                if (o.kind == scene::OverlayKind::Text)
+                {
+                    std::string recordedText;
+                    std::string ourText;
+                    for (uint16_t p = 0; p < t.pointCount; ++p)
+                    {
+                        recordedText += static_cast<char>(*fields.point(t, p, "c"));
+                        ourText += p < o.text.size() ? o.text[p] : '?';
+                    }
+                    if (recordedText != ourText)
+                    {
+                        problem += "text \"" + recordedText + "\" ours \"" + ourText + "\"";
+                    }
+                }
+            }
+            if (!problem.empty())
+            {
+                ++result_.itemsDiffer;
+                differ(where + " item " + std::to_string(t.index) + " (" + fields.kind(t) + "): " + problem);
+            }
+        }
+
+        // The pixels: our overlay over the frame's 3D world.
+        const uint32_t width = theirs.width();
+        const uint32_t height = theirs.height();
+        std::vector<uint8_t> target(static_cast<size_t>(width) * height);
+        for (uint32_t y = 0; y < height; ++y)
+        {
+            for (uint32_t x = 0; x < width; ++x)
+            {
+                target[static_cast<size_t>(y) * width + x] = theirs.world().at(x, y);
+            }
+        }
+        render::classic::Rasteriser raster;
+        raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), static_cast<uint16_t>(width)});
+        render::classic::drawOverlay(raster, ours);
+
+        // The instruments' pixels left out: their lines and polygons drawn into a mask, the boxes of the rest.
+        std::vector<uint8_t> mask(target.size(), 0);
+        if (cockpit)
+        {
+            render::classic::Rasteriser masker;
+            masker.setTarget({mask.data(), static_cast<uint32_t>(mask.size()), static_cast<uint16_t>(width)});
+            masker.setColour(1);
+            masker.setColour2(1);
+            masker.setFillMode(0);
+            for (size_t i = compared; i < items.size(); ++i)
+            {
+                const data::FrameItem& t = items[i];
+                const auto get = [&](const char* name) { return fields.get(t, name).value_or(0); };
+                const int16_t cx = static_cast<int16_t>(get("centre.x"));
+                const int16_t cy = static_cast<int16_t>(get("centre.y"));
+                const render::classic::ClipRect clip{
+                    static_cast<int16_t>(get("clip.left")), static_cast<int16_t>(get("clip.top")),
+                    static_cast<int16_t>(get("clip.right")), static_cast<int16_t>(get("clip.bottom"))};
+                masker.setViewCentre(cx, cy);
+                masker.setClipRect(clip);
+                const std::string& kind = fields.kind(t);
+                if (kind == "line")
+                {
+                    masker.lineClipped(static_cast<int32_t>(get("x1")), static_cast<int32_t>(get("y1")),
+                                       static_cast<int32_t>(get("x2")), static_cast<int32_t>(get("y2")));
+                }
+                else if (kind == "polygon")
+                {
+                    std::vector<render::classic::Corner> corners(t.pointCount);
+                    for (uint16_t p = 0; p < t.pointCount; ++p)
+                    {
+                        corners[p] = {static_cast<int16_t>(*fields.point(t, p, "x")),
+                                      static_cast<int16_t>(*fields.point(t, p, "y"))};
+                    }
+                    masker.polygon(t.pointCount, corners);
+                }
+                else
+                {
+                    // A symbol's, a text's or a picture's: its box (a picture's the clip's), within the clip.
+                    int64_t x1 = clip.x1;
+                    int64_t y1 = clip.y1;
+                    int64_t x2 = clip.x2;
+                    int64_t y2 = clip.y2;
+                    if (kind == "symbol")
+                    {
+                        x1 = cx + get("x") - get("hot.x");
+                        y1 = cy + get("y") - get("hot.y");
+                        x2 = x1 + get("width") - 1;
+                        y2 = y1 + get("height") - 1;
+                    }
+                    else if (kind == "text")
+                    {
+                        x1 = cx + get("x");
+                        y1 = cy + get("y");
+                        x2 = x1 + 8 * get("count") - 1;
+                        y2 = y1 + get("font.height") - 1;
+                    }
+                    for (int64_t y = y1 > clip.y1 ? y1 : clip.y1; y <= y2 && y <= clip.y2; ++y)
+                    {
+                        for (int64_t x = x1 > clip.x1 ? x1 : clip.x1; x <= x2 && x <= clip.x2; ++x)
+                        {
+                            if (x >= 0 && y >= 0 && x < int64_t{width} && y < int64_t{height})
+                            {
+                                mask[static_cast<size_t>(y) * width + static_cast<size_t>(x)] = 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (uint32_t y = 0; y < height; ++y)
+        {
+            for (uint32_t x = 0; x < width; ++x)
+            {
+                const size_t at = static_cast<size_t>(y) * width + x;
+                const uint8_t final = theirs.frame().at(x, y);
+                if (mask[at] != 0 || final != pair.frame().at(x, y))
+                {
+                    ++result_.pixelsLeftOut;
+                    continue;
+                }
+                ++result_.pixelsCompared;
+                if (target[at] != final)
+                {
+                    ++result_.pixelsDiffer;
+                    differ(where + ": pixel (" + std::to_string(x) + ", " + std::to_string(y) + ") theirs " +
+                           std::to_string(final) + " ours " + std::to_string(target[at]));
+                }
+            }
+        }
+    }
+
+    std::filesystem::path folder_;
+    const data::FrameManifest& manifest_;
+    FlightResult& result_;
+    sim::GameFiles& files_;
+    sim::FlightHost& host_;
+    scene::Scene scene_;
+    std::unique_ptr<scene::FrameSnapshot> snapshot_;
+    std::unique_ptr<scene::OverlayList> overlay_;
+    std::unique_ptr<scene::OverlayData> data_;
+    uint32_t loadClock_ = 0;
+    data::FrameReader frames_[2];
+    std::vector<uint8_t> bytes_[2];
+    std::string fileName_;
+};
+
+FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesFolder)
+{
+    FlightResult result;
+    result.name = line.name;
+    const std::filesystem::path folder = framesFolder / line.name;
+    const std::optional<std::vector<uint8_t>> manifestBytes = readFile(folder / "run1" / "manifest.txt");
+    if (!manifestBytes)
+    {
+        result.error = "no run1/manifest.txt";
+        return result;
+    }
+    const std::string manifestText(manifestBytes->begin(), manifestBytes->end()); // the manifest's names view it
+    auto manifest = std::make_unique<data::FrameManifest>();
+    if (manifest->parse(manifestText) != data::FrameManifestError::None)
+    {
+        result.error = "run1/manifest.txt cannot be read";
+        return result;
+    }
+    std::optional<std::vector<uint8_t>> file = readFile(std::filesystem::path(kGameDir) / "MISSION" / line.file);
+    if (!file)
+    {
+        file = readFile(std::filesystem::path(kGameDir) / line.file);
+    }
+    if (!file)
+    {
+        result.error = "no " + line.file;
+        return result;
+    }
+    Folder files;
+    Host host;
+    Pictures pictures(folder, *manifest, result, files, host);
+    sim::FlightSetup setup;
+    setup.play = line.play;
+    setup.path = line.file;
+    setup.file = *file;
+    setup.keys = line.keys;
+    setup.steps = line.steps;
+    setup.seed = line.seed;
+    setup.split = 0;
+    setup.writer = "reborn-tests 1";
+    setup.pictures = &pictures;
+    setup.drawnPrediction = false;
+    const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
+    if (outcome.exitCode != 0)
+    {
+        result.error = "the flight did not run: " + host.lines;
+    }
+    return result;
+}
+} // namespace
+
+TEST_CASE("reference frames: the 2D overlay's primitives and pixels against the recorded frames")
+{
+    if (kGameDir == nullptr || kTracesDir == nullptr)
+    {
+        MESSAGE("skipped: no game folder or traces folder (REBORN_GAME_DIR, REBORN_TRACES_DIR)");
+        return;
+    }
+    const std::filesystem::path framesFolder = std::filesystem::path(kTracesDir) / "frames";
+    const std::vector<FlightLine> flights = readFlights(framesFolder / "flights.txt");
+    if (flights.empty())
+    {
+        MESSAGE("skipped: no reference frames (", framesFolder.string(), "/flights.txt)");
+        return;
+    }
+    std::vector<FlightResult> results(flights.size());
+    std::vector<std::thread> threads;
+    for (size_t i = 0; i < flights.size(); ++i)
+    {
+        threads.emplace_back([&, i]() { results[i] = runOne(flights[i], framesFolder); });
+    }
+    for (std::thread& thread : threads)
+    {
+        thread.join();
+    }
+    std::ostringstream report;
+    for (const FlightResult& r : results)
+    {
+        report << r.name << ": " << r.frames << " frames of the two runs; items " << (r.itemsCompared - r.itemsDiffer)
+               << "/" << r.itemsCompared << " the same (";
+        for (const auto& [kind, count] : r.kinds)
+        {
+            report << kind << " " << count << " ";
+        }
+        report << "ours), " << r.instrumentItems << " instruments' items after them; pixels "
+               << (r.pixelsCompared - r.pixelsDiffer) << "/" << r.pixelsCompared << " the same, " << r.pixelsLeftOut
+               << " left out";
+        if (!r.first.empty())
+        {
+            report << "\n  first: " << r.first;
+        }
+        if (!r.error.empty())
+        {
+            report << "\n  ERROR " << r.error;
+        }
+        report << "\n";
+    }
+    MESSAGE(report.str());
+    for (const FlightResult& r : results)
+    {
+        CHECK_MESSAGE(r.error.empty(), r.name, ": ", r.error);
+        CHECK_MESSAGE(r.frames > 0, r.name, ": no frame compared");
+        CHECK_MESSAGE(r.itemsDiffer == 0, r.name, ": ", r.first);
+        CHECK_MESSAGE(r.countDiffer == 0, r.name, ": ", r.first);
+        CHECK_MESSAGE(r.pixelsDiffer == 0, r.name, ": ", r.first);
+    }
+}

@@ -11,8 +11,8 @@ same pixels as the original's own routines (**verified** 2026-12-19 over about 1
 pipeline computes the same as the original's routines bit for bit through `core`'s x86 layer (**verified** 2026-12-20
 over tens of millions of inputs), "Tests"; and the primitives the original drew in every reference frame, drawn
 again by this rasteriser, give the original's 3D world and its final picture pixel for pixel (**verified** 2026-12-20,
-384 frames, `frame-replay-*`: `frames.md` "frame-replay").
-**Planned**: the sky, the ground and the models that make the draw items (steps 7, 8), the 2D overlay (step 9),
+384 frames, `frame-replay-*`: `frames.md` "frame-replay"). The scene's 2D overlay is drawn by it item by item
+(M4 step 9; "The 2D overlay"). **Planned**: the sky, the ground and the models that make the draw items (steps 7, 8),
 classic smooth (M6f).
 
 ## Scope
@@ -38,6 +38,7 @@ window (`platform.md`), the views that place the camera and the time of day that
   outcodes, `ClipResult`.
 - `src/render/classic/DrawList.h`, `src/render/classic/DrawList.cpp` — `DrawPool`, `DrawList`, `sortDrawList`, the
   draw items' kinds and sizes.
+- `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
@@ -175,6 +176,14 @@ Deliberate deviations, none of which a picture of the game shows (decided 2026-1
 | a line's clip that never ends (ends past ±32,767 with the centre) | given up after `kMaxClipRounds` rounds |
 | keeps a polygon's edges on its stack without a bound | at most `kMaxCorners` corners |
 | reads past a symbol, a font, a picture or a text (a clip rectangle inverted across x makes a row of 65,535 pixels) | the bytes past those given read as 0 |
+
+## The 2D overlay
+
+`drawOverlay` draws the scene's overlay list (`scene.md` "The 2D overlay") after the 3D world, each item with the
+drawing state it keeps: the view centre, the clip rectangle and the colour, then by its kind a clipped line; a polygon
+with its second colour, fill mode and pattern; a symbol or a text with its bitmap mode (a text with its font, by the
+text box's routine); a picture. The same calls as the original's driver makes, so the pixels are the original's
+(**verified** 2026-12-20, `scene.md` "Tests").
 
 ## The frame presenter
 
