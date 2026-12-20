@@ -1,4 +1,5 @@
-# The classic renderer: the original's software rasteriser and 3D pipeline (camera, clipper, draw list), portable
+# The classic renderer: the original's software rasteriser and 3D pipeline (camera, clipper, draw list), the world's
+# picture (the sky, the sun, the ground) and the primitives recorded, portable
 # (every platform, Symbian included, without GL), and beside them with the app the frame presenter, which shows the
 # 8-bit frame through GL (build.md "The libraries and their rules").
 set(sources
@@ -6,8 +7,10 @@ set(sources
   Camera.h Camera.cpp
   Clipper.h Clipper.cpp
   DrawList.h DrawList.cpp
+  Primitives.h Primitives.cpp
+  WorldDraw.h WorldDraw.cpp
 )
-set(depends core data scene)
+set(depends core data sim scene)
 if(REBORN_BUILD_APP)
   list(APPEND sources FramePresenter.h FramePresenter.cpp)
   list(APPEND depends render_gl)

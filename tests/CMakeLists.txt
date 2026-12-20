@@ -56,6 +56,7 @@ add_executable(reborn_unit_tests
   unit/render/CameraTests.cpp
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
+  unit/render/WorldDrawGameTests.cpp
   unit/scene/ViewsTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
 )
@@ -89,13 +90,14 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
-    unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
+    unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
 # The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
 if(REBORN_TRACES_DIR)
   set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
+    unit/render/WorldDrawGameTests.cpp
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
@@ -348,6 +350,21 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   endforeach()
 endif()
 
+# M4's pictures: each reference flight flown by reborn --headless, the world's picture written at the recorded frames'
+# steps (--pictures) and compared with the original's by frame-diff, at most tests/frames/<flight>.txt's pixels
+# differing beyond the two recordings' noise (verification.md "The pictures' ratchet"). Without the game or the
+# reference frames each test is reported as skipped.
+if(REBORN_BUILD_APP AND TARGET frame-diff)
+  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
+    add_test(NAME frame-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/frames
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameFlight.cmake)
+    set_tests_properties(frame-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Pictures skipped:" TIMEOUT 600)
+  endforeach()
+endif()
+
 # reborn-headless's command line: its usage, a wrong option, the game and one flight needed, a file not found.
 if(TARGET reborn-headless)
   add_test(NAME headless-help COMMAND reborn-headless --help)
@@ -403,6 +420,14 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-keys-and-controls
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --keys H@8 --controls-from a.trace)
   set_tests_properties(app-keys-and-controls PROPERTIES PASS_REGULAR_EXPRESSION "--keys and --controls-from: one script at a time")
+  add_test(NAME app-pictures-no-steps
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK --headless --pictures out)
+  set_tests_properties(app-pictures-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--pictures and --picture-steps go together")
+  add_test(NAME app-pictures-no-flight COMMAND reborn --pictures out --picture-steps manifest.txt)
+  set_tests_properties(app-pictures-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "--pictures needs a flight")
+  add_test(NAME app-view-flight
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK --headless --view cockpit)
+  set_tests_properties(app-view-flight PROPERTIES PASS_REGULAR_EXPRESSION "--view with a flight takes outside")
 
   # The check of a capture against the picture as data converts it (its own BMP reader).
   add_executable(reborn_capture_check app/CaptureCheck.cpp)

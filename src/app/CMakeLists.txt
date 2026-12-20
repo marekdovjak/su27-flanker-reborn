@@ -8,6 +8,7 @@ add_executable(reborn
   Capture.h Capture.cpp
   ViewerPages.h ViewerPages.cpp
   Flight.h Flight.cpp
+  FlightPictures.h FlightPictures.cpp
 )
 target_link_libraries(reborn PRIVATE
   reborn::core reborn::data reborn::sim reborn::scene reborn::audio

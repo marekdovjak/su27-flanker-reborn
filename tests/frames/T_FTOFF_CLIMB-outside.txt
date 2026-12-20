@@ -1,0 +1,6 @@
+# T_FTOFF_CLIMB-outside: T_FTOFF_CLIMB in the outside view (F2 at the first step).
+# The pictures' ratchet (verification.md "The pictures' ratchet"): allow is the most pixels of the world's picture
+# inside the view that may differ from the original's beyond the two recordings' noise, lowered as M4's steps land
+# (the objects come with step 8), never raised.
+args --mission T_FTOFF.MIS --steps 3200 --seed 1234 --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640 --view outside
+allow 11953

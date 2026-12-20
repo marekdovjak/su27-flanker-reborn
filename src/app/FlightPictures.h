@@ -1,0 +1,82 @@
+// The first pictures of a flight (--pictures with --headless): the scene told of each picture, and at the steps a
+// manifest names the classic renderer's world (the sky, the sun, the ground) drawn and written as a recorded frame, its
+// inputs, the 3D world's picture and its primitives as the reference recorder writes them, for frame-diff
+// (.claude/docs/app.md "The flight's pictures").
+#pragma once
+
+#include "data/FrameManifest.h"
+#include "data/PictureTables.h"
+#include "render/classic/Primitives.h"
+#include "render/classic/WorldDraw.h"
+#include "scene/Scene.h"
+#include "sim/HeadlessFlight.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reborn::app
+{
+
+class FlightPictures final : public sim::PictureListener
+{
+public:
+    // The frames written into `folder` at the manifest's steps; the game's files for FSIM.LBB's tables.
+    FlightPictures(std::string folder, std::string writer, std::string flightFile, sim::GameFiles& files);
+    ~FlightPictures();
+
+    // The manifest's text (data's FrameManifest); false with the reason in error.
+    bool setSteps(std::string manifestText, std::string& error);
+
+    void firstPicture(sim::World& world) override;
+    void picture(sim::World& world) override;
+    void pictureEnd(sim::World& world, bool coloursChanged) override;
+
+    // After the flight: the frames' manifest written (manifest.txt in the folder); false with the reason in error
+    // (also when a frame could not be written).
+    bool finish(std::string& error);
+
+    uint32_t framesWritten() const
+    {
+        return written_;
+    }
+
+private:
+    struct Record
+    {
+        uint16_t kind = 0;
+        std::vector<uint8_t> record;
+        std::vector<uint8_t> points;
+    };
+    class Recorder;
+    class MapFiles;
+
+    void writeFrame(const sim::World& world);
+    static void log(void* context, std::string_view message);
+
+    std::string folder_;
+    std::string writer_;
+    std::string flightFile_;
+    sim::GameFiles& files_;
+    std::string manifestText_;
+    std::unique_ptr<data::FrameManifest> manifest_;
+    std::vector<bool> done_;
+
+    scene::Scene scene_;
+    std::unique_ptr<scene::FrameSnapshot> snapshot_;
+    std::unique_ptr<MapFiles> mapFiles_;
+    std::unique_ptr<render::classic::TerrainBlocks> blocks_;
+    std::unique_ptr<render::classic::WorldDraw> draw_;
+    std::vector<uint8_t> sun_;
+    std::vector<uint8_t> target_;
+    std::vector<Record> records_;
+    bool pending_ = false;
+    std::string view_; // the manifest's view of the picture being written
+    int32_t worldItems_ = 0;
+    std::string error_;
+    std::string manifestOut_;
+    uint32_t written_ = 0;
+};
+
+} // namespace reborn::app

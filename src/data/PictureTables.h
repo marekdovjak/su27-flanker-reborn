@@ -1,7 +1,7 @@
 // The picture's tables in the player's FSIM.LBB, read at their places (.claude/docs/models.md "The picture's
 // tables"): the sky's and the ground's bands, the ground polygons' and the meshes' styles, the colour ramps in use at
 // the start and the colours' default brightness and ramp, the dots' symbols, the fill patterns and the models'
-// default colours. Nothing of the original is copied.
+// default colours, the ground's dots' points and the tile tree's radii. Nothing of the original is copied.
 #pragma once
 
 #include "core/Types.h"
@@ -24,6 +24,8 @@ inline constexpr uint32_t kDotSymbolsAddress = 0x4658A8;          // 8 addresses
 inline constexpr uint32_t kFillPatternsAddress = 0x465EA8;        // the fill patterns, 8 bytes each
 inline constexpr uint32_t kShadowPatternAddress = 0x465EE8;       // the shadow's pattern: one of the fill patterns
 inline constexpr uint32_t kDefaultModelColoursAddress = 0x465E20; // 64 colour words (16 bits)
+inline constexpr uint32_t kGroundDotPointsAddress = 0x462A90;     // the ground's dots: 24 points of two coordinates
+inline constexpr uint32_t kTileRadiiAddress = 0x465750;           // the tile tree's spheres: a radius (16 bits) a level
 
 // The view camera's tables are addresses: the sky's bands at +0, the ground polygons' styles at +4, the meshes'
 // styles at +0x14.
@@ -42,6 +44,12 @@ inline constexpr size_t kDefaultColours = 16;
 inline constexpr size_t kDotSymbols = 8;
 inline constexpr size_t kFillPatterns = 17;
 inline constexpr size_t kModelColourSlots = 64;
+// The ground's dots near the camera (two coordinates of the tile's frame each) and the tile tree's levels 0..6.
+inline constexpr size_t kGroundDotPoints = 24;
+inline constexpr size_t kTileLevels = 7;
+// The ground's points (a points item at the lowest detail) are drawn with the third of the dots' symbols (its address
+// in SCE 1.5 is the third entry's: the same symbol).
+inline constexpr size_t kTerrainPointSymbol = 2;
 // The most bands the sky's table may hold here (SCE 1.5's has 26), and the most bytes of a dot's symbol (its rows).
 inline constexpr size_t kSkyBandsMax = 64;
 inline constexpr size_t kDotSymbolRowBytes = 6;
@@ -135,6 +143,8 @@ struct PictureTables
     std::array<DotSymbolBytes, kDotSymbols> dotSymbols{};
     std::array<std::array<uint8_t, 8>, kFillPatterns> fillPatterns{};
     std::array<uint16_t, kModelColourSlots> defaultModelColours{};
+    std::array<std::array<int16_t, 2>, kGroundDotPoints> groundDotPoints{};
+    std::array<uint16_t, kTileLevels> tileRadii{};
 
     size_t skyBandCount() const
     {

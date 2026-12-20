@@ -29,6 +29,9 @@ struct Options
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
     std::string clockFrom;    // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
+    std::string pictures;     // --pictures <folder>: the world's pictures written there as frames; empty: none
+    std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)
+    bool outsideView = false; // --view outside with a flight: the outside view chosen at the first step (F2@0)
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

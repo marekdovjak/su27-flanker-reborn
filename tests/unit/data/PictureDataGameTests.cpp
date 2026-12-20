@@ -245,6 +245,14 @@ TEST_CASE("picture data game: the picture's tables of FSIM.LBB")
     {
         CHECK(colour == 0);
     }
+    // The ground's dots lie ahead and below in the tile's frame; the tiles' spheres shrink by the level.
+    for (const auto& point : tables->groundDotPoints)
+    {
+        CHECK(point[0] < 0);
+        CHECK(point[1] < 0);
+    }
+    CHECK(tables->tileRadii[0] == 5800);
+    CHECK(tables->tileRadii[6] == 275);
 }
 
 TEST_CASE("picture data game: the time of day's tables and every key file")

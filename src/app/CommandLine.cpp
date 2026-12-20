@@ -128,6 +128,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 options.split = static_cast<int32_t>(number);
             }
         }
+        else if (argument == "--pictures" || argument == "--picture-steps")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            if (text.empty())
+            {
+                error = std::string(argument) + (argument == "--pictures" ? " needs a folder" : " needs a file");
+                return false;
+            }
+            (argument == "--pictures" ? options.pictures : options.pictureSteps) = text;
+        }
         else if (argument == "--capture" || argument == "--user")
         {
             std::string_view text;
@@ -159,6 +173,18 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         return false;
     }
     const bool flight = !options.play.empty() || !options.mission.empty();
+    if (flight && options.view)
+    {
+        // With a flight --view names the view flown in: only the outside view for now.
+        if (options.viewFile != "outside")
+        {
+            error = "--view with a flight takes outside: --view outside";
+            return false;
+        }
+        options.view = false;
+        options.viewFile.clear();
+        options.outsideView = true;
+    }
     if (!options.play.empty() && !options.mission.empty())
     {
         error = "--play and --mission: one flight at a time";
@@ -205,6 +231,21 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--irregular-pictures needs a flight";
         return false;
     }
+    if (options.pictures.empty() != options.pictureSteps.empty())
+    {
+        error = "--pictures and --picture-steps go together: the folder and the steps written";
+        return false;
+    }
+    if (!flight && !options.pictures.empty())
+    {
+        error = "--pictures needs a flight";
+        return false;
+    }
+    if (options.outsideView && !options.controlsFrom.empty())
+    {
+        error = "--view outside and --controls-from: the view's key and the trace's controls, one script at a time";
+        return false;
+    }
     if (!options.mission.empty() && options.steps < 0)
     {
         error = "--mission needs --steps: a mission flown without a pilot has no end of its own yet";
@@ -220,6 +261,7 @@ const char* usage()
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
+           "       (both flights also [--pictures <folder> --picture-steps <manifest>] [--view outside])\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
            "  --view [<file>]   the data viewer: the game's palette, pictures and fonts, from the page of the file\n"
            "                    (sw00.img, SU27.PCX, fint8x16.fnt, palette, ...); keys: Right, Left, Page Down,\n"
@@ -239,6 +281,9 @@ const char* usage()
            "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
            "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
+           "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
+           "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
+           "  --view outside    with a flight: the outside view chosen at the first step (the key F2)\n"
            "  --help, -h        this text\n";
 }
 

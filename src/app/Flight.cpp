@@ -1,6 +1,7 @@
 #include "app/Flight.h"
 
 #include "app/Files.h"
+#include "app/FlightPictures.h"
 #include "platform/Platform.h"
 #include "sim/GameData.h"
 #include "sim/HeadlessFlight.h"
@@ -148,7 +149,10 @@ int runHeadlessFlight(const Options& options)
     setup.file = bytes;
     setup.controlsPath = options.controlsFrom;
     setup.controls = controls;
-    setup.keys = options.keys;
+    // --view outside: the outside view's key at the first step, before the script's own keys.
+    const std::string keys =
+        options.outsideView ? (options.keys.empty() ? std::string("F2@0") : "F2@0," + options.keys) : options.keys;
+    setup.keys = keys;
     setup.clockPath = options.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = options.irregularPictures;
@@ -157,10 +161,46 @@ int runHeadlessFlight(const Options& options)
     setup.split = options.split;
     setup.writer = writer;
     setup.trace = options.trace.empty() ? nullptr : &sink;
+
+    // --pictures: the world's pictures at the manifest's steps, drawn as the reference frames are recorded (the drawn
+    // poses without the older files' prediction, verification.md "Known differences").
+    std::unique_ptr<FlightPictures> pictures;
+    if (!options.pictures.empty())
+    {
+        std::vector<uint8_t> manifest;
+        std::string error;
+        if (!readWholeFile(options.pictureSteps, manifest, error))
+        {
+            platform::log(error.c_str());
+            return kExitFailed;
+        }
+        const size_t slash = path.find_last_of("/\\");
+        pictures = std::make_unique<FlightPictures>(options.pictures, writer,
+                                                    slash == std::string::npos ? path : path.substr(slash + 1), files);
+        if (!pictures->setSteps(std::string(manifest.begin(), manifest.end()), error))
+        {
+            platform::log((options.pictureSteps + ": " + error).c_str());
+            return kExitFailed;
+        }
+        setup.pictures = pictures.get();
+        setup.drawnPrediction = false;
+    }
+
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     if (outcome.exitCode != 0)
     {
         return outcome.exitCode;
+    }
+    if (pictures)
+    {
+        std::string error;
+        if (!pictures->finish(error))
+        {
+            platform::log(error.c_str());
+            return kExitFailed;
+        }
+        platform::log(("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " + options.pictures)
+                          .c_str());
     }
     if (!options.trace.empty())
     {

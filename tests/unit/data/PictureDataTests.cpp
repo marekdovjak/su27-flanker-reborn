@@ -25,8 +25,8 @@ struct Section
     uint32_t offset; // in the file
 };
 constexpr std::array<Section, 2> kSections{{
-    {0x463000, 0x3000, 0x400},
-    {0x47B000, 0x1000, 0x3400},
+    {0x462000, 0x4000, 0x400},
+    {0x47B000, 0x1000, 0x4400},
 }};
 constexpr size_t kFileSize = 0x4400;
 
@@ -155,6 +155,14 @@ void makeFile()
     {
         put16(at(kDefaultModelColoursAddress + 2 * i), 0x100 + i);
     }
+    for (uint32_t i = 0; i < kGroundDotPoints * 2; ++i)
+    {
+        put16(at(kGroundDotPointsAddress + 2 * i), 0x10000 - 100 * (i + 1));
+    }
+    for (uint32_t i = 0; i < kTileLevels; ++i)
+    {
+        put16(at(kTileRadiiAddress + 2 * i), 6000 >> i);
+    }
 
     for (uint32_t i = 0; i < kTimeKeys; ++i)
     {
@@ -224,6 +232,10 @@ TEST_CASE("picture tables: read from a PE file at their places")
     CHECK(size_t{tables->fillPatterns[kShadowPattern][0]} == kShadowPattern);
     CHECK(kShadowPattern == 8);
     CHECK(tables->defaultModelColours[63] == 0x13F);
+    CHECK(tables->groundDotPoints[0][0] == -100);
+    CHECK(tables->groundDotPoints[23][1] == -4800);
+    CHECK(tables->tileRadii[0] == 6000);
+    CHECK(tables->tileRadii[6] == 93);
 }
 
 TEST_CASE("picture tables: damaged places refused")

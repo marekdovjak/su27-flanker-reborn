@@ -138,6 +138,11 @@ std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
         return std::nullopt;
     }
     tables.defaultModelColours = *colours;
+    if (!recordsAt(*image, kGroundDotPointsAddress, kGroundDotPoints, tables.groundDotPoints) ||
+        !recordsAt(*image, kTileRadiiAddress, kTileLevels, tables.tileRadii))
+    {
+        return std::nullopt;
+    }
     return tables;
 }
 

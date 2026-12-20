@@ -1,0 +1,6 @@
+# T_FREEF_TURNS: the free flight mission T_FREEF.MIS flown by the keys, the hold and the turns.
+# The pictures' ratchet (verification.md "The pictures' ratchet"): allow is the most pixels of the world's picture
+# inside the view that may differ from the original's beyond the two recordings' noise, lowered as M4's steps land
+# (the objects come with step 8), never raised.
+args --mission T_FREEF.MIS --steps 3200 --seed 1234 --keys H@8,Left@300+10,Right@700+10,Right@1100+10,Left@1500+10,Left@1900+10,Right@2300+10,Right@2600+10,Left@3000+10
+allow 164

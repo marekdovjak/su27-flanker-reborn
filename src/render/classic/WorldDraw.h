@@ -1,0 +1,229 @@
+// The world's picture as the original's DrawScene makes it for the view camera (.claude/docs/render-classic.md "The
+// sky, the sun and the ground"): the draw list filled by the sky's and the ground's bands, the sun, the tiles' tree
+// around the camera (the tiles' polygons by their styles, points and meshes, the ground's dots), sorted far to near and
+// drawn by the rasteriser through a Painter. The objects come with M4 step 8. Every routine computes as the original's
+// does, through core's x86 layer.
+#pragma once
+
+#include "core/Pose.h"
+#include "data/Map.h"
+#include "data/PictureTables.h"
+#include "render/classic/Camera.h"
+#include "render/classic/DrawList.h"
+#include "render/classic/Primitives.h"
+#include "render/classic/Rasteriser.h"
+#include "sim/Ground.h"
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace reborn::render::classic
+{
+
+// The engine's colours are frame indices from this base (the original sets it at its start).
+inline constexpr uint8_t kColourBase = 10;
+
+// The map's blocks the drawing reads, kept apart from the simulation's (the original shares one cache: its effect on
+// which blocks are kept is M6's, .claude/docs/sim.md "What the simulation reads from the picture"). Which blocks are
+// kept here never changes a picture.
+class TerrainBlocks
+{
+public:
+    explicit TerrainBlocks(sim::MapFiles& files) : files_(files) {}
+
+    // The block of the block coordinates (rounded to its level); nothing when the map has no file of it or it is
+    // damaged. A pointer stays valid until kSubBlocks other sub-blocks (kRegions regions) were asked for.
+    const data::MapRegion* region(uint16_t z, uint16_t x);
+    const data::MapSubBlock* subBlock(uint16_t z, uint16_t x);
+
+    data::MapError error() const
+    {
+        return error_;
+    }
+
+    static constexpr size_t kRegions = 32;
+    static constexpr size_t kSubBlocks = 96;
+
+private:
+    template <typename Block>
+    struct Kept
+    {
+        bool used = false;
+        bool present = false;
+        uint16_t z = 0;
+        uint16_t x = 0;
+        uint32_t lastUse = 0;
+        Block block;
+    };
+    template <typename Block, size_t N>
+    const Block* find(std::array<Kept<Block>, N>& kept, uint16_t z, uint16_t x, data::MapLevel level);
+
+    sim::MapFiles& files_;
+    std::array<Kept<data::MapRegion>, kRegions> regions_{};
+    std::array<Kept<data::MapSubBlock>, kSubBlocks> subBlocks_{};
+    uint32_t clock_ = 0;
+    data::MapError error_ = data::MapError::None;
+};
+
+// What one picture of the world is drawn from: the view camera as the views placed it and the time of day.
+struct WorldView
+{
+    core::fixed::Pose pose{}; // the camera in the world
+    int16_t left = 0;         // the view's rectangle (right and bottom as the view keeps them)
+    int16_t top = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    int16_t right = 0;
+    int16_t bottom = 0;
+    int16_t cornerLeft = 0; // the view's corners at their distance
+    int16_t cornerTop = 0;
+    int16_t cornerRight = 0;
+    int16_t cornerBottom = 0;
+    int16_t cornerDistance = 0;
+    uint16_t cameraFlags = 0; // the time of day's camera flags
+    core::fixed::Vector3s sunDirection{};
+    int16_t sunLight = 0;
+    int16_t ambient = 0;
+    int32_t sunHeight = 0; // the glare's most
+    bool cloudLayer = false;
+    int32_t cloudHeight = 0;
+};
+
+// Where the drawing met what the original does not survive, or what this code does not draw yet; each counted, the
+// first of each kind logged.
+enum class WorldAnomaly : uint8_t
+{
+    ClipDropped,  // a polygon the clipper drops where the original loops, overruns or reads past its input
+    Fault,        // a division fault inside a tile's items: the rest of the tile left out (the original's catch)
+    PoolNull,     // an item the full pool cannot give where the original writes through a null item
+    TableIndex,   // a style, band or pattern past its table (the original reads on past it)
+    VertexBuffer, // a mesh's vertices past the original's buffer on its stack, or a corner past those made
+    RadarMap,     // the radar screen's map (camera flag 0x4000): planned (M6)
+    CameraFault,  // a division fault of the camera's preparation or the sky's corners: nothing drawn
+    Count,
+};
+
+struct WorldDrawResult
+{
+    bool drawn = false;       // the view's rectangle was not empty
+    int32_t glare = 0;        // the sun's glare as its drawing set it
+    int32_t entries = 0;      // the draw list's entries
+    SortResult sort = SortResult::Sorted;
+};
+
+class WorldDraw
+{
+public:
+    using LogFunction = void (*)(void* context, std::string_view message);
+
+    // The tables (FSIM.LBB's, copied), the map's blocks and the sun's picture (its mapped bytes; empty: none).
+    WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture);
+    WorldDraw(const WorldDraw&) = delete;
+    WorldDraw& operator=(const WorldDraw&) = delete;
+
+    void setLog(LogFunction log, void* context)
+    {
+        log_ = log;
+        logContext_ = context;
+    }
+    uint32_t anomalies(WorldAnomaly kind) const
+    {
+        return anomalyCounts_[static_cast<size_t>(kind)];
+    }
+
+    // DrawScene of the view camera for the world: the clip rectangle narrowed to the view (and put back after), the
+    // list filled (the sky, the sun, the ground), sorted and drawn through the painter. The painter's rasteriser holds
+    // the frame's target, centre and clip rectangle as the picture found them.
+    WorldDrawResult draw(const WorldView& view, Painter& painter);
+
+    // The camera as the last picture prepared it (its scale and half sizes are the frames' inputs).
+    const Camera& camera() const
+    {
+        return camera_;
+    }
+
+private:
+    struct Item
+    {
+        DrawItemKind kind = DrawItemKind::Polygon;
+        uint8_t fill = 0;
+        uint8_t colour = 0;
+        uint8_t colour2 = 0;
+        uint8_t outline = 0xFF;
+        int16_t pattern = 0;
+        int16_t symbol = -1; // a points item's dot symbol, -1: markers
+        int16_t count = 0;   // points, or dots
+        int16_t x = 0;       // an image's place
+        int16_t y = 0;
+        uint32_t first = 0; // its points (x, y) or dots (symbol, x, y) in the arena
+    };
+
+    static constexpr size_t kArena = 52000;            // the pool's bytes as shorts, and more
+    static constexpr size_t kClipPoints = 0x400;       // a polygon item's room
+    static constexpr size_t kMeshVertexBuffer = 0x100; // TerrainMesh_draw's corners on its stack
+    static constexpr size_t kMeshVertices = 0x800;
+
+    void report(WorldAnomaly kind, std::string_view message);
+    bool add(const Item& item, int32_t bytes, int32_t depth, std::span<const int16_t> shorts);
+    bool addPolygon(const Item& head, std::span<const ScreenPoint> points, int32_t depth);
+    bool clipped(const ClipResult& result);
+
+    void drawSky();
+    void drawSun();
+    void drawTerrain();
+    void drawTileTree(int32_t visible);
+    bool drawTile(const data::TerrainTile& tile);
+    bool drawPolygon(const data::TerrainPolygon& polygon);
+    bool drawPoints(const data::TerrainPoints& points);
+    bool drawMesh(const data::TerrainMesh& mesh);
+    void drawGroundDots();
+    void drawItem(const Item& item, Painter& painter);
+
+    // The tables as the drawing keeps them (the bands' ground levels are written each picture; the symbols prepared
+    // in place by their first drawing).
+    data::PictureTables tables_;
+    std::array<data::SkyBandRecord, data::kSkyBandsMax> bands_{};
+    std::array<std::array<uint8_t, sizeof(data::DotSymbolBytes::bytes)>, data::kDotSymbols> symbols_{};
+    TerrainBlocks& blocks_;
+    std::span<const uint8_t> sun_;
+
+    Camera camera_;
+    Transform root_{};
+    Transform world_{};
+    Transform terrain_{};
+    DrawList list_;
+    std::array<Item, kDrawListLength> items_{};
+    std::array<int16_t, kArena> arena_{};
+    size_t arenaUsed_ = 0;
+    int32_t glare_ = 0;
+    const WorldView* view_ = nullptr;
+
+    // The tile tree's state (the original's globals).
+    int32_t level_ = 0;
+    uint16_t blockZ_ = 0;
+    uint16_t blockX_ = 0;
+    uint16_t tileDistance_ = 0;
+    int16_t focus_ = 0;
+    std::array<uint16_t, data::kTileLevels> reach_{};
+    core::fixed::Vector3i edgeZ_{}; // a region's edge along the map's z in camera space
+    core::fixed::Vector3i edgeX_{};
+    core::fixed::Vector3i drop_{}; // 0x200 units along the up axis
+    const data::MapSubBlock* subBlock_ = nullptr;
+
+    // Scratch.
+    std::array<ScreenPoint, kClipPoints> clip_{};
+    std::array<Vertex2, kClipPoints> vertices2_{};
+    std::array<Vector3s, kMeshVertices> vertices3_{};
+    std::array<ClipCorner, kMeshVertices> corners_{};
+    std::array<ScreenPoint, kMeshVertices> projected_{};
+    std::array<uint16_t, kClipPoints> indices_{};
+    std::array<Corner, kClipPoints> drawCorners_{};
+
+    LogFunction log_ = nullptr;
+    void* logContext_ = nullptr;
+    std::array<uint32_t, static_cast<size_t>(WorldAnomaly::Count)> anomalyCounts_{};
+};
+
+} // namespace reborn::render::classic
