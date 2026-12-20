@@ -46,22 +46,9 @@ None.
 | 2026-12-19 | **Where the original's drawing cannot be copied** (it writes outside its frame, or would loop forever on a degenerate polygon): the original's pixels inside the frame exactly; outside it clipped, a hopeless polygon dropped and logged once. Nothing of it is visible, so no option. The rasteriser's own limits (M4 step 3): a primitive whose division faults or whose loop would run 2^32 rounds or for ever dropped, at most 1,024 corners a polygon (`render-classic.md` "Where the original fails"). **Keys by position** (scan codes) as the original, on every keyboard layout; remapping with the menu (M9). Both as recommended for M4; Marek did not object. |
 | 2026-12-20 | **The modern mode's terrain view distance longer than the original's**: the map's tiles and meshes drawn farther out (a setting), in the modern renderer only (M5); the classic modes keep the original's reach. A picture change only: the picture reads its own map blocks, apart from the simulation's, so no track's state moves. |
 | 2026-12-20 | **The modern mode's objects drawn much farther and finer**: today's PCs handle far more, so in the modern renderer (M5) the objects (aircraft, ground objects, the cells' objects of every detail level) are drawn much farther out (the kind's draw distance times a multiplier), at their best model longer (the level of detail chosen by the size on the screen at the window's resolution and field of view, times a multiplier), and the original's object detail (`su27.ini`) drops none unless the player asks; with the terrain's distance, settings with high defaults on the desktop (lower ones per platform later, the phones in M8); 1 gives the original's reach and choice. A picture change only: the simulation, and what it reads from the picture (`sim.md`), stay the original's. |
+| 2026-12-20 | **The modern mode's look** (M5): the world in the original's OpenGL driver's look by default (smooth shading, the meshes shaded by height, the sky's bands as gradients, the patterns as their colours' mix, haze at the distance), the flat original colours a setting; an object too small for its model drawn as a mark sized for the window (seen as far as in the original); the cockpit's picture with its edges smoothed (the shim's way), the HUD's letters as outlines traced from the original's; the default distances the farthest this PC holds at 144 Hz with room (step 11's measurement), with haze. **M5's extras first**: E4 (frame pacing for 144+ Hz and variable refresh), E6 (fades instead of popping), E5 (render scale, fixed resolution, full-resolution screenshots); the others later. |
 
 ## Waiting for Marek
 
 1. **Smooth motion**: decided after measuring both ways in M5 (`architecture.md` "Time", `roadmap-plan.md` M5 steps
    7 and 8).
-2. **The modern look of the world** (M5 steps 4 to 6): the faces and the ground in the original's flat colours and its
-   palette's steps of shade, or the original's OpenGL driver's look (Gouraud on the smooth faces, the meshes shaded by
-   height, the sky's bands as gradients) with the shades continuous and the patterns as the mix of their two colours,
-   with haze at the distance. Recommended: the second by default, the first a setting.
-3. **An object too small for its model** (M5 step 6): drawn as long as its model covers a pixel and then nothing, or
-   then a mark like the original's glyph and dot, sized for the window, so it is seen as far as in the original.
-   Recommended: the mark.
-4. **The cockpit's picture and the HUD's letters at high resolution** (M5 step 9): the picture's pixels enlarged
-   sharp, smoothed (bilinear), or with its edges smoothed (the shim's way); the HUD's letters as the original's
-   bitmaps enlarged, as outlines traced from them, or in a modern font. Recommended: edges smoothed, outlines traced.
-5. **The default distances of the modern mode** (M5 steps 5 and 6): how far the ground and the objects reach by
-   default on the desktop (multiples of the original's). Recommended: the farthest this PC holds at 144 Hz with room,
-   set by step 11's measurement, with haze so the ground's end never shows.
-6. **M5's extras** (`roadmap-plan.md` "M5 extras"): which and in what order. Recommended first: E1 to E6.
