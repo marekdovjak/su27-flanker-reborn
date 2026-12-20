@@ -259,6 +259,10 @@ CMake (empty: the tests that need them are skipped).
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app); `platform` nothing of
   the game. A `DEPENDS` outside the table stops the configure.
+- **Neither renderer uses the other**: what both read of the picture (the objects' models, the map's blocks each keeps
+  in its own cache, the scene's slots, the colour words' resolution and shades, a part's commands decoded, the bands
+  and the styles) lies in `scene` (`scene.md` "The picture's shared data"); `render_classic` keeps only its x86-exact
+  drawing.
 - **The includes** are checked by the test `includes` (`cmake/CheckIncludes.cmake`): an include in quotes is written
   from `src/` and belongs to the library itself or to one it may use; a portable library (all but `platform` and
   `app`) includes in angle brackets only the standard headers of the allow list. The list there is the one of

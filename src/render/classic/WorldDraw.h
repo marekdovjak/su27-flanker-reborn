@@ -11,10 +11,13 @@
 #include "data/PictureTables.h"
 #include "render/classic/Camera.h"
 #include "render/classic/DrawList.h"
-#include "render/classic/ObjectModels.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/Rasteriser.h"
 #include "scene/FrameSnapshot.h"
+#include "scene/ModelColours.h"
+#include "scene/ObjectModels.h"
+#include "scene/PictureLooks.h"
+#include "scene/TerrainBlocks.h"
 #include "sim/Ground.h"
 
 #include <array>
@@ -31,48 +34,6 @@ uint32_t terrainOutcode(const Vector3s& scale, const Vector3s& point);
 
 // The engine's colours are frame indices from this base (the original sets it at its start).
 inline constexpr uint8_t kColourBase = 10;
-
-// The map's blocks the drawing reads, kept apart from the simulation's (the original shares one cache: its effect on
-// which blocks are kept is M6's, .claude/docs/sim.md "What the simulation reads from the picture"). Which blocks are
-// kept here never changes a picture.
-class TerrainBlocks
-{
-public:
-    explicit TerrainBlocks(sim::MapFiles& files) : files_(files) {}
-
-    // The block of the block coordinates (rounded to its level); nothing when the map has no file of it or it is
-    // damaged. A pointer stays valid until kSubBlocks other sub-blocks (kRegions regions) were asked for.
-    const data::MapRegion* region(uint16_t z, uint16_t x);
-    const data::MapSubBlock* subBlock(uint16_t z, uint16_t x);
-
-    data::MapError error() const
-    {
-        return error_;
-    }
-
-    static constexpr size_t kRegions = 32;
-    static constexpr size_t kSubBlocks = 96;
-
-private:
-    template <typename Block>
-    struct Kept
-    {
-        bool used = false;
-        bool present = false;
-        uint16_t z = 0;
-        uint16_t x = 0;
-        uint32_t lastUse = 0;
-        Block block;
-    };
-    template <typename Block, size_t N>
-    const Block* find(std::array<Kept<Block>, N>& kept, uint16_t z, uint16_t x, data::MapLevel level);
-
-    sim::MapFiles& files_;
-    std::array<Kept<data::MapRegion>, kRegions> regions_{};
-    std::array<Kept<data::MapSubBlock>, kSubBlocks> subBlocks_{};
-    uint32_t clock_ = 0;
-    data::MapError error_ = data::MapError::None;
-};
 
 // What one picture of the world is drawn from: the view camera as the views placed it and the time of day.
 struct WorldView
@@ -136,8 +97,8 @@ public:
 
     // The tables (FSIM.LBB's, copied), the map's blocks and the sun's picture (its mapped bytes; empty: none); the
     // objects' kinds and models (none: no object drawn), which must live while it draws.
-    WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture,
-              const ObjectModels* models = nullptr);
+    WorldDraw(const data::PictureTables& tables, scene::TerrainBlocks& blocks, std::span<const uint8_t> sunPicture,
+              const scene::ObjectModels* models = nullptr);
     WorldDraw(const WorldDraw&) = delete;
     WorldDraw& operator=(const WorldDraw&) = delete;
 
@@ -190,13 +151,8 @@ private:
         std::array<uint8_t, 256> states{};
     };
 
-    // The words a model's colour words and parts' commands read as its colour slots: its own colour table (and the
-    // file's bytes after it), the defaults' or the item's state words; moved on by a command.
-    struct ColourSlots
-    {
-        std::span<const uint8_t> bytes;
-        int32_t word(int32_t index, WorldDraw& owner) const;
-    };
+    // The words a model's colour words and parts' commands read as its colour slots (scene's ColourWords).
+    using ColourSlots = scene::ColourWords;
 
     static constexpr size_t kArena = 52000;            // the pool's bytes as shorts, and more
     static constexpr size_t kClipPoints = 0x400;       // a polygon item's room
@@ -231,16 +187,17 @@ private:
                     int16_t& made);
     void shadeFlat(uint16_t colour);
     void shadeLit(const Vector3s& normal, uint16_t colour);
+    int32_t colourWord(const ColourSlots& colours, int32_t index);
     int32_t sceneSlot(int32_t index);
-    void setSceneSlots();
-    void reportModel(WorldAnomaly kind, std::string_view message);
+    uint16_t resolveColour(uint16_t colour, const ColourSlots& colours);
+    void reportReads(const scene::SlotReads& reads);
 
     // The tables as the drawing keeps them (the bands' ground levels are written each picture; the symbols prepared
     // in place by their first drawing).
     data::PictureTables tables_;
-    std::array<data::SkyBandRecord, data::kSkyBandsMax> bands_{};
+    scene::SkyBands bands_;
     std::array<std::array<uint8_t, sizeof(data::DotSymbolBytes::bytes)>, data::kDotSymbols> symbols_{};
-    TerrainBlocks& blocks_;
+    scene::TerrainBlocks& blocks_;
     std::span<const uint8_t> sun_;
 
     Camera camera_;
@@ -285,12 +242,12 @@ private:
         std::array<ScreenPoint, kModelVertices> points{};
         int32_t made = 0; // the vertices the last vertex function made
     };
-    const ObjectModels* models_ = nullptr;
+    const scene::ObjectModels* models_ = nullptr;
     std::array<ModelItem, kModelItems> modelItems_{};
     size_t modelItemCount_ = 0;
     std::array<ModelBuffer, kModelDepth> modelBuffers_{};
     std::array<Vector3s, kModelVertices> modelSource_{};
-    std::array<int16_t, data::kSceneSlots> slots_{};
+    scene::SceneSlots slots_;
     int32_t depth_ = 0;          // the models' nesting being drawn
     uint32_t drawFlags_ = 0;     // the original's model draw flags: 1 the object's own model, 2 inside a part or the
                                  // shadow, 0x10 mirrored

@@ -20,8 +20,8 @@ M6) and as the picture draws them (M4 step 8), the radar screen's map (M6).
 Owns: the map blocks' format and names, the coordinates of blocks, the cells' objects as the files hold them, the
 ground's height and the regions' coarse heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
 of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height
-(`flight-model.md`), the drawing of the tiles and the blocks the drawing keeps (`render-classic.md` "The world: the
-sky, the sun and the ground").
+(`flight-model.md`), the drawing of the tiles (`render-classic.md` "The world: the sky, the sun and the ground"),
+the blocks a renderer keeps (`scene.md` "The picture's shared data").
 
 ## Key Files
 

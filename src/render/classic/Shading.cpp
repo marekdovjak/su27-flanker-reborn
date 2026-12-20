@@ -1,6 +1,7 @@
 #include "render/classic/Shading.h"
 
 #include "core/X86.h"
+#include "scene/ModelColours.h"
 
 namespace reborn::render::classic
 {
@@ -41,20 +42,18 @@ uint8_t shadedColour(uint32_t ramp, int32_t light, uint8_t base)
 
 uint8_t flatColour(const data::PictureTables& tables, uint16_t colour, int16_t ambient, uint8_t base)
 {
-    const uint8_t ramp = tables.colourRamps[colour & 0x1F];
-    const int16_t brightness = static_cast<int16_t>((colour & 0xF00) >> 4);
-    if ((colour & 0x10) != 0 || brightness == 0)
+    const scene::ColourShade shade = scene::flatShade(tables, colour);
+    if (shade.own)
     {
-        return static_cast<uint8_t>(base + ramp);
+        return static_cast<uint8_t>(base + shade.ramp);
     }
-    return shadedColour(ramp, low16(x86::sar(x86::mul(int32_t{ambient}, int32_t{brightness}), 14)), base);
+    return shadedColour(shade.ramp, low16(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14)), base);
 }
 
 uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const fixed::Vector3s& normal,
                   const fixed::Axes& current, const fixed::Vector3s& sunDirCamera, int16_t sunLight,
                   int16_t ambient, uint8_t base)
 {
-    uint32_t ramp = colour & 0x1F;
     int16_t light = ambient;
     if (sunLight != 0)
     {
@@ -68,20 +67,8 @@ uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const fixe
             light = x86::add(light, low16(x86::sar(x86::mul(int32_t{sunLight}, int32_t{facing}), 14)));
         }
     }
-    int16_t brightness = static_cast<int16_t>((colour & 0xF00) >> 4);
-    if (brightness == 0)
-    {
-        brightness = tables.defaultBrightness[colour & 0xF];
-        ramp = tables.defaultRamps[colour & 0xF];
-    }
-    return shadedColour(ramp, low16(x86::sar(x86::mul(int32_t{light}, int32_t{brightness}), 14)), base);
-}
-
-int32_t drawRandom(uint32_t& seed, int32_t range)
-{
-    seed = seed * 0x15A4E35u + 1;
-    const uint32_t bits = (seed & 0x7FFF0000u) >> 16;
-    return x86::sar(static_cast<int32_t>(bits * static_cast<uint32_t>(range)), 15);
+    const scene::ColourShade shade = scene::litShade(tables, colour);
+    return shadedColour(shade.ramp, low16(x86::sar(x86::mul(int32_t{light}, int32_t{shade.brightness}), 14)), base);
 }
 
 } // namespace reborn::render::classic

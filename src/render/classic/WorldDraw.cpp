@@ -40,9 +40,9 @@ constexpr uint32_t kAskDots = 0x96;
 constexpr uint8_t kOutlineColour = 14; // every outline: the original sets the item's colour, then 14
 constexpr uint8_t kNoColour = 0xFF;
 constexpr int16_t kTerrainDetail = 0; // the ground's detail: nothing in the original writes it
-constexpr int16_t kStyleNeverDrawn = 5;
-constexpr int16_t kStyleWithDots = 1;
-constexpr int16_t kStyleAlwaysFilled = 8;
+using scene::kStyleAlwaysFilled;
+using scene::kStyleNeverDrawn;
+using scene::kStyleWithDots;
 constexpr size_t kStyleOneDotSymbol = 3;
 constexpr uint8_t kStyleOneDotColour = 0xE;
 
@@ -115,65 +115,11 @@ uint32_t terrainOutcode(const Vector3s& scale, const Vector3s& v)
     return code;
 }
 
-// ---- the map's blocks ----
-
-const data::MapRegion* TerrainBlocks::region(uint16_t z, uint16_t x)
-{
-    return find(regions_, z, x, data::MapLevel::Region);
-}
-
-const data::MapSubBlock* TerrainBlocks::subBlock(uint16_t z, uint16_t x)
-{
-    return find(subBlocks_, z, x, data::MapLevel::SubBlock);
-}
-
-template <typename Block, size_t N>
-const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, uint16_t x, data::MapLevel level)
-{
-    const uint16_t cornerZ = data::mapBlockCorner(z, level);
-    const uint16_t cornerX = data::mapBlockCorner(x, level);
-    ++clock_;
-    Kept<Block>* oldest = &kept[0];
-    for (Kept<Block>& entry : kept)
-    {
-        if (entry.used && entry.z == cornerZ && entry.x == cornerX)
-        {
-            entry.lastUse = clock_;
-            return entry.present ? &entry.block : nullptr;
-        }
-        if (!entry.used || (oldest->used && entry.lastUse < oldest->lastUse))
-        {
-            oldest = &entry;
-        }
-    }
-    Kept<Block>& entry = *oldest;
-    entry.used = true;
-    entry.z = cornerZ;
-    entry.x = cornerX;
-    entry.lastUse = clock_;
-    entry.present = false;
-    const data::MapFileName name = data::mapFileName(cornerZ, cornerX, level);
-    const std::span<const uint8_t> bytes = files_.mapFile(name.view());
-    if (!bytes.empty())
-    {
-        const data::MapError error = entry.block.open(bytes);
-        if (error == data::MapError::None)
-        {
-            entry.present = true;
-        }
-        else if (error_ == data::MapError::None)
-        {
-            error_ = error;
-        }
-    }
-    return entry.present ? &entry.block : nullptr;
-}
-
 // ---- the world's drawing ----
 
-WorldDraw::WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture,
-                     const ObjectModels* models)
-    : tables_(tables), blocks_(blocks), sun_(sunPicture),
+WorldDraw::WorldDraw(const data::PictureTables& tables, scene::TerrainBlocks& blocks,
+                     std::span<const uint8_t> sunPicture, const scene::ObjectModels* models)
+    : tables_(tables), bands_(tables_), blocks_(blocks), sun_(sunPicture),
       camera_(static_cast<int16_t>(kFrameWidth), static_cast<int16_t>(kFrameHeight), 4, 3), models_(models)
 {
     drawSeed_ = tables_.drawSeed;
@@ -182,7 +128,6 @@ WorldDraw::WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, s
         defaultColours_[2 * i] = static_cast<uint8_t>(tables_.defaultModelColours[i]);
         defaultColours_[2 * i + 1] = static_cast<uint8_t>(tables_.defaultModelColours[i] >> 8);
     }
-    bands_ = tables_.skyBands;
     for (size_t i = 0; i < symbols_.size(); ++i)
     {
         symbols_[i] = tables_.dotSymbols[i].bytes;
@@ -291,7 +236,7 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         arenaUsed_ = 0;
         modelItemCount_ = 0;
         painter_ = &painter;
-        setSceneSlots();
+        slots_.set(tables_, view.cameraFlags, view.clock);
         camera_.beginScene(root_);
 
         // World_draw: its own transform from the current one; the objects but the smoke, the trails and the effects,
@@ -328,34 +273,20 @@ void WorldDraw::drawSky()
 {
     const Camera& c = camera_;
     int16_t depth = kDepthSkyBands;
-    const int32_t bandCount = static_cast<int32_t>(tables_.skyBandCount());
-    const auto bandAt = [&](int32_t index) -> data::SkyBandRecord*
+    const auto bandAt = [&](int32_t index) -> const data::SkyBandRecord*
     {
-        if (index < 0 || index >= bandCount)
+        const data::SkyBandRecord* band = bands_.band(index);
+        if (band == nullptr)
         {
             report(WorldAnomaly::TableIndex, "the sky's bands: a band past the table");
-            return nullptr;
         }
-        return &bands_[static_cast<size_t>(index)];
+        return band;
     };
 
-    // The ground's bands' levels from the altitude: the last below everything, the others from -altitude / 2, each
-    // next 3/4 of it, below everything under -0x4000.
-    int16_t left = x86::sub(tables_.skyBandsHead.groundCount, int16_t{1});
-    int32_t index = int32_t{tables_.skyBandsHead.groundFirst} + left;
-    int32_t level = x86::neg(x86::sar(c.pose.position.y, 1));
-    if (data::SkyBandRecord* band = bandAt(index))
+    // The ground's bands' levels from the altitude (scene's SkyBands).
+    for (uint32_t past = bands_.setGroundLevels(c.pose.position.y); past > 0; --past)
     {
-        band->level = static_cast<int16_t>(0x8201);
-    }
-    --index;
-    for (left = x86::sub(left, int16_t{1}); left >= 0; left = x86::sub(left, int16_t{1}), --index)
-    {
-        if (data::SkyBandRecord* band = bandAt(index))
-        {
-            band->level = level >= -0x4000 ? low16(level) : static_cast<int16_t>(0x8201);
-        }
-        level = x86::sub(level, x86::sar(level, 2));
+        report(WorldAnomaly::TableIndex, "the sky's bands: a band past the table");
     }
 
     // The corners' elevations: the horizon's dip, the camera's pitch, the corner's offset at its distance.
@@ -408,7 +339,7 @@ void WorldDraw::drawSky()
     int16_t rightFrom = highestCorner;
 
     int32_t b = 0;
-    while (bandAt(b) != nullptr && bands_[static_cast<size_t>(b)].level >= highest)
+    while (bandAt(b) != nullptr && bands_.band(b)->level >= highest)
     {
         ++b;
     }
@@ -842,12 +773,13 @@ bool WorldDraw::drawPolygon(const data::TerrainPolygon& polygon)
     {
         return true;
     }
-    if (style < 0 || static_cast<size_t>(style) >= tables_.groundStyles.size())
+    const data::GroundStyleRecord* const styleRecord = scene::groundStyle(tables_, style);
+    if (styleRecord == nullptr)
     {
         report(WorldAnomaly::TableIndex, "a ground polygon's style past the table");
         return true;
     }
-    const data::GroundStyleRecord& look = tables_.groundStyles[static_cast<size_t>(style)];
+    const data::GroundStyleRecord& look = *styleRecord;
     const int32_t count = head.count < 0 ? 0 : head.count;
     if (count > static_cast<int32_t>(vertices2_.size()))
     {
@@ -1058,9 +990,8 @@ bool WorldDraw::drawMesh(const data::TerrainMesh& mesh)
         {
             needed = head.vertexCountFar;
             stop = head.faceEndFar;
-            const int16_t steps = beyond >= 0x36B0 ? int16_t{7} : low16(int32_t{beyond} / 0x6D6);
-            const int32_t at = int32_t{steps} + 1;
-            if (at < 0 || static_cast<size_t>(at) >= tables_.meshStyles.size())
+            const int32_t at = scene::meshFarStyle(beyond);
+            if (scene::meshStyle(tables_, at) == nullptr)
             {
                 report(WorldAnomaly::TableIndex, "a mesh's far style past the table");
                 return true;
@@ -1128,7 +1059,7 @@ bool WorldDraw::drawMesh(const data::TerrainMesh& mesh)
                 continue;
             }
             depth = x86::add(depth, low16(x86::sar(facing, 6)));
-            style = 9 + static_cast<size_t>(i & 7);
+            style = static_cast<size_t>(scene::meshNearStyle(i));
         }
         const size_t corners = face.count < 0 ? 0 : static_cast<size_t>(face.count);
         if (corners > indices_.size())
@@ -1160,7 +1091,7 @@ bool WorldDraw::drawMesh(const data::TerrainMesh& mesh)
         {
             continue;
         }
-        const data::MeshStyleRecord& look = tables_.meshStyles[style];
+        const data::MeshStyleRecord& look = *scene::meshStyle(tables_, static_cast<int32_t>(style));
         Item item;
         item.kind = DrawItemKind::Polygon;
         item.fill = 1;

@@ -1,7 +1,7 @@
 // The models' colours as the original's software drawing shades them (.claude/docs/render-classic.md "The objects"):
 // a ramp and a light into a frame index (SetShadedColour), a colour word flat (ShadeColourFlat) or lit by the sun
-// along a face's normal (ShadeColourLit), and the drawing's random numbers (DrawRandom). Each sets the fill mode solid
-// in the original; the caller does. Through core's x86 layer.
+// along a face's normal (ShadeColourLit), its ramp and brightness read by scene's ModelColours. Each sets the fill
+// mode solid in the original; the caller does. Through core's x86 layer.
 #pragma once
 
 #include "core/FixedMath.h"
@@ -26,9 +26,5 @@ uint8_t flatColour(const data::PictureTables& tables, uint16_t colour, int16_t a
 uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const core::fixed::Vector3s& normal,
                   const core::fixed::Axes& current, const core::fixed::Vector3s& sunDirCamera, int16_t sunLight,
                   int16_t ambient, uint8_t base);
-
-// The drawing's random generator: the seed's next value (seed * 0x15A4E35 + 1), its bits 16..30 times the range
-// >> 15 (signed).
-int32_t drawRandom(uint32_t& seed, int32_t range);
 
 } // namespace reborn::render::classic

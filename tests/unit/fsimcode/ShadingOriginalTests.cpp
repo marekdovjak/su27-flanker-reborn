@@ -7,6 +7,7 @@
 // routine, which it must find (.claude/docs/render-classic.md "Tests").
 #include "data/PictureTables.h"
 #include "render/classic/Shading.h"
+#include "scene/ModelColours.h"
 #include "unit/fsimcode/OriginalImage.h"
 
 #include <doctest/doctest.h>
@@ -353,7 +354,7 @@ TEST_CASE("original: DrawRandom, the drawing's random numbers")
             const uint32_t range = random.next() % 4 == 0 ? random.next() : random.next() % 0x10000;
             const uint32_t args[1] = {range};
             const auto result = image.callStack(kDrawRandom, args, 1);
-            int32_t mine = drawRandom(seed, static_cast<int32_t>(range));
+            int32_t mine = scene::drawRandom(seed, static_cast<int32_t>(range));
             if (wrong && (seed & 0x80000000u) != 0)
             {
                 mine += 1; // as if the seed's top bit were kept

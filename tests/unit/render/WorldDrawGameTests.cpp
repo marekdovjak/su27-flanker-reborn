@@ -28,7 +28,7 @@ using namespace reborn;
 using render::classic::Painter;
 using render::classic::Primitive;
 using render::classic::Rasteriser;
-using render::classic::TerrainBlocks;
+using scene::TerrainBlocks;
 using render::classic::WorldDraw;
 using render::classic::WorldView;
 
