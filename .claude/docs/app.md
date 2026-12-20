@@ -45,14 +45,17 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it, or
   with a frame.
 - `tests/tools/WindowFlight.cmake` — a flight in the window against the same flight headless (`app-window-*`).
+- `tests/app/IndependenceTests.cmake` — the independence tests' table of ways (`app-window-independence-*`).
 
 ## The command line
 
 ```
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>] [--gl es2|core]
+       [--size <w>x<h>]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
-       [--frames <n>] [--renderer modern|classic] [--fullscreen] [--display-clock <hz>] [--frame-times <file>]
+       [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
+       [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--hidden-window]                                                          (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
@@ -121,12 +124,19 @@ both headless flights also [--pictures <folder> --picture-steps <manifest>] [--v
 - `--display-clock <hz>` (a flight in the window; 1 to 1000, else exit 2): the loop's clock goes on by a refresh of
   that rate per picture, without waiting (the swap waits for nothing): a window flight at 60, 144 or 240 Hz runs as
   fast as it draws and the same each time (the tests and the agents).
+- `--irregular-refreshes <seed>` (with `--display-clock`, else exit 2): each refresh of the display clock after an
+  interval by chance (`core`'s `SimRandom` seeded with it, the program's own and not the simulation's): a quarter to
+  three of the clock's refreshes, in quarters; the same each time with the same seed. For the independence tests:
+  refreshes at irregular moments must not move the trace (`verification.md` "The independence of the simulation").
+  The log's line of the picture names it.
+- `--size <w>x<h>` (any window): the window's size at the start in the desktop's units (`platform.md` "The window";
+  each from 64 to 16384, else exit 2; default 1280 x 720); the log's line of the picture names the pixels had.
 - `--frame-times <file>` (a flight in the window): each refresh's times written there ("The frame times"); a path as
   given (relative: the current folder).
 - `--hidden-window` (any window): the window drawn and swapped but never shown (the tests: nothing on the desktop, the
   keyboard's focus left where it is).
 - `--renderer`, `--display-clock` and `--frame-times` without a flight in the window (with `--headless` or without a
-  flight), `--fullscreen` or `--hidden-window` with `--headless`: exit 2.
+  flight), `--fullscreen`, `--hidden-window` or `--size` with `--headless`: exit 2.
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
 
 The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
@@ -188,9 +198,10 @@ settings read ("The settings"), the trace's head kept for the end (the window's 
 `sim`'s `FlightRun` opened (`sim.md` "A flight in a window"), a `FlightPictures` that draws every picture while classic
 flat is shown (the classic renderer's world and the 2D overlay over it, as `--pictures` draws its frames; the scene,
 the time of day, the views and the overlay's list are made at every picture whatever is shown), then the window ("Su-27
-Flanker Reborn: <file>", 1280 x 720, resizable, the settings' samples, swap and fullscreen) with the frame presenter
+Flanker Reborn: <file>", 1280 x 720 or `--size`'s, resizable, the settings' samples, swap and fullscreen) with the frame presenter
 and the modern renderer, which takes the picture's tables (`FSIM.LBB`'s) from the classic one. The log names the mode
-at the start, the display's refresh rate, the display clock and the samples had. The loop parts the simulation's
+at the start, the display's refresh rate, the display clock (and its irregular refreshes), the samples and the
+window's pixels had. The loop parts the simulation's
 frames (paced as the original, at most 32 a second) from the display's refreshes; at every refresh:
 
 1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, back it goes on
@@ -199,7 +210,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    key, pressed, repeated while held or let go, goes by its place through the original's key messages (`sim.md` "The
    window's keys") to the codes for the next frame.
 2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
-   rate per refresh before. Whether the next frame is due by it (the first at once, then at the time the pacing set:
+   rate per refresh before (with `--irregular-refreshes` each refresh's interval by chance). Whether the next frame is due by it (the first at once, then at the time the pacing set:
    `FrameClock::present`'s due time; the original's levels, a late frame a level slower, its lateness added to the next
    advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"); when due, `--press`'s keys of that frame
    (F12 among them counted as the window's F12).
@@ -375,7 +386,8 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,
-`app-renderer-no-flight` (the display's options without a flight in the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
+`app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
+range), `app-size-headless`, `app-irregular-refreshes-no-clock`. The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
 (`render-gl.md` "Tests"). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
@@ -394,6 +406,10 @@ other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `a
   display clock of 144 Hz with F12 pressed at five frames by `--press`: the same trace as headless; its
   `--frame-times` read back by `reborn_frame_times_check`: every line reads, five switches, each the mode's change,
   a refresh of 1/144 s per line, nothing missed).
+- The independence tests `app-window-independence-<way>` (`ctest -L independence`; `verification.md` "The
+  independence of the simulation"): `app-window-keys`' flight through each way of drawing, the table of ways in
+  `tests/app/IndependenceTests.cmake`; each with its own settings written into its user's folder (`SETTINGS`: a
+  setting that does not read fails it).
 - `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both in
   a hidden window); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and

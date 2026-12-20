@@ -479,6 +479,18 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --frame-times t.txt)
   set_tests_properties(app-renderer-headless PROPERTIES
     PASS_REGULAR_EXPRESSION "--renderer, --display-clock and --frame-times need a flight in the window")
+  # The window's size: <width>x<height> in range, only with a window; irregular refreshes only of the display clock.
+  add_test(NAME app-size-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --size 1280x32)
+  set_tests_properties(app-size-wrong PROPERTIES
+    PASS_REGULAR_EXPRESSION "--size needs <width>x<height>, each from 64 to 16384: 1280x32")
+  add_test(NAME app-size-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --size 640x480)
+  set_tests_properties(app-size-headless PROPERTIES
+    PASS_REGULAR_EXPRESSION "--fullscreen, --hidden-window and --size need a window")
+  add_test(NAME app-irregular-refreshes-no-clock
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --irregular-refreshes 7)
+  set_tests_properties(app-irregular-refreshes-no-clock PROPERTIES
+    PASS_REGULAR_EXPRESSION "--irregular-refreshes needs --display-clock")
   add_test(NAME app-renderer-no-flight COMMAND reborn --renderer classic)
   set_tests_properties(app-renderer-no-flight PROPERTIES
     PASS_REGULAR_EXPRESSION "--renderer, --display-clock and --frame-times need a flight in the window")
@@ -546,6 +558,8 @@ if(REBORN_BUILD_APP)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
+      # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.
+      include(${CMAKE_CURRENT_SOURCE_DIR}/app/IndependenceTests.cmake)
     endif()
 
     # A capture of a cockpit picture (a relative name: into the user's folder given) and of the start picture (a

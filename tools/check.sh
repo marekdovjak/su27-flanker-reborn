@@ -12,6 +12,8 @@
 # also flies M3's reference flights (sim-* on the desktop, tools/symbian/headless/run-flights.sh on Symbian) and, with
 # the reference frames, M4's pictures (frame-*), each build's frames compared byte for byte with Windows x64
 # Release's (tools/compare-pictures.sh; verification.md "Determinism across builds").
+# The flights in the window (app-window-*, the independence tests: M5's gate) run in the Windows part's ctest only:
+# the Linux and Mac parts build no app.
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
 set -uo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"

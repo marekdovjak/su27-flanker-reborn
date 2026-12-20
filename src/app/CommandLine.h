@@ -41,6 +41,9 @@ struct Options
     uint32_t displayClock = 0; // --display-clock <hz>: the loop's clock on by a refresh of that rate per picture; 0 off
     std::string frameTimes;    // --frame-times <file>: each refresh's times written there; empty: none
     bool hiddenWindow = false; // --hidden-window: the window never shown (tests: drawn, swapped, never on the desktop)
+    int32_t windowWidth = 0;   // --size <w>x<h>: the window's size at the start, in the desktop's units; 0: 1280 x 720
+    int32_t windowHeight = 0;
+    int64_t irregularRefreshes = -1; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

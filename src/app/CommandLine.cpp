@@ -91,6 +91,29 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.hiddenWindow = true;
         }
+        else if (argument == "--size")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            // <width>x<height>, each 64 to 16384.
+            const size_t x = text.find('x');
+            int32_t width = 0;
+            int32_t height = 0;
+            const bool read = x != std::string_view::npos &&
+                              std::from_chars(text.data(), text.data() + x, width).ptr == text.data() + x &&
+                              std::from_chars(text.data() + x + 1, text.data() + text.size(), height).ptr ==
+                                  text.data() + text.size();
+            if (!read || x == 0 || x + 1 == text.size() || width < 64 || width > 16384 || height < 64 || height > 16384)
+            {
+                error = "--size needs <width>x<height>, each from 64 to 16384: " + std::string(text);
+                return false;
+            }
+            options.windowWidth = width;
+            options.windowHeight = height;
+        }
         else if (argument == "--renderer")
         {
             std::string_view kind;
@@ -147,7 +170,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             target = text;
         }
         else if (argument == "--steps" || argument == "--seed" || argument == "--split" ||
-                 argument == "--irregular-pictures")
+                 argument == "--irregular-pictures" || argument == "--irregular-refreshes")
         {
             std::string_view text;
             if (!value(text))
@@ -178,6 +201,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             else if (argument == "--irregular-pictures")
             {
                 options.irregularPictures = number;
+            }
+            else if (argument == "--irregular-refreshes")
+            {
+                options.irregularRefreshes = number;
             }
             else
             {
@@ -281,9 +308,14 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "--mission <file> without --headless";
         return false;
     }
-    if (options.headless && (options.fullscreen || options.hiddenWindow))
+    if (options.headless && (options.fullscreen || options.hiddenWindow || options.windowWidth != 0))
     {
-        error = "--fullscreen and --hidden-window need a window (without --headless)";
+        error = "--fullscreen, --hidden-window and --size need a window (without --headless)";
+        return false;
+    }
+    if (options.irregularRefreshes >= 0 && options.displayClock == 0)
+    {
+        error = "--irregular-refreshes needs --display-clock: it makes that clock's refreshes irregular";
         return false;
     }
     if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() ||
@@ -334,11 +366,12 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
 const char* usage()
 {
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
-           "              [--gl es2|core]\n"
+           "              [--gl es2|core] [--size <w>x<h>]\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
-           "              [--fullscreen] [--display-clock <hz>] [--frame-times <file>]  (a flight in the window)\n"
+           "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
+           "              [--frame-times <file>]                                       (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
@@ -359,6 +392,7 @@ const char* usage()
            "  --gl es2|core     the window's OpenGL: es2 an OpenGL ES 2.0 context, core desktop GL 3.3 (default)\n"
            "  --fullscreen      borderless fullscreen at the start (also the settings' fullscreen = on)\n"
            "  --hidden-window   the window drawn but never shown (for tests)\n"
+           "  --size <w>x<h>    the window's size at the start, in the desktop's units (default 1280x720)\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
            "  --headless        no window: the flight's steps as fast as they run\n"
@@ -378,6 +412,8 @@ const char* usage()
            "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
            "  --display-clock <hz>  the window's loop goes on by a refresh of that rate per picture, without\n"
            "                    waiting (for tests: a flight at 60, 144, 240 Hz, fast and the same each time)\n"
+           "  --irregular-refreshes <seed>  with --display-clock: each refresh after a chance interval, a quarter\n"
+           "                    to three of the clock's refreshes (for tests)\n"
            "  --frame-times <file>  each refresh's times written there (the renderer's CPU and GPU time, the\n"
            "                    simulation frame's, missed refreshes, F12)\n"
            "  The settings: reborn.ini in the user's folder (made with its defaults when missing)\n"

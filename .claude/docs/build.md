@@ -233,7 +233,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 
 | Part | What it does |
 |---|---|
-| `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 8`; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
+| `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 8`; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist), the flights in the window among them (with the game: `app-window-*`, the independence tests, M5's gate; the only part with a window: Linux through Mesa in WSL does not run them yet); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its pictures against Windows x64 Release's |
 | `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
@@ -355,9 +355,14 @@ ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped
 `headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
 line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, `app-press-no-flight`,
 `app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
-`app-pictures-no-flight`, `app-view-flight`, `app-gl-wrong`; with the game `app-play` and `app-play-missing`, and the flights in the
-window `app-window-keys`, `app-window-press`, `app-window-capture` (`tests/tools/WindowFlight.cmake`, a few seconds
-each, one at a time; skipped where no window opens; `app.md` "Tests"). With the app, `gl`, `gl-es2` and
+`app-pictures-no-flight`, `app-view-flight`, `app-gl-wrong`, `app-size-wrong`, `app-size-headless`,
+`app-irregular-refreshes-no-clock`; with the game `app-play` and `app-play-missing`, and the flights in the
+window `app-window-keys`, `app-window-press`, `app-window-capture`, `app-window-f12` (`tests/tools/WindowFlight.cmake`,
+a few seconds each, one at a time; skipped where no window opens; `app.md` "Tests"). M5's gate, the independence
+tests `app-window-independence-<way>` (label `independence`: `ctest -L independence`), one flight through every way of
+drawing, each way a line of the table in `tests/app/IndependenceTests.cmake` (its arguments, its settings, a note of
+what it waits for); a new way of drawing is a new line there (`verification.md` "The independence of the
+simulation"). With the app, `gl`, `gl-es2` and
 `gl-no-optional` run `reborn_gl_tests` (doctest with its own `programMain`, the platform's entry point calling it) in
 a hidden window with desktop GL 3.3, with OpenGL ES 2.0 and without the optional features (`render-gl.md` "Tests");
 each skipped by its exit code 77 (`SKIP_RETURN_CODE`) where no window with that context opens, with a timeout.

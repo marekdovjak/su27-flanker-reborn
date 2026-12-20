@@ -340,8 +340,29 @@ frames). F12 and the display's rate (M5 step 3): `app-window-f12`, the same flig
 (`--press`: modern, classic flat and back), the same trace as headless; its `--frame-times` read back by
 `reborn_frame_times_check` (five switches, each the mode's change, a refresh of 1/144 s per line, nothing missed).
 The window tests run their window hidden (`--hidden-window`), each in its own user's folder (`--user`: the settings'
-defaults, so the modern picture at the start). The rest of the list (each smooth way, irregular refreshes, the window's
-sizes, the multipliers) is M5 step 10.
+defaults, so the modern picture at the start).
+
+The independence tests (M5 step 10, M5's gate): `app-window-independence-<way>`, `app-window-keys`' flight
+(`T_FREEF.MIS`, `--seed 1234`, 1,200 steps of its key script) through each way of drawing, each way's trace the same as
+the same flight headless at every step and field (`tests/tools/WindowFlight.cmake`; the table of ways in
+`tests/app/IndependenceTests.cmake`, one line a way, label `independence`):
+
+| Way | How |
+|---|---|
+| `headless` | headless with `--irregular-pictures 7` (about 1,200 pictures put between) against headless without |
+| `classic`, `modern` | each renderer from the start, by the wall clock (about 90 frames, 5 s) |
+| `f12` | from classic flat, F12 pressed seven times during the flight (`--press`), at a display clock of 60 Hz |
+| `clock-60`, `clock-144`, `clock-240` | `--display-clock` at each rate |
+| `irregular` | `--display-clock 144 --irregular-refreshes 7`: each refresh after a chance interval of a quarter to three refreshes; F12 twice |
+| `size-640x480`, `size-1280x720`, `size-2560x1080` | `--size`, F12 twice (both renderers at that size) |
+| `multipliers-1`, `multipliers-64` | the settings' `ground-distance`, `object-distance` and `detail` at 1 and at 64, their highest (written into the test's `reborn.ini`; a setting that does not read fails the test) |
+| `smooth-off`, `smooth-interpolate`, `smooth-predict` | the settings' `smooth` |
+
+**Pending**: the multipliers are stored but not used until M5 steps 5 and 6, the smooth ways until step 7; their
+tests pass the settings already, so they start checking when those steps use them (each prints its note). Sound off
+joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 16 pass in Release (18 s, the two by
+the wall clock about 5 s each, the rest under a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
+`windows-msvc`): the Linux and Mac parts build no app; Linux through Mesa in WSL when it runs there.
 
 ## Record and replay
 
@@ -400,7 +421,7 @@ passed stays in the gate.
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
 | M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames"): the world of every reference frame, both views, pixel for pixel (`allow 0`) |
-| M5 | the independence tests |
+| M5 | the independence tests (`app-window-independence-*`, "The independence of the simulation") |
 | M6 | each part's reference flights as it ends; at the end every set |
 
 ## Determinism across builds

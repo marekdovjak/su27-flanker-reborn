@@ -4,12 +4,16 @@
 #               headless: the two traces the same
 #   MODE press  the window's flight given keys as the window's own (--press, by picture: the keys a pilot presses),
 #               its trace written; then headless from that trace's controls (--controls-from): the same trace
+#   MODE headless  not a window: the flight headless with ARGS (its --irregular-pictures among them), then without
+#               --irregular-pictures: the two traces the same (the independence tests' headless way)
 #   MODE capture  the window's last picture read back through the frame presenter (--capture): every pixel the
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
-# The window's own options (--press, --renderer, --display-clock, --frame-times, --fullscreen, --hidden-window) are
-# left out of the headless run. With TIMES the window's flight writes its --frame-times, then
+# The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times,
+# --fullscreen, --hidden-window) are left out of the headless run. SETTINGS (name=value,...) are written into the user's
+# folder's reborn.ini before the window's run, and a setting that does not read fails the test; NOTE is printed first
+# (what a test waits for: the independence tests' table, tests/app/IndependenceTests.cmake). With TIMES the window's flight writes its --frame-times, then
 # reborn_frame_times_check (TIMES_CHECK) reads them back with TIMES as its options. The window's run has a user's
 # folder of its own (--user: the settings' defaults) and is never shown (--hidden-window: drawn and swapped off the
 # desktop). Without the game, or where no window can be opened (no display), the test says so in a line ctest reports
@@ -17,7 +21,8 @@
 # --steps, Escape).
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DTIMES_CHECK=<reborn_frame_times_check>
 #         -DGAME=<folder> -DMODE=keys|press|capture -DMISSION=<file> "-DARGS=<the flight's arguments>" -DFRAMES=<n>
-#         -DOUT=<folder> -DNAME=<test> ["-DTIMES=<the check's options>"] -P WindowFlight.cmake
+#         -DOUT=<folder> -DNAME=<test> ["-DTIMES=<the check's options>"] ["-DSETTINGS=<name=value,...>"]
+#         ["-DNOTE=<text>"] -P WindowFlight.cmake
 cmake_minimum_required(VERSION 3.28)
 
 if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
@@ -25,6 +30,9 @@ if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
   return()
 endif()
 
+if(NOTE)
+  message("${NOTE}")
+endif()
 separate_arguments(arguments UNIX_COMMAND "${ARGS}")
 file(MAKE_DIRECTORY "${OUT}")
 
@@ -34,7 +42,7 @@ set(skip FALSE)
 foreach(argument IN LISTS arguments)
   if(skip)
     set(skip FALSE)
-  elseif(argument MATCHES "^--(press|renderer|display-clock|frame-times)$")
+  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times)$")
     set(skip TRUE)
   elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
     list(APPEND flight_arguments "${argument}")
@@ -43,6 +51,44 @@ endforeach()
 set(window_trace "${OUT}/${NAME}-window.trace")
 set(headless_trace "${OUT}/${NAME}-headless.trace")
 file(REMOVE "${window_trace}" "${headless_trace}")
+
+# The headless way: irregular pictures against none.
+if(MODE STREQUAL "headless")
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${flight_arguments} --headless
+      --trace "${window_trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  if(NOT result STREQUAL "0")
+    message("${output}${errors}")
+    message(FATAL_ERROR "reborn --headless ended with ${result}")
+  endif()
+  message("Headless with its pictures: ${output}${errors}")
+  set(plain_arguments "")
+  set(skip FALSE)
+  foreach(argument IN LISTS flight_arguments)
+    if(skip)
+      set(skip FALSE)
+    elseif(argument STREQUAL "--irregular-pictures")
+      set(skip TRUE)
+    else()
+      list(APPEND plain_arguments "${argument}")
+    endif()
+  endforeach()
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${plain_arguments} --headless
+      --trace "${headless_trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  if(NOT result STREQUAL "0")
+    message("${output}${errors}")
+    message(FATAL_ERROR "reborn --headless ended with ${result}")
+  endif()
+  message("Headless: ${output}${errors}")
+  execute_process(COMMAND "${DIFF}" "${window_trace}" "${headless_trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The traces with and without irregular pictures differ (trace-diff ${result})")
+  endif()
+  return()
+endif()
 
 # The window's flight: at most FRAMES pictures, and a minute of the wall clock.
 set(capture "${OUT}/${NAME}-window.bmp")
@@ -58,6 +104,10 @@ if(TIMES)
   set(times_arguments --frame-times "${frame_times}")
 endif()
 file(REMOVE_RECURSE "${OUT}/${NAME}-user")
+if(SETTINGS)
+  string(REPLACE "," "\n" settings_lines "${SETTINGS}")
+  file(WRITE "${OUT}/${NAME}-user/reborn.ini" "${settings_lines}\n")
+endif()
 execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${arguments} --frames ${FRAMES}
     --trace "${window_trace}" --user "${OUT}/${NAME}-user" --hidden-window ${capture_arguments} ${times_arguments}
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
@@ -70,6 +120,9 @@ if(NOT result STREQUAL "0")
   message(FATAL_ERROR "reborn's window flight ended with ${result}")
 endif()
 message("The window's flight: ${output}${errors}")
+if(SETTINGS AND "${output}${errors}" MATCHES "the default kept|lines more do not read|The settings cannot be")
+  message(FATAL_ERROR "The settings given (${SETTINGS}) were not all read")
+endif()
 
 # The same flight headless.
 if(MODE STREQUAL "capture")

@@ -97,6 +97,11 @@ int run(const reborn::app::Options& options, Viewer* viewer)
     settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
     settings.title = "Su-27 Flanker Reborn";
     settings.hidden = options.frames == 0 || options.hiddenWindow;
+    if (options.windowWidth != 0)
+    {
+        settings.width = options.windowWidth;
+        settings.height = options.windowHeight;
+    }
     if (!settings.hidden)
     {
         settings.fullscreen = app::loadSettings(options).fullscreen; // the settings', or --fullscreen

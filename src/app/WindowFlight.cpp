@@ -7,6 +7,7 @@
 #include "app/FlightPictures.h"
 #include "app/FrameTimesFile.h"
 #include "app/Settings.h"
+#include "core/Random.h"
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
 #include "render/modern/ModernRenderer.h"
@@ -118,6 +119,11 @@ int runWindowFlight(const Options& options)
         window.samples = static_cast<int32_t>(settings.antialiasing);
         window.fullscreen = settings.fullscreen;
         window.hidden = options.hiddenWindow;
+        if (options.windowWidth != 0)
+        {
+            window.width = options.windowWidth;
+            window.height = options.windowHeight;
+        }
         // The display clock waits for nothing.
         window.swapInterval = displayClock != 0                           ? platform::SwapInterval::Off
                               : settings.swap == data::SwapSetting::Off   ? platform::SwapInterval::Off
@@ -153,12 +159,19 @@ int runWindowFlight(const Options& options)
             }
         }
         const uint32_t milliHz = display.window.refreshMilliHz();
+        int32_t pixelsWide = 0;
+        int32_t pixelsHigh = 0;
+        display.window.pixelSize(pixelsWide, pixelsHigh);
         platform::log(
             (std::string("The picture: ") + modeName(mode) + "; the display " +
              (milliHz != 0 ? std::to_string(milliHz / 1000) + "." + std::to_string(milliHz % 1000 / 100) + " Hz"
                            : std::string("of an unknown rate")) +
-             (displayClock != 0 ? ", the loop's clock " + std::to_string(displayClock) + " Hz" : "") + ", " +
-             std::to_string(display.window.samples()) + " samples")
+             (displayClock != 0 ? ", the loop's clock " + std::to_string(displayClock) + " Hz" : "") +
+             (options.irregularRefreshes >= 0
+                  ? " at irregular refreshes (seed " + std::to_string(options.irregularRefreshes) + ")"
+                  : "") +
+             ", " + std::to_string(display.window.samples()) + " samples, " + std::to_string(pixelsWide) + " x " +
+             std::to_string(pixelsHigh) + " pixels")
                 .c_str());
     }
 
@@ -184,9 +197,13 @@ int runWindowFlight(const Options& options)
     const uint64_t startUs = platform::microseconds();
     uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
     uint64_t lastSwapUs = 0;
-    // The loop's clock: the wall clock's, or with --display-clock a refresh of that rate per picture.
+    // The loop's clock: the wall clock's, or with --display-clock a refresh of that rate per picture; with
+    // --irregular-refreshes each refresh after a chance interval of a quarter to three of the clock's refreshes.
+    uint64_t displayClockUs = 0; // the display clock's time since the start
+    const bool irregularRefreshes = options.irregularRefreshes >= 0;
+    core::random::SimRandom refreshChance(static_cast<uint32_t>(irregularRefreshes ? options.irregularRefreshes : 0));
     const auto loopUs = [&]() -> uint64_t
-    { return displayClock != 0 ? startUs + refreshes * 1000000u / displayClock : platform::microseconds(); };
+    { return displayClock != 0 ? startUs + displayClockUs : platform::microseconds(); };
     const auto giveKey = [&](uint16_t place, bool pressed)
     {
         const size_t count = pressed ? windowKeys.pressed(place, codes) : windowKeys.released(place, codes);
@@ -363,6 +380,12 @@ int runWindowFlight(const Options& options)
             frameTimes.flush(gpuTimer, false);
         }
         ++refreshes;
+        if (displayClock != 0)
+        {
+            displayClockUs = irregularRefreshes ? displayClockUs + static_cast<uint64_t>(refreshChance.draw(12) + 1) *
+                                                                       1000000u / (4u * displayClock)
+                                                : refreshes * 1000000u / displayClock;
+        }
         if (displayClock == 0 && swapEnd - swapStart < 200)
         {
             platform::sleep(1); // no vsync (or a hidden window): no busy loop
