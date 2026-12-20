@@ -698,6 +698,10 @@ brightness in the smooth look against classic flat's palette index). Classic fla
 screenshots). And the aircraft's shadow: its overlapping triangles darken the ground more than once (patches darker
 than the rest); the shadow must darken each pixel once, evenly, as classic's even pattern (e.g. the shadow's faces
 written to depth and drawn with a strict depth test, or a stencil).
+Tests that catch both: the objects' shades in the smooth look within classic's ramp at the same frame (the
+brightest faces reach the ramp's top), and a shadow drawn alone darkens every pixel it covers by the same amount.
+For Marek's reports from the window: one key (PrtScn, as E5's screenshot) saves the modern picture, classic flat's of
+the same moment and the frame's file with its inputs, so a report replays exactly (`frame-replay`, `--pictures`).
 
 Each step updates the docs of what it builds (`render-modern.md` from step 4, its Key Files and its traps); each new
 portable test also runs on Symbian (`build.md` "The tests"); a change in `scene` or `render/classic` runs the `frame-*`
