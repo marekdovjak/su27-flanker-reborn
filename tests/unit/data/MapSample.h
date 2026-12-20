@@ -154,6 +154,21 @@ public:
         }
         endRecord(at);
     }
+    // A polygon item of the points given (z, x) with its detail size.
+    void polygonAt(uint16_t style, uint16_t detail, std::span<const std::array<int16_t, 2>> points)
+    {
+        const size_t at = beginRecord(0x2005);
+        u16(style);
+        u16(0);
+        u16(detail);
+        u16(static_cast<uint16_t>(points.size()));
+        for (const std::array<int16_t, 2>& p : points)
+        {
+            u16(static_cast<uint16_t>(p[0]));
+            u16(static_cast<uint16_t>(p[1]));
+        }
+        endRecord(at);
+    }
     // A points item of `count` points.
     void points(uint8_t colour, uint16_t count)
     {

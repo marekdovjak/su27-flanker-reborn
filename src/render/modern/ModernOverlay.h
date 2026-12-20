@@ -1,0 +1,205 @@
+// The modern renderer's 2D overlay (.claude/docs/render-modern.md "The overlay"): the scene's overlay list drawn at the
+// target's resolution over the 3D world, the 640 x 480 frame scaled to the height and centred (OverlayLayout.h):
+// the cockpit's pictures through the frame's palette, their edges smoothed when enlarged (the remastered shim's
+// smooth_pixels shader, ported to GLSL ES 1.00), each drawn once into a picture of the target's size kept while its
+// inputs stay; the lines as antialiased vectors at sub-pixel places; the texts' characters and the symbols as the
+// outlines traced from the original's glyphs (scene's GlyphTrace), drawn once into an atlas at several times their
+// size and sampled through its mipmaps; each item within its clip; the HUD's world-bound parts made again from the
+// attitude given (scene's drawHudWorld), the HUD moved to its anchor; the status line across the width. OpenGL ES
+// 2.0's features only. Holds its buffers (several MB): make it on the heap.
+#pragma once
+
+#include "core/Types.h"
+#include "data/Palette.h"
+#include "render/gl/Gl.h"
+#include "render/modern/OverlayLayout.h"
+#include "scene/GlyphTrace.h"
+#include "scene/Hud.h"
+#include "scene/Overlay.h"
+#include "scene/Views.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace reborn::scene
+{
+class OverlayData;
+}
+
+namespace reborn::render::modern
+{
+
+// What the last overlay drew (the tests and the frame times).
+struct OverlayReport
+{
+    size_t items = 0;         // the list's items drawn (the world-bound parts' own items counted instead of theirs)
+    size_t pictures = 0;      // the pictures drawn
+    size_t picturesMade = 0;  // the pictures drawn anew into their kept picture (their inputs changed)
+    size_t glyphsTraced = 0;  // glyphs traced into the atlas
+    size_t glyphsMissing = 0; // characters or symbols not drawn (not traced, or no room)
+    bool hudAnchored = false; // the HUD moved to its anchor
+    HudShift shift{};
+};
+
+// How the cockpit's pictures are enlarged.
+enum class PictureScaling : uint8_t
+{
+    Smooth,  // their edges smoothed (decided 2026-12-20): the default
+    Nearest, // their pixels as squares
+};
+
+class ModernOverlay
+{
+public:
+    ModernOverlay() = default;
+    ModernOverlay(const ModernOverlay&) = delete;
+    ModernOverlay& operator=(const ModernOverlay&) = delete;
+    ~ModernOverlay();
+
+    // In the current context; false when its programs cannot be made (the driver's log in `log`).
+    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    void destroy();
+
+    void setPictureScaling(PictureScaling scaling)
+    {
+        scaling_ = scaling;
+    }
+
+    // The list over the bound framebuffer's area of the size given (its viewport set), drawn with the frame's
+    // palette; first the frame's part outside the view's rectangle (where the original's world is not drawn) black;
+    // the HUD's world-bound parts at the attitude, the HUD moved by `shift` (0: where the list has it).
+    void draw(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
+              const scene::ViewRect& view, const scene::HudAttitude& attitude, const HudShift& shift, bool anchored,
+              int32_t width, int32_t height);
+
+    const OverlayReport& report() const
+    {
+        return report_;
+    }
+
+    // The atlas' side (texels) and how many times a glyph's pixel it holds at most.
+    static constexpr int32_t kAtlasSide = 2048;
+    static constexpr int32_t kAtlasOversample = 8;
+
+private:
+    struct Cell
+    {
+        const uint8_t* source = nullptr; // the font's or the symbol's bytes
+        uint16_t code = 0;               // the character (a symbol: 0x100)
+        bool traced = false;             // false: no outline (nothing drawn)
+        int32_t x = 0;                   // the cell in the atlas (texels, its padding included)
+        int32_t y = 0;
+        int32_t oversample = 1;
+        int32_t width = 0; // the glyph's pixels
+        int32_t height = 0;
+        int32_t hotX = 0;
+        int32_t hotY = 0;
+    };
+    // A picture kept at the target's size.
+    struct Kept
+    {
+        bool used = false;
+        uint32_t lastFrame = 0;
+        // Its inputs.
+        const uint8_t* bytes = nullptr;
+        size_t size = 0;
+        int32_t light = 0;
+        float x = 0.0f; // the picture's top left corner on the overlay
+        float y = 0.0f;
+        scene::OverlayClip clip{};
+        int32_t targetWidth = 0;
+        int32_t targetHeight = 0;
+        PictureScaling scaling = PictureScaling::Smooth;
+        data::FramePalette palette{};
+        // What it holds: the region of the target (pixels from the top left) and its picture.
+        int32_t left = 0;
+        int32_t top = 0;
+        int32_t width = 0;
+        int32_t height = 0;
+        gl::Target target{};
+        gl::GLuint indices = 0; // the picture's indices (red) and where it is drawn (alpha)
+        const uint8_t* indexBytes = nullptr; // the bytes, size and light the indices were made from
+        size_t indexSize = 0;
+        int32_t indexLight = 0;
+        int32_t pictureWidth = 0;
+        int32_t pictureHeight = 0;
+        int32_t hotX = 0; // the picture's point drawn at its place (0, 0 for a picture of form 0)
+        int32_t hotY = 0;
+    };
+    static constexpr size_t kMaxCells = 1024;
+    static constexpr size_t kMaxKept = 6;
+    static constexpr size_t kMaxVertices = 6 * 256;
+    static constexpr size_t kMaxPicturePixels = static_cast<size_t>(1024) * 1024;
+    static constexpr size_t kMaxPictureBytes = static_cast<size_t>(4) << 20;
+
+    void drawItem(const scene::OverlayItem& item, float shiftX, float shiftY);
+    bool scissor(const scene::OverlayItem& item);
+    void drawLine(const scene::OverlayItem& item, float shiftX, float shiftY);
+    void drawPolygon(const scene::OverlayItem& item);
+    void drawText(const scene::OverlayItem& item, float shiftX, float shiftY);
+    void drawSymbol(const scene::OverlayItem& item, float shiftX, float shiftY);
+    void drawPicture(const scene::OverlayItem& item);
+    void quad(float left, float top, float right, float bottom, const Cell& cell);
+    void flushGlyphs(const scene::OverlayItem& item);
+    const Cell* cell(const uint8_t* source, uint16_t code, std::span<const uint8_t> bytes);
+    bool place(Cell& c);
+    bool makeKept(Kept& kept, const scene::OverlayItem& item);
+    void colour(uint8_t index);
+    void restoreTarget();
+    void updateMipmaps();
+    void clearAtlas();
+
+    const gl::Functions* gl_ = nullptr;
+    PictureScaling scaling_ = PictureScaling::Smooth;
+    OverlayReport report_{};
+    OverlayMapping mapping_{};
+    data::FramePalette palette_{};
+    uint32_t frame_ = 0;
+    int32_t lightNow_ = 0; // the list's cockpit light
+    gl::GLint framebuffer_ = 0; // the target's framebuffer, bound again after drawing off it
+    std::array<float, 4> rgba_{};
+
+    gl::GLuint vectorProgram_ = 0;
+    gl::GLint vectorSize_ = -1;
+    gl::GLint vectorColour_ = -1;
+    gl::GLuint glyphProgram_ = 0;
+    gl::GLint glyphSize_ = -1;
+    gl::GLint glyphColour_ = -1;
+    gl::GLuint atlasProgram_ = 0;
+    gl::GLint atlasSize_ = -1;
+    gl::GLuint pictureProgram_ = 0;
+    gl::GLint pictureSize_ = -1;
+    gl::GLint pictureScale_ = -1;
+    gl::GLint pictureTargetSize_ = -1;
+    gl::GLint pictureSmooth_ = -1;
+    gl::GLuint keptProgram_ = 0;
+    gl::GLint keptSize_ = -1;
+    gl::GLuint buffer_ = 0;
+    gl::GLuint paletteTexture_ = 0;
+
+    // The atlas: a texture with its mipmaps, its framebuffer, the cells by a shelf packer.
+    gl::GLuint atlas_ = 0;
+    gl::GLuint atlasFramebuffer_ = 0;
+    int32_t atlasSide_ = kAtlasSide;
+    std::array<Cell, kMaxCells> cells_{};
+    size_t cellCount_ = 0;
+    int32_t shelfX_ = 0;
+    int32_t shelfY_ = 0;
+    int32_t shelfHeight_ = 0;
+    bool atlasChanged_ = false;
+    scene::GlyphTracer* tracer_ = nullptr;
+    scene::GlyphBitmap* glyph_ = nullptr;
+
+    std::array<Kept, kMaxKept> kept_{};
+    uint8_t* pictureBytes_ = nullptr; // a picture's copy (its mapping wants its bytes), its pixels expanded
+    uint8_t* pictureIndices_ = nullptr;
+    uint8_t* pictureDrawn_ = nullptr;
+    uint8_t* pictureRgba_ = nullptr;
+
+    std::array<float, kMaxVertices * 6> vertices_{};
+    size_t vertexCount_ = 0;
+    scene::OverlayList* world_ = nullptr; // the HUD's world-bound parts made at this refresh
+};
+
+} // namespace reborn::render::modern

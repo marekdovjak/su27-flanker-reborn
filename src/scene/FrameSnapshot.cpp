@@ -26,7 +26,6 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
     snapshot.timeOfDay = world.timeOfDay.state;
     snapshot.cloudLayer = world.cloudLayer;
     snapshot.cloudHeight = world.atmosphere.cloudHeight;
-    snapshot.subjectId = views.subjectId;
     snapshot.objectCount = 0;
     snapshot.objectsLeftOut = 0;
     for (const sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())

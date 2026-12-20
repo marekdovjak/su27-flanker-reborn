@@ -217,25 +217,32 @@ M5's measure (`render-modern.md`): the modern renderer's picture of the same sna
 size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights
 (`tests/tools/ModernAgree.cmake`): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
 and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
-hidden window at 640 x 480 in the flat look with the original's field of view and settings (the user's folder's
-`reborn.ini` written with the distances' and the detail's multipliers 1 and the game's object detail; `app.md` "The
-flight's pictures");
+hidden window at 640 x 480 in the flat look with the original's field of view and reach (the user's folder's settings
+with `ground-distance`, `object-distance` and `detail` at 1 and `object-detail` the game's; `app.md` "The flight's
+pictures");
 `frame-diff --rgb --manifest --view` gives each picture's share of the view's pixels whose colours agree with the
 classic 3D world's (`frames.md` "frame-diff"). The test passes while the lowest share is not below
 `tests/modern/<flight>.txt`'s `agree` and their average not below its `average`, every picture of the recording
 written; the ratchet is raised as M5's steps land (the script says when it can be), never lowered, kept less than 0.1
 below the measured share (the drivers' rounding). Skipped without the game, the frames or a window with OpenGL.
 
-2026-12-20, M5 step 6 (the bands, the sun and the objects; the ground's tiles and meshes not drawn yet):
+The overlay the same way (M5 step 9): the modern picture drawn again with the 2D overlay over it
+(`<frame>-modern-overlay.bmp`, `modern-overlay.txt`) against classic flat's final picture in the overlay's pixels
+(`frame-diff --rgb --overlay`: outside the view's rectangle, or where classic's final picture differs from its 3D
+world), ratchets `overlay` and `overlay-average`. 2026-12-20: the cockpit flights' F1 frames 99.30 % lowest and
+99.35 % on average (the HUD's lines and the glyphs' edges antialiased, the HUD a pixel nearer its nose); the status
+line of F2 94.3 to 94.8 % (its glyphs' edges).
 
-| Flight | Lowest | Average | What does not agree |
-|---|---|---|---|
-| `AIR1` | 0.00 % | 58.63 % | on the runway: the ground's meshes (the runway) fill the view |
-| `AIR1-outside` | 73.47 % | 83.19 % | the ground's meshes and points; the aircraft's edges and the markings classic draws in its order |
-| `T_FTOFF_CLIMB` | 47.23 % | 55.02 % | the ground's tiles and meshes at the start |
-| `T_FTOFF_CLIMB-outside` | 32.20 % | 40.22 % | the ground's tiles (the sea) below the aircraft |
-| `T_FREEF_TURNS` | 77.06 % | 94.55 % | the ground's tiles low in a turn, the bands' edges a pixel apart |
-| `T_FREEF_TURNS-outside` | 78.16 % | 92.75 % | the ground's tiles; the aircraft's edges |
+2026-12-20, M5 step 6 (the bands, the sun, the ground and the objects), step 5's shares before it:
+
+| Flight | Lowest | Average | Step 5 | What does not agree |
+|---|---|---|---|---|
+| `AIR1` | 88.65 % | 94.56 % | 77.17 %, 88.78 % | the models' and polygons' edges a pixel apart, the parts classic draws over others in its order |
+| `AIR1-outside` | 94.72 % | 95.83 % | 83.64 %, 93.00 % | the aircraft's edges, the shadows of the cells' objects |
+| `T_FTOFF_CLIMB` | 96.70 % | 98.59 % | 96.12 %, 98.52 % | the polygons' edges a pixel apart, the dots |
+| `T_FTOFF_CLIMB-outside` | 91.33 % | 97.19 % | 90.24 %, 95.77 % | the aircraft's edges |
+| `T_FREEF_TURNS` | 91.78 % | 96.32 % | 91.78 %, 96.31 % | the meshes' and polygons' edges a pixel apart (the classic 16-bit camera space and edge walk) |
+| `T_FREEF_TURNS-outside` | 88.07 % | 94.68 % | 87.21 %, 93.37 % | the aircraft's edges, the ground's edges |
 
 Above the ground classic draws, the bands agree but for single pixels where a band's edge crosses a row: the classic
 edge walk's rounding (`render-classic.md` "The polygon") against the exact line.

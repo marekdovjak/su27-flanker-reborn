@@ -11,7 +11,9 @@ included, every damaged case refused with its reason; `sim`'s `Ground` gives
 the ground's height and a region's coarse height as the original computes them, the same as the original's own
 routines over millions of points (Windows x86) and as the references' recorded height under the player; the classic
 renderer draws the tiles' polygons, points and meshes from blocks it keeps apart from the simulation's
-(`render-classic.md` "The tiles' tree", M4 step 7). Planned: the line of sight and a segment's hit on the ground (the
+(`render-classic.md` "The tiles' tree", M4 step 7), the modern renderer the same blocks made into triangles at sea
+level and the meshes' true heights, so the drawn ground is where the simulation's is (`scene.md` "The ground's
+meshes", M5 step 5). Planned: the line of sight and a segment's hit on the ground (the
 AI, the radar, the weapons; M6), the cells' objects as the simulation keeps them (the ground objects in their cells,
 M6) and as the picture draws them (M4 step 8), the radar screen's map (M6).
 
@@ -21,7 +23,8 @@ Owns: the map blocks' format and names, the coordinates of blocks, the cells' ob
 ground's height and the regions' coarse heights, the player's look at the ground (its facts, for the flight model). Does not own: the libraries and the lookup
 of a file in them (`lbb.md`), the trace's fields (`trace.md`), the flight model that uses the height
 (`flight-model.md`), the drawing of the tiles (`render-classic.md` "The world: the sky, the sun and the ground"),
-the blocks a renderer keeps (`scene.md` "The picture's shared data").
+the blocks a renderer keeps (`scene.md` "The picture's shared data") and the triangles made of them (`scene.md`
+"The ground's meshes").
 
 ## Key Files
 
@@ -112,8 +115,9 @@ cell's objects that are not a list ("The cells' objects", `CellObjects`). The ga
 original reads such damage past its buffers.
 
 A polygon item after its class number: its style (the ground's styles, `models.md` "The picture's tables"), a word
-copied and never read, its detail size, the count of points, the points (z, x: 16 bits each, metres from the block's
-centre); a points item: its colour (8 bits, its low 5 a colour ramp), the count, the points. `TerrainItem::polygon()`
+copied and never read, its detail size, the count of points, the points (z, x: 16 bits each, from the tile's block's
+centre in its level's units: a region's tile 4 m (`2^7` world units), a sub-block's 1 m, a cell's 1/4 m; the classic
+renderer's tiles' tree scales them so, `render-classic.md`); a points item: its colour (8 bits, its low 5 a colour ramp), the count, the points. `TerrainItem::polygon()`
 and `points()` give their heads and points.
 
 ## The cells' objects

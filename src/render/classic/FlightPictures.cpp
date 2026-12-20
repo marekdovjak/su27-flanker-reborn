@@ -248,6 +248,11 @@ private:
     size_t count_ = 0;
 };
 
+sim::MapFiles* FlightPictures::mapFiles() const
+{
+    return mapFiles_;
+}
+
 template <typename T, typename... Arguments>
 T* FlightPictures::make(Arguments&&... arguments)
 {
@@ -484,11 +489,6 @@ void FlightPictures::firstPicture(sim::World& world)
     const data::Settings settings = data::readSettings(files_.file(data::kSettingsName));
     objectDetail_ = settings.read ? settings.objectDetail : tables->objectDetail;
     draw_->setLog(&FlightPictures::log, this);
-}
-
-sim::MapFiles* FlightPictures::mapFiles() const
-{
-    return mapFiles_;
 }
 
 void FlightPictures::picture(sim::World& world)

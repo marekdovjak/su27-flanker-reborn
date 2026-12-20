@@ -2,7 +2,8 @@
 // the flight's pictures (FSIM.LBB's tables, the sun's picture) and the settings (the look, the field of view); and a
 // flight's modern pictures (--pictures with --renderer modern): the flight run as headless, the classic frames written
 // as --pictures writes them, and at the same pictures the modern picture of the same snapshot drawn in a hidden
-// window's GL at --size and written beside them as an RGB BMP, with their manifest.
+// window's GL at --size and written beside them as RGB BMPs (the world alone, and with the 2D overlay over it), with
+// their manifests.
 #pragma once
 
 #include "app/CommandLine.h"
@@ -63,7 +64,8 @@ private:
     std::unique_ptr<data::FrameManifest> manifest_;
     std::vector<bool> done_;
     std::vector<uint8_t> rgba_;
-    std::string list_; // modern.txt
+    std::string list_;        // modern.txt: the world alone
+    std::string overlayList_; // modern-overlay.txt: with the 2D overlay
     std::string error_;
     uint32_t written_ = 0;
 };

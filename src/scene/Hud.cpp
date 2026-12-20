@@ -152,6 +152,12 @@ void HudDraw::draw()
     list_.setClip(box);
     list_.setBitmapMode(0);
     list_.setColour(data_.tables.hudColour);
+    // The record of what is drawn (the modern renderer draws the world-bound parts again from it).
+    list_.hud().drawn = true;
+    list_.hud().inputs = in_;
+    list_.hud().centreX = cx;
+    list_.hud().centreY = cy;
+    list_.setPart(OverlayPart::Hud);
 
     const size_t master = in_.masterMode >= 0 && static_cast<size_t>(in_.masterMode) < data::kMasterModes
                               ? static_cast<size_t>(in_.masterMode)
@@ -171,6 +177,7 @@ void HudDraw::draw()
 
     list_.setCentre(saved.centreX, saved.centreY);
     list_.setClip(saved.clip);
+    list_.setPart(saved.part);
 }
 
 void HudDraw::scaleMark(const data::HudScaleRecord& scale, uint16_t mark, int32_t x, int32_t y, int32_t value)
@@ -208,7 +215,9 @@ void HudDraw::navigation()
     const int16_t y = static_cast<int16_t>(sar(toPixelsY(in_.directorPitch), 4));
     if ((in_.hudSymbols & kHudWaypoint) != 0)
     {
+        list_.beginHudPart(OverlayPart::HudWaypoint);
         glyph(head_.glyphs[data::kHudGlyphCircle], x, neg(int32_t{y}));
+        list_.setPart(OverlayPart::Hud);
     }
     if ((in_.hudSymbols & kHudRouteData) != 0)
     {
@@ -296,7 +305,9 @@ void HudDraw::speedAndAltitude()
 void HudDraw::tapeAndFixed()
 {
     list_.setFont(OverlayFont::Font8x8, data_.font8x8);
+    list_.beginHudPart(OverlayPart::HudTape);
     drawTape(list_, data_, head_.headingTape, head_.headingTapeLayout, in_.heading);
+    list_.setPart(OverlayPart::Hud);
     if ((elements_ & kElementBoresight) != 0)
     {
         glyph(head_.glyphs[data::kHudGlyphBoresight], 0, 0);
@@ -308,6 +319,7 @@ void HudDraw::tapeAndFixed()
     if ((elements_ & kElementAircraft) != 0)
     {
         // The aircraft symbol: its points turned by the bank, a thick line from each point to the next.
+        list_.beginHudPart(OverlayPart::HudAircraft);
         const data::HudShapeHead shape = data_.hud.aircraftSymbolHead();
         constexpr int32_t kMaxPoints = 64;
         std::array<int16_t, 2 * kMaxPoints> points{};
@@ -329,6 +341,7 @@ void HudDraw::tapeAndFixed()
                 at += 4;
             }
         }
+        list_.setPart(OverlayPart::Hud);
     }
 }
 
@@ -380,6 +393,7 @@ void HudDraw::pitchLine()
         // (A pitch glyph in the layout draws a clipped line and the glyph instead: hsu27hud.dat has none.)
         return;
     }
+    list_.beginHudPart(OverlayPart::HudPitch);
     const data::HudPitchLineRecord& line = head_.pitchLine;
     const int16_t pitch = static_cast<int16_t>(static_cast<int16_t>(in_.pitch) >> 5);
     const int16_t y = static_cast<int16_t>(sar(mul(int32_t{line.scale}, int32_t{pitch}), 7));
@@ -388,6 +402,7 @@ void HudDraw::pitchLine()
     char buffer[OverlayItem::kMaxText];
     const size_t n = format(buffer, data::kHudFormatPitch, {sar(mul(int32_t{magnitude}, 0x5A), 7)});
     list_.text(line.labelX, add(int32_t{line.labelY}, int32_t{y}), buffer, static_cast<int32_t>(n));
+    list_.setPart(OverlayPart::Hud);
 }
 
 void HudDraw::flightTime()
@@ -524,6 +539,241 @@ void rotatePoints(std::span<int16_t> out, std::span<const int16_t> in, int32_t c
         out[at] = sub(static_cast<int16_t>(sar(mul(x, c), 14)), static_cast<int16_t>(sar(mul(y, sinA), 14)));
         out[at + 1] = add(static_cast<int16_t>(sar(mul(x, sinB), 14)), static_cast<int16_t>(sar(mul(y, c), 14)));
     }
+}
+
+namespace
+{
+constexpr float kTurn = 16384.0f; // a 14-bit angle's turn
+constexpr float kPi = 3.14159265358979f;
+
+// The sine and the cosine of a 14-bit angle in floats (the series after the angle is brought within an eighth of a
+// turn; no <cmath> in the portable code).
+void sineCosine(float angle, float& sine, float& cosine)
+{
+    // Within a turn, then the quadrant.
+    float a = angle / kTurn;
+    const float whole = static_cast<float>(static_cast<int32_t>(a < 0.0f ? a - 1.0f : a));
+    a -= whole; // 0 .. 1
+    const int32_t quadrant = static_cast<int32_t>(a * 4.0f) & 3;
+    const float x = (a * 4.0f - static_cast<float>(static_cast<int32_t>(a * 4.0f))) * (kPi / 2.0f); // 0 .. pi/2
+    const float x2 = x * x;
+    float s = x;
+    float c = 1.0f;
+    float sTerm = x;
+    float cTerm = 1.0f;
+    for (int32_t n = 1; n < 8; ++n)
+    {
+        sTerm *= -x2 / static_cast<float>((2 * n) * (2 * n + 1));
+        cTerm *= -x2 / static_cast<float>((2 * n - 1) * (2 * n));
+        s += sTerm;
+        c += cTerm;
+    }
+    switch (quadrant)
+    {
+    case 0:
+        sine = s;
+        cosine = c;
+        break;
+    case 1:
+        sine = c;
+        cosine = -s;
+        break;
+    case 2:
+        sine = -s;
+        cosine = -c;
+        break;
+    default:
+        sine = -c;
+        cosine = s;
+        break;
+    }
+}
+
+// The value's whole label steps (truncated toward 0, as the original's remainder leaves its part).
+int32_t truncated(float v)
+{
+    if (!(v > -2.0e9f) || !(v < 2.0e9f))
+    {
+        return 0;
+    }
+    return static_cast<int32_t>(v);
+}
+
+void tapeAt(OverlayList& list, const OverlayData& data, const data::HudPlace& place, const data::HudTapeRecord& tape,
+            float value)
+{
+    const OverlayState saved = list.state();
+    list.setCentre(add(saved.centreX, place.x), add(saved.centreY, place.y));
+    if (list.narrowClip(tape.clipLeft, tape.clipTop, tape.clipRight, tape.clipBottom) && tape.labelStep != 0)
+    {
+        if (tape.frameGlyph != 0)
+        {
+            const std::span<uint8_t> frame = data.glyph(tape.frameGlyph);
+            if (!frame.empty())
+            {
+                list.symbol(frame, 0, 0);
+            }
+        }
+        float v = value;
+        if (tape.unit != 0)
+        {
+            v = v * static_cast<float>(tape.scale) / static_cast<float>(tape.unit);
+        }
+        if (v < static_cast<float>(tape.minimum))
+        {
+            v = static_cast<float>(tape.minimum);
+        }
+        else if (v > static_cast<float>(tape.maximum))
+        {
+            v = static_cast<float>(tape.maximum);
+        }
+        const int32_t step = tape.labelStep;
+        int32_t base = truncated(v / static_cast<float>(step)) * step;
+        const float part = v - static_cast<float>(base);
+        float offset = -part * static_cast<float>(tape.labelSpacing) / static_cast<float>(step);
+        if (tape.ticksGlyph != 0)
+        {
+            const std::span<uint8_t> ticks = data.glyph(tape.ticksGlyph);
+            if (!ticks.empty())
+            {
+                list.symbolAt(ticks, offset, 0.0f);
+            }
+        }
+        char buffer[OverlayItem::kMaxText];
+        const std::string_view labelFormat = data.tables.hudFormats[data::kHudFormatHeadingLabel].view();
+        offset += static_cast<float>(tape.labelX);
+        const int32_t nextValue = base + step;
+        const float nextOffset = offset + static_cast<float>(tape.labelSpacing);
+        for (int32_t n = tape.labelsLeft + 1; n > 0; --n)
+        {
+            const size_t length = headingLabel(buffer, labelFormat, base);
+            list.textAt(offset, static_cast<float>(tape.labelY), buffer, static_cast<int32_t>(length));
+            base -= step;
+            if (base < tape.minimum)
+            {
+                break;
+            }
+            offset -= static_cast<float>(tape.labelSpacing);
+        }
+        base = nextValue;
+        offset = nextOffset;
+        for (int32_t n = tape.labelsRight; n > 0; --n)
+        {
+            const size_t length = headingLabel(buffer, labelFormat, base);
+            list.textAt(offset, static_cast<float>(tape.labelY), buffer, static_cast<int32_t>(length));
+            base += step;
+            if (base > tape.maximum)
+            {
+                break;
+            }
+            offset += static_cast<float>(tape.labelSpacing);
+        }
+    }
+    list.setClip(saved.clip);
+    list.setCentre(saved.centreX, saved.centreY);
+}
+} // namespace
+
+HudAttitude hudAttitude(const HudInputs& in)
+{
+    HudAttitude a;
+    a.heading = static_cast<float>(in.heading);
+    a.pitch = static_cast<float>(in.pitch);
+    a.bank = static_cast<float>(in.bank);
+    a.directorBank = static_cast<float>(in.directorBank);
+    a.directorPitch = static_cast<float>(in.directorPitch);
+    return a;
+}
+
+void drawHudWorld(OverlayList& out, const OverlayData& data, const HudRecord& hud, const HudAttitude& attitude)
+{
+    if (!hud.drawn || !data.loaded)
+    {
+        return;
+    }
+    const data::HudLayoutRecord& head = data.hud.head();
+    const OverlayState saved = out.state();
+    const auto begin = [&](OverlayPart part)
+    {
+        const size_t index = static_cast<size_t>(part);
+        if (!hud.parts[index])
+        {
+            return false;
+        }
+        out.state() = hud.state[index];
+        return true;
+    };
+
+    if (begin(OverlayPart::HudWaypoint))
+    {
+        const std::span<uint8_t> circle = data.glyph(head.glyphs[data::kHudGlyphCircle]);
+        if (!circle.empty())
+        {
+            const float x = attitude.directorBank * static_cast<float>(data.tables.hudAngleScaleX) /
+                            static_cast<float>(kAngleUnit) / 16.0f;
+            const float y = attitude.directorPitch * static_cast<float>(data.tables.hudAngleScaleY) /
+                            static_cast<float>(kAngleUnit) / 16.0f;
+            out.symbolAt(circle, x, -y);
+        }
+    }
+    if (begin(OverlayPart::HudTape))
+    {
+        tapeAt(out, data, head.headingTape, head.headingTapeLayout, attitude.heading);
+    }
+    if (begin(OverlayPart::HudAircraft))
+    {
+        // The points turned by the bank with the screen's aspect, a line of the symbol's width per pair; the
+        // original's second line a pixel down (or right when steeper) puts a line of width 2 half a pixel off.
+        const data::HudShapeHead shape = data.hud.aircraftSymbolHead();
+        constexpr int32_t kMaxPoints = 64;
+        std::array<float, 2 * kMaxPoints + 4> turned{};
+        const int32_t count = shape.count < kMaxPoints ? shape.count : kMaxPoints;
+        float sine = 0.0f;
+        float cosine = 1.0f;
+        sineCosine(attitude.bank, sine, cosine);
+        const float a = static_cast<float>(data.screenAspect[0]);
+        const float b = static_cast<float>(data.screenAspect[1]);
+        const float sinA = b != 0.0f ? sine * a / b : sine;
+        const float sinB = a != 0.0f ? sine * b / a : sine;
+        for (int32_t i = 0; i < count; ++i)
+        {
+            const data::HudPlace p = data.hud.aircraftSymbolPoint(i);
+            const float x = static_cast<float>(p.x);
+            const float y = static_cast<float>(p.y);
+            turned[static_cast<size_t>(2 * i)] = x * cosine - y * sinA;
+            turned[static_cast<size_t>(2 * i + 1)] = x * sinB + y * cosine;
+        }
+        const float width = shape.width >= 3 ? 3.0f : shape.width == 2 ? 2.0f : 1.0f;
+        size_t at = 0;
+        for (int32_t lines = (count + 1) >> 1; count > 0 && lines > 0; --lines, at += 4)
+        {
+            const float x1 = turned[at];
+            const float y1 = turned[at + 1];
+            const float x2 = turned[at + 2];
+            const float y2 = turned[at + 3];
+            const float dx = x2 > x1 ? x2 - x1 : x1 - x2;
+            const float dy = y2 > y1 ? y2 - y1 : y1 - y2;
+            const float shift = width == 2.0f ? 0.5f : 0.0f;
+            const float ox = dy < dx ? 0.0f : shift;
+            const float oy = dy < dx ? shift : 0.0f;
+            out.lineAt(x1 + ox, y1 + oy, x2 + ox, y2 + oy, width);
+        }
+    }
+    if (begin(OverlayPart::HudPitch))
+    {
+        // The line at the attitude's pitch; its number the step's.
+        const data::HudPitchLineRecord& line = head.pitchLine;
+        const float y = static_cast<float>(line.scale) * (attitude.pitch / 32.0f) / 128.0f;
+        out.lineAt(static_cast<float>(line.left), y, static_cast<float>(line.right), y, 1.0f);
+        const int16_t pitch = static_cast<int16_t>(static_cast<int16_t>(hud.inputs.pitch) >> 5);
+        const int16_t magnitude = pitch < 0 ? neg(pitch) : pitch;
+        char buffer[OverlayItem::kMaxText];
+        const FormatArg args[] = {sar(mul(int32_t{magnitude}, 0x5A), 7)};
+        const size_t n = formatText(buffer, data.tables.hudFormats[data::kHudFormatPitch].view(), args);
+        out.textAt(static_cast<float>(line.labelX), static_cast<float>(line.labelY) + y, buffer,
+                   static_cast<int32_t>(n));
+    }
+    out.state() = saved;
 }
 
 size_t headingLabel(std::span<char> out, std::string_view format, int32_t value)

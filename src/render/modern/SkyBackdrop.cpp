@@ -348,6 +348,42 @@ size_t skyBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, co
     return count;
 }
 
+int32_t horizonLevel(const data::PictureTables& tables)
+{
+    const scene::SkyBands bands(tables);
+    int32_t level = 0x7FFF;
+    for (int32_t i = 0; i < tables.skyBandsHead.groundFirst && bands.band(i) != nullptr; ++i)
+    {
+        level = bands.band(i)->level < level ? bands.band(i)->level : level;
+    }
+    return level;
+}
+
+data::Rgb groundHorizonColour(const scene::ViewCamera& view, const data::PictureTables& tables,
+                              const data::FramePalette& palette)
+{
+    scene::SkyBands bands(tables);
+    bands.setGroundLevels(view.pose.position.y);
+    const int32_t groundFirst = tables.skyBandsHead.groundFirst;
+    const int32_t total = bands.count();
+    if (groundFirst <= 0 || groundFirst > total)
+    {
+        return {};
+    }
+    // As skyBackdrop's smooth ground: the first band below the horizon that is not skipped as thin.
+    const float horizon = static_cast<float>(horizonLevel(tables));
+    for (int32_t g = groundFirst; g < total; ++g)
+    {
+        const int32_t level = bands.band(g)->level;
+        if (!(static_cast<float>(level) < horizon) || (level < 0 && horizon - static_cast<float>(level) < kThinBand))
+        {
+            continue;
+        }
+        return scene::bandColour(tables, *bands.band(g), palette);
+    }
+    return scene::bandColour(tables, *bands.band(total - 1), palette);
+}
+
 SunPlace sunPlace(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     SunPlace place;

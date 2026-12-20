@@ -1,6 +1,7 @@
 #include "render/modern/ModernRenderer.h"
 
 #include "scene/FrameSnapshot.h"
+#include "scene/OverlayData.h"
 #include "scene/PictureLooks.h"
 
 namespace reborn::render::modern
@@ -106,7 +107,12 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     }
     backdropProgram_ = makeProgram(f, kBackdropVertex, kBackdropFragment, kBackdropAttributes, 4, log, logSize);
     sunProgram_ = backdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
-    if (backdropProgram_ == 0 || sunProgram_ == 0 || !painter_.create(f, log, logSize))
+    if (backdropProgram_ == 0 || sunProgram_ == 0 || !overlay_.create(f, log, logSize))
+    {
+        destroy();
+        return false;
+    }
+    if (!ground_.create(f, log, logSize) || !painter_.create(f, log, logSize))
     {
         destroy();
         return false;
@@ -139,6 +145,8 @@ void ModernRenderer::destroy()
     const Functions& f = *gl_;
     painter_.destroy();
     objects_.setModels(nullptr, nullptr, nullptr);
+    ground_.destroy();
+    overlay_.destroy();
     if (backdropProgram_ != 0)
     {
         f.deleteProgram(backdropProgram_);
@@ -171,6 +179,7 @@ void ModernRenderer::setTables(const data::PictureTables& tables)
     tables_ = tables;
     haveTables_ = scene::horizonSkyBand(tables_) != nullptr;
     painter_.setTables(tables_);
+    ground_.setTables(tables_);
 }
 
 void ModernRenderer::setObjectModels(const scene::ObjectModels* models, sim::MapFiles* map)
@@ -267,6 +276,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     if (!haveTables_ || !snapshot.viewDrawn ||
         !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_}))
     {
+        drawOverlay(nullptr, snapshot, width, height); // the overlay without a world (its HUD where the list has it)
         return;
     }
     if (motion_.report().smoothed)
@@ -290,12 +300,14 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
     const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
 
-    // The 3D world's depth passes, the farthest first, each with its own cleared depth (the ground joins them in M5
-    // step 5).
+    // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground, then the
+    // objects.
+    ground_.prepare(camera, snapshot, completeGround_);
     report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
+        ground_.draw(camera, snapshot, report_.passes[i]);
         if (objects)
         {
             painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_);
@@ -303,6 +315,51 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     }
     f.disable(kDepthTest);
     f.disable(kBlend);
+    report_.ground = ground_.report();
+
+    // The 2D overlay over the world.
+    drawOverlay(&camera, snapshot, width, height);
+}
+
+void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width,
+                                 int32_t height)
+{
+    if (overlayList_ == nullptr || overlayData_ == nullptr || !overlayData_->loaded)
+    {
+        return;
+    }
+    // The HUD anchored where its aircraft's nose is projected, its attitude the step's moved by the aircraft's turn
+    // to the picture's moment (none with the smooth motion off).
+    const scene::HudRecord& hud = overlayList_->hud();
+    HudShift shift{};
+    bool anchored = false;
+    scene::HudAttitude attitude = scene::hudAttitude(hud.inputs);
+    for (size_t i = 0; camera != nullptr && hud.drawn && i < snapshot.objectCount; ++i)
+    {
+        if (snapshot.objects[i].id != hud.subjectId)
+        {
+            continue;
+        }
+        const bool smoothed = motion_.report().smoothed && i < motion_.objectCount();
+        Vec3 nose{static_cast<float>(snapshot.objects[i].drawn.axes.axis[0].x),
+                  static_cast<float>(snapshot.objects[i].drawn.axes.axis[0].y),
+                  static_cast<float>(snapshot.objects[i].drawn.axes.axis[0].z)};
+        if (smoothed)
+        {
+            const scene::smooth::Axes3d& moment = motion_.object(i).axes;
+            nose = Vec3{static_cast<float>(moment[0].x), static_cast<float>(moment[0].y),
+                        static_cast<float>(moment[0].z)};
+            const scene::smooth::StepPose step = scene::smooth::stepPose(snapshot.objects[i].pose, {});
+            attitude = attitudeAt(attitude, step.axes, moment);
+        }
+        float x = 0.0f;
+        float y = 0.0f;
+        anchored = noseOnOverlay(*camera, overlayMapping(width, height), nose, x, y);
+        shift = anchored ? hudShift(hud, x, y) : HudShift{};
+        break;
+    }
+    overlay_.draw(*overlayList_, *overlayData_, snapshot.palette, snapshot.camera.rect, attitude, shift, anchored,
+                  width, height);
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
@@ -398,7 +455,9 @@ bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t since
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
     const int32_t windowBits = depthBits_;
     depthBits_ = 16; // the target's depth renderbuffer
+    completeGround_ = true;
     draw(snapshot, sinceStepUs, width, height);
+    completeGround_ = false;
     depthBits_ = windowBits;
     resolveTarget(f, target);
     f.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words

@@ -361,7 +361,7 @@ private:
         view.cloudLayer = s.cloudLayer;
         view.cloudHeight = s.cloudHeight;
         view.objects = std::span<const scene::DrawnObject>(s.objects.data(), s.objectCount);
-        view.hiddenId = s.view == scene::ViewKind::Cockpit ? s.subjectId : uint16_t{0};
+        view.hiddenId = s.view == scene::ViewKind::Cockpit ? s.camera.subject.id : uint16_t{0};
         view.clock = s.stepClock;
         view.objectDetail = objectDetail_;
         classic_.clear();

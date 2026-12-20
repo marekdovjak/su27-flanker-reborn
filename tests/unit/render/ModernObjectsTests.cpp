@@ -584,10 +584,10 @@ TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects t
     objects.setSettings(modern::ObjectSettings{1, 1, 3});
     place(g.snapshot, 6400, 1);
     g.snapshot.view = scene::ViewKind::Cockpit;
-    g.snapshot.subjectId = 1;
+    g.snapshot.camera.subject.id = 1;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(objects.draws().empty());
-    g.snapshot.subjectId = 2;
+    g.snapshot.camera.subject.id = 2;
     g.snapshot.objects[0].flags = reborn::sim::kObjectOnGround;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(objects.draws().empty());

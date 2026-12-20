@@ -1,0 +1,167 @@
+// The modern picture's ground (.claude/docs/render-modern.md "The ground"): the map's chunks (a region with its
+// sub-blocks and cells, scene's GroundChunkBuilder) as GPU meshes kept in a cache of their own, read ahead around the
+// camera and built a little at each refresh; drawn in each depth pass: the ground at sea level in its layers' order
+// without depth (nothing lies below it), the meshes with depth over it, the dots near the camera between. The reach the
+// original's by the altitude times the ground's distance; the look smooth (the meshes shaded by height and lit by the
+// sun, the patterns mixed, haze to the horizon's colour) or flat (the original's colours, patterns and sets of faces).
+// OpenGL ES 2.0's features only.
+#pragma once
+
+#include "data/Palette.h"
+#include "data/PictureTables.h"
+#include "render/gl/Gl.h"
+#include "render/modern/ModernCamera.h"
+#include "render/modern/SkyBackdrop.h"
+#include "scene/GroundMeshes.h"
+#include "scene/TerrainBlocks.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace reborn::sim
+{
+class MapFiles;
+}
+
+namespace reborn::scene
+{
+struct FrameSnapshot;
+}
+
+namespace reborn::render::modern
+{
+
+// What the ground did in the last picture.
+struct GroundReport
+{
+    uint32_t chunksKept = 0;     // the cache's chunks (absent ones included)
+    uint32_t chunksWanted = 0;   // around the camera
+    uint32_t chunksPending = 0;  // wanted and not built yet
+    uint32_t chunksDrawn = 0;    // drawn in some depth pass
+    uint32_t stepsBuilt = 0;     // the build's steps in this picture (a region's tile, a sub-block, an upload)
+    uint32_t chunksMade = 0;     // since the start
+    uint32_t dots = 0;           // the dots near the camera
+    float reach = 0.0f;          // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
+    scene::GroundCounts counts{}; // the chunks made so far, added up
+};
+
+class ModernGround
+{
+public:
+    // The chunks kept (the map of SCE 1.5 has 152 regions; a picture wants at most 17 x 17).
+    static constexpr size_t kChunks = 320;
+    static constexpr int32_t kMaxRings = 8;
+    static constexpr size_t kMaxParts = 8;
+    static constexpr size_t kMaxDots = 24 * 64;
+    // The steps that read a block or upload a chunk at each picture (the others are cheap).
+    static constexpr uint32_t kHeavySteps = 1;
+
+    ModernGround() = default;
+    ModernGround(const ModernGround&) = delete;
+    ModernGround& operator=(const ModernGround&) = delete;
+    ~ModernGround();
+
+    bool create(const gl::Functions& functions, char* log, size_t logSize);
+    void destroy();
+
+    void setTables(const data::PictureTables& tables);
+    // The map's blocks (the flight's map library); null: no ground. Forgets every chunk.
+    void setMapFiles(sim::MapFiles* files);
+    // The ground's distance: the original's reach times this (1 to 64).
+    void setDistance(uint32_t multiplier);
+    void setLook(Look look)
+    {
+        look_ = look;
+    }
+
+    // Before a picture's depth passes: the chunks around the camera chosen, built a little (`complete`: every one
+    // wanted, before the picture), the dots near the camera made.
+    void prepare(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, bool complete);
+    // In a depth pass (its depth cleared): the ground at sea level, the dots, the meshes.
+    void draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
+
+    const GroundReport& report() const
+    {
+        return report_;
+    }
+
+private:
+    struct Part
+    {
+        gl::GLuint vertices = 0;
+        gl::GLuint indices = 0;
+        int32_t count = 0;
+        bool mesh = false;
+    };
+    struct Chunk
+    {
+        bool used = false;
+        bool built = false;
+        bool present = false;
+        uint16_t z = 0;
+        uint16_t x = 0;
+        uint32_t lastUse = 0;
+        bool wanted = false;
+        float highest = 0.0f;
+        std::array<Part, kMaxParts> parts{};
+        size_t partCount = 0;
+    };
+    struct Scratch;
+
+    Chunk* find(uint16_t z, uint16_t x);
+    Chunk* take(uint16_t z, uint16_t x);
+    void freeChunk(Chunk& chunk);
+    int32_t buildStep(); // 0 idle, 1 a block absent, 2 a block read or a chunk uploaded
+    void upload(Chunk& chunk);
+    bool visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const;
+    core::fixed::Vector3i chunkCentre(const Chunk& chunk) const;
+    void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    uint8_t underFirstDot(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, int32_t z, int32_t x);
+    void setUniforms(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
+    void attributes(gl::GLuint buffer);
+
+    const gl::Functions* gl_ = nullptr;
+    bool haveTables_ = false;
+    data::PictureTables tables_{};
+    scene::GroundLayers layers_{};
+    sim::MapFiles* files_ = nullptr;
+    std::optional<scene::TerrainBlocks> blocks_;
+    uint32_t multiplier_ = 4;
+    Look look_ = Look::Smooth;
+    GroundReport report_{};
+    scene::GroundCounts made_{};
+    uint32_t clock_ = 0;
+    uint32_t chunksMade_ = 0;
+
+    std::array<Chunk, kChunks> chunks_{};
+    Chunk* building_ = nullptr; // the chunk being made, its next step
+    int32_t buildStep_ = 0;
+    Scratch* scratch_ = nullptr;
+
+    // This picture's numbers.
+    scene::GroundReach reach_{};
+    float meshReach_ = 0.0f;
+    std::array<Chunk*, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> drawn_{};
+    size_t drawnCount_ = 0;
+    std::array<bool, (2 * kMaxRings + 1) * (2 * kMaxRings + 1)> shownAny_{};
+    std::array<scene::GroundVertex, 4 * kMaxDots> dots_{};
+    size_t dotVertices_ = 0;
+    uint8_t dotColour_ = 0;
+
+    gl::GLuint program_ = 0;
+    gl::GLuint dotBuffer_ = 0;
+    gl::GLuint dotIndices_ = 0;
+    gl::GLuint paletteTexture_ = 0;
+    data::FramePalette palette_{};
+    bool paletteSet_ = false;
+    struct Uniforms
+    {
+        gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, styleDrawn = -1, farStyles = -1,
+                  patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
+                  horizon = -1, target = -1, hazeColour = -1, palette = -1;
+    } u_;
+};
+
+} // namespace reborn::render::modern

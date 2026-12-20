@@ -328,8 +328,8 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     {
         return; // the cells hold it
     }
-    const bool hidden = snapshot_->view == scene::ViewKind::Cockpit && snapshot_->subjectId != 0 &&
-                        object.id == snapshot_->subjectId;
+    const uint16_t subject = snapshot_->camera.subject.id;
+    const bool hidden = snapshot_->view == scene::ViewKind::Cockpit && subject != 0 && object.id == subject;
     const uint32_t kind = hidden ? 0 : object.kind;
     if (models_->shape(kind) == nullptr)
     {

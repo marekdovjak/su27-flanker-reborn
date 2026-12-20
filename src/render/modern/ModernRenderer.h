@@ -1,7 +1,8 @@
 // The modern renderer (.claude/docs/render-modern.md): a picture at the target's resolution from the latest frame
 // snapshot and the time since its step. So far: the camera from the view's (any aspect, the field of view's setting,
 // the depth's passes), the sky's and the ground's bands as a backdrop by each pixel's elevation (smooth or flat), the
-// sun's picture. OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
+// sun's picture, the map's ground (ModernGround), the 2D overlay (the cockpit, the HUD as vectors, the status line).
+// OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
 #pragma once
 
 #include "core/Types.h"
@@ -9,7 +10,9 @@
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/ModernGround.h"
 #include "render/modern/ModernObjects.h"
+#include "render/modern/ModernOverlay.h"
 #include "render/modern/ObjectPainter.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
@@ -22,7 +25,9 @@
 namespace reborn::scene
 {
 struct FrameSnapshot;
-}
+class OverlayData;
+class OverlayList;
+} // namespace reborn::scene
 
 namespace reborn::render::modern
 {
@@ -36,6 +41,7 @@ struct DrawReport
     ObjectsReport objects{};     // the objects (M5 step 6)
     size_t depthPasses = 0;      // the depth's passes, far to near
     std::array<DepthPass, 4> passes{};
+    GroundReport ground{}; // the ground's chunks and building
 };
 
 // The sun's picture: its frame indices and where each is drawn (the gaps of a picture of runs are not), its size and
@@ -74,6 +80,17 @@ public:
     void setLook(Look look)
     {
         look_ = look;
+        ground_.setLook(look);
+    }
+    // The map's blocks the ground is made of (the flight's map library; null: no ground) and the ground's distance
+    // (the original's reach times 1 to 64).
+    void setMapFiles(sim::MapFiles* files)
+    {
+        ground_.setMapFiles(files);
+    }
+    void setGroundDistance(uint32_t multiplier)
+    {
+        ground_.setDistance(multiplier);
     }
     // The vertical field of view in degrees (kFieldOfViewMin..Max), or kFieldOfViewOriginal.
     void setFieldOfView(uint32_t degrees)
@@ -94,6 +111,21 @@ public:
     const ModelMeshes& meshes() const
     {
         return painter_.meshes();
+    }
+    // The 2D overlay drawn over the world (render-modern.md "The overlay"): the scene's list as each picture makes it
+    // and its data (both the caller's, kept while drawn); null: none.
+    void setOverlay(const scene::OverlayList* list, const scene::OverlayData* data)
+    {
+        overlayList_ = list;
+        overlayData_ = data;
+    }
+    void setPictureScaling(PictureScaling scaling)
+    {
+        overlay_.setPictureScaling(scaling);
+    }
+    const OverlayReport& overlayReport() const
+    {
+        return overlay_.report();
     }
     // The bits of the window's depth buffer (the depth's passes by them); a picture captured off the window has 16.
     void setDepthBits(int32_t bits)
@@ -140,6 +172,7 @@ public:
 private:
     void drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;
@@ -171,6 +204,12 @@ private:
     // The objects (M5 step 6).
     ObjectPainter painter_;
     ModernObjects objects_;
+
+    ModernGround ground_;
+    bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
+    ModernOverlay overlay_;
+    const scene::OverlayList* overlayList_ = nullptr;
+    const scene::OverlayData* overlayData_ = nullptr;
 };
 
 } // namespace reborn::render::modern
