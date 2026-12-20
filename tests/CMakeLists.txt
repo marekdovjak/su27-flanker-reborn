@@ -265,6 +265,17 @@ if(TARGET frame-diff)
   frame_diff_test(manifest-noise 0 "Note: not in A's pair.*2 frames compared, 0 differ" --manifest --pair pair.txt a.txt
     b-noisy.txt)
   frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view or file" --manifest bad.txt a.txt)
+
+  # M4's reference frames, each flight recorded twice by the original: the two runs the same in what they agree on
+  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"). Local material, never
+  # committed; without it each test is reported as skipped.
+  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
+    add_test(NAME reference-frames-${flight}
+      COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferenceFrames.cmake)
+    set_tests_properties(reference-frames-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Reference skipped:"
+      TIMEOUT 300)
+  endforeach()
 endif()
 
 # M3's gate: each reference flight run by this program's simulation (reborn-headless --trace, also without the app) and

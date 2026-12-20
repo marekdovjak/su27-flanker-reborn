@@ -10,7 +10,8 @@ final picture and its 256 colours), followed by this project's own part in versi
 inputs, the 3D world's picture before the cockpit and the HUD, the 2D primitives the scene gave the rasteriser. A
 manifest per flight names its frames. State: version 1 specified here; the writer, the reader, the comparison and the
 manifest in `data`; `tools/frame-diff` with its ctest cases (M4 step 1); the inputs and the primitives' kinds as the
-recorder of the references writes them (M4 step 2, its first recording; the references not accepted yet). The references record all three pictures'
+recorder of the references writes them, the references recorded and accepted (M4 step 2, `verification.md` "The
+reference frames"). The references record all three pictures'
 parts (`decisions.md` 2026-12-19): the final picture, the 3D world's and the primitives; the format keeps the last two
 optional so that a frame of the data viewer or of a later stage can leave them out.
 
@@ -110,7 +111,10 @@ are those the original keeps):
 
 The frame as it was right after the 3D world was drawn, before the cockpit, the HUD and the status line: the frame's
 size, its palette. The references hold it (`decisions.md` 2026-12-19), so a difference in the final picture is told
-apart as the world's or the overlay's.
+apart as the world's or the overlay's. Only the view's rectangle is the world's: outside it the frame holds what the
+previous picture left there (its cockpit, its status line), drawn over before the picture is shown, so two runs of
+the original differ there (**verified** 2026-12-20); the world's pictures are compared inside the view
+(`frame-diff --view`).
 
 ### KIND and ITEM: the 2D primitives
 
@@ -133,7 +137,7 @@ inclusive, in the frame's pixels). Then:
 | `polygon` | `colour`, `colour2`, `fill` (`u8`: the fill mode), `pattern` (`u64`: the pattern's 8 bytes, the first lowest) | `x`, `y` (`i16`) |
 | `line` | `colour` (`u8`), `x1`, `y1`, `x2`, `y2` (`i32`): the clipped line, both ends drawn | |
 | `line.unclipped` | the same: the line without clipping, called by itself | |
-| `pixel` | `colour`, `x`, `y` (`i32`) | |
+| `pixel` | `colour` (`u8`), `x`, `y` (`i32`) | |
 | `symbol` | `colour`, `bitmap_mode` (`u8`), `x`, `y` (`i32`), `width`, `height`, `hot.x`, `hot.y`, `row_bytes` (`i16`), `bits.hash` (`u32`, FNV-1a of its rows) | |
 | `text` | `colour`, `bitmap_mode` (`u8`), `x`, `y`, `count` (`i32`), `font` (`u8`: 1 the 8 x 8 font, 2 the 8 x 16, 3 the status line's, 0 another), `font.height` (`i16`), `font.hash` (`u32`) | `c` (`u8`): the characters |
 | `picture` | `x`, `y` (`i32`), `head` (`u16`: the picture's kind and form), `width`, `height` (`i16`), `size`, `hash` (`u32`: FNV-1a of its bytes) | |
@@ -141,9 +145,9 @@ inclusive, in the frame's pixels). Then:
 | `frame.clear` | `screen` (`u8`): a buffer cleared, 1 the frame shown | |
 | `stamp` | `a`, `b`, `c` (`i32`): the stamp picture copied into the frame | |
 
-A symbol, a font or a picture is named by its hash, not given whole: this program finds it in its own data. In the
-first recording (2026-12-19) the pixel's `colour` holds the call's whole argument, whose upper bytes are not the
-colour's (they differ between two runs): it becomes the low byte when the references are recorded again.
+A symbol, a font or a picture is named by its hash, not given whole: this program finds it in its own data. A pixel's
+`colour` is the low byte of the call's argument, the only byte the routine writes (**read**; its callers pass a whole
+register, whose upper bytes are not the colour's and differ between two runs).
 
 ## Versions and how the format grows
 

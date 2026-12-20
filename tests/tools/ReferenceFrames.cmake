@@ -1,0 +1,56 @@
+# One reference flight's frames, recorded twice by the original, compared with frame-diff (verification.md "The
+# reference frames"). The folder's frames/manifest.txt has a line per comparison:
+#   <flight> <run 1's manifest> <run 2's manifest> [frame-diff's options]
+# Each of the flight's lines runs `frame-diff --manifest <options> <run 1> <run 2>` and must give "the same": the
+# parts the two runs agree on. Without the folder, or without its frames, the test says so in a line ctest reports as
+# skipped (SKIP_REGULAR_EXPRESSION in tests/CMakeLists.txt); frames without a line for the flight, or a file missing, fail.
+#   cmake -DPROGRAM=<frame-diff> -DDIR=<the references' folder> -DFLIGHT=<name> -P ReferenceFrames.cmake
+cmake_minimum_required(VERSION 3.28)
+
+if(NOT DIR OR NOT IS_DIRECTORY "${DIR}")
+  message("Reference skipped: no folder of reference traces (REBORN_TRACES_DIR '${DIR}')")
+  return()
+endif()
+set(manifest "${DIR}/frames/manifest.txt")
+if(NOT EXISTS "${manifest}")
+  message("Reference skipped: no reference frames (${manifest})")
+  return()
+endif()
+
+file(STRINGS "${manifest}" lines)
+set(count 0)
+foreach(line IN LISTS lines)
+  string(REGEX REPLACE "#.*$" "" line "${line}")
+  string(STRIP "${line}" line)
+  if(line STREQUAL "")
+    continue()
+  endif()
+  separate_arguments(words UNIX_COMMAND "${line}")
+  list(GET words 0 name)
+  if(NOT name STREQUAL FLIGHT)
+    continue()
+  endif()
+  list(LENGTH words n)
+  if(n LESS 3)
+    message(FATAL_ERROR "${manifest}: '${line}' is not '<flight> <run 1's manifest> <run 2's manifest> [options]'")
+  endif()
+  list(GET words 1 a)
+  list(GET words 2 b)
+  set(options "")
+  if(n GREATER 3)
+    list(SUBLIST words 3 -1 options)
+  endif()
+  execute_process(COMMAND "${PROGRAM}" --manifest ${options} "${DIR}/frames/${a}" "${DIR}/frames/${b}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+  string(REGEX MATCH "[0-9]+ frames? compared, [0-9]+ differs?" summary "${output}")
+  list(JOIN options " " shown)
+  message("frame-diff --manifest ${shown} ${a} ${b}: ${summary}")
+  if(NOT result STREQUAL "0")
+    message("${output}${errors}")
+    message(FATAL_ERROR "frame-diff ended with ${result}: the two runs of ${FLIGHT} differ (or cannot be read)")
+  endif()
+  math(EXPR count "${count} + 1")
+endforeach()
+if(count EQUAL 0)
+  message(FATAL_ERROR "${manifest}: no line for the flight ${FLIGHT}")
+endif()

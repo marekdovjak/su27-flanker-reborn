@@ -10,8 +10,9 @@ presenter, which shows an 8-bit picture through its palette in GL. State (M4 ste
 same pixels as the original's own routines (**verified** 2026-12-19 over about 17 million random calls) and the
 pipeline computes the same as the original's routines bit for bit through `core`'s x86 layer (**verified** 2026-12-20
 over tens of millions of inputs), "Tests"; the rasteriser's check on the recorded primitives of the reference frames
-(`frame-replay-*`) waits for M4 step 2's frames. **Planned**: the sky, the ground and the models that make the draw
-items (steps 7, 8), the 2D overlay (step 9), classic smooth (M6f).
+(`frame-replay-*`) is to come, on M4 step 2's accepted frames (`verification.md` "The reference frames").
+**Planned**: the sky, the ground and the models that make the draw items (steps 7, 8), the 2D overlay (step 9),
+classic smooth (M6f).
 
 ## Scope
 
