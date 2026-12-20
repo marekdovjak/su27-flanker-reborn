@@ -77,6 +77,10 @@
     </ProjectReference>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\render\modern\ModernCamera.h" />
+    <ClCompile Include="..\..\src\render\modern\ModernCamera.cpp" />
+    <ClInclude Include="..\..\src\render\modern\SkyBackdrop.h" />
+    <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernRenderer.h" />
     <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp" />
     <None Include="..\..\src\render\modern\CMakeLists.txt" />

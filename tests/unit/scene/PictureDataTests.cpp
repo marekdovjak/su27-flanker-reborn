@@ -145,9 +145,9 @@ TEST_CASE("scene: the scene's slots as a picture writes them")
     CHECK(slots.slots()[7] == 8);
     CHECK(slots.slots()[8] == 108);
     // The last two the seed as it stands; past the table nothing.
-    CHECK(slots.word(62, 0x12345678u) == std::optional<int16_t>(0x5678));
-    CHECK(slots.word(63, 0x12345678u) == std::optional<int16_t>(0x1234));
-    CHECK(slots.word(20, 0) == std::optional<int16_t>(120));
+    CHECK(slots.word(62, 0x12345678u) == std::optional<int16_t>(int16_t{0x5678}));
+    CHECK(slots.word(63, 0x12345678u) == std::optional<int16_t>(int16_t{0x1234}));
+    CHECK(slots.word(20, 0) == std::optional<int16_t>(int16_t{120}));
     CHECK_FALSE(slots.word(64, 0).has_value());
     CHECK_FALSE(slots.word(-1, 0).has_value());
 
@@ -185,7 +185,7 @@ TEST_CASE("scene: a colour word resolved and shaded")
 
     ColourWords moved = colours;
     moved.moveOn(2);
-    CHECK(moved.word(0) == std::optional<int16_t>(0x13));
+    CHECK(moved.word(0) == std::optional<int16_t>(int16_t{0x13}));
     moved.moveOn(2);
     CHECK(moved.bytes.empty());
 
@@ -280,7 +280,7 @@ TEST_CASE("scene: a part's visibility and its commands decoded")
     CHECK(decoded.next(c, reads) == PartStep::Command);
     CHECK(c.operation == PartOperation::None);
     CHECK(c.value == random);
-    CHECK(decoded.colours().word(0) == std::optional<int16_t>(150));
+    CHECK(decoded.colours().word(0) == std::optional<int16_t>(int16_t{150}));
     CHECK(decoded.next(c, reads) == PartStep::Command);
     CHECK(c.operation == PartOperation::ScaleY);
     CHECK(c.value == 0x4000);
