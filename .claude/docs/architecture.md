@@ -410,6 +410,11 @@ x64):
 - **A screen turn** (808, by hand, four turns): setting the mode and the window 5 to 7 ms, the new EGL surface 95 to
   145 ms, the first swap under 4 ms; three frames later one frame of 510 to 575 ms, which is not the test's own work
   (the system's turn, as it seems). The simulation's clock by deadlines carries it.
+- **The classic frame** (M4 step 11, measured 2026-12-20 with the reference frames; `verification.md` "Performance"):
+  the 3D world 24 to 42 ms on average on the E7 (slowest 36 to 128 ms), 12 to 21 ms on the 808 (slowest 19 to
+  40 ms); the cockpit view's overlay 10 to 27 ms more on the E7, 6 to 15 ms on the 808, outside about 1 ms. With the
+  simulation's step (its worst a sixth of its quarter), the 808 draws the original's 16 pictures a second in classic
+  flat with room; the E7 about one picture per step on average, not at its slowest, before any presentation (M8).
 
 #### Debugging from the console (M0 step 6)
 

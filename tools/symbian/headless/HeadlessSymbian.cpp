@@ -232,15 +232,31 @@ bool IoWriteFile(void* context, const char* path, unsigned pathLength, const uns
     {
         return false;
     }
+    // A file of the last run can be held for a moment by the phone's own reader of pictures (the 808 refused one
+    // now and then): asked again for up to 5 s.
     RFile file;
-    if (file.Replace(run.fs, name, EFileWrite) != KErrNone)
+    TInt opened = file.Replace(run.fs, name, EFileWrite);
+    for (TInt tries = 0; opened == KErrInUse && tries < 50; ++tries)
     {
+        User::After(100000);
+        opened = file.Replace(run.fs, name, EFileWrite);
+    }
+    TInt error = opened;
+    if (opened == KErrNone)
+    {
+        error = file.Write(TPtrC8(bytes, static_cast<TInt>(size)));
+        const TInt flushed = file.Flush();
+        error = error != KErrNone ? error : flushed;
+        file.Close();
+    }
+    if (error != KErrNone)
+    {
+        TBuf8<64> line;
+        line.Format(_L8("A file not written: the system's error %d"), error);
+        LogLine(run, line);
         return false;
     }
-    bool ok = file.Write(TPtrC8(bytes, static_cast<TInt>(size))) == KErrNone;
-    ok = file.Flush() == KErrNone && ok;
-    file.Close();
-    return ok;
+    return true;
 }
 
 unsigned long long IoTicks(void* context)

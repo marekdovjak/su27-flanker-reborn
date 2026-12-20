@@ -8,7 +8,7 @@
 # the build to ~/reborn-check/build; TRACES, a folder of reference traces (local material), to ~/reborn-check/traces
 # (the folders beside it that tests/tracks/*.txt name, the flights' own recordings, beside it there); GAME, the game
 # folder, to ~/reborn-check/game (the game's own files: without the shim's, the logs, the debugging files, the CD's
-# music and the intro; sent again only when changed), so the tests that need it run there too (the sim-* flights).
+# music and the intro, with the player's su27.ini; sent again only when changed), so the tests that need it run there too (the sim-* flights).
 set -euo pipefail
 host=${1:?USER@HOST}
 traces=${2:-}
@@ -35,7 +35,7 @@ if [ -n "$game" ] && [ -f "$game/FSIM.LBB" ]; then
     # Sent again only when it changed (its archive's checksum against the Mac's copy's).
     game_tar() {
         tar c -C "$game" --exclude='*.pdb' --exclude='*.log' --exclude='flanker_shim*' --exclude='Flanker.exe' \
-            --exclude='dbg_tags.bin' --exclude='*.ini' --exclude='*.tmp' --exclude='./models' --exclude='./cd' \
+            --exclude='dbg_tags.bin' --exclude='flanker.ini' --exclude='*.tmp' --exclude='./models' --exclude='./cd' \
             --exclude='./LOGO' --sort=name --mtime=0 --owner=0 --group=0 --numeric-owner .
     }
     stamp=$(game_tar | md5sum | cut -d' ' -f1)

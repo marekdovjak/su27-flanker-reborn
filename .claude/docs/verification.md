@@ -416,6 +416,16 @@ and compared on the PC by the same `SimFlight.cmake`). **Verified** 2026-12-19: 
 | B (symbian-platform's Clang, ARMv5T) | EKA2L1 with the E7's firmware, the E7, the 808 |
 | A (GCC 14.2, ARMv5T) | EKA2L1 with the E7's firmware, the E7, the 808 |
 
+The classic renderer's pictures too (M4 step 11; `render-classic.md` "A flight's pictures"): each build flies the
+six flights of pictures (`frame-<flight>` on the desktop, `run-flights.sh` on Symbian) and writes every frame at the
+reference frames' steps with its SHA-256; `tools/compare-pictures.sh` compares each build's manifests and digests (and
+the frames against their digests where they are) with Windows x64 Release's, byte for byte, so a platform's
+difference shows also where the ratchet allows pixels (the cockpit's instruments). `tools/check.sh` does it in every
+part. **Verified** 2026-12-20: all 192 frames of the six flights (both views, the objects drawn) the same byte for
+byte as Windows x64 Release's, which pass the ratchet (the world inside the view the original's in every frame), with
+MSVC x64 Debug, GCC and Clang on Linux, Apple Clang on the Mac (arm64), and A and B in EKA2L1, on the E7 and on the
+808 (the E7 three times and the 808 four with each build, the frames from the phones compared by their digests).
+
 ## Local checks
 
 No CI for now (`decisions.md`, 2026-12-18): the development machine runs every check before a commit that changes
@@ -480,3 +490,33 @@ code.
   than the simulation (not looked into further); step 0, which reads the first map blocks, takes up to 2.5 ms. The
   heap after a flight: about 8 MB, most of it the game's five libraries read whole. On the PC (`reborn-headless
   --time`, Release) a step takes 2 us on average.
+- **M4, the classic frame's time, measured** 2026-12-20 by the headless program's `--pictures --time`
+  (`run-flights.sh`; `render-classic.md` "A flight's pictures": the 3D world, its list made, sorted and drawn with
+  the primitives handed over; the 2D overlay, its list made and drawn; the frames' writing and digests not counted)
+  over the reference frames of the six flights (18 pictures of `AIR1`, 39 of each live flight), builds A and B, the
+  E7 three runs of each, the 808 four; the slowest over the runs and the average of the runs' averages, in ms:
+
+  | Flight (view) | Build | E7 world: slowest, average | E7 overlay | 808 world | 808 overlay |
+  |---|---|---|---|---|---|
+  | `AIR1` (both) | A | 59, 37 | 34, 10 | 36, 19 | 19, 5.9 |
+  | | B | 128, 37 | 38, 12 | 30, 19 | 33, 6.9 |
+  | `AIR1-outside` (F2) | A | 73, 38 | 3.3, 0.9 | 31, 20 | 0.7, 0.5 |
+  | | B | 73, 38 | 2.7, 1.0 | 29, 19 | 0.9, 0.5 |
+  | `T_FTOFF_CLIMB` (F1) | A | 67, 24 | 61, 24 | 19, 12 | 15, 13 |
+  | | B | 61, 25 | 108, 27 | 20, 12 | 23, 15 |
+  | `T_FTOFF_CLIMB-outside` | A | 99, 41 | 2.2, 0.9 | 40, 21 | 1.3, 0.5 |
+  | | B | 96, 42 | 2.6, 1.0 | 38, 21 | 1.7, 0.5 |
+  | `T_FREEF_TURNS` (F1) | A | 36, 26 | 106, 24 | 22, 14 | 26, 13 |
+  | | B | 69, 27 | 65, 26 | 27, 14 | 25, 15 |
+  | `T_FREEF_TURNS-outside` | A | 124, 36 | 1.5, 0.9 | 35, 19 | 0.9, 0.5 |
+  | | B | 124, 37 | 1.7, 1.0 | 37, 19 | 0.8, 0.5 |
+
+  A picture of the world takes 24 to 42 ms on the E7 on average and 12 to 21 ms on the 808 (more outside, where
+  more ground and objects are in view); in the cockpit the overlay adds 10 to 27 ms on the E7 and 6 to 15 ms on the
+  808 (most of it the cockpit's picture copied with its transparent runs), outside about 1 ms. A whole cockpit
+  picture is thus about 50 ms on the E7 and 27 ms on the 808 on average: the 808 holds the original's 16 pictures a
+  second beside the simulation's step (`architecture.md` "The budgets"), the E7 about one picture a step on average
+  and not at its slowest. The slowest picture moves between runs (on the E7 from 49 to 124 ms for the same flight,
+  in different steps; within 10 ms on the 808), as the steps' did: the phone's own interruptions. A and B are alike
+  (B's spread larger on the E7). The heap with the pictures: about 24 MB (their buffers and the models' 4 MB arena
+  beside the simulation's 8 MB). How classic flat runs on Symbian (M8) is decided from these.
