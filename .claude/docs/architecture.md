@@ -105,12 +105,15 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 - **The pictures** as often as the display allows (vsync, 60..240 Hz). Classic flat shows each frame's picture at every
   refresh until the next frame (at most 32 a second, the original's pacing); the modern renderer will draw between
   them (M5).
-- **Smooth motion**, to be decided after measuring both ways in M5. Proposal: the player and the camera interpolated
-  between the two latest 128 Hz states (at most 7.8 ms behind); the other objects, which step at 16 Hz, predicted from
-  their latest state by their speed and turn (the original itself predicts drawn positions this way while playing a
-  track) and eased into the next state when it comes. Interpolating everything one 1/16 s step late would be smoother,
-  but would shift the others against the player by up to 62.5 ms (19 m at 300 m/s): bad for formation flying and the
-  gunsight. Measured in M5.
+- **Smooth motion**, to be decided after measuring both ways in M5 (`roadmap-plan.md` M5 steps 7 and 8). Our live
+  flights force the split to 0 (`decisions.md` 2026-12-19): all eight 128 Hz steps run with each 1/16 s step, so the
+  whole state, the player's included, moves once every 62.5 ms, and the two latest states are always a step apart.
+  The two ways, each for every object and the camera alike: **interpolation**, drawn between the two latest steps, one
+  step (62.5 ms) late but every object at the same moment (the player along its eight 128 Hz poses if the simulation
+  hands them over); **prediction**, moved ahead from the latest step by its speed and turn (the original itself
+  predicts drawn positions so while playing an older track) and eased into the next step when it comes: no delay, but
+  a small correction where the motion changed. Mixing them (the player interpolated, the others predicted) would shift
+  the others against the player by up to 62.5 ms (19 m at 300 m/s): bad for formation flying and the gunsight.
 - **Precision**: the modern renderer takes positions as the simulation's integers and makes them relative to the
   camera before going to `float`; orientations are interpolated as quaternions. The simulation's precision stays the
   original's; only the picture becomes finer.
