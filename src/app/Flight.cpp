@@ -100,6 +100,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     setup.steps = options.steps;
     setup.seed = options.seed;
     setup.split = options.split;
+    setup.rates = options.rates;
     setup.writer = files.writer;
     setup.trace = options.trace.empty() ? nullptr : &files.trace;
     return true;

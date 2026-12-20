@@ -5,7 +5,7 @@
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
 `platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
-`tools/frame-replay` and `tools/headless` (`reborn-headless`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`tools/frame-replay`, `tools/headless` (`reborn-headless`) and `tools/smooth-measure` (with the app); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
@@ -53,6 +53,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/frame-replay/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-replay").
 - `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
   headless").
+- `tools/smooth-measure/CMakeLists.txt` — the desktop tool's target, on `render_modern` so built only with the app
+  (`verification.md` "Performance").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
   by it in EKA2L1 or on a phone and compared here ("Building for Symbian").
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
@@ -93,8 +95,8 @@ tests also compare `core`'s fixed-point math with the original's own routines (`
 about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
-`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay` and
-`tools/headless`),
+`REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
+`tools/headless`, and with `REBORN_BUILD_APP` `tools/smooth-measure`),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine

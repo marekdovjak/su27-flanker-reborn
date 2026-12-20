@@ -415,9 +415,11 @@ pose (`render-modern.md` "Smooth motion"), tested on every platform.
   two steps' move where they disagree), the orientation on by the turn a step of the two latest steps (`power` of the
   turn between them); without the step before, the speed alone. A constant motion and a constant turn come out
   exactly; a turning flight leaves the speed's line by the circle's sagitta.
-- **The correction** (`correctionFrom`, `applyCorrection`): the pose shown less the new prediction at the same moment
-  (the position's difference, the turn between them), added to the new prediction by a share that falls from 1 to 0
-  over its refreshes: each refresh's jump at most the correction over the refreshes.
+- **The correction** (`correctionFrom`, `applyCorrection`, `applyCorrectionShare`): the pose shown less the new
+  prediction at the same moment (the position's difference, the turn between them), added to the new prediction by a
+  share: over refreshes the share falls by 1/refreshes at each, the first refresh's included (each refresh's jump at
+  most the correction over the refreshes, none left after the last); or a share the caller gives (the easing by time:
+  `render-modern.md` "Smooth motion").
 - **The picture's clock** (`PictureClock`): the estimate of a refresh's moment taken as it is when it moved more than
   a limit either way (a clock set anew), else never earlier than the refresh before.
 

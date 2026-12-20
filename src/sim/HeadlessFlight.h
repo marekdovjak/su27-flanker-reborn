@@ -7,6 +7,7 @@
 
 #include "data/Trace.h"
 #include "sim/GameData.h"
+#include "sim/Rates.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -70,8 +71,11 @@ struct FlightSetup
     int64_t steps = -1;                // --steps; -1: a track's own, the controls' trace's, else no limit
     uint32_t seed = 0;                 // --seed
     int32_t split = -1;                // --split; -1: 0
-    std::string_view writer;           // the trace's writer, "<program> <version>"
-    data::TraceSink* trace = nullptr;  // the trace written into it; null: none
+    // --rates: the simulation's rates (sim.md "The rates"); the original's by default. Another is a deliberate
+    // deviation, recorded in the trace's head (`rates`); the per-step quantities are not scaled to it yet.
+    SimRates rates{};
+    std::string_view writer;          // the trace's writer, "<program> <version>"
+    data::TraceSink* trace = nullptr; // the trace written into it; null: none
     // A flight in a window with a trace: its head written here at the end, its scripted controls the script's and the
     // keys the window gave (FlightRun::windowKey) at the steps they were read before; the steps and the end into
     // `trace`. Null: the head into `trace` at the start, the window's keys not kept.
@@ -146,7 +150,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 // The command line of a headless flight (reborn-headless and the Symbian program; reborn's own takes the same):
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
-//   [--time] [--pictures <folder> --picture-steps <manifest>] [--view outside]
+//   [--time] [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <player>+<world>]
 // The pictures and the view are the program's (render/classic's FlightPictures; the outside view's key F2 at step 0).
 struct FlightArguments
 {
@@ -165,7 +169,12 @@ struct FlightArguments
     uint32_t seed = 0;
     int32_t split = -1;
     bool time = false;
+    SimRates rates{}; // --rates 128+16 (the original's), 128+128 or 256+256 (FlightSetup::rates)
 };
+
+// --rates' value: the player's and the world's steps a second, 128+16 (the original's), 128+128 or 256+256; false for
+// any other.
+bool readRates(std::string_view text, SimRates& rates);
 
 // A command line that cannot be run: the reason, and the word it is about (may be empty).
 struct FlightArgumentsError

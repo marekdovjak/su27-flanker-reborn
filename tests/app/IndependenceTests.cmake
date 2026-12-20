@@ -34,6 +34,8 @@ set(reborn_independence_ways
   "smooth-off|keys|--display-clock 144|smooth=off|"
   "smooth-interpolate|keys|--display-clock 144|smooth=interpolate|"
   "smooth-predict|keys|--display-clock 144|smooth=predict|"
+  # The window's frames by the original's pacing (the default moves them onto the steps' moments).
+  "pacing-original|keys|--display-clock 144 --frame-pacing original|smooth=interpolate|"
 )
 
 set(reborn_independence_tests "")

@@ -35,6 +35,8 @@ the RGB comparison (`frames.md` "frame-diff").
   camera, built a little each picture and kept on the GPU, the dots near the camera, drawn in each depth's pass.
 - `src/render/modern/ModernRenderer.h`, `src/render/modern/ModernRenderer.cpp` — the renderer: its programs, the
   tables, the sun's picture and the map's files given, the frames handed over, a picture drawn, a picture captured.
+- `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps (`verification.md`
+  "Performance").
 - `src/render/modern/SmoothMotion.h`, `src/render/modern/SmoothMotion.cpp` — the smooth motion: the latest steps
   kept and paired, the picture's moment, the three ways, the camera composed, the report for the frame times.
 - `src/render/modern/OverlayLayout.h`, `src/render/modern/OverlayLayout.cpp` — the overlay's mapping onto a target,
@@ -158,31 +160,42 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
 The simulation's state moves once a step (1/16 s; our live flights' split is 0, `decisions.md` 2026-12-19) and its
 frames come at most 32 times a second; a display refreshes 60 to 240 times. The smooth motion draws each refresh at
 its own moment, every object and the camera alike, by one of three ways (`smooth` in the settings, `--smooth`;
-`app.md`). Which is the default is Marek's choice after M5 step 8's measurement (`decisions.md` "Waiting" 1).
+`app.md`). Which is the default is Marek's choice after M5 step 8's measurement (`decisions.md` "Waiting" 1; the
+numbers in `verification.md` "Performance").
 
 - **The hand-over** (`takeFrame`): the window gives each simulation frame's snapshot as it ran, whatever is shown
   (`app.md` "A flight in the window"). A frame with a new step is kept beside the latest steps (`kKeptSteps`), its
   objects paired by id with the step before (the same place in the list first, else searched); a frame without a
   step replaces the latest (the same state; its view, camera and palette); steps farther apart than
   `kMostStepsApart` (or at another rate of steps) are a jump of the clock: the steps kept are dropped. Each frame's
-  advance of the flight's time is kept for the frames' spacing (the largest of the latest `kFrameSpans`).
+  advance of the flight's time is kept (the frames' spacing: the largest of the latest `kFrameSpans`), and each new
+  step's lateness (the frame's time past the step's moment: the largest of the latest `kStepLags`).
+- **The steps' lateness bound** (the reach below): a step's state is known only from the first frame after its
+  moment. While the steps' lateness stays within `kAlignedLagUs` (the window's frames on the steps' moments, `app.md`
+  "A flight in the window": the ms's rounding) it is the bound; else the frames' spacing is (a step comes at the
+  latest a frame after its moment). The bound is taken at once when it grows and followed down by `kLagFall` of the
+  picture's time when it falls, so the delay it sets stays even (a late frame lengthens it for a few seconds).
 - **The picture's moment** (each refresh, `refresh`): the latest frame's time plus the loop's clock since that frame
   was due (the pacing's moment, so the frame's time and the loop's clock go on together; `app.md`) times the clock's
   speed (0 stopped: the moment stays). It never goes back from the refresh before unless it moved more than
   `kClockJumpSteps` steps (`scene`'s `PictureClock`).
 - **Off**: the snapshot as it is: the drawn poses (with the original's own prediction of the files below `FM15`) and
   the view's camera; the picture of the classic modes.
-- **Interpolation**: the moment a step and the frames' spacing earlier (a step's state is known only at the frame
-  after its moment; with less the picture would wait at every step), between the two kept steps around it, positions
+- **Interpolation**: the moment a step and the lateness bound earlier (with less the picture would wait at every step:
+  63 ms with the frames on the steps, 94 ms by the original's pacing), between the two kept steps around it, positions
   on the Hermite curve by the steps' speeds, orientations by the shortest turn; never back from the refresh before
   (held instead, as when the delay grows with the time sped up). Behind the newest state by that delay; nothing
   ahead of the simulation.
 - **Prediction**: from the latest step, positions on by its speed (the two latest steps' move where the speed does
-  not describe it), orientations on by the turn of the two latest steps, at most a step and the frames' spacing ahead
+  not describe it), orientations on by the turn of the two latest steps, at most a step and the lateness bound ahead
   (then held until the next frame). When the next step comes, the pose shown at the refresh before is compared with
-  the new prediction at that moment and the difference eased away over `kEaseRefreshes` refreshes (each refresh moves
-  the pose by at most the difference's share); only for objects the last refresh drew (not after classic flat was
-  shown, nor after a jump of the clock).
+  the new prediction at the moment it stood for (back to the step before the latest: several steps can come between
+  two refreshes) and the difference eased away: by default over a step's length of the picture's moment from the pose
+  shown (the same time at every refresh rate; `setEaseUs` another time, `setEaseRefreshes` over so many refreshes),
+  every refresh's share falling with it, the first refresh's included, so a correction made at every refresh (steps
+  as often as refreshes) still fades. Only for objects the last refresh drew (not after classic flat was shown, nor
+  after a jump of the clock) whose pose shown was predicted from two steps: an object's first step after it came (a
+  flight's start, where the aircraft just placed has no speed yet) is taken at once, as a reset.
 - **The poses** are the step's own (`DrawnObject::pose`, without the original's prediction) with its velocity (world
   units a step); positions in doubles of world units, orientations as quaternions (`scene.md` "The smooth motion's
   math"). The step's length is the snapshots' (`stepsPerSecond`), never assumed: at 1/128 s steps the same. An
@@ -200,9 +213,13 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
 - **The report** (`SmoothReport`, the frame times' columns, `app.md` "The frame times"): the moment, the moment the
   poses stand for, how far behind the picture's moment they are in the wall clock's µs, the reach, and prediction's
   correction when a step came (the camera's subject's in units and degrees, the largest of any object, how many).
-  M5 step 8 measures by it. The player's eight 128 Hz poses of a step are not handed over (**planned** if step 8 asks
-  for them: `sim` would give them to the snapshot as a record only, and interpolation would follow them for the
-  player).
+  M5 step 8 measures by it and by `tools/smooth-measure` (the same `SmoothMotion` fed a recorded flight's steps,
+  `verification.md` "Performance"). The player's eight 128 Hz poses of a step are not handed over: they lie on the
+  line between two steps, and interpolation's curve is within 0.02 m of them (measured).
+- **The time sped up** (Ctrl+A, speed 2 to 12): the moment goes on by the clock's speed, the steps a few apart a frame,
+  so the smoothing goes on (the delay in the wall clock's time the steps' over the speed); the window's frames are by
+  the original's pacing then (moved onto the steps only at the normal speed). The clock view's fast time (a second or
+  more a frame, steps farther apart than `kMostStepsApart`) draws the latest frame at once at every frame.
 
 ## The overlay
 
@@ -305,9 +322,11 @@ picture the same with the cockpit's record as without it.
 `tests/gl/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
 draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the
 cockpit's eye and look composed in the subject's axes; prediction exact for a constant motion, held at its reach, a
-slower step's correction eased with each refresh's jump within the correction's share; a new object, a jump of the
-clock and a snapshot not handed over drawn as they are; frames paced every 31 ms with refreshes at 144 Hz: every
-refresh moves a constant motion by the same distance in both ways (no hold, no jump). The math itself:
+slower step's correction eased with each refresh's jump within the correction's share (over refreshes, and over a
+step's time: the share at each moment), an object's first step taken at once; a new object, a jump of the clock and a
+snapshot not handed over drawn as they are; frames paced every 31 ms, or on the steps' moments, with refreshes at
+144 Hz: every refresh moves a constant motion by the same distance in both ways (no hold, no jump), interpolation a
+step and the frames' spacing behind, or a step when on the steps. The math itself:
 `tests/unit/scene/SmoothingTests.cpp` (`scene.md` "Tests"). The same trace with each way: `app-window-smooth-*` and
 `app-window-independence-smooth-*` (`app.md` "Tests").
 

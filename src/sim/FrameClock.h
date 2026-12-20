@@ -50,6 +50,12 @@ public:
     // more than `spare` ms left more than `times` pictures in a row, a level faster.
     int64_t pace(uint32_t nowMs);
     uint32_t present(uint32_t nowMs);
+    // The window's pacing by the steps (app.md "A flight in the window"; never headless, never the steps'): after
+    // `present`, the next picture's due moment moved so that its time is the first ms of the step nearest to where
+    // the period takes it, when that is within half a period (as many pictures as the original's pacing, each step's
+    // state then known at its moment). The move is added to that picture's advance. Only at the normal speed, not in
+    // fast time, not paused; the steps the pictures run are the same.
+    void alignNextToStep();
 
     // The level 0..17 (kept in fast time).
     void setLevel(int32_t newLevel);
@@ -83,6 +89,7 @@ public:
     uint32_t fastTimeStepMs = 0;
     bool paused = false;
     uint16_t speedBeforePause = 0;
+    int32_t alignMs = 0; // alignNextToStep's move, added to the next picture's advance
 
 private:
     int32_t period() const;

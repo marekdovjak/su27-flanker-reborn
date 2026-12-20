@@ -193,6 +193,16 @@ less when it is over by more than 100. The window left pauses the flight (no pic
 speed returns and the first picture's lateness (up to a second) catches up. Setting the time (an empty world's jump)
 drops the lateness and makes the next picture due a period on.
 
+**The window's frames on the steps** (this program's, not the original's; `FrameClock::alignNextToStep`, called by
+the window after `present`, `app.md` "A flight in the window"; never headless): the next picture's due moment is
+moved so that its time is the first ms of the step nearest to where the period takes it, when that lies within half a
+period (and after the time now); the move is added to that picture's advance, so the time and the wall clock go on
+together. As many pictures as the original's pacing (each moved by less than half a period), the levels as they are,
+but each step's state is there at its moment: the modern picture's smooth motion waits a step, not a step and the
+frames' spacing (`render-modern.md` "Smooth motion"). Only at the normal speed, not in fast time, not paused. Our live
+flights' split is forced, so the steps and the trace are the same (`verification.md` "The independence of the
+simulation"); a flight with the clock's split (`--clock-from`) is headless only.
+
 **The key queue** (`KeyQueue`, **read**): 64 slots, 63 keys; a key pushed into a full queue is dropped; a key 0 reads as
 its end.
 
@@ -263,7 +273,25 @@ below `FM15`, else 0 (`FrameClock`); `drawnPrediction` off draws them where the 
 `SimRates` (`src/sim/Rates.h`; decided 2026-12-19, `decisions.md`): the world's steps a second (16: the objects, the
 AI, the older modes' move, the player's 1/16 s step, the clock) and the player's flight-model sub-steps in each (8:
 `FM15`'s 128 Hz move); the time's units are their product. The defaults are the original's and every reference and
-test runs on them; another value is a back door, no option yet. What assumes them and a change would have to scale:
+test runs on them. `--rates <player>+<world>` (`FlightSetup::rates`, `readRates`; `app.md` "The command line") gives
+`128+128` (`{128, 1}`: a world step at each 128 Hz move) or `256+256` (`{256, 1}`): a deliberate deviation for
+measurements (M5 step 8, Marek's candidates for the modern mode), off by default, recorded in the trace's head
+(`rates`, `trace.md`), not decided (`decisions.md` "Waiting"). What follows the rates already: the frame clock's time
+into steps and sub-steps and the split, the snapshot's step length and through it the modern picture's smooth motion.
+What does not, so another rate is not the original's flight (measured 2026-12-20 on `T_FREEF.MIS`: at `128+128` the
+path flies as at the original's rates, the fuel, the engines, the keys' controls, the autopilot and the time of day go
+eight times as fast; at `256+256` the aircraft also flies twice as fast and runs dry in 200 s), and what a real option
+would have to scale by the step's length (a step of its own, larger than a day: every item below, each with care for
+the integers' precision when a step's share becomes 8 or 16 times smaller, and a gate of its own since no reference of
+the original exists at those rates):
+
+- **The flight model's 128 Hz move itself** (for 256 Hz): the position on by the path's step a move (`fmStep`, the
+  1/16 s step's eighth in 1/32 unit), the speed by `accel >> 3` a move, the path turned by its rates a move: all an
+  eighth of the 1/16 s step's, so at 256 moves a second each must halve.
+- **The world's own step at 128 Hz or more**: the objects' and the AI's moves and decisions (M6), the older modes'
+  once-a-step move, the tracks' step records (a track's records are 1/16 s steps: a track plays at 16 Hz whatever the
+  rate), the frame pacing (at most 32 frames a second batch four or eight steps: a frame at each step's moment is
+  needed for the smaller delay, `verification.md` "Performance").
 
 - **Speeds per step**: an object's velocity (1/8 unit per 128 Hz step; the older modes add it once a step), an
   aircraft's velocity and speed (units per 1/16 s), the fine speed and the path's step (an eighth of it a sub-step: the

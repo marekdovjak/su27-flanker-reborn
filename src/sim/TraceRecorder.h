@@ -22,6 +22,7 @@ struct TraceRunInfo
     std::string_view mode;       // "FM10" .. "FM15"
     std::string_view split;      // "none", "forced N" or "clock"
     std::string_view seed;       // the stamp, in decimal
+    std::string_view rates;      // "player <n>, world <n>" when not the original's (sim.md "The rates"); empty: none
     std::span<const data::TraceControl> controls; // the scripted controls (a mission flown by a script)
     bool timeField = false; // the step field time.ms: the time the clock gave the step's frame (the split `clock`)
 };

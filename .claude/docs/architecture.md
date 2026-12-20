@@ -111,24 +111,29 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   between the frames (so far the sky, the ground's bands and the sun) by the smooth motion's way. The loop's clock is
   the wall clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a
   window flight at 60, 144 or 240 Hz, fast and the same each time).
-- **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; the default decided after step 8's
-  measurement, `decisions.md` "Waiting" 1). Our live flights force the split to 0 (`decisions.md` 2026-12-19): all eight
-  128 Hz steps run with each 1/16 s step, so the whole state, the player's included, moves once a step (62.5 ms), and a
-  step's state is known only at the first frame after its moment (frames at most 32 a second). The window hands each
+- **Smooth motion** (built, M5 step 7, `render-modern.md` "Smooth motion"; measured, M5 step 8, `verification.md`
+  "Performance"; the default decided by Marek, `decisions.md` "Waiting" 1). Our live flights force the split to 0
+  (`decisions.md` 2026-12-19): all eight 128 Hz steps run with each 1/16 s step, so the whole state, the player's
+  included, moves once a step (62.5 ms), and a step's state is known only at the first frame after its moment (frames
+  at most 32 a second). The window moves its frames onto the steps' moments (each frame's due moment shifted to the
+  nearest step's first ms when within half a period: as many frames as the original's pacing, `sim.md` "The time
+  loop"; `--frame-pacing original` leaves them), so a step's state is known at its moment. The window hands each
   frame's snapshot to the modern renderer, which keeps the latest steps' and draws each refresh at its own moment (the
   frame's time and the loop's clock since the frame was due), every object and the camera alike (the camera composed
-  from its subject's pose), by one of three ways: **off**, the latest frame as it is (the classic modes' picture);
-  **interpolation**, between the kept steps a step and the frames' spacing behind (about 100 ms at the original's
-  pacing; never ahead of the simulation, every object at the same moment; the player along its eight 128 Hz poses only
-  if step 8 asks for them, the simulation then handing them over as a record); **prediction**, ahead of the latest step
-  by its speed and its turn of the last two steps (the original itself predicts drawn positions so while playing an
-  older track), at most a step and the frames' spacing, and eased into the next step over a few refreshes when it comes:
-  no delay, but a small correction where the motion changed (measured: a tenth of a metre and up to a degree as a roll
-  begins, first numbers in `verification.md` "Performance"). The step's length is always the snapshots' (the
-  simulation's rates are parameters, `decisions.md` 2026-12-19). Mixing the ways (the player interpolated, the others
-  predicted) would shift the others against the player by up to a step (19 m at 300 m/s): bad for formation flying and
-  the gunsight. Nothing of it reaches the simulation: the same trace with each way (`verification.md` "The independence
-  of the simulation").
+  from its subject's pose), by one of three ways: **off**, the latest frame as it is (the classic modes' picture; 30
+  ms behind on average); **interpolation**, between the kept steps a step and the steps' lateness behind (63 ms with
+  the frames on the steps, 94 ms by the original's pacing; never ahead of the simulation, every object at the same
+  moment; the player's 128 Hz poses lie on its curve within 2 cm); **prediction**, ahead of the latest step by its
+  speed and its turn of the last two steps (the original itself predicts drawn positions so while playing an older
+  track), at most a step and the lateness, and eased into the next step over a step's time when it comes: no delay,
+  but a correction where the motion changed (at most 0.1 m and 0.7 degrees, 9 pixels at 720 lines, as a roll begins
+  or ends). A key shows after a step at these rates whatever the way (about 78 ms). The step's length is always the
+  snapshots' (the simulation's rates are parameters, `decisions.md` 2026-12-19): the world at 128 Hz with a frame at
+  each step (modelled, `verification.md` "Performance") brings every way within a few ms (4 to 9 ms behind, a key in
+  12 to 17 ms), but it is not built (`sim.md` "The rates"). Mixing the ways (the player interpolated, the others
+  predicted) would shift the others against the player by up to a step (19 m at 300 m/s): bad for formation flying
+  and the gunsight. Nothing of it reaches the simulation: the same trace with each way and each pacing
+  (`verification.md` "The independence of the simulation").
 - **Precision**: the modern renderer takes positions as the simulation's integers and makes them relative to the
   camera before going to `float`; orientations are interpolated as quaternions. The simulation's precision stays the
   original's; only the picture becomes finer.

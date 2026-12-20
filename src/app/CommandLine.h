@@ -1,6 +1,8 @@
 // The program's command line (.claude/docs/app.md "The command line").
 #pragma once
 
+#include "sim/Rates.h"
+
 #include <cstdint>
 #include <string>
 
@@ -19,13 +21,16 @@ struct Options
     bool glEs2 = false;     // --gl es2: the window's context OpenGL ES 2.0 (--gl core: desktop GL 3.3, the default)
 
     // A flight, in the window or without (app.md "A flight in the window", "A flight without a window").
-    std::string play;         // --play <track>: a track played
-    std::string mission;      // --mission <file>: a mission flown
-    bool headless = false;    // --headless: no window, the steps as fast as they run
-    std::string trace;        // --trace <file>: the state trace written there; empty: none
-    int64_t steps = -1;       // --steps <n>: at most n steps; -1: a track's own
-    uint32_t seed = 0;        // --seed <n>: a mission's stamp (the original takes the system's time)
-    int32_t split = -1;       // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
+    std::string play;      // --play <track>: a track played
+    std::string mission;   // --mission <file>: a mission flown
+    bool headless = false; // --headless: no window, the steps as fast as they run
+    std::string trace;     // --trace <file>: the state trace written there; empty: none
+    int64_t steps = -1;    // --steps <n>: at most n steps; -1: a track's own
+    uint32_t seed = 0;     // --seed <n>: a mission's stamp (the original takes the system's time)
+    int32_t split = -1;    // --split <n>: FM15's 1/128 s part of every step, 0..7; -1: 0
+    // --rates <player>+<world>: the player's flight model's and the world's steps a second, 128+16 (the original's,
+    // the default), 128+128 or 256+256: a deliberate deviation for measurements (sim.md "The rates")
+    sim::SimRates rates{};
     std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
     std::string clockFrom;    // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
@@ -46,6 +51,9 @@ struct Options
     int64_t irregularRefreshes = -1;
     std::string look;   // --look smooth|flat: the modern picture's look; empty: the settings'
     std::string smooth; // --smooth off|interpolate|predict: the modern picture's smooth motion; empty: the settings'
+    // --frame-pacing steps|original: the window's frames moved onto the steps' moments (the default) or the
+    // original's pacing as it is (app.md "A flight in the window")
+    bool alignFrames = true;
     // --pictures with --renderer modern without --headless: the flight as headless's, the modern pictures drawn in a
     // hidden window at --size (default 640 x 480) beside the classic frames (set by parseCommandLine).
     bool modernPictures = false; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals

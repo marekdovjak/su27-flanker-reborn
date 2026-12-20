@@ -348,6 +348,7 @@ int runFlightLine(Io& io, const char* line, unsigned length)
     setup.steps = arguments.steps;
     setup.seed = arguments.seed;
     setup.split = arguments.split;
+    setup.rates = arguments.rates;
     setup.writer = "reborn-headless " REBORN_VERSION;
     setup.trace = tracing ? &trace : nullptr;
     setup.time = arguments.time;
