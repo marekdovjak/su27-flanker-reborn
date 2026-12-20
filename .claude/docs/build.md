@@ -332,10 +332,11 @@ six flies the flight with `reborn --headless --pictures` and compares its frames
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
 `headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
-line of `reborn`: `app-play-no-game`, `app-play-no-headless`,
+line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, `app-press-no-flight`,
 `app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
-`app-pictures-no-flight`, `app-view-flight`; with the game `app-play` and
-`app-play-missing` (`app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
+`app-pictures-no-flight`, `app-view-flight`; with the game `app-play` and `app-play-missing`, and the flights in the
+window `app-window-keys`, `app-window-press`, `app-window-capture` (`tests/tools/WindowFlight.cmake`, a few seconds
+each, one at a time; skipped where no window opens; `app.md` "Tests"). Which tests exist and what they prove: `verification.md`.
 
 ## The style
 

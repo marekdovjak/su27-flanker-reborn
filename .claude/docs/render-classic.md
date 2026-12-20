@@ -212,6 +212,8 @@ clamp and have no mipmaps, as these). Built only with the app (it needs `render_
   (`glReadPixels`, RGBA, the bottom row first); false when the framebuffer is not complete or GL reports an error.
   The data viewer writes it as its capture (`app.md` "The capture"); `ctest` compares it pixel for pixel with the
   converted picture, which checks the shader's lookup too.
+- A flight in the window gives it each frame's picture and palette and draws it at every refresh of the display
+  (`app.md` "A flight in the window"); `app-window-capture` compares its capture with the 8-bit picture it was given.
 
 ## Units and spaces
 

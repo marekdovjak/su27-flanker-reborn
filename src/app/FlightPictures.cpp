@@ -20,8 +20,6 @@ namespace
 {
 constexpr std::string_view kFsimName = "FSIM.LBB";
 constexpr std::string_view kSunPictureName = "sun.img";
-constexpr uint16_t kWidth = 640;
-constexpr uint16_t kHeight = 480;
 
 // The world's pictures and primitives start in an empty frame: what lies outside the view is the 2D overlay's.
 class VectorSink final : public data::TraceSink
@@ -196,12 +194,18 @@ void FlightPictures::picture(sim::World& world)
             }
         }
     }
+    // A window's flight draws every picture; only those the manifest names are written.
+    const bool drawn = wanted || (everyPicture_ && draw_);
     scene::OverlayState start{};
     render::classic::Rasteriser raster;
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     records_.clear();
     Recorder recorder(records_);
-    if (wanted)
+    if (drawn && !snapshot_->viewDrawn)
+    {
+        target_.assign(target_.size(), 0); // no subject: nothing of the world
+    }
+    if (drawn && snapshot_->viewDrawn)
     {
         // The world drawn as the original's DrawScene draws it into the 3D world's frame.
         const scene::ViewCamera& c = snapshot_->camera;
@@ -238,7 +242,7 @@ void FlightPictures::picture(sim::World& world)
     {
         scene::buildOverlay(*overlay_, start, *overlayData_, scene_.cockpitPictures, scene_.views, scene_.cockpitShown,
                             world);
-        if (wanted)
+        if (drawn)
         {
             // The overlay over the world: each item recorded as its call, then drawn.
             std::array<render::classic::Corner, 4> corners{};
@@ -312,12 +316,37 @@ void FlightPictures::writeFrame(const sim::World& world)
     ++written_;
 }
 
+bool FlightPictures::writeShownFrame(const sim::World& world, const std::string& path, std::string& error) const
+{
+    data::FrameInputs inputs;
+    scene::addFrameInputs(*snapshot_, inputs);
+    const data::TraceProperty properties[] = {{"writer", writer_},
+                                              {"flight", world.playing ? "track" : "mission"},
+                                              {"flight.file", flightFile_},
+                                              {"mode", data::missionVersionText(world.version)}};
+    const data::FrameHeadSpec head{kWidth, kHeight, target_, &snapshot_->palette, properties, &inputs};
+    VectorSink sink;
+    data::FrameWriter writer(sink);
+    writer.begin(head);
+    const data::FrameWriteError result = writer.finish();
+    if (result != data::FrameWriteError::None)
+    {
+        error = path + ": the frame cannot be made: " + std::string(data::frameWriteErrorText(result));
+        return false;
+    }
+    return writeWholeFile(path, sink.bytes_, error);
+}
+
 bool FlightPictures::finish(std::string& error)
 {
     if (!error_.empty())
     {
         error = error_;
         return false;
+    }
+    if (!manifest_)
+    {
+        return true;
     }
     std::string written;
     const std::span<const uint8_t> bytes(reinterpret_cast<const uint8_t*>(manifestOut_.data()), manifestOut_.size());

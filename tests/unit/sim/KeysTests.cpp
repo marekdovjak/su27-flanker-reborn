@@ -499,3 +499,83 @@ TEST_CASE("track: a record of the controls without its written bits ends it afte
     CHECK(world.input.pitch == 0);
     CHECK(world.clock == 1000u);
 }
+
+TEST_CASE("window keys: the codes of the keys' places, the extended keys, the system's keys")
+{
+    WindowKeys keys;
+    std::array<uint8_t, 2> codes{};
+    const auto pressed = [&](uint16_t place) { return keys.pressed(place, codes) == 1 ? codes[0] : uint8_t{0}; };
+    const auto released = [&](uint16_t place) { return keys.released(place, codes) == 1 ? codes[0] : uint8_t{0}; };
+    constexpr uint16_t e = WindowKeys::kExtended;
+
+    CHECK(pressed(0x1E) == kKeyA);
+    CHECK(released(0x1E) == (kKeyA | kKeyReleased));
+    CHECK(pressed(0x1E) == kKeyA); // the keyboard's repeat: pressed again
+    CHECK(pressed(e | 0x48) == kKeyUp);
+    CHECK(released(e | 0x48) == (kKeyUp | kKeyReleased));
+    CHECK(pressed(e | 0x47) == kKeyHome);
+    CHECK(pressed(e | 0x53) == kKeyDelete);
+    CHECK(pressed(0x48) == kKeyNum8);        // the numpad's 8 is not the arrow
+    CHECK(pressed(e | 0x1D) == kKeyAlt);     // the right Ctrl: the code of Alt
+    CHECK(pressed(e | 0x45) == kKeyNumLock); // NumLock, as Pause
+    CHECK(pressed(0x45) == kKeyNumLock);
+    CHECK(pressed(e | 0x35) == kKeyNumSlash);
+    CHECK(pressed(e | 0x1C) == kKeyF2); // the numpad's Enter: F2's code (bit 5 set)
+    CHECK(pressed(0x1D) == kKeyCtrl);
+    CHECK(pressed(0x44) == kKeyF10);
+    CHECK(keys.released(0x44, codes) == 0); // F10 let go is the system's
+
+    // The Alts and every key while one is held are the system's.
+    CHECK(keys.pressed(0x38, codes) == 0);
+    CHECK(keys.pressed(0x30, codes) == 0);
+    CHECK(keys.released(0x30, codes) == 0);
+    CHECK(keys.pressed(e | 0x38, codes) == 0);
+    CHECK(keys.released(0x38, codes) == 0);
+    CHECK(keys.pressed(0x30, codes) == 0); // the right Alt still held
+    CHECK(keys.released(e | 0x38, codes) == 0);
+    CHECK(pressed(0x30) == kKeyB);
+}
+
+TEST_CASE("window keys: the Shifts let go each, or both with the last")
+{
+    WindowKeys keys;
+    std::array<uint8_t, 2> codes{};
+    REQUIRE(keys.pressed(0x2A, codes) == 1);
+    CHECK(codes[0] == kKeyLeftShift);
+    REQUIRE(keys.pressed(0x36, codes) == 1);
+    CHECK(codes[0] == kKeyRightShift);
+    REQUIRE(keys.released(0x36, codes) == 1); // the left one still held: only its own
+    CHECK(codes[0] == (kKeyRightShift | kKeyReleased));
+    REQUIRE(keys.pressed(0x36, codes) == 1);
+    REQUIRE(keys.released(0x2A, codes) == 1);
+    CHECK(codes[0] == (kKeyLeftShift | kKeyReleased));
+    REQUIRE(keys.released(0x36, codes) == 1);
+    CHECK(codes[0] == (kKeyRightShift | kKeyReleased));
+    CHECK(keys.released(0x36, codes) == 0); // nothing queued any more
+
+    // A Shift pressed while an Alt is held is not queued; let go after the Alt, the other's let go is the last's.
+    REQUIRE(keys.pressed(0x2A, codes) == 1);
+    CHECK(keys.pressed(0x38, codes) == 0);
+    CHECK(keys.pressed(0x36, codes) == 0);
+    CHECK(keys.released(0x38, codes) == 0);
+    CHECK(keys.released(0x2A, codes) == 1); // the right one held: the left one's own
+    CHECK(codes[0] == (kKeyLeftShift | kKeyReleased));
+    CHECK(keys.released(0x36, codes) == 0); // never queued
+}
+
+TEST_CASE("window keys: a script's key given as the window's comes back as its code")
+{
+    for (uint32_t code = 1; code < 0x80; ++code)
+    {
+        if ((code >= 0x5A && code < kKeyHome) || code > kKeyNumSlash || code == kKeyExtended6A ||
+            code == kKeyExtended75)
+        {
+            continue; // codes no key's place gives
+        }
+        WindowKeys keys;
+        std::array<uint8_t, 2> codes{};
+        const uint8_t key = static_cast<uint8_t>(code);
+        const size_t count = keys.pressed(windowScanCode(key), codes); // Alt's code as the right Ctrl
+        CHECK((count == 1 && codes[0] == key));
+    }
+}

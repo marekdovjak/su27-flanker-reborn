@@ -1,0 +1,128 @@
+# A flight in reborn's window checked against the same flight headless (verification.md "The independence of the
+# simulation", "Record and replay"):
+#   MODE keys   the window's flight given a key script (--keys) and a step limit, then the same command line
+#               headless: the two traces the same
+#   MODE press  the window's flight given keys as the window's own (--press, by picture: the keys a pilot presses),
+#               its trace written; then headless from that trace's controls (--controls-from): the same trace
+#   MODE capture  the window's last picture read back through the frame presenter (--capture): every pixel the
+#               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
+#               with the same flight's picture of that step written headless (--pictures), only reported: the
+#               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
+# Without the game, or where no window can be opened (no display), the test says so in a line ctest reports as
+# skipped. Every run has a time limit; the window closes itself after FRAMES pictures at most (--frames; also
+# --steps, Escape).
+#   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DGAME=<folder>
+#         -DMODE=keys|press|capture -DMISSION=<file> "-DARGS=<the flight's arguments>" -DFRAMES=<n> -DOUT=<folder>
+#         -DNAME=<test> -P WindowFlight.cmake
+cmake_minimum_required(VERSION 3.28)
+
+if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
+  message("Window flight skipped: no game folder (REBORN_GAME_DIR '${GAME}')")
+  return()
+endif()
+
+separate_arguments(arguments UNIX_COMMAND "${ARGS}")
+file(MAKE_DIRECTORY "${OUT}")
+set(window_trace "${OUT}/${NAME}-window.trace")
+set(headless_trace "${OUT}/${NAME}-headless.trace")
+file(REMOVE "${window_trace}" "${headless_trace}")
+
+# The window's flight: at most FRAMES pictures, and a minute of the wall clock.
+set(capture "${OUT}/${NAME}-window.bmp")
+set(capture_arguments "")
+if(MODE STREQUAL "capture")
+  file(REMOVE "${capture}")
+  set(capture_arguments --capture "${capture}")
+endif()
+execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${arguments} --frames ${FRAMES}
+    --trace "${window_trace}" ${capture_arguments}
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+if(NOT result STREQUAL "0")
+  if("${output}${errors}" MATCHES "The video cannot be started|No window with OpenGL")
+    message("Window flight skipped: no window here (${output}${errors})")
+    return()
+  endif()
+  message("${output}${errors}")
+  message(FATAL_ERROR "reborn's window flight ended with ${result}")
+endif()
+message("The window's flight: ${output}${errors}")
+
+# The same flight headless.
+if(MODE STREQUAL "capture")
+  # The picture of the step the window showed last, written headless (a picture after each step: one step more).
+  if(NOT "${output}${errors}" MATCHES "the picture of step ([0-9]+),")
+    message(FATAL_ERROR "The window's flight wrote no capture")
+  endif()
+  set(step "${CMAKE_MATCH_1}")
+  string(REGEX REPLACE "\\.bmp$" "-frame.bmp" shown "${capture}")
+  execute_process(COMMAND "${CHECK}" --frame "${shown}" "${capture}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("The presenter's picture against the picture it was given: ${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The window shows another picture than the classic renderer drew")
+  endif()
+  math(EXPR steps "${step} + 2")
+  set(folder "${OUT}/${NAME}-headless")
+  file(REMOVE_RECURSE "${folder}")
+  file(MAKE_DIRECTORY "${folder}")
+  file(WRITE "${OUT}/${NAME}-manifest.txt" "step ${step}\n")
+  set(headless_arguments "")
+  set(skip FALSE)
+  foreach(argument IN LISTS arguments)
+    if(skip)
+      set(skip FALSE)
+    elseif(argument STREQUAL "--steps")
+      set(skip TRUE)
+    else()
+      list(APPEND headless_arguments "${argument}")
+    endif()
+  endforeach()
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${headless_arguments} --headless
+      --steps ${steps} --pictures "${folder}" --picture-steps "${OUT}/${NAME}-manifest.txt"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  if(NOT result STREQUAL "0")
+    message("${output}${errors}")
+    message(FATAL_ERROR "reborn --headless ended with ${result}")
+  endif()
+  file(GLOB frames "${folder}/0*.bmp")
+  if(NOT frames)
+    message(FATAL_ERROR "reborn --headless wrote no picture of step ${step}")
+  endif()
+  execute_process(COMMAND "${CHECK}" --frame ${frames} "${capture}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("Against the headless picture of step ${step} (reported only): ${output}${errors}")
+  return()
+elseif(MODE STREQUAL "keys")
+  set(headless_arguments ${arguments})
+elseif(MODE STREQUAL "press")
+  # The window's keys replayed from its trace; the seed and the split as the window's.
+  set(headless_arguments "")
+  set(skip FALSE)
+  foreach(argument IN LISTS arguments)
+    if(skip)
+      set(skip FALSE)
+    elseif(argument STREQUAL "--press")
+      set(skip TRUE)
+    else()
+      list(APPEND headless_arguments "${argument}")
+    endif()
+  endforeach()
+  list(APPEND headless_arguments --controls-from "${window_trace}")
+else()
+  message(FATAL_ERROR "MODE must be keys, press or capture: '${MODE}'")
+endif()
+execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${headless_arguments} --headless
+    --trace "${headless_trace}"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+if(NOT result STREQUAL "0")
+  message("${output}${errors}")
+  message(FATAL_ERROR "reborn --headless ended with ${result}")
+endif()
+message("Headless: ${output}${errors}")
+
+execute_process(COMMAND "${DIFF}" "${window_trace}" "${headless_trace}"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+message("${output}${errors}")
+if(NOT result STREQUAL "0")
+  message(FATAL_ERROR "The window's trace and the headless one differ (trace-diff ${result})")
+endif()

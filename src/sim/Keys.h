@@ -5,6 +5,8 @@
 
 #include "core/Types.h"
 
+#include <array>
+
 namespace reborn::sim
 {
 
@@ -156,5 +158,28 @@ bool isTrackViewKey(uint8_t key);
 // commands; without them, while the player may command, the cockpit's keys and the aircraft's commands; then the keys
 // that always act (the smoke trails: planned with the effects; the pause and the views: the clock's and the picture's).
 void handleKey(World& world, uint8_t key);
+
+// The window's key messages as the original turns them into its key queue's codes (sim.md "The window's keys"). A key
+// comes by its place on the keyboard: the PC keyboard's scan code (set 1), kExtended added for an extended key (its
+// 0xE0 prefix), whatever the layout. The keyboard's repeat of a key held comes as that key pressed again.
+class WindowKeys
+{
+public:
+    static constexpr uint16_t kExtended = 0x100;
+
+    // A key pressed (or repeated), a key let go: the codes for the key queue (none, one, or two when the last Shift
+    // let go lets go of both) into `codes`, their count.
+    size_t pressed(uint16_t scanCode, std::array<uint8_t, 2>& codes);
+    size_t released(uint16_t scanCode, std::array<uint8_t, 2>& codes);
+
+private:
+    uint8_t altsHeld_ = 0;     // bit 0 the left Alt, bit 1 the right Alt
+    uint8_t shiftsHeld_ = 0;   // bit 0 the left Shift, bit 1 the right Shift
+    uint8_t shiftsQueued_ = 0; // the Shifts whose press the key queue holds and whose let go it does not yet
+};
+
+// The place of a key queue's code (a script's key given as the window's key): the scan code WindowKeys turns into it,
+// the right Ctrl for the code of Alt (the Alts are the system's keys).
+uint16_t windowScanCode(uint8_t code);
 
 } // namespace reborn::sim

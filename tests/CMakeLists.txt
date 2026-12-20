@@ -403,11 +403,18 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-capture-no-file COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --view --capture)
   set_tests_properties(app-capture-no-file PROPERTIES PASS_REGULAR_EXPRESSION "--capture needs a value")
 
-  # A flight's command line: the game, --headless and a mission's --steps needed; a track's own seed.
+  # A flight's command line: the game and a headless mission's --steps needed; a track's own seed; what only a
+  # headless flight takes, what only the window's.
   add_test(NAME app-play-no-game COMMAND reborn --play AIR1.TRK --headless)
   set_tests_properties(app-play-no-game PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs the game")
-  add_test(NAME app-play-no-headless COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK)
-  set_tests_properties(app-play-no-headless PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs --headless")
+  add_test(NAME app-window-clock COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --clock-from a.trace)
+  set_tests_properties(app-window-clock PROPERTIES PASS_REGULAR_EXPRESSION
+    "--clock-from, --irregular-pictures and --pictures need --headless")
+  add_test(NAME app-press-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --press H@1)
+  set_tests_properties(app-press-headless PROPERTIES PASS_REGULAR_EXPRESSION "--press needs the window")
+  add_test(NAME app-press-no-flight COMMAND reborn --press H@1)
+  set_tests_properties(app-press-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-trace-no-flight COMMAND reborn --trace a.trace)
   set_tests_properties(app-trace-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-mission-no-steps COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless)
@@ -461,6 +468,31 @@ if(REBORN_BUILD_APP)
     add_test(NAME app-play-missing COMMAND reborn --game ${REBORN_GAME_DIR} --play NOSUCH.TRK --headless)
     set_tests_properties(app-play-missing PROPERTIES
       PASS_REGULAR_EXPRESSION "NOSUCH\\.TRK: cannot be read")
+
+    # A flight in the window (app.md "A flight in the window"; each shows a window for a few seconds, skipped where
+    # none can open): T_FREEF.MIS given a key script, faster by Ctrl+A, F2 and F1 on the way, the same trace as
+    # headless; T_FTOFF.MIS flown by keys given as the window's (a take-off: the throttle, the stick, the gear, a
+    # Shift, the flaps, the autopilot, the views, Escape at the end), the same trace again from its own controls
+    # headless; T_FREEF.MIS's last picture in the window, read back through the frame presenter, the same as headless.
+    if(TARGET trace-diff)
+      set(window_test ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
+        -DCHECK=$<TARGET_FILE:reborn_capture_check> "-DGAME=${REBORN_GAME_DIR}"
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/window)
+      add_test(NAME app-window-keys
+        COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-keys -DFRAMES=400
+          "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      add_test(NAME app-window-press
+        COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-press -DFRAMES=300
+          "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      add_test(NAME app-window-capture
+        COMMAND ${window_test} -DMODE=capture -DMISSION=T_FREEF.MIS -DNAME=app-window-capture -DFRAMES=60
+          "-DARGS=--seed 1234 --keys H@8,Left@30+10"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      set_tests_properties(app-window-keys app-window-press app-window-capture PROPERTIES
+        SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
+    endif()
 
     # A capture of a cockpit picture (a relative name: into the user's folder given) and of the start picture (a
     # path), drawn in a hidden window, each equal to the converted picture.

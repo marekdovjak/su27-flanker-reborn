@@ -4,9 +4,9 @@
 
 What the program needs of the system, behind one interface: the program's start, the window and its GL context,
 input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows now, macOS, iOS, Android
-later), `symbian` (native, **planned** for M8). State (M2 step 4): the SDL backend with one window (shown or hidden),
-OpenGL 3.3 core, the keys Escape, the arrows left and right, Page Up and Down, Home, End and F1..F12, reading and
-writing a file, the user's folder, the log.
+later), `symbian` (native, **planned** for M8). State (M4 step 10): the SDL backend with one window (shown or hidden),
+OpenGL 3.3 core, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
+lost and had again, a clock in milliseconds and a sleep, reading and writing a file, the user's folder, the log.
 
 ## Scope
 
@@ -16,7 +16,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 ## Key Files
 
 - `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `Window`,
-  `glProcAddress`, `Key`, `Event`, `pollEvent`, `userFolder`, `makeFolder`, `InputFile`, `OutputFile`.
+  `glProcAddress`, `Key`, `Event`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `sleep`, `userFolder`,
+  `makeFolder`, `InputFile`, `OutputFile`.
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
@@ -32,8 +33,17 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   buffer, high pixel density, resizable; vsync adaptive where the driver has it, else plain. `pixelSize` gives the
   drawing area in pixels, `setTitle` names it. `WindowSettings::hidden` makes one that is never shown: its context
   draws only off the window (the viewer's capture with `--frames 0`, `app.md`).
-- **Keys** are known by their place on the keyboard (scancodes), whatever the layout, as the original reads them.
-  Only the keys the program uses are named; the others come as `Key::Unknown`.
+- **Keys** are known by their place on the keyboard (scancodes), whatever the layout, as the original reads them. A key
+  event gives the place as the PC keyboard's scan code (set 1; `kScanCodeExtended`, `0x100`, added for a key whose code
+  follows `0xE0`: the arrows, Home, End, Page Up and Down, Insert, Delete, the right Ctrl and Alt, the numpad's / and
+  Enter, the Windows keys), 0 for a key the PC keyboard has not; the SDL backend maps SDL's scancodes (the USB usage
+  codes) to them by a table. The keys the program itself uses are also named (`Key`: Escape, the arrows left and
+  right, Page Up and Down, Home, End, F1..F12); the others come as `Key::Unknown`. A key held repeats as the
+  keyboard repeats it (`repeat` set).
+- **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
+  `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
+  keys let go.
+- **The time**: `milliseconds` a monotonic clock (SDL's ticks), `sleep` waits at least so many milliseconds.
 - **Files**: `InputFile` reads a file from its start to its end, `OutputFile` writes one from its start (made, or
   emptied when it is there; `close` says whether the last bytes were written), the path in UTF-8. A failed open
   leaves the system's reason in `lastError()` without the path (SDL's "Couldn't open <path>:" is cut off), so the

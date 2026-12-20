@@ -70,7 +70,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             options.headless = true;
         }
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
-                 argument == "--controls-from" || argument == "--keys" || argument == "--clock-from")
+                 argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
+                 argument == "--press")
         {
             std::string_view text;
             if (!value(text))
@@ -79,7 +80,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             if (text.empty())
             {
-                error = std::string(argument) + (argument == "--keys" ? " needs a script" : " needs a file");
+                error = std::string(argument) +
+                        (argument == "--keys" || argument == "--press" ? " needs a script" : " needs a file");
                 return false;
             }
             std::string& target = argument == "--play"         ? options.play
@@ -87,6 +89,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--trace"      ? options.trace
                                   : argument == "--keys"       ? options.keys
                                   : argument == "--clock-from" ? options.clockFrom
+                                  : argument == "--press"      ? options.press
                                                                : options.controlsFrom;
             target = text;
         }
@@ -167,12 +170,13 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--view needs the game: --game <folder>";
         return false;
     }
-    if (!options.capture.empty() && !options.view)
+    const bool flight = !options.play.empty() || !options.mission.empty();
+    if (!options.capture.empty() && !options.view && (!flight || options.headless))
     {
-        error = "--capture needs --view: it writes the viewer's page";
+        error = "--capture needs --view or a flight in the window: it writes the viewer's page or the flight's last "
+                "picture";
         return false;
     }
-    const bool flight = !options.play.empty() || !options.mission.empty();
     if (flight && options.view)
     {
         // With a flight --view names the view flown in: only the outside view for now.
@@ -200,14 +204,21 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "a flight needs the game: --game <folder>";
         return false;
     }
-    if (flight && !options.headless)
+    if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0 || !options.press.empty()))
     {
-        error = "a flight needs --headless for now: the flight's picture comes later";
+        error = "--headless, --trace, --steps and --press need a flight: --play <track> or --mission <file>";
         return false;
     }
-    if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0))
+    if (flight && !options.headless &&
+        (!options.clockFrom.empty() || options.irregularPictures >= 0 || !options.pictures.empty()))
     {
-        error = "--headless, --trace and --steps need a flight: --play <track> or --mission <file>";
+        error = "--clock-from, --irregular-pictures and --pictures need --headless: the window's flight runs by its "
+                "own clock and shows its pictures";
+        return false;
+    }
+    if (options.headless && !options.press.empty())
+    {
+        error = "--press needs the window: it gives the window's keys (without --headless)";
         return false;
     }
     if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() ||
@@ -246,9 +257,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--view outside and --controls-from: the view's key and the trace's controls, one script at a time";
         return false;
     }
-    if (!options.mission.empty() && options.steps < 0)
+    if (!options.mission.empty() && options.headless && options.steps < 0 && options.controlsFrom.empty())
     {
-        error = "--mission needs --steps: a mission flown without a pilot has no end of its own yet";
+        error = "--mission needs --steps (or --controls-from, whose trace's steps it runs) with --headless: a mission "
+                "flown without a pilot has no end of its own yet";
         return false;
     }
     return true;
@@ -257,24 +269,32 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
 const char* usage()
 {
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
+           "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
+           "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
+           "              [--view outside] [--capture <file>] [--frames <n>]       (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
-           "       (both flights also [--pictures <folder> --picture-steps <manifest>] [--view outside])\n"
+           "       (both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside])\n"
+           "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
+           "  view; S pauses, Ctrl+A speeds the time up; Escape (or closing the window) ends the flight\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
            "  --view [<file>]   the data viewer: the game's palette, pictures and fonts, from the page of the file\n"
            "                    (sw00.img, SU27.PCX, fint8x16.fnt, palette, ...); keys: Right, Left, Page Down,\n"
            "                    Page Up, Home, End, Escape\n"
            "  --capture <file>  writes the first page shown as a BMP into the user's folder (a relative name) or\n"
-           "                    the path given; with --frames 0 without showing it\n"
+           "                    the path given; with --frames 0 without showing it; with a flight in the window\n"
+           "                    the last picture shown, at the flight's end\n"
            "  --user <folder>   the user's folder, in place of the system's\n"
-           "  --frames <n>      end after n pictures (for tests)\n"
+           "  --frames <n>      end after n pictures (a flight's: its frames; for tests)\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
            "  --headless        no window: the flight's steps as fast as they run\n"
+           "  --press <script>  keys given as the window's: Name@picture[+pictures],... (for tests)\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
-           "  --steps <n>       at most n steps (a track: up to its last record)\n"
+           "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its\n"
+           "                    trace's steps; in the window: no limit)\n"
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"

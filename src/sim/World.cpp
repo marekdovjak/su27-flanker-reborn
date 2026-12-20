@@ -286,14 +286,16 @@ bool World::endFrame()
     return false;
 }
 
-void KeyQueue::push(uint8_t key)
+bool KeyQueue::push(uint8_t key)
 {
     slots_[write_] = key;
     const size_t next = (write_ + 1) % kSlots;
-    if (next != read_)
+    if (next == read_)
     {
-        write_ = next;
+        return false;
     }
+    write_ = next;
+    return true;
 }
 
 uint8_t KeyQueue::pop()
@@ -340,14 +342,7 @@ FrameEnd World::runSteps(int64_t advanceMs, FrameListener* listener)
     const uint32_t target = frameClock.steps;
     for (;;)
     {
-        for (uint8_t key = keyQueue.pop(); key != 0; key = keyQueue.pop())
-        {
-            if (track.playing() && isTrackViewKey(key))
-            {
-                trackViewKeysDropped = true;
-            }
-            handleKey(key);
-        }
+        readKeys();
         if (target < clock)
         {
             break;
@@ -368,6 +363,18 @@ FrameEnd World::runSteps(int64_t advanceMs, FrameListener* listener)
     }
     predictDrawnPoses();
     return endFrame() ? FrameEnd::FlightEnded : FrameEnd::Going;
+}
+
+void World::readKeys()
+{
+    for (uint8_t key = keyQueue.pop(); key != 0; key = keyQueue.pop())
+    {
+        if (track.playing() && isTrackViewKey(key))
+        {
+            trackViewKeysDropped = true;
+        }
+        handleKey(key);
+    }
 }
 
 void World::predictDrawnPoses()

@@ -1,12 +1,14 @@
 // Su-27 Flanker Reborn: the program (.claude/docs/app.md). So far: the command line, the check of the game folder,
-// a window with a GL 3.3 context cleared to one colour, F12 logged; the data viewer and its capture; a flight run
-// without a window and its state trace.
+// a window with a GL 3.3 context cleared to one colour, F12 logged; the data viewer and its capture; a flight in the
+// window, or without one, and its state trace.
 #include "app/Capture.h"
 #include "app/CommandLine.h"
+#include "app/Display.h"
 #include "app/Files.h"
 #include "app/Flight.h"
 #include "app/GameCheck.h"
 #include "app/ViewerPages.h"
+#include "app/WindowFlight.h"
 #include "data/GameFiles.h"
 #include "platform/Platform.h"
 #include "render/classic/FramePresenter.h"
@@ -36,10 +38,6 @@ enum ExitCode : int
     kExitFailed = 1,      // the game was not found, or its data, the window, GL or the capture could not be had
     kExitCommandLine = 2, // a wrong command line
 };
-
-// The user's folder's parts on the platform (Windows: %APPDATA%\<organisation>\<application>).
-constexpr const char* kUserOrganisation = "Su27 Flanker Reborn";
-constexpr const char* kUserApplication = "Reborn";
 
 // The data viewer's state: its pages and the one shown.
 struct Viewer
@@ -93,53 +91,23 @@ int run(const reborn::app::Options& options, Viewer* viewer)
         logf("Ended after 0 pictures");
         return kExitOk;
     }
-    if (!platform::startVideo())
-    {
-        logf("The video cannot be started: %s", platform::lastError());
-        return kExitFailed;
-    }
-    platform::Window window;
+    app::Display display;
     platform::WindowSettings settings;
     settings.title = "Su-27 Flanker Reborn";
     settings.hidden = options.frames == 0;
-    if (!window.open(settings))
+    if (!display.open(settings, viewer != nullptr))
     {
-        logf("No window with OpenGL 3.3: %s", platform::lastError());
-        platform::stopVideo();
         return kExitFailed;
     }
-    render::gl::Functions gl;
-    const char* missing = "";
-    if (!render::gl::load(gl, &missing))
-    {
-        logf("The OpenGL driver lacks %s", missing);
-        window.close();
-        platform::stopVideo();
-        return kExitFailed;
-    }
-    logf("OpenGL %s (%s, %s)", render::gl::contextString(gl, render::gl::kVersion),
-         render::gl::contextString(gl, render::gl::kRenderer), render::gl::contextString(gl, render::gl::kVendor));
-
-    render::classic::FramePresenter presenter;
-    auto end = [&](int code)
-    {
-        presenter.destroy();
-        window.close();
-        platform::stopVideo();
-        return code;
-    };
+    render::classic::FramePresenter& presenter = display.presenter;
+    platform::Window& window = display.window;
+    const render::gl::Functions& gl = display.gl;
     if (viewer != nullptr)
     {
-        char log[1024];
-        if (!presenter.create(gl, log, sizeof log))
-        {
-            logf("The viewer's shaders: %s", log);
-            return end(kExitFailed);
-        }
         showPage(*viewer, presenter, window);
         if (capture && !writeCapture(*viewer, presenter))
         {
-            return end(kExitFailed);
+            return kExitFailed;
         }
     }
 
@@ -215,7 +183,7 @@ int run(const reborn::app::Options& options, Viewer* viewer)
         }
     }
     logf("Ended after %lld pictures", static_cast<long long>(frames));
-    return end(kExitOk);
+    return kExitOk;
 }
 
 // The viewer's pages and where its capture goes; false when it cannot run.
@@ -246,33 +214,7 @@ bool prepareViewer(const reborn::app::Options& options, Viewer& viewer)
             return false;
         }
     }
-    if (options.capture.empty())
-    {
-        return true;
-    }
-    if (app::isAbsolutePath(options.capture))
-    {
-        viewer.capturePath = options.capture;
-        return true;
-    }
-    std::string folder = options.userFolder;
-    if (folder.empty())
-    {
-        const char* platformFolder = platform::userFolder(kUserOrganisation, kUserApplication);
-        if (platformFolder == nullptr)
-        {
-            logf("The user's folder cannot be had: %s", platform::lastError());
-            return false;
-        }
-        folder = platformFolder;
-    }
-    else if (!platform::makeFolder(folder.c_str()))
-    {
-        logf("%s: the user's folder cannot be made (%s)", folder.c_str(), platform::lastError());
-        return false;
-    }
-    viewer.capturePath = app::pathIn(folder, options.capture);
-    return true;
+    return app::capturePath(options, viewer.capturePath);
 }
 } // namespace
 
@@ -313,7 +255,7 @@ int reborn::platform::programMain(int argc, char** argv)
     }
     if (!options.play.empty() || !options.mission.empty())
     {
-        return app::runHeadlessFlight(options);
+        return options.headless ? app::runHeadlessFlight(options) : app::runWindowFlight(options);
     }
     if (options.view)
     {
