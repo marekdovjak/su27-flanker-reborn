@@ -27,6 +27,24 @@
     <ClInclude Include="..\..\src\render\classic\RasteriserMath.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\render\classic\Camera.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Camera.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Clipper.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Clipper.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\DrawList.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\DrawList.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

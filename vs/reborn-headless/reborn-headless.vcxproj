@@ -170,11 +170,11 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
-    <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
-      <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
-    </ProjectReference>
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_sim\reborn_sim.vcxproj">
+      <Project>{58E0A414-BC08-5C83-ACA7-57C1EAB8ED68}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

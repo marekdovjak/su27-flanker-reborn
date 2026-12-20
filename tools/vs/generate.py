@@ -460,7 +460,7 @@ def link_references(t, targets, only_platform=None):
                 continue  # a utility of the third party's build (no output to link)
             if ref not in refs:
                 refs.append(ref)
-    return refs
+    return sorted(refs, key=str.lower)  # CMake's order changes from one configure to the next
 
 
 # ---------------------------------------------------------------------------------------------------------------------

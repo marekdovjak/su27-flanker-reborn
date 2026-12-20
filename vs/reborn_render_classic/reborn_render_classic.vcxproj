@@ -138,6 +138,12 @@
     <ClCompile Include="..\..\src\render\classic\RasteriserFill.cpp" />
     <ClCompile Include="..\..\src\render\classic\RasteriserBlit.cpp" />
     <ClInclude Include="..\..\src\render\classic\RasteriserMath.h" />
+    <ClInclude Include="..\..\src\render\classic\Camera.h" />
+    <ClCompile Include="..\..\src\render\classic\Camera.cpp" />
+    <ClInclude Include="..\..\src\render\classic\Clipper.h" />
+    <ClCompile Include="..\..\src\render\classic\Clipper.cpp" />
+    <ClInclude Include="..\..\src\render\classic\DrawList.h" />
+    <ClCompile Include="..\..\src\render\classic\DrawList.cpp" />
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h" />
     <ClCompile Include="..\..\src\render\classic\FramePresenter.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
