@@ -1,4 +1,4 @@
-// The objects' models the world's drawing reads (.claude/docs/render-classic.md "The objects"): every object kind's
+// The objects' models both renderers read (.claude/docs/scene.md "The picture's shared data"): every object kind's
 // numbers (its radius, draw distance, flags) and its model of SHPLIB.LBB (or the game folder), found as the original's
 // loader finds them and checked by data's Model, so a kind's model, a part's kind and a colour slot's kind are drawn
 // from here.
@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <span>
 
-namespace reborn::render::classic
+namespace reborn::scene
 {
 
 struct ObjectModels
@@ -59,4 +59,4 @@ struct ObjectModelsResult
 ObjectModelsResult loadObjectModels(sim::GameFiles& files, const sim::GameData& game, std::span<uint8_t> arena,
                                     ObjectModels& out);
 
-} // namespace reborn::render::classic
+} // namespace reborn::scene

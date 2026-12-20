@@ -23,9 +23,11 @@ screen's map (M6), classic smooth (M6f).
 
 Owns: `src/render/classic/`: the rasteriser (its target, drawing state and routines, what it does where the original
 fails), the camera, the transforms, the clipper, the draw list, the world's drawing (the sky, the sun, the tiles' tree
-and its items, the ground's dots, the objects and their models), the primitives recorded as the frames name them, the map's blocks the drawing keeps,
-and the frame presenter. Does not own: the map's files and their records (`map.md`), the picture's tables read from
-`FSIM.LBB` (`models.md`), the pose math
+and its items, the ground's dots, the objects and their models: their poses composed in 16 bits, the shades' frame
+indices), the primitives recorded as the frames name them, and the frame presenter. Does not own: the map's files and
+their records (`map.md`), the picture's tables read from `FSIM.LBB` (`models.md`), the picture's data both renderers
+read (`scene.md` "The picture's shared data": the objects' models, the map's blocks kept, the scene's slots, a colour
+word's resolution and shade, a part's commands decoded, the bands and the styles), the pose math
 under the pipeline (`core.md` "The pose math", the camera's inverse included), the GL layer under the presenter
 (`render-gl.md`), the palette and what a frame index shows, the pictures' and fonts' formats (`pictures.md`), the
 window (`platform.md`), the views that place the camera and the time of day that gives it the sun (`architecture.md`,
@@ -46,12 +48,9 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/DrawList.h`, `src/render/classic/DrawList.cpp` — `DrawPool`, `DrawList`, `sortDrawList`, the
   draw items' kinds and sizes.
 - `src/render/classic/WorldDraw.h`, `src/render/classic/WorldDraw.cpp` — `WorldDraw` (the world's scene: the sky, the
-  sun, the tiles' tree and items, the ground's dots, drawn), `TerrainBlocks` (the map's blocks it keeps),
-  `terrainOutcode`, the anomalies.
+  sun, the tiles' tree and items, the ground's dots, drawn), `terrainOutcode`, the anomalies.
 - `src/render/classic/WorldObjects.cpp` — the objects: the object list's and the cells' items, a model's item drawn
-  (its model, its parts, the shading of its colours), the scene's slots.
-- `src/render/classic/ObjectModels.h`, `src/render/classic/ObjectModels.cpp` — every object kind's numbers and model
-  loaded as the original's start loads them (`loadObjectModels`).
+  (its model, its parts' poses from scene's decoded commands, the shading of its colours).
 - `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
   a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
@@ -62,8 +61,8 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
   world's and the objects' drawing on tables and models written by the tests; every platform.
-- `src/render/classic/Shading.h`, `src/render/classic/Shading.cpp` — a ramp's shade, a colour word flat and lit, the
-  drawing's random numbers.
+- `src/render/classic/Shading.h`, `src/render/classic/Shading.cpp` — a ramp's shade, a colour word flat and lit as frame
+  indices (the ramp and brightness from `scene`'s `ModelColours`).
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
   `tests/unit/fsimcode/ShadingOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
@@ -455,7 +454,7 @@ tree from level 0:
   `16 >> level`.
 - **A fault**: a division fault in a tile's items ends that tile's items (the original's catch around the levels' draws):
   the lift is not undone and the quarters follow (`WorldAnomaly::Fault`).
-- **The blocks**: read through `TerrainBlocks`, the drawing's own cache over the map's library (the original shares one
+- **The blocks**: read through `scene`'s `TerrainBlocks`, the drawing's own cache over the map's library (the original shares one
   with the simulation; which blocks are kept changes no picture). The original's detail of the ground is 0 (nothing
   sets it).
 
@@ -487,7 +486,7 @@ through an item the full pool did not give, the item is left out (`WorldAnomaly:
 ### The objects
 
 All **read** from the original's code; **verified** 2026-12-20 by the reference frames ("Tests"). The kinds' numbers
-(radius, draw distance, flags) and models are `ObjectModels`, loaded by `loadObjectModels` as the original's start loads
+(radius, draw distance, flags) and models are `scene`'s `ObjectModels`, loaded by `loadObjectModels` as the original's start loads
 them (`data.md` "The object kinds", `models.md` "The models"); a kind whose model is missing or refused draws nothing.
 
 - **An object of the list** (`drawObject`): its kind without a model: nothing. Its distance from the camera (the
@@ -520,15 +519,16 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   frame, plus the ambient) or flat; a patterned face in its colour and pattern, transparent (fill 2), one colour (fill
   0) or two (fill 1), then its outline with flag 2; light points at night only, by the distance against the half size
   markers, or the dots' symbols 0, 2 or 4; parts. A smooth polygon is drawn flat (the software driver).
-- **The shading** (`Shading.h`; **verified** against the original's routines, "Tests"): a colour word resolved
-  (bit 15: the scene's slots with bit 14, else the model's colours); flat:
+- **The shading** (`Shading.h` with `scene`'s `ModelColours`; **verified** against the original's routines, "Tests"): a
+  colour word resolved (bit 15: the scene's slots with bit 14, else the model's colours); flat:
   the ramp drawn of its low 5 bits; self-lit (bit 4) or no brightness: that ramp's base index; else the ambient times
   the brightness (bits 8..11 `<< 4`) `>> 14`. Lit: the default brightness and ramp of the low 4 bits when its own is
   0. A shade from a ramp and a light (0..255): ramp 0 grey, 32 shades from `0x10` (`light >> 3`), the others 16 from
   `(ramp + 2) << 4` (`light >> 4`; ramp `0xE` is 7, else the low 3 bits with 7 as 0); the fill solid.
 - **A part** (`drawParts`, `models.md` "The parts"): hidden when its visibility's slot bit is set (the word inverted
-  unless `0x80`); a transform of its own from the current one, its pivot moved in; the commands in order, the
-  random numbers from the drawing's seed (`models.md` "The picture's tables"); an axis flipped toggles the mirrored
+  unless `0x80`); a transform of its own from the current one, its pivot moved in; the commands in order (decoded by
+  `scene`'s `PartCommands`, `scene.md` "The picture's shared data"; their turns, moves and scales composed here in 16
+  bits), the random numbers from the drawing's seed (`models.md` "The picture's tables"); an axis flipped toggles the mirrored
   flag; then its model: the nested one (detail 0), the kind's (below 363, detail 1) or the kind a colour slot names.
 
 ### The primitives recorded
@@ -595,7 +595,7 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
   the objects: **verified** 2026-12-20, every frame of the six flights (192 frames, both views), the world's
   primitives the recorded ones in their order and the 3D world's picture inside the view the same pixel for pixel.
 - `tests/unit/fsimcode/ShadingOriginalTests.cpp`, Windows x86 with MSVC and the game folder: the original's
-  `SetShadedColour`, `ShadeColourFlat`, `ShadeColourLit` and `DrawRandom` beside `Shading.h`, the image's colour
+  `SetShadedColour`, `ShadeColourFlat`, `ShadeColourLit` and `DrawRandom` beside `Shading.h` and `scene`'s `drawRandom`, the image's colour
   ramps' table, default brightnesses and ramps, colour base, camera (ambient, sunlight, the sun in camera space, the
   current transform's axes) and seed written as this program's; the colour, the fill mode's word, the number and the
   seed compared. **Verified** 2026-12-20: 4 million random calls each (ramps, lights, colour words, normals and axes of

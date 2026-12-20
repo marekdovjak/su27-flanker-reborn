@@ -5,7 +5,8 @@
 The picture's side of a flight, between the simulation and the renderers (`architecture.md` "The simulation and the
 picture"): which view is shown and where its camera is each picture, the palette the frame shows (the time of day's
 day colours, the fade by the player's g, the sun's glare), the cockpit's pictures in the cockpit's light, and the
-frame snapshot a renderer draws from, and the 2D overlay drawn over the 3D world. State (M4 step 9): the cockpit view
+frame snapshot a renderer draws from, the 2D overlay drawn over the 3D world, and the picture's data both renderers
+read ("The picture's shared data", M5 step 1). State (M4 step 9): the cockpit view
 F1 and the outside view F2 with their cameras, keys and commands, the peek; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
 2D overlay: the cockpit's pictures, the HUD in the navigation mode and the outside views' status line. The views'
@@ -19,10 +20,12 @@ waypoint (M6c), the radio's messages, the drawing itself (`render-classic.md`).
 Owns: `src/scene/`; the views and their cameras' poses, rectangles and corners; the palette's fade and glare; when
 the cockpit's pictures are mapped again; the frame snapshot; the frames' inputs as this code writes them; the 2D
 overlay's list, the HUD, the status line and the texts' formatting, the overlay's tables read from `FSIM.LBB`
-(`src/data/OverlayTables.*`). Does not
+(`src/data/OverlayTables.*`); the picture's shared data (the objects' models loaded, the map's blocks a renderer
+keeps, the scene's slots, a colour word's resolution and shade, a part's commands decoded, the bands and the styles).
+Does not
 own: the time of day's computation and the drawn poses' prediction, which the simulation keeps (`sim.md` "The time of
 day", "The drawn poses"), the view keys' way through the key handler (`sim.md` "The keys"), the renderer's camera and
-its projection (`render-classic.md`), the overlay's drawing by the rasteriser (`render-classic.md` "The 2D
+its projection, the poses each renderer composes and the shades' frame indices (`render-classic.md`), the overlay's drawing by the rasteriser (`render-classic.md` "The 2D
 overlay"), the pictures' mapping itself and the fonts (`pictures.md`), the HUD's layout file (`models.md` "The HUD's
 layout"), the frames' file (`frames.md`).
 
@@ -43,6 +46,14 @@ layout"), the frames' file (`frames.md`).
   HUD's layout, the fonts, the cockpit's pictures.
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`.
+- `src/scene/ObjectModels.h`, `src/scene/ObjectModels.cpp` — every object kind's numbers and model loaded as the
+  original's start loads them (`loadObjectModels`).
+- `src/scene/TerrainBlocks.h`, `src/scene/TerrainBlocks.cpp` — the map's blocks a renderer keeps, its own cache.
+- `src/scene/ModelColours.h`, `src/scene/ModelColours.cpp` — the scene's slots, a model's colour words, a colour word
+  resolved, its shade (ramp, brightness, lighting), the drawing's random numbers.
+- `src/scene/ModelParts.h`, `src/scene/ModelParts.cpp` — a part's visibility and its commands decoded.
+- `src/scene/PictureLooks.h`, `src/scene/PictureLooks.cpp` — the sky's bands with the ground's levels, the ground's
+  and the meshes' styles.
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/scene/ViewsTests.cpp` — the cockpit's command and pan, its corners, the fade, the blend, the glare, the
   time of day's cadence and cockpit light, the drawn poses' shift, the view keys (every platform).
@@ -50,6 +61,8 @@ layout"), the frames' file (`frames.md`).
   flight with the scene (the desktop, with the game and the frames).
 - `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
   list drawn (every platform).
+- `tests/unit/scene/PictureDataTests.cpp` — the scene's slots, the colour words and shades, the random numbers, a
+  part's visibility and commands, the bands' levels and the styles (every platform).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
   (the desktop, with the game and the frames).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
@@ -239,6 +252,41 @@ with the flags `-` and `0`, a width, a precision and the sizes `l`, `h` (**verif
 library with the original's formats). The overlay's formats, names and texts are read from `FSIM.LBB`
 (`readOverlayTables`), the HUD's Cyrillic bytes as the fonts number them.
 
+## The picture's shared data
+
+**Read**; **verified** 2026-12-20 by the reference frames (classic flat draws through it: `render-classic.md` "Tests").
+What both renderers read of the world's picture lies here, so the modern renderer (M5) and classic flat take it from
+one place; each computes as the original does, through `core`'s x86 layer, and neither keeps state the other sees:
+
+- **The objects' models** (`ObjectModels`, `loadObjectModels`): every object kind's numbers and its model of
+  `SHPLIB.LBB`, loaded once a flight as the original's start loads them (`render-classic.md` "The objects").
+- **The map's blocks** (`TerrainBlocks`): the regions (32) and sub-blocks (96) kept, the oldest replaced; each renderer
+  has its own, apart from the simulation's (`sim.md` "What the simulation reads from the picture"); which are kept
+  changes no picture.
+- **The scene's slots** (`SceneSlots`, `models.md` "The scene's slots"): `FSIM.LBB`'s, the eight the picture writes
+  from the camera's flags and the simulation's steps, the last two the drawing's seed as it stands.
+- **A model's colour words** (`ColourWords`): its own table (and the file's bytes after it), the 64 default colours
+  or an object's state words ("The model's state words"); a word past them reads 0, counted (`SlotReads`) for the
+  renderer's anomaly.
+- **A colour word resolved and shaded** (`resolveColour`, `flatShade`, `litShade`, `colourLit`): bit 15 a slot (the
+  scene's with bit 14, else the model's word); flat its ramp from the colour ramps, drawn in the ramp's own index
+  when self-lit (bit 4) or without brightness; lit the low 5 bits as the ramp, the default brightness and ramp of the
+  low 4 bits without its own; lit by the sun when bit 14 and the level's lit flag. The frame index of a shade, and
+  the sun's light along a face's normal, are the classic renderer's (`render-classic.md` "The objects").
+- **The drawing's random numbers** (`drawRandom`): `seed * 0x15A4E35 + 1`, bits 16..30 times the range `>> 15`; the
+  seed is each renderer's own, from `FSIM.LBB`'s.
+- **A part** (`partHidden`, `PartCommands`, `models.md` "The parts"): its visibility's slot bit; its commands in order,
+  each value from the argument, a slot, a table (one point scales, more are interpolated; a value outside them: the
+  part not drawn; a division fault: the model's item ends), the random numbers or kept (the colour words moved on),
+  negated by bit 15; the operation (scale, move along an axis, turn about one by the value or a quarter either way;
+  6 keeps its flips only while mirrored; any other: the part not drawn) and the axes flipped after it. Each renderer
+  composes the part's pose from them: classic flat in 16 bits as the original, the modern one in `float`.
+- **The bands and the styles** (`SkyBands`, `groundStyle`, `meshStyle`, `meshFarStyle`, `meshNearStyle`): the sky's
+  and the ground's bands with the ground's levels written each picture from the altitude (`render-classic.md` "The
+  sky's and the ground's bands"); the ground polygons' styles (5 never drawn, 1 with its dots, 8 always filled); the
+  meshes' styles (the low faces' 0, the far faces' 1..8 by the distance beyond the near one, the near faces' 9..16 by
+  the face's number). A number past a table: nothing (the renderer's anomaly; the original reads on).
+
 ## The frame snapshot
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
@@ -295,6 +343,12 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   colours, and our own flight's palette; the wall-clock inputs' agreement reported only. **Verified** 2026-12-20 on the
   six flights (`AIR1`, `T_FTOFF_CLIMB`, `T_FREEF_TURNS`, each also outside): every exact input of all 384 frames of
   the two runs, the time of day at the runs' refreshes and both palettes the same.
+- `tests/unit/scene/PictureDataTests.cpp` (every platform): the scene's slots by the camera's flags and the steps,
+  the seed's slots and past the table; colour words resolved through the model's words and the scene's slots, words
+  past them counted; the flat and lit shades; the random numbers; a part's visibility by the scene's slot and the
+  model's inverted word; a model's part written by the test, its commands decoded (each source, the colours moved on,
+  a table interpolated, negation, the flips, an unknown operation, a value before a table); the bands' ground levels
+  at two altitudes; the styles past their tables.
 - `tests/unit/scene/OverlayTests.cpp` (every platform): the formats' texts, the tape's labels, the aircraft symbol's
   turn, the list's state and its thick lines, the HUD's box, the list drawn by the rasteriser.
 - `tests/unit/fsimcode/HudOriginalTests.cpp` (Windows x86, with the game): 40,000 random calls of the original's

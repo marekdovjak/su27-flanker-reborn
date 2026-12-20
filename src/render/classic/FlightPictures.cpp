@@ -8,7 +8,6 @@
 #include "data/PictureTables.h"
 #include "data/Settings.h"
 #include "data/Sha256.h"
-#include "render/classic/ObjectModels.h"
 #include "render/classic/OverlayDraw.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/WorldDraw.h"
@@ -449,15 +448,15 @@ void FlightPictures::firstPicture(sim::World& world)
     }
     // The objects' kinds and models (SHPLIB.LBB's), as the original's start-up loads them.
     const std::span<uint8_t> modelBytes = array<uint8_t>(kModelArena);
-    ObjectModels* models = make<ObjectModels>();
-    blocks_ = mapFiles_ != nullptr ? make<TerrainBlocks>(*mapFiles_) : nullptr;
+    scene::ObjectModels* models = make<scene::ObjectModels>();
+    blocks_ = mapFiles_ != nullptr ? make<scene::TerrainBlocks>(*mapFiles_) : nullptr;
     if (modelBytes.empty() || models == nullptr || blocks_ == nullptr)
     {
         fail("the pictures have no memory");
         return;
     }
-    const ObjectModelsResult loaded = loadObjectModels(files_, world.game, modelBytes, *models);
-    if (loaded.error != ObjectModelsError::None)
+    const scene::ObjectModelsResult loaded = scene::loadObjectModels(files_, world.game, modelBytes, *models);
+    if (loaded.error != scene::ObjectModelsError::None)
     {
         fail("the objects' models cannot be read (SHPLIB.LBB)");
         return;

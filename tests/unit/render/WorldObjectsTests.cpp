@@ -13,6 +13,8 @@
 #include <new>
 
 using namespace reborn::render::classic;
+using reborn::scene::ObjectModels;
+using reborn::scene::TerrainBlocks;
 namespace data = reborn::data;
 namespace fixed = reborn::core::fixed;
 

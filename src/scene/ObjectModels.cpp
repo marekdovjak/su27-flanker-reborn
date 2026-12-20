@@ -1,8 +1,8 @@
-#include "render/classic/ObjectModels.h"
+#include "scene/ObjectModels.h"
 
 #include "data/FileLookup.h"
 
-namespace reborn::render::classic
+namespace reborn::scene
 {
 
 namespace
@@ -160,4 +160,4 @@ ObjectModelsResult loadObjectModels(sim::GameFiles& files, const sim::GameData& 
     return result;
 }
 
-} // namespace reborn::render::classic
+} // namespace reborn::scene

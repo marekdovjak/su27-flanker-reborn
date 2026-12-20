@@ -61,6 +61,7 @@ add_executable(reborn_unit_tests
   unit/render/WorldDrawGameTests.cpp
   unit/scene/ViewsTests.cpp
   unit/scene/OverlayTests.cpp
+  unit/scene/PictureDataTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
 )

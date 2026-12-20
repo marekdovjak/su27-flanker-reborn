@@ -12,6 +12,7 @@
 #include <optional>
 
 using namespace reborn::render::classic;
+using reborn::scene::TerrainBlocks;
 using reborn::test::MapBytes;
 namespace data = reborn::data;
 

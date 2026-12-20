@@ -5,6 +5,7 @@
 #include "render/classic/WorldDraw.h"
 
 #include "render/classic/Shading.h"
+#include "scene/ModelParts.h"
 
 #include "core/FixedMath.h"
 #include "core/X86.h"
@@ -21,9 +22,6 @@ using core::fixed::Vector3i;
 namespace
 {
 constexpr uint16_t kFlagDay = 0x1;   // the camera's flag: the shadows drawn
-constexpr uint16_t kFlagSun = 0x2;   // the sun's window (5:00..21:00): no light points
-constexpr uint16_t kFlagDusk = 0x40; // the scene's slot 5
-constexpr uint16_t kFlagTwilight = 0x80; // the scene's slot 6
 constexpr uint16_t kFlagRadarMap = 0x4000;
 
 // The model draw flags (the original's global).
@@ -66,70 +64,42 @@ Vector3s negated(const Vector3s& v)
 }
 } // namespace
 
-// ---- the colour slots ----
+// ---- the colour slots (scene's ModelColours) ----
 
-int32_t WorldDraw::ColourSlots::word(int32_t index, WorldDraw& owner) const
+void WorldDraw::reportReads(const scene::SlotReads& reads)
 {
-    const size_t at = 2 * static_cast<size_t>(index);
-    if (index < 0 || at + 2 > bytes.size())
+    for (uint32_t i = 0; i < reads.pastColours; ++i)
     {
-        owner.reportModel(WorldAnomaly::ModelData, "a model's colour slot past its table");
-        return 0;
+        report(WorldAnomaly::ModelData, "a model's colour slot past its table");
     }
-    return static_cast<int16_t>(bytes[at] | bytes[at + 1] << 8);
+    for (uint32_t i = 0; i < reads.pastScene; ++i)
+    {
+        report(WorldAnomaly::ModelData, "a scene's slot past the table");
+    }
 }
 
-void WorldDraw::reportModel(WorldAnomaly kind, std::string_view message)
+int32_t WorldDraw::colourWord(const ColourSlots& colours, int32_t index)
 {
-    report(kind, message);
+    scene::SlotReads reads;
+    const int32_t word = scene::readSlot(false, index, colours, slots_, drawSeed_, reads);
+    reportReads(reads);
+    return word;
 }
 
 int32_t WorldDraw::sceneSlot(int32_t index)
 {
-    if (index < 0 || static_cast<size_t>(index) >= slots_.size())
-    {
-        report(WorldAnomaly::ModelData, "a scene's slot past the table");
-        return 0;
-    }
-    // The last two slots are the drawing's random generator's seed, as it stands.
-    constexpr int32_t kSeedSlot = static_cast<int32_t>((data::kDrawSeedAddress - data::kSceneSlotsAddress) / 2);
-    if (index == kSeedSlot)
-    {
-        return static_cast<int16_t>(drawSeed_);
-    }
-    if (index == kSeedSlot + 1)
-    {
-        return static_cast<int16_t>(drawSeed_ >> 16);
-    }
-    return slots_[static_cast<size_t>(index)];
+    scene::SlotReads reads;
+    const int32_t word = scene::readSlot(true, index, ColourSlots{}, slots_, drawSeed_, reads);
+    reportReads(reads);
+    return word;
 }
 
-// The scene's slots as the picture finds them: FSIM.LBB's, then the night's light points (the time of day's refresh,
-// before 5:00 and after 21:00), the blink clocks the steps write, the dusk's and the twilight's by the camera's flags.
-void WorldDraw::setSceneSlots()
+uint16_t WorldDraw::resolveColour(uint16_t colour, const ColourSlots& colours)
 {
-    slots_ = tables_.sceneSlots;
-    const uint16_t flags = view_->cameraFlags;
-    slots_[0] = (flags & kFlagSun) != 0 ? int16_t{0} : int16_t{7};
-    const uint32_t clock = view_->clock;
-    const int16_t steps = static_cast<int16_t>(clock);
-    slots_[1] = low16(x86::mul(int32_t{steps}, int32_t{-0xCC}));
-    slots_[2] = low16(x86::mul(int32_t{steps}, int32_t{-0x155}));
-    uint32_t phase = clock % 0x60;
-    if (phase > 0x30)
-    {
-        phase = 0x60 - phase;
-    }
-    slots_[3] = low16(static_cast<int32_t>(phase << 12) / 0x30 - 0x800);
-    phase = clock % 0x30;
-    if (phase > 0x18)
-    {
-        phase = 0x30 - phase;
-    }
-    slots_[4] = low16(static_cast<int32_t>(phase << 11) / 0x18);
-    slots_[7] = (clock & 0x10) == 0 ? int16_t{0x1F} : int16_t{8};
-    slots_[5] = (flags & kFlagDusk) != 0 ? int16_t{0x1E} : int16_t{0};
-    slots_[6] = (flags & kFlagTwilight) != 0 ? int16_t{0x1F} : int16_t{0};
+    scene::SlotReads reads;
+    const uint16_t word = scene::resolveColour(colour, colours, slots_, drawSeed_, reads);
+    reportReads(reads);
+    return word;
 }
 
 // ---- the shading ----
@@ -690,18 +660,7 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
         }
         return std::span<const Corner>(drawCorners_.data(), static_cast<size_t>(made));
     };
-    const auto resolve = [&](uint16_t colour) -> uint16_t
-    {
-        if ((colour & data::kModelColourIndexed) == 0)
-        {
-            return colour;
-        }
-        if ((colour & data::kModelColourScene) == 0)
-        {
-            return static_cast<uint16_t>(colours->word(colour & 0x3FFF, *this));
-        }
-        return static_cast<uint16_t>(sceneSlot(colour & 0x3FFF));
-    };
+    const auto resolve = [&](uint16_t colour) -> uint16_t { return resolveColour(colour, *colours); };
     for (int32_t k = 0; k < static_cast<int16_t>(drawCount) && !modelFault_; ++k)
     {
         int32_t number = k;
@@ -758,13 +717,13 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
                 break;
             }
             word = resolve(word);
-            if ((word & data::kModelColourScene) == 0 || (levelFlags & kLevelLit) == 0)
+            if (scene::colourLit(word, levelFlags))
             {
-                shadeFlat(word);
+                shadeLit(facing < 0 ? negated(normal) : normal, word);
             }
             else
             {
-                shadeLit(facing < 0 ? negated(normal) : normal, word);
+                shadeFlat(word);
             }
             if (facePoints(current, face, face.cornerCount(), 1, made))
             {
@@ -879,16 +838,11 @@ void WorldDraw::drawNested(const data::ModelShape& shape, const ColourSlots* col
 void WorldDraw::drawParts(const data::ModelShape& shape, const data::ModelFace& face, ColourSlots colours)
 {
     const data::ModelPartRecord part = face.part();
-    const uint16_t visibility = part.visibility;
-    if (visibility != 0)
     {
-        const int32_t slot = (visibility & 0x70) >> 4;
-        int32_t value = (visibility & 0x8000) != 0 ? sceneSlot(slot) : colours.word(slot, *this);
-        if ((visibility & 0x80) == 0)
-        {
-            value = ~value;
-        }
-        if ((static_cast<uint32_t>(value) & (uint32_t{1} << (((visibility & 0xF) - 1) & 0x1F))) != 0)
+        scene::SlotReads reads;
+        const bool hidden = scene::partHidden(part, colours, slots_, drawSeed_, reads);
+        reportReads(reads);
+        if (hidden)
         {
             return;
         }
@@ -924,177 +878,108 @@ void WorldDraw::drawParts(const data::ModelShape& shape, const data::ModelFace& 
     };
     const auto move = [&](Vector3i to)
     { transform.pose.position = fixed::toOuter(transform.pose, to); };
-    const auto slotValue = [&](uint16_t word) -> int32_t
-    { return (word & 0x8000) != 0 ? sceneSlot(word & 0x3F) : colours.word(word & 0x3F, *this); };
 
-    int32_t value = 0; // the original reads it before it is set when the first command's source is 0x400..0x700
-    for (int32_t i = 0; i < part.commandCount; ++i)
+    // The commands decoded by scene's PartCommands, each composed here in 16 bits as the original's.
+    scene::PartCommands commands(shape, face, colours, slots_, drawSeed_);
+    using Op = scene::PartOperation;
+    for (;;)
     {
-        const data::ModelCommandRecord command = face.command(i);
-        switch (command.word & data::kModelCommandSource)
+        scene::PartCommand command;
+        scene::SlotReads reads;
+        const scene::PartStep step = commands.next(command, reads);
+        reportReads(reads);
+        if (step == scene::PartStep::End)
         {
-        case 0x000:
-            value = command.argument;
-            break;
-        case 0x100:
-            value = slotValue(command.argument);
-            break;
-        case 0x200:
-        {
-            const data::ModelCommandTable table = shape.commandTable(command.argument);
-            const data::ModelCommandTableHead tableHead = table.head();
-            value = slotValue(tableHead.slot);
-            if (tableHead.count == 1)
-            {
-                const data::ModelTablePoint p = table.point(0);
-                const auto q = x86::idiv(int64_t{x86::mul(value, int32_t{p.y})}, int32_t{p.x});
-                if (q.faulted())
-                {
-                    modelFault_ = true;
-                    return;
-                }
-                value = q.quotient;
-                break;
-            }
-            data::ModelTablePoint a = table.point(0);
-            if (a.x > value)
-            {
-                return;
-            }
-            if (a.x == value)
-            {
-                value = a.y;
-                break;
-            }
-            int32_t n = 1;
-            int32_t at = 0;
-            data::ModelTablePoint b = table.point(1);
-            while (b.x < value)
-            {
-                ++n;
-                if (tableHead.count == n)
-                {
-                    return;
-                }
-                ++at;
-                a = b;
-                b = table.point(at + 1);
-            }
-            if (b.x == value)
-            {
-                value = b.y;
-            }
-            else
-            {
-                const auto q = x86::idiv(
-                    int64_t{x86::mul(x86::sub(value, int32_t{a.x}), int32_t{b.y} - a.y)}, int32_t{b.x} - a.x);
-                if (q.faulted())
-                {
-                    modelFault_ = true;
-                    return;
-                }
-                value = x86::add(q.quotient, int32_t{a.y});
-            }
             break;
         }
-        case 0x300:
-            value = drawRandom(drawSeed_, int32_t{command.argument});
-            break;
-        case 0x400:
+        if (step == scene::PartStep::Fault)
         {
-            const size_t on = 2 * static_cast<size_t>(command.argument & 0x3F);
-            colours.bytes = on <= colours.bytes.size() ? colours.bytes.subspan(on) : std::span<const uint8_t>();
-            break;
+            modelFault_ = true;
+            return;
         }
-        default:
-            break;
-        }
-        if ((command.word & data::kModelCommandNegate) != 0)
+        if (step == scene::PartStep::NotDrawn)
         {
-            value = x86::neg(value);
+            return;
         }
-        uint32_t flags = command.word;
-        switch (flags & data::kModelCommandOperation)
+        const int32_t value = command.value;
+        bool flips = true;
+        switch (command.operation)
         {
-        case 0:
+        case Op::None:
             break;
-        case 5:
+        case Op::Scale:
             scaleAxis(axes.axis[0], value);
             scaleAxis(axes.axis[1], value);
             scaleAxis(axes.axis[2], value);
             break;
-        case 6:
-            if ((drawFlags_ & kDrawMirrored) == 0)
-            {
-                flags = 0;
-            }
+        case Op::MirroredOnly:
+            flips = (drawFlags_ & kDrawMirrored) != 0;
             break;
-        case 9:
+        case Op::MoveX:
             move({x86::shl(value, modelShift & 0x1F), 0, 0});
             break;
-        case 0xA:
+        case Op::Roll:
             fixed::turnRoll(trig, axes, static_cast<int16_t>(value));
             break;
-        case 0xB:
+        case Op::RollQuarter:
             fixed::turnRoll(trig, axes, 0x1000);
             break;
-        case 0xC:
+        case Op::RollQuarterBack:
             fixed::turnRoll(trig, axes, -0x1000);
             break;
-        case 0xD:
+        case Op::ScaleX:
             scaleAxis(axes.axis[0], value);
             break;
-        case 0x11:
+        case Op::MoveY:
             move({0, x86::shl(value, modelShift & 0x1F), 0});
             break;
-        case 0x12:
+        case Op::Heading:
             fixed::turnHeading(trig, axes, static_cast<int16_t>(value));
             break;
-        case 0x13:
+        case Op::HeadingQuarter:
             fixed::turnHeading(trig, axes, 0x1000);
             break;
-        case 0x14:
+        case Op::HeadingQuarterBack:
             fixed::turnHeading(trig, axes, -0x1000);
             break;
-        case 0x15:
+        case Op::ScaleY:
             scaleAxis(axes.axis[1], value);
             break;
-        case 0x19:
+        case Op::MoveZ:
             move({0, 0, x86::shl(value, modelShift & 0x1F)});
             break;
-        case 0x1A:
+        case Op::Pitch:
             fixed::turnPitch(trig, axes, static_cast<int16_t>(value));
             break;
-        case 0x1B:
+        case Op::PitchQuarter:
             fixed::turnPitch(trig, axes, 0x1000);
             break;
-        case 0x1C:
+        case Op::PitchQuarterBack:
             fixed::turnPitch(trig, axes, -0x1000);
             break;
-        case 0x1D:
+        case Op::ScaleZ:
             scaleAxis(axes.axis[2], value);
             break;
-        default:
-            return; // any other operation: the part is not drawn
         }
         const auto flip = [&](Vector3s& axis)
         {
             drawFlags_ ^= kDrawMirrored;
             axis = negated(axis);
         };
-        if ((flags & data::kModelCommandFlip2) != 0)
+        if (flips && command.flip2)
         {
             flip(axes.axis[2]);
         }
-        if ((flags & data::kModelCommandFlip0) != 0)
+        if (flips && command.flip0)
         {
             flip(axes.axis[0]);
         }
-        if ((flags & data::kModelCommandFlip1) != 0)
+        if (flips && command.flip1)
         {
             flip(axes.axis[1]);
         }
     }
+    colours = commands.colours();
 
     switch (face.kind())
     {
@@ -1123,7 +1008,7 @@ void WorldDraw::drawParts(const data::ModelShape& shape, const data::ModelFace& 
         {
             return;
         }
-        const int32_t kind = colours.word(slot, *this);
+        const int32_t kind = colourWord(colours, slot);
         if (kind > 0 && kind < kKindsWithShape)
         {
             if (const data::ModelShape* nested = models_->shape(static_cast<uint32_t>(kind)))

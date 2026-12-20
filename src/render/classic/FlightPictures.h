@@ -27,12 +27,12 @@ class Scene;
 struct FrameSnapshot;
 class OverlayData;
 class OverlayList;
+class TerrainBlocks;
 } // namespace reborn::scene
 
 namespace reborn::render::classic
 {
 
-class TerrainBlocks;
 class WorldDraw;
 
 // Where the frames go: a whole file by its name in the program's folder of pictures.
@@ -152,7 +152,7 @@ private:
     scene::OverlayData* overlayData_ = nullptr;
     scene::OverlayList* overlay_ = nullptr;
     MapFiles* mapFiles_ = nullptr;
-    TerrainBlocks* blocks_ = nullptr;
+    scene::TerrainBlocks* blocks_ = nullptr;
     WorldDraw* draw_ = nullptr;
     Recorder* recorder_ = nullptr;
     std::array<void (*)(void*), 16> destroy_{};
