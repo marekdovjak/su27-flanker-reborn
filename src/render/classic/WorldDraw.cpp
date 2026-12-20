@@ -171,10 +171,17 @@ const Block* TerrainBlocks::find(std::array<Kept<Block>, N>& kept, uint16_t z, u
 
 // ---- the world's drawing ----
 
-WorldDraw::WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture)
+WorldDraw::WorldDraw(const data::PictureTables& tables, TerrainBlocks& blocks, std::span<const uint8_t> sunPicture,
+                     const ObjectModels* models)
     : tables_(tables), blocks_(blocks), sun_(sunPicture),
-      camera_(static_cast<int16_t>(kFrameWidth), static_cast<int16_t>(kFrameHeight), 4, 3)
+      camera_(static_cast<int16_t>(kFrameWidth), static_cast<int16_t>(kFrameHeight), 4, 3), models_(models)
 {
+    drawSeed_ = tables_.drawSeed;
+    for (size_t i = 0; i < tables_.defaultModelColours.size(); ++i)
+    {
+        defaultColours_[2 * i] = static_cast<uint8_t>(tables_.defaultModelColours[i]);
+        defaultColours_[2 * i + 1] = static_cast<uint8_t>(tables_.defaultModelColours[i] >> 8);
+    }
     bands_ = tables_.skyBands;
     for (size_t i = 0; i < symbols_.size(); ++i)
     {
@@ -204,7 +211,10 @@ bool WorldDraw::add(const Item& item, int32_t bytes, int32_t depth, std::span<co
     }
     Item& kept = items_[*number];
     kept = item;
-    kept.first = static_cast<uint32_t>(arenaUsed_);
+    if (item.kind != DrawItemKind::Model)
+    {
+        kept.first = static_cast<uint32_t>(arenaUsed_); // a model's item keeps its number among the model items
+    }
     for (const int16_t value : shorts)
     {
         arena_[arenaUsed_++] = value;
@@ -279,14 +289,19 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         result.drawn = true;
         list_.begin();
         arenaUsed_ = 0;
+        modelItemCount_ = 0;
+        painter_ = &painter;
+        setSceneSlots();
         camera_.beginScene(root_);
 
-        // World_draw: its own transform from the current one; the objects (M4 step 8), the sky and the sun, the
-        // ground, the objects drawn last (step 8).
+        // World_draw: its own transform from the current one; the objects but the smoke, the trails and the effects,
+        // the sky and the sun, the ground (with the cells' objects), then those.
         world_.beginFromCurrent(camera_);
+        drawObjects(false);
         drawSky();
         drawSun();
         drawTerrain();
+        drawObjects(true);
         world_.unlink();
 
         result.sort = list_.sort();
@@ -296,6 +311,7 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
             painter.setDepth(entry.depth);
             drawItem(items_[entry.item], painter);
         }
+        painter_ = nullptr;
         list_.end();
         camera_.endScene(root_);
     }
@@ -739,11 +755,11 @@ void WorldDraw::drawTileTree(int32_t visible)
         const size_t cell = static_cast<size_t>(((blockX_ & 3) << 2) | (blockZ_ & 3));
         prepare(3);
         const data::MapCell& here = subBlock_->cell(cell);
-        if (here.tile.present())
+        // The cell's tile, then its objects (one catch around both: a fault in the tile leaves the objects out).
+        if (!here.tile.present() || drawTile(here.tile))
         {
-            (void)drawTile(here.tile);
+            drawCellObjects(here);
         }
-        // The cell's objects: M4 step 8.
         if ((static_cast<uint16_t>(c.flags) & kFlagGroundDots) == 0)
         {
             return;
@@ -1292,6 +1308,16 @@ void WorldDraw::drawItem(const Item& item, Painter& painter)
     }
     case DrawItemKind::Image:
         painter.picture(sun_, item.x, item.y);
+        break;
+    case DrawItemKind::Glyph:
+        raster.setColour(colourOf(item.colour));
+        painter.symbol(symbols_[4], item.x, item.y);
+        break;
+    case DrawItemKind::Pixel:
+        painter.pixel(item.x, item.y, colourOf(item.colour));
+        break;
+    case DrawItemKind::Model:
+        drawModelItem(modelItems_[item.first], painter);
         break;
     default:
         break;

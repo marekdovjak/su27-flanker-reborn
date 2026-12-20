@@ -51,10 +51,25 @@
     <ClCompile Include="..\..\src\render\classic\Primitives.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\ObjectModels.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\ObjectModels.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\WorldDraw.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\render\classic\WorldDraw.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\WorldObjects.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\Shading.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\Shading.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\render\classic\OverlayDraw.h">

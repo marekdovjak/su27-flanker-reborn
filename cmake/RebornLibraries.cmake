@@ -65,6 +65,11 @@ function(reborn_compile_options target)
     endif()
   endif()
   target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${options}>")
+  # A program on Windows: its Debug build reports the C runtime's asserts to stderr and ends, never a dialog.
+  get_target_property(type ${target} TYPE)
+  if(WIN32 AND type STREQUAL "EXECUTABLE")
+    target_sources(${target} PRIVATE ${PROJECT_SOURCE_DIR}/cmake/DebugReports.cpp)
+  endif()
 endfunction()
 
 # reborn_add_library(<name> [DEPENDS <library>...] [LIBRARIES <other target>...] [SOURCES <file>...])

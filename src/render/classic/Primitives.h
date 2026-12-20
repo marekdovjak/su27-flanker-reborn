@@ -90,6 +90,9 @@ public:
 
     void polygon(int32_t count, std::span<const Corner> corners);
     void lineClipped(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+    // A polyline (slot 2): count - 1 clipped lines, and the last point back to the first when closed; each line
+    // drawn and recorded as a clipped line.
+    void polyline(int32_t count, std::span<const Corner> points, int32_t closed);
     void pixel(int32_t x, int32_t y, uint8_t colour);
     // A symbol (its head and rows, prepared in place by its first drawing).
     void symbol(std::span<uint8_t> bytes, int32_t x, int32_t y);

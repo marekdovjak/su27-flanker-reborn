@@ -123,7 +123,7 @@ and that many entries of 10 bytes: the place from the cell's centre (z, x, y, 16
 kind (16 bits; the original keeps its low 9 bits) and the heading (16 bits). The original reads the entries into room
 for 512 (a larger count runs over it: its bound test can never hold) and keeps an entry only when its kind has a model
 and the kind's detail level (its flags' bits 12..13) is not above the object detail (its low 2 bits; 3 in `FSIM.LBB`,
-the start sets it from the settings): `cellObjectKept`. A kept entry starts with its kind's health and no object.
+the start sets it from the settings, `data.md` "The settings"): `cellObjectKept`. A kept entry starts with its kind's health and no object.
 
 `CellObjectList::open` (called by `MapSubBlock::open` for each cell) refuses a count below 0 or above 512, a record
 whose length is not its count's, and a kind (its low 9 bits) beyond the 363 kinds (the original reads past its kinds'

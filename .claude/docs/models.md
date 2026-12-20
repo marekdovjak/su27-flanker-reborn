@@ -9,8 +9,8 @@ ground's dots, the tiles' spheres), the
 time of day's tables of `FSIM.LBB` and its keys `c*.bin` of `FS.LBB`, and the HUD's layout `hsu27hud.dat`. State (M4 step
 4): `data` reads each as the original reads it, every damaged case refused with its reason and where it lies; every
 model of SHPLIB.LBB, every key and the HUD's layout of SCE 1.5 read; the time windows' flags the same as the original's
-own routine (x86). The cells' objects of the map blocks are `map.md`'s. Planned: drawing them (`render/classic`, M4
-steps 7 to 9). The time of day computed from the keys: `sim.md` "The time of day".
+own routine (x86). The cells' objects of the map blocks are `map.md`'s. Drawn by `render/classic` (M4 steps 7 to 9; the
+models: `render-classic.md` "The objects"). The time of day computed from the keys: `sim.md` "The time of day".
 
 ## Scope
 
@@ -18,7 +18,7 @@ Owns: the models' format and its checks, the symbols' format, the tables of `FSI
 keys and windows and the choice of keys, the HUD's layout. Does not own: where a file is found (`lbb.md`), `FSIM.LBB` as
 a PE file and the simulation's tables (`data.md` "FSIM.LBB as data"), the object kinds that name the models (`data.md`
 "The object kinds"), the map blocks and their cells' objects (`map.md`), the palette and the pictures (`pictures.md`),
-drawing any of it (M4's later steps: `render-classic.md`, `scene.md`, planned).
+drawing any of it (`render-classic.md`, `scene.md`).
 
 ## Key Files
 
@@ -150,8 +150,27 @@ In `FSIM.LBB` (**read**; **verified** 2026-12-19 by reading the developer's file
 | the models' default colours | `0x465E20` | 64 colour words, all 0 in the file |
 | the ground's dots | `0x462A90` | 24 points of two 16-bit coordinates (z, x) in a level-6 tile's frame (`render-classic.md` "The tiles' items") |
 | the tiles' spheres | `0x465750` | 7 radii (16 bits), one a level of the tiles' tree: 5800 at level 0 down to 275 at level 6 |
+| the scene's slots | `0x462C88` | 64 words a colour word or a part's command reads with bit 15 and 14 ("The scene's slots"); the last two are the drawing's seed |
+| the drawing's seed | `0x462D04` | 32 bits: the parts' random numbers' generator, from its value in the file on |
+| the models' distance shift | `0x47BAB0` | a byte: an object's distance `<<` it chooses the level of detail (0 in SCE 1.5; nothing writes it) |
+| the object detail | `0x4659C8` | 32 bits, its low 2 bits: the cells' objects kept when the settings are not read (3 in SCE 1.5; `data.md` "The settings") |
 
 The tables used with remapped ramps (the ramps' brightness, the radar screen's ramps) are not read yet (M6).
+
+### The scene's slots
+
+**Read**; **verified** 2026-12-20 by the reference frames. The colour words and the parts' commands with bit 15 and 14
+read the scene's 64 slots. `FSIM.LBB`'s values stand, but for those the picture writes before it draws:
+
+| Slot | Value |
+|---|---|
+| 0 | 7 at night (the camera's flags without the sun's window `2`), else 0: the light points (faces of kind 6) drawn |
+| 1, 2 | the simulation's steps (16 bits) times `-0xCC` and `-0x155` (turning parts) |
+| 3 | the steps modulo `0x60` folded at `0x30`, `<< 12`, `/ 0x30`, `- 0x800` (a swing) |
+| 4 | the steps modulo `0x30` folded at `0x18`, `<< 11`, `/ 0x18` |
+| 5, 6 | `0x1E` and `0x1F` with the camera's flags `0x40` and `0x80`, else 0 |
+| 7 | `0x1F` while the steps' bit 4 is clear, else 8 (a blinking light) |
+| 62, 63 | the drawing's seed as it stands (its low and high word) |
 
 ## The time of day
 

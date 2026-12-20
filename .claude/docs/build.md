@@ -27,6 +27,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
 - `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
+- `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
   `src/audio/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`,
@@ -347,6 +348,12 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 ## Traps
 
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`).
+- **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"
+  dialog (an index out of range of `std::array`, a bad iterator) that waits for a click, so a test or a tool run by a
+  script hangs. Every program of this project on Windows gets `cmake/DebugReports.cpp` (`reborn_compile_options`
+  adds it to an executable target): in a Debug build it sends the runtime's asserts, errors and warnings to stderr,
+  `abort()` writes no message box, and the system's error boxes are off, so the program ends with the assert's text
+  on stderr. A new program made with `add_executable` gets it by calling `reborn_compile_options` as the others do.
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
   writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate

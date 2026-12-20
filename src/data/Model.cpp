@@ -450,6 +450,15 @@ uint16_t ModelShape::faceCount() const
     return head_.faces == 0 ? 0 : read16(file_, byteOf(head_.faces));
 }
 
+std::span<const uint8_t> ModelShape::bytesFrom(uint16_t offset) const
+{
+    if (offset < kModelOffsetBase || offset - kModelOffsetBase >= file_.size())
+    {
+        return {};
+    }
+    return file_.subspan(offset - kModelOffsetBase);
+}
+
 ModelFace ModelShape::face(int32_t index) const
 {
     ModelFace face;

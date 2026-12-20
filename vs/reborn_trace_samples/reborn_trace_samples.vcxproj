@@ -162,6 +162,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\tests\tools\TraceSamples.cpp" />
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

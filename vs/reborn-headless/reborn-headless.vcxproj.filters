@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{5D89598D-C8C5-5B6E-B407-426E51C7DC86}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tools">
       <UniqueIdentifier>{5E3C8657-3241-52D7-A162-3D75FD1649FA}</UniqueIdentifier>
     </Filter>
@@ -11,6 +14,9 @@
   <ItemGroup>
     <ClCompile Include="..\..\tools\headless\HeadlessMain.cpp">
       <Filter>tools\headless</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
     </ClCompile>
     <None Include="..\..\tools\headless\CMakeLists.txt">
       <Filter>tools\headless</Filter>

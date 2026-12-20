@@ -6,7 +6,9 @@
 #include "data/Mission.h"
 #include "data/Picture.h"
 #include "data/PictureTables.h"
+#include "data/Settings.h"
 #include "data/Sha256.h"
+#include "render/classic/ObjectModels.h"
 #include "render/classic/OverlayDraw.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/WorldDraw.h"
@@ -31,6 +33,7 @@ constexpr std::string_view kSunPictureName = "sun.img";
 constexpr size_t kFrameBytes = 4 * 1024 * 1024; // a frame's file: its two pictures and its primitives' items
 constexpr size_t kManifestBytes = 64 * 1024;    // manifest.txt and digests.txt written
 constexpr size_t kMaxMapBlocks = 2048;
+constexpr size_t kModelArena = 4 * 1024 * 1024; // the objects' models' files (SCE 1.5's are about 1 MB)
 
 // A line of text built in place.
 class Text
@@ -444,13 +447,38 @@ void FlightPictures::firstPicture(sim::World& world)
             picture.remap(world.game.palette, data::PictureLight{});
         }
     }
+    // The objects' kinds and models (SHPLIB.LBB's), as the original's start-up loads them.
+    const std::span<uint8_t> modelBytes = array<uint8_t>(kModelArena);
+    ObjectModels* models = make<ObjectModels>();
     blocks_ = mapFiles_ != nullptr ? make<TerrainBlocks>(*mapFiles_) : nullptr;
-    draw_ = blocks_ != nullptr ? make<WorldDraw>(*tables, *blocks_, std::span<const uint8_t>(sun_)) : nullptr;
+    if (modelBytes.empty() || models == nullptr || blocks_ == nullptr)
+    {
+        fail("the pictures have no memory");
+        return;
+    }
+    const ObjectModelsResult loaded = loadObjectModels(files_, world.game, modelBytes, *models);
+    if (loaded.error != ObjectModelsError::None)
+    {
+        fail("the objects' models cannot be read (SHPLIB.LBB)");
+        return;
+    }
+    if (loaded.refused != 0)
+    {
+        Text line;
+        line << std::string_view("The world's picture: ") << static_cast<uint64_t>(loaded.refused)
+             << std::string_view(" objects' models are damaged, the first of kind ")
+             << static_cast<uint64_t>(loaded.firstRefused);
+        host_.log(line.view());
+    }
+    draw_ = make<WorldDraw>(*tables, *blocks_, std::span<const uint8_t>(sun_), models);
     if (draw_ == nullptr)
     {
         fail("the pictures have no memory");
         return;
     }
+    // The cells' objects kept: the settings' object detail (su27.ini in the game folder), else FSIM.LBB's.
+    const data::Settings settings = data::readSettings(files_.file(data::kSettingsName));
+    objectDetail_ = settings.read ? settings.objectDetail : tables->objectDetail;
     draw_->setLog(&FlightPictures::log, this);
 }
 
@@ -517,6 +545,10 @@ void FlightPictures::picture(sim::World& world)
         view.sunHeight = t.sunHeight;
         view.cloudLayer = world.cloudLayer;
         view.cloudHeight = world.atmosphere.cloudHeight;
+        view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
+        view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_->views.subjectId : uint16_t{0};
+        view.clock = world.clock;
+        view.objectDetail = objectDetail_;
 
         for (uint8_t& pixel : target_)
         {

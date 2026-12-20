@@ -26,6 +26,10 @@ inline constexpr uint32_t kShadowPatternAddress = 0x465EE8;       // the shadow'
 inline constexpr uint32_t kDefaultModelColoursAddress = 0x465E20; // 64 colour words (16 bits)
 inline constexpr uint32_t kGroundDotPointsAddress = 0x462A90;     // the ground's dots: 24 points of two coordinates
 inline constexpr uint32_t kTileRadiiAddress = 0x465750;           // the tile tree's spheres: a radius (16 bits) a level
+inline constexpr uint32_t kSceneSlotsAddress = 0x462C88;          // the scene's 64 slots (16 bits) the models read
+inline constexpr uint32_t kModelLodShiftAddress = 0x47BAB0;       // the shift of a model's distance (8 bits)
+inline constexpr uint32_t kDrawSeedAddress = 0x462D04;            // the drawing's random generator's seed (32 bits)
+inline constexpr uint32_t kObjectDetailAddress = 0x4659C8;        // the object detail before the settings (32 bits)
 
 // The view camera's tables are addresses: the sky's bands at +0, the ground polygons' styles at +4, the meshes'
 // styles at +0x14.
@@ -47,6 +51,8 @@ inline constexpr size_t kModelColourSlots = 64;
 // The ground's dots near the camera (two coordinates of the tile's frame each) and the tile tree's levels 0..6.
 inline constexpr size_t kGroundDotPoints = 24;
 inline constexpr size_t kTileLevels = 7;
+// The scene's slots a model's colour word or a part's command may name (.claude/docs/models.md "The scene's slots").
+inline constexpr size_t kSceneSlots = 64;
 // The ground's points (a points item at the lowest detail) are drawn with the third of the dots' symbols (its address
 // in SCE 1.5 is the third entry's: the same symbol).
 inline constexpr size_t kTerrainPointSymbol = 2;
@@ -145,6 +151,10 @@ struct PictureTables
     std::array<uint16_t, kModelColourSlots> defaultModelColours{};
     std::array<std::array<int16_t, 2>, kGroundDotPoints> groundDotPoints{};
     std::array<uint16_t, kTileLevels> tileRadii{};
+    std::array<int16_t, kSceneSlots> sceneSlots{}; // as the file holds them (the picture writes its first 8)
+    uint8_t modelLodShift = 0;
+    uint32_t drawSeed = 0;
+    int32_t objectDetail = 0; // the cells' objects kept when su27.ini's settings are not read (its low 2 bits)
 
     size_t skyBandCount() const
     {

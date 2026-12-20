@@ -24,6 +24,7 @@ inline constexpr uint32_t kOlderAirfieldAddress = 0x463608;  // the sixth slot's
 inline constexpr uint32_t kWeaponTypesAddress = 0x467D30;    // 70 addresses of weapon type records (0: none)
 inline constexpr uint32_t kGearContactAddress = 0x463B84;    // the contact height, the pose's height, the point
 inline constexpr uint32_t kSwitchTravelAddress = 0x465948;   // 7 16-bit travels
+inline constexpr uint32_t kSideKindsAddress = 0x465918;      // two tables of 8 words: the kinds of an aircraft's side
 inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0; // the clouds' generator's state before any flight
 inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;     // 8 object kinds a cloud is drawn from
 
@@ -217,6 +218,7 @@ struct AircraftTypeData
     uint32_t kind = 0;
     uint32_t flags = 0;
     int32_t groundHeight = 0;
+    int16_t stationCount = 0; // its stations' layout's count (the picture's state words name their stores)
 };
 
 struct AirfieldData
@@ -330,6 +332,9 @@ struct SimTables
     std::array<WeaponTypeData, kWeaponTypes> weaponTypes{};
     GearContact gearContact{};
     std::array<int16_t, kSwitchParts> switchTravel{}; // each moving part's whole travel
+    // The kinds an aircraft's model shows for its side (its state words 10 and 11, by the side; none where the file
+    // does not hold them).
+    std::array<std::array<int16_t, 8>, 2> sideKinds{};
     uint32_t cloudGenerator = 0;
     std::array<uint32_t, kCloudKinds> cloudKinds{};
     FlightModelTables flight{};

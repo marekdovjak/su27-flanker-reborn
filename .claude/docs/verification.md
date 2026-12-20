@@ -146,11 +146,10 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   (`tests/tools/FrameFlight.cmake`): the 3D world inside the view (`--only world --view`) and the final picture
   (`--only frame`), each picture allowed at most the flight's `allow` and `allow-final` differing pixels beyond the
   two runs' noise, and every picture of the recording written. The ratchet is lowered as the steps land (the script
-  says when it can be), never raised. 2026-12-20 (the world without its objects, the cockpit without its
-  instruments): `AIR1` 61,591 / 61,591, `AIR1-outside` 40,833 / 40,833, `T_FTOFF_CLIMB` 1,853 / 20,833,
-  `T_FTOFF_CLIMB-outside` 11,953 / 11,953, `T_FREEF_TURNS` 164 / 19,313, `T_FREEF_TURNS-outside` 9,389 / 9,389;
-  67 of the 192 world's pictures the same pixel for pixel (those with no object in view). Skipped without the game
-  or the frames.
+  says when it can be), never raised. 2026-12-20 (the world with its objects, the cockpit without its instruments):
+  `allow` 0 for all six, every one of the 192 world's pictures the same pixel for pixel (and its primitives the
+  recorded ones in order); `allow-final` `AIR1` 20,157, `T_FTOFF_CLIMB` 19,768, `T_FREEF_TURNS` 19,188 (the cockpit's
+  instruments and the HUD's rest), the outside views 0. Skipped without the game or the frames.
 - **Recording them again**: the harness's list (`flights.txt`) recorded with two runs each, all at once (the 8 runs
   took 206 s: the live flights' 3,200 steps are 200 s); then `trace-diff` on each pair. A field that differs goes
   into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
@@ -393,7 +392,7 @@ passed stays in the gate.
 | M1 | `core`'s unit tests: the x86 arithmetic at its limits (overflow, shifts, division faults), the fixed-point math against the original's own routines (`core.md` "Tests") |
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
-| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames") |
+| M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames"): the world of every reference frame, both views, pixel for pixel (`allow 0`) |
 | M5 | the independence tests |
 | M6 | each part's reference flights as it ends; at the end every set |
 

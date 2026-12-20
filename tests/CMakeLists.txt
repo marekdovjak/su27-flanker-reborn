@@ -57,6 +57,7 @@ add_executable(reborn_unit_tests
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
   unit/render/WorldDrawTests.cpp
+  unit/render/WorldObjectsTests.cpp
   unit/render/WorldDrawGameTests.cpp
   unit/scene/ViewsTests.cpp
   unit/scene/OverlayTests.cpp
@@ -82,7 +83,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/TimeOfDayOriginalTests.cpp unit/fsimcode/SunOriginalTests.cpp
     unit/fsimcode/CockpitViewOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
-    unit/fsimcode/PipelineOriginalTests.cpp
+    unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
     unit/fsimcode/HudOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES

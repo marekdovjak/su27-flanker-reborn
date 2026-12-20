@@ -158,7 +158,11 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         {
             return std::nullopt;
         }
-        tables.aircraftTypes[i] = {record->kind, record->flags, record->groundHeight};
+        // The count of its stations' layout (its first word; a layout that does not read: none).
+        const std::optional<int16_t> stations =
+            record->stationLayout != 0 ? recordAt<int16_t>(*image, record->stationLayout) : std::nullopt;
+        tables.aircraftTypes[i] = {record->kind, record->flags, record->groundHeight,
+                                   stations ? *stations : int16_t{0}};
     }
     for (size_t i = 0; i < kAirfieldSlots; ++i)
     {
@@ -215,6 +219,15 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         tables.switchTravel[i] = static_cast<int16_t>((*travel)[2 * i] | (*travel)[2 * i + 1] << 8);
     }
     tables.cloudGenerator = *clouds;
+    for (size_t t = 0; t < tables.sideKinds.size(); ++t)
+    {
+        for (size_t i = 0; i < tables.sideKinds[t].size(); ++i)
+        {
+            const std::optional<int16_t> kind = recordAt<int16_t>(
+                *image, kSideKindsAddress + static_cast<uint32_t>(16 * t + 2 * i));
+            tables.sideKinds[t][i] = kind ? *kind : int16_t{0};
+        }
+    }
     for (size_t i = 0; i < kCloudKinds; ++i)
     {
         const std::optional<uint32_t> kind = wordAt(*image, kCloudKindsAddress + static_cast<uint32_t>(i * 4));

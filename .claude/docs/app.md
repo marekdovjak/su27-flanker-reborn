@@ -133,7 +133,8 @@ a track "The track's records read: <n> of <m>", what the simulation did not make
 With `--pictures` the flight's frames tell a `FlightPictures` (`src/app/FlightPictures.cpp`) of each picture: the scene
 (`scene.md`), the 2D overlay's data loaded at the first picture, and at each picture whose step a line of the manifest
 names (the first picture of that step) the classic renderer's world drawn (`render-classic.md` "The world: the sky,
-the sun and the ground") into an empty 640 x 480 frame, then the scene's overlay made from the drawing state the
+the sun and the ground", "The objects": the object list's objects from the snapshot, the cockpit view's subject left
+out, the cells' objects by `su27.ini`'s object detail) into an empty 640 x 480 frame, then the scene's overlay made from the drawing state the
 world left and drawn over it (the overlay is made at every picture: the cockpit's shown items go on from one to the
 next). At the picture's end the frame is written (`frames.md`): the final picture and its palette, the inputs
 (`scene::addFrameInputs`, the renderer's `view.centre.*`, `camera.scale.*`, `camera.half.*`, `world.items`), the 3D
@@ -141,7 +142,8 @@ world's picture, the primitives of the world then of the overlay as the recorder
 line names it (`frameFileName` with its view), and at the end `manifest.txt` with a line per frame written. The drawn
 poses are drawn without the older files' prediction, as the reference frames are recorded (`verification.md` "Known
 differences"). The log: "Wrote <n> pictures into <folder>"; a manifest that does not read, a frame that cannot be made
-or written, or the overlay's data missing: exit 1. The folder must exist. `ctest`'s `frame-<flight>` compares the
+or written, the overlay's data or the objects' models (`shplib.bin`) missing: exit 1; damaged models are logged and
+drawn as none. The folder must exist. `ctest`'s `frame-<flight>` compares the
 frames with the original's (`verification.md` "The pictures' ratchet").
 
 Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records

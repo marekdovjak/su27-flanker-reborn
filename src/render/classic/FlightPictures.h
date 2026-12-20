@@ -173,6 +173,7 @@ private:
     bool everyPicture_ = false;
     bool timing_ = false;
     int32_t worldItems_ = 0;
+    int32_t objectDetail_ = 0; // su27.ini's, else FSIM.LBB's
     uint64_t worldTicks_ = 0;   // the last picture's
     uint64_t overlayTicks_ = 0; //
     PictureTimes times_{};

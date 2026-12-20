@@ -378,6 +378,9 @@ public:
     ModelShape nested(uint16_t reference) const;
     // A command's table (a command whose source is Table).
     ModelCommandTable commandTable(uint16_t offset) const;
+    // The file's bytes from an offset of its tables (counted from 4 bytes before the file) to its end, as the
+    // original reads on past a table; empty when the offset lies outside the file.
+    std::span<const uint8_t> bytesFrom(uint16_t offset) const;
 
 private:
     friend class Model;

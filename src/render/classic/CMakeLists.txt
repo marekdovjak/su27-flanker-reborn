@@ -8,7 +8,8 @@ set(sources
   Clipper.h Clipper.cpp
   DrawList.h DrawList.cpp
   Primitives.h Primitives.cpp
-  WorldDraw.h WorldDraw.cpp
+  ObjectModels.h ObjectModels.cpp
+  WorldDraw.h WorldDraw.cpp WorldObjects.cpp Shading.h Shading.cpp
   OverlayDraw.h OverlayDraw.cpp
   FlightPictures.h FlightPictures.cpp
 )

@@ -162,6 +162,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\tools\frame-diff\FrameDiff.cpp" />
+    <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tools\frame-diff\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

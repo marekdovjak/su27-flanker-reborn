@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{000A27EC-B10D-5237-83E6-851CB12875A3}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tools">
       <UniqueIdentifier>{7F530551-FA31-5117-B749-EDCA027E1417}</UniqueIdentifier>
     </Filter>
@@ -11,6 +14,9 @@
   <ItemGroup>
     <ClCompile Include="..\..\tools\frame-replay\FrameReplay.cpp">
       <Filter>tools\frame-replay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
     </ClCompile>
     <None Include="..\..\tools\frame-replay\CMakeLists.txt">
       <Filter>tools\frame-replay</Filter>
