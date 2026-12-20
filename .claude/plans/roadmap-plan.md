@@ -707,6 +707,9 @@ than the rest); the shadow must darken each pixel once, evenly, as classic's eve
 written to depth and drawn with a strict depth test, or a stencil).
 Tests that catch both: the objects' shades in the smooth look within classic's ramp at the same frame (the
 brightest faces reach the ramp's top), and a shadow drawn alone darkens every pixel it covers by the same amount.
+The settings file pins old defaults: `reborn.ini` is written with every value on its first run, so a default changed
+later (smooth `off` → `predict`) never reaches a player who ran before (Marek's file kept `smooth = off`): write the
+defaults as comments and only the player's own choices as values.
 For Marek's reports from the window: one key (PrtScn, as E5's screenshot) saves the modern picture, classic flat's of
 the same moment and the frame's file with its inputs, so a report replays exactly (`frame-replay`, `--pictures`).
 
