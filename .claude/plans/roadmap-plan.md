@@ -663,6 +663,13 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
    of the five fonts and the HUD's symbols traced, each outline within a pixel of its bitmap (every platform); the
    pitch line at 0 on the drawn horizon within a pixel at 4:3, 16:9 and 21:9 (computed). Marek looks at F1 in 16:9.
    Docs: `render-modern.md`, `scene.md`, `pictures.md`.
+9b. **The cockpit's sides in a wide window** (`scene`, `render/modern`; Marek, 2026-12-20): the cockpit is five
+   pictures side by side (in front, left and right of it, two below at the far ends), of which the original shows the
+   640 pixels the pilot's pan selects; in a window wider than 4:3 the neighbouring pictures (and their instruments)
+   fill the sides beside the panel, placed where the pan would bring them, in the cockpit's light, smoothed as the
+   panel, moving with the pan. Checked: at 4:3 the picture unchanged (`modern-agree-*`'s overlay ratchets); at 16:9
+   and 21:9 the sides continue the panel without a seam (computed); PNGs for Marek. Docs: `render-modern.md`,
+   `scene.md`.
 10. **The independence tests, permanent** (`tests/`, `app`): one recorded flight replayed through every way of
     drawing gives the same trace: headless; the window in classic flat; in modern with each smooth way; F12 pressed
     during the flight; `--display-clock` at 60, 144 and 240 Hz; irregular refreshes (a seed); windows of 640 x 480,
