@@ -83,6 +83,8 @@
     <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernRenderer.h" />
     <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp" />
+    <ClInclude Include="..\..\src\render\modern\SmoothMotion.h" />
+    <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp" />
     <None Include="..\..\src\render\modern\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
