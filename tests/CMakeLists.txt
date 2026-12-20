@@ -65,6 +65,8 @@ add_executable(reborn_unit_tests
   unit/scene/PictureDataTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
+  unit/scene/GroundMeshesTests.cpp
+  unit/scene/GroundMeshesGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -98,14 +100,15 @@ if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
-    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp
+    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GroundMeshesGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
 # The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
 if(REBORN_TRACES_DIR)
   set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
-    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp APPEND PROPERTY
+    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GroundMeshesGameTests.cpp
+    APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::render_classic reborn::doctest)

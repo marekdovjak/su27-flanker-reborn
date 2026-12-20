@@ -21,6 +21,8 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     modern.setLook(settings.look == data::LookSetting::Flat ? render::modern::Look::Flat
                                                             : render::modern::Look::Smooth);
     modern.setFieldOfView(settings.fieldOfView);
+    modern.setMapFiles(pictures.mapFiles());
+    modern.setGroundDistance(settings.groundDistance);
 
     // The sun's picture: its frame indices and where they are drawn (a picture of runs has gaps), at its hot spot
     // (forms 1 and 2; form 0 has none, as the original draws it).

@@ -87,6 +87,13 @@ inline constexpr size_t kMaxBackdropVertices = 2048;
 size_t skyBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const data::PictureTables& tables,
                    const data::FramePalette& palette, Look look, std::span<BackdropVertex> out);
 
+// The smooth look's colour of the ground at the horizon (the top of its first band the backdrop draws, as
+// skyBackdrop's smooth look gives it): what the ground's haze turns to. Black without the bands.
+data::Rgb groundHorizonColour(const scene::ViewCamera& view, const data::PictureTables& tables,
+                              const data::FramePalette& palette);
+// The level of the horizon (the last sky band's): the elevation where the backdrop's ground begins.
+int32_t horizonLevel(const data::PictureTables& tables);
+
 // The camera's flag that shows the sun (the time of day's windows).
 inline constexpr uint16_t kCameraFlagSun = 2;
 // How high above the cloud layer's height the camera must be to see the sun (the original's).

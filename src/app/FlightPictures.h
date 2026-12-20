@@ -65,6 +65,10 @@ public:
         return pictures_.tables();
     }
     // The sun's picture mapped (empty before the first picture or without it).
+    sim::MapFiles* mapFiles() const
+    {
+        return pictures_.mapFiles();
+    }
     std::span<const uint8_t> sunPicture() const
     {
         return pictures_.sunPicture();

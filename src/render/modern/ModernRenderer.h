@@ -1,7 +1,7 @@
 // The modern renderer (.claude/docs/render-modern.md): a picture at the target's resolution from the latest frame
 // snapshot and the time since its step. So far: the camera from the view's (any aspect, the field of view's setting,
 // the depth's passes), the sky's and the ground's bands as a backdrop by each pixel's elevation (smooth or flat), the
-// sun's picture. OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
+// sun's picture, the map's ground (ModernGround). OpenGL ES 2.0's features only; it reads only the snapshot and writes nothing the simulation reads.
 #pragma once
 
 #include "core/Types.h"
@@ -9,6 +9,7 @@
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/ModernGround.h"
 #include "render/modern/SkyBackdrop.h"
 
 #include <array>
@@ -32,6 +33,7 @@ struct DrawReport
     bool sunDrawn = false;       // the sun's picture drawn (some of it on the target)
     size_t depthPasses = 0;      // the depth's passes, far to near
     std::array<DepthPass, 4> passes{};
+    GroundReport ground{}; // the ground's chunks and building
 };
 
 // The sun's picture: its frame indices and where each is drawn (the gaps of a picture of runs are not), its size and
@@ -70,6 +72,17 @@ public:
     void setLook(Look look)
     {
         look_ = look;
+        ground_.setLook(look);
+    }
+    // The map's blocks the ground is made of (the flight's map library; null: no ground) and the ground's distance
+    // (the original's reach times 1 to 64).
+    void setMapFiles(sim::MapFiles* files)
+    {
+        ground_.setMapFiles(files);
+    }
+    void setGroundDistance(uint32_t multiplier)
+    {
+        ground_.setDistance(multiplier);
     }
     // The vertical field of view in degrees (kFieldOfViewMin..Max), or kFieldOfViewOriginal.
     void setFieldOfView(uint32_t degrees)
@@ -130,6 +143,9 @@ private:
     int32_t sunHotY_ = 0;
     data::FramePalette palette_{};
     bool paletteSet_ = false;
+
+    ModernGround ground_;
+    bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
 };
 
 } // namespace reborn::render::modern

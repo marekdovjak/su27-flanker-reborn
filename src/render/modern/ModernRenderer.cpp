@@ -111,6 +111,11 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
         destroy();
         return false;
     }
+    if (!ground_.create(f, log, logSize))
+    {
+        destroy();
+        return false;
+    }
     backdropSize_ = f.getUniformLocation(backdropProgram_, "size");
     sunSize_ = f.getUniformLocation(sunProgram_, "size");
     f.useProgram(sunProgram_);
@@ -137,6 +142,7 @@ void ModernRenderer::destroy()
         return;
     }
     const Functions& f = *gl_;
+    ground_.destroy();
     if (backdropProgram_ != 0)
     {
         f.deleteProgram(backdropProgram_);
@@ -168,6 +174,7 @@ void ModernRenderer::setTables(const data::PictureTables& tables)
 {
     tables_ = tables;
     haveTables_ = scene::horizonSkyBand(tables_) != nullptr;
+    ground_.setTables(tables_);
 }
 
 void ModernRenderer::setSunPicture(const SunPicture& picture)
@@ -264,13 +271,16 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     drawBackdrop(camera, snapshot);
     drawSun(camera, snapshot);
 
-    // The 3D world's depth passes, the farthest first, each with its own cleared depth (the ground and the objects
-    // join them in M5 steps 5 and 6).
+    // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground (the objects join
+    // them in M5 step 6).
+    ground_.prepare(camera, snapshot, completeGround_);
     report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
         f.clear(kDepthBufferBit);
+        ground_.draw(camera, snapshot, report_.passes[i]);
     }
+    report_.ground = ground_.report();
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
@@ -366,7 +376,9 @@ bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t since
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
     const int32_t windowBits = depthBits_;
     depthBits_ = 16; // the target's depth renderbuffer
+    completeGround_ = true;
     draw(snapshot, sinceStepUs, width, height);
+    completeGround_ = false;
     depthBits_ = windowBits;
     resolveTarget(f, target);
     f.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words

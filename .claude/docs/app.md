@@ -256,13 +256,14 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 ### The modern picture
 
 `render/modern`'s `ModernRenderer` (portable, OpenGL ES 2.0's features, `render-modern.md`), made on the heap and
-set up from the settings (`look`, `field-of-view`), the game's `sun.img` and the window's depth bits: each refresh the
+set up from the settings (`look`, `field-of-view`, `ground-distance`), the game's `sun.img`, the flight's map files
+(the classic pictures', made at the first picture) and the window's depth bits: each refresh the
 window's area drawn from the latest snapshot: the camera on the window's pixels (the original's vertical angle, a
 wider window seeing more at the sides), the sky's and the ground's bands as a backdrop in the settings' look, the
-sun's picture; the target cleared to the day's sky colour first (the sky's band just above the horizon in the frame's
+sun's picture, the map's ground (`render-modern.md` "The ground"); the target cleared to the day's sky colour first (the sky's band just above the horizon in the frame's
 palette, `scene`'s `horizonSkyBand` and `bandColour`), black while the view draws nothing (no subject). It reads only
-the snapshot; nothing it does reaches the simulation. The ground's tiles, the objects and the overlay come with M5
-steps 5 to 9 (`roadmap-plan.md`).
+the snapshot; nothing it does reaches the simulation. The objects and the overlay come with M5 steps 6 to 9
+(`roadmap-plan.md`).
 
 ### The settings
 
@@ -279,7 +280,7 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`,
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); **planned**: read by M5 steps 5 and 6, their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (M5 step 5, `render-modern.md` "The ground"); **planned**: the other two read by M5 step 6, their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
 | `smooth` | `off`, `interpolate`, `predict` | `off` | **planned**: M5 step 7; the default by Marek's choice (step 8) |

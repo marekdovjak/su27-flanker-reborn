@@ -22,6 +22,11 @@ class FrameManifest;
 struct PictureTables;
 } // namespace reborn::data
 
+namespace reborn::sim
+{
+class MapFiles;
+}
+
 namespace reborn::scene
 {
 class Scene;
@@ -104,6 +109,8 @@ public:
     }
     // The picture's tables (FSIM.LBB's), read at the first picture; null before or when they do not read.
     const data::PictureTables* tables() const;
+    // The flight's map blocks (its map library, each file read once and kept), made at the first picture; null before.
+    sim::MapFiles* mapFiles() const;
     // The sun's picture (sun.img of FS.LBB, mapped to the game's colours), read at the first picture; empty before
     // or without it.
     std::span<const uint8_t> sunPicture() const

@@ -54,6 +54,9 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/ModelParts.h`, `src/scene/ModelParts.cpp` — a part's visibility and its commands decoded.
 - `src/scene/PictureLooks.h`, `src/scene/PictureLooks.cpp` — the sky's bands with the ground's levels, the ground's
   and the meshes' styles.
+- `src/scene/GroundMeshes.h`, `src/scene/GroundMeshes.cpp` — the ground's meshes for the modern renderer: a chunk of
+  the map as triangles, the layers' order, the meshes' colour by height, the original's reach by the altitude, the
+  drawn surface's height.
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/scene/ViewsTests.cpp` — the cockpit's command and pan, its corners, the fade, the blend, the glare, the
   time of day's cadence and cockpit light, the drawn poses' shift, the view keys (every platform).
@@ -65,6 +68,9 @@ layout"), the frames' file (`frames.md`).
   part's visibility and commands, the bands' levels and the styles (every platform).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
   (the desktop, with the game and the frames).
+- `tests/unit/scene/GroundMeshesTests.cpp` — the ground's meshes on blocks written by the test (every platform).
+- `tests/unit/scene/GroundMeshesGameTests.cpp` — every chunk of both maps made, the drawn surface under the
+  references' player against `sim`'s ground (the desktop, with the game and the traces).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
   view's command and the original's once-a-picture sun and palette against the original's own routines (Windows x86).
 - `tests/unit/fsimcode/HudOriginalTests.cpp` — the symbol's turn, the tape's label and the texts against the
@@ -290,6 +296,47 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
   (`bandColour`: its two colours mixed by its 4 x 4 pattern's share of set bits, through the frame's palette, each
   channel rounded): the modern picture's sky colour (`app.md` "The modern picture").
 
+## The ground's meshes
+
+**Implemented** (M5 step 5); the colour by height **read** from the original's OpenGL driver. `GroundMeshes` makes the
+map's ground into triangles for the modern renderer (`render-modern.md` "The ground"), portable and without GL; the
+renderer keeps them on the GPU and chooses per picture what it draws.
+
+- **A chunk** (`GroundChunkBuilder`): a region (65.5 km) with its 16 sub-blocks and their cells (`map.md`): `begin`
+  with the region's corner and the room given, `addRegion`, `addSubBlock` for each present, `finish`. Positions in
+  metres from the region's centre (x east, y up, z the map's z), each tile's points in its level's units (the region's
+  tile 4 m, a sub-block's 1 m, a cell's 1/4 m) from its block's centre. The ground lies at sea level: nothing is
+  lowered as classic flat lowers its tiles (`render-classic.md` "The tiles' tree"), so the drawn ground is where the
+  simulation's is (`sim::Ground`: 0 where no mesh face holds the point).
+- **The tiles' polygons** (filled when the detail size is at least 2 and they have 3 corners): cut into triangles by
+  ear clipping in integers (repeated and straight corners dropped; a polygon of no area makes nothing; one that has no
+  ear left is closed as a fan and counted as forced: none in SCE 1.5); style 5, a style past the table or more than
+  `0x400` corners left out. Each vertex keeps its tile's centre and level (the renderer's reach) and its style; the
+  colours are frame indices (`10 +` the game's), a style's second colour and pattern (fill modes 1, 2, 4 and 5; the
+  others solid). The **style 1 dots**: the first half of a style 1 polygon's corners, each a square of the dot
+  symbol 3's side in colour `0xE`, drawn by the renderer when the camera's flag `0x10` is set (their polygon's layer +
+  1). The **points** items: a square each of the symbol's side, its colour ramp's colour (`render-classic.md` "The
+  tiles' items").
+- **The layers** (`groundLayers`): the ground's ten styles ranked by their depths (`models.md`: the deeper first,
+  equal ones by number), layer `2 × rank`, the style 1 dots `+1`, the points last (20). `finish` sorts the sea level's
+  triangles by layer (a counting sort, stable); the renderer draws them in that order without depth: the original's
+  painter's order of the ground, so coplanar layers never fight.
+- **The meshes** (`render-classic.md` "The tiles' items": every face set): each face's triangles as a fan, with
+  their own vertices per set (near; far and low), the kind telling which (`MeshNear`, `MeshFar` not low, `MeshLow` of
+  both). A vertex's normal is the sum of its faces' normals in the set (Newell's, turned to the face's stored normal's
+  side), made unit: the shape unchanged, the shading smooth across faces. A vertex keeps its mesh's centre and radius
+  (the renderer's choice of the set and the far style). The near faces' colour (`meshShading`), as the original's
+  OpenGL driver colours a mesh: over the near faces, the lowest and highest style colour and vertex height; a corner at
+  height 0 its face's own colour, else `lowest + trunc((y - lowY) × (highest - lowest) / (highY - lowY))` (8-bit);
+  one colour only: every corner its face's (the driver then fills the face flat, else smooth between its corners).
+- **The reach** (`groundReach`): the original's numbers by the altitude (`render-classic.md` "The tiles' tree"): the
+  rings of regions (1 to 4) and each level's reach in metres (a tile's centre at most so far): sub-blocks about
+  35.6 km (19.6 km on the ground), cells 14.9 km, the dots' tiles 2.7 km.
+- **The drawn height** (`drawnMeshHeight`): the near faces' surface under a point (the highest triangle holding it),
+  for the test against `sim::Ground`.
+- **Counts** (`GroundCounts`): polygons filled, left out and forced, points, dots, meshes and faces, sub-blocks,
+  cells; `full` when the room given was too small (the part left out).
+
 ## The frame snapshot
 
 `FrameSnapshot`, taken after a frame's steps and filled at its picture's end: the step, the picture's number, the time,
@@ -353,6 +400,21 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   model's inverted word; a model's part written by the test, its commands decoded (each source, the colours moved on,
   a table interpolated, negation, the flips, an unknown operation, a value before a table); the bands' ground levels
   at two altitudes; the styles past their tables.
+- `tests/unit/scene/GroundMeshesTests.cpp` (every platform): the reach and rings by the altitude; the layers' order
+  (equal depths by number); the near faces' colour by height (the lowest and highest, the share truncated, one colour);
+  a chunk written by the test (a region with four polygons: style 3 deepest, style 5 and one too fine left out; a
+  sub-block with a mesh of a near and a low face, a style 1 triangle, an L in a cell and a points item): the counts,
+  the triangles' layers in order, the units of each level, the L's triangles covering its area, the dots' and points'
+  squares, the mesh's centre, colours, normal and the drawn height on its slope; polygons of no area, repeated and
+  straight corners; too little room.
+- `tests/unit/scene/GroundMeshesGameTests.cpp` (the desktop, with the game, and `REBORN_TRACES_DIR` for the second
+  case): every chunk of `MAP.LBB` and `MAP0.LBB` made (155 each, 525 sub-blocks, 14,383 polygons filled, none forced,
+  4 left out; 834 and 929 meshes), the sea level's triangles before the meshes', the largest chunk within the room
+  (34,297 vertices); the player's points of the four references (8,961) under the drawn surface against
+  `sim::Ground`: within 1.25 m everywhere (the simulation's heights are whole metres on a face's plane through its first
+  corner); 16 points of T_FTOFF_CLIMB's climb lie over a face the original's own test refuses (its outline's test,
+  `map.md` "The ground's heights"), drawn 100 m high where the simulation's ground is 0 m: the original draws it so
+  too (**measured** 2026-12-20).
 - `tests/unit/scene/OverlayTests.cpp` (every platform): the formats' texts, the tape's labels, the aircraft symbol's
   turn, the list's state and its thick lines, the HUD's box, the list drawn by the rasteriser.
 - `tests/unit/fsimcode/HudOriginalTests.cpp` (Windows x86, with the game): 40,000 random calls of the original's
