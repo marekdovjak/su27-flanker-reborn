@@ -9,7 +9,7 @@
 
 #include <array>
 #include <cstdint>
-#include <new>
+#include <optional>
 
 using namespace reborn::render::classic;
 using reborn::test::MapBytes;
@@ -121,32 +121,56 @@ WorldView sampleView()
     return v;
 }
 
-// The drawing's objects, large, in static storage (a Symbian thread's stack is small).
-SampleFiles g_files;
-std::array<uint8_t, 640 * 480> g_target{};
-Kept g_kept;
-data::PictureTables g_tables;
-alignas(TerrainBlocks) unsigned char g_blocksStorage[sizeof(TerrainBlocks)];
-alignas(WorldDraw) unsigned char g_drawStorage[sizeof(WorldDraw)];
-
-// A drawing of the sample tables over g_files, with or without a sun's picture (the old one's storage reused: both
-// kinds are destroyed by nothing but what they own, which the static arrays keep).
-WorldDraw& freshDraw(std::span<const uint8_t> sun = {})
+// The drawing's objects, large: on the heap, a scene per case. A Symbian thread's stack is small, and B's converter
+// bounds a program's static data (build.md "Traps").
+struct SceneData
 {
-    TerrainBlocks& blocks = *new (g_blocksStorage) TerrainBlocks(g_files);
-    sampleTables(g_tables);
-    return *new (g_drawStorage) WorldDraw(g_tables, blocks, sun);
-}
+    SampleFiles files;
+    std::array<uint8_t, 640 * 480> target{};
+    Kept kept;
+    data::PictureTables tables;
+    std::optional<TerrainBlocks> blocks;
+    std::optional<WorldDraw> draw;
+};
 
-WorldDrawResult drawInto(WorldDraw& draw, const WorldView& view)
+class Scene
 {
-    g_target.fill(0xFF);
-    g_kept.count = 0;
-    Rasteriser raster;
-    raster.setTarget({g_target.data(), static_cast<uint32_t>(g_target.size()), 640});
-    Painter painter(raster, &g_kept);
-    return draw.draw(view, painter);
-}
+public:
+    Scene() : data_(new SceneData) {}
+    ~Scene()
+    {
+        delete data_;
+    }
+    Scene(const Scene&) = delete;
+    Scene& operator=(const Scene&) = delete;
+
+    SceneData* operator->()
+    {
+        return data_;
+    }
+
+    // A drawing of the sample tables over the scene's files, with or without a sun's picture.
+    WorldDraw& freshDraw(std::span<const uint8_t> sun = {})
+    {
+        data_->draw.reset();
+        TerrainBlocks& blocks = data_->blocks.emplace(data_->files);
+        sampleTables(data_->tables);
+        return data_->draw.emplace(data_->tables, blocks, sun);
+    }
+
+    WorldDrawResult drawInto(const WorldView& view)
+    {
+        data_->target.fill(0xFF);
+        data_->kept.count = 0;
+        Rasteriser raster;
+        raster.setTarget({data_->target.data(), static_cast<uint32_t>(data_->target.size()), 640});
+        Painter painter(raster, &data_->kept);
+        return data_->draw->draw(view, painter);
+    }
+
+private:
+    SceneData* data_;
+};
 } // namespace
 
 TEST_CASE("primitives: the hash, the kinds and a record laid out as the recorder's")
@@ -208,7 +232,8 @@ TEST_CASE("primitives: a painter hands over each call with its state, then draws
     raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), 64});
     raster.setViewCentre(32, 16);
     raster.setClipRect({0, 0, 63, 31});
-    Kept& kept = g_kept;
+    Scene scene;
+    Kept& kept = scene->kept;
     kept.count = 0;
     Painter painter(raster, &kept);
 
@@ -268,81 +293,84 @@ TEST_CASE("primitives: a painter hands over each call with its state, then draws
 
 TEST_CASE("world drawing: the map's blocks kept apart, read once each")
 {
-    g_files.count = 1;
-    g_files.names[0] = "000000.map";
-    writeRegion(g_files.files[0]);
-    g_files.lookUps = 0;
-    TerrainBlocks& blocks = *new (g_blocksStorage) TerrainBlocks(g_files);
+    Scene scene;
+    SampleFiles& files = scene->files;
+    files.count = 1;
+    files.names[0] = "000000.map";
+    writeRegion(files.files[0]);
+    files.lookUps = 0;
+    TerrainBlocks& blocks = scene->blocks.emplace(files);
     const data::MapRegion* region = blocks.region(5, 7); // rounded to its region
     REQUIRE(region != nullptr);
     CHECK(region->tile().present());
     CHECK(blocks.region(0, 0) == region);
-    CHECK(g_files.lookUps == 1);
+    CHECK(files.lookUps == 1);
     CHECK(blocks.region(0x10, 0) == nullptr); // absent, asked once
     CHECK(blocks.region(0x10, 0) == nullptr);
-    CHECK(g_files.lookUps == 2);
+    CHECK(files.lookUps == 2);
     CHECK(blocks.subBlock(0, 0) == nullptr);
     CHECK(blocks.error() == data::MapError::None);
 }
 
 TEST_CASE("world drawing: the sky's and the ground's bands cover the view, far to near")
 {
-    g_files.count = 0;
-    WorldDraw& draw = freshDraw();
+    Scene scene;
+    WorldDraw& draw = scene.freshDraw();
     WorldView view = sampleView();
     view.pose.axes = reborn::core::fixed::identityAxes();
     view.pose.axes.axis[1] = {0, static_cast<int16_t>(-kOne), 0}; // level: right, down, ahead
-    (void)drawInto(draw, view);
+    (void)scene.drawInto(view);
     CHECK(draw.camera().halfWidth == 321);
-    REQUIRE(g_kept.count >= 2);
+    REQUIRE(scene->kept.count >= 2);
     size_t left = 0;
-    for (const uint8_t pixel : g_target)
+    for (const uint8_t pixel : scene->target)
     {
         left += pixel == 0xFF ? 1 : 0;
     }
     CHECK(left == 0);
     // Every band a filled polygon in its colours (the engine's + 10), nothing else without a map.
-    for (size_t i = 0; i < g_kept.count; ++i)
+    for (size_t i = 0; i < scene->kept.count; ++i)
     {
-        CHECK(g_kept.all[i].kind == PrimitiveKind::Polygon);
-        CHECK(g_kept.all[i].fill == 1);
-        CHECK(g_kept.all[i].colour >= 11);
-        CHECK(g_kept.all[i].colour <= 17);
+        CHECK(scene->kept.all[i].kind == PrimitiveKind::Polygon);
+        CHECK(scene->kept.all[i].fill == 1);
+        CHECK(scene->kept.all[i].colour >= 11);
+        CHECK(scene->kept.all[i].colour <= 17);
     }
     // The farthest first: the ground's bands below the horizon (0x7FFE) before the sky's.
-    CHECK(g_kept.all[0].depth == 0x7FFE);
-    CHECK(g_kept.all[g_kept.count - 1].depth < 0x7FFE);
-    CHECK(g_target[0] == 11);         // the top row the sky's first band
-    CHECK(g_target[479 * 640] == 15); // the first ground band: its level (-altitude / 2) below the view's bottom
+    CHECK(scene->kept.all[0].depth == 0x7FFE);
+    CHECK(scene->kept.all[scene->kept.count - 1].depth < 0x7FFE);
+    CHECK(scene->target[0] == 11);         // the top row the sky's first band
+    CHECK(scene->target[479 * 640] == 15); // the first ground band: its level (-altitude / 2) below the view's bottom
 }
 
 TEST_CASE("world drawing: a tile's polygon by its style, nearer than the bands")
 {
-    g_files.count = 1;
-    g_files.names[0] = "000000.map";
-    writeRegion(g_files.files[0]);
-    WorldDraw& draw = freshDraw();
+    Scene scene;
+    scene->files.count = 1;
+    scene->files.names[0] = "000000.map";
+    writeRegion(scene->files.files[0]);
+    WorldDraw& draw = scene.freshDraw();
     WorldView view = sampleView();
     // Looking straight down from 1000 m over the region's centre: right, down the screen towards -z, ahead down.
     view.pose.axes.axis[0] = {kOne, 0, 0};
     view.pose.axes.axis[1] = {0, 0, static_cast<int16_t>(-kOne)};
     view.pose.axes.axis[2] = {0, static_cast<int16_t>(-kOne), 0};
-    (void)drawInto(draw, view);
-    size_t found = g_kept.count;
-    for (size_t i = 0; i < g_kept.count; ++i)
+    (void)scene.drawInto(view);
+    size_t found = scene->kept.count;
+    for (size_t i = 0; i < scene->kept.count; ++i)
     {
-        if (g_kept.all[i].kind == PrimitiveKind::Polygon && g_kept.all[i].colour == 30)
+        if (scene->kept.all[i].kind == PrimitiveKind::Polygon && scene->kept.all[i].colour == 30)
         {
             found = i;
         }
     }
-    REQUIRE(found < g_kept.count);
-    const Primitive& polygon = g_kept.all[found];
+    REQUIRE(found < scene->kept.count);
+    const Primitive& polygon = scene->kept.all[found];
     CHECK(polygon.fill == 0);
     CHECK(polygon.colour2 == 31);
     CHECK(polygon.depth == 0x7F00);
-    CHECK(found == g_kept.count - 1); // the nearest
-    CHECK(g_target[240 * 640 + 320] == 30);
+    CHECK(found == scene->kept.count - 1); // the nearest
+    CHECK(scene->target[240 * 640 + 320] == 30);
     for (size_t k = 0; k < static_cast<size_t>(WorldAnomaly::Count); ++k)
     {
         CHECK(draw.anomalies(static_cast<WorldAnomaly>(k)) == 0);
@@ -351,9 +379,9 @@ TEST_CASE("world drawing: a tile's polygon by its style, nearer than the bands")
 
 TEST_CASE("world drawing: the sun straight ahead, its glare and its picture")
 {
-    g_files.count = 0;
+    Scene scene;
     static const std::array<uint8_t, 10> sun{0x49, 0x00, 2, 0, 2, 0, 50, 51, 52, 53}; // form 0, 2 x 2
-    WorldDraw& draw = freshDraw(sun);
+    (void)scene.freshDraw(sun);
     WorldView view = sampleView();
     view.pose.axes = reborn::core::fixed::identityAxes();
     view.pose.axes.axis[1] = {0, static_cast<int16_t>(-kOne), 0};
@@ -361,17 +389,17 @@ TEST_CASE("world drawing: the sun straight ahead, its glare and its picture")
     view.sunHeight = kOne;
     view.cameraFlags = 2;
     // ((0x4000 - 0x3C23) << 14) / 0x4AA = 13571, times the sun's height >> 14.
-    CHECK(drawInto(draw, view).glare == 13571);
+    CHECK(scene.drawInto(view).glare == 13571);
     size_t pictures = 0;
-    for (size_t i = 0; i < g_kept.count; ++i)
+    for (size_t i = 0; i < scene->kept.count; ++i)
     {
-        if (g_kept.all[i].kind == PrimitiveKind::Picture)
+        if (scene->kept.all[i].kind == PrimitiveKind::Picture)
         {
             ++pictures;
-            CHECK(g_kept.all[i].x == 0);
-            CHECK(g_kept.all[i].y == 0);
-            CHECK(g_kept.all[i].depth == 0x7F9B);
-            CHECK(g_kept.all[i].size == 10);
+            CHECK(scene->kept.all[i].x == 0);
+            CHECK(scene->kept.all[i].y == 0);
+            CHECK(scene->kept.all[i].depth == 0x7F9B);
+            CHECK(scene->kept.all[i].size == 10);
         }
     }
     CHECK(pictures == 1);
@@ -379,9 +407,9 @@ TEST_CASE("world drawing: the sun straight ahead, its glare and its picture")
     // Below a cloud layer's top the sun is not drawn and gives no glare.
     view.cloudLayer = true;
     view.cloudHeight = 32000;
-    CHECK(drawInto(draw, view).glare == 0);
-    for (size_t i = 0; i < g_kept.count; ++i)
+    CHECK(scene.drawInto(view).glare == 0);
+    for (size_t i = 0; i < scene->kept.count; ++i)
     {
-        CHECK(g_kept.all[i].kind != PrimitiveKind::Picture);
+        CHECK(scene->kept.all[i].kind != PrimitiveKind::Picture);
     }
 }
