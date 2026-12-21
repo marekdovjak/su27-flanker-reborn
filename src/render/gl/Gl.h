@@ -68,6 +68,7 @@ inline constexpr GLenum kDepthTest = 0x0B71;
 inline constexpr GLenum kBlend = 0x0BE2;
 inline constexpr GLenum kScissorTest = 0x0C11;
 inline constexpr GLenum kPolygonOffsetFill = 0x8037;
+inline constexpr GLenum kStencilTest = 0x0B90;
 
 // Comparisons (depthFunc).
 inline constexpr GLenum kNever = 0x0200;
@@ -78,6 +79,10 @@ inline constexpr GLenum kGreater = 0x0204;
 inline constexpr GLenum kNotequal = 0x0205;
 inline constexpr GLenum kGequal = 0x0206;
 inline constexpr GLenum kAlways = 0x0207;
+
+// The stencil's operations (stencilOp).
+inline constexpr GLenum kKeep = 0x1E00;
+inline constexpr GLenum kReplace = 0x1E01;
 
 // Culling (cullFace, frontFace).
 inline constexpr GLenum kFront = 0x0404;
@@ -106,6 +111,7 @@ inline constexpr GLenum kViewport = 0x0BA2;
 inline constexpr GLenum kScissorBox = 0x0C10;
 inline constexpr GLenum kMaxTextureSize = 0x0D33;
 inline constexpr GLenum kDepthBits = 0x0D56;
+inline constexpr GLenum kStencilBits = 0x0D57; // OpenGL ES 2.0 (desktop GL's core profile has it not)
 inline constexpr GLenum kSamples = 0x80A9;
 inline constexpr GLenum kMaxVertexAttribs = 0x8869;
 inline constexpr GLenum kMaxRenderbufferSize = 0x84E8;
@@ -122,6 +128,8 @@ inline constexpr GLenum kLuminance = 0x1909;
 inline constexpr GLenum kRgba8 = 0x8058; // renderbuffers: desktop, OpenGL ES 3, or ES 2.0 with OES_rgb8_rgba8
 inline constexpr GLenum kRgba4 = 0x8056;
 inline constexpr GLenum kDepthComponent16 = 0x81A5;
+inline constexpr GLenum kStencilIndex8 = 0x8D48;
+inline constexpr GLenum kDepth24Stencil8 = 0x88F0; // with Features::packedDepthStencil (OES_packed_depth_stencil's too)
 inline constexpr GLenum kUnpackAlignment = 0x0CF5;
 inline constexpr GLenum kPackAlignment = 0x0D05;
 inline constexpr GLenum kTexture2d = 0x0DE1;
@@ -161,6 +169,7 @@ inline constexpr GLenum kDrawFramebuffer = 0x8CA9;
 inline constexpr GLenum kRenderbuffer = 0x8D41;
 inline constexpr GLenum kColorAttachment0 = 0x8CE0;
 inline constexpr GLenum kDepthAttachment = 0x8D00;
+inline constexpr GLenum kStencilAttachment = 0x8D20;
 inline constexpr GLenum kFramebufferComplete = 0x8CD5;
 
 // Timer queries (with Features::timerQueries; OpenGL ES's EXT_disjoint_timer_query has the same values).
@@ -195,6 +204,10 @@ inline constexpr GLenum kQueryResultAvailable = 0x8867;
     X(void, colorMask, "glColorMask", (GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha))               \
     X(void, depthFunc, "glDepthFunc", (GLenum function))                                                               \
     X(void, depthMask, "glDepthMask", (GLboolean write))                                                               \
+    X(void, stencilFunc, "glStencilFunc", (GLenum function, GLint reference, GLuint mask))                             \
+    X(void, stencilOp, "glStencilOp", (GLenum fail, GLenum depthFail, GLenum pass))                                    \
+    X(void, stencilMask, "glStencilMask", (GLuint mask))                                                               \
+    X(void, clearStencil, "glClearStencil", (GLint value))                                                             \
     X(void, cullFace, "glCullFace", (GLenum face))                                                                     \
     X(void, frontFace, "glFrontFace", (GLenum winding))                                                                \
     X(void, polygonOffset, "glPolygonOffset", (GLfloat factor, GLfloat units))                                         \
@@ -303,6 +316,9 @@ struct Features
     // Textures of any size with mipmaps and repeat: desktop GL, OpenGL ES 3, ES 2.0 with OES_texture_npot (ES 2.0
     // without it: only clamp to edge and no mipmaps unless both sides are powers of two).
     bool npotTextures = false;
+    // A renderbuffer of depth (24 bits) and stencil (8) in one (kDepth24Stencil8): desktop GL, OpenGL ES 3, ES 2.0
+    // with OES_packed_depth_stencil.
+    bool packedDepthStencil = false;
 };
 
 struct Functions
@@ -382,7 +398,8 @@ enum class Wrap : uint8_t
 // The filter and the wrapping; `anisotropy` above 1 with Features::anisotropy (cut to its maximum), ignored without.
 void setSampling(const Functions& functions, Filter filter, Wrap wrap, GLfloat anisotropy = 1.0f);
 
-// A picture drawn off the window: a colour texture (RGBA, 8 bits a channel) with a 16-bit depth renderbuffer;
+// A picture drawn off the window: a colour texture (RGBA, 8 bits a channel) with a 16-bit depth renderbuffer, and
+// when asked a stencil of 8 bits (its own renderbuffer, else one of depth (24 bits) and stencil packed, else none);
 // with samples above 1 and Features::multisample, drawn into multisampled renderbuffers and resolved into the texture.
 struct Target
 {
@@ -391,14 +408,19 @@ struct Target
     GLsizei samples = 0;    // the samples asked of the driver; 0: not multisampled
     GLuint framebuffer = 0; // where the picture is drawn: the multisampled one, or the texture's
     GLuint texture = 0;     // the picture (resolved)
-    GLuint depth = 0;       // the depth renderbuffer of `framebuffer`
+    GLuint depth = 0;       // the depth renderbuffer of `framebuffer` (packed: its stencil too)
+    GLuint stencil = 0;     // the stencil's own renderbuffer of `framebuffer`, 0 none or packed with the depth
+    GLint depthBits = 0;    // the depth's bits: 16, or 24 packed with the stencil
+    GLint stencilBits = 0;  // the stencil's bits: 8, or 0 without
     GLuint colour = 0;      // multisampled: the colour renderbuffer
     GLuint resolve = 0;     // multisampled: the texture's framebuffer, the resolve's destination
 };
 
-// The target made (samples cut to Features::maxSamples; 0 or 1, or without the feature: not multisampled). false
-// when the framebuffer is not complete (what was made is deleted).
-bool makeTarget(const Functions& functions, Target& target, GLsizei width, GLsizei height, GLsizei samples = 0);
+// The target made (samples cut to Features::maxSamples; 0 or 1, or without the feature: not multisampled), with a
+// stencil when `stencil` asks and the driver has one. false when the framebuffer is not complete (what was made is
+// deleted).
+bool makeTarget(const Functions& functions, Target& target, GLsizei width, GLsizei height, GLsizei samples = 0,
+                bool stencil = false);
 // A multisampled target's picture resolved into its texture, kFramebuffer bound to the texture's framebuffer
 // afterwards (to read it back); with a plain one only that binding.
 void resolveTarget(const Functions& functions, const Target& target);

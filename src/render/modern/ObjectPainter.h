@@ -44,9 +44,10 @@ public:
         float ambient = 0.0f;
         float sunLight = 0.0f;
     };
-    // The draws and marks within the pass, the palette's texture bound to unit 1.
+    // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
+    // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap; the stencil is cleared.
     void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
-              const Light& light, gl::GLuint paletteTexture);
+              const Light& light, gl::GLuint paletteTexture, bool stencil);
     // The draws made in the last pass's drawing (the tests).
     size_t drawn() const
     {

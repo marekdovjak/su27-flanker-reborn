@@ -51,6 +51,7 @@ struct WindowSettings
     GlContext context = GlContext::Core33;
     int32_t samples = 0;    // the window's multisampling, 0 none; fewer taken (down to none) when not had
     int32_t depthBits = 24; // the window's depth buffer, 0 none
+    int32_t stencilBits = 8; // the window's stencil buffer, 0 none; none taken when not had
     SwapInterval swapInterval = SwapInterval::Adaptive;
     bool fullscreen = false; // borderless over the whole display (Alt+Enter switches it)
 };
@@ -92,7 +93,7 @@ public:
     bool fullscreen() const;
     // The refresh rate of the window's display in 1/1000 Hz as the system gives it; 0 when it is not known.
     uint32_t refreshMilliHz() const;
-    // What the context got: the window's samples (0 none) and depth bits.
+    // What the context got: the window's samples (0 none), depth bits and stencil bits.
     int32_t samples() const
     {
         return samples_;
@@ -101,6 +102,10 @@ public:
     {
         return depthBits_;
     }
+    int32_t stencilBits() const
+    {
+        return stencilBits_;
+    }
 
 private:
     void* window_ = nullptr;
@@ -108,6 +113,7 @@ private:
     SwapInterval swapInterval_ = SwapInterval::Off;
     int32_t samples_ = 0;
     int32_t depthBits_ = 0;
+    int32_t stencilBits_ = 0;
 };
 
 // Alt+Enter is the window's own key (fullscreen on and off), never the game's: the Enter (either: the main one or

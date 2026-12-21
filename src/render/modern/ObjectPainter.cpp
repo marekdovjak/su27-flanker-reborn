@@ -21,7 +21,7 @@ namespace
 // eye's side, lit by its normal (the corner's in the smooth look, the face's in the flat one) where the entry says;
 // a patterned face's second colour and its pattern's rows; pulled towards the camera by its layer (a decal, a flat
 // kind on the ground, a shadow) as a share of its distance, which keeps its place on the target. A shadow is the
-// shadow's colour and pattern.
+// shadow's colour and pattern, all of it in one layer (its faces' decal layers left out: one plane).
 constexpr const char* kModelAttributes[] = {"position", "normal", "plane", "colours", "extra"};
 constexpr const char* kModelVertex =
     "attribute vec3 position;\n"
@@ -78,7 +78,7 @@ constexpr const char* kModelVertex =
     "void main()\n"
     "{\n"
     "    vec4 world = model * vec4(position, 1.0);\n"
-    "    world.xyz *= 1.0 - (extra.x + bias) * light.w;\n"
+    "    world.xyz *= 1.0 - ((shadowMode > 0.5 ? 0.0 : extra.x) + bias) * light.w;\n"
     "    gl_Position = projection * world;\n"
     "    gl_PointSize = pointSize;\n"
     "    if (shadowMode > 0.5)\n"
@@ -336,7 +336,7 @@ void ObjectPainter::setModels(const scene::ObjectModels* models)
 }
 
 void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
-                         const Light& light, GLuint paletteTexture)
+                         const Light& light, GLuint paletteTexture, bool stencil)
 {
     drawn_ = 0;
     if (gl_ == nullptr || (objects.draws().empty() && objects.marks().empty()))
@@ -368,10 +368,14 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.enableVertexAttribArray(static_cast<GLuint>(i));
     }
-    // The models, then the shadows over the ground they lie on (each pixel darkened once).
+    // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
+    // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
+    // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
+    // against the shadow's own depth (overlaps in one plane mostly once).
     for (const bool shadows : {false, true})
     {
-        f.depthFunc(shadows ? kLess : kLequal);
+        f.depthFunc(shadows && !stencil ? kLess : kLequal);
+        bool marking = false;
         for (const ModelDraw& d : objects.draws())
         {
             if ((d.shadow != ShadowMode::None) != shadows || d.depth + d.radius < pass.nearPlane ||
@@ -379,7 +383,23 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             {
                 continue;
             }
+            if (shadows && stencil && !marking)
+            {
+                marking = true;
+                f.stencilMask(0xFF);
+                f.clearStencil(0);
+                f.clear(kStencilBufferBit);
+                f.enable(kStencilTest);
+                f.stencilFunc(kNotequal, 1, 0xFF);
+                f.stencilOp(kKeep, kKeep, kReplace);
+                f.depthMask(kFalse);
+            }
             drawModel(objects, d, projection);
+        }
+        if (marking)
+        {
+            f.disable(kStencilTest);
+            f.depthMask(kTrue);
         }
     }
     for (size_t i = 0; i < 5; ++i)

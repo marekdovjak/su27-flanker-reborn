@@ -167,6 +167,7 @@ int runWindowFlight(const Options& options)
         setUpModern(modern, pictures, settings);
         modern.setSmooth(smoothWay(settings.smooth));
         modern.setDepthBits(display.window.depthBits());
+        modern.setStencilBits(display.window.stencilBits());
         display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
         display.presenter.setPalette(pictures.palette());
         if (!options.frameTimes.empty())

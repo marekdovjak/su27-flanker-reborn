@@ -2,19 +2,24 @@
 // at 640 x 480, the vertical field of view kept on wider targets, the field of view's setting, positions relative in
 // 64 bits, the matrix), the depth's passes and the bands' slices on tables the tests write; with the hidden window's
 // context the backdrop (flat: each pixel its slice's colours and pattern; smooth: the gradients and the sharp
-// horizon) and the sun's picture drawn and read back.
+// horizon), the sun's picture and a shadow drawn and read back.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
+#include "core/Pose.h"
+#include "data/FsimTables.h"
+#include "data/Model.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernRenderer.h"
 #include "render/modern/SkyBackdrop.h"
 #include "scene/FrameSnapshot.h"
+#include "scene/ObjectModels.h"
 #include "scene/PictureLooks.h"
 #include "scene/Views.h"
 
 #include <array>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace modern = reborn::render::modern;
@@ -454,4 +459,248 @@ TEST_CASE("modern renderer: the depth's passes reported, none without a view")
     REQUIRE(drawn.capture());
     CHECK_FALSE(drawn.renderer->report().placed);
     CHECK(drawn.renderer->report().depthPasses == 0);
+}
+
+namespace
+{
+
+// A model whose shadow overlaps itself, its faces facing down (seen from above: their backs, not drawn): two squares
+// in its shadow's list, one above the other, and a part (a nested model without a shadow of its own, so flattened
+// whole) of a square and a decal on it, overlapping both. Its bytes as the game's (offsets counted from 4 bytes before
+// the file).
+struct ShadowModel
+{
+    std::array<uint8_t, 512> bytes{};
+    size_t size = 0;
+
+    void u8(uint32_t v)
+    {
+        bytes[size++] = static_cast<uint8_t>(v);
+    }
+    void u16(uint32_t v)
+    {
+        u8(v);
+        u8(v >> 8);
+    }
+    void s16(int32_t v)
+    {
+        u16(static_cast<uint32_t>(v));
+    }
+    void set16(size_t at, uint32_t v)
+    {
+        bytes[at] = static_cast<uint8_t>(v);
+        bytes[at + 1] = static_cast<uint8_t>(v >> 8);
+    }
+    uint16_t here() const
+    {
+        return static_cast<uint16_t>(size + data::kModelOffsetBase);
+    }
+    // A model's head (its kind, its size, the shift); the tables' places set later.
+    size_t head()
+    {
+        const size_t at = size;
+        u8(0x2E);
+        u8(0);
+        u8(0);
+        u16(800);
+        u16(0);
+        u8(0);
+        u8(0);
+        u16(0);
+        for (int i = 0; i < 16; ++i)
+        {
+            u8(0);
+        }
+        return at;
+    }
+    // The squares' vertices and faces (4 corners each, facing down); the faces' offsets into `faces`.
+    void squares(size_t model, std::span<const std::array<int16_t, 3>> vertices, std::span<uint16_t> faces)
+    {
+        set16(model + 0x11, here());
+        u16(static_cast<uint32_t>(vertices.size()));
+        for (const std::array<int16_t, 3>& v : vertices)
+        {
+            s16(v[0]);
+            s16(v[1]);
+            s16(v[2]);
+        }
+        std::array<uint16_t, 4> corners{};
+        for (size_t f = 0; f < faces.size(); ++f)
+        {
+            corners[f] = here();
+            for (uint32_t c = 0; c < 4; ++c)
+            {
+                u16(static_cast<uint32_t>(4 * f) + c);
+            }
+        }
+        for (size_t f = 0; f < faces.size(); ++f)
+        {
+            faces[f] = here();
+            u8(2);
+            u16(4);
+            u16(corners[f]);
+            u16(0x0F03); // its front's colour
+            u16(0xFFFF); // no back
+            s16(0);
+            s16(-0x4000); // facing down
+            s16(0);
+        }
+    }
+
+    void write()
+    {
+        constexpr std::array<std::array<int16_t, 3>, 8> rootVertices = {{
+            {-200, 0, -200}, {200, 0, -200}, {200, 0, 200}, {-200, 0, 200},    // A
+            {-100, 100, 0},  {300, 100, 0},  {300, 100, 400}, {-100, 100, 400}, // B, above A
+        }};
+        constexpr std::array<std::array<int16_t, 3>, 8> partVertices = {{
+            {0, 0, -300}, {350, 0, -300}, {350, 0, 100}, {0, 0, 100}, // C
+            {50, 0, -250}, {250, 0, -250}, {250, 0, 0}, {50, 0, 0},   // D, a decal on C
+        }};
+        const size_t root = head();
+        std::array<uint16_t, 3> faces{};
+        squares(root, rootVertices, std::span<uint16_t>(faces.data(), 2));
+        faces[2] = here();
+        const size_t partAt = size;
+        u8(0x10);
+        u16(0); // the nested model, below
+        u16(0);
+        s16(0);
+        s16(0);
+        s16(0);
+        u16(0); // no commands
+        set16(root + 0x13, here());
+        u16(static_cast<uint32_t>(faces.size()));
+        for (const uint16_t f : faces)
+        {
+            u16(f);
+        }
+        set16(root + 0x17, here());
+        u16(0x7FFF);
+        u16(static_cast<uint32_t>(faces.size()));
+        u16(static_cast<uint32_t>(rootVertices.size()));
+        for (uint32_t f = 0; f < faces.size(); ++f)
+        {
+            u16(f);
+        }
+        const uint16_t nestedAt = here();
+        const size_t nested = head();
+        std::array<uint16_t, 2> partFaces{};
+        squares(nested, partVertices, partFaces);
+        set16(nested + 0x13, here());
+        u16(static_cast<uint32_t>(partFaces.size()));
+        for (const uint16_t f : partFaces)
+        {
+            u16(f);
+        }
+        set16(partAt + 1, nestedAt);
+    }
+};
+
+struct ShadowScene
+{
+    static constexpr uint32_t kKind = 7;
+    ShadowModel model;
+    scene::ObjectModels models;
+    data::TrigTableData trig{};
+};
+
+} // namespace
+
+TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its triangles overlap")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Smooth);
+    data::PictureTables tables = bandTables();
+    tables.fillPatterns[8] = {0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A}; // the shadow's: half its pixels
+    drawn.renderer->setTables(tables);
+
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    s.model.write();
+    REQUIRE(s.model.size < s.model.bytes.size());
+    REQUIRE(s.models.models[ShadowScene::kKind].open(std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) ==
+            data::ModelError::None);
+    s.models.present[ShadowScene::kKind] = true;
+    s.models.trig = &s.trig;
+    data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+    kind.hasShape = true;
+    kind.radius = 20;
+    kind.drawDistance = 3000;
+    drawn.renderer->setObjectModels(&s.models, nullptr);
+
+    // The object 1000 units up, turned about every axis; the sun high to one side; looking straight down from 3000
+    // units over the shadow.
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};  // right
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000}; // down
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0}; // ahead
+    snap.camera.pose.position = {-250, 3000, -50};
+    snap.palette[10] = data::Rgb{0, 0, 0}; // the shadow's colour
+    snap.timeOfDay.ambient = 0x2000;
+    snap.timeOfDay.sunLight = 0x2000;
+    snap.timeOfDay.sunDirection = {0x1400, 0x3A00, 0x0A00};
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    // Turned by 37 degrees about y, 15 about z and 20 about x (the rows of the product, 1.14).
+    {
+        const double c1 = 0.79863551, s1 = 0.60181502; // 37
+        const double c2 = 0.96592583, s2 = 0.25881905; // 15
+        const double c3 = 0.93969262, s3 = 0.34202014; // 20
+        const double m[3][3] = {{c1 * c2, s2, -s1 * c2},
+                                {-c1 * s2 * c3 + s1 * s3, c2 * c3, s1 * s2 * c3 + c1 * s3},
+                                {c1 * s2 * s3 + s1 * c3, -c2 * s3, -s1 * s2 * s3 + c1 * c3}};
+        const auto fixed = [](double v) { return static_cast<int16_t>(v * 16384.0 + (v < 0.0 ? -0.5 : 0.5)); };
+        for (size_t i = 0; i < 3; ++i)
+        {
+            o.drawn.axes.axis[i] = {fixed(m[i][0]), fixed(m[i][1]), fixed(m[i][2])};
+        }
+    }
+    o.drawn.position = {0, 1000, 0};
+
+    // Without the day's flag no shadow; with it the same picture but where the shadow lies.
+    snap.timeOfDay.cameraFlags = 0;
+    REQUIRE(drawn.capture());
+    const std::vector<uint8_t> lit = drawn.rgba;
+    CHECK(drawn.renderer->report().objects.shadows == 0);
+    snap.timeOfDay.cameraFlags = 1;
+    REQUIRE(drawn.capture());
+    CHECK(drawn.renderer->report().objects.shadows >= 1);
+
+    // Every pixel either as it was or darkened by the pattern's share once (half), never twice (a quarter).
+    size_t once = 0;
+    size_t other = 0;
+    for (int y = 0; y < 480; ++y)
+    {
+        for (int x = 0; x < 640; ++x)
+        {
+            const Pixel before = at(lit, 640, 480, x, y);
+            const Pixel after = drawn.pixel(x, y);
+            if (before.r == after.r && before.g == after.g && before.b == after.b)
+            {
+                continue;
+            }
+            if (same(after, data::Rgb{static_cast<uint8_t>(before.r / 2), static_cast<uint8_t>(before.g / 2),
+                                      static_cast<uint8_t>(before.b / 2)},
+                     1))
+            {
+                ++once;
+            }
+            else
+            {
+                ++other;
+            }
+        }
+    }
+    MESSAGE("shadowed pixels: " << once << " once, " << other << " otherwise");
+    CHECK(once > 2000);
+    CHECK(other == 0);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
 }

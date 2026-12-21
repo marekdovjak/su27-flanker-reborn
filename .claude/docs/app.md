@@ -282,7 +282,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 
 `render/modern`'s `ModernRenderer` (portable, OpenGL ES 2.0's features, `render-modern.md`), made on the heap and
 set up from the settings (`look`, `field-of-view`, `ground-distance`), the game's `sun.img`, the flight's map files
-(the classic pictures', made at the first picture) and the window's depth bits: each refresh the
+(the classic pictures', made at the first picture) and the window's depth and stencil bits: each refresh the
 window's area drawn from the latest snapshot: the camera on the window's pixels (the original's vertical angle, a
 wider window seeing more at the sides), the sky's and the ground's bands as a backdrop in the settings' look, the
 sun's picture, the map's ground (`render-modern.md` "The ground"), the objects (their models, parts, shadows and

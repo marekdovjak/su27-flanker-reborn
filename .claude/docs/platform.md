@@ -6,7 +6,7 @@ What the program needs of the system, behind one interface: the program's start,
 input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows now, macOS, iOS, Android
 later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
-bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
+and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log.
 
 ## Scope
@@ -37,9 +37,10 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
     driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
     M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
     (`app.md`).
-  - `samples` (the window's own multisampling, 0 none) and `depthBits` (24 by default): a driver without the samples
-    refuses the pixel format, so `open` tries half as many down to none; `samples()` and `depthBits()` give what the
-    context got.
+  - `samples` (the window's own multisampling, 0 none), `depthBits` (24 by default) and `stencilBits` (8 by
+    default; the modern picture's shadows use it, `render-modern.md` "The objects"): a driver without the samples
+    refuses the pixel format, so `open` tries half as many down to none, then the same again without the stencil;
+    `samples()`, `depthBits()` and `stencilBits()` give what the context got.
   - `swapInterval`: `Off` (as fast as it draws), `Vsync` (each refresh), `Adaptive` (each refresh, a late picture shown
     at once; the default): Adaptive where the driver has it, else Vsync; else the window runs without. 
     `setSwapInterval` changes it later (false when the driver has not the one asked), `swapInterval()` is the one in

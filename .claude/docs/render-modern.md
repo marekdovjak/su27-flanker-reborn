@@ -82,7 +82,7 @@ a distance) and the target's size:
 - **The depth's passes** (`depthPasses`): from 8 units to 400 km, more than one depth buffer holds at its bits. The
   range is split geometrically, each pass at most `2^bits / 1024` far over near (24 bits: 2 passes; 16 bits: 4), the
   farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
-  target has 16. The ground and then the objects are drawn in each (below).
+  passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the stencil). The ground and then the objects are drawn in each (below).
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -233,12 +233,17 @@ here is how they are drawn and the multipliers.
 - **Shadows** by day (the camera's flag 1): the model's shadow faces (and its shadow list's parts; a part without a
   shadow of its own flattened whole) flattened along the sun onto the ground's height under the object (`sim`'s
   `Ground`; a cell's object its own height), the sun at least `0x251E` high, black by pattern 8, a few layers over
-  the ground; within the shadow's distance.
+  the ground, all of it in one layer (the faces' decal layers left out: a flattened part's decal would stand above
+  the rest and darken it twice); within the shadow's distance.
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
-- **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the shadows (`LESS`:
-  each pixel darkened once where the shadow's triangles meet exactly), then the marks; blending for the smooth
-  look's patterns and shadows. The palette is the frame's (a texture; the frame index looked up in the shader).
+- **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the
+  shadows, then the marks; blending for the smooth look's patterns and shadows. **Each pixel a shadow covers is
+  darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its parts
+  flattened, two objects' shadows): with a stencil (the window's, `platform.md`; a capture's target's, `render-gl.md`)
+  the pass's first shadow clears it, every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
+  marks its pixel and none passes a marked one; without a stencil the shadows write depth and test `LESS`, which keeps
+  most overlaps in one plane to once (their depths differ only by the rounding). The palette is the frame's (a texture; the frame index looked up in the shader).
 - **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
@@ -396,7 +401,9 @@ projection at 640 x 480, the vertical angle kept at 16:9, the field of view's se
 places than passes, and the bands' slices (the thin bands skipped, a level view); with the hidden window's context
 the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
-camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
+camera), the depth's passes reported, and a shadow alone (a model turned about every axis whose shadow's faces
+overlap, one above the other and a flattened part with a decal on it, the sun to one side, looked at from above):
+every pixel of the picture as without the day's flag or darkened by the shadow's share exactly once. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
 `overlay-average`). The ground's triangles: `scene.md` "Tests".
 
