@@ -64,6 +64,7 @@ public:
     static_assert(kMaxDots >= scene::GroundSquares::kMaxSquares); // the dots' quads' indices serve the sea's too
     // The steps that read a block or upload a chunk at each picture (the others are cheap).
     static constexpr uint32_t kHeavySteps = 1;
+    static constexpr uint64_t kBuildBudgetUs = 500; // a picture's building, with a clock: no step begun past it
 
     ModernGround() = default;
     ModernGround(const ModernGround&) = delete;

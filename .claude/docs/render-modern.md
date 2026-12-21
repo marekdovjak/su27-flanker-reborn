@@ -137,7 +137,8 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   A chunk not wanted is kept until its slot is needed (the least recently wanted, never one of this picture).
 - **The building**, a little each picture: the nearest chunk wanted and not built first, in 19 steps (the region's
   block read and added, each sub-block's, the layers sorted, the upload); a step that reads a block or uploads is
-  heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256). A block is
+  heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256), and with
+  the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms) of the picture's building. A block is
   read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
   library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 7 ms
   (the largest 46,413 vertices, 64,779 indices, its skirts included), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS

@@ -642,8 +642,8 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         }
     }
 
-    // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk); all of it
-    // before a complete one.
+    // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk, and with a
+    // clock no more steps begun past kBuildBudgetUs); all of it before a complete one.
     uint32_t heavy = 0;
     const uint64_t buildStart = timer_ != nullptr ? timer_() : 0;
     for (uint32_t steps = 0; complete || steps < 256; ++steps)
@@ -655,7 +655,8 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& 
         }
         ++report_.stepsBuilt;
         heavy += work == 2 ? 1 : 0;
-        if (!complete && heavy >= kHeavySteps)
+        if (!complete && (heavy >= kHeavySteps ||
+                          (timer_ != nullptr && timer_() - buildStart >= kBuildBudgetUs)))
         {
             break;
         }
