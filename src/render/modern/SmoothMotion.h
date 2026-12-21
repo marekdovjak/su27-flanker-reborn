@@ -3,11 +3,12 @@
 // the picture's moment, by one of three ways: off (the latest frame as it is, as the classic modes), interpolation
 // (a step behind, and the frames' spacing, between the steps kept) or prediction (ahead of the latest step by speed
 // and turn, its correction eased in when the next step comes). The camera is composed from its subject's smoothed
-// pose and the view's camera relative to it. The step's length is the snapshots' (the simulation's rates), never
-// assumed. Portable, no GL.
+// pose and the view's camera relative to it; the outside view's turned to the mouse's look shown at the refresh. The
+// step's length is the snapshots' (the simulation's rates), never assumed. Portable, no GL.
 #pragma once
 
 #include "scene/FrameSnapshot.h"
+#include "scene/OutsideLook.h"
 #include "scene/PoseSmoothing.h"
 
 #include <array>
@@ -104,6 +105,13 @@ public:
     void takeFrame(const scene::FrameSnapshot& snapshot);
     // Forget the frames handed over (a new flight).
     void clear();
+    // The look over the outside view shown at the next refreshes (the mouse's and touch's, eased; scene.md "The
+    // outside view by the mouse and touch"): the outside view's camera turned from the look it was placed with to
+    // this one, its eye kept above the floor it was placed with. None by default (the placed camera as it is).
+    void setOutsideLook(const scene::OutsideLook& look)
+    {
+        outsideLook_ = look;
+    }
 
     // A refresh's poses for the snapshot drawn, `sinceFrameUs` of the loop's clock after its frame's moment. Smoothed
     // when the way is not off and the snapshot is the latest handed over; else the snapshot's own poses.
@@ -119,6 +127,12 @@ public:
     const scene::smooth::SmoothPose& cameraPose() const
     {
         return cameraPose_;
+    }
+    // The camera's pose is made for the refresh (smoothed, or turned to the outside look) and not the snapshot's own:
+    // the renderer refines its camera with cameraPose().
+    bool cameraMade() const
+    {
+        return report_.smoothed || lookTurned_;
     }
     // The pose of the snapshot's object i at the moment (its drawn pose when not smoothed).
     const scene::smooth::SmoothPose& object(size_t i) const
@@ -165,6 +179,7 @@ private:
     void interpolate(double momentUs, double stepUs);
     void predict(double momentUs, double stepUs, bool newStep);
     void composeCamera(const scene::FrameSnapshot& snapshot);
+    void turnToLook(const scene::FrameSnapshot& snapshot);
 
     SmoothWay way_ = SmoothWay::Off;
     static constexpr double kEaseStep = -1.0;
@@ -201,6 +216,8 @@ private:
     size_t poseCount_ = 0;
     scene::ViewCamera camera_{};
     scene::smooth::SmoothPose cameraPose_{};
+    scene::OutsideLook outsideLook_{};
+    bool lookTurned_ = false;
     uint32_t momentSteps_ = 0;
     uint16_t momentFraction_ = 0;
     sim::TimeOfDayState timeOfDay_{};

@@ -612,6 +612,48 @@ AltEnter::Action AltEnter::key(bool pressed, bool repeat, int enter, bool altHel
 namespace
 {
 AltEnter altEnter;
+
+// The window's pixels per unit of its coordinates (SDL's mouse places are in the window's units, not its pixels).
+float pixelDensity(SDL_WindowID id)
+{
+    SDL_Window* window = SDL_GetWindowFromID(id);
+    const float density = window != nullptr ? SDL_GetWindowPixelDensity(window) : 0.0f;
+    return density > 0.0f ? density : 1.0f;
+}
+
+MouseButton mouseButton(uint8_t button)
+{
+    switch (button)
+    {
+    case SDL_BUTTON_LEFT:
+        return MouseButton::Left;
+    case SDL_BUTTON_MIDDLE:
+        return MouseButton::Middle;
+    case SDL_BUTTON_RIGHT:
+        return MouseButton::Right;
+    default:
+        return MouseButton::Other;
+    }
+}
+
+uint8_t mouseButtons(SDL_MouseButtonFlags state)
+{
+    uint8_t buttons = 0;
+    const MouseButton all[] = {MouseButton::Left, MouseButton::Middle, MouseButton::Right};
+    const SDL_MouseButtonFlags masks[] = {SDL_BUTTON_LMASK, SDL_BUTTON_MMASK, SDL_BUTTON_RMASK};
+    for (size_t i = 0; i < 3; ++i)
+    {
+        if ((state & masks[i]) != 0)
+        {
+            buttons = static_cast<uint8_t>(buttons | (1u << static_cast<uint8_t>(all[i])));
+        }
+    }
+    if ((state & ~(SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0)
+    {
+        buttons = static_cast<uint8_t>(buttons | (1u << static_cast<uint8_t>(MouseButton::Other)));
+    }
+    return buttons;
+}
 } // namespace
 
 bool pollEvent(Event& event)
@@ -656,6 +698,75 @@ bool pollEvent(Event& event)
             event = {sdlEvent.type == SDL_EVENT_WINDOW_FOCUS_LOST ? EventType::FocusLost : EventType::FocusGained,
                      Key::Unknown, 0, false};
             return true;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        {
+            if (sdlEvent.button.which == SDL_TOUCH_MOUSEID)
+            {
+                break; // made by the system of a finger: the finger's own events come
+            }
+            event = Event{};
+            event.type = sdlEvent.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::MouseDown : EventType::MouseUp;
+            event.button = mouseButton(sdlEvent.button.button);
+            const float density = pixelDensity(sdlEvent.button.windowID);
+            event.x = sdlEvent.button.x * density;
+            event.y = sdlEvent.button.y * density;
+            return true;
+        }
+        case SDL_EVENT_MOUSE_MOTION:
+        {
+            if (sdlEvent.motion.which == SDL_TOUCH_MOUSEID)
+            {
+                break;
+            }
+            event = Event{};
+            event.type = EventType::MouseMotion;
+            const float density = pixelDensity(sdlEvent.motion.windowID);
+            event.x = sdlEvent.motion.x * density;
+            event.y = sdlEvent.motion.y * density;
+            event.dx = sdlEvent.motion.xrel * density;
+            event.dy = sdlEvent.motion.yrel * density;
+            event.buttons = mouseButtons(sdlEvent.motion.state);
+            return true;
+        }
+        case SDL_EVENT_MOUSE_WHEEL:
+        {
+            if (sdlEvent.wheel.which == SDL_TOUCH_MOUSEID)
+            {
+                break;
+            }
+            event = Event{};
+            event.type = EventType::MouseWheel;
+            event.wheel = sdlEvent.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -sdlEvent.wheel.y : sdlEvent.wheel.y;
+            const float density = pixelDensity(sdlEvent.wheel.windowID);
+            event.x = sdlEvent.wheel.mouse_x * density;
+            event.y = sdlEvent.wheel.mouse_y * density;
+            return true;
+        }
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+        case SDL_EVENT_FINGER_MOTION:
+        {
+            // The finger's place over the window's area (0..1) in the area's pixels.
+            int width = 0;
+            int height = 0;
+            SDL_Window* window = SDL_GetWindowFromID(sdlEvent.tfinger.windowID);
+            if (window == nullptr || !SDL_GetWindowSizeInPixels(window, &width, &height))
+            {
+                break;
+            }
+            event = Event{};
+            event.type = sdlEvent.type == SDL_EVENT_FINGER_DOWN     ? EventType::FingerDown
+                         : sdlEvent.type == SDL_EVENT_FINGER_MOTION ? EventType::FingerMotion
+                                                                    : EventType::FingerUp;
+            event.finger = static_cast<uint64_t>(sdlEvent.tfinger.fingerID);
+            event.x = sdlEvent.tfinger.x * static_cast<float>(width);
+            event.y = sdlEvent.tfinger.y * static_cast<float>(height);
+            event.dx = sdlEvent.tfinger.dx * static_cast<float>(width);
+            event.dy = sdlEvent.tfinger.dy * static_cast<float>(height);
+            return true;
+        }
         default:
             break; // not used yet
         }

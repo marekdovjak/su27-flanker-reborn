@@ -246,9 +246,11 @@ void SmoothMotion::refresh(const scene::FrameSnapshot& latest, int64_t sinceFram
     const scene::FrameSnapshot& newest = frames_[newest_];
     const bool kept = kept_ > 0 && latest.picture == newest.picture && latest.step == newest.step &&
                       latest.stepClock == newest.stepClock;
+    lookTurned_ = false;
     if (way_ == SmoothWay::Off || !kept)
     {
         unsmoothed(latest);
+        turnToLook(latest);
         shownValid_ = false;
         lastMomentUs_ = momentUs;
         return;
@@ -274,6 +276,7 @@ void SmoothMotion::refresh(const scene::FrameSnapshot& latest, int64_t sinceFram
     momentSteps_ = static_cast<uint32_t>(momentSteps);
     momentFraction_ = static_cast<uint16_t>((momentSteps - static_cast<double>(momentSteps_)) * 65536.0);
     composeCamera(newest);
+    turnToLook(newest);
 
     // Kept for the next step's correction.
     shownCount_ = newest.objectCount;
@@ -436,6 +439,51 @@ void SmoothMotion::composeCamera(const scene::FrameSnapshot& snapshot)
         cameraPose_.position = s.position + offset;
         cameraPose_.axes = look;
     }
+    if (!sm::quatFromAxes(cameraPose_.axes, cameraPose_.orientation))
+    {
+        cameraPose_.orientation = sm::Quat{};
+    }
+    camera_.pose.position =
+        core::fixed::Vector3i{roundToInt32(cameraPose_.position.x), roundToInt32(cameraPose_.position.y),
+                              roundToInt32(cameraPose_.position.z)};
+    for (size_t k = 0; k < 3; ++k)
+    {
+        camera_.pose.axes.axis[k] = core::fixed::Vector3s{
+            roundAxis(cameraPose_.axes[k].x), roundAxis(cameraPose_.axes[k].y), roundAxis(cameraPose_.axes[k].z)};
+    }
+}
+
+void SmoothMotion::turnToLook(const scene::FrameSnapshot& snapshot)
+{
+    const scene::OutsidePlacement& placed = snapshot.camera.outside;
+    if (!snapshot.viewDrawn || snapshot.view != scene::ViewKind::Outside || !placed.placed)
+    {
+        return;
+    }
+    const scene::CameraSubject& subject = snapshot.camera.subject;
+    size_t index = snapshot.objectCount;
+    for (size_t i = 0; i < snapshot.objectCount && i < poseCount_; ++i)
+    {
+        if (snapshot.objects[i].id == subject.id)
+        {
+            index = i;
+            break;
+        }
+    }
+    if (subject.id == 0 || index == snapshot.objectCount)
+    {
+        return;
+    }
+    const sm::Vec3d& at = poses_[index].position;
+    sm::Vec3d offset = cameraPose_.position - at;
+    sm::Axes3d axes = cameraPose_.axes;
+    if (!scene::turnOutsideCamera(placed, outsideLook_, at.y, offset, axes))
+    {
+        return;
+    }
+    lookTurned_ = true;
+    cameraPose_.position = at + offset;
+    cameraPose_.axes = axes;
     if (!sm::quatFromAxes(cameraPose_.axes, cameraPose_.orientation))
     {
         cameraPose_.orientation = sm::Quat{};

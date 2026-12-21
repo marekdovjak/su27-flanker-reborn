@@ -253,6 +253,10 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\OutsideLookTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\OutsideLookGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>

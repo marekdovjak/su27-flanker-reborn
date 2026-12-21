@@ -229,7 +229,8 @@ a picture after each step: the original at the normal speed, where every step is
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others | the ground's hits on a block are lost with it | long flights over much ground (M6); its effect not followed yet |
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
-cockpit's needles and the sound are the picture's own. The keyboard's and the joystick's controls are read in each
+cockpit's needles and the sound are the picture's own, as is the outside view's camera with the mouse's look over it
+(`scene.md` "The outside view by the mouse and touch"). The keyboard's and the joystick's controls are read in each
 step ("The pilot's controls").
 
 ## The time of day

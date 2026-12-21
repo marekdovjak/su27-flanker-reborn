@@ -17,6 +17,7 @@
 #include "scene/OverlayData.h"
 #include "scene/Scene.h"
 #include "sim/GameData.h"
+#include "sim/Ground.h"
 #include "sim/World.h"
 
 #include <new>
@@ -251,6 +252,25 @@ private:
 sim::MapFiles* FlightPictures::mapFiles() const
 {
     return mapFiles_;
+}
+
+void FlightPictures::setOutsideLook(const scene::OutsideLook& look)
+{
+    if (scene_ == nullptr)
+    {
+        return;
+    }
+    if (!look.none() && lookGround_ == nullptr && mapFiles_ != nullptr)
+    {
+        lookGround_ = make<sim::Ground>(*mapFiles_);
+    }
+    scene_->views.outsideLook = look;
+    scene_->views.lookGround = lookGround_;
+}
+
+scene::OutsideLook FlightPictures::outsideLook() const
+{
+    return scene_ != nullptr ? scene_->views.outsideLook : scene::OutsideLook{};
 }
 
 template <typename T, typename... Arguments>

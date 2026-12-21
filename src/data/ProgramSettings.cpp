@@ -156,6 +156,36 @@ std::string_view lookSettingName(LookSetting look)
     return look == LookSetting::Flat ? "flat" : "smooth";
 }
 
+std::string_view invertSettingName(InvertSetting invert)
+{
+    switch (invert)
+    {
+    case InvertSetting::None:
+        return "none";
+    case InvertSetting::Across:
+        return "across";
+    case InvertSetting::Up:
+        return "up";
+    case InvertSetting::Both:
+        return "both";
+    }
+    return "none";
+}
+
+bool invertSettingOf(std::string_view name, InvertSetting& invert)
+{
+    for (const InvertSetting value :
+         {InvertSetting::None, InvertSetting::Across, InvertSetting::Up, InvertSetting::Both})
+    {
+        if (sameWord(name, invertSettingName(value)))
+        {
+            invert = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool lookSettingOf(std::string_view name, LookSetting& look)
 {
     for (const LookSetting value : {LookSetting::Smooth, LookSetting::Flat})
@@ -447,6 +477,63 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
             }
         }
+        else if (sameWord(name, "outside-mouse") || sameWord(name, "outside-mouse-classic"))
+        {
+            ok = parseOnOff(value,
+                            sameWord(name, "outside-mouse") ? settings.outsideMouse : settings.outsideMouseClassic);
+            if (!ok)
+            {
+                problem(lineNumber, "outside-mouse and outside-mouse-classic take on or off");
+            }
+        }
+        else if (sameWord(name, "outside-invert"))
+        {
+            ok = invertSettingOf(value, settings.outsideInvert);
+            if (!ok)
+            {
+                problem(lineNumber, "outside-invert takes none, across, up or both");
+            }
+        }
+        else if (sameWord(name, "outside-turn") || sameWord(name, "outside-wheel") ||
+                 sameWord(name, "outside-nearest") || sameWord(name, "outside-farthest") ||
+                 sameWord(name, "outside-ease"))
+        {
+            struct Range
+            {
+                std::string_view name;
+                uint32_t least;
+                uint32_t most;
+                uint32_t* value;
+                std::string_view reason;
+            };
+            const Range ranges[] = {
+                {"outside-turn", ProgramSettings::kMinTurn, ProgramSettings::kMaxTurn, &settings.outsideTurn,
+                 "outside-turn takes 10 to 1440 degrees"},
+                {"outside-wheel", 1, ProgramSettings::kMaxWheel, &settings.outsideWheel,
+                 "outside-wheel takes 1 to 100 percent"},
+                {"outside-nearest", 1, ProgramSettings::kMaxNearest, &settings.outsideNearest,
+                 "outside-nearest takes 1 to 100 percent"},
+                {"outside-farthest", ProgramSettings::kMinFarthest, ProgramSettings::kMaxFarthest,
+                 &settings.outsideFarthest, "outside-farthest takes 100 to 10000 percent"},
+                {"outside-ease", 0, ProgramSettings::kMaxEase, &settings.outsideEase,
+                 "outside-ease takes 0 to 1000 ms"},
+            };
+            for (const Range& range : ranges)
+            {
+                if (sameWord(name, range.name))
+                {
+                    ok = parseNumber(value, number) && number >= range.least && number <= range.most;
+                    if (ok)
+                    {
+                        *range.value = number;
+                    }
+                    else
+                    {
+                        problem(lineNumber, range.reason);
+                    }
+                }
+            }
+        }
         else
         {
             problem(lineNumber, "an unknown setting");
@@ -469,7 +556,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 15> kSettingLines = {{
+constexpr std::array<SettingLine, 23> kSettingLines = {{
     {"renderer", "# The picture at the start: modern or classic (classic flat, the original's). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
     {"antialiasing", "\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not "
@@ -494,6 +581,19 @@ constexpr std::array<SettingLine, 15> kSettingLines = {{
                       "crackles).\n"},
     {"sound-interpolation", "\n# How the modern sound reads between the game's samples: nearest (the original's), "
                             "linear or cubic.\n"},
+    {"outside-mouse",
+     "\n# The outside view (F2) turned by a drag of the mouse (or a finger) round its object and brought "
+     "nearer or\n# farther by the wheel (or two fingers' pinch), beside the numpad's steps; the "
+     "middle button: the\n# numpad's view again. On or off in the modern picture and in classic flat "
+     "(the original's style).\n"},
+    {"outside-mouse-classic", ""},
+    {"outside-turn", "\n# Degrees a drag across the window's height turns, 10 to 1440.\n"},
+    {"outside-invert", "\n# A drag's ways turned round: none, across, up or both.\n"},
+    {"outside-wheel", "\n# A notch of the wheel: the distance so many percent nearer or farther, 1 to 100.\n"},
+    {"outside-nearest", "\n# The mouse's distance from 1 to 100 percent of the numpad's, to 100 to 10000 percent (the "
+                        "original's\n# least and most distance stay).\n"},
+    {"outside-farthest", ""},
+    {"outside-ease", "\n# The modern picture follows the mouse by this time constant in ms, 0 (at once) to 1000.\n"},
 }};
 
 // A setting's value as the file writes it.
@@ -562,6 +662,35 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     {
         text.add(soundInterpolationName(settings.soundInterpolation));
     }
+    else if (name == "outside-mouse" || name == "outside-mouse-classic")
+    {
+        const bool on = name == "outside-mouse" ? settings.outsideMouse : settings.outsideMouseClassic;
+        text.add(on ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "outside-invert")
+    {
+        text.add(invertSettingName(settings.outsideInvert));
+    }
+    else if (name == "outside-turn")
+    {
+        text.add(settings.outsideTurn);
+    }
+    else if (name == "outside-wheel")
+    {
+        text.add(settings.outsideWheel);
+    }
+    else if (name == "outside-nearest")
+    {
+        text.add(settings.outsideNearest);
+    }
+    else if (name == "outside-farthest")
+    {
+        text.add(settings.outsideFarthest);
+    }
+    else if (name == "outside-ease")
+    {
+        text.add(settings.outsideEase);
+    }
     else if (name == "field-of-view")
     {
         if (settings.fieldOfView == 0)
@@ -623,6 +752,18 @@ bool settingOf(std::string_view line, std::string_view& name, std::string_view& 
 }
 
 } // namespace
+
+bool isProgramSetting(std::string_view name)
+{
+    for (const SettingLine& line : kSettingLines)
+    {
+        if (sameWord(line.name, name))
+        {
+            return true;
+        }
+    }
+    return false;
+}
 
 size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out)
 {

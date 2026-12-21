@@ -195,6 +195,12 @@
     <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\OutsideLookTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\OutsideLookGameTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>

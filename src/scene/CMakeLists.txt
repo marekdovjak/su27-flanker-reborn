@@ -4,5 +4,5 @@ reborn_add_library(scene
     TextFormat.h TextFormat.cpp Overlay.h Overlay.cpp OverlayData.h OverlayData.cpp HudInputs.h Hud.h Hud.cpp Overlay2D.h Overlay2D.cpp
     ObjectModels.h ObjectModels.cpp TerrainBlocks.h TerrainBlocks.cpp ModelColours.h ModelColours.cpp ModelParts.h
     ModelParts.cpp PictureLooks.h PictureLooks.cpp PoseSmoothing.h PoseSmoothing.cpp GlyphTrace.h GlyphTrace.cpp
-    GroundMeshes.h GroundMeshes.cpp CockpitSides.h CockpitSides.cpp
+    GroundMeshes.h GroundMeshes.cpp CockpitSides.h CockpitSides.cpp OutsideLook.h OutsideLook.cpp
 )

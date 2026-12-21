@@ -348,6 +348,69 @@ TEST_CASE("program settings: the defaults written as comments, the player's own 
     CHECK(back == own);
 }
 
+TEST_CASE("program settings: the outside view by the mouse, its defaults, its values and their ranges")
+{
+    const ProgramSettings defaults;
+    CHECK(defaults.outsideMouse);
+    CHECK_FALSE(defaults.outsideMouseClassic);
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    const std::string_view text(out.data(), length);
+    CHECK(countOf(text, "\n# outside-mouse = on\n") == 1);
+    CHECK(countOf(text, "\n# outside-mouse-classic = off\n") == 1);
+    CHECK(countOf(text, "\n# outside-turn = 180\n") == 1);
+    CHECK(countOf(text, "\n# outside-invert = none\n") == 1);
+    CHECK(countOf(text, "\n# outside-wheel = 15\n") == 1);
+    CHECK(countOf(text, "\n# outside-nearest = 10\n") == 1);
+    CHECK(countOf(text, "\n# outside-farthest = 1000\n") == 1);
+    CHECK(countOf(text, "\n# outside-ease = 60\n") == 1);
+    CHECK(isProgramSetting("outside-ease"));
+    CHECK(isProgramSetting("Outside-Turn"));
+    CHECK_FALSE(isProgramSetting("outside-speed"));
+
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 8> problems{};
+    const std::string_view lines = "outside-mouse = off\n"
+                                   "outside-mouse-classic = on\n"
+                                   "outside-turn = 360\n"
+                                   "outside-invert = Both\n"
+                                   "outside-wheel = 25\n"
+                                   "outside-nearest = 1\n"
+                                   "outside-farthest = 10000\n"
+                                   "outside-ease = 0\n";
+    CHECK(readProgramSettings(lines, settings, problems) == 0);
+    CHECK_FALSE(settings.outsideMouse);
+    CHECK(settings.outsideMouseClassic);
+    CHECK(settings.outsideTurn == 360);
+    CHECK(settings.outsideInvert == InvertSetting::Both);
+    CHECK(settings.outsideWheel == 25);
+    CHECK(settings.outsideNearest == 1);
+    CHECK(settings.outsideFarthest == 10000);
+    CHECK(settings.outsideEase == 0);
+    // Written as the player's own and read back the same.
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    const std::string_view own(out.data(), ownLength);
+    CHECK(countOf(own, "\noutside-turn = 360\n") == 1);
+    CHECK(countOf(own, "\noutside-invert = both\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(own, back, problems) == 0);
+    CHECK(back == settings);
+    // Out of their ranges: the values kept.
+    const std::string_view wrong = "outside-turn = 5\n"
+                                   "outside-wheel = 0\n"
+                                   "outside-nearest = 101\n"
+                                   "outside-farthest = 99\n"
+                                   "outside-ease = 1001\n"
+                                   "outside-invert = sideways\n"
+                                   "outside-mouse = maybe\n";
+    CHECK(readProgramSettings(wrong, back, problems) == 7);
+    CHECK(back == settings);
+    CHECK(problems[0].line == 1);
+    CHECK(problems[0].reason == std::string_view("outside-turn takes 10 to 1440 degrees"));
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
@@ -372,7 +435,7 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
     CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
     CHECK(countOf(text, "\n# renderer = modern\r\n") == 1);
     CHECK(countOf(text, "\n# fullscreen = off\r\n") == 1);
-    CHECK(countOf(text, "\n# smooth = predict\r\n") == 1); // the earlier default off: today's default
+    CHECK(countOf(text, "\n# smooth = predict\r\n") == 1);     // the earlier default off: today's default
     CHECK(countOf(text, "\n# ground-distance = 64\r\n") == 1); // the earlier defaults: today's
     CHECK(countOf(text, "\n# detail = 8\r\n") == 1);
     CHECK(countOf(text, "\nobject-distance = 7\r\n") == 1); // the player's own

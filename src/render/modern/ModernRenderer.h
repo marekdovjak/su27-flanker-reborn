@@ -164,6 +164,12 @@ public:
     {
         motion_.takeFrame(snapshot);
     }
+    // The look over the outside view shown from the next picture on (the mouse's and touch's, eased by the window;
+    // SmoothMotion::setOutsideLook).
+    void setOutsideLook(const scene::OutsideLook& look)
+    {
+        motion_.setOutsideLook(look);
+    }
     // The last picture's poses, camera and moment.
     const SmoothMotion& motion() const
     {

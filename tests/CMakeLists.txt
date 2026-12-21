@@ -72,6 +72,8 @@ add_executable(reborn_unit_tests
   unit/scene/OverlayFramesGameTests.cpp
   unit/scene/GroundMeshesTests.cpp
   unit/scene/CockpitSidesTests.cpp
+  unit/scene/OutsideLookTests.cpp
+  unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
   unit/audio/AudioTests.cpp
   unit/audio/SoundGameTests.cpp
@@ -109,7 +111,7 @@ if(REBORN_GAME_DIR)
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
-    unit/scene/GroundMeshesGameTests.cpp unit/audio/SoundGameTests.cpp
+    unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp unit/audio/SoundGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -591,6 +593,15 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --irregular-refreshes 7)
   set_tests_properties(app-irregular-refreshes-no-clock PROPERTIES
     PASS_REGULAR_EXPRESSION "--irregular-refreshes needs --display-clock")
+  # The outside view by the mouse: its settings on the command line read as the settings file reads them; the mouse's
+  # script and the settings only with a flight in the window.
+  add_test(NAME app-outside-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --outside-turn 5)
+  set_tests_properties(app-outside-wrong PROPERTIES
+    PASS_REGULAR_EXPRESSION "--outside-turn: outside-turn takes 10 to 1440 degrees: 5")
+  add_test(NAME app-mouse-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --mouse drag@1=10/0)
+  set_tests_properties(app-mouse-headless PROPERTIES
+    PASS_REGULAR_EXPRESSION "--mouse and --outside-\\* need a flight in the window")
   # The modern picture's look; the modern pictures beside the classic frames (--pictures with --renderer modern) fly
   # as headless in a hidden window: none of the window's own options.
   add_test(NAME app-look-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --look shaded)

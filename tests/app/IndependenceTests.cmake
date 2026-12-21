@@ -10,6 +10,9 @@
 # then they are read and stored, and the test passes on the rest).
 set(reborn_independence_flight
   "--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10")
+# The mouse's and the fingers' gestures given in the outside view (--mouse, by frame).
+set(reborn_independence_mouse
+  "--mouse drag@40=240/-60,wheel@42=3,swipe@44=-150/90,pinch@46=180,drag@48=0/600,wheel@50=-8,pinch@52=40,drag@54=-500/200,reset@60")
 set(reborn_independence_ways
   # Headless with pictures put between at chance moments (no window).
   "headless|headless|--irregular-pictures 7||"
@@ -42,6 +45,10 @@ set(reborn_independence_ways
   "sound-original|keys|--display-clock 60|sound=original|"
   "sound-modern|keys|--display-clock 144 --press f12@20,f12@60|sound=modern,sound-latency=10,sound-interpolation=linear,sound-volume=50|"
   "sound-off|keys|--display-clock 60|sound=off|"
+  # The outside view (F2 from about the frame 37 to 62) turned and zoomed by the mouse and by fingers, the look reset
+  # at the end: in the modern picture (eased), and in classic flat with its setting on (F12 between).
+  "mouse|keys|--display-clock 144 ${reborn_independence_mouse}||"
+  "mouse-classic|keys|--renderer classic --display-clock 60 --press f12@47,f12@53 ${reborn_independence_mouse}|outside-mouse-classic=on|"
 )
 
 set(reborn_independence_tests "")

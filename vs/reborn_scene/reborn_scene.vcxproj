@@ -170,6 +170,8 @@
     <ClCompile Include="..\..\src\scene\GroundMeshes.cpp" />
     <ClInclude Include="..\..\src\scene\CockpitSides.h" />
     <ClCompile Include="..\..\src\scene\CockpitSides.cpp" />
+    <ClInclude Include="..\..\src\scene\OutsideLook.h" />
+    <ClCompile Include="..\..\src\scene\OutsideLook.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

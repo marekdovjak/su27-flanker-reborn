@@ -279,7 +279,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
         drawOverlay(nullptr, snapshot, width, height); // the overlay without a world (its HUD where the list has it)
         return;
     }
-    if (motion_.report().smoothed)
+    if (motion_.cameraMade())
     {
         camera.refine(motion_.cameraPose());
     }

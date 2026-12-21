@@ -349,7 +349,7 @@ on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` 
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
 `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
 `GroundGameTests.cpp`, `WorldGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp`,
-`WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `SoundGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
+`WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `SoundGameTests.cpp`, `OutsideLookGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
 directly. The game tests take the game folder through a function that gives an empty path without it (`gameDir()`),
 never `std::filesystem::path(kGameDir)` of a null pointer (Traps). A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
@@ -395,7 +395,7 @@ and in desktop GL 3.3 and compares them with `frame-diff --rgb-both` (`tests/too
 line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, `app-press-no-flight`,
 `app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
 `app-pictures-no-flight`, `app-view-flight`, `app-gl-wrong`, `app-size-wrong`, `app-size-headless`,
-`app-irregular-refreshes-no-clock`; with the game `app-play` and `app-play-missing`, and the flights in the
+`app-irregular-refreshes-no-clock`, `app-outside-wrong`, `app-mouse-headless`; with the game `app-play` and `app-play-missing`, and the flights in the
 window `app-window-keys`, `app-window-press`, `app-window-capture`, `app-window-f12` (`tests/tools/WindowFlight.cmake`,
 a few seconds each, one at a time; skipped where no window opens; `app.md` "Tests"). M5's gate, the independence
 tests `app-window-independence-<way>` (label `independence`: `ctest -L independence`), one flight through every way of

@@ -118,6 +118,11 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         data::soundInterpolationOf(options.soundInterpolation, settings.soundInterpolation);
     }
+    if (!options.settingLines.empty())
+    {
+        std::array<data::ProgramSettingsProblem, 1> problems{};
+        data::readProgramSettings(options.settingLines, settings, problems); // read by the command line already
+    }
     return settings;
 }
 

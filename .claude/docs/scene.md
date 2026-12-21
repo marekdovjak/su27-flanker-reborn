@@ -9,7 +9,9 @@ frame snapshot a renderer draws from, the 2D overlay drawn over the 3D world, an
 read ("The picture's shared data", M5 step 1). State (M4 step 9): the cockpit view
 F1 and the outside view F2 with their cameras, keys and commands, the peek; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
-2D overlay: the cockpit's pictures, the HUD in the navigation mode and the outside views' status line. The views'
+2D overlay: the cockpit's pictures, the HUD in the navigation mode and the outside views' status line; the outside
+view turned and zoomed by the mouse and by touch, the picture's own look over the original's camera (after M5). The
+views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). Not yet: the other views F3..F11 (M6e), the padlock
 and the targets (M6b, M6c), the cockpit's instruments (M6e), the HUD's weapon modes and the navigation computer's
@@ -34,7 +36,11 @@ layout"), the frames' file (`frames.md`).
 ## Key Files
 
 - `src/scene/Views.h`, `src/scene/Views.cpp` — the views: the subject, the wanted and current view, the cockpit view's
-  pan and the outside view's object, their commands, the peek, the camera of each picture.
+  pan and the outside view's object, their commands, the peek, the camera of each picture; the outside camera placed
+  with the mouse's look (`placeOutside`).
+- `src/scene/OutsideLook.h`, `src/scene/OutsideLook.cpp` — the outside view by the mouse and touch: the look, its
+  target moved by the gestures and the look shown eased, the fingers' drag and pinch, the placed camera turned to the
+  look shown (`turnOutsideCamera`).
 - `src/scene/ScreenPalette.h`, `src/scene/ScreenPalette.cpp` — the palette's fade and glare, the frame's 256 colours;
   the sun's glare.
 - `src/scene/FrameSnapshot.h`, `src/scene/FrameSnapshot.cpp` — the frame snapshot and the reference frames' inputs.
@@ -80,6 +86,10 @@ layout"), the frames' file (`frames.md`).
   the steps (every platform).
 - `tests/unit/scene/CockpitSidesTests.cpp` — the cockpit's sides composed on pictures the test writes (every
   platform).
+- `tests/unit/scene/OutsideLookTests.cpp` — the outside view by the mouse and touch on inputs the tests give (every
+  platform).
+- `tests/unit/scene/OutsideLookGameTests.cpp` — the game's flights turned and zoomed: the eye above the ground, the
+  trace unmoved (the desktop, with the game).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
   (the desktop, with the game and the frames).
 - `tests/unit/scene/GroundMeshesTests.cpp` — the ground's meshes on blocks written by the test (every platform).
@@ -172,6 +182,65 @@ looks along the direction with up `(0, -0x4000, 0)` (`core::fixed::lookAlong`, f
 its subject: the object's id, the eye less the object's drawn position (in the world's axes) and the camera's own
 axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a lead-guided missile `0x30`: with the weapons,
 M6c), then the next; one gone from the list gives the next at once.
+
+## The outside view by the mouse and touch
+
+After M5 (Marek, 2026-12-21, `decisions.md`): in the outside view (F2) a drag of the mouse or of one finger turns the
+camera round its object, the wheel or two fingers' pinch bring it nearer or farther, beside the numpad's steps, which
+work as before. Picture-only: the simulation reads none of it (it reads only the cockpit's look angles, `sim.md` "What
+the simulation reads from the picture"); the independence tests' `mouse` ways prove it (`verification.md`).
+
+**Where it lives.** The mouse's turn and distance are the picture's own input, kept apart from the original's state:
+`OutsideLook` (`OutsideLook.h`), a heading and a pitch in the original's angles (`0x4000` a turn) added to the outside
+view's and a factor on its distance; none (0, 0, 1) is the original's camera exactly. The window gives the look's
+target to the views before each simulation frame (`Views::outsideLook`) and reads it back after it, as the views
+limited it. The views add it only where the original places its camera (`placeOutside`, the end of the outside view's
+command): the original's state (its object, heading, pitch and distance), its commands (the numpad's steps, `*` and
+`/`) and its own limits stay the original's; the look's heading added, its pitch added with the sum held within the
+original's `-0x1000..0x1000` (the look's pitch cut so), the distance (the original's, its least and its most applied
+to the state as the original applies them) times the look's zoom within the least (its kind's least × the radius) and
+the most (96,000), the look's zoom cut so; its angles in whole units. The camera is placed again at a picture when
+the look's whole parts changed since. With the look none every number is the original's (tested over angles and
+distances, and by the reference frames' tests).
+
+**The camera kept above the ground** with the look too. The original's loop at each picture (below `0x20` raise its
+pitch while it is below `0xE38`) runs on the pitch with the look's added, the eye's floor `0x20`; with a look that
+is not none the floor is also the ground's height under the eye plus `kLookAboveGround` (2 m), from a ground of the
+pictures' own (`Views::lookGround`: `sim`'s `Ground` over the classic pictures' map files, made when a look is first
+given; never the simulation's, whose blocks' cache is the simulation's). Below the floor: under the original's lowest
+with the look's pitch not below 0, the original's raise (its pitch, as numpad 8); else the look's pitch raised by
+`0x44` (to 0 at most while the eye is under the original's lowest, then the original's). So the original's own rule
+holds unchanged with the look none (it keeps the eye only above 1 m over the sea's level: the numpad can still put
+it into a hill, as in the original), and the look never takes the eye into the ground, unless the camera stands as
+high as the original raises it (80 degrees) and the ground is higher still.
+
+**The gestures** (`OutsideLookControl`, `TouchGestures`; the settings `outside-*`, `app.md` "The settings"): a drag
+across the window's height turns by `outside-turn` degrees (180); to the right the heading grows (the camera to the
+left round its object and the view to the right, as numpad 4: the object turned as if held), down the pitch grows
+(the camera higher, as numpad 8), each way inverted by `outside-invert`. A notch of the wheel away from the player
+brings it `outside-wheel` percent (15) nearer, towards the player farther (a fine wheel's parts in proportion); two
+fingers apart by a ratio bring it nearer by that ratio. One finger drags, two pinch, a third does nothing until fewer
+are down. The look's zoom stays within `outside-nearest` and `outside-farthest` percent (10, 1000) of the numpad's
+distance (and the original's least and most), its pitch within half a turn between frames, its heading within
+`-0x2000..0x2000`; the views' limits come back after each frame, so a drag past a limit builds nothing up. The middle
+button sets the target none (the numpad's camera again). The gestures are taken only while the outside view is shown
+and the setting of the picture shown is on: `outside-mouse` in the modern picture (on), `outside-mouse-classic` in
+classic flat (off: the original's style keeps the original's controls unless the player chooses). The look stays
+across F12 (both renderers show the same camera: F12 changes the picture, not the camera), across F1 and back, and
+across the next object.
+
+**The pace.** The views take the target at each simulation frame: classic flat shows it at the frames' pace (at most
+32 a second), as the numpad's steps and everything else of the original's picture, so the original's style moves
+as the original's picture does. The modern picture eases: the look shown follows the target by the time constant
+`outside-ease` (60 ms; 0 at once), a share of `1 - e^(-t/τ)` of what is left at each refresh (the same at any
+refresh rate), the heading the shortest way round, taken as the target within 0.01 units; at each refresh the
+outside camera of the snapshot is turned from the look it was placed with to the look shown (`turnOutsideCamera`,
+`render-modern.md` "Smooth motion"): the eye and axes the placed ones plus the difference between the two looks'
+cameras (in doubles, the original's direction from the angles and the up `(0, -1, 0)`), so the look shown equal to
+the placed one gives the snapshot's camera exactly; the eye kept at the placed floor by raising its pitch where the
+eased way dips below it. The snapshot carries what the camera was placed from (`ViewCamera::outside`: the angles
+with the look's, the look's whole parts and zoom, the distance with and without it, the least and the most, the
+floor).
 
 ## The palette
 
@@ -449,7 +518,8 @@ s of the day: `stepTimeUs`, `stepLengthUs`), the steps a second (the simulation'
 object's step pose (the drawn one without the original's prediction: an object with `0x4000` its pose, else its drawn
 pose) and velocity in world units a step (the player's aircraft velocity, the others' velocity); the view's camera
 relative to its subject ("The views"; the cockpit view's subject is left out of its picture by the modern renderer,
-as classic's world does). `addFrameInputs` writes
+as classic's world does) and what the outside view's camera was placed from ("The outside view by the mouse and
+touch"). `addFrameInputs` writes
 the reference frames' inputs from it (`frames.md` "INPT: the picture's inputs"): the time of day's state (the sun, the ambient, the camera's
 flags, the sun's height) as the picture drew with it, its refresh's step and countdown as they are after the picture's
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
@@ -487,6 +557,19 @@ Other objects give no words yet: theirs come with their simulation (**planned**)
   `CockpitView_command` (random pans, states, keys but the padlock's, the ejection, the HUD's height): the pan, its
   angles, the picture's offset, the state, the view's bottom and the fire control's look the same (**verified**
   2026-12-20).
+- `tests/unit/scene/OutsideLookTests.cpp` (every platform): a drag's turn by the window's height and its inversions,
+  the pitch held, the heading wrapped; the wheel's notches (and a half notch) and the pinch zooming within the
+  settings' limits, the views' limits taken back; e^-x, the angles wrapped; the look shown eased by its time constant
+  the same in one refresh and in seven, the shortest way across the half turn, at once without easing; one finger's
+  drag, two fingers' pinch, a third ignored, the finger left dragging on; the camera placed with the look none the
+  original's exactly over angles and distances, a quarter turn of the look turning the direction a quarter round, the
+  pitch and the zoom cut to the original's limits; the placed camera turned a quarter round at twice the distance (still
+  looking at its object, its axes square), and raised to its floor.
+- `tests/unit/scene/OutsideLookGameTests.cpp` (the desktop, with the game; skipped without): `T_FTOFF.MIS` on its
+  runway and `T_FREEF.MIS` in the air, 600 steps headless in the outside view with the scene, a look before every
+  picture round and round, far below the object (135 degrees down, cut to straight below), nearer and farther: no eye below the ground's
+  height and the margin (or the original's lowest) unless raised as far as the original raises it, the look's pitch
+  raised by the views (at every picture on the runway), and each flight's trace the same as without the look.
 - `tests/unit/scene/CockpitSidesTests.cpp` (every platform), five pictures the test writes laid out as the cockpit's:
   the clip widened only at the frame's edges; at the frame's own clip only the front; widened, all five in their
   places, every pixel of the canvas the cockpit's at its place (the edges between them continuing, a picture's gap

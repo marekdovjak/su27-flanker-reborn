@@ -331,6 +331,13 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   rounded to the simulation's integers and 1.14 axes for what is computed as the original's (the sky's elevations,
   `skyBackdrop`), then `ModernCamera::refine` with the exact pose (the position's part past the integers kept apart:
   `relative` and `relativeSmoothed` subtract it).
+- **The outside view's look** (`setOutsideLook`, the mouse's and touch's eased look the window gives each refresh;
+  `scene.md` "The outside view by the mouse and touch"): after the camera is composed (or taken as it is, with the
+  smooth motion off), the outside view's camera is turned from the look the views placed it with to the look shown
+  (`scene`'s `turnOutsideCamera`: the difference of the two looks' cameras added, the eye kept at the placed floor),
+  with every way of the smooth motion; the look shown equal to the placed one changes nothing (the classic modes'
+  camera, the modern pictures' and the reference comparisons' as before). A camera so made (`cameraMade`) is refined
+  as a smoothed one.
 - **The moment's other uses**: `momentSteps` and `momentFraction` give the scene's turning and blinking slots at the
   poses' moment (`scene`'s `SceneSlots::set` with a fraction, `models.md` "The scene's slots"); `timeOfDay` is the
   time of day of the step the moment lies in (the palette stays the latest frame's).
@@ -486,7 +493,8 @@ slower step's correction eased with each refresh's jump within the correction's 
 step's time: the share at each moment), an object's first step taken at once; a new object, a jump of the clock and a
 snapshot not handed over drawn as they are; frames paced every 31 ms, or on the steps' moments, with refreshes at
 144 Hz: every refresh moves a constant motion by the same distance in both ways (no hold, no jump), interpolation a
-step and the frames' spacing behind, or a step when on the steps. The math itself:
+step and the frames' spacing behind, or a step when on the steps; the outside view's camera turned half round to the
+look shown (off and interpolating), the look none the snapshot's camera, the cockpit's never turned. The math itself:
 `tests/unit/scene/SmoothingTests.cpp` (`scene.md` "Tests"). The same trace with each way: `app-window-smooth-*` and
 `app-window-independence-smooth-*` (`app.md` "Tests").
 

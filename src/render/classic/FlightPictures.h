@@ -8,6 +8,7 @@
 #pragma once
 
 #include "data/Frame.h"
+#include "scene/OutsideLook.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
@@ -25,7 +26,8 @@ struct PictureTables;
 namespace reborn::sim
 {
 class MapFiles;
-}
+class Ground;
+} // namespace reborn::sim
 
 namespace reborn::scene
 {
@@ -98,6 +100,12 @@ public:
     // so its items that inherit the state the world leaves may differ from the original's for this one picture).
     // false before the first picture or without the renderer's data.
     bool drawLatest(const sim::World& world);
+    // The look over the outside view (the mouse's and touch's; scene.md "The outside view by the mouse and touch"):
+    // given before a frame, read back after it as the views limited it. With a look not none the views also keep the
+    // eye above the ground's height under it, by a ground of the pictures' own (the map's blocks the pictures read,
+    // never the simulation's), made when a look is first given.
+    void setOutsideLook(const scene::OutsideLook& look);
+    scene::OutsideLook outsideLook() const;
     // Whether the last picture's 8-bit picture is drawn (frame() holds it).
     bool latestDrawn() const
     {
@@ -218,6 +226,7 @@ private:
     scene::ObjectModels* models_ = nullptr;
     WorldDraw* draw_ = nullptr;
     Recorder* recorder_ = nullptr;
+    sim::Ground* lookGround_ = nullptr;
     std::array<void (*)(void*), 16> destroy_{};
     std::array<void*, 16> made_{};
     size_t madeCount_ = 0;

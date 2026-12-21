@@ -1,6 +1,7 @@
 #include "scene/Views.h"
 
 #include "core/X86.h"
+#include "sim/Ground.h"
 #include "sim/World.h"
 
 namespace reborn::scene
@@ -19,11 +20,6 @@ constexpr uint16_t kModNotShift = 0x3C;
 // Object flags the views look at.
 constexpr uint32_t kFlagFirstAircraft = 0x10; // the first aircraft the views take when the player is gone
 constexpr uint32_t kFlagShip = 0x200;
-
-// The outside view's limits.
-constexpr int32_t kOutsideMostDistance = 96000;
-constexpr int32_t kOutsideLowest = 0x20;
-constexpr int16_t kOutsidePitchMost = 0xE38;
 
 // The cockpit view's corners' distance and half width.
 constexpr int16_t kCockpitCornerAcross = 10000;
@@ -258,6 +254,7 @@ bool Views::frame(sim::World& world)
     followPlayer(world);
     drawn = false;
     camera.subject = CameraSubject{};
+    camera.outside = OutsidePlacement{};
     if (!alive(world.objects.find(subjectId)) && !playerGone(world) && world.objects.find(subjectId) == nullptr)
     {
         return false;
@@ -713,38 +710,103 @@ void Views::outsideCommand(sim::World& world, uint8_t key)
     {
         return;
     }
-    const int16_t least = (watched->flags & kFlagShip) != 0              ? int16_t{0x12}
-                          : (watched->flags & sim::kObjectOnGround) != 0 ? int16_t{0x80}
-                                                                         : int16_t{0x20};
+    outsidePlace(world, *watched);
+}
+
+OutsideGeometry placeOutside(const fixed::TrigTables& trig, OutsideViewState& outside, OutsideLook& look,
+                             int16_t radius, int16_t least)
+{
+    OutsideGeometry g;
     if (outside.distance <= least)
     {
         outside.distance = least;
     }
-    const fixed::TrigTables trig = world.game.trigTables();
-    const int32_t headingAngle = static_cast<int16_t>(outside.heading + 4);
-    const int32_t pitchAngle = static_cast<int16_t>(outside.pitch + 10);
+    // The look's heading and pitch in whole units of the original's angles; its pitch cut so the sum stays within the
+    // original's limits (look none: 0, the original's angles).
+    const double pitchLow = -4096.0 - outside.pitch;
+    const double pitchHigh = 4096.0 - outside.pitch;
+    look.heading = wrapAngle(look.heading);
+    look.pitch = look.pitch < pitchLow ? pitchLow : look.pitch > pitchHigh ? pitchHigh : look.pitch;
+    const auto whole = [](double v) { return static_cast<int32_t>(v < 0.0 ? v - 0.5 : v + 0.5); };
+    const int32_t lookHeading = whole(look.heading);
+    const int32_t lookPitch = whole(look.pitch);
+    const int32_t headingAngle = static_cast<int16_t>(outside.heading + lookHeading + 4);
+    const int32_t pitchAngle = static_cast<int16_t>(outside.pitch + lookPitch + 10);
     const int32_t cosHeading = static_cast<int16_t>(fixed::cosine(trig, headingAngle));
     const int32_t sinHeading = static_cast<int16_t>(fixed::sine(trig, headingAngle));
-    outsideDirection.y = x86::neg(static_cast<int16_t>(fixed::sine(trig, pitchAngle)));
+    g.direction.y = x86::neg(static_cast<int16_t>(fixed::sine(trig, pitchAngle)));
     const int32_t cosPitch = x86::neg(static_cast<int16_t>(fixed::cosine(trig, pitchAngle)));
-    outsideDirection.x = static_cast<int16_t>(x86::sar(x86::mul(cosHeading, cosPitch), 14));
-    outsideDirection.z = static_cast<int16_t>(x86::sar(x86::mul(sinHeading, cosPitch), 14));
-    const int16_t radius = kindRadius(world, watched->kind);
-    outsideDistance = x86::mul(int32_t{outside.distance}, int32_t{radius});
-    if (outsideDistance > kOutsideMostDistance)
+    g.direction.x = static_cast<int16_t>(x86::sar(x86::mul(cosHeading, cosPitch), 14));
+    g.direction.z = static_cast<int16_t>(x86::sar(x86::mul(sinHeading, cosPitch), 14));
+    int32_t distance = x86::mul(int32_t{outside.distance}, int32_t{radius});
+    if (distance > kOutsideMostDistance)
     {
         outside.distance = static_cast<int16_t>(x86::idiv(int64_t{kOutsideMostDistance}, int32_t{radius}).quotient);
-        outsideDistance = kOutsideMostDistance;
+        distance = kOutsideMostDistance;
     }
-    outsideOffset = {fixed::mulShift14Wide(outsideDistance, outsideDirection.x),
-                     fixed::mulShift14Wide(outsideDistance, outsideDirection.y),
-                     fixed::mulShift14Wide(outsideDistance, outsideDirection.z)};
-    if ((watched->flags & kFlagShip) == 0 && (watched->flags & sim::kObjectOnGround) != 0)
+    const int32_t base = distance;
+    int32_t nearest = x86::mul(int32_t{least}, int32_t{radius});
+    const int32_t farthest = base > kOutsideMostDistance ? base : kOutsideMostDistance;
+    nearest = nearest > base ? base : nearest;
+    if (look.zoom != 1.0)
+    {
+        // The look's zoom within the least and the most (none without a distance).
+        if (base <= 0)
+        {
+            look.zoom = 1.0;
+        }
+        else
+        {
+            const double low = static_cast<double>(nearest) / base;
+            const double high = static_cast<double>(farthest) / base;
+            look.zoom = look.zoom < low ? low : look.zoom > high ? high : look.zoom;
+            const int32_t zoomed = whole(static_cast<double>(base) * look.zoom);
+            distance = zoomed < nearest ? nearest : zoomed > farthest ? farthest : zoomed;
+        }
+    }
+    g.distance = distance;
+    g.offset = {fixed::mulShift14Wide(distance, g.direction.x), fixed::mulShift14Wide(distance, g.direction.y),
+                fixed::mulShift14Wide(distance, g.direction.z)};
+    g.placement.heading = headingAngle;
+    g.placement.pitch = pitchAngle;
+    g.placement.lookHeading = lookHeading;
+    g.placement.lookPitch = lookPitch;
+    g.placement.lookZoom = look.zoom;
+    g.placement.distance = distance;
+    g.placement.baseDistance = base;
+    g.placement.nearest = nearest;
+    g.placement.farthest = farthest;
+    return g;
+}
+
+void Views::outsidePlace(sim::World& world, const sim::SimObject& watched)
+{
+    const int16_t least = (watched.flags & kFlagShip) != 0              ? int16_t{0x12}
+                          : (watched.flags & sim::kObjectOnGround) != 0 ? int16_t{0x80}
+                                                                        : int16_t{0x20};
+    const int16_t radius = kindRadius(world, watched.kind);
+    const OutsideGeometry g = placeOutside(world.game.trigTables(), outside, outsideLook, radius, least);
+    outsideDirection = g.direction;
+    outsideDistance = g.distance;
+    outsideOffset = g.offset;
+    outsidePlacement = g.placement;
+    if ((watched.flags & kFlagShip) == 0 && (watched.flags & sim::kObjectOnGround) != 0)
     {
         const int16_t above = static_cast<int16_t>(outside.distance / 6 - 8);
         outsideShift = {0, above < 0 ? int16_t{0} : static_cast<int16_t>(radius * above), 0};
     }
     // (A ship's camera place and its way out of the ship's box: planned with the ships, M6a.)
+}
+
+int32_t Views::outsideFloor(const Vector3i& eye)
+{
+    if (outsideLook.none() || lookGround == nullptr)
+    {
+        return kOutsideLowest;
+    }
+    const sim::GroundHeight ground = lookGround->height(eye.z, eye.x);
+    const int32_t above = ground.fault == x86::DivisionFault::None ? x86::add(ground.height, kLookAboveGround) : 0;
+    return above > kOutsideLowest ? above : kOutsideLowest;
 }
 
 void Views::outsideDraw(sim::World& world)
@@ -779,7 +841,19 @@ void Views::outsideDraw(sim::World& world)
         }
     }
     // (Its weapons followed: the F5 view's, M6e.)
+    // The look changed since the camera was placed: placed again with it (the look none and unchanged: as placed).
+    {
+        OutsideLook given = outsideLook;
+        given.heading = wrapAngle(given.heading);
+        const auto whole = [](double v) { return static_cast<int32_t>(v < 0.0 ? v - 0.5 : v + 0.5); };
+        if (whole(given.heading) != outsidePlacement.lookHeading || whole(given.pitch) != outsidePlacement.lookPitch ||
+            given.zoom != outsidePlacement.lookZoom)
+        {
+            outsidePlace(world, *watched);
+        }
+    }
     Vector3i eye{};
+    int32_t floor = kOutsideLowest;
     for (;;)
     {
         // (A target: none yet, M6b.)
@@ -793,17 +867,35 @@ void Views::outsideDraw(sim::World& world)
             eye = {x86::add(eye.x, int32_t{shift.x}), x86::add(eye.y, int32_t{shift.y}),
                    x86::add(eye.z, int32_t{shift.z})};
         }
-        if (eye.y >= kOutsideLowest || outside.pitch >= kOutsidePitchMost)
+        // The original's pitch with the look's: the original's alone when the look is none.
+        floor = outsideFloor(eye);
+        const int32_t pitch = static_cast<int16_t>(outside.pitch + outsidePlacement.lookPitch);
+        if (eye.y >= floor || pitch >= kOutsidePitchMost)
         {
             break;
         }
-        outsideCommand(world, sim::kKeyNum8);
-        if (world.objects.find(outside.objectId) == nullptr)
+        if (eye.y < kOutsideLowest && outsidePlacement.lookPitch >= 0)
         {
-            return;
+            // Below the original's lowest: raised as the original raises it (its pitch, the numpad's 8).
+            outsideCommand(world, sim::kKeyNum8);
+            if (world.objects.find(outside.objectId) == nullptr)
+            {
+                return;
+            }
+        }
+        else
+        {
+            // The look took it there (its pitch below the original's, or below the ground under it): the look's
+            // pitch raised (to the original's when it was below it and the eye is below the original's lowest).
+            const int32_t raised = outsidePlacement.lookPitch + kOutsideRaise;
+            outsideLook.pitch = static_cast<double>(eye.y < kOutsideLowest && raised > 0 ? 0 : raised);
+            outsidePlace(world, *watched);
         }
     }
     eyeHeight = eye.y;
+    camera.outside = outsidePlacement;
+    camera.outside.placed = true;
+    camera.outside.floor = floor;
     camera.pose.axes = fixed::lookAlong(outsideDirection, Vector3s{0, -0x4000, 0}, 0xFF, camera.pose.axes.axis[1]);
     camera.pose.position = eye;
     // The camera relative to the object watched: its offset and axes in the world's.
