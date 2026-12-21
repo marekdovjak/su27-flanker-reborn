@@ -142,6 +142,10 @@
     <ClCompile Include="..\..\src\sim\Events.cpp" />
     <ClInclude Include="..\..\src\sim\GameData.h" />
     <ClCompile Include="..\..\src\sim\GameData.cpp" />
+    <ClInclude Include="..\..\src\sim\MapCells.h" />
+    <ClCompile Include="..\..\src\sim\MapCells.cpp" />
+    <ClInclude Include="..\..\src\sim\GroundObjects.h" />
+    <ClCompile Include="..\..\src\sim\GroundObjects.cpp" />
     <ClInclude Include="..\..\src\sim\Airfields.h" />
     <ClCompile Include="..\..\src\sim\Airfields.cpp" />
     <ClInclude Include="..\..\src\sim\Stations.h" />

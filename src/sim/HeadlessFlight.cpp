@@ -746,6 +746,18 @@ bool FlightRun::open()
     World& world = *p.world;
     LoadOptions load;
     load.start = playing ? data::MissionStart::Play : data::MissionStart::Fly;
+    // The ground under the flight and the map's cells, from the map in the map's slot (the load places the mission's
+    // ground objects into their cells).
+    if (!p.mapFiles.make(host, usesDemoMap(*p.mission, load.start) ? p.game->demoMapLibrary : p.game->mapLibrary,
+                         host) ||
+        !p.ground.make(host, *p.mapFiles))
+    {
+        logNoMemory(host);
+        p.failed();
+        return false;
+    }
+    load.mapFiles = &*p.mapFiles;
+    load.ground = &*p.ground;
     load.seed = setup.seed;
     load.split =
         !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
@@ -757,15 +769,6 @@ bool FlightRun::open()
         p.failed();
         return false;
     }
-    // The ground under the flight, from the map in the map's slot.
-    if (!p.mapFiles.make(host, world.demoMap ? p.game->demoMapLibrary : p.game->mapLibrary, host) ||
-        !p.ground.make(host, *p.mapFiles))
-    {
-        logNoMemory(host);
-        p.failed();
-        return false;
-    }
-    world.ground = &*p.ground;
     world.drawnPrediction = setup.drawnPrediction;
     if (setup.pictures != nullptr)
     {
@@ -1109,12 +1112,18 @@ FlightOutcome FlightRun::finish()
                          << static_cast<uint32_t>(p.track->recordCount()))
                      .view());
     }
-    if (world.aiAircraftNotMade != 0 || p.result.units != 0)
+    if (world.aiAircraftNotMade != 0)
     {
         host.log((Line() << std::string_view("Not made yet: ") << static_cast<uint32_t>(world.aiAircraftNotMade)
-                         << std::string_view(" AI aircraft, ") << p.result.units
-                         << std::string_view(" units and objects of the mission"))
+                         << std::string_view(" AI aircraft"))
                      .view());
+    }
+    if (world.cells.lost() != 0)
+    {
+        host.log((Line() << std::string_view("The map's cells could not keep ") << world.cells.lost()
+                         << std::string_view(" objects or blocks: the flight is not the original's"))
+                     .view());
+        return failed(p.outcome);
     }
     if (p.mapFiles->full())
     {

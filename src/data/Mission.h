@@ -108,7 +108,7 @@ struct REBORN_PACKED WeatherRecord
 // Record 0xC, a target mark.
 struct REBORN_PACKED TargetMarkRecord
 {
-    uint8_t mode; // 0: the player's side's object, else the other side's
+    uint8_t mode; // an object of no side found: 1 the player's side's, else the other side's
     int32_t x;
     int32_t y;
     int32_t z;

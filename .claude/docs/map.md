@@ -15,9 +15,9 @@ renderer draws the tiles' polygons, points and meshes from blocks it keeps apart
 level and the meshes' true heights, so the drawn ground is where the simulation's is (`scene.md` "The ground's
 meshes", M5 step 5), and past the map's last regions, where the simulation's ground is the sea at 0 m, its smooth
 look the sea on to the horizon (`render-modern.md` "The ground"; classic flat and the flat look the original's edge).
-Planned: the line of sight and a segment's hit on the ground (the
-AI, the radar, the weapons; M6), the cells' objects as the simulation keeps them (the ground objects in their cells,
-M6) and as the picture draws them (M4 step 8), the radar screen's map (M6).
+The cells' objects as the simulation keeps them, the mission's ground objects in their cells: `sim.md` "Ground
+objects and units" (`MapCells`). Planned: the line of sight and a segment's hit on the ground (the AI, the radar, the
+weapons; M6), the radar screen's map (M6).
 
 ## Scope
 

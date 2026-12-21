@@ -129,6 +129,8 @@ _Last updated: 2026-12-19_
 - **M6a's steps written** (2026-12-21, below).
 - **M6a step 2 — the world's tables**: ✅ Done (2026-12-21). `data` reads the 30 ground unit types with their radar
   types, mount types, mounts and fire channels, and the aircraft types' AI numbers; every type of SCE 1.5. `data.md`.
+- **M6a step 3 — ground objects and units placed**: ✅ Done (2026-12-21). Every class from its record in its map cell,
+  wrecks, target marks, map hits, craters, the query; `SWEEP1`, `SHIP1`, `GATTACK4` the same at step 0. `sim.md`.
 
 ## M0: the Symbian question
 

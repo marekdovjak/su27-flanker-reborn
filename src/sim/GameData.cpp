@@ -1,6 +1,9 @@
 #include "sim/GameData.h"
 
 #include "data/FileLookup.h"
+#include "data/PeImage.h"
+#include "data/PictureTables.h"
+#include "data/Settings.h"
 
 #include <optional>
 
@@ -69,6 +72,17 @@ private:
     GameFiles& files_;
     std::span<uint8_t> into_;
 };
+// FSIM.LBB's object detail before the settings (its low 2 bits); 3 when it does not read.
+int32_t defaultObjectDetail(std::span<const uint8_t> fsim)
+{
+    const std::optional<data::PeImage> image = data::PeImage::parse(fsim);
+    if (!image)
+    {
+        return 3;
+    }
+    const std::optional<std::span<const uint8_t>> bytes = image->bytesAt(data::kObjectDetailAddress, 1);
+    return bytes ? static_cast<int32_t>((*bytes)[0] & 3) : 3;
+}
 } // namespace
 
 std::string_view gameDataErrorText(GameDataError error)
@@ -114,12 +128,14 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     }
     const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
     const std::optional<data::SimTables> tables = data::readSimTables(fsim);
-    if (!trig || !tables)
+    const std::optional<data::GroundUnitTables> groundUnits = data::readGroundUnitTables(fsim);
+    if (!trig || !tables || !groundUnits)
     {
         return fail(GameDataError::FsimTables, kFsimName);
     }
     game.trig = *trig;
     game.tables = *tables;
+    game.groundUnits = *groundUnits;
     const std::optional<data::GamePalette> palette = data::readGamePalette(fsim);
     const std::optional<data::TimeOfDayTables> timeOfDay = data::readTimeOfDayTables(fsim);
     const std::optional<data::ViewTables> views = data::readViewTables(fsim);
@@ -130,6 +146,10 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     game.palette = *palette;
     game.timeOfDay = *timeOfDay;
     game.views = *views;
+    // The cells' objects the simulation keeps: as the original's start sets its object detail (data.md "The
+    // settings").
+    const data::Settings settings = data::readSettings(files.file(data::kSettingsName));
+    game.objectDetail = settings.read ? settings.objectDetail : defaultObjectDetail(fsim);
 
     game.mapLibrary.open(files.file(data::kMapLibraryName));
     game.demoMapLibrary.open(files.file(data::kDemoMapLibraryName));

@@ -501,7 +501,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
-| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the ground unit (M6a) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | step 0 (**verified** 2026-12-21) | step 1: the AI group's Su-27 (M6a step 5) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
 | `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |

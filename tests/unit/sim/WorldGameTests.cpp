@@ -309,11 +309,10 @@ TEST_CASE("world (game): every track played to its end with its records")
         const uint32_t done = playTrack(*world, steps.lastStep() + 1);
         if (world->flightEnd != kFlightTrackEnded && world->flightEnd != kFlightQuit)
         {
-            // The world was left empty: its AI aircraft, units or objects are not made yet (M6), so the clock jumped
-            // to the next flight group past the track's records, which are never read again. In most of them the
-            // player's flight ends before (it flies into the ground or the sea: the stores it releases, its damage and
-            // what it met are not made yet; this world has no ground).
-            CHECK((world->aiAircraftNotMade > 0 || loaded.units > 0));
+            // The world was left empty: its AI aircraft are not made yet (M6a step 5), so the clock jumped to the next
+            // flight group past the track's records, which are never read again (none since the ground objects are
+            // made: they stay in the world).
+            CHECK(world->aiAircraftNotMade > 0);
             ++passedBy;
             continue;
         }
