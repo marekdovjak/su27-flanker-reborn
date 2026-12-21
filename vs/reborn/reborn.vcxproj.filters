@@ -87,6 +87,12 @@
     <ClCompile Include="..\..\src\app\FrameTimesFile.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\Reports.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\Reports.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
     </ClCompile>
