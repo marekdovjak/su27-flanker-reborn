@@ -103,6 +103,7 @@ enum Failure : uint32_t
     kFailPitot = 0x100,         // the pressure the controls feel doubled
     kFailFlightControl = 0x800, // the stick moves alpha directly
     kFailJammer = 0x1000,
+    kFailWithWarning = 0x76FF, // the failures that sound the master warning: all but the pitot's, 0x800 and 0x8000
 };
 
 // The cockpit's flags (PlayerAircraft::cockpit) the flight model and the keys set or read.
@@ -118,6 +119,40 @@ enum CockpitFlag : uint16_t
     kCockpitNearGround = 0x2000,
     kCockpitChuteUsed = 0x4000,
     kCockpitEjected = 0x8000,
+};
+
+// The warnings (.claude/docs/flight-model.md "The warnings"): warning n is bit 1 << n of `bits`, each with its sound
+// (audio) and its lamp (the cockpit's, M6e): 1 the master warning (a failure, the fuel low; it stays), 2 the caution
+// (the gear down too fast, near the ground, a departure, a radar's search seen), 3 a radar locked on (M6b), 4 a
+// missile launched at us (M6c); 2 to 4 end when their steps have run out. M clears them all.
+struct Warnings
+{
+    enum Warning : int32_t
+    {
+        kMaster = 1,
+        kCaution = 2,
+        kLocked = 3,
+        kLaunch = 4,
+    };
+    static constexpr uint16_t kCautionBit = 1u << kCaution;
+    static constexpr uint16_t kLockedBit = 1u << kLocked;
+    static constexpr uint16_t kLaunchBit = 1u << kLaunch;
+    static constexpr uint16_t kAll = 0x1E;
+    // The steps a warning lasts as the original sets it.
+    static constexpr int32_t kMasterSteps = 32000;
+    static constexpr int32_t kCautionSteps = 0x10;
+
+    // Warning 1..4 on, its steps (2..4) set. As the original: the bit of `warning` modulo 32, nothing for a bit
+    // outside the four.
+    void set(int32_t warning, int32_t steps);
+    // M: every warning off.
+    void clear();
+    // Each step (after the cockpit's flags): the caution's, the lock's and the launch's steps counted down, each
+    // warning off when its steps run out.
+    void countDown();
+
+    uint16_t bits = 0;
+    std::array<int32_t, 3> steps{}; // the caution's, the lock's, the launch's
 };
 
 // The flight model's aerodynamic values: the tables' rows at the Mach number, the constants, what the step computes.
@@ -289,6 +324,7 @@ public:
     uint32_t lamps = 0;     // the status lamps (StatusLamp)
     uint32_t failures = 0;  // the systems failed (Failure)
     uint16_t cockpit = 0;   // the cockpit's flags (CockpitFlag)
+    Warnings warnings;      // the warnings (their sounds: audio)
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
     Autopilot autopilot;
     Controls controls;

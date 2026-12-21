@@ -77,6 +77,9 @@ public:
     std::array<EngineState, 2> state{EngineState::Running, EngineState::Running};
     std::array<int16_t, 2> spinning{};
     std::array<int16_t, 2> burnt{};
+    // The fuel lamp lit by a step while it was out: the master warning sounds (the player's step sets it and clears
+    // this; the original sets the warning there and then).
+    bool fuelLampLit = false;
 
 private:
     void run(size_t engine, const Inputs& inputs, uint32_t& lamps);

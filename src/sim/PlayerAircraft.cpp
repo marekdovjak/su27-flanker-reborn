@@ -384,4 +384,47 @@ void PlayerAircraft::updatePose(const GameData& game)
     poseFine.position = positionToFine(pose.position);
 }
 
+void Warnings::set(int32_t warning, int32_t warningSteps)
+{
+    const uint32_t bit = 1u << (static_cast<uint32_t>(warning) & 0x1F);
+    if ((bit & kAll) == 0)
+    {
+        return;
+    }
+    bits = static_cast<uint16_t>(bits | bit);
+    if (warning >= kCaution && warning <= kLaunch)
+    {
+        steps[static_cast<size_t>(warning - kCaution)] = warningSteps;
+    }
+}
+
+void Warnings::clear()
+{
+    bits = 0;
+    steps = {0, 0, 0};
+}
+
+void Warnings::countDown()
+{
+    if (bits == 0)
+    {
+        return;
+    }
+    uint16_t left = bits;
+    for (int32_t warning = kCaution; warning <= kLaunch; ++warning)
+    {
+        const uint16_t bit = static_cast<uint16_t>(1u << warning);
+        int32_t& count = steps[static_cast<size_t>(warning - kCaution)];
+        if ((bits & bit) != 0)
+        {
+            count = x86::sub(count, 1);
+            if (count <= 0)
+            {
+                left = static_cast<uint16_t>(left & ~bit);
+            }
+        }
+    }
+    bits = left;
+}
+
 } // namespace reborn::sim

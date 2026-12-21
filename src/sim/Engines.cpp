@@ -141,7 +141,11 @@ void Engines::run(size_t engine, const Inputs& inputs, uint32_t& lamps)
     }
     else if (sub(sub(sar(fuel, 11), sar(inputs.approachDistance, 15)), kFuelReserve) < 0)
     {
-        // (The master warning the lamp's first lighting sounds: with the cockpit, M6c.)
+        // The lamp's first lighting sounds the master warning (the player's step sets it).
+        if ((lamps & kLampFuelLow) == 0)
+        {
+            fuelLampLit = true;
+        }
         lamps |= kLampFuelLow;
     }
     else

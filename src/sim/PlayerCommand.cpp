@@ -52,6 +52,7 @@ void PlayerAircraft::command(World& world, uint8_t key)
     case kKeyP: // the drag chute, once, on the ground while rolling
         if ((cockpit & kCockpitChuteUsed) == 0 && regime == kRegimeGround && speed > kChuteAboveSpeed)
         {
+            world.sounds.queue(kSoundChute);
             switches.toggle(Switches::kChute, world.clock, wholeTravel);
             cockpit = static_cast<uint16_t>(cockpit | kCockpitChuteUsed);
         }
@@ -65,12 +66,14 @@ void PlayerAircraft::command(World& world, uint8_t key)
     case kKeyF: // the flaps
         if ((failures & kFailHydraulics) == 0)
         {
+            world.sounds.queue(kSoundFlaps);
             switches.toggle(Switches::kFlaps, world.clock, wholeTravel);
         }
         break;
     case kKeyB: // the air brake
         if ((failures & kFailHydraulics) == 0)
         {
+            world.sounds.queue(kSoundAirbrake);
             switches.toggle(Switches::kAirbrake, world.clock, wholeTravel);
         }
         break;
@@ -98,6 +101,7 @@ void PlayerAircraft::command(World& world, uint8_t key)
             if ((failures & kFailHydraulics) == 0)
             {
                 switches.toggle(Switches::kGear, world.clock, wholeTravel);
+                world.sounds.queue(kSoundGear);
             }
             return;
         }
@@ -106,6 +110,7 @@ void PlayerAircraft::command(World& world, uint8_t key)
             return;
         }
         switches.toggle(Switches::kGear, world.clock, wholeTravel);
+        world.sounds.queue(kSoundGear);
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
         if (world.keys.masterMode != kMasterNavigation)
         {
