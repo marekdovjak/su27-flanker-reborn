@@ -41,6 +41,13 @@ const char* const kGameDir = nullptr;
 const char* const kTracesDir = nullptr;
 #endif
 
+// The game folder as a path, empty without it (a path of a null pointer is undefined: GCC warns, -Wnonnull, where it
+// sees the null).
+std::filesystem::path gameDir()
+{
+    return kGameDir == nullptr ? std::filesystem::path() : std::filesystem::path(kGameDir);
+}
+
 std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
 {
     std::FILE* file = std::fopen(path.string().c_str(), "rb");
@@ -67,7 +74,7 @@ public:
         auto found = files_.find(std::string(name));
         if (found == files_.end())
         {
-            std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / std::string(name));
+            std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / std::string(name));
             found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
         }
         return found->second;
@@ -703,10 +710,10 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
         result.error = "run1/manifest.txt cannot be read";
         return result;
     }
-    std::optional<std::vector<uint8_t>> file = readFile(std::filesystem::path(kGameDir) / "MISSION" / line.file);
+    std::optional<std::vector<uint8_t>> file = readFile(gameDir() / "MISSION" / line.file);
     if (!file)
     {
-        file = readFile(std::filesystem::path(kGameDir) / line.file);
+        file = readFile(gameDir() / line.file);
     }
     if (!file)
     {

@@ -201,6 +201,15 @@
     <MASM Include="..\..\tests\unit\core\X86Cpu.asm">
       <Filter>tests\unit\core</Filter>
     </MASM>
+    <ClCompile Include="..\..\tests\unit\render\ModernCameraTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\SmoothMotionTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\OverlayLayoutTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\ModernObjectsTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>

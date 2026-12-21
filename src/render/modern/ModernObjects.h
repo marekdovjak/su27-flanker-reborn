@@ -133,6 +133,11 @@ public:
     static constexpr int32_t kCellSlotsSide = 64;
     static constexpr size_t kMaxCachedObjects = 65536;
 
+    ModernObjects() = default;
+    ModernObjects(const ModernObjects&) = delete;
+    ModernObjects& operator=(const ModernObjects&) = delete;
+    ~ModernObjects();
+
     // The kinds and models, their meshes and the picture's tables; they must live while this is used.
     void setModels(const scene::ObjectModels* models, const ModelMeshes* meshes, const data::PictureTables* tables);
     // The map's files the cells' objects and the ground under a shadow are read from (null: none).
@@ -306,9 +311,10 @@ private:
     size_t levelCount_ = 0;
 
     // The cells' cache (kept from picture to picture).
-    std::array<CellSlot, size_t{kCellSlotsSide} * kCellSlotsSide> cellSlots_{};
-    std::array<CellObject, kMaxCachedObjects> cellPool_{};
-    size_t cellPoolUsed_ = 0;
+    // Its slots and pool a block of its own on the heap, made with the map (build.md "Traps": Symbian B's large
+    // blocks).
+    struct CellCache;
+    CellCache* cells_ = nullptr;
     ObjectsReport report_{};
 };
 

@@ -5,12 +5,11 @@
 // correction eased when a step comes with each refresh's jump bounded (by refreshes and by a step's time), an
 // object's first step taken at once; an object new, a jump of the clock and a
 // snapshot not handed over drawn as they are; the step's length the snapshots' (1/16 s and 1/128 s).
-#include <doctest/doctest.h>
-
 #include "render/modern/SmoothMotion.h"
 #include "scene/FrameSnapshot.h"
+#include "unit/Test.h"
 
-#include <memory>
+#include <cstdint>
 
 namespace modern = reborn::render::modern;
 namespace scene = reborn::scene;
@@ -67,7 +66,7 @@ void atStep(scene::FrameSnapshot& s, uint32_t clock, int32_t speed, uint16_t per
 // unit.
 constexpr double kWithin = 0.02;
 
-bool near(double a, double b, double within = kWithin)
+bool closeTo(double a, double b, double within = kWithin)
 {
     return a - b <= within && b - a <= within;
 }
@@ -88,11 +87,23 @@ double reachOf(const scene::FrameSnapshot& a, const scene::FrameSnapshot& b)
     return scene::stepLengthUs(b) + (lateA > lateB ? lateA : lateB);
 }
 
+// The smooth motion and two snapshots, large: on the heap (a Symbian thread's stack is small, and B's converter
+// refuses more than a megabyte of static data).
 struct Fixture
 {
-    std::unique_ptr<modern::SmoothMotion> motion = std::make_unique<modern::SmoothMotion>();
-    std::unique_ptr<scene::FrameSnapshot> a = std::make_unique<scene::FrameSnapshot>();
-    std::unique_ptr<scene::FrameSnapshot> b = std::make_unique<scene::FrameSnapshot>();
+    modern::SmoothMotion* motion = new modern::SmoothMotion();
+    scene::FrameSnapshot* a = new scene::FrameSnapshot();
+    scene::FrameSnapshot* b = new scene::FrameSnapshot();
+
+    Fixture() = default;
+    Fixture(const Fixture&) = delete;
+    Fixture& operator=(const Fixture&) = delete;
+    ~Fixture()
+    {
+        delete b;
+        delete a;
+        delete motion;
+    }
 };
 
 } // namespace
@@ -126,21 +137,21 @@ TEST_CASE("smooth motion: interpolation a step and the steps' lateness behind, t
         // The picture's moment at the latest step's time: the step before drawn exactly.
         f.motion->refresh(*f.b, since(*f.b, 0.0));
         REQUIRE(f.motion->report().smoothed);
-        CHECK(near(f.motion->report().reachUs, reach, 1e-6));
-        CHECK(near(f.motion->object(0).position.x, 800.0 * 64.0));
-        CHECK(near(f.motion->report().behindUs(), step, 1.0));
+        CHECK(closeTo(f.motion->report().reachUs, reach, 1e-6));
+        CHECK(closeTo(f.motion->object(0).position.x, 800.0 * 64.0));
+        CHECK(closeTo(f.motion->report().behindUs(), step, 1.0));
         // Half way between the steps, the camera with it.
         f.motion->refresh(*f.b, since(*f.b, reach - step / 2));
-        CHECK(near(f.motion->object(0).position.x, 800.5 * 64.0));
-        CHECK(near(f.motion->cameraPose().position.x, 800.5 * 64.0 - 100.0));
+        CHECK(closeTo(f.motion->object(0).position.x, 800.5 * 64.0));
+        CHECK(closeTo(f.motion->cameraPose().position.x, 800.5 * 64.0 - 100.0));
         CHECK(f.motion->cameraPose().position.y == 5020.0);
         CHECK(f.motion->camera().pose.position.x == 800 * 64 + 32 - 100);
         CHECK(f.motion->object(1).position.x == -400.0);
         CHECK(f.motion->momentSteps() == 800);
-        CHECK(near(f.motion->momentFraction(), 0x8000, 8.0));
+        CHECK(closeTo(f.motion->momentFraction(), 0x8000, 8.0));
         // A step on (the next step late): the latest step exactly, held.
         f.motion->refresh(*f.b, since(*f.b, reach + step / 2));
-        CHECK(near(f.motion->object(0).position.x, 801.0 * 64.0));
+        CHECK(closeTo(f.motion->object(0).position.x, 801.0 * 64.0));
     }
 }
 
@@ -150,7 +161,7 @@ TEST_CASE("smooth motion: the cockpit's eye and look in the subject's axes")
     f.motion->setWay(modern::SmoothWay::Interpolate);
     atStep(*f.a, 10, 64);
     atStep(*f.b, 11, 64);
-    for (scene::FrameSnapshot* s : {f.a.get(), f.b.get()})
+    for (scene::FrameSnapshot* s : {f.a, f.b})
     {
         s->view = scene::ViewKind::Cockpit;
         // The subject turned a quarter about up: its nose along the world's z, its wing along -x.
@@ -167,12 +178,12 @@ TEST_CASE("smooth motion: the cockpit's eye and look in the subject's axes")
     f.motion->takeFrame(*f.b);
     f.motion->refresh(*f.b, since(*f.b, reachOf(*f.a, *f.b) - 31250.0));
     const sm::SmoothPose& camera = f.motion->cameraPose();
-    CHECK(near(camera.position.x, 10.5 * 64.0, 1e-9));
-    CHECK(near(camera.position.y, 5074.0, 1e-9));
-    CHECK(near(camera.position.z, 561.0, 1e-9));
-    CHECK(near(camera.axes[0].x, -1.0, 1e-12)); // right: the wing
-    CHECK(near(camera.axes[1].y, -1.0, 1e-12)); // down
-    CHECK(near(camera.axes[2].z, 1.0, 1e-12));  // ahead: the nose
+    CHECK(closeTo(camera.position.x, 10.5 * 64.0, 1e-9));
+    CHECK(closeTo(camera.position.y, 5074.0, 1e-9));
+    CHECK(closeTo(camera.position.z, 561.0, 1e-9));
+    CHECK(closeTo(camera.axes[0].x, -1.0, 1e-12)); // right: the wing
+    CHECK(closeTo(camera.axes[1].y, -1.0, 1e-12)); // down
+    CHECK(closeTo(camera.axes[2].z, 1.0, 1e-12));  // ahead: the nose
 }
 
 TEST_CASE("smooth motion: prediction ahead, its correction eased")
@@ -187,17 +198,17 @@ TEST_CASE("smooth motion: prediction ahead, its correction eased")
         f.motion->takeFrame(*f.a);
         f.motion->takeFrame(*f.b);
         f.motion->refresh(*f.b, since(*f.b, 0.0));
-        CHECK(near(f.motion->object(0).position.x, 401.0 * 64.0));
+        CHECK(closeTo(f.motion->object(0).position.x, 401.0 * 64.0));
         // A constant motion predicted exactly, at most a step ahead.
         f.motion->refresh(*f.b, since(*f.b, step / 4));
-        CHECK(near(f.motion->object(0).position.x, 401.25 * 64.0));
-        CHECK(near(f.motion->report().behindUs(), 0.0, 1e-6));
+        CHECK(closeTo(f.motion->object(0).position.x, 401.25 * 64.0));
+        CHECK(closeTo(f.motion->report().behindUs(), 0.0, 1e-6));
         f.motion->refresh(*f.b, since(*f.b, 0.75 * step));
         // At most a step and the steps' lateness ahead: held there.
         const double reach = reachOf(*f.a, *f.b);
         f.motion->refresh(*f.b, since(*f.b, 3.0 * step));
-        CHECK(near(f.motion->object(0).position.x, (401.0 + reach / step) * 64.0));
-        CHECK(near(f.motion->report().behindUs(), 3.0 * step - reach, 1.0));
+        CHECK(closeTo(f.motion->object(0).position.x, (401.0 + reach / step) * 64.0));
+        CHECK(closeTo(f.motion->report().behindUs(), 3.0 * step - reach, 1.0));
 
         // The next step came with the subject slower than predicted: from the pose shown, the correction taken off
         // over the refreshes (the first refresh's share included), each refresh's jump at most the correction's
@@ -211,7 +222,7 @@ TEST_CASE("smooth motion: prediction ahead, its correction eased")
         g.motion->takeFrame(*g.b);
         g.motion->refresh(*g.b, since(*g.b, 0.9 * step));
         const double shown = g.motion->object(0).position.x;
-        CHECK(near(shown, 401.9 * 64.0));
+        CHECK(closeTo(shown, 401.9 * 64.0));
         atStep(*g.a, 402, 64, perSecond);
         g.a->objects[0].pose.position.x = 401 * 64 + 40; // it moved 40, not 64
         g.a->objects[0].velocity.x = 40;
@@ -230,7 +241,7 @@ TEST_CASE("smooth motion: prediction ahead, its correction eased")
             {
                 CHECK(g.motion->report().newStep);
                 CHECK(g.motion->report().corrected == 1);
-                CHECK(near(g.motion->report().subjectJumpUnits, correction));
+                CHECK(closeTo(g.motion->report().subjectJumpUnits, correction));
             }
             const double motion = 40.0 / 40.0; // the new speed over a 40th of a step
             CHECK(x - last <= motion + correction / modern::SmoothMotion::kEaseRefreshes + kWithin);
@@ -238,7 +249,7 @@ TEST_CASE("smooth motion: prediction ahead, its correction eased")
             last = x;
         }
         // Eased away: the new prediction.
-        CHECK(near(last, 401.0 * 64.0 + 40.0 + 40.0 * (0.95 + 7.0 / 40.0 - 1.0)));
+        CHECK(closeTo(last, 401.0 * 64.0 + 40.0 + 40.0 * (0.95 + 7.0 / 40.0 - 1.0)));
     }
 }
 
@@ -272,7 +283,7 @@ TEST_CASE("smooth motion: prediction's correction eased over a step's time; an o
             const double moment = 401.95 + r / 40.0;
             const double share = moment >= 402.9 ? 0.0 : 1.0 - (moment - 401.9);
             const double predicted = moment < 402.0 ? 0.0 : moment - 402.0; // never before the latest step
-            CHECK(near(x, 401.0 * 64.0 + 40.0 + 40.0 * predicted + share * correction, 0.05));
+            CHECK(closeTo(x, 401.0 * 64.0 + 40.0 + 40.0 * predicted + share * correction, 0.05));
             CHECK(last - x <= correction / 40.0 + 0.05);
             last = x;
         }
@@ -285,13 +296,13 @@ TEST_CASE("smooth motion: prediction's correction eased over a step's time; an o
         h.a->objects[0].velocity.x = 0; // just placed: no speed yet
         h.motion->takeFrame(*h.a);
         h.motion->refresh(*h.a, since(*h.a, 0.9 * step));
-        CHECK(near(h.motion->object(0).position.x, 400.0 * 64.0));
+        CHECK(closeTo(h.motion->object(0).position.x, 400.0 * 64.0));
         atStep(*h.b, 401, 64, perSecond);
         h.motion->takeFrame(*h.b);
         h.motion->refresh(*h.b, since(*h.b, -0.05 * step));
         CHECK(h.motion->report().newStep);
         CHECK(h.motion->report().corrected == 0);
-        CHECK(near(h.motion->object(0).position.x, 401.0 * 64.0));
+        CHECK(closeTo(h.motion->object(0).position.x, 401.0 * 64.0));
     }
 }
 
@@ -305,7 +316,7 @@ TEST_CASE("smooth motion: the latest at once for a new object, a jump of the clo
     f.motion->takeFrame(*f.a);
     f.motion->takeFrame(*f.b);
     f.motion->refresh(*f.b, since(*f.b, reachOf(*f.a, *f.b) - 31250.0));
-    CHECK(near(f.motion->object(0).position.x, 50.5 * 64.0));
+    CHECK(closeTo(f.motion->object(0).position.x, 50.5 * 64.0));
     CHECK(f.motion->object(1).position.x == -400.0);
     // The clock jumped (an empty world's jump to its next event): the latest drawn at once.
     atStep(*f.a, 5000, 64);
@@ -365,7 +376,7 @@ TEST_CASE("smooth motion: frames paced as the original's, refreshes at 144 Hz: n
                     if (r > 60)
                     {
                         // 64 units a step over a 144th of a second; the moment's whole microseconds aside.
-                        CHECK(near(x - lastX, 64.0 * (1000000.0 / 144.0) / stepUs, 64.0 * 2.0 / stepUs));
+                        CHECK(closeTo(x - lastX, 64.0 * (1000000.0 / 144.0) / stepUs, 64.0 * 2.0 / stepUs));
                         if (way == modern::SmoothWay::Interpolate)
                         {
                             const double behind = f.motion->report().behindUs();

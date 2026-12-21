@@ -36,6 +36,8 @@ set(reborn_independence_ways
   "smooth-predict|keys|--display-clock 144|smooth=predict|"
   # The window's frames by the original's pacing (the default moves them onto the steps' moments).
   "pacing-original|keys|--display-clock 144 --frame-pacing original|smooth=interpolate|"
+  # The window's context OpenGL ES 2.0 (the phones' feature set, render-gl.md), both renderers (F12 twice).
+  "gl-es2|keys|--gl es2 --display-clock 60 --press f12@20,f12@60||"
 )
 
 set(reborn_independence_tests "")

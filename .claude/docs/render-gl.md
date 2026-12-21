@@ -130,15 +130,16 @@ written darkens a pixel of one plane once), culling and the front face's winding
 vertex and index buffers static, streamed and in part replaced, 16- and 32-bit indices, RGBA and one-channel textures
 with nearest sampling, sub-images, clamp and repeat); within 1 where the specification leaves the rounding (blending,
 linear filtering), a range for the mipmap's grey; a multisampled target resolved (inside exact, the edge between) and
-a timer query where the context has them; the modern renderer's own cases (`tests/gl/ModernTests.cpp`, `tests/gl/SmoothMotionTests.cpp`,
+a timer query where the context has them; the modern renderer's own cases (`tests/gl/ModernTests.cpp`, `tests/gl/ModernOverlayTests.cpp`,
 `render-modern.md` "Tests") with the same context (`tests/gl/GlTestContext.h`). Without a context: `nextMeshPart` (the order kept, the limit, 65,536 vertices
 a part) and Alt+Enter (`platform.md`). ctest runs it three times: `gl` (desktop GL 3.3), `gl-es2` (OpenGL ES 2.0), and
 `gl-no-optional`; each skipped (exit 77) where no window with that context opens (no display, no driver), with a
-timeout of 60 s.
+timeout of 60 s. The modern renderer's whole pictures in OpenGL ES 2.0 against GL 3.3 core: `modern-es2-<flight>`
+(`verification.md` "The modern picture in OpenGL ES 2.0").
 
 Where it runs (2026-12-20): Windows (Intel Iris Xe: GL 3.3 core with every feature; "OpenGL ES 2.0" through the
 driver's ES profile with anisotropy, timer queries, 32-bit indices and any-size textures, no multisampled
-framebuffers). Linux in WSL: SDL built without OpenGL there (the GL headers and Mesa's `libGLESv2` are not installed in
+framebuffers; an ES 2.0 window's own framebuffer still has the samples asked). Linux in WSL: SDL built without OpenGL there (the GL headers and Mesa's `libGLESv2` are not installed in
 this WSL), so both skip (`build.md` "Traps").
 
 ## Traps

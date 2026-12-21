@@ -119,19 +119,19 @@ if(REBORN_TRACES_DIR)
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
 target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::render_classic reborn::doctest)
-# The modern renderer's parts without GL (its meshes, its objects' poses; with the game every model built and the
-# levels of detail against classic flat's at the reference frames), where the app's libraries are built.
-if(TARGET reborn::render_modern)
-  target_sources(reborn_unit_tests PRIVATE unit/render/ModernObjectsTests.cpp unit/render/ModernObjectsGameTests.cpp)
-  target_link_libraries(reborn_unit_tests PRIVATE reborn::render_modern)
-  if(REBORN_GAME_DIR)
-    set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
-      COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
-  endif()
-  if(REBORN_TRACES_DIR)
-    set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
-      COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
-  endif()
+# The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
+# meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
+# reference frames), on every platform.
+target_sources(reborn_unit_tests PRIVATE unit/render/ModernCameraTests.cpp unit/render/SmoothMotionTests.cpp
+  unit/render/OverlayLayoutTests.cpp unit/render/ModernObjectsTests.cpp unit/render/ModernObjectsGameTests.cpp)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::render_modern)
+if(REBORN_GAME_DIR)
+  set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
+endif()
+if(REBORN_TRACES_DIR)
+  set_property(SOURCE unit/render/ModernObjectsGameTests.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
 reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
@@ -329,6 +329,21 @@ if(TARGET frame-diff)
     --rgb --manifest --view --agree 99.95 a.txt rgb.txt)
   frame_diff_test(rgb-manifest-below 1 "2 pictures compared, the lowest share 99.96%.*1 below 99.97%" --rgb --manifest --view
     --agree 99.97 a.txt rgb.txt)
+  # --rgb-both: two RGB pictures (the modern renderer's of two contexts), every pixel, colours within --within.
+  frame_diff_test(rgb-both-same 0 "3072 pixels compared, 3072 agree .100.00%., the largest difference 0.*The same"
+    --rgb-both rgb-same.bmp rgb-same.bmp)
+  frame_diff_test(rgb-both-pixels 1 "3072 pixels compared, 3070 agree .99.93%., the largest difference 64, the first beyond at 20,7.*They differ"
+    --rgb-both rgb-same.bmp rgb-pixels.bmp)
+  frame_diff_test(rgb-both-within 0 "Colours .within 64.: 3072 pixels compared, 3072 agree" --rgb-both --within 64
+    rgb-same.bmp rgb-pixels.bmp)
+  frame_diff_test(rgb-both-agree 0 "The same: 99.93% agree, at least 99.90% wanted" --rgb-both --agree 99.9
+    rgb-same.bmp rgb-pixels.bmp)
+  frame_diff_test(rgb-both-manifest 1 "3 pictures compared, the lowest share 99.93% .step 80 .outside.., on average 99.97%; 1 below 100.00%"
+    --rgb-both --manifest rgb.txt rgb-both.txt)
+  frame_diff_test(rgb-both-frame 3 "a.bmp: not an uncompressed BMP of 24 or 32 bits" --rgb-both a.bmp rgb-same.bmp)
+  frame_diff_test(rgb-both-options 2 "--rgb-both compares every pixel: only --manifest, --agree and --within"
+    --rgb-both --view rgb-same.bmp rgb-same.bmp)
+  frame_diff_test(within-without-rgb-both 2 "--within needs --rgb-both" --rgb --within 2 a.bmp rgb-same.bmp)
 
   # M4's reference frames, each flight recorded twice by the original: the two runs the same in what they agree on
   # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"). Local material, never
@@ -441,6 +456,15 @@ if(TARGET frame-diff)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ModernAgree.cmake)
       set_tests_properties(modern-agree-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Modern pictures skipped:"
         TIMEOUT 600)
+      # The same steps' modern pictures in OpenGL ES 2.0 against desktop GL 3.3 core (verification.md "The modern
+      # picture in OpenGL ES 2.0"): the feature set kept.
+      add_test(NAME modern-es2-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/modern-es2/$<CONFIG>
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ModernEs2.cmake)
+      set_tests_properties(modern-es2-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Modern ES 2.0 pictures skipped:"
+        TIMEOUT 600)
     endif()
   endforeach()
 endif()
@@ -530,8 +554,7 @@ if(REBORN_BUILD_APP)
   # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
   # without a context; the backdrop and the sun drawn and read back with one; gl/SmoothMotionTests.cpp: the smooth
   # motion on snapshots the tests write; gl/ModernOverlayTests.cpp: the 2D overlay; render-modern.md "Tests").
-  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/SmoothMotionTests.cpp
-    gl/ModernOverlayTests.cpp)
+  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_gl reborn::platform
     reborn::doctest)
@@ -714,7 +737,7 @@ set(REBORN_TEST_GPUS ${reborn_test_gpus_default} CACHE STRING
 get_property(reborn_tests DIRECTORY PROPERTY TESTS)
 set(reborn_gpu 0)
 foreach(test IN LISTS reborn_tests)
-  if(test MATCHES "^(gl|modern-agree-|app-window-|app-game$|app-view$|app-play|app-capture-)")
+  if(test MATCHES "^(gl|modern-agree-|modern-es2-|app-window-|app-game$|app-view$|app-play|app-capture-)")
     if(REBORN_TEST_GPUS EQUAL 2)
       set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-${reborn_gpu})
       set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x80000000${reborn_gpu})

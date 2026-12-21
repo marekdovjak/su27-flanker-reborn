@@ -18,8 +18,9 @@
 
 #include <array>
 #include <cstdint>
-#include <memory>
-#include <string>
+#if !defined(REBORN_TEST_MINIMAL)
+#include <string> // the first wrong shade's description (doctest's INFO)
+#endif
 
 namespace modern = reborn::render::modern;
 namespace data = reborn::data;
@@ -260,8 +261,9 @@ struct Shared
     data::PictureTables tables{};
     data::TrigTableData trig{};
     scene::ObjectModels models;
-    modern::ModelMeshes meshes;
-    modern::ModernObjects objects;
+    // Blocks of their own (build.md "Traps": Symbian B's large blocks).
+    modern::ModelMeshes& meshes = *new modern::ModelMeshes();
+    modern::ModernObjects& objects = *new modern::ModernObjects();
     scene::FrameSnapshot snapshot;
 };
 
@@ -425,7 +427,9 @@ TEST_CASE("modern objects: the mesh's vertices: the decal's layer, the back colo
         std::array<modern::MeshVertex, 64>* out;
         size_t count = 0;
     } kept{&vertices};
-    modern::ModelMeshes& meshes = *new modern::ModelMeshes();
+    // The shared meshes built again with the vertices handed over, then as before (no second set: Symbian B's heap,
+    // build.md "Traps").
+    modern::ModelMeshes& meshes = g.meshes;
     meshes.build(
         g.models,
         [](void* context, const modern::ModelMesh& mesh, std::span<const modern::MeshVertex> v,
@@ -443,7 +447,7 @@ TEST_CASE("modern objects: the mesh's vertices: the decal's layer, the back colo
             return 0;
         },
         &kept);
-    delete &meshes;
+    meshes.build(g.models, nullptr, nullptr);
     REQUIRE(kept.count == 27);
     // The square (vertices 0..3): layer 0, its front the first entry, no back; the marking (4..6) a layer over it,
     // its pattern 8, its clear bits clear.
@@ -543,7 +547,7 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     objects.build(g.snapshot, camera640(g.snapshot));
     REQUIRE(objects.levels().size() == 1);
     CHECK(objects.levels()[0].level == 1);
-    REQUIRE_FALSE(objects.draws().empty());
+    REQUIRE(!objects.draws().empty());
     CHECK(objects.draws()[0].pointSize == 1.0f);
 
     // Beyond half its draw distance (a kind drawn nearer than 20,000): an aircraft a mark, else nothing.
@@ -605,7 +609,7 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
     // the brightest, against classic's index (render/classic's flatColour and litColour's arithmetic): the flat look
     // classic's index (lit: within 1, the floats' rounding), the smooth look within the ramp, within half a shade of
     // classic's (lit: one and a half), and at the brightest light at the ramp's top.
-    auto tables = std::make_unique<data::PictureTables>();
+    data::PictureTables* tables = new data::PictureTables();
     for (size_t i = 0; i < tables->colourRamps.size(); ++i)
     {
         tables->colourRamps[i] = static_cast<uint8_t>(i);
@@ -625,7 +629,9 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
     size_t smoothApart = 0;
     size_t topChecked = 0;
     size_t topMissed = 0;
+#if !defined(REBORN_TEST_MINIMAL)
     std::string first;
+#endif
     for (uint32_t brightness = 0; brightness < 16; ++brightness)
     {
         for (uint32_t ramp = 0; ramp < 32; ++ramp)
@@ -695,6 +701,7 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
                             flatWrong += flatOk ? 0 : 1;
                             outsideRamp += inRamp ? 0 : 1;
                             smoothApart += closeBy ? 0 : 1;
+#if !defined(REBORN_TEST_MINIMAL)
                             if ((!flatOk || !inRamp || !closeBy) && first.empty())
                             {
                                 first = "word " + std::to_string(word) + (lit ? " lit" : " flat") + " ambient " +
@@ -702,17 +709,21 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
                                         std::to_string(facing) + ": classic " + std::to_string(classic) + ", flat " +
                                         std::to_string(flat) + ", smooth " + std::to_string(smooth);
                             }
+#endif
                         }
                     }
                 }
             }
         }
     }
+#if !defined(REBORN_TEST_MINIMAL)
     INFO(first);
+#endif
     CHECK(checked == 16 * 32 * 2 * ambients.size() * sunLights.size() * facings.size());
     CHECK(flatWrong == 0);
     CHECK(outsideRamp == 0);
     CHECK(smoothApart == 0);
     CHECK(topChecked > 0);
     CHECK(topMissed == 0);
+    delete tables;
 }

@@ -21,10 +21,7 @@
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />
     </Project>
-    <Project Path="reborn_render_modern/reborn_render_modern.vcxproj" Id="0cf80a0a-2048-58a5-ae68-21a766f80b52">
-      <Platform Project="x64" />
-      <Build Solution="*|x86" Project="false" />
-    </Project>
+    <Project Path="reborn_render_modern/reborn_render_modern.vcxproj" Id="0cf80a0a-2048-58a5-ae68-21a766f80b52" />
     <Project Path="reborn_scene/reborn_scene.vcxproj" Id="34ab2970-aa5f-5329-99f3-df75e18eeb37" />
     <Project Path="reborn_sim/reborn_sim.vcxproj" Id="58e0a414-bc08-5c83-aca7-57c1eab8ed68" />
   </Folder>
@@ -49,10 +46,7 @@
     <Project Path="frame-diff/frame-diff.vcxproj" Id="bc659632-3e38-59a1-94a0-2b8489a4a0b6" />
     <Project Path="frame-replay/frame-replay.vcxproj" Id="d1ba106a-4d2d-5fd7-a09f-532c4468a694" />
     <Project Path="reborn-headless/reborn-headless.vcxproj" Id="af1702e6-275d-5980-a8ac-5dcd76d23dd6" />
-    <Project Path="smooth-measure/smooth-measure.vcxproj" Id="1bf01c6c-8b97-5616-ae77-a531d1915a2b">
-      <Platform Project="x64" />
-      <Build Solution="*|x86" Project="false" />
-    </Project>
+    <Project Path="smooth-measure/smooth-measure.vcxproj" Id="1bf01c6c-8b97-5616-ae77-a531d1915a2b" />
     <Project Path="trace-diff/trace-diff.vcxproj" Id="ee6200b5-cb0a-5f1b-b0a4-7f2de42f6ca0" />
   </Folder>
   <Folder Name="/third_party/">

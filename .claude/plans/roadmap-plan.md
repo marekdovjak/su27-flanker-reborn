@@ -104,8 +104,9 @@ _Last updated: 2026-12-19_
 - **M5's steps written** (2026-12-20, below).
 - **M5 steps 1–10 and 9b**: ✅ Done (2026-12-20); the sea past the map's edge too. The shades, the shadow, the settings file and
   the report key fixed (2026-12-21). **Step 11** ✅ Done (2026-12-21): 144 Hz held at the defaults 64, 8, 8; the about
-  50 missed refreshes per 200 s left are Windows' presentation, accepted (`decisions.md`). Step 12 next on
-  `origin/wip/m5-step12` (merge main first). Symbian A builds natively, no VM (`setup.md`).
+  50 missed refreshes per 200 s left are Windows' presentation, accepted (`decisions.md`). **Step 12** ✅ Done
+  (2026-12-21): `modern-es2-*` the same as GL 3.3 in every pixel (RX 6800); `render_modern`'s portable tests on Linux,
+  the Mac, A and B in EKA2L1; the Mac's window by hand left for Marek or M7. Symbian A builds natively (`setup.md`).
 - **A demo-track player on Symbian** ✅ Done (2026-12-21) (Marek, 2026-12-20, ahead of M8): A's and B's builds checked in EKA2L1 (the
   picture equal to the PC's) and B's on the E7 and the 808 (16.0 steps a second, `player.md`); open: EKA2L1's stall.
 - **Small steps after M5** (Marek, 2026-12-21), each picture- or sound-only, beside other work (they touch neither

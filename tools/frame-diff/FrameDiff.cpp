@@ -35,6 +35,7 @@ constexpr std::string_view kUsage =
     "       frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]\n"
     "       frame-diff --rgb [--manifest] [--agree <percent>] [--only frame|world | --overlay] [the pixels' options]\n"
     "                  <A> <B>\n"
+    "       frame-diff --rgb-both [--manifest] [--agree <percent>] [--within <n>] <A> <B>\n"
     "\n"
     "Compares two recorded frames (A, usually the reference, and B): the pixels of the final frame and of the 3D\n"
     "world's frame, the palette, the picture's inputs and the 2D primitives, each when both hold it.\n"
@@ -59,6 +60,10 @@ constexpr std::string_view kUsage =
     "  --agree <percent>    with --rgb: the least share (0 to 100, two decimals) for the same (default 100)\n"
     "  --overlay            with --rgb: A's final picture, only the overlay's pixels (outside A's view rectangle, or\n"
     "                       where its final picture differs from its world's)\n"
+    "  --rgb-both           A and B are both RGB pictures (or with --manifest their manifests): every pixel\n"
+    "                       compared, the share whose colours agree (the modern renderer's pictures of two\n"
+    "                       contexts or builds)\n"
+    "  --within <n>         with --rgb-both: colours agree while each channel is within n (0 to 255; default 0)\n"
     "  --help               this text\n"
     "\n"
     "Exit codes: 0 the same, 1 they differ, 2 a wrong command line, 3 a file that cannot be read or is no valid "
@@ -86,6 +91,9 @@ struct Options
     uint32_t lastItem = UINT32_MAX;
     bool help = false;
     bool rgb = false;
+    bool rgbBoth = false; // --rgb-both
+    uint8_t within = 0;   // --within
+    bool withinGiven = false;
     bool overlay = false;
     uint32_t agree = 10000; // --agree in 1/100 percent
     bool agreeGiven = false;
@@ -222,6 +230,20 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
         {
             options.rgb = true;
         }
+        else if (argument == "--rgb-both")
+        {
+            options.rgbBoth = true;
+        }
+        else if (argument == "--within")
+        {
+            uint64_t n = 0;
+            if (!value(text) || !parseNumber(text, 255, n))
+            {
+                return "--within needs a number from 0 to 255";
+            }
+            options.within = static_cast<uint8_t>(n);
+            options.withinGiven = true;
+        }
         else if (argument == "--overlay")
         {
             options.overlay = true;
@@ -346,9 +368,25 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     {
         return "--picture needs two frames, not --manifest";
     }
+    if (options.rgbBoth)
+    {
+        if (options.rgb || options.overlay || options.onlyGiven || !options.pair.empty() || options.allowGiven ||
+            options.maxGiven || options.view || !options.mask.empty() || !options.rects.empty() ||
+            !options.excludes.empty() || !options.picture.empty())
+        {
+            return "--rgb-both compares every pixel: only --manifest, --agree and --within";
+        }
+        options.a = files[0];
+        options.b = files[1];
+        return std::nullopt;
+    }
+    if (options.withinGiven)
+    {
+        return "--within needs --rgb-both";
+    }
     if (options.agreeGiven && !options.rgb)
     {
-        return "--agree needs --rgb";
+        return "--agree needs --rgb or --rgb-both";
     }
     if (options.overlay && (!options.rgb || options.onlyGiven))
     {
@@ -1210,7 +1248,56 @@ int compareRgbFiles(const Options& options, const std::string& pathA, const std:
     return kSame;
 }
 
-// Each frame of A's manifest against B's RGB picture of the same step and view (--rgb --manifest): the lowest share.
+// Two RGB pictures (--rgb-both): kSame when the share agreeing is not below --agree, kDiffer, kBadFile.
+int compareRgbPictureFiles(const Options& options, const std::string& pathA, const std::string& pathB, bool heads,
+                           uint32_t& share)
+{
+    RgbPicture a;
+    RgbPicture b;
+    if (!openRgb(pathA, a) || !openRgb(pathB, b))
+    {
+        return kBadFile;
+    }
+    if (heads)
+    {
+        std::printf("A: %s: an RGB picture, %u x %u\n", pathA.c_str(), static_cast<unsigned>(a.bmp.width),
+                    static_cast<unsigned>(a.bmp.height));
+        std::printf("B: %s: an RGB picture, %u x %u\n", pathB.c_str(), static_cast<unsigned>(b.bmp.width),
+                    static_cast<unsigned>(b.bmp.height));
+    }
+    const RgbPictureComparison result = compareRgbPictures(a.bmp, b.bmp, options.within);
+    if (!result.colours.sameSize)
+    {
+        std::printf("They differ: A is %u x %u, B %u x %u.\n", static_cast<unsigned>(a.bmp.width),
+                    static_cast<unsigned>(a.bmp.height), static_cast<unsigned>(b.bmp.width),
+                    static_cast<unsigned>(b.bmp.height));
+        share = 0;
+        return kDiffer;
+    }
+    share = shareOf(result.colours);
+    std::printf("Colours (within %u): %" PRIu64 " pixels compared, %" PRIu64 " agree (%s), the largest difference %u",
+                static_cast<unsigned>(options.within), result.colours.compared, result.colours.agree,
+                percentText(share).c_str(), static_cast<unsigned>(result.largest));
+    if (result.colours.differ() != 0)
+    {
+        std::printf(", the first beyond at %u,%u: A (%s), B (%s)", static_cast<unsigned>(result.colours.firstX),
+                    static_cast<unsigned>(result.colours.firstY), colourText(result.colours.firstA).c_str(),
+                    colourText(result.colours.firstB).c_str());
+    }
+    std::printf("\n");
+    if (share < options.agree)
+    {
+        std::printf("They differ: %s agree, at least %s wanted.\n", percentText(share).c_str(),
+                    percentText(options.agree).c_str());
+        return kDiffer;
+    }
+    std::printf("The same: %s agree, at least %s wanted.\n", percentText(share).c_str(),
+                percentText(options.agree).c_str());
+    return kSame;
+}
+
+// Each frame of A's manifest against B's RGB picture of the same step and view (--rgb --manifest; with --rgb-both A's
+// pictures too are RGB ones): the lowest share.
 int compareRgbManifests(const Options& options)
 {
     Manifest a;
@@ -1238,7 +1325,9 @@ int compareRgbManifests(const Options& options)
             continue;
         }
         uint32_t share = 0;
-        const int result = compareRgbFiles(options, a.file(entry), b.file(b.manifest.entry(*inB)), false, share);
+        const std::string fileB = b.file(b.manifest.entry(*inB));
+        const int result = options.rgbBoth ? compareRgbPictureFiles(options, a.file(entry), fileB, false, share)
+                                           : compareRgbFiles(options, a.file(entry), fileB, false, share);
         if (result == kBadFile)
         {
             return kBadFile;
@@ -1383,11 +1472,12 @@ int main(int argc, char** argv)
     {
         return dump(options);
     }
-    if (options.rgb)
+    if (options.rgb || options.rgbBoth)
     {
         uint32_t share = 0;
         return options.manifest ? compareRgbManifests(options)
-                                : compareRgbFiles(options, options.a, options.b, true, share);
+               : options.rgbBoth ? compareRgbPictureFiles(options, options.a, options.b, true, share)
+                                 : compareRgbFiles(options, options.a, options.b, true, share);
     }
     return options.manifest ? compareManifests(options)
                             : compareFiles(options, options.a, options.b, options.pair, true);

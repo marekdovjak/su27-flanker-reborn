@@ -284,6 +284,63 @@ TEST_CASE("frame compare: a frame's colours against an RGB picture")
     CHECK_FALSE(compareFrameColours(world, colours, b, {}).sameSize);
 }
 
+TEST_CASE("frame compare: two RGB pictures, the colours within a difference")
+{
+    // 4 x 2 pixels: A top down in 24 bits (rows of 12 bytes), B bottom up in 32 bits.
+    std::array<uint8_t, 4 * 2 * 3> rowsA{};
+    std::array<uint8_t, 4 * 2 * 4> rowsB{};
+    for (uint32_t y = 0; y < 2; ++y)
+    {
+        for (uint32_t x = 0; x < 4; ++x)
+        {
+            const uint8_t v = static_cast<uint8_t>(40 * (y * 4 + x));
+            const size_t a = (static_cast<size_t>(y) * 4 + x) * 3;
+            rowsA[a] = v;
+            rowsA[a + 1] = static_cast<uint8_t>(v + 1);
+            rowsA[a + 2] = static_cast<uint8_t>(v + 2);
+            const size_t b = (static_cast<size_t>(1 - y) * 4 + x) * 4;
+            rowsB[b] = v;
+            rowsB[b + 1] = static_cast<uint8_t>(v + 1);
+            rowsB[b + 2] = static_cast<uint8_t>(v + 2);
+        }
+    }
+    BmpRgb a;
+    a.bytes = rowsA;
+    a.width = 4;
+    a.height = 2;
+    a.stride = 12;
+    a.bottomUp = false;
+    BmpRgb b;
+    b.bytes = rowsB;
+    b.width = 4;
+    b.height = 2;
+    b.stride = 16;
+    b.pixelBytes = 4;
+    const RgbPictureComparison same = compareRgbPictures(a, b, 0);
+    CHECK(same.colours.sameSize);
+    CHECK(same.colours.compared == 8);
+    CHECK(same.colours.agree == 8);
+    CHECK(same.largest == 0);
+
+    // B's pixel (2, 0) red 2 more, (1, 1) blue 5 less: within 2 one differs, exactly both.
+    rowsB[(1 * 4 + 2) * 4 + 2] = static_cast<uint8_t>(rowsB[(1 * 4 + 2) * 4 + 2] + 2);
+    rowsB[(0 * 4 + 1) * 4] = static_cast<uint8_t>(rowsB[(0 * 4 + 1) * 4] - 5);
+    const RgbPictureComparison exact = compareRgbPictures(a, b, 0);
+    CHECK(exact.colours.agree == 6);
+    CHECK(exact.colours.firstX == 2);
+    CHECK(exact.colours.firstY == 0);
+    CHECK(exact.largest == 5);
+    const RgbPictureComparison within = compareRgbPictures(a, b, 2);
+    CHECK(within.colours.agree == 7);
+    CHECK(within.colours.firstX == 1);
+    CHECK(within.colours.firstY == 1);
+    CHECK(within.colours.firstB.b == static_cast<uint8_t>(a.at(1, 1).b - 5));
+
+    // Another size: not compared.
+    b.width = 3;
+    CHECK_FALSE(compareRgbPictures(a, b, 0).colours.sameSize);
+}
+
 TEST_CASE("frame compare: the palette, the inputs, the properties, the sizes")
 {
     const Opened a(SampleFrame{});

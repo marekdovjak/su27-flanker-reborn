@@ -85,6 +85,15 @@ struct FrameColourComparison
 FrameColourComparison compareFrameColours(const FramePixels& a, const FramePalette& colours, const BmpRgb& b,
                                           std::span<const uint8_t> mask, std::span<uint8_t> states = {});
 
+// Two RGB pictures of one size, every pixel: those whose colours agree, each channel within `within` of the other's
+// (0: the same colour). The largest difference of a channel in `largest`.
+struct RgbPictureComparison
+{
+    FrameColourComparison colours; // leftOut 0
+    uint8_t largest = 0;
+};
+RgbPictureComparison compareRgbPictures(const BmpRgb& a, const BmpRgb& b, uint8_t within);
+
 enum class FrameDifferenceKind : uint8_t
 {
     Property,   // a property: `name`, `textA`/`textB` where `hasA`/`hasB`

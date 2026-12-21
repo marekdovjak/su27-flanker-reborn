@@ -12,7 +12,12 @@ light points and marks) as far as the objects' distance multiplies theirs, the s
 steps in three ways (off, interpolation, prediction; Marek chooses after step 8's measurement), the 2D overlay (the
 cockpit, the HUD, the status line) at the target's resolution, the cockpit's pictures beside the panel in a
 window wider than 4:3 (step 9b). Each step is measured against classic flat by the share of the
-view's pixels whose colours agree (`verification.md` "The modern picture against classic flat").
+view's pixels whose colours agree (`verification.md` "The modern picture against classic flat"); its pictures in
+OpenGL ES 2.0 against those of desktop GL 3.3 (`verification.md` "The modern picture in OpenGL ES 2.0"). Its parts
+without GL (the camera, the backdrop's geometry, the smooth motion, the overlay's layout, the models' meshes and the
+objects) are portable code built and tested on every platform, Symbian included; the parts that draw (the ground's
+cache, the objects' painter, the overlay, the renderer) only with the app (`build.md` "The libraries and their
+rules").
 
 ## Scope
 
@@ -51,18 +56,22 @@ the RGB comparison (`frames.md` "frame-diff").
   their level of detail, their parts posed, their colours resolved, the shadows and the marks (portable, no GL).
 - `src/render/modern/ObjectPainter.h`, `src/render/modern/ObjectPainter.cpp` — the meshes on the GPU, the models'
   and the marks' programs, the objects drawn in a depth pass.
-- `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `sim`, `render/gl`).
+- `src/render/modern/CMakeLists.txt` — the library `reborn::render_modern` (`scene`, `sim`; with the app `render/gl`
+  and the parts that draw).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the renderer set up from the settings (the distances,
   the detail and the objects' detail among them), the game's `sun.img`, the flight's map files and the objects'
   models; the modern pictures beside the classic frames
   (`app.md`).
-- `tests/gl/ModernTests.cpp`, `tests/gl/GlTestContext.h` — its tests in `reborn_gl_tests`.
-- `tests/gl/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context needed).
-- `tests/gl/ModernOverlayTests.cpp` — the overlay's mapping, the HUD's anchor and attitude, the overlay drawn.
+- `tests/gl/ModernTests.cpp`, `tests/gl/GlTestContext.h` — its tests with a context in `reborn_gl_tests`.
+- `tests/unit/render/ModernCameraTests.cpp` — the camera, the depth's passes and the bands' slices (no context).
+- `tests/unit/render/SmoothMotionTests.cpp` — the smooth motion on snapshots the tests write (no context).
+- `tests/unit/render/OverlayLayoutTests.cpp` — the overlay's mapping and the HUD's anchor (no context).
+- `tests/gl/ModernOverlayTests.cpp` — the HUD's angles and attitude, the overlay drawn.
 - `tests/unit/render/ModernObjectsTests.cpp`, `tests/unit/render/ModernObjectsGameTests.cpp` — the meshes and the
   objects without GL (in `reborn_unit_tests` where the app's libraries are built), with the game every model and the
   levels of detail against classic flat's.
 - `tests/modern/`, `tests/tools/ModernAgree.cmake` — the comparison with classic flat per reference flight.
+- `tests/tools/ModernEs2.cmake` — its pictures in OpenGL ES 2.0 against desktop GL 3.3 per reference flight.
 
 ## The camera
 
@@ -420,11 +429,18 @@ flight's pictures"). The shaders are GLSL ES 1.00, high precision where the frag
 
 ## Tests
 
-`tests/gl/ModernTests.cpp` in `reborn_gl_tests` (`render-gl.md` "Tests"): without a context the camera (the classic
-projection at 640 x 480, the vertical angle kept at 16:9, the field of view's setting, positions far apart relative in
-64 bits, the matrix against the projection, the near and far planes), the depth's passes at 24 and 16 bits and fewer
-places than passes, and the bands' slices (the thin bands skipped, a level view); with the hidden window's context
-the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
+The tests without a context are portable (`tests/unit/render/`, in `reborn_unit_tests` on every desktop and, but
+the `*GameTests.cpp`, in the Symbian unit program, `build.md` "The tests"); those with one are in `reborn_gl_tests`
+(Windows). For Symbian the large tables are blocks of their own, none above about 3.5 MB (`build.md` "Traps"):
+`ModelMeshes` (about 2.6 MB) makes its build scratch at its first mesh (the vertices, 2 MB, and the indices and faces,
+about 1 MB), `ModernObjects` (about 3.4 MB) its cells' cache with the map (about 2 MB), and the tests make each on the
+heap.
+
+`tests/unit/render/ModernCameraTests.cpp`: the camera (the classic projection at 640 x 480, the vertical angle kept at
+16:9, the field of view's setting, positions far apart relative in 64 bits, the matrix against the projection, the
+near and far planes), the depth's passes at 24 and 16 bits and fewer places than passes, and the bands' slices (the
+thin bands skipped, a level view). `tests/gl/ModernTests.cpp` in `reborn_gl_tests` (`render-gl.md` "Tests"): with the
+hidden window's context the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
 camera), the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
 haze) the one of the smooth motion's camera, not the snapshot's; a shadow alone (a model turned
@@ -433,9 +449,10 @@ every pixel of the picture as without the day's flag or darkened by the shadow's
 the ambient in both looks: at the brightest light the grey ramp's top, at a middle light classic's index (flat) and
 half way between its neighbours (smooth), as `entryShade` says. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
-`overlay-average`). The ground's triangles: `scene.md` "Tests".
+`overlay-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
+"The modern picture in OpenGL ES 2.0"). The ground's triangles: `scene.md` "Tests".
 
-`tests/unit/render/ModernObjectsTests.cpp` (every platform that builds the app's libraries; no context) on a model
+`tests/unit/render/ModernObjectsTests.cpp` (no context) on a model
 and tables written there: a concave polygon and one of 128 corners cut into triangles; a model's lists, levels,
 colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; an object at
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
@@ -452,16 +469,17 @@ shaded colour at the frame's light within its ramp in the smooth look from facin
 classic's facing the sun is the ramp's top (the Su-27's white by day: hundreds in the outside flights) the smooth
 look's within half a shade of it.
 
-`tests/gl/ModernOverlayTests.cpp`: without a context the overlay's mapping (centred, the status line across), the
-HUD's pitch line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the
-cockpit's look pitch, the nose's place against the backdrop's elevation 0), the HUD's angles of axes as the
-simulation's and its attitude moved by a turn; with the context, at 640 x 480 a rectangle and a level line on
+`tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch
+line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the cockpit's look
+pitch, the nose's place against the backdrop's elevation 0). `tests/gl/ModernOverlayTests.cpp`: without a context the
+HUD's angles of axes as the simulation's and its attitude moved by a turn (its sine and arctangent tables made with
+`<cmath>`, so desktop only); with the context, at 640 x 480 a rectangle and a level line on
 classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; the
 cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
 them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the
 picture the same with the cockpit's record as without it.
 
-`tests/gl/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
+`tests/unit/render/SmoothMotionTests.cpp` (no context) on snapshots the tests write, at steps of 1/16 s and of 1/128 s: off
 draws the snapshot as it is; interpolation exact at the steps' times, half way at half way, held at the latest; the
 cockpit's eye and look composed in the subject's axes; prediction exact for a constant motion, held at its reach, a
 slower step's correction eased with each refresh's jump within the correction's share (over refreshes, and over a
