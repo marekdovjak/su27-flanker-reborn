@@ -106,8 +106,8 @@ _Last updated: 2026-12-19_
   the report key fixed (2026-12-21). Steps 11 and 12 started: their unfinished work on `origin/wip/m5-step11` and
   `origin/wip/m5-step12` (each one WIP commit over an older main: merge main first); step 11 needs a 144 Hz display
   (the other PC; this notebook's is 60 Hz). Symbian A builds natively, no VM (`setup.md`).
-- **A demo-track player on Symbian** (Marek, 2026-12-20, ahead of M8): B's build checked in EKA2L1 (the picture equal
-  to the PC's) and on the E7 (16.0 steps a second, `player.md`); A's build to run again in EKA2L1; the 808: open.
+- **A demo-track player on Symbian** (Marek, 2026-12-20, ahead of M8): A's and B's builds checked in EKA2L1 (the
+  picture equal to the PC's) and B's on the E7 (16.0 steps a second, `player.md`); open: the 808, EKA2L1's stall.
 
 ## M0: the Symbian question
 
