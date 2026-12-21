@@ -49,6 +49,18 @@ struct ShadeEntry
     float value = 0.0f; // flat: the light (0..255); lit: the brightness over 1.14
 };
 
+// The frame index the engine's colours start at (classic's palette base of the models' colours).
+inline constexpr uint8_t kEngineColourBase = 10;
+
+// A face's resolved colour word as its entry: lit by the normal (`lit`: the word's scene bit and the level's lit flag,
+// scene's colourLit), else flat by the ambient (its light computed as classic's) or the ramp's own index.
+ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient);
+
+// The shade an entry gives where the face's normal meets the sun's direction by `facing` (their dot product; the light
+// added only when above 0), as the models' shader makes it: a frame index, continuous in the smooth look (from the
+// ramp's base to its top, base + 256 * scale - 1), in the original's whole steps in the flat one (classic's index).
+float entryShade(const ShadeEntry& entry, float ambient, float sunLight, float facing, bool smooth);
+
 enum class ShadowMode : uint8_t
 {
     None,     // the model
@@ -102,6 +114,8 @@ struct ObjectsReport
     uint32_t draws = 0;
     uint32_t shadows = 0;
     uint32_t cells = 0;   // the cells looked at
+    uint32_t cellsOut = 0; // of them, skipped whole: their objects' sphere out of the view
+    uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
     uint32_t leftOut = 0; // past the tables' room
 };
 
@@ -114,6 +128,10 @@ public:
     static constexpr size_t kMaxLevelChoices = 4096;
     // The cells' objects are looked for at most this far (world units: 64 km), the map's blocks a renderer keeps.
     static constexpr int32_t kMaxCellReach = 64000 * 32;
+    // The cells' cache: a cell's kept objects read once from the map, their reach and their sphere; the slots a ring
+    // of cells (more than the widest reach's cells across), the objects a pool emptied when full.
+    static constexpr int32_t kCellSlotsSide = 64;
+    static constexpr size_t kMaxCachedObjects = 65536;
 
     // The kinds and models, their meshes and the picture's tables; they must live while this is used.
     void setModels(const scene::ObjectModels* models, const ModelMeshes* meshes, const data::PictureTables* tables);
@@ -121,6 +139,10 @@ public:
     void setMap(sim::MapFiles* files);
     void setSettings(const ObjectSettings& settings)
     {
+        if (settings.cellDetail != settings_.cellDetail)
+        {
+            forgetCells();
+        }
         settings_ = settings;
     }
     // The level choices recorded while building (the tests), at most kMaxLevelChoices; null: none.
@@ -184,6 +206,33 @@ private:
 
     void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
     void cellObjects(const ModernCamera& camera);
+    struct CellObject
+    {
+        core::fixed::Vector3i at{}; // its place in the world
+        int32_t mesh = -1;
+        uint16_t kind = 0;    // the low 9 bits
+        int16_t heading = 0;  // the entry's
+        float reach = 0.0f;   // reachOf
+    };
+    struct CellSlot
+    {
+        bool used = false;
+        bool present = false; // the map has its sub-block
+        bool cached = false;  // its objects in the pool (else walked from the map: the pool was full)
+        int32_t z = 0;
+        int32_t x = 0;
+        uint32_t first = 0;
+        uint32_t count = 0;
+        core::fixed::Vector3i centre{}; // its objects' spheres within `radius` of it
+        float radius = 0.0f;
+    };
+    // The cell's slot, read from the map when it holds another cell.
+    const CellSlot& cellSlot(int32_t bz, int32_t bx);
+    // A cell's objects read from the map (its kept ones with a model), each given to `visit`.
+    template <typename Visit>
+    void readCell(int32_t bz, int32_t bx, const data::MapSubBlock& sub, Visit&& visit);
+    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier);
+    void forgetCells();
     float reachOf(const data::ObjectKind& type, int32_t mesh) const;
     bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
     void mark(const Vec3& at, float pixels, const ModernCamera& camera);
@@ -251,8 +300,15 @@ private:
     size_t markCount_ = 0;
     std::array<ShadeEntry, kMaxEntries> entries_{};
     size_t entryCount_ = 0;
+    size_t lastEntryFirst_ = 0; // the entries of the draw resolved last (a draw's equal ones share its range)
+    size_t lastEntryCount_ = 0;
     std::array<LevelChoice, kMaxLevelChoices> levels_{};
     size_t levelCount_ = 0;
+
+    // The cells' cache (kept from picture to picture).
+    std::array<CellSlot, size_t{kCellSlotsSide} * kCellSlotsSide> cellSlots_{};
+    std::array<CellObject, kMaxCachedObjects> cellPool_{};
+    size_t cellPoolUsed_ = 0;
     ObjectsReport report_{};
 };
 

@@ -91,7 +91,7 @@ a distance) and the target's size:
 - **The depth's passes** (`depthPasses`): from 8 units to 400 km, more than one depth buffer holds at its bits. The
   range is split geometrically, each pass at most `2^bits / 1024` far over near (24 bits: 2 passes; 16 bits: 4), the
   farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
-  target has 16. The ground and then the objects are drawn in each (below).
+  passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the stencil). The ground and then the objects are drawn in each (below).
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -146,11 +146,16 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   A chunk not wanted is kept until its slot is needed (the least recently wanted, never one of this picture).
 - **The building**, a little each picture: the nearest chunk wanted and not built first, in 19 steps (the region's
   block read and added, each sub-block's, the layers sorted, the upload); a step that reads a block or uploads is
-  heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256). A block is
+  heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256), and with
+  the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms) of the picture's building. A block is
   read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
   library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 7 ms
   (the largest 46,413 vertices, 64,779 indices, its skirts included), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS
   at 144 Hz misses no refresh by it.
+- **The horizon** the sea level's cut and the haze's colour are taken from is the backdrop's: the view's camera the
+  picture's camera was placed from (`prepare`'s `view`: the smooth motion's at the picture's moment, never the
+  snapshot's own), computed once a picture (`GroundReport::horizon`); with prediction the two would differ by the
+  altitude and the turn of a step's part.
 - **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
   triangle with it):
   - The tiles' polygons, points and style 1 dots (`GroundKind` 0 to 2) when their tile's centre is within the
@@ -214,14 +219,27 @@ here is how they are drawn and the multipliers.
 - **The colour entries**: the model's colour words, each once by its use (a polygon's, a flat one's, a light's),
   resolved per draw with the object's state words and the scene's slots (`scene`'s `resolveColour`) into a ramp, a
   base and a light: own colours fixed, flat ones by the ambient, lit ones by the ambient and the sun per normal, as
-  classic's shading; the shader takes the shade continuous in the smooth look and in the original's steps in the
-  flat one. A patterned face: the flat look its 4 x 4 pattern by the target's pixels, the smooth look its two colours
+  classic's shading (`shadeEntry`); the shader takes the shade continuous in the smooth look and in the original's
+  steps in the flat one: the light (the ambient, lit ones plus the sun's light times the normal toward the sun) times
+  the brightness, held to 0..255, times the ramp's shades per unit (1/8 grey, 32 shades; 1/16 the others); smooth,
+  that less half a shade held between the ramp's base and its top (base + 256 × scale - 1, so the brightest light
+  reaches the top, classic's white); flat, its whole part (classic's index). `entryShade` is the same arithmetic on
+  the CPU, the tests' reference. The ambient and the sun's light are added in floats, where the original adds them in
+  16 bits (a sum past `0x7FFF` would wrap; the game's lights stay below). A patterned face: the flat look its 4 x 4 pattern by the target's pixels, the smooth look its two colours
   mixed by the pattern's share (a clear bit transparent).
 - **Which objects** (as classic's, `render-classic.md` "The objects"): the object list's (not those on the ground,
   the cells hold them; the cockpit's subject not in the cockpit view) within their kind's draw distance times the
   objects' multiplier; the map's cells' objects within the original's cells' reach (the tiles' tree at level 4, by
   the altitude) times the multiplier (capped, `kMaxCellReach`), kept by the objects' detail (`object-detail`, the game's
   `su27.ini` by default) as classic's; each outside the view's frustum (its sphere, widened by half) left out.
+- **The cells' cache** (`ModernObjects`): a cell's kept objects (place, model, heading, reach) are read from the map
+  once and kept from picture to picture in a ring of 64 x 64 cells' slots (wider than the widest reach) over a pool
+  of objects, emptied when full (a cell that alone does not fit is read from the map each picture) and when the
+  models, the map or the objects' detail change; each slot also keeps a sphere around its objects' spheres, so a cell
+  wholly outside the view's frustum is skipped without looking at its objects. The cells are walked in the same order
+  and each object tested as without the cache: the picture is the same (tested over every reference frame: emptied,
+  kept and read again, the same draws and marks). `ObjectsReport` counts the cells skipped (`cellsOut`) and read
+  (`cellsRead`).
 - **The level of detail** from the original's distance over the size factor: the target's pixels per unit of tangent
   over the original's view's, times the detail multiplier. At 640 x 480, the original's field of view and the
   multipliers 1 the factor is 1 and the original's integers are used: the level, the model or glyph of a cell's
@@ -242,12 +260,20 @@ here is how they are drawn and the multipliers.
 - **Shadows** by day (the camera's flag 1): the model's shadow faces (and its shadow list's parts; a part without a
   shadow of its own flattened whole) flattened along the sun onto the ground's height under the object (`sim`'s
   `Ground`; a cell's object its own height), the sun at least `0x251E` high, black by pattern 8, a few layers over
-  the ground; within the shadow's distance.
+  the ground, all of it in one layer (the faces' decal layers left out: a flattened part's decal would stand above
+  the rest and darken it twice); within the shadow's distance.
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
-- **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the shadows (`LESS`:
-  each pixel darkened once where the shadow's triangles meet exactly), then the marks; blending for the smooth
-  look's patterns and shadows. The palette is the frame's (a texture; the frame index looked up in the shader).
+- **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the
+  shadows, then the marks, in the objects' order (a draw binds its model's buffers and sets the shadow's, the
+  layers' and the light points' values and its colour entries only when they differ from the draw before: a draw
+  whose resolved entries equal the draw's before shares their range in `entries()`); blending for the smooth look's
+  patterns and shadows. **Each pixel a shadow covers is
+  darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its parts
+  flattened, two objects' shadows): with a stencil (the window's, `platform.md`; a capture's target's, `render-gl.md`)
+  the pass's first shadow clears it, every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
+  marks its pixel and none passes a marked one; without a stencil the shadows write depth and test `LESS`, which keeps
+  most overlaps in one plane to once (their depths differ only by the rounding). The palette is the frame's (a texture; the frame index looked up in the shader).
 - **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
@@ -387,12 +413,16 @@ instruments (M6e, **planned**: chosen with the widened clip as the pictures are)
 ## Drawing and capturing
 
 `ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the smooth motion's refresh (its poses and camera; the
-snapshot's own when off or not handed over), the viewport, the clear, the camera placed from the smooth motion's (only
+snapshot's own when off or not handed over; every part of the picture, the backdrop, the sun, the ground, the objects
+and the HUD's anchor, from that one camera), the viewport, the clear, the camera placed from the smooth motion's (only
 the overlay without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes
 (the ground in each, then the objects, built once at the smooth motion's poses: `motion().object(i)` of the
 snapshot's object i), the overlay; what it did in `report()` (the ground's: `GroundReport`, the chunks wanted,
-pending, built and drawn, the dots, the reach, the counts made; the objects' counts: `ObjectsReport`), the overlay's
-in `overlayReport()`, the smooth motion's in `motion().report()`.
+pending, built and drawn, the dots, the reach, the counts made, the building's CPU time; the objects' counts:
+`ObjectsReport`; with a clock given (`setClock`, the app's µs) the CPU time of the ground's choice and building, the
+objects' decision, the depth passes' drawing and the overlay's), the overlay's in `overlayReport()`, the smooth
+motion's in `motion().report()`; the app writes the parts' times into `--frame-times` (`app.md` "The frame times"). The parts' times count the driver's waits too (a framebuffer switched in the
+overlay can wait for the GPU).
 `capture` builds the ground completely first, then draws into a target of its own (`render-gl.md` "Drawing with the
 layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The
 flight's pictures"). The shaders are GLSL ES 1.00, high precision where the fragment shader has it.
@@ -412,7 +442,12 @@ near and far planes), the depth's passes at 24 and 16 bits and fewer places than
 thin bands skipped, a level view). `tests/gl/ModernTests.cpp` in `reborn_gl_tests` (`render-gl.md` "Tests"): with the
 hidden window's context the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
-camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
+camera), the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
+haze) the one of the smooth motion's camera, not the snapshot's; a shadow alone (a model turned
+about every axis whose shadow's faces overlap, one above the other and a flattened part with a decal on it, the sun to one side, looked at from above):
+every pixel of the picture as without the day's flag or darkened by the shadow's share exactly once; a face flat by
+the ambient in both looks: at the brightest light the grey ramp's top, at a middle light classic's index (flat) and
+half way between its neighbours (smooth), as `entryShade` says. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
 `overlay-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"). The ground's triangles: `scene.md` "Tests".
@@ -422,11 +457,17 @@ and tables written there: a concave polygon and one of 128 corners cut into tria
 colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; an object at
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
 farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
-cockpit's subject and the objects on the ground not drawn. `tests/unit/render/ModernObjectsGameTests.cpp` with the
+cockpit's subject and the objects on the ground not drawn. Every colour word (16 brightnesses, 32 ramps) flat
+and lit at lights from none to past the brightest: the flat look's shade classic's index (`render/classic`'s
+`flatColour` and its lit arithmetic; lit within 1, the floats' rounding), the smooth look's within the ramp and within
+half a shade of classic's, both at the ramp's top at the brightest light. `tests/unit/render/ModernObjectsGameTests.cpp` with the
 game: every model of `SHPLIB.LBB` builds (no mesh short of room); with the reference frames, the six reference
 flights flown headless and at each frame's step classic flat's world drawn (its levels told by
 `WorldDraw::setLevelFunction`) and the modern objects built at the original's settings: every model classic drew is
-among the modern objects (the list's by kind and distance, the cells' within 2 m) at the same level.
+among the modern objects (the list's by kind and distance, the cells' within 2 m) at the same level; every model's
+shaded colour at the frame's light within its ramp in the smooth look from facing away to facing the sun, and where
+classic's facing the sun is the ramp's top (the Su-27's white by day: hundreds in the outside flights) the smooth
+look's within half a shade of it.
 
 `tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch
 line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the cockpit's look
@@ -456,6 +497,10 @@ step and the frames' spacing behind, or a step when on the steps. The math itsel
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all
   of them leaves the later one hidden in the earlier.
 - The meshes' tables are fixed arrays of several megabytes: `ModelMeshes` and `ModernObjects` live on the heap.
+- A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`): the highest
+  multipliers reach it near the airfields; the defaults stay well below (`verification.md` "Performance").
+- A hidden window's GPU time (`--hidden-window`, timer queries) leaves out most of the pixels' cost (none of its pixels
+  is shown): measure a setting's GPU time fullscreen, the hidden window for the CPU's.
 - The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make
   it on the heap. The overlay's tracer and pictures' buffers are its own heap blocks (megabytes).
 - The ground's scratch (a chunk's vertices and indices, about 15 MB) and the chunks' table are on the heap; a chunk

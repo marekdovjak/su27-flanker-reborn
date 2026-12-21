@@ -41,6 +41,19 @@ bool FlightPictures::writeShownFrame(const sim::World& world, const std::string&
     return writeWholeFile(path, sink.bytes(), error);
 }
 
+bool FlightPictures::latestFrame(const sim::World& world, std::vector<uint8_t>& bytes, std::string& error)
+{
+    MemorySink sink;
+    std::string_view why;
+    if (!pictures_.writeLatestFrame(world, sink, why))
+    {
+        error = std::string(why);
+        return false;
+    }
+    bytes = sink.bytes();
+    return true;
+}
+
 bool FlightPictures::finish(std::string& error)
 {
     if (!pictures_.finish())

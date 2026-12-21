@@ -3,7 +3,8 @@
 // refresh of the display: its time, the swap's interval, the renderer's CPU and GPU time, the simulation frame's time,
 // the step drawn and the time since it, the refreshes missed, the picture's mode and an F12 switch, the smooth motion's
 // way, how far the drawn state is behind the picture's moment and prediction's correction when a step came
-// (.claude/docs/app.md "The frame times"). Written line by line and read back (version 1 too); portable.
+// and the modern picture's parts' times (.claude/docs/app.md "The frame times"). Written line by line and read back
+// (versions 1 and 2 too); portable.
 #pragma once
 
 #include "core/Types.h"
@@ -17,9 +18,12 @@ namespace reborn::data
 {
 
 inline constexpr std::string_view kFrameTimesMagic = "reborn-frame-times";
-inline constexpr uint32_t kFrameTimesVersion = 2;
-// The columns of a record's line, in order (version 1: up to `switch`).
+inline constexpr uint32_t kFrameTimesVersion = 3;
+// The columns of a record's line, in order (version 1: up to `switch`; version 2: up to `jump_mdeg`).
 inline constexpr std::string_view kFrameTimesColumns =
+    "columns refresh time_us interval_us swap cpu_us gpu_us frame_us step since_us missed mode switch smooth behind_us "
+    "jump_mm jump_mdeg ground_us build_us objects_us passes_us overlay_us models";
+inline constexpr std::string_view kFrameTimesColumnsVersion2 =
     "columns refresh time_us interval_us swap cpu_us gpu_us frame_us step since_us missed mode switch smooth behind_us "
     "jump_mm jump_mdeg";
 inline constexpr std::string_view kFrameTimesColumnsVersion1 =
@@ -74,6 +78,15 @@ struct FrameTimeRecord
     int64_t behindUs = -1; // the drawn state's moment behind the picture's (the modern picture's); -1 not measured
     int64_t jumpMm = 0;    // prediction's correction of the camera's subject when a step came: mm, 1/1000 degree
     int64_t jumpMilliDegrees = 0;
+    // The modern picture's parts' CPU times (render-modern.md "Drawing and capturing"), µs, -1 not measured (classic
+    // flat, or a file of version 2 or earlier): the ground chosen and built, its building alone, the objects decided,
+    // the depth's passes drawn, the overlay drawn; and the models drawn (-1 the same).
+    int64_t groundUs = -1;
+    int64_t buildUs = -1;
+    int64_t objectsUs = -1;
+    int64_t passesUs = -1;
+    int64_t overlayUs = -1;
+    int64_t models = -1;
 };
 
 std::string_view frameTimesSwapName(FrameTimesSwap swap);
@@ -83,7 +96,7 @@ std::string_view frameTimesSmoothName(FrameTimesSmooth smooth);
 // The head's lines (with the columns' line) into `out`: their length, 0 when it does not fit.
 size_t formatFrameTimesHead(const FrameTimesHead& head, std::span<char> out);
 // A record's line (with its end) into `out`: its length, 0 when it does not fit (kMaxFrameTimeLine always does).
-inline constexpr size_t kMaxFrameTimeLine = 320;
+inline constexpr size_t kMaxFrameTimeLine = 448;
 size_t formatFrameTimeRecord(const FrameTimeRecord& record, std::span<char> out);
 
 enum class FrameTimesError : uint8_t

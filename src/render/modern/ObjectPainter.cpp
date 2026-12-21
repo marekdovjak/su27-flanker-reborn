@@ -17,11 +17,12 @@ namespace
     "precision mediump float;\n"                                                                                       \
     "#endif\n"
 
-// A model: each corner's shade (a frame index, continuous in the smooth look) from its face's colour entry on the
-// eye's side, lit by its normal (the corner's in the smooth look, the face's in the flat one) where the entry says;
-// a patterned face's second colour and its pattern's rows; pulled towards the camera by its layer (a decal, a flat
-// kind on the ground, a shadow) as a share of its distance, which keeps its place on the target. A shadow is the
-// shadow's colour and pattern.
+// A model: each corner's shade (a frame index, continuous in the smooth look; ModernObjects' entryShade is the same
+// arithmetic on the CPU, the tests' reference) from its face's colour entry on the eye's side, lit by its normal (the
+// corner's in the smooth look, the face's in the flat one) where the entry says; a patterned face's second colour and
+// its pattern's rows; pulled towards the camera by its layer (a decal, a flat kind on the ground, a shadow) as a share
+// of its distance, which keeps its place on the target. A shadow is the shadow's colour and pattern, all of it in one
+// layer (its faces' decal layers left out: one plane).
 constexpr const char* kModelAttributes[] = {"position", "normal", "plane", "colours", "extra"};
 constexpr const char* kModelVertex =
     "attribute vec3 position;\n"
@@ -57,7 +58,8 @@ constexpr const char* kModelVertex =
     "    value = clamp(value, 0.0, 255.0);\n"
     "    if (light.z > 0.5)\n"
     "    {\n"
-    "        return e.y + clamp(value * e.z - 0.5, 0.0, 1.0 / e.z - 1.0);\n"
+    // A ramp's shades: 0..255 by the scale's step, 32 (grey, 1/8) or 16 (1/16), so its top is 256 * scale - 1.
+    "        return e.y + clamp(value * e.z - 0.5, 0.0, 256.0 * e.z - 1.0);\n"
     "    }\n"
     "    return e.y + floor(value * e.z);\n"
     "}\n"
@@ -77,7 +79,7 @@ constexpr const char* kModelVertex =
     "void main()\n"
     "{\n"
     "    vec4 world = model * vec4(position, 1.0);\n"
-    "    world.xyz *= 1.0 - (extra.x + bias) * light.w;\n"
+    "    world.xyz *= 1.0 - ((shadowMode > 0.5 ? 0.0 : extra.x) + bias) * light.w;\n"
     "    gl_Position = projection * world;\n"
     "    gl_PointSize = pointSize;\n"
     "    if (shadowMode > 0.5)\n"
@@ -335,7 +337,7 @@ void ObjectPainter::setModels(const scene::ObjectModels* models)
 }
 
 void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
-                         const Light& light, GLuint paletteTexture)
+                         const Light& light, GLuint paletteTexture, bool stencil)
 {
     drawn_ = 0;
     if (gl_ == nullptr || (objects.draws().empty() && objects.marks().empty()))
@@ -367,10 +369,18 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.enableVertexAttribArray(static_cast<GLuint>(i));
     }
-    // The models, then the shadows over the ground they lie on (each pixel darkened once).
+    boundBuffers_ = 0xFFFFFFFFu;
+    shadowValue_ = biasValue_ = pointValue_ = -1.0f;
+    entriesFirst_ = 0xFFFFFFFFu;
+    entriesCount_ = 0;
+    // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
+    // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
+    // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
+    // against the shadow's own depth (overlaps in one plane mostly once).
     for (const bool shadows : {false, true})
     {
-        f.depthFunc(shadows ? kLess : kLequal);
+        f.depthFunc(shadows && !stencil ? kLess : kLequal);
+        bool marking = false;
         for (const ModelDraw& d : objects.draws())
         {
             if ((d.shadow != ShadowMode::None) != shadows || d.depth + d.radius < pass.nearPlane ||
@@ -378,7 +388,23 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             {
                 continue;
             }
+            if (shadows && stencil && !marking)
+            {
+                marking = true;
+                f.stencilMask(0xFF);
+                f.clearStencil(0);
+                f.clear(kStencilBufferBit);
+                f.enable(kStencilTest);
+                f.stencilFunc(kNotequal, 1, 0xFF);
+                f.stencilOp(kKeep, kKeep, kReplace);
+                f.depthMask(kFalse);
+            }
             drawModel(objects, d, projection);
+        }
+        if (marking)
+        {
+            f.disable(kStencilTest);
+            f.depthMask(kTrue);
         }
     }
     for (size_t i = 0; i < 5; ++i)
@@ -449,22 +475,43 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
     f.uniformMatrix4fv(model_, 1, kFalse, model.data());
     f.uniform3f(eye_, d.eye.x, d.eye.y, d.eye.z);
     f.uniform3f(sun_, d.sun.x, d.sun.y, d.sun.z);
-    f.uniform1f(shadowMode_, d.shadow != ShadowMode::None ? 1.0f : 0.0f);
-    f.uniform1f(bias_, d.shadow != ShadowMode::None ? kShadowLayers : d.layers);
-    f.uniform1f(pointSize_, d.pointSize);
-    if (d.entryCount > 0)
+    const float shadowValue = d.shadow != ShadowMode::None ? 1.0f : 0.0f;
+    const float biasValue = d.shadow != ShadowMode::None ? kShadowLayers : d.layers;
+    if (shadowValue != shadowValue_)
+    {
+        f.uniform1f(shadowMode_, shadowValue);
+        shadowValue_ = shadowValue;
+    }
+    if (biasValue != biasValue_)
+    {
+        f.uniform1f(bias_, biasValue);
+        biasValue_ = biasValue;
+    }
+    if (d.pointSize != pointValue_)
+    {
+        f.uniform1f(pointSize_, d.pointSize);
+        pointValue_ = d.pointSize;
+    }
+    if (d.entryCount > 0 && (d.firstEntry != entriesFirst_ || d.entryCount > entriesCount_))
     {
         const std::span<const ShadeEntry> entries = objects.entries().subspan(d.firstEntry, d.entryCount);
         f.uniform4fv(entries_, static_cast<GLsizei>(entries.size()), &entries[0].kind);
+        entriesFirst_ = d.firstEntry;
+        entriesCount_ = d.entryCount;
     }
-    f.bindBuffer(kArrayBuffer, b.vertices);
-    f.bindBuffer(kElementArrayBuffer, b.indices);
-    const GLsizei stride = static_cast<GLsizei>(sizeof(MeshVertex));
-    f.vertexAttribPointer(0, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, x)));
-    f.vertexAttribPointer(1, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, nx)));
-    f.vertexAttribPointer(2, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, px)));
-    f.vertexAttribPointer(3, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, front)));
-    f.vertexAttribPointer(4, 2, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, layer)));
+    if (mesh.gpu != boundBuffers_)
+    {
+        // The same model drawn again (a row of the cells' buildings, a model's parts) keeps its buffers.
+        boundBuffers_ = mesh.gpu;
+        f.bindBuffer(kArrayBuffer, b.vertices);
+        f.bindBuffer(kElementArrayBuffer, b.indices);
+        const GLsizei stride = static_cast<GLsizei>(sizeof(MeshVertex));
+        f.vertexAttribPointer(0, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, x)));
+        f.vertexAttribPointer(1, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, nx)));
+        f.vertexAttribPointer(2, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, px)));
+        f.vertexAttribPointer(3, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, front)));
+        f.vertexAttribPointer(4, 2, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, layer)));
+    }
     const auto list = [&](GLenum mode, MeshList l, uint32_t count)
     {
         if (count > 0)

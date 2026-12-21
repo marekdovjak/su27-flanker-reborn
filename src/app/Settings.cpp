@@ -44,9 +44,33 @@ data::ProgramSettings loadSettings(const Options& options)
             }
             else
             {
+                std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+                // A file of an earlier version: its values that were the defaults made comments once, so a later
+                // default reaches them (data's upgradeProgramSettings).
+                std::vector<char> upgraded;
+                if (data::programSettingsVersion(text) < data::kProgramSettingsVersion)
+                {
+                    upgraded.resize(bytes.size() * 2 + data::kMaxProgramSettingsText);
+                    size_t changed = 0;
+                    const size_t length = data::upgradeProgramSettings(text, upgraded, changed);
+                    if (length != 0 &&
+                        writeWholeFile(
+                            path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(upgraded.data()), length),
+                            error))
+                    {
+                        text = std::string_view(upgraded.data(), length);
+                        platform::log(("Updated " + path + " to the settings' version " +
+                                       std::to_string(data::kProgramSettingsVersion) + ": " + std::to_string(changed) +
+                                       " values that were the defaults made comments, the defaults now in force")
+                                          .c_str());
+                    }
+                    else
+                    {
+                        platform::log(("The settings cannot be updated: " + error).c_str());
+                    }
+                }
                 std::array<data::ProgramSettingsProblem, 8> problems{};
-                const size_t count = data::readProgramSettings(
-                    std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), settings, problems);
+                const size_t count = data::readProgramSettings(text, settings, problems);
                 for (size_t i = 0; i < count && i < problems.size(); ++i)
                 {
                     platform::log((path + ", line " + std::to_string(problems[i].line) + ": " +

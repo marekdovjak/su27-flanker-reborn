@@ -36,16 +36,21 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
 - `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), the command line above it.
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
+- `src/app/Reports.h`, `src/app/Reports.cpp` — the report key's files written on a thread, logged, the modern
+  picture copied to the clipboard.
+- `src/data/Png.h`, `src/data/Png.cpp` — a picture written as a PNG (portable; `pictures.md` "PNG").
 - `src/data/ProgramSettings.h`, `src/data/ProgramSettings.cpp` — the settings file's text read and written (portable).
 - `src/data/FrameTimes.h`, `src/data/FrameTimes.cpp` — the frame times' format written and read (portable).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the modern renderer set up from the settings and the
   game's `sun.img`; the modern pictures beside the classic frames (`--pictures` with `--renderer modern`).
 - `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
-- `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back (every platform).
+- `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back, the settings'
+  defaults written as comments and the player's own as values, a file of version 1 upgraded, a PNG written and read
+  back (every platform).
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it, or
-  with a frame.
+  with a frame; the report key's files read back (`--report`, its own PNG reader).
 - `tests/tools/WindowFlight.cmake` — a flight in the window against the same flight headless (`app-window-*`).
 - `tests/app/IndependenceTests.cmake` — the independence tests' table of ways (`app-window-independence-*`).
 
@@ -98,7 +103,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--press <script>`: keys given as the window's own (`Name@picture[+pictures],...`, the names of `--keys`): each
   pressed before that frame of the window's flight (counted from 0) and let go so many frames later, through the
   window's key messages as a pressed key's would go (`sim.md` "The window's keys"; Alt's code as the right Ctrl); for
-  the tests: a flight "flown by hand". Only in the window.
+  the tests: a flight "flown by hand". `prtscn@picture` is the report key at that picture's refresh (the window's own
+  name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too. Only in
+  the window.
 - `--trace <file>`: the flight's state trace (`trace.md`) written there at the end.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
   flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
@@ -245,14 +252,15 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 
 1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, back it goes on
    (`FrameClock::pause`, `resumeAfterPause`: no frame runs meanwhile, then the lateness, at most a second, catches up;
-   not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's; any other
+   not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's, so is the
+   report key (PrtScn, Shift+F12: "The report key"; Shift itself still goes to the game as a key held); any other
    key, pressed, repeated while held or let go, goes by its place through the original's key messages (`sim.md` "The
    window's keys") to the codes for the next frame.
 2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
    rate per refresh before (with `--irregular-refreshes` each refresh's interval by chance). Whether the next frame is due by it (the first at once, then at the time the pacing set:
    `FrameClock::present`'s due time; the original's levels, a late frame a level slower, its lateness added to the next
    advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"); when due, `--press`'s keys of that frame
-   (F12 among them counted as the window's F12).
+   (F12 among them counted as the window's F12, Shift+F12 and `prtscn` as the report key).
 3. F12: each press counted switches the mode, modern and classic flat in turn (classic smooth joins in M6f), from this
    refresh on, logged ("F12: classic flat", "F12: the modern picture"); classic flat's drawing of the 8-bit picture
    follows (`render-classic.md` "A flight's pictures"). Under a debugger on Windows, F12 also breaks into the
@@ -276,13 +284,45 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    latest snapshot, the overlay's list as made then); modern from the latest snapshot and the loop's time since the
    latest frame was due (`render/modern`, "The modern picture"). Then
    the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
-   when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line.
+   when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line. The report
+   key's picture is read back before the swap, its classic picture and frame made after it ("The report key"); the
+   reports finished since are logged and copied to the clipboard.
+
+### The report key
+
+PrtScn or Shift+F12 during a flight in the window (a press, not its repeats; never the game's: F11 is the original's
+view key, so it is not used) makes a report of the next refresh with a picture (after the first frame), into the
+user's folder's `Screenshots\` (made when missing), each named `<flight>-step<n>` after the mission's or track's file
+and the picture's step (`-2`, `-3`, ... when those files are there already):
+
+- `<name>-modern.png`: the modern picture at the window's pixels, as drawn at that refresh (when classic flat is
+  shown, the modern picture is drawn first, read back, and classic's drawn over it: the window shows classic);
+- `<name>-classic.png`: classic flat's picture of the same step (640 x 480, its 8-bit picture through its palette);
+- `<name>-frame.bmp`: the frame's file with its inputs (`frames.md`: the scene's inputs, the 3D world's picture and
+  the primitives; `render-classic.md` "A flight's pictures" `writeLatestFrame`), so `tools/frame-replay` draws it
+  again (`frame-replay --game <game> <name>-frame.bmp`).
+
+The PNGs are 8-bit RGB without compression (`pictures.md` "PNG"; about 2.7 MB at 1280 x 720, 6 MB at 1920 x 1080).
+The refresh reads the window's pixels back (`glReadPixels` of the drawn back buffer, a few ms) and makes classic's
+picture and frame after the swap; the PNGs and files are written on a thread of their own, the refresh never waits
+for them. The log says "The report key: step <n>; the picture read back <a> ms before the swap, classic flat's
+picture and frame <b> ms after it; the files to <name>-*" (on an Iris Xe at 1280 x 720 with 4 samples: the read
+back 7 to 15 ms, most of it the GPU finishing the picture, which the swap waits for anyway, so that refresh may come
+a refresh late; classic's under 1 ms, 5 ms the first time), then, when
+written, "The report of step <n>: wrote <file> (...), ..." (or what was not made). The modern picture then goes to the
+clipboard (`Window::copyPicture`, `platform.md` "The clipboard": on Windows a bitmap and the PNG): "The modern picture
+copied to the clipboard"; never with `--hidden-window` (the tests do not touch the clipboard). At the end "Reports: <n>
+written, <m> not whole" when there were any; the flight waits for the last files at its end.
+
+On Windows 11 PrtScn may open the Snipping Tool instead (Settings, Accessibility, Keyboard: "Use the Print screen key
+to open screen capture", on by default in newer builds): the program sees it only when that setting is off; Shift+F12
+always works.
 
 ### The modern picture
 
 `render/modern`'s `ModernRenderer` (portable, OpenGL ES 2.0's features, `render-modern.md`), made on the heap and
 set up from the settings (`look`, `field-of-view`, `ground-distance`), the game's `sun.img`, the flight's map files
-(the classic pictures', made at the first picture) and the window's depth bits: each refresh the
+(the classic pictures', made at the first picture) and the window's depth and stencil bits: each refresh the
 window's area drawn from the latest snapshot: the camera on the window's pixels (the original's vertical angle, a
 wider window seeing more at the sides), the sky's and the ground's bands as a backdrop in the settings' look, the
 sun's picture, the map's ground (`render-modern.md` "The ground"), the objects (their models, parts, shadows and
@@ -299,10 +339,22 @@ does reaches the simulation.
 
 The program's own settings: `reborn.ini` in the user's folder (`platform.md` "The user's folder"; `--user`'s with it);
 the original's `su27.ini` stays the original's (`data.md`). Lines `name = value`, `#` a comment, names and words in any
-case; read at the start of any window (the flight's, the viewer's, the main loop's); made with every setting, its
-default and a comment when missing ("Wrote <path>: the settings' defaults"). A line that does not read is logged with
+case; read at the start of any window (the flight's, the viewer's, the main loop's); made when missing ("Wrote
+<path>: the settings' defaults") with its version (`settings-version = 2`) and every setting with a comment, each at
+its default **as a comment** (`# smooth = predict`): a setting the file does not set as a value takes the program's
+default, so a default changed later reaches every player who has not chosen otherwise; a value the player writes
+(removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version.
+**A file of version 1** (no version line: written with every value, so the defaults of then were pinned, as `smooth =
+off` before `predict`) is upgraded once when read: the version's line and a note of the comments' meaning put first, each value that was a default of
+version 1 (today's defaults, and `smooth = off`) made the comment of today's default, every other line (the player's
+own values, comments, lines that do not read) kept as it is; written back and logged ("Updated <path> to the
+settings' version 2: <n> values that were the defaults made comments, the defaults now in force"). A value of
+version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
+it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`).
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`). The tests'
+files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
+they are.
 
 | Setting | Values | Default | What |
 |---|---|---|---|
@@ -310,7 +362,7 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`,
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
@@ -319,9 +371,9 @@ defaults are used. The command line goes above it (`--renderer`, `--fullscreen`,
 ### The frame times
 
 `--frame-times <file>`: a text of this program's own (`data`'s `FrameTimes`, portable, written and read back). The
-head: `reborn-frame-times 2`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
+head: `reborn-frame-times 3`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
 the system gives it (0 unknown); `display_clock_hz` (0: the wall clock); then the columns' line, and a line per refresh
-of whitespace-separated fields (version 1, read too, ends at `switch`):
+of whitespace-separated fields (read too: version 1, which ends at `switch`, and version 2, at `jump_mdeg`):
 
 | Column | What |
 |---|---|
@@ -334,12 +386,14 @@ of whitespace-separated fields (version 1, read too, ends at `switch`):
 | `frame_us` | the simulation frame's time run in this refresh (its steps and its picture), -1 when none ran |
 | `step` | the step the picture drew (the trace's number of the last step run) |
 | `since_us` | the loop's clock since the latest frame ran |
-| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock |
+| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock. A late swap followed by an early one (the pair within two periods) counts too: the vblanks really lost are the elapsed time over the period less the refreshes |
 | `mode` | `modern` or `classic` |
 | `switch` | 1 when F12 switched the mode at this refresh |
 | `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |
 | `behind_us` | how far the state the modern picture drew is behind the picture's moment, in the wall clock's µs (`render-modern.md` "Smooth motion"); -1 for classic flat |
 | `jump_mm`, `jump_mdeg` | prediction's correction of the camera's subject when a step came (the pose shown before against the new prediction), in mm and 1/1000 degree; 0 otherwise |
+| `ground_us`, `build_us`, `objects_us`, `passes_us`, `overlay_us` | the modern picture's parts' CPU times (`render-modern.md` "Drawing and capturing"): the ground chosen and built, its building alone, the objects decided, the depth's passes drawn, the overlay drawn; -1 for classic flat |
+| `models` | the models the modern picture drew; -1 for classic flat |
 
 At the end the log says "Wrote <file>: <n> refreshes" and, for any window flight, "Refreshes: <n>, <m> missed; F12
 switched <k> times".
@@ -374,7 +428,7 @@ the display's own rate (`--frame-times`' head names it: `display_millihz`).
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,
-F12 the picture (modern, classic flat), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
+F12 the picture (modern, classic flat), PrtScn or Shift+F12 a report ("The report key"), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, H the autopilot's bank and pitch hold, A its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
@@ -476,6 +530,12 @@ range), `app-size-headless`, `app-irregular-refreshes-no-clock`. The GL layer's 
   `app-window-keys`' flight at 144 Hz with `--smooth <way>` and F12 pressed twice: the same trace as headless; its
   `--frame-times` read back with `--smooth <way>`: every modern refresh by that way, its `behind_us` at least 0 and
   below a second; the summary prints the delay on average and at most and prediction's largest correction).
+- `app-window-report` (`T_FTOFF.MIS`, 40 frames, the report key four times by `--press`: `prtscn` in the modern
+  picture and in classic flat, F2 between, Shift+F12 once by `leftshift` held over `f12`): four reports, each read
+  back by `reborn_capture_check --report` (its own PNG reader: the CRCs, the stored blocks, Adler-32; the modern
+  picture of the window's size and not of one colour, classic's PNG every pixel its frame's picture through its
+  palette) and its frame drawn again by `frame-replay` the same; the window's trace and the headless one from its
+  controls the same (the key reached no game).
 - The independence tests `app-window-independence-<way>` (`ctest -L independence`; `verification.md` "The
   independence of the simulation"): `app-window-keys`' flight through each way of drawing, the table of ways in
   `tests/app/IndependenceTests.cmake`; each with its own settings written into its user's folder (`SETTINGS`: a

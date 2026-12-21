@@ -196,6 +196,8 @@
     <ClCompile Include="..\..\src\data\ProgramSettings.cpp" />
     <ClInclude Include="..\..\src\data\FrameTimes.h" />
     <ClCompile Include="..\..\src\data\FrameTimes.cpp" />
+    <ClInclude Include="..\..\src\data\Png.h" />
+    <ClCompile Include="..\..\src\data\Png.cpp" />
     <None Include="..\..\src\data\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

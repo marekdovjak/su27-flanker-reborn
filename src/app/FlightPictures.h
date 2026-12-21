@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace reborn::app
 {
@@ -108,6 +109,9 @@ public:
     // The last picture drawn written as a frame (its 8-bit picture, its palette, the scene's inputs; no world's
     // picture, no primitives) at the path; false with the reason in error.
     bool writeShownFrame(const sim::World& world, const std::string& path, std::string& error);
+    // The latest picture (drawn now if it was not) as a whole frame (the world's picture and the primitives, as
+    // --pictures writes them) into `bytes`; false with the reason in error (the flight goes on).
+    bool latestFrame(const sim::World& world, std::vector<uint8_t>& bytes, std::string& error);
     // What failed so far (the overlay's data, the renderer's tables, a frame not written); empty: nothing.
     const std::string& error()
     {

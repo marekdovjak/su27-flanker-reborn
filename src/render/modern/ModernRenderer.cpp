@@ -289,8 +289,21 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     drawBackdrop(camera, snapshot);
     drawSun(camera, snapshot);
 
+    // The parts' CPU times (the report's) by the clock given.
+    uint64_t mark = clock_ != nullptr ? clock_() : 0;
+    const auto lap = [&](int64_t& out)
+    {
+        if (clock_ != nullptr)
+        {
+            const uint64_t now = clock_();
+            out = static_cast<int64_t>(now - mark);
+            mark = now;
+        }
+    };
+
     // The objects of the picture, and the palette they are shaded through.
     objects_.build(snapshot, camera, &motion_);
+    lap(report_.objectsUs);
     report_.objects = objects_.report();
     const bool objects = !objects_.draws().empty() || !objects_.marks().empty();
     if (objects)
@@ -302,7 +315,8 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
 
     // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground, then the
     // objects.
-    ground_.prepare(camera, snapshot, completeGround_);
+    ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);
+    lap(report_.groundUs);
     report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
@@ -310,15 +324,17 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
         ground_.draw(camera, snapshot, report_.passes[i]);
         if (objects)
         {
-            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_);
+            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits_ > 0);
         }
     }
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();
+    lap(report_.passesUs);
 
     // The 2D overlay over the world.
     drawOverlay(&camera, snapshot, width, height);
+    lap(report_.overlayUs);
 }
 
 void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width,
@@ -448,17 +464,20 @@ bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t since
     }
     const Functions& f = *gl_;
     Target target;
-    if (!makeTarget(f, target, width, height))
+    if (!makeTarget(f, target, width, height, 0, true))
     {
         return false;
     }
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
     const int32_t windowBits = depthBits_;
-    depthBits_ = 16; // the target's depth renderbuffer
+    const int32_t windowStencil = stencilBits_;
+    depthBits_ = 16; // the passes of the target's least depth (packed with the stencil it has 24 bits)
+    stencilBits_ = target.stencilBits;
     completeGround_ = true;
     draw(snapshot, sinceStepUs, width, height);
     completeGround_ = false;
     depthBits_ = windowBits;
+    stencilBits_ = windowStencil;
     resolveTarget(f, target);
     f.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words
     f.readPixels(0, 0, width, height, kRgba, kUnsignedByte, rgba.data());

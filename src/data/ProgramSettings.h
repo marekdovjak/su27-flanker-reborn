@@ -1,8 +1,9 @@
 // This program's own settings (reborn.ini in the user's folder; the original's su27.ini stays the original's): the
 // picture's mode at the start, fullscreen, antialiasing, the swap's wait, the modern picture's distances and detail,
 // smooth motion. A text of `name = value` lines, `#` a comment; read leniently (a line that does not read is reported
-// and its setting keeps its default) and written with every setting and its comment (.claude/docs/app.md "The
-// settings"). Portable.
+// and its setting keeps its default) and written with every setting and its comment, a setting at its default as a
+// comment (`# smooth = predict`) so a later default reaches it, the player's own as a value; a file of an earlier
+// version upgraded once (.claude/docs/app.md "The settings"). Portable.
 #pragma once
 
 #include "core/Types.h"
@@ -16,6 +17,9 @@ namespace reborn::data
 {
 
 inline constexpr char kProgramSettingsName[] = "reborn.ini";
+// The file's version (its line `settings-version = 2`): 2 writes the defaults as comments; a file without the line is
+// version 1, written with every value (its values that were the defaults then pinned them).
+inline constexpr uint32_t kProgramSettingsVersion = 2;
 
 enum class RendererSetting : uint8_t
 {
@@ -56,10 +60,11 @@ struct ProgramSettings
     bool fullscreen = false;
     uint32_t antialiasing = 4; // the window's samples: 0 (none), 2, 4, 8 or 16
     SwapSetting swap = SwapSetting::Adaptive;
-    // The modern picture's (planned: M5 steps 5, 6 and 7; their defaults set by step 11's measurement).
-    uint32_t groundDistance = 4; // the ground's reach, times the original's
-    uint32_t objectDistance = 4; // the objects' draw distance, times the kind's
-    uint32_t detail = 2;         // the models' level of detail by their size on the screen, times
+    // The modern picture's; the defaults the highest that hold 144 Hz with room (M5 step 11's measurement,
+    // .claude/docs/verification.md "Performance").
+    uint32_t groundDistance = 64; // the ground's reach, times the original's
+    uint32_t objectDistance = 8;  // the objects' draw distance, times the kind's
+    uint32_t detail = 8;          // the models' level of detail by their size on the screen, times
     // The cells' objects the modern picture keeps by their detail level: 0 to 3 (3 all of them), or kObjectDetailGame
     // (the game's su27.ini, as the original and classic flat).
     static constexpr int32_t kObjectDetailGame = -1;
@@ -67,6 +72,8 @@ struct ProgramSettings
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
+
+    bool operator==(const ProgramSettings&) const = default;
 };
 
 // A line that did not read: its number (from 1) and why.
@@ -81,9 +88,20 @@ struct ProgramSettingsProblem
 size_t readProgramSettings(std::string_view text, ProgramSettings& settings,
                            std::span<ProgramSettingsProblem> problems);
 
-// The file's text with every setting and a comment each: its length, 0 when it does not fit.
+// The file's text with its version and every setting with a comment each: a setting at its default as a comment
+// (`# name = default`), another as its value. Its length, 0 when it does not fit.
 inline constexpr size_t kMaxProgramSettingsText = 4096;
 size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out);
+
+// The version a file's text says (its `settings-version` line), 1 without one.
+uint32_t programSettingsVersion(std::string_view text);
+
+// A text of an earlier version made the current one: the version's line and a note of the comments first, then every
+// line as it is but a setting's value that was a default of version 1 (the defaults then: today's, and smooth's `off`
+// before `predict`), which becomes the comment of today's default (`# smooth = predict`): the player's own values,
+// comments and lines that do not read stay. Its length (0 when it does not fit) and in `changed` the values made
+// comments.
+size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed);
 
 std::string_view rendererSettingName(RendererSetting renderer);
 std::string_view smoothSettingName(SmoothSetting smooth);

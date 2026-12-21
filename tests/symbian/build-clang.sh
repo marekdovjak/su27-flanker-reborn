@@ -32,7 +32,7 @@ touch "$work/.reborn-unit-work"
     -DCMAKE_TOOLCHAIN_FILE="$sdk/cmake/symbian-arm.cmake" -DSYMBIAN_SDK_PREFIX="$sdk" \
     -DCMAKE_MAKE_PROGRAM="$sdk/bin/ninja" -DSYMBIAN_TARGET_ARCH=armv5t -DCMAKE_BUILD_TYPE=Release \
     -DREBORN_WARNINGS_AS_ERRORS=ON
-"$sdk/bin/cmake" --build "$work/cmake" --target reborn_unit_clang reborn_unit_clang_e32 reborn_headless_clang \
+"$sdk/bin/cmake" --build "$work/cmake" -j 4 --target reborn_unit_clang reborn_unit_clang_e32 reborn_headless_clang \
     reborn_headless_clang_e32
 
 if [ ! -d "$HOME/.symbian/signing/$identity" ]; then

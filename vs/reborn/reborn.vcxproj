@@ -116,6 +116,8 @@
     <ClCompile Include="..\..\src\app\Settings.cpp" />
     <ClInclude Include="..\..\src\app\FrameTimesFile.h" />
     <ClCompile Include="..\..\src\app\FrameTimesFile.cpp" />
+    <ClInclude Include="..\..\src\app\Reports.h" />
+    <ClCompile Include="..\..\src\app\Reports.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\src\app\CMakeLists.txt" />
   </ItemGroup>

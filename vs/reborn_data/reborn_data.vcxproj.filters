@@ -198,6 +198,12 @@
     <ClCompile Include="..\..\src\data\FrameTimes.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\Png.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Png.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <None Include="..\..\src\data\CMakeLists.txt">
       <Filter>src\data</Filter>
     </None>

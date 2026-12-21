@@ -697,21 +697,7 @@ void FlightPictures::writeFrame(const sim::World& world)
     }
     BufferSink sink(frameBytes_);
     data::FrameWriter writer(sink);
-    frameHead(world, writer, true);
-    writer.writeWorld(world_);
-    writer.writeKinds(framePrimitiveKinds());
-    std::array<uint8_t, 4 * kFramePrimitiveMaxPoints> points{};
-    for (const Primitive& primitive : recorder_->primitives())
-    {
-        data::FrameValues values;
-        size_t pointBytes = 0;
-        if (framePrimitiveRecord(primitive, values, points, pointBytes))
-        {
-            writer.writeItem(static_cast<uint16_t>(primitive.kind), values.bytes(),
-                             std::span<const uint8_t>(points.data(), pointBytes));
-        }
-    }
-    const data::FrameWriteError result = writer.finish();
+    const data::FrameWriteError result = wholeFrame(world, writer);
     if (result != data::FrameWriteError::None)
     {
         fail(fileName, ": the frame cannot be made: ", data::frameWriteErrorText(result));
@@ -746,6 +732,47 @@ void FlightPictures::writeFrame(const sim::World& world)
         return;
     }
     ++written_;
+}
+
+data::FrameWriteError FlightPictures::wholeFrame(const sim::World& world, data::FrameWriter& writer)
+{
+    frameHead(world, writer, true);
+    writer.writeWorld(world_);
+    writer.writeKinds(framePrimitiveKinds());
+    std::array<uint8_t, 4 * kFramePrimitiveMaxPoints> points{};
+    for (const Primitive& primitive : recorder_->primitives())
+    {
+        data::FrameValues values;
+        size_t pointBytes = 0;
+        if (framePrimitiveRecord(primitive, values, points, pointBytes))
+        {
+            writer.writeItem(static_cast<uint16_t>(primitive.kind), values.bytes(),
+                             std::span<const uint8_t>(points.data(), pointBytes));
+        }
+    }
+    return writer.finish();
+}
+
+bool FlightPictures::writeLatestFrame(const sim::World& world, data::TraceSink& sink, std::string_view& why)
+{
+    if (!drawLatest(world))
+    {
+        why = "no picture to draw yet";
+        return false;
+    }
+    if (recorder_->full)
+    {
+        why = "more primitives than the pictures keep";
+        return false;
+    }
+    data::FrameWriter writer(sink);
+    const data::FrameWriteError result = wholeFrame(world, writer);
+    if (result != data::FrameWriteError::None)
+    {
+        why = data::frameWriteErrorText(result);
+        return false;
+    }
+    return true;
 }
 
 bool FlightPictures::writeShownFrame(const sim::World& world, data::TraceSink& sink)

@@ -26,7 +26,7 @@ constexpr int32_t kNearKinds = 20000;     // a kind drawn nearer than this: beyo
 constexpr int32_t kKindsWithShape = 0x16B; // a part's kind below this
 constexpr uint16_t kKindFlat = 0x40;
 constexpr uint16_t kKindCrater = 0x80;
-constexpr uint8_t kColourBase = 10; // the engine's colours from this frame index
+constexpr uint8_t kColourBase = kEngineColourBase;
 constexpr uint8_t kFarColour = 8;   // the marks'
 constexpr size_t kFarGlyph = 4;     // the dots' fifth symbol: the far objects' and the nearest light points'
 constexpr uint16_t kFlagDay = 0x1;  // the camera's flag: the shadows drawn
@@ -133,6 +133,7 @@ void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMesh
     models_ = models;
     meshes_ = meshes;
     tables_ = tables;
+    forgetCells();
     if (tables_ != nullptr)
     {
         seed_ = tables_->drawSeed;
@@ -148,6 +149,7 @@ void ModernObjects::setMap(sim::MapFiles* files)
 {
     blocks_.reset();
     ground_.reset();
+    forgetCells();
     if (files != nullptr)
     {
         blocks_.emplace(*files);
@@ -221,6 +223,8 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     drawCount_ = 0;
     markCount_ = 0;
     entryCount_ = 0;
+    lastEntryFirst_ = 0;
+    lastEntryCount_ = 0;
     levelCount_ = 0;
     report_ = ObjectsReport{};
     if (models_ == nullptr || meshes_ == nullptr || tables_ == nullptr || !snapshot.viewDrawn)
@@ -419,6 +423,116 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     (void)before;
 }
 
+void ModernObjects::forgetCells()
+{
+    for (CellSlot& slot : cellSlots_)
+    {
+        slot.used = false;
+    }
+    cellPoolUsed_ = 0;
+}
+
+template <typename Visit>
+void ModernObjects::readCell(int32_t bz, int32_t bx, const data::MapSubBlock& sub, Visit&& visit)
+{
+    const data::MapCell& cell = sub.cell(static_cast<size_t>(((bx & 3) << 2) | (bz & 3)));
+    if (!cell.hasObjects)
+    {
+        return;
+    }
+    const int64_t centreZ = (int64_t{bz} << 17) + 0x10000;
+    const int64_t centreX = (int64_t{bx} << 17) + 0x10000;
+    const data::CellObjectList list = cell.objectList();
+    for (int32_t i = 0; i < list.count(); ++i)
+    {
+        const data::CellObjectRecord entry = list.entry(i);
+        if (!data::cellObjectKept(entry, models_->kinds, settings_.cellDetail))
+        {
+            continue;
+        }
+        const uint32_t kind = entry.kind & 0x1FF;
+        const int32_t meshIndex = meshes_->kindMesh(kind);
+        if (models_->shape(kind) == nullptr || meshIndex < 0)
+        {
+            continue;
+        }
+        CellObject object;
+        object.at = {static_cast<int32_t>(centreX + int64_t{entry.x} * 8), int32_t{entry.y} * 8,
+                     static_cast<int32_t>(centreZ + int64_t{entry.z} * 8)};
+        object.mesh = meshIndex;
+        object.kind = static_cast<uint16_t>(kind);
+        object.heading = static_cast<int16_t>(entry.heading);
+        object.reach = reachOf(models_->kinds[kind], meshIndex);
+        visit(object);
+    }
+}
+
+const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
+{
+    CellSlot& slot = cellSlots_[static_cast<size_t>((bz & (kCellSlotsSide - 1)) * kCellSlotsSide +
+                                                    (bx & (kCellSlotsSide - 1)))];
+    if (slot.used && slot.z == bz && slot.x == bx)
+    {
+        return slot;
+    }
+    ++report_.cellsRead;
+    slot = CellSlot{};
+    slot.used = true;
+    slot.z = bz;
+    slot.x = bx;
+    const data::MapSubBlock* sub = blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
+    if (sub == nullptr)
+    {
+        return slot;
+    }
+    slot.present = true;
+    // Its objects counted first: the pool emptied when they do not fit (the cells before forgotten), walked from the
+    // map each picture when they never fit.
+    uint32_t count = 0;
+    readCell(bz, bx, *sub, [&](const CellObject&) { ++count; });
+    if (cellPoolUsed_ + count > cellPool_.size())
+    {
+        forgetCells();
+        slot.used = true;
+        slot.present = true;
+        slot.z = bz;
+        slot.x = bx;
+        if (count > cellPool_.size())
+        {
+            return slot;
+        }
+    }
+    slot.cached = true;
+    slot.first = static_cast<uint32_t>(cellPoolUsed_);
+    constexpr int32_t kHighest = 0x7FFFFFFF;
+    core::fixed::Vector3i low{kHighest, kHighest, kHighest};
+    core::fixed::Vector3i high{-kHighest - 1, -kHighest - 1, -kHighest - 1};
+    float farthestReach = 0.0f;
+    readCell(bz, bx, *sub,
+             [&](const CellObject& object)
+             {
+                 cellPool_[cellPoolUsed_++] = object;
+                 low = {object.at.x < low.x ? object.at.x : low.x, object.at.y < low.y ? object.at.y : low.y,
+                        object.at.z < low.z ? object.at.z : low.z};
+                 high = {object.at.x > high.x ? object.at.x : high.x, object.at.y > high.y ? object.at.y : high.y,
+                         object.at.z > high.z ? object.at.z : high.z};
+                 farthestReach = object.reach > farthestReach ? object.reach : farthestReach;
+             });
+    slot.count = count;
+    if (count > 0)
+    {
+        slot.centre = {static_cast<int32_t>((int64_t{low.x} + high.x) / 2),
+                       static_cast<int32_t>((int64_t{low.y} + high.y) / 2),
+                       static_cast<int32_t>((int64_t{low.z} + high.z) / 2)};
+        const float dx = static_cast<float>(int64_t{high.x} - low.x) * 0.5f;
+        const float dy = static_cast<float>(int64_t{high.y} - low.y) * 0.5f;
+        const float dz = static_cast<float>(int64_t{high.z} - low.z) * 0.5f;
+        // Every object's sphere inside, with room for the float's rounding of the places relative to the camera.
+        slot.radius = (squareRoot(dx * dx + dy * dy + dz * dz) + farthestReach) * 1.01f + 64.0f;
+    }
+    return slot;
+}
+
 void ModernObjects::cellObjects(const ModernCamera& camera)
 {
     if (!blocks_)
@@ -466,82 +580,92 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             {
                 continue;
             }
-            const data::MapSubBlock* sub = blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
-            if (sub == nullptr)
+            const CellSlot& slot = cellSlot(bz, bx);
+            if (!slot.present)
             {
                 continue;
             }
             ++report_.cells;
-            const data::MapCell& cell = sub->cell(static_cast<size_t>(((bx & 3) << 2) | (bz & 3)));
-            if (!cell.hasObjects)
+            if (!slot.cached)
+            {
+                const data::MapSubBlock* sub =
+                    blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
+                if (sub != nullptr)
+                {
+                    readCell(bz, bx, *sub, [&](const CellObject& object)
+                             { cellObject(camera, object, fullMultiplier); });
+                }
+                continue;
+            }
+            if (slot.count == 0)
             {
                 continue;
             }
-            const data::CellObjectList list = cell.objectList();
-            for (int32_t i = 0; i < list.count(); ++i)
+            // The whole cell out of the view: none of its objects would be drawn.
+            float depth = 0.0f;
+            if (!inView(camera, camera.relative(slot.centre), slot.radius, depth))
             {
-                const data::CellObjectRecord entry = list.entry(i);
-                if (!data::cellObjectKept(entry, models_->kinds, settings_.cellDetail))
-                {
-                    continue;
-                }
-                const uint32_t kind = entry.kind & 0x1FF;
-                const int32_t meshIndex = meshes_->kindMesh(kind);
-                if (models_->shape(kind) == nullptr || meshIndex < 0)
-                {
-                    continue;
-                }
-                const data::ObjectKind& type = models_->kinds[kind];
-                const core::fixed::Vector3i p = {static_cast<int32_t>(centreX + int64_t{entry.x} * 8),
-                                                 int32_t{entry.y} * 8,
-                                                 static_cast<int32_t>(centreZ + int64_t{entry.z} * 8)};
-                const int32_t distance = x86::sar(fixed::approxLength3(x86::sub(c.x, p.x), x86::sub(c.y, p.y),
-                                                                       x86::sub(c.z, p.z)),
-                                                  5);
-                if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier)
-                {
-                    continue;
-                }
-                const Vec3 at = camera.relative(p);
-                float depth = 0.0f;
-                if (!inView(camera, at, reachOf(type, meshIndex), depth))
-                {
-                    continue;
-                }
-                const float over = sizeFactor_ == 1.0f ? static_cast<float>(distance)
-                                                       : static_cast<float>(distance) / sizeFactor_;
-                if (static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7))
-                {
-                    mark(at, markSize_, camera);
-                    continue;
-                }
-                Item item;
-                const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
-                const int32_t lodInt = static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F));
-                item.lodDistance = sizeFactor_ == 1.0f
-                                       ? static_cast<float>(static_cast<uint16_t>(lodInt))
-                                       : static_cast<float>(distance) *
-                                             static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
-                item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
-                item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
-                item.shadows = day_;
-                item.ground = static_cast<float>(int64_t{p.y} - c.y);
-                item.layers = (type.flags & (kKindFlat | kKindCrater)) != 0 ? kGroundLayers : 0.0f;
-                // The ground's axes turned by the entry's heading (negated).
-                Frame frame;
-                const int32_t angle = -int32_t{entry.heading};
-                const float s = sine(angle);
-                const float k = cosine(angle);
-                frame.axes = {Vec3{k, 0.0f, -s}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{s, 0.0f, k}};
-                frame.origin = at;
-                ++report_.cellObjects;
-                rootKind_ = kind;
-                rootCell_ = true;
-                rootLod_ = lodInt;
-                model(meshIndex, frame, nullptr, false, item, 0);
+                ++report_.cellsOut;
+                continue;
+            }
+            for (uint32_t i = 0; i < slot.count; ++i)
+            {
+                cellObject(camera, cellPool_[slot.first + i], fullMultiplier);
             }
         }
     }
+}
+
+void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier)
+{
+    const core::fixed::Vector3i& c = cameraAt_;
+    const uint32_t kind = object.kind;
+    const int32_t meshIndex = object.mesh;
+    const data::ObjectKind& type = models_->kinds[kind];
+    const core::fixed::Vector3i& p = object.at;
+    const int32_t distance =
+        x86::sar(fixed::approxLength3(x86::sub(c.x, p.x), x86::sub(c.y, p.y), x86::sub(c.z, p.z)), 5);
+    if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier)
+    {
+        return;
+    }
+    const Vec3 at = camera.relative(p);
+    float depth = 0.0f;
+    if (!inView(camera, at, object.reach, depth))
+    {
+        return;
+    }
+    const float over =
+        sizeFactor_ == 1.0f ? static_cast<float>(distance) : static_cast<float>(distance) / sizeFactor_;
+    if (static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7))
+    {
+        mark(at, markSize_, camera);
+        return;
+    }
+    Item item;
+    const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
+    const int32_t lodInt = static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F));
+    item.lodDistance = sizeFactor_ == 1.0f ? static_cast<float>(static_cast<uint16_t>(lodInt))
+                                           : static_cast<float>(distance) *
+                                                 static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) /
+                                                 sizeFactor_;
+    item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
+    item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
+    item.shadows = day_;
+    item.ground = static_cast<float>(int64_t{p.y} - c.y);
+    item.layers = (type.flags & (kKindFlat | kKindCrater)) != 0 ? kGroundLayers : 0.0f;
+    // The ground's axes turned by the entry's heading (negated).
+    Frame frame;
+    const int32_t angle = -int32_t{object.heading};
+    const float s = sine(angle);
+    const float k = cosine(angle);
+    frame.axes = {Vec3{k, 0.0f, -s}, Vec3{0.0f, 1.0f, 0.0f}, Vec3{s, 0.0f, k}};
+    frame.origin = at;
+    ++report_.cellObjects;
+    rootKind_ = kind;
+    rootCell_ = true;
+    rootLod_ = lodInt;
+    model(meshIndex, frame, nullptr, false, item, 0);
 }
 
 ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& item)
@@ -572,6 +696,54 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
     return &draw;
 }
 
+ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient)
+{
+    ShadeEntry out;
+    if (lit)
+    {
+        const scene::ColourShade shade = scene::litShade(tables, word);
+        rampOf(shade.ramp, out);
+        out.kind = 3.0f;
+        out.value = static_cast<float>(shade.brightness) / kOne;
+        return out;
+    }
+    const scene::ColourShade shade = scene::flatShade(tables, word);
+    if (shade.own)
+    {
+        out.kind = 1.0f;
+        out.base = static_cast<float>(kColourBase + shade.ramp);
+        return out;
+    }
+    rampOf(shade.ramp, out);
+    out.kind = 2.0f;
+    int32_t light = static_cast<int16_t>(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
+    light = light < 0 ? 0 : (light > 0xFF ? 0xFF : light);
+    out.value = static_cast<float>(light);
+    return out;
+}
+
+float entryShade(const ShadeEntry& entry, float ambient, float sunLight, float facing, bool smooth)
+{
+    // The models' shader's shadeOf (ObjectPainter.cpp), step by step.
+    if (entry.kind < 1.5f)
+    {
+        return entry.base;
+    }
+    float value = entry.value;
+    if (entry.kind > 2.5f)
+    {
+        value = (ambient + sunLight * (facing > 0.0f ? facing : 0.0f)) * entry.value;
+    }
+    value = value < 0.0f ? 0.0f : (value > 255.0f ? 255.0f : value);
+    if (smooth)
+    {
+        const float top = 256.0f * entry.scale - 1.0f;
+        const float shade = value * entry.scale - 0.5f;
+        return entry.base + (shade < 0.0f ? 0.0f : (shade > top ? top : shade));
+    }
+    return entry.base + static_cast<float>(static_cast<int32_t>(value * entry.scale));
+}
+
 void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const scene::ColourWords& colours)
 {
     if (entryCount_ + mesh.entryCount > entries_.size())
@@ -598,34 +770,30 @@ void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const
         else
         {
             const uint16_t word = scene::resolveColour(e.word, colours, slots_, seed_, reads);
-            if (e.use == EntryUse::Polygon && scene::colourLit(word, draw.levelFlags))
-            {
-                const scene::ColourShade shade = scene::litShade(*tables_, word);
-                rampOf(shade.ramp, out);
-                out.kind = 3.0f;
-                out.value = static_cast<float>(shade.brightness) / kOne;
-            }
-            else
-            {
-                const scene::ColourShade shade = scene::flatShade(*tables_, word);
-                if (shade.own)
-                {
-                    out.kind = 1.0f;
-                    out.base = static_cast<float>(kColourBase + shade.ramp);
-                }
-                else
-                {
-                    rampOf(shade.ramp, out);
-                    out.kind = 2.0f;
-                    int32_t light = static_cast<int16_t>(
-                        x86::sar(x86::mul(static_cast<int32_t>(ambient_), int32_t{shade.brightness}), 14));
-                    light = light < 0 ? 0 : (light > 0xFF ? 0xFF : light);
-                    out.value = static_cast<float>(light);
-                }
-            }
+            out = shadeEntry(*tables_, word, e.use == EntryUse::Polygon && scene::colourLit(word, draw.levelFlags),
+                             static_cast<int16_t>(ambient_));
         }
         entries_[entryCount_++] = out;
     }
+    // The same entries as the draw before (a row of one kind's objects in one light): its range kept, so the painter
+    // need not give them again.
+    if (lastEntryCount_ == mesh.entryCount && mesh.entryCount > 0)
+    {
+        bool same = true;
+        for (size_t i = 0; same && i < mesh.entryCount; ++i)
+        {
+            const ShadeEntry& a = entries_[lastEntryFirst_ + i];
+            const ShadeEntry& b = entries_[draw.firstEntry + i];
+            same = a.kind == b.kind && a.base == b.base && a.scale == b.scale && a.value == b.value;
+        }
+        if (same)
+        {
+            entryCount_ = draw.firstEntry;
+            draw.firstEntry = static_cast<uint32_t>(lastEntryFirst_);
+        }
+    }
+    lastEntryFirst_ = draw.firstEntry;
+    lastEntryCount_ = mesh.entryCount;
 }
 
 void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::ColourWords* colours, bool nested,

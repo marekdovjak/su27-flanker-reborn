@@ -44,9 +44,10 @@ public:
         float ambient = 0.0f;
         float sunLight = 0.0f;
     };
-    // The draws and marks within the pass, the palette's texture bound to unit 1.
+    // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
+    // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap; the stencil is cleared.
     void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
-              const Light& light, gl::GLuint paletteTexture);
+              const Light& light, gl::GLuint paletteTexture, bool stencil);
     // The draws made in the last pass's drawing (the tests).
     size_t drawn() const
     {
@@ -78,6 +79,14 @@ private:
     size_t bufferCount_ = 0;
     std::array<float, 4 * 2048> markVertices_{};
     size_t drawn_ = 0;
+    // The state a pass's draws left (set again only when it changes): the mesh's buffers bound and pointed at, the
+    // per-draw values of the shadow, the layers and the light points.
+    uint32_t boundBuffers_ = 0xFFFFFFFFu;
+    float shadowValue_ = -1.0f;
+    float biasValue_ = -1.0f;
+    float pointValue_ = -1.0f;
+    uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
+    uint32_t entriesCount_ = 0;
 };
 
 } // namespace reborn::render::modern

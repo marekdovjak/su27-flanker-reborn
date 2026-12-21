@@ -568,7 +568,18 @@ void ModernGround::upload(Chunk& chunk)
     }
 }
 
-void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, bool complete)
+void ModernGround::takeHorizon(const ModernCamera& camera, const scene::ViewCamera& view,
+                               const scene::FrameSnapshot& snapshot)
+{
+    // Every part of the picture from one view's camera: the backdrop's horizon is the one the ground is cut at and
+    // hazes to (with the smooth motion the view's camera at the picture's moment, not the snapshot's).
+    report_.horizon = skyElevation(camera, view, look_ == Look::Flat);
+    report_.viewAltitude = view.pose.position.y;
+    haze_ = groundHorizonColour(view, tables_, snapshot.palette);
+}
+
+void ModernGround::prepare(const ModernCamera& camera, const scene::ViewCamera& view,
+                           const scene::FrameSnapshot& snapshot, bool complete)
 {
     const uint32_t made = report_.chunksMade;
     report_ = GroundReport{};
@@ -576,7 +587,12 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapsho
     drawnCount_ = 0;
     dotVertices_ = 0;
     shownAny_ = {};
-    if (gl_ == nullptr || !haveTables_ || !blocks_ || scratch_ == nullptr)
+    if (gl_ == nullptr || !haveTables_)
+    {
+        return;
+    }
+    takeHorizon(camera, view, snapshot);
+    if (!blocks_ || scratch_ == nullptr)
     {
         return;
     }
@@ -626,9 +642,10 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapsho
         }
     }
 
-    // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk); all of it
-    // before a complete one.
+    // A little of the building at each picture (kHeavySteps steps that read a block or upload a chunk, and with a
+    // clock no more steps begun past kBuildBudgetUs); all of it before a complete one.
     uint32_t heavy = 0;
+    const uint64_t buildStart = timer_ != nullptr ? timer_() : 0;
     for (uint32_t steps = 0; complete || steps < 256; ++steps)
     {
         const int32_t work = buildStep();
@@ -638,11 +655,13 @@ void ModernGround::prepare(const ModernCamera& camera, const scene::FrameSnapsho
         }
         ++report_.stepsBuilt;
         heavy += work == 2 ? 1 : 0;
-        if (!complete && heavy >= kHeavySteps)
+        if (!complete && (heavy >= kHeavySteps ||
+                          (timer_ != nullptr && timer_() - buildStart >= kBuildBudgetUs)))
         {
             break;
         }
     }
+    report_.buildUs = timer_ != nullptr ? static_cast<int64_t>(timer_() - buildStart) : -1;
     report_.chunksMade = chunksMade_;
     report_.counts = made_;
 
@@ -766,9 +785,9 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
         return best->fillMode == 0 ? static_cast<uint8_t>(best->colour + data::kGameColourBase)
                                    : static_cast<uint8_t>(chosen(best->colour, best->colour2, best->pattern));
     }
-    const SkyElevation elevation = skyElevation(camera, snapshot.camera, look_ == Look::Flat);
+    const SkyElevation& elevation = report_.horizon;
     scene::SkyBands bands(tables_);
-    bands.setGroundLevels(snapshot.camera.pose.position.y);
+    bands.setGroundLevels(report_.viewAltitude);
     const float e = elevation(px, py);
     for (int32_t b = 0; bands.band(b) != nullptr; ++b)
     {
@@ -969,13 +988,12 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     f.uniform3f(u_.light, ambient, light, ambient + light * (sun.y > 0.0f ? sun.y : 0.0f));
     f.uniform3f(u_.pixel, 2.0f / static_cast<float>(camera.width), 2.0f / static_cast<float>(camera.height),
                 camera.scale);
-    const SkyElevation elevation = skyElevation(camera, snapshot.camera, look_ == Look::Flat);
+    const SkyElevation& elevation = report_.horizon;
     f.uniform4f(u_.horizon, elevation.at, elevation.perX, elevation.perY,
                 elevation.ok ? static_cast<float>(horizonLevel(tables_)) : 1.0e9f);
     const float hazeEnd = meshReach_ / 1000.0f;
     f.uniform4f(u_.target, static_cast<float>(camera.height), smooth ? 1.0f : 0.0f, 0.15f * hazeEnd, hazeEnd);
-    const data::Rgb haze = groundHorizonColour(snapshot.camera, tables_, snapshot.palette);
-    f.uniform3f(u_.hazeColour, haze.r / 255.0f, haze.g / 255.0f, haze.b / 255.0f);
+    f.uniform3f(u_.hazeColour, haze_.r / 255.0f, haze_.g / 255.0f, haze_.b / 255.0f);
     f.uniform1i(u_.palette, 0);
 }
 

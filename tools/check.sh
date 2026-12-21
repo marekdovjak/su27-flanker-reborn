@@ -3,7 +3,8 @@
 # Git Bash on the Windows development machine (setup.md); WSL does the Linux and Symbian parts.
 #   tools/check.sh                    Windows MSVC x64 (Debug and Release) and x86, Linux GCC and Clang,
 #                                     Symbian B in EKA2L1
-#   tools/check.sh --vm               also Symbian A, built in the VM (its runner must be open) and run in EKA2L1
+#   tools/check.sh --vm               also Symbian A in EKA2L1, built in the VM (its runner must be open); with the
+#                                     Symbian tools in C:\\Symbian (build.md) A is built natively and runs without --vm
 #   tools/check.sh --phone HOST:PORT NAME [--phone ...]
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
@@ -18,6 +19,8 @@
 # the Linux and Mac parts build no app.
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
 set -uo pipefail
+# At most 4 jobs in a build or a test run: the notebook stays usable (the developer works on it meanwhile).
+export CMAKE_BUILD_PARALLEL_LEVEL=4 CTEST_PARALLEL_LEVEL=4
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
 logs="$repo/build/check"
@@ -111,7 +114,7 @@ part_windows() {
     # Release first: its pictures are the base.
     for config in release debug; do
         msvc_build msvc cmake --build --preset windows-msvc-x64-$config || return 1
-        msvc ctest --preset windows-msvc-x64-$config -j 8 || return 1
+        msvc ctest --preset windows-msvc-x64-$config -j 4 || return 1
     done
     compare_pictures build/windows-msvc-x64/tests/frames/Debug
 }
@@ -143,8 +146,16 @@ emulate() { # TAG: the unit tests (build/symbian/reborn_unit_TAG.sisx) in EKA2L1
     fi
 }
 part_symbian_b() { in_wsl "bash tests/symbian/build-clang.sh" && emulate clang; }
+# Symbian A natively on Windows 11 when the Symbian tools are in C:\\Symbian (build.md "Building for Symbian"), else
+# in the VM through its runner (--vm).
+native_symbian_a() { [ -f /c/Symbian/gcc-14.2.0/bin/arm-none-symbianelf-g++.exe ] &&
+    [ -f /c/Symbian/SymbianSR1Qt474/epoc32/tools/elf2e32.exe ]; }
 part_symbian_a() {
-    echo "call $vm_repo\\tests\\symbian\\build-gcc14.cmd" | bash tools/symbian/vm/send.sh unit-gcc14 900 || return 1
+    if native_symbian_a; then
+        cmd.exe //c "tests\\symbian\\build-gcc14.cmd" || return 1
+    else
+        echo "call $vm_repo\\tests\\symbian\\build-gcc14.cmd" | bash tools/symbian/vm/send.sh unit-gcc14 900 || return 1
+    fi
     emulate gcc14
 }
 part_phone() {
@@ -179,7 +190,7 @@ part_vs() {
     [ -n "$msbuild" ] || { echo "no MSBuild found by vswhere"; return 1; }
     echo "MSBuild: $msbuild"
     local out=build/check/windows-vs-msbuild.txt lib
-    "$msbuild" vs/Su27FlankerReborn.slnx -m -p:Configuration=Debug -p:Platform=x64 -v:m -nologo > "$out" 2>&1 &&
+    "$msbuild" vs/Su27FlankerReborn.slnx -m:4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo > "$out" 2>&1 &&
         { cat "$out"; return 0; }
     cat "$out"
     # A .lib MSVC wrote damaged (LNK1235, build.md "Traps"): delete it and build once more.
@@ -187,7 +198,7 @@ part_vs() {
     [ -n "$lib" ] || return 1
     echo "LNK1235 in $lib: deleted, building again"
     rm -f "$lib"
-    "$msbuild" vs/Su27FlankerReborn.slnx -m -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
+    "$msbuild" vs/Su27FlankerReborn.slnx -m:4 -nodeReuse:false -p:Configuration=Debug -p:Platform=x64 -v:m -nologo
 }
 names=()
 results=()
@@ -211,7 +222,8 @@ wanted windows && run windows-msvc-x86 part_windows_x86
 wanted linux && run linux-gcc part_linux_gcc
 wanted linux && run linux-clang part_linux_clang
 wanted symbian && run symbian-b-emulator part_symbian_b
-{ [ $with_vm = 1 ] || [ "$only" = vm ]; } && run symbian-a-emulator part_symbian_a
+{ [ $with_vm = 1 ] || [ "$only" = vm ] || { native_symbian_a && { [ -z "$only" ] || [ "$only" = symbian ]; }; }; } &&
+    run symbian-a-emulator part_symbian_a
 if [ ${#phones[@]} -gt 0 ] && { [ -z "$only" ] || [ "$only" = phones ]; }; then
     for phone in "${phones[@]}"; do
         set -- $phone
