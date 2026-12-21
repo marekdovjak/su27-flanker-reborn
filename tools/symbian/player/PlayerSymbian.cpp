@@ -419,7 +419,12 @@ public:
         const TInt stride = CFbsBitmap::ScanLineLength(size.iWidth, EColor16MU) / 4;
         TBool converted = EFalse;
         shared_.lock.Wait();
-        if (shared_.any)
+        if (!shared_.any)
+        {
+            // No picture yet (a screen's change before the flight's first): nothing to show, nothing wrong.
+            shared_.lock.Signal();
+            return;
+        }
         {
             bitmap_->BeginDataAccess();
             converted = reborn::player::showOnScreen(
