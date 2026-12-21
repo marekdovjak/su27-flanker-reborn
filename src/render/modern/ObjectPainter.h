@@ -85,6 +85,8 @@ private:
     float shadowValue_ = -1.0f;
     float biasValue_ = -1.0f;
     float pointValue_ = -1.0f;
+    uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
+    uint32_t entriesCount_ = 0;
 };
 
 } // namespace reborn::render::modern

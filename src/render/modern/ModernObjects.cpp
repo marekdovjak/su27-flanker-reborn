@@ -223,6 +223,8 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     drawCount_ = 0;
     markCount_ = 0;
     entryCount_ = 0;
+    lastEntryFirst_ = 0;
+    lastEntryCount_ = 0;
     levelCount_ = 0;
     report_ = ObjectsReport{};
     if (models_ == nullptr || meshes_ == nullptr || tables_ == nullptr || !snapshot.viewDrawn)
@@ -773,6 +775,25 @@ void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const
         }
         entries_[entryCount_++] = out;
     }
+    // The same entries as the draw before (a row of one kind's objects in one light): its range kept, so the painter
+    // need not give them again.
+    if (lastEntryCount_ == mesh.entryCount && mesh.entryCount > 0)
+    {
+        bool same = true;
+        for (size_t i = 0; same && i < mesh.entryCount; ++i)
+        {
+            const ShadeEntry& a = entries_[lastEntryFirst_ + i];
+            const ShadeEntry& b = entries_[draw.firstEntry + i];
+            same = a.kind == b.kind && a.base == b.base && a.scale == b.scale && a.value == b.value;
+        }
+        if (same)
+        {
+            entryCount_ = draw.firstEntry;
+            draw.firstEntry = static_cast<uint32_t>(lastEntryFirst_);
+        }
+    }
+    lastEntryFirst_ = draw.firstEntry;
+    lastEntryCount_ = mesh.entryCount;
 }
 
 void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::ColourWords* colours, bool nested,

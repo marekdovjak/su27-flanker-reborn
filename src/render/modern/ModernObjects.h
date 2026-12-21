@@ -300,6 +300,8 @@ private:
     size_t markCount_ = 0;
     std::array<ShadeEntry, kMaxEntries> entries_{};
     size_t entryCount_ = 0;
+    size_t lastEntryFirst_ = 0; // the entries of the draw resolved last (a draw's equal ones share its range)
+    size_t lastEntryCount_ = 0;
     std::array<LevelChoice, kMaxLevelChoices> levels_{};
     size_t levelCount_ = 0;
 

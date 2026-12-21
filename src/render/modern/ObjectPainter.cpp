@@ -371,6 +371,8 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     }
     boundBuffers_ = 0xFFFFFFFFu;
     shadowValue_ = biasValue_ = pointValue_ = -1.0f;
+    entriesFirst_ = 0xFFFFFFFFu;
+    entriesCount_ = 0;
     // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
     // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
     // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
@@ -490,10 +492,12 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
         f.uniform1f(pointSize_, d.pointSize);
         pointValue_ = d.pointSize;
     }
-    if (d.entryCount > 0)
+    if (d.entryCount > 0 && (d.firstEntry != entriesFirst_ || d.entryCount > entriesCount_))
     {
         const std::span<const ShadeEntry> entries = objects.entries().subspan(d.firstEntry, d.entryCount);
         f.uniform4fv(entries_, static_cast<GLsizei>(entries.size()), &entries[0].kind);
+        entriesFirst_ = d.firstEntry;
+        entriesCount_ = d.entryCount;
     }
     if (mesh.gpu != boundBuffers_)
     {
