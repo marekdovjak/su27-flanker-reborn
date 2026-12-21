@@ -23,8 +23,9 @@ int32_t altitudeOfHeight(int32_t y);
 
 namespace
 {
-constexpr int32_t kSlowStep = 0x10; // the work done every 16th step
-constexpr int32_t kAreaShift = 5;   // the pressure per mass: ((qArea / mass) << 5) / 0x9C
+constexpr int32_t kSlowStep = 0x10;           // the work done every 16th step
+constexpr int32_t kGearWarningAboveQ = 0x708; // the gear down above this pressure: the caution
+constexpr int32_t kAreaShift = 5;             // the pressure per mass: ((qArea / mass) << 5) / 0x9C
 constexpr int32_t kPerMassDivisor = 0x9C;
 constexpr int32_t kPitotMost = 0xAAA;      // the doubled pressure the controls feel at most
 constexpr int32_t kTurbulenceAbove = 0x14; // metres above the ground: below them no turbulence
@@ -300,6 +301,11 @@ StepResult PlayerAircraft::step(World& world)
     engineInputs.approachDistance = roughDistance(pose.position, navigation.approachEntry);
     engines.step(0, engineInputs, lamps);
     engines.step(1, engineInputs, lamps);
+    if (engines.fuelLampLit)
+    {
+        engines.fuelLampLit = false;
+        warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
+    }
     engines.meanThrust = sar(add(engines.thrust[0], engines.thrust[1]), 1);
     engines.dragMean = sar(add(engines.drag[0], engines.drag[1]), 1);
     thrust = sar(divide(shl(engines.meanThrust, 12), mass), 5);
@@ -369,8 +375,12 @@ int32_t PlayerAircraft::update(World& world)
             groundHeight = 0;
         }
     }
-    // (The gear's warning above its speed; the master mode's and the next mode's buttons: with the cockpit and the
-    // key handler, M3 step 5 and M6c.)
+    // The gear down above its pressure: the caution (its lamp of the chute's switch: with the cockpit, M6e).
+    if ((switches.on & Switches::kGear) != 0 && qScaled > kGearWarningAboveQ)
+    {
+        warnings.set(Warnings::kCaution, Warnings::kCautionSteps);
+    }
+    // (The master mode's and the next mode's buttons: with the key handler and the fire control, M6c.)
     if (regime == kRegimeGround && autopilot.active != 0)
     {
         autopilot.active = Autopilot::kRelease;
@@ -396,6 +406,7 @@ int32_t PlayerAircraft::update(World& world)
         {
             if (groundProximity() != 0)
             {
+                warnings.set(Warnings::kCaution, Warnings::kCautionSteps);
                 cockpit = static_cast<uint16_t>(cockpit | kCockpitNearGround);
             }
             else
@@ -453,7 +464,9 @@ int32_t PlayerAircraft::update(World& world)
             }
         }
     }
-    // (The warning lamps and the warnings' timers, the enemies told every 128 steps: M6.)
+    // (The warning lamps, the chute switch's lamp out during the caution: with the cockpit, M6e.)
+    warnings.countDown();
+    // (The enemies told every 128 steps: M6.)
     return 0;
 }
 

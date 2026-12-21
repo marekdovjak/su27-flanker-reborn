@@ -118,6 +118,8 @@ _Last updated: 2026-12-19_
     original's mixer; the sound key's cycle. The original style as the original (11 kHz, 8 bits, the nearest sample);
     the modern one the same samples resampled smoothly. Tests: the mixer's output on samples the tests write (every
     platform), the independence tests with sound on. Weapons, explosions and the radio wait for M6c, M6d.
+    **Done** 2026-12-21 (`audio.md`): both styles in the window on the desktop; the simulation got the warnings and the
+    sound's requests (not in the trace, the gate unchanged). Symbian's output waits for M8.
   - **The outside views by mouse and touch** (`platform`, `scene`): in F2 a drag turns the camera round its object and
     the wheel (a pinch) brings it nearer or farther, smoothly, beside the numpad's steps; picture-only (the
     simulation reads only the cockpit's look angles). On in the modern style, a setting off by default in the

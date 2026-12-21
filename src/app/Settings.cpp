@@ -102,6 +102,22 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         data::smoothSettingOf(options.smooth, settings.smooth);
     }
+    if (!options.sound.empty())
+    {
+        data::soundSettingOf(options.sound, settings.sound);
+    }
+    if (options.soundVolume >= 0)
+    {
+        settings.soundVolume = static_cast<uint32_t>(options.soundVolume);
+    }
+    if (options.soundLatency >= 0)
+    {
+        settings.soundLatency = static_cast<uint32_t>(options.soundLatency);
+    }
+    if (!options.soundInterpolation.empty())
+    {
+        data::soundInterpolationOf(options.soundInterpolation, settings.soundInterpolation);
+    }
     return settings;
 }
 

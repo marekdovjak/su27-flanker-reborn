@@ -166,6 +166,7 @@
     <ClInclude Include="..\..\src\sim\TrackPlayer.h" />
     <ClCompile Include="..\..\src\sim\TrackPlayer.cpp" />
     <ClInclude Include="..\..\src\sim\Rates.h" />
+    <ClInclude Include="..\..\src\sim\SoundRequests.h" />
     <ClInclude Include="..\..\src\sim\FrameClock.h" />
     <ClCompile Include="..\..\src\sim\FrameClock.cpp" />
     <ClInclude Include="..\..\src\sim\TimeOfDay.h" />

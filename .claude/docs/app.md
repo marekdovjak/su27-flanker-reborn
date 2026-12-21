@@ -9,7 +9,8 @@ fonts and writes a capture of a page; a track played or a mission flown without 
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
 simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
 (so far the sky, the ground's bands and the sun, by the smooth motion's way) or classic flat (the world, the cockpit and the HUD's basics, F1 and F2), F12
-cycling them; its frame times written; the program's settings file; its trace replaying headless.
+cycling them; its frame times written; the program's settings file; its trace replaying headless; its sound in the
+original's or the modern style (2026-12-21, "The sound").
 
 ## Scope
 
@@ -36,6 +37,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
 - `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), the command line above it.
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
+- `src/app/FlightAudio.h`, `src/app/FlightAudio.cpp` — the flight's sound: the platform's stream, the game's sounds
+  and tables read, the style started from the settings ("The sound"; the sound itself: `audio.md`).
 - `src/app/Reports.h`, `src/app/Reports.cpp` — the report key's files written on a thread, logged, the modern
   picture copied to the clipboard.
 - `src/data/Png.h`, `src/data/Png.cpp` — a picture written as a PNG (portable; `pictures.md` "PNG").
@@ -64,7 +67,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
-       [--rates <player>+<world>]                                                  (a flight in the window)
+       [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
+       [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
+                                                                                   (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
@@ -166,6 +171,12 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   given (relative: the current folder).
 - `--hidden-window` (any window): the window drawn and swapped but never shown (the tests: nothing on the desktop, the
   keyboard's focus left where it is).
+- `--sound off|original|modern`, `--sound-volume <0..100>`, `--sound-latency <10..500>`, `--sound-interpolation
+  nearest|linear|cubic` (a flight in the window): above the settings of the same names ("The sound"); a value out of
+  its range or another word: exit 2.
+- `--audio-driver <name>` (a flight in the window): the system's sound driver by SDL's name (`platform.md` "Sound");
+  default the system's, `dummy` with `--hidden-window` (the tests never sound). The sound's options without a flight
+  in the window: exit 2.
 - `--renderer`, `--display-clock` and `--frame-times` without a flight in the window (with `--headless` or without a
   flight), `--fullscreen`, `--hidden-window` or `--size` with `--headless`: exit 2.
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
@@ -366,7 +377,24 @@ they are.
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
+| `sound` | `off`, `original`, `modern` | `modern` | the flight's sound: none, the original's (11,025 samples, 8 bits, its mixer bit for bit) or the same sounds mixed smoothly at the device's rate (`audio.md`; `decisions.md` 2026-12-20 "Two styles") |
+| `sound-volume` | 0 to 100 | 100 | the sound's volume in %, the output's gain (the samples made stay as they are) |
+| `sound-latency` | 10 to 500 | 40 | the modern sound's samples made ahead of the device, in ms (the original's: a buffer of 372 ms, fixed) |
+| `sound-interpolation` | `nearest`, `linear`, `cubic` | `cubic` | how the modern sound reads between a sound's samples |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
+
+### The sound
+
+`FlightAudio` (a flight in the window, not with `--frames 0`): the style from `sound` (off: "The sound: off", nothing
+more); the platform's sound started with `--audio-driver`'s driver (`dummy` with `--hidden-window`, else the system's);
+the engine's tables read from `FSIM.LBB`; the 17 sounds found as the original finds a data file (the flight's open
+libraries, then the game folder), each read and loaded (`audio.md` "The sounds' files"); the style started on the
+platform's stream and the volume set as its gain. Logged: "The sound: <style> (<its rate and way>) through <driver>,
+volume <n> %; <n> of 17 sounds (missing: <names>)". Without a sound device, the tables or the stream the flight goes on
+silent, logged. After each frame the sound is fed the frame's requests and state (`audio.md` "The sound of a flight"),
+at each refresh the modern style makes its samples ahead; the window left pauses it (the original's pause closes its
+output), back it goes on; the flight's end stops it. The sound reads the world only, so the trace is the same with
+every style (`app-window-independence-sound-*`).
 
 ### The frame times
 
@@ -508,7 +536,8 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
-range), `app-size-headless`, `app-irregular-refreshes-no-clock`. The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
+range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the sound's options: `app-sound-wrong`,
+`app-sound-volume-range`, `app-sound-latency-range`, `app-sound-interpolation-wrong`, `app-sound-headless`. The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
 (`render-gl.md` "Tests"). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track

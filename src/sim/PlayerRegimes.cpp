@@ -523,7 +523,7 @@ int32_t PlayerAircraft::flight(World& world)
         speed = static_cast<int16_t>(length(velocity));
         rates = {0, 0, 0};
         regime = kRegimeGround;
-        // (The touchdown's sound: with the sound.)
+        world.sounds.queue(kSoundTouchdown);
         const int32_t nearest = world.airfields.nearest(pose.position);
         airfield = nearest >= 0 && roughDistance(world.airfields.slot(static_cast<size_t>(nearest)).position,
                                                  pose.position) < kNearAirfield
@@ -654,7 +654,7 @@ int32_t PlayerAircraft::departure(World& world)
     {
         regime = kRegimeSlow;
     }
-    // (The caution warning: with the cockpit, M6c.)
+    warnings.set(Warnings::kCaution, Warnings::kCautionSteps);
     if (add(fmPose.position.y, int32_t{airVelocity.y}) < world.game.tables.gearContact.contactHeight)
     {
         world.flightEnd = kFlightCrashed;

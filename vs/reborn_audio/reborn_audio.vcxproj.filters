@@ -9,6 +9,39 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\audio\SampleRoutines.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\SampleRoutines.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\SoundBank.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\SoundBank.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\SoundOutput.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\audio\OriginalSound.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\OriginalSound.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\ModernSound.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\ModernSound.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\audio\FlightSound.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\FlightSound.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
     <None Include="..\..\src\audio\CMakeLists.txt">
       <Filter>src\audio</Filter>
     </None>

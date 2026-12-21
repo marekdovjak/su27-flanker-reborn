@@ -4,6 +4,7 @@
 #include "app/Display.h"
 #include "app/Files.h"
 #include "app/Flight.h"
+#include "app/FlightAudio.h"
 #include "app/FlightPictures.h"
 #include "app/FrameTimesFile.h"
 #include "app/ModernPictures.h"
@@ -280,6 +281,12 @@ int runWindowFlight(const Options& options)
     // not hang on where the keyboard is).
     sim::World& world = run.world();
     sim::FrameClock& clock = world.frameClock;
+    // The sound (app.md "The sound"): it reads the world after each frame and never writes it.
+    FlightAudio sound;
+    if (options.frames != 0)
+    {
+        sound.start(options, settings, files.files, world);
+    }
     const bool pauseWhenLeft = options.frames < 0;
     sim::WindowKeys windowKeys;
     std::vector<uint8_t> keys; // the window's codes for the next frame
@@ -331,6 +338,7 @@ int runWindowFlight(const Options& options)
                 if (pauseWhenLeft && !clock.paused)
                 {
                     clock.pause();
+                    sound.pause();
                     platform::log("The window was left: the flight paused");
                 }
                 break;
@@ -338,6 +346,7 @@ int runWindowFlight(const Options& options)
                 if (clock.paused)
                 {
                     clock.resumeAfterPause();
+                    sound.resume();
                     platform::log("Back in the window: the flight goes on");
                 }
                 break;
@@ -439,6 +448,7 @@ int runWindowFlight(const Options& options)
             frameUs = static_cast<int64_t>(platform::microseconds() - frameStart);
             ++frames;
             latestFrameUs = refreshUs;
+            sound.frame(world);
             if (modernMade)
             {
                 modern.takeFrame(pictures.snapshot()); // whatever is shown: the smooth motion keeps the latest steps
@@ -610,6 +620,7 @@ int runWindowFlight(const Options& options)
             frameTimes.add(record, gpuMeasured);
             frameTimes.flush(gpuTimer, false);
         }
+        sound.refresh();
         ++refreshes;
         if (displayClock != 0)
         {
@@ -696,6 +707,7 @@ int runWindowFlight(const Options& options)
     {
         platform::log(("Wrote " + options.frameTimes + ": " + std::to_string(refreshes) + " refreshes").c_str());
     }
+    sound.stop();
     gpuTimer.destroy();
     if (modernMade)
     {

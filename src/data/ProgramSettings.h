@@ -47,6 +47,20 @@ enum class SmoothSetting : uint8_t
     Predict
 };
 
+enum class SoundSetting : uint8_t
+{
+    Off,
+    Original, // the original's stream (11 kHz, 8 bits, its mixer)
+    Modern,   // the same sounds smooth at the device's rate
+};
+
+enum class SoundInterpolation : uint8_t
+{
+    Nearest,
+    Linear,
+    Cubic
+};
+
 struct ProgramSettings
 {
     // The multipliers' range (1: the original's reach and choice).
@@ -72,6 +86,13 @@ struct ProgramSettings
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
+    // The sound (the modern style the default: decisions.md 2026-12-20, "Two styles").
+    static constexpr uint32_t kLeastSoundLatency = 10;
+    static constexpr uint32_t kMostSoundLatency = 500;
+    SoundSetting sound = SoundSetting::Modern;
+    uint32_t soundVolume = 100; // %
+    uint32_t soundLatency = 40; // ms the modern sound is made ahead
+    SoundInterpolation soundInterpolation = SoundInterpolation::Cubic;
 
     bool operator==(const ProgramSettings&) const = default;
 };
@@ -112,5 +133,9 @@ bool rendererSettingOf(std::string_view name, RendererSetting& renderer);
 bool smoothSettingOf(std::string_view name, SmoothSetting& smooth);
 bool swapSettingOf(std::string_view name, SwapSetting& swap);
 bool lookSettingOf(std::string_view name, LookSetting& look);
+std::string_view soundSettingName(SoundSetting sound);
+std::string_view soundInterpolationName(SoundInterpolation interpolation);
+bool soundSettingOf(std::string_view name, SoundSetting& sound);
+bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolation);
 
 } // namespace reborn::data

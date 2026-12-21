@@ -198,6 +198,8 @@
     <ClCompile Include="..\..\src\data\FrameTimes.cpp" />
     <ClInclude Include="..\..\src\data\Png.h" />
     <ClCompile Include="..\..\src\data\Png.cpp" />
+    <ClInclude Include="..\..\src\data\Sound.h" />
+    <ClCompile Include="..\..\src\data\Sound.cpp" />
     <None Include="..\..\src\data\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

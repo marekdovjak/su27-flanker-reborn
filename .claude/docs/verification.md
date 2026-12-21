@@ -439,10 +439,11 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `smooth-off`, `smooth-interpolate`, `smooth-predict` | the settings' `smooth` |
 | `pacing-original` | `--frame-pacing original` at 144 Hz, interpolating: the frames by the original's pacing as it is (the others move them onto the steps' moments, `app.md` "A flight in the window") |
 | `gl-es2` | the window's context OpenGL ES 2.0 (`--gl es2`), at a display clock of 60 Hz, F12 twice (both renderers) |
+| `sound-original`, `sound-modern`, `sound-off` | the settings' `sound` (through SDL's dummy driver: the hidden window never sounds); the modern one at 144 Hz with the least latency, linear, half volume, F12 twice (`audio.md`) |
 
 **Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
-they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. Sound off
-joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 18 pass in Release (24 s, the two by
+they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. The sound's
+ways since the engine's sound (2026-12-21: the three pass in Release and Debug). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 18 pass in Release (24 s, the two by
 the wall clock about 5 s each, the rest about a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
 `windows-msvc`): the Linux and Mac parts build no app; Linux through Mesa in WSL when it runs there.
 
