@@ -161,8 +161,38 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         // The count of its stations' layout (its first word; a layout that does not read: none).
         const std::optional<int16_t> stations =
             record->stationLayout != 0 ? recordAt<int16_t>(*image, record->stationLayout) : std::nullopt;
-        tables.aircraftTypes[i] = {record->kind, record->flags, record->groundHeight,
-                                   stations ? *stations : int16_t{0}};
+        const std::optional<std::array<int16_t, kAircraftSpeedBands>> maxSpeeds =
+            recordAt<std::array<int16_t, kAircraftSpeedBands>>(*image, record->maxSpeeds);
+        const std::optional<std::array<int16_t, kAircraftPieces>> pieceKinds =
+            recordAt<std::array<int16_t, kAircraftPieces>>(*image, record->pieceKinds);
+        if (!maxSpeeds || !pieceKinds)
+        {
+            return std::nullopt;
+        }
+        AircraftTypeData& type = tables.aircraftTypes[i];
+        type.kind = record->kind;
+        type.flags = record->flags;
+        type.groundHeight = record->groundHeight;
+        type.stationCount = stations ? *stations : int16_t{0};
+        AircraftAiData& ai = type.ai;
+        ai.radarKind = record->radarKind;
+        ai.turnFactor = record->turnFactor;
+        ai.rollRate = record->rollRate;
+        ai.climbSine = record->climbSine;
+        ai.diveSine = record->diveSine;
+        ai.rotateSpeed = record->rotateSpeed;
+        ai.approachSpeed = record->approachSpeed;
+        ai.takeOffAcceleration = record->takeOffAcceleration;
+        ai.brakeAcceleration = record->brakeAcceleration;
+        ai.rotateAlpha = record->rotateAlpha;
+        ai.acceleration = record->acceleration;
+        ai.ceiling = record->ceiling;
+        ai.minSpeed = record->minSpeed;
+        ai.pitchRate = record->pitchRate;
+        ai.cornerSpeed = record->cornerSpeed;
+        ai.fuel = record->fuel;
+        ai.maxSpeeds = *maxSpeeds;
+        ai.pieceKinds = *pieceKinds;
     }
     for (size_t i = 0; i < kAirfieldSlots; ++i)
     {
@@ -223,8 +253,8 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
     {
         for (size_t i = 0; i < tables.sideKinds[t].size(); ++i)
         {
-            const std::optional<int16_t> kind = recordAt<int16_t>(
-                *image, kSideKindsAddress + static_cast<uint32_t>(16 * t + 2 * i));
+            const std::optional<int16_t> kind =
+                recordAt<int16_t>(*image, kSideKindsAddress + static_cast<uint32_t>(16 * t + 2 * i));
             tables.sideKinds[t][i] = kind ? *kind : int16_t{0};
         }
     }

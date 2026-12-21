@@ -1,7 +1,7 @@
 // The simulation's tables in the player's FSIM.LBB, read at their places (.claude/docs/data.md "FSIM.LBB as data"):
-// the aircraft types, the airfields, the weapon types, the gear's contact, the moving parts' travel, the clouds'
-// generator's first state and the clouds' kinds. Only what the simulation reads of each; nothing of the original is
-// copied.
+// the aircraft types (the AI's numbers too), the airfields, the weapon types, the gear's contact, the moving parts'
+// travel, the clouds' generator's first state and the clouds' kinds. Only what the simulation reads of each; nothing of
+// the original is copied.
 #pragma once
 
 #include "core/FixedMath.h"
@@ -39,8 +39,8 @@ inline constexpr uint32_t kFlightDataAddress = 0x463C50;     // the engines' and
 inline constexpr uint32_t kAtmosphereAddress = 0x465770;     // the atmosphere before any weather record
 
 // The pictures' pacing (.claude/docs/sim.md "The time loop").
-inline constexpr uint32_t kFrameLevelsAddress = 0x462BB0;   // 18 levels {period, spare, times} (32-bit ms and counts)
-inline constexpr uint32_t kFastTimeStepAddress = 0x462BA4;  // the fast time's first advance a picture (ms)
+inline constexpr uint32_t kFrameLevelsAddress = 0x462BB0;  // 18 levels {period, spare, times} (32-bit ms and counts)
+inline constexpr uint32_t kFastTimeStepAddress = 0x462BA4; // the fast time's first advance a picture (ms)
 
 inline constexpr size_t kAircraftTypes = 14;
 inline constexpr size_t kAirfieldSlots = 6;
@@ -55,18 +55,34 @@ inline constexpr size_t kFrameLevels = 18;
 
 #pragma pack(push, 1)
 
-// An aircraft type (0x63 bytes); the AI's numbers between are not read here.
+// An aircraft type (0x63 bytes). Speeds in the AI's speed units (an AI aircraft's speed), sines and cosines 2.14.
 struct REBORN_PACKED AircraftTypeRecord
 {
-    uint32_t kind;                     // the object kind its aircraft get
-    uint32_t flags;                    // the class (low 4 bits) and AircraftTypeFlag bits
-    std::array<char, 8> name;          // up to its first 0 byte
-    std::array<uint8_t, 0x2B> aiPart;  // the AI's numbers (+0x10..+0x3A)
-    int32_t groundHeight;              // the height its aircraft stand at on the ground
-    std::array<uint8_t, 0x18> aiPart2; // +0x3F..+0x56
-    uint32_t tableA;                   // addresses of the type's own tables
-    uint32_t stationLayout;            // its stations' layout
-    uint32_t tableC;
+    uint32_t kind;               // the object kind its aircraft get
+    uint32_t flags;              // the class (low 4 bits) and AircraftTypeFlag bits
+    std::array<char, 8> name;    // up to its first 0 byte
+    uint8_t unused10;            // read by nothing found
+    uint16_t radarKind;          // the AI's radar (0: none; its low 4 bits the radar warning's kind of it)
+    int32_t turnFactor;          // the AI's turn: its radius per speed squared, the bank it leans by
+    int32_t rollRate;            // the AI's largest roll rate
+    int32_t climbSine;           // the sine of the AI's steepest climb
+    int32_t diveSine;            // of its steepest dive (negative)
+    int32_t rotateSpeed;         // the take-off's speed where the nose comes up
+    int32_t approachSpeed;       // the landing's speed at the runway (more by the final's distance)
+    int32_t takeOffAcceleration; // the speed's change on the take-off roll
+    int32_t brakeAcceleration;   // on the roll-out (negative)
+    int32_t rotateAlpha;         // the angle of attack at the rotation and the touchdown
+    int32_t acceleration;        // the speed's change the AI flies with
+    int32_t groundHeight;        // the height its aircraft stand at on the ground
+    int32_t ceiling;             // the highest the AI climbs to, in 192 units
+    int32_t minSpeed;            // the AI's least indicated speed high up
+    int32_t pitchRate;           // the AI's pitch limit at sea level
+    int32_t cornerSpeed;         // the AI's pitch limit is highest at it
+    int32_t unused4F;            // read by nothing found
+    int32_t fuel;                // the AI's fuel at the start, in seconds
+    uint32_t maxSpeeds;          // 8 x 16-bit: the AI's largest speed by its height's band (height >> 16, at most 7)
+    uint32_t stationLayout;      // its stations' layout
+    uint32_t pieceKinds;         // 4 x 16-bit: the kinds of its pieces when it breaks apart
 };
 
 // An airfield's first part (its record is 0x80 bytes): when its runway is free again and its approach's base.
@@ -156,12 +172,28 @@ static_assert(sizeof(AircraftTypeRecord) == 0x63);
 static_assert(offsetof(AircraftTypeRecord, kind) == 0x00);
 static_assert(offsetof(AircraftTypeRecord, flags) == 0x04);
 static_assert(offsetof(AircraftTypeRecord, name) == 0x08);
-static_assert(offsetof(AircraftTypeRecord, aiPart) == 0x10);
+static_assert(offsetof(AircraftTypeRecord, unused10) == 0x10);
+static_assert(offsetof(AircraftTypeRecord, radarKind) == 0x11);
+static_assert(offsetof(AircraftTypeRecord, turnFactor) == 0x13);
+static_assert(offsetof(AircraftTypeRecord, rollRate) == 0x17);
+static_assert(offsetof(AircraftTypeRecord, climbSine) == 0x1B);
+static_assert(offsetof(AircraftTypeRecord, diveSine) == 0x1F);
+static_assert(offsetof(AircraftTypeRecord, rotateSpeed) == 0x23);
+static_assert(offsetof(AircraftTypeRecord, approachSpeed) == 0x27);
+static_assert(offsetof(AircraftTypeRecord, takeOffAcceleration) == 0x2B);
+static_assert(offsetof(AircraftTypeRecord, brakeAcceleration) == 0x2F);
+static_assert(offsetof(AircraftTypeRecord, rotateAlpha) == 0x33);
+static_assert(offsetof(AircraftTypeRecord, acceleration) == 0x37);
 static_assert(offsetof(AircraftTypeRecord, groundHeight) == 0x3B);
-static_assert(offsetof(AircraftTypeRecord, aiPart2) == 0x3F);
-static_assert(offsetof(AircraftTypeRecord, tableA) == 0x57);
+static_assert(offsetof(AircraftTypeRecord, ceiling) == 0x3F);
+static_assert(offsetof(AircraftTypeRecord, minSpeed) == 0x43);
+static_assert(offsetof(AircraftTypeRecord, pitchRate) == 0x47);
+static_assert(offsetof(AircraftTypeRecord, cornerSpeed) == 0x4B);
+static_assert(offsetof(AircraftTypeRecord, unused4F) == 0x4F);
+static_assert(offsetof(AircraftTypeRecord, fuel) == 0x53);
+static_assert(offsetof(AircraftTypeRecord, maxSpeeds) == 0x57);
 static_assert(offsetof(AircraftTypeRecord, stationLayout) == 0x5B);
-static_assert(offsetof(AircraftTypeRecord, tableC) == 0x5F);
+static_assert(offsetof(AircraftTypeRecord, pieceKinds) == 0x5F);
 static_assert(sizeof(AirfieldRecord) == 0x20);
 static_assert(offsetof(AirfieldRecord, busyUntil) == 0x06);
 static_assert(offsetof(AirfieldRecord, x) == 0x0A);
@@ -213,12 +245,39 @@ static_assert(offsetof(FlightDataRecord, aero) == 0x74);
 // The aircraft type flag the spawn reads: the group's aircraft are made together, each following the one before.
 inline constexpr uint32_t kAircraftTypeFlightTogether = 0x100;
 
+inline constexpr size_t kAircraftSpeedBands = 8; // the AI's largest speed by the height's band
+inline constexpr size_t kAircraftPieces = 4;     // the pieces an aircraft breaks into
+
+// What an AI aircraft of a type flies by (AircraftTypeRecord's fields of the same names).
+struct AircraftAiData
+{
+    uint16_t radarKind = 0;
+    int32_t turnFactor = 0;
+    int32_t rollRate = 0;
+    int32_t climbSine = 0;
+    int32_t diveSine = 0;
+    int32_t rotateSpeed = 0;
+    int32_t approachSpeed = 0;
+    int32_t takeOffAcceleration = 0;
+    int32_t brakeAcceleration = 0;
+    int32_t rotateAlpha = 0;
+    int32_t acceleration = 0;
+    int32_t ceiling = 0;
+    int32_t minSpeed = 0;
+    int32_t pitchRate = 0;
+    int32_t cornerSpeed = 0;
+    int32_t fuel = 0;
+    std::array<int16_t, kAircraftSpeedBands> maxSpeeds{};
+    std::array<int16_t, kAircraftPieces> pieceKinds{};
+};
+
 struct AircraftTypeData
 {
     uint32_t kind = 0;
     uint32_t flags = 0;
     int32_t groundHeight = 0;
     int16_t stationCount = 0; // its stations' layout's count (the picture's state words name their stores)
+    AircraftAiData ai{};
 };
 
 struct AirfieldData
@@ -344,7 +403,7 @@ struct SimTables
 };
 
 // The tables from the bytes of FSIM.LBB; nothing when the file is not a PE file holding them all (an address of a
-// slot outside the image included).
+// slot outside the image included, an aircraft type's speeds or pieces among them).
 std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim);
 
 } // namespace reborn::data

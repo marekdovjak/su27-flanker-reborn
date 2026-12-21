@@ -138,6 +138,12 @@
     <ClCompile Include="..\..\src\data\ObjectKinds.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\GroundUnitTypes.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\GroundUnitTypes.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\Model.h">
       <Filter>src\data</Filter>
     </ClInclude>

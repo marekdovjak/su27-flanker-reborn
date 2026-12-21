@@ -63,9 +63,12 @@ uint32_t at(uint32_t address)
 
 constexpr uint32_t kWeaponRecords = 0x467000;   // the test's weapon type records
 constexpr uint32_t kAirfieldRecords = 0x466000; // clear of the flight model's tables
+constexpr uint32_t kMaxSpeeds = 0x467800;       // the test's aircraft types' speeds by height, 16 bytes each
+constexpr uint32_t kPieceKinds = 0x467900;      // their pieces' kinds, 8 bytes each
 
-// A PE file with every table: airfield n at (n, 2n, 3n) * 1000, aircraft type n of kind 0x40 + n, weapon types 1 and
-// 2 present (the others not).
+// A PE file with every table: airfield n at (n, 2n, 3n) * 1000, aircraft type n of kind 0x40 + n (its AI's numbers
+// 0x100 * n + their offset, its speeds 700 + 10 * band + n, its pieces' kinds 276 + piece + n), weapon types 1 and 2
+// present (the others not).
 void makeFile()
 {
     gFile = File{};
@@ -93,6 +96,24 @@ void makeFile()
         put32(type, 0x40 + n);
         put32(type + 4, n == 0 ? 0x3B6 : n);
         put32(type + 0x3B, 100 + n);
+        put16(type + 0x11, 0x1001 + n);
+        for (uint32_t field = 0x13; field < 0x57; field += 4)
+        {
+            if (field != 0x3B)
+            {
+                put32(type + field, 0x100 * n + field);
+            }
+        }
+        put32(type + 0x57, kMaxSpeeds + 0x10 * n);
+        put32(type + 0x5F, kPieceKinds + 8 * n);
+        for (uint32_t band = 0; band < kAircraftSpeedBands; ++band)
+        {
+            put16(at(kMaxSpeeds + 0x10 * n + 2 * band), 700 + 10 * band + n);
+        }
+        for (uint32_t piece = 0; piece < kAircraftPieces; ++piece)
+        {
+            put16(at(kPieceKinds + 8 * n + 2 * piece), 276 + piece + n);
+        }
     }
     for (uint32_t n = 0; n < 7; ++n)
     {
@@ -181,6 +202,28 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK((tables->aircraftTypes[0].flags & kAircraftTypeFlightTogether) != 0);
     CHECK(tables->aircraftTypes[13].kind == 0x40 + 13);
     CHECK(tables->aircraftTypes[13].groundHeight == 113);
+    const AircraftAiData& ai = tables->aircraftTypes[3].ai;
+    CHECK(ai.radarKind == 0x1004);
+    CHECK(ai.turnFactor == 0x313);
+    CHECK(ai.rollRate == 0x317);
+    CHECK(ai.climbSine == 0x31B);
+    CHECK(ai.diveSine == 0x31F);
+    CHECK(ai.rotateSpeed == 0x323);
+    CHECK(ai.approachSpeed == 0x327);
+    CHECK(ai.takeOffAcceleration == 0x32B);
+    CHECK(ai.brakeAcceleration == 0x32F);
+    CHECK(ai.rotateAlpha == 0x333);
+    CHECK(ai.acceleration == 0x337);
+    CHECK(ai.ceiling == 0x33F);
+    CHECK(ai.minSpeed == 0x343);
+    CHECK(ai.pitchRate == 0x347);
+    CHECK(ai.cornerSpeed == 0x34B);
+    CHECK(ai.fuel == 0x353);
+    CHECK(ai.maxSpeeds[0] == 703);
+    CHECK(ai.maxSpeeds[7] == 773);
+    CHECK(ai.pieceKinds[0] == 279);
+    CHECK(ai.pieceKinds[3] == 282);
+    CHECK(tables->aircraftTypes[13].ai.maxSpeeds[7] == 783);
     CHECK(tables->airfields[0].position.x == 0);
     CHECK(tables->airfields[5].busyUntil == 35);
     CHECK(tables->airfields[5].position.x == 5000);
@@ -234,6 +277,21 @@ TEST_CASE("sim tables: the engines' first row not a row of the thrust table")
     CHECK_FALSE(readSimTables(gFile).has_value());
     makeFile();
     put32(at(kFlightDataAddress), kThrustTableAddress + 8 * 0x14);
+    CHECK_FALSE(readSimTables(gFile).has_value());
+}
+
+TEST_CASE("sim tables: an aircraft type's speeds or pieces outside the image")
+{
+    makeFile();
+    put32(at(kAircraftTypesAddress + 5 * 0x63 + 0x57), 0); // no speeds
+    CHECK_FALSE(readSimTables(gFile).has_value());
+
+    makeFile();
+    put32(at(kAircraftTypesAddress + 13 * 0x63 + 0x5F), kBase + 0x500000); // past every section
+    CHECK_FALSE(readSimTables(gFile).has_value());
+
+    makeFile();
+    put32(at(kAircraftTypesAddress + 0x57), 0x467FF8); // the speeds run past the end of their section's data
     CHECK_FALSE(readSimTables(gFile).has_value());
 }
 

@@ -12,7 +12,7 @@ into the form the original draws text from (`pictures.md`); this project's state
 the mission and track files read with their records and a track's step records (`mission.md`); the map's blocks read
 with their heights, tiles, meshes and cells' objects (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
 airfields, weapon types, the gear's contact, the moving parts, the clouds) and the object kinds of `SHPLIB.LBB`'s
-`shplib.bin` (M3 step 4); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
+`shplib.bin` (M3 step 4); the aircraft types' AI numbers and the ground units' tables (M6a step 2); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
 keys of the time of day and the HUD's layout (`models.md`, M4 step 4); the player's settings file `su27.ini`, its object
 detail (M4 step 8, "The settings"). It reads no file itself: the program reads them
 through the platform and gives `data` the bytes.
@@ -50,6 +50,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/Map.h`, `src/data/Map.cpp` — the map's blocks (`map.md`).
 - `src/data/SimTables.h`, `src/data/SimTables.cpp` — the simulation's tables of `FSIM.LBB` ("FSIM.LBB as data").
 - `src/data/ObjectKinds.h`, `src/data/ObjectKinds.cpp` — the object kinds of `shplib.bin` ("The object kinds").
+- `src/data/GroundUnitTypes.h`, `src/data/GroundUnitTypes.cpp` — the ground unit types, the radar types and the mount
+  types of `FSIM.LBB` ("The ground unit types").
 - `src/data/Model.h`, `src/data/Model.cpp`, `src/data/Symbol.h`, `src/data/Symbol.cpp`, `src/data/PictureTables.h`,
   `src/data/PictureTables.cpp`, `src/data/TimeOfDay.h`, `src/data/TimeOfDay.cpp`, `src/data/HudLayout.h`,
   `src/data/HudLayout.cpp` — the picture's data (`models.md`).
@@ -91,10 +93,11 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the sine's first quarter | `0x462454` | 258 unsigned 16-bit | `readTrigTables` |
 | the arctangent of 0 to 1 | `0x462658` | 257 unsigned 16-bit | `readTrigTables` |
 | the game's palette, its count for the nearest colour, the cockpit's kept colours | `0x47E380`, `0x462418`, `0x4632A0` | 236 RGB, a 32-bit count, 7 records (`pictures.md`) | `readGamePalette` |
-| the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the height on the ground (`+0x3B`), the stations' layout (`+0x5B`; its first 16 bits the count of stations, the model's stores' words: `scene.md` "The frame snapshot") | `readSimTables` |
+| the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the AI's numbers (`+0x11`..`+0x53`, "The aircraft types' AI numbers"), the height on the ground (`+0x3B`), the AI's largest speeds (`+0x57`, an address), the stations' layout (`+0x5B`; its first 16 bits the count of stations, the model's stores' words: `scene.md` "The frame snapshot"), the pieces' kinds (`+0x5F`, an address) | `readSimTables` |
 | the airfields | `0x463708` | 6 addresses of records of `0x80` bytes: when the runway is free again (`+6`), the reference point (`+0xA`), the length to the touchdown (`+0x16`), the heading (`+0x1E`, 16 bits) | `readSimTables` |
 | the sixth airfield of the files below `FM15` | `0x463608` | one such record | `readSimTables` |
-| the ground unit types | `0x468B90` | 30 records of `0x24` bytes: the kind (16 bits, `+0`), the name (`+2`), the class (`+0x12`, "The ground unit types"), the sensor's radar type (`+0x14`, an address), the weapon mounts (a count `+0x18`, an address `+0x1A`), the fire channels' radar types (a count `+0x1E`, an address `+0x20`) | **planned** (M6a) |
+| the ground unit types | `0x468B90` | 30 records of `0x24` bytes: the kind (16 bits, `+0`), the name (`+2`), the class (`+0x12`, "The ground unit types"), the sensor's radar type (`+0x14`, an address), the weapon mounts (a count `+0x18`, an address `+0x1A`), the fire channels' radar types (a count `+0x1E`, an address `+0x20`) | `readGroundUnitTables` |
+| the radar types, the mount types | `0x467E48`, `0x4681C8` | 14 records of `0x40` bytes, 19 of `0x28` ("The ground unit types") | `readGroundUnitTables` |
 | the weapon types | `0x467D30` | 70 addresses (0: none) of records: the category in the kind's bits 8..15 (`+1`), the mass (`+0x1E`), the drag (`+0x22`, a byte), the pylon's kind (`+0x23`), the shot's kind (`+0x2D`) | `readSimTables` |
 | the gear's contact | `0x463B84` | the flight path's height on the ground, the drawn pose's height (32-bit), the contact point (3 × 16-bit) | `readSimTables` |
 | the moving parts' travel | `0x465948` | 7 × 16-bit | `readSimTables` |
@@ -158,14 +161,88 @@ name without its end.
 
 ## The ground unit types
 
-**Planned** (M6a, `sim.md` "Ground objects and units"); **read** 2026-12-21. A unit record's type below `0x1E` indexes
-`FSIM.LBB`'s ground unit types. The class's low 4 bits pick what the load makes: 1 a combat unit, 2 a launcher, 3 a
-launcher with a radar, 4 a search radar, 5 a track radar, 6 a search-and-track radar, 7 an early-warning radar; bit
-`0x10` puts a SAM site over it. SCE 1.5's 30 types: 19 combat units (the guns, the short-range SAM vehicles and every
-ship), 3 launchers, 1 launcher with a radar, 2 search radars and 1 search-and-track radar each under a SAM site, 1
-track radar, 3 early-warning radars. The radar types, the mounts' entries and their weapons are records the addresses
-point at, read with them; the aircraft types' fields the AI flies by (its speeds, rates, climb) join the aircraft
-types' row with M6a.
+**Read** 2026-12-21; SCE 1.5's tables read whole by `readGroundUnitTables` (M6a step 2); what the simulation makes of
+them: `sim.md` "Ground objects and units" (**planned**). A unit record's type below `0x1E` indexes `FSIM.LBB`'s 30
+ground unit types. A type's addresses point at records of three tables; this program keeps each as the index of its
+record (a radar type, a mount type, a weapon type's slot) and refuses a file where one points at no record of its table.
+
+**A ground unit type** (`0x24` bytes): the object kind its units are (16 bits), the name (16 bytes up to a 0 byte), the
+class flags, the sensor's radar type (0: none), the weapon mounts (a count, the first mount's address, the others after
+it) and the fire channels (a count, the address of a list of radar types' addresses, one per channel). The class's low
+4 bits pick what the load makes and which parts it reads: 1 a combat unit (the sensor, every mount and channel), 2 a
+launcher (its first mount), 3 a launcher with a radar (its first channel, its first mount), 4 a search radar (the
+sensor), 5 a track radar (its first channel), 6 a search-and-track radar (its first channel, the sensor), 7 an
+early-warning radar (the sensor); 0 nothing more; bit `0x10` puts a SAM site over it. The fire channels' list is also
+the system's identity: the types with the same list are one system, whose launchers and radars a SAM site links (the
+Kub's launcher and radar, the Buk's three, the S-300's three; a launcher's list has no channel, only the identity). SCE
+1.5's 30 types: 19 combat units (the guns, the short-range SAM vehicles and every ship), 3 launchers, 1 launcher with a
+radar, 2 search radars and 1 search-and-track radar each under a SAM site, 1 track radar, 3 early-warning radars; 82
+mounts and 45 fire channels together (this program keeps at most 128 and 64).
+
+**A radar type** (`0x40` bytes; the reach and the limits of what a sensor or a fire channel sees):
+
+| Offset | Size | What |
+|---|---|---|
+| `0x00` | 16 | the flags: the low 4 bits the radar warning's kind it shows as; `0x10` a radar (its reach by the target's size and jamming), `0x20` a sight (by the target's jamming alone), `0x400` early warning (its contacts go to its side's table) |
+| `0x02` | 32 | the targets a fire channel of it holds at once (1, 4 or 6) |
+| `0x06`, `0x0A` | 32 each | the search's farthest and nearest target |
+| `0x0E`, `0x12` | 32 each | the highest and the lowest target (the lowest less near the unit) |
+| `0x16`, `0x1A` | 32 each | the track's farthest and nearest target |
+| `0x1E`, `0x22` | 32 each | the fastest target the search sees, the slowest any sees |
+| `0x26` | 32 | the steps from one search to the next |
+| `0x2A` | 32 | a fire channel's target is held so long after it was last seen |
+| `0x2E` | 32 | a fire channel sees its targets within this cosine of its antenna (2.14) |
+| `0x32` | 32 | the sine of the highest elevation it looks at |
+| `0x36` | 32 | a combat unit gives a contact this near to a fire channel of it (its low bit left out) |
+| `0x3A` | 6 bytes | read by nothing found |
+
+Of SCE 1.5's three early-warning radars two have the early-warning flag; the 76N6's sensor is the S-300's search
+radar's type, which has not (**read**: its contacts are not reported to its side).
+
+**A mount type** (`0x28` bytes): its reach (32 bits; bit 0 a gun, the rest the range), the weapon type's address (one of
+the weapon types' slots: SCE 1.5's are its SAMs, category 4, and its guns, category 1), the rounds it holds, the steps
+at least between two launches (a gun's pause between bursts), the sines of the highest and the lowest elevation it
+fires at, the steps until a launcher that fired its last round is full again (32 bits each), its muzzle's length along
+the aim (16 bits); `0x1E`..`0x27` read by nothing found. **A mount** (`0x12` bytes): its mount type's address, its place
+on the unit in the unit's axes (3 × 16 bits), the cosine its aim is kept within of the unit's nose (0: anywhere), the
+side it is kept off (-1 or 1, 0 either; 16 bits each), the radar type of the fire channel that directs it (an address).
+
+Tests (`tests/unit/data/GroundUnitTypesTests.cpp`, every platform): a PE file written by the test with the three
+tables where SCE 1.5 has them; types without lists; a list, a sensor, a mount's type or radar, a fire channel or a
+weapon that points at no record of its table or outside the image; more mounts or channels than are kept; a file cut
+short. With the game (`tests/unit/data/GroundUnitTypesGameTests.cpp`): every type of SCE 1.5 read, the classes'
+counts and parts, each mount directed by a fire channel of its system, every kind kept by `shplib.bin`, every mount's
+weapon a weapon type of its category.
+
+## The aircraft types' AI numbers
+
+**Read** 2026-12-21; read by `readSimTables` with the aircraft type (`AircraftAiData`); what an AI aircraft does with
+them: `sim.md` "AI aircraft" (**planned**). Speeds in an AI aircraft's speed's units, sines 2.14:
+
+| Offset | Size | What |
+|---|---|---|
+| `0x10` | 8 | read by nothing found |
+| `0x11` | 16 | the AI's radar (0: none; SCE 1.5: `0x1001` the Su-27, MiG-29, F-15, `0x2001` the MiG-31; its low 4 bits the radar warning's kind of it) |
+| `0x13` | 32 | the turn: its radius per speed squared, the bank the AI leans by |
+| `0x17` | 32 | the largest roll rate |
+| `0x1B`, `0x1F` | 32 each | the sines of the steepest climb and dive (negative) |
+| `0x23` | 32 | the take-off's speed where the nose comes up |
+| `0x27` | 32 | the landing's speed at the runway (more by the final's distance); the least speed near the ground is the smaller of the two |
+| `0x2B`, `0x2F` | 32 each | the speed's change on the take-off roll and on the roll-out (negative) |
+| `0x33` | 32 | the angle of attack at the rotation and the touchdown |
+| `0x37` | 32 | the speed's change the AI flies with |
+| `0x3F` | 32 | the ceiling, in 192 units (the Su-27: 13.5 km) |
+| `0x43` | 32 | the least indicated speed high up |
+| `0x47` | 32 | the pitch limit at sea level (by the air's density) |
+| `0x4B` | 32 | the corner speed: the pitch limit is highest at it |
+| `0x4F` | 32 | read by nothing found |
+| `0x53` | 32 | the fuel at the start, in seconds |
+| `0x57` | 32 | the address of 8 × 16 bits: the largest speed by the height's band (the height `>> 16`, at most 7) |
+| `0x5F` | 32 | the address of 4 × 16 bits: the kinds of the pieces it breaks into (M6d) |
+
+A file whose type's speeds or pieces do not read is refused. Tests: `tests/unit/data/SimTablesTests.cpp` (every field
+at its place, the speeds or the pieces outside the image) and, with the game, `GroundUnitTypesGameTests.cpp` (every
+type's numbers in their ranges, its pieces' kinds kept).
 
 ## The settings
 

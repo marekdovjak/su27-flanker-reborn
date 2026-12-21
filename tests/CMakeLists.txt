@@ -41,6 +41,8 @@ add_executable(reborn_unit_tests
   unit/sim/GroundTests.cpp
   unit/sim/GroundGameTests.cpp
   unit/data/SimTablesTests.cpp
+  unit/data/GroundUnitTypesTests.cpp
+  unit/data/GroundUnitTypesGameTests.cpp
   unit/data/ObjectKindsTests.cpp
   unit/sim/WorldTests.cpp
   unit/sim/WorldGameTests.cpp
@@ -109,7 +111,7 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
-    unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
+    unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
     unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp unit/audio/SoundGameTests.cpp
     PROPERTIES

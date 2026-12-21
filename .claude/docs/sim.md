@@ -540,10 +540,11 @@ ground units and ships never move: they are made at the load and changed only by
   the ids 2..9: its radar is 10 and its enemy aircraft 11, as the reference has them).
 - **Type below `0x1E`**: with `0x40` one in eight is not there and the skill is drawn ("A mission loaded"); the skill
   held to the head's limits; its side's contacts made ("The sides' contacts"); then by the type's class
-  (`data.md` "The ground unit types"): with bit `0x10` first a SAM site, which links the radars and launchers near
-  it (M6b); then by the low 4 bits a combat unit (1: the guns, the SAM vehicles, every ship; a sensor, weapon mounts
-  and fire channels), a launcher (2), a launcher with a radar (3), a search (4), track (5) or search-and-track radar
-  (6), an early-warning radar (7); 0 makes nothing more. Each is added (an id). Its kind is the type's.
+  (`data.md` "The ground unit types", read by `data`'s `readGroundUnitTables`): with bit `0x10` first a SAM site,
+  which links the radars and launchers near it of the same system (the types with the same fire channels' list;
+  M6b); then by the low 4 bits a combat unit (1: the guns, the SAM vehicles, every ship; a sensor, weapon mounts and
+  fire channels), a launcher (2), a launcher with a radar (3), a search (4), track (5) or search-and-track radar (6),
+  an early-warning radar (7); 0 makes nothing more. Each is added (an id). Its kind is the type's.
 - **The map cell**: any ground object added goes into the cell its position falls in (`>> 17` each way), its entry's
   place the position less the block's origin `>> 3`, its heading from its axes, its kind and health; its height is
   its kind's (the entry's, `<< 3` its position's), not the ground's; its flags' low 11 bits become the kind's. The
@@ -563,8 +564,9 @@ ground units and ships never move: they are made at the load and changed only by
 
 **Planned** (M6a); **read** 2026-12-21. A table per side (0..4), made when a unit or a flight group of the side is
 read: an entry per enemy aircraft known, its id, the clock it was last seen at, its place and, when it moves, its
-heading. A sensor that sees an enemy aircraft reports it there (a ground unit's search here; the AWACS's and the AI's
-radars, M6b), and the radar's search tells the aircraft it sees by a message (the radar warning, `flight-model.md`
+heading. A sensor that sees an enemy aircraft reports it there (a ground unit's search whose radar type has the
+early-warning flag here: two of SCE 1.5's three early-warning radars, `data.md` "The ground unit types"; the AWACS's
+and the AI's radars, M6b), and the radar's search tells the aircraft it sees by a message (the radar warning, `flight-model.md`
 "The warnings"). The side's event runs every `0xA8` steps: a side that knows every object (the table's flag `0x80`)
 refreshes each entry from its object and drops the gone; any other drops the entries not seen for `0xA8` steps and
 clears the object's mark of being known by that side. Read by a task-4 group's spawn ("Flight groups": an enemy
@@ -587,7 +589,9 @@ aircraft of its side's table near its point) and by the AI's choice of targets (
 
 ## AI aircraft
 
-**Planned** (M6a, their flight; their decisions M6b); **read** 2026-12-21.
+**Planned** (M6a, their flight; their decisions M6b); **read** 2026-12-21. Their type's numbers (speeds, rates, climb,
+the take-off's and the landing's, the ceiling, the fuel, the largest speeds by height) are read by `data` with the
+aircraft types (`data.md` "The aircraft types' AI numbers").
 
 - **Made** by their flight group's spawn ("Flight groups") as the player's is, in the air or on a runway: a task-4
   group (the ground alert) takes off only when its side's contacts hold an enemy aircraft near its point; at most two
