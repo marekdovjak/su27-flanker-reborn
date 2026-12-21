@@ -236,6 +236,14 @@ with M8.
   `tools/compare-pictures.sh`: from EKA2L1 the frames come back too (and are checked against their digests), from a
   phone only the two lists (the frames, about 130 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Ends
   with 1 unless every flight of every build ran and equals its reference, and every picture the base's.
+- **The demo-track player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
+  Symbian part (`PlayerSymbian.cpp`: the window, the flight's thread, the exit keys) and the portable part
+  (`PlayerRun.cpp`), joined by `PlayerBridge.h` as the headless program's are. `tools/symbian/player/run-player.sh
+  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
+  `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
+  EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
+  pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
+  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone).
 
 ## The local check
 
