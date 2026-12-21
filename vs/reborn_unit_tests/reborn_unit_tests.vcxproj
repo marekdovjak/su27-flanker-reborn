@@ -203,6 +203,10 @@
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\SimTablesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\GroundUnitTypesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\GroundUnitTypesGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\ObjectKindsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldGameTests.cpp">

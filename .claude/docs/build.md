@@ -348,7 +348,8 @@ on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` 
 (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
 `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
-`GroundGameTests.cpp`, `WorldGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp`,
+`GroundGameTests.cpp`, `WorldGameTests.cpp`, `GroundUnitTypesGameTests.cpp`, `ReferenceFramesGameTests.cpp`,
+`OverlayFramesGameTests.cpp`,
 `WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `SoundGameTests.cpp`, `OutsideLookGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
 directly. The game tests take the game folder through a function that gives an empty path without it (`gameDir()`),
 never `std::filesystem::path(kGameDir)` of a null pointer (Traps). A new portable test file also goes into
