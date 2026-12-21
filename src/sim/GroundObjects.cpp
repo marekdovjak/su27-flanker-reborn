@@ -4,6 +4,8 @@
 #include "core/X86.h"
 #include "sim/World.h"
 
+#include <new>
+
 namespace reborn::sim
 {
 
@@ -215,6 +217,59 @@ uint32_t systemOf(const World& world, const GroundObject& unit)
 }
 } // namespace
 
+void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail)
+{
+    cells.reset(files, kinds, objectDetail);
+    objectCount = 0;
+    channelCount = 0;
+    mountCount = 0;
+    full = false;
+}
+
+GroundObject* GroundStore::newObject()
+{
+    if (objectCount == objects.size())
+    {
+        full = true;
+        return nullptr;
+    }
+    GroundObject* object = &objects[objectCount++];
+    object->~GroundObject();
+    return new (object) GroundObject();
+}
+
+bool GroundStore::newChannels(size_t count, uint16_t& first)
+{
+    if (count > channels.size() - channelCount)
+    {
+        full = true;
+        return false;
+    }
+    first = static_cast<uint16_t>(channelCount);
+    for (size_t i = 0; i < count; ++i)
+    {
+        channels[channelCount + i] = UnitChannel{};
+    }
+    channelCount += count;
+    return true;
+}
+
+bool GroundStore::newMounts(size_t count, uint16_t& first)
+{
+    if (count > mounts.size() - mountCount)
+    {
+        full = true;
+        return false;
+    }
+    first = static_cast<uint16_t>(mountCount);
+    for (size_t i = 0; i < count; ++i)
+    {
+        mounts[mountCount + i] = UnitMount{};
+    }
+    mountCount += count;
+    return true;
+}
+
 bool GroundObject::hasSensor() const
 {
     return unitClass == GroundClass::Combat || unitClass == GroundClass::SearchRadar ||
@@ -231,10 +286,10 @@ void updateCell(World& world, GroundObject& object)
     CellList* list = nullptr;
     if (object.cellIndex >= 0)
     {
-        list = world.cells.cell(object.cellZ, object.cellX, true);
+        list = world.groundStore->cells.cell(object.cellZ, object.cellX, true);
         if (list != nullptr && object.cellZ == blockZ && object.cellX == blockX)
         {
-            CellEntry& e = world.cells.entry(*list, object.cellIndex);
+            CellEntry& e = world.groundStore->cells.entry(*list, object.cellIndex);
             e.z = z;
             e.x = x;
             e.y = y;
@@ -243,7 +298,7 @@ void updateCell(World& world, GroundObject& object)
         {
             if (list != nullptr)
             {
-                world.cells.remove(*list, object.cellIndex);
+                world.groundStore->cells.remove(*list, object.cellIndex);
             }
             object.cellIndex = -1;
         }
@@ -252,18 +307,18 @@ void updateCell(World& world, GroundObject& object)
     {
         object.cellZ = blockZ;
         object.cellX = blockX;
-        list = world.cells.cell(blockZ, blockX, true);
+        list = world.groundStore->cells.cell(blockZ, blockX, true);
         // (The entry's first heading, the nose's, is overwritten below.)
         const int32_t index =
-            list != nullptr ? world.cells.add(*list, static_cast<uint16_t>(object.kind), z, x, y, 0) : -1;
+            list != nullptr ? world.groundStore->cells.add(*list, static_cast<uint16_t>(object.kind), z, x, y, 0) : -1;
         if (index < 0)
         {
             return; // this code's limit (MapCells::lost): the object stays out of its cell
         }
         object.cellIndex = index;
-        world.cells.entry(*list, index).object = &object;
+        world.groundStore->cells.entry(*list, index).object = &object;
     }
-    CellEntry& e = world.cells.entry(*list, object.cellIndex);
+    CellEntry& e = world.groundStore->cells.entry(*list, object.cellIndex);
     const data::ObjectKind& k = kindOf(world, object.kind);
     e.heading = static_cast<int16_t>(object.heading);
     e.kind = static_cast<uint16_t>(object.kind);
@@ -287,6 +342,10 @@ void addGroundObject(World& world, GroundObject& object)
 
 bool readUnitRecord(World& world, const data::UnitRecord& in)
 {
+    if (world.groundStore == nullptr)
+    {
+        return false;
+    }
     data::UnitRecord record = in;
     if ((record.flags & kUnitDestroyed) != 0)
     {
@@ -301,9 +360,9 @@ bool readUnitRecord(World& world, const data::UnitRecord& in)
         updateCell(world, wreck);
         if (wreck.cellIndex >= 0)
         {
-            if (CellList* list = world.cells.cell(wreck.cellZ, wreck.cellX, true))
+            if (CellList* list = world.groundStore->cells.cell(wreck.cellZ, wreck.cellX, true))
             {
-                world.cells.entry(*list, wreck.cellIndex).object = nullptr;
+                world.groundStore->cells.entry(*list, wreck.cellIndex).object = nullptr;
             }
         }
         return true;
@@ -425,8 +484,8 @@ void GroundObject::link(World& world)
 {
     linked = true;
     const uint32_t system = systemOf(world, *this);
-    const NearestGround nearest = findNearestGround(world.cells, world.game.kinds, pose.position.z, pose.position.x,
-                                                    kSearchRadarReach, kTargetKindFlag, 0);
+    const NearestGround nearest = findNearestGround(world.groundStore->cells, world.game.kinds, pose.position.z,
+                                                    pose.position.x, kSearchRadarReach, kTargetKindFlag, 0);
     if (GroundObject* found = nearest.object;
         found != nullptr && found->side == side && systemOf(world, *found) == system)
     {
@@ -443,7 +502,7 @@ void GroundObject::link(World& world)
             }
         }
     }
-    GroundQuery query(world.cells, world.game.kinds, pose.position, kSystemReach, kTargetKindFlag);
+    GroundQuery query(world.groundStore->cells, world.game.kinds, pose.position, kSystemReach, kTargetKindFlag);
     while (query.next())
     {
         GroundObject* unit = query.object();
@@ -536,8 +595,12 @@ StepResult GroundObject::samSiteStep(World& world)
 
 uint32_t TargetMark::run(World& world)
 {
+    if (world.groundStore == nullptr)
+    {
+        return 0;
+    }
     const NearestGround nearest =
-        findNearestGround(world.cells, world.game.kinds, record.z, record.x, kRadius, kTargetKindFlag, 0);
+        findNearestGround(world.groundStore->cells, world.game.kinds, record.z, record.x, kRadius, kTargetKindFlag, 0);
     // A map's own object found has no ground object of its own: the one the original makes for it is let go at once,
     // so the mark stays on nothing.
     if (GroundObject* object = nearest.object)

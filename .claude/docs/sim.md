@@ -40,7 +40,7 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/MapCells.h`, `src/sim/MapCells.cpp` — the map's cells and their objects as the simulation keeps them, the
   query of the ground's objects and the nearest one, a hit on the map's objects, a crater.
 - `src/sim/GroundObjects.h`, `src/sim/GroundObjects.cpp` — the mission's ground objects and units made from their
-  records, their map cells, their steps so far, the SAM site, the target mark.
+  records, their map cells, their steps so far, the SAM site, the target mark; the ground store that holds them.
 - `src/sim/Airfields.h`, `src/sim/Airfields.cpp` — the airfields, the nearest one, the runway claimed, a group placed.
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values.
 - `src/sim/FlightGroup.h`, `src/sim/FlightGroup.cpp` — a flight group read and its spawn; the failure event.
@@ -483,8 +483,11 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   | `0xC`, `0x15`, `0x16` | a target mark's event, a map hit applied, a crater placed ("The mission's targets, hits and craters") |
   | `0x1E` | the callsign: counted (the debriefing's, M6d) |
 
-  The map's cells start empty and each sub-block is read when first asked for (`LoadOptions::mapFiles`: the map in the
-  map's slot, `usesDemoMap`); the ground (`LoadOptions::ground`) gives a crater its height. `LoadResult` counts the
+  The ground objects, their units' parts and the map's cells live in the caller's `GroundStore`
+  (`LoadOptions::groundStore`, about 1.1 MB in 32 bits, apart from the world's 0.2 MB; without one a file with ground
+  objects, target marks, map hits or craters does not load). The map's cells start empty and each sub-block is read
+  when first asked for (`LoadOptions::mapFiles`: the map in the map's slot, `usesDemoMap`); the ground
+  (`LoadOptions::ground`) gives a crater its height. `LoadResult` counts the
   unit records read and the ground objects they made, the target marks, map hits, craters and other records.
 
 ## Flight groups
@@ -601,8 +604,10 @@ reads it, in the file's order (`readUnitRecord`):
   sub-block read from the map when first asked for, the original's whether its cache held it or not (a sub-block the
   map has not is none, unless an add holds it: an empty one then). A list adds into the first free entry from the
   last one added on, round; full, it grows by 8 entries. This code keeps every sub-block it read for the flight (the
-  original's cache of 1,200 evicts: "What the simulation reads from the picture"), at most 1,024 and 65,536 entries
-  (the map: 525 and 83,459); more is logged and ends the run.
+  original's cache of 1,200 evicts: "What the simulation reads from the picture"), at most 256 sub-blocks and
+  16,384 entries (the map: 525 and 83,459; a game's file at its load and first 32 steps at most 96 and 9,452); more is
+  logged and ends the run. The units' lists (`GroundStore`): at most 2,048 ground objects, 1,024 fire channels and
+  2,048 weapon mounts (the game's files: 843, 216, 366); more fails the load.
 - **The query** (`GroundQuery`): the cells of the square of the radius around a point, x outer, z inner, each list in
   its order; an entry of a kind with every flag asked (the flags sign-extended against the kind's), whose distance
   (`ApproxLength3` of the z and x differences and the point's height, each `>> 3`) is below the radius `>> 3`; the
@@ -702,7 +707,8 @@ memory kept until the run ends, a counter for the steps' times; and optionally a
 predicted. It does what `app.md` "A flight without a window"
 describes (the game's data loaded, the file read and loaded into a world, the ground from the map's slot, the frames by
 "The time loop", the trace's head and end, the log's lines) and allocates nothing itself: the game's data, the world,
-the ground, the readers, the keys, the clock's times and every map block read come from the host's memory (each map
+the ground, the ground store, the readers, the keys, the clock's times and every map block read come from the host's
+memory (each map
 block read once and kept, at most 2,048; one more ends the run with an error, never a different flight). With `--time`
 each step is timed (from its frame's start or the step before, without the trace's record) and the log says the
 slowest step, its number, the average and the sum.
@@ -794,7 +800,8 @@ fields only the reference has and does not compare them: the AI's, the trails' a
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
   loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder
-  loads and runs 32 steps (345 files, the player placed in 296); every track played with its records to its end (124,
+  loads over its map and runs 32 steps (345 files, the player placed in 296; the map's cells and the units' lists
+  within this code's limits, the most of one file said); every track played with its records to its end (124,
   9 of them by their own quit; none left empty: the ground objects stay in the world after the player's flight
   ended against what is not made yet: its stores' release, its damage, the ground, which this test has not).
 - `tests/unit/sim/GroundObjectsTests.cpp` (every platform): a static object and a unit of every class placed (ids,

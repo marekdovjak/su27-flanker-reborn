@@ -34,7 +34,8 @@ std::string_view loadErrorText(LoadError error)
     case LoadError::TooManyFailures:
         return "more failure records than this program keeps";
     case LoadError::TooManyGroundObjects:
-        return "more ground objects, or more of their fire channels or weapon mounts, than this program keeps";
+        return "more ground objects, or more of their fire channels or weapon mounts, than this program keeps (or no "
+               "room given for them)";
     case LoadError::TooManyTargetMarks:
         return "more target marks than this program keeps";
     }
@@ -82,36 +83,17 @@ FailureEvent* World::newFailure()
 
 GroundObject* World::newGroundObject()
 {
-    if (groundCount_ == grounds_.size())
-    {
-        groundListsFull = true;
-        return nullptr;
-    }
-    return &grounds_[groundCount_++];
+    return groundStore != nullptr ? groundStore->newObject() : nullptr;
 }
 
 bool World::newUnitChannels(size_t count, uint16_t& first)
 {
-    if (count > unitChannels_.size() - unitChannelCount_)
-    {
-        groundListsFull = true;
-        return false;
-    }
-    first = static_cast<uint16_t>(unitChannelCount_);
-    unitChannelCount_ += count;
-    return true;
+    return groundStore != nullptr && groundStore->newChannels(count, first);
 }
 
 bool World::newUnitMounts(size_t count, uint16_t& first)
 {
-    if (count > unitMounts_.size() - unitMountCount_)
-    {
-        groundListsFull = true;
-        return false;
-    }
-    first = static_cast<uint16_t>(unitMountCount_);
-    unitMountCount_ += count;
-    return true;
+    return groundStore != nullptr && groundStore->newMounts(count, first);
 }
 
 void World::setClock(uint32_t steps)
@@ -202,7 +184,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         ground = options.ground;
     }
-    cells.reset(options.mapFiles, &game.kinds, game.objectDetail);
+    groundStore = options.groundStore;
+    if (groundStore != nullptr)
+    {
+        groundStore->reset(options.mapFiles, &game.kinds, game.objectDetail);
+    }
     applyHeader(missionHead);
 
     data::MissionRecordCursor cursor = mission.records();
@@ -230,14 +216,14 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
         case data::MissionRecordType::Unit:
         {
-            const size_t before = groundCount_;
+            const size_t before = groundObjectCount();
             if (!readUnitRecord(*this, record.as<data::UnitRecord>()))
             {
                 result.error = LoadError::TooManyGroundObjects;
                 return result;
             }
             ++result.units;
-            result.groundObjects += static_cast<uint32_t>(groundCount_ - before);
+            result.groundObjects += static_cast<uint32_t>(groundObjectCount() - before);
             break;
         }
         case data::MissionRecordType::Failure:
@@ -265,6 +251,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         case data::MissionRecordType::TargetMark:
         {
             // Read, kept for the debriefing (M6d), and run when the mission's objects are in place.
+            if (groundStore == nullptr)
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
             if (markCount_ == marks_.size())
             {
                 result.error = LoadError::TooManyTargetMarks;
@@ -280,7 +271,12 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         {
             // Applied as it is read (kept for the debriefing: M6d).
             const data::MapHitRecord hit = record.as<data::MapHitRecord>();
-            cells.applyHit({hit.x, hit.y, hit.z}, hit.damage, hit.radius);
+            if (groundStore == nullptr)
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
+            groundStore->cells.applyHit({hit.x, hit.y, hit.z}, hit.damage, hit.radius);
             ++result.mapHits;
             break;
         }
@@ -288,8 +284,13 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         {
             // Placed as it is read, on the ground (kept for the debriefing: M6d).
             const data::CraterRecord crater = record.as<data::CraterRecord>();
+            if (groundStore == nullptr)
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
             const int32_t height = ground != nullptr ? ground->height(crater.z, crater.x).height : 0;
-            cells.addObject(crater.kind, {crater.x, crater.y, crater.z}, crater.heading, height);
+            groundStore->cells.addObject(crater.kind, {crater.x, crater.y, crater.z}, crater.heading, height);
             ++result.craters;
             break;
         }

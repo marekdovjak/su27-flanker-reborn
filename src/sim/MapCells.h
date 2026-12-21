@@ -49,9 +49,11 @@ constexpr int32_t cellCentre(uint16_t block)
 class MapCells
 {
 public:
-    static constexpr size_t kMaxSubBlocks = 1024; // this code's: the sub-blocks touched in one flight (the map has 525)
-    static constexpr size_t kMaxEntries = 65536;  // this code's: every cell's entries together (the map: 83,459)
-    static constexpr int16_t kGrowth = 8;         // a full list grows by so many free entries
+    // This code's limits: the sub-blocks touched in one flight (the map has 525; a file's load and first steps at most
+    // 96), every cell's entries together (the map: 83,459; a file's load at most 9,452).
+    static constexpr size_t kMaxSubBlocks = 256;
+    static constexpr size_t kMaxEntries = 16384;
+    static constexpr int16_t kGrowth = 8; // a full list grows by so many free entries
 
     // A new flight: nothing read. The map's blocks come from `files` (none: every sub-block is absent), the entries
     // kept by the kinds' models and the object detail (data::cellObjectKept).
@@ -87,10 +89,14 @@ public:
     {
         return lost_;
     }
-    // Sub-blocks read (present or absent).
+    // Sub-blocks read (present or absent), entries taken from the pool.
     size_t subBlocks() const
     {
         return subBlockCount_;
+    }
+    size_t entriesUsed() const
+    {
+        return used_;
     }
 
 private:

@@ -61,6 +61,9 @@ struct LoadOptions
     // the load too).
     MapFiles* mapFiles = nullptr;
     Ground* ground = nullptr;
+    // The ground objects' lists and the map's cells (reset by the load; the caller's, while the world is used). None:
+    // a mission with ground objects, target marks, map hits or craters does not load (TooManyGroundObjects).
+    GroundStore* groundStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -73,7 +76,7 @@ enum class LoadError : uint8_t
     WeaponType,           // a station's weapon type past the table (fatal error 6)
     TooManyGroups,        // more flight groups than this code keeps
     TooManyFailures,      // more failure records than this code keeps
-    TooManyGroundObjects, // more ground objects, units' channels or mounts than this code keeps
+    TooManyGroundObjects, // more ground objects, units' channels or mounts than this code keeps, or no ground store
     TooManyTargetMarks,   // more target marks than this code keeps
 };
 
@@ -140,9 +143,6 @@ public:
     static constexpr size_t kMaxFailures = 64;
     static constexpr size_t kClouds = 7;
     static constexpr size_t kSystems = 15;
-    static constexpr size_t kMaxGroundObjects = 4096; // this code's (the game's largest mission: 843)
-    static constexpr size_t kMaxUnitChannels = 4096;
-    static constexpr size_t kMaxUnitMounts = 8192;
     static constexpr size_t kMaxTargetMarks = 256;
 
     explicit World(const GameData& gameData, const SimRates& simRates = {});
@@ -238,7 +238,9 @@ public:
     Ground* ground = nullptr;
 
     ObjectList objects;
-    MapCells cells; // the map's cells' objects as the simulation keeps them
+    // The ground objects, their units' parts and the map's cells' objects as the simulation keeps them: the load's
+    // LoadOptions::groundStore (none: no ground object).
+    GroundStore* groundStore = nullptr;
     MessageQueue messages;
     EventList events;
     Airfields airfields;
@@ -268,36 +270,35 @@ public:
     // Called by the flight groups.
     FlightGroup* newFlightGroup();
     FailureEvent* newFailure();
-    // Called by the ground objects: a new one of the world's (null when this code's list is full); `count` channels
-    // or mounts in a row, the first's index (false when full).
+    // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no
+    // store); `count` channels or mounts in a row, the first's index (false when full). The rest: with a store only.
     GroundObject* newGroundObject();
     bool newUnitChannels(size_t count, uint16_t& first);
     bool newUnitMounts(size_t count, uint16_t& first);
     UnitChannel& unitChannel(size_t index)
     {
-        return unitChannels_[index];
+        return groundStore->channels[index];
     }
     const UnitChannel& unitChannel(size_t index) const
     {
-        return unitChannels_[index];
+        return groundStore->channels[index];
     }
     UnitMount& unitMount(size_t index)
     {
-        return unitMounts_[index];
+        return groundStore->mounts[index];
     }
     const UnitMount& unitMount(size_t index) const
     {
-        return unitMounts_[index];
+        return groundStore->mounts[index];
     }
     size_t groundObjectCount() const
     {
-        return groundCount_;
+        return groundStore != nullptr ? groundStore->objectCount : 0;
     }
     GroundObject& groundObject(size_t index)
     {
-        return grounds_[index];
+        return groundStore->objects[index];
     }
-    bool groundListsFull = false; // a ground object, channel or mount found no room (the load fails)
 
 private:
     void applyHeader(const data::MissionHeadRecord& missionHead);
@@ -309,12 +310,6 @@ private:
     size_t groupCount_ = 0;
     std::array<FailureEvent, kMaxFailures> failures_{};
     size_t failureCount_ = 0;
-    std::array<GroundObject, kMaxGroundObjects> grounds_{};
-    size_t groundCount_ = 0;
-    std::array<UnitChannel, kMaxUnitChannels> unitChannels_{};
-    size_t unitChannelCount_ = 0;
-    std::array<UnitMount, kMaxUnitMounts> unitMounts_{};
-    size_t unitMountCount_ = 0;
     std::array<TargetMark, kMaxTargetMarks> marks_{};
     size_t markCount_ = 0;
 };

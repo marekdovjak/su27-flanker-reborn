@@ -8,9 +8,11 @@
 #include "data/GroundUnitTypes.h"
 #include "data/Mission.h"
 #include "sim/Events.h"
+#include "sim/MapCells.h"
 #include "sim/SimObject.h"
 
 #include <array>
+#include <cstddef>
 
 namespace reborn::sim
 {
@@ -129,8 +131,36 @@ private:
     void link(World& world);
 };
 
+// The ground objects of one flight, their units' fire channels and weapon mounts, and the map's cells they are in:
+// this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 1.1 MB).
+struct GroundStore
+{
+    // This code's limits (the game's files at most: 843 ground objects, 216 fire channels, 366 weapon mounts).
+    static constexpr size_t kMaxObjects = 2048;
+    static constexpr size_t kMaxChannels = 1024;
+    static constexpr size_t kMaxMounts = 2048;
+
+    // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
+    void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
+    // A new ground object (null when the list is full); `count` channels or mounts in a row, the first's index (false
+    // when full).
+    GroundObject* newObject();
+    bool newChannels(size_t count, uint16_t& first);
+    bool newMounts(size_t count, uint16_t& first);
+
+    MapCells cells;
+    std::array<GroundObject, kMaxObjects> objects{};
+    size_t objectCount = 0;
+    std::array<UnitChannel, kMaxChannels> channels{};
+    size_t channelCount = 0;
+    std::array<UnitMount, kMaxMounts> mounts{};
+    size_t mountCount = 0;
+    bool full = false; // an object, channel or mount found no room (the load fails)
+};
+
 // A unit record read as the load reads it (World::load): a wreck, a static object or a unit of its type's class,
-// each added in the file's order (its id) and into its map cell. False when this code's lists are full.
+// each added in the file's order (its id) and into its map cell. False when this code's lists are full or the world
+// has no ground store.
 bool readUnitRecord(World& world, const data::UnitRecord& record);
 
 // A ground object into the world (ObjectList::add for an object on the ground): alive, its map cell's entry made or

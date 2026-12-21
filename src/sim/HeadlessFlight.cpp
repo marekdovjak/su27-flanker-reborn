@@ -406,6 +406,7 @@ struct FlightRun::Parts
     std::span<data::TraceControl> controls;
     std::span<data::ScriptedKey> scriptedKeys;
     std::span<int64_t> stepTimes;
+    Made<GroundStore> groundStore; // before the world: it outlives the world's objects in it
     Made<World> world;
     LoadResult result;
     Made<KeptMapFiles> mapFiles;
@@ -750,7 +751,7 @@ bool FlightRun::open()
     // ground objects into their cells).
     if (!p.mapFiles.make(host, usesDemoMap(*p.mission, load.start) ? p.game->demoMapLibrary : p.game->mapLibrary,
                          host) ||
-        !p.ground.make(host, *p.mapFiles))
+        !p.ground.make(host, *p.mapFiles) || !p.groundStore.make(host))
     {
         logNoMemory(host);
         p.failed();
@@ -758,6 +759,7 @@ bool FlightRun::open()
     }
     load.mapFiles = &*p.mapFiles;
     load.ground = &*p.ground;
+    load.groundStore = &*p.groundStore;
     load.seed = setup.seed;
     load.split =
         !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
@@ -1118,9 +1120,9 @@ FlightOutcome FlightRun::finish()
                          << std::string_view(" AI aircraft"))
                      .view());
     }
-    if (world.cells.lost() != 0)
+    if (p.groundStore->cells.lost() != 0)
     {
-        host.log((Line() << std::string_view("The map's cells could not keep ") << world.cells.lost()
+        host.log((Line() << std::string_view("The map's cells could not keep ") << p.groundStore->cells.lost()
                          << std::string_view(" objects or blocks: the flight is not the original's"))
                      .view());
         return failed(p.outcome);
