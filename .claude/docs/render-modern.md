@@ -400,7 +400,7 @@ snapshot's object i), the overlay; what it did in `report()` (the ground's: `Gro
 pending, built and drawn, the dots, the reach, the counts made, the building's CPU time; the objects' counts:
 `ObjectsReport`; with a clock given (`setClock`, the app's µs) the CPU time of the ground's choice and building, the
 objects' decision, the depth passes' drawing and the overlay's), the overlay's in `overlayReport()`, the smooth
-motion's in `motion().report()`. The parts' times count the driver's waits too (a framebuffer switched in the
+motion's in `motion().report()`; the app writes the parts' times into `--frame-times` (`app.md` "The frame times"). The parts' times count the driver's waits too (a framebuffer switched in the
 overlay can wait for the GPU).
 `capture` builds the ground completely first, then draws into a target of its own (`render-gl.md` "Drawing with the
 layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The

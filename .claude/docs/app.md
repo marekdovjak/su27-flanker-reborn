@@ -371,9 +371,9 @@ they are.
 ### The frame times
 
 `--frame-times <file>`: a text of this program's own (`data`'s `FrameTimes`, portable, written and read back). The
-head: `reborn-frame-times 2`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
+head: `reborn-frame-times 3`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
 the system gives it (0 unknown); `display_clock_hz` (0: the wall clock); then the columns' line, and a line per refresh
-of whitespace-separated fields (version 1, read too, ends at `switch`):
+of whitespace-separated fields (read too: version 1, which ends at `switch`, and version 2, at `jump_mdeg`):
 
 | Column | What |
 |---|---|
@@ -392,6 +392,8 @@ of whitespace-separated fields (version 1, read too, ends at `switch`):
 | `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |
 | `behind_us` | how far the state the modern picture drew is behind the picture's moment, in the wall clock's µs (`render-modern.md` "Smooth motion"); -1 for classic flat |
 | `jump_mm`, `jump_mdeg` | prediction's correction of the camera's subject when a step came (the pose shown before against the new prediction), in mm and 1/1000 degree; 0 otherwise |
+| `ground_us`, `build_us`, `objects_us`, `passes_us`, `overlay_us` | the modern picture's parts' CPU times (`render-modern.md` "Drawing and capturing"): the ground chosen and built, its building alone, the objects decided, the depth's passes drawn, the overlay drawn; -1 for classic flat |
+| `models` | the models the modern picture drew; -1 for classic flat |
 
 At the end the log says "Wrote <file>: <n> refreshes" and, for any window flight, "Refreshes: <n>, <m> missed; F12
 switched <k> times".

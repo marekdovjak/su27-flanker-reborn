@@ -224,6 +224,12 @@ size_t formatFrameTimeRecord(const FrameTimeRecord& record, std::span<char> out)
     text.addSigned(record.jumpMm);
     text.add(' ');
     text.addSigned(record.jumpMilliDegrees);
+    for (const int64_t value :
+         {record.groundUs, record.buildUs, record.objectsUs, record.passesUs, record.overlayUs, record.models})
+    {
+        text.add(' ');
+        text.addSigned(value);
+    }
     text.add('\n');
     return text.ok ? text.length : 0;
 }
@@ -285,7 +291,9 @@ FrameTimesError FrameTimesReader::open(std::string_view text, FrameTimesHead& he
         return error_ = FrameTimesError::NewerVersion;
     }
     version_ = version;
-    const std::string_view columns = version < 2 ? kFrameTimesColumnsVersion1 : kFrameTimesColumns;
+    const std::string_view columns = version < 2   ? kFrameTimesColumnsVersion1
+                                     : version < 3 ? kFrameTimesColumnsVersion2
+                                                   : kFrameTimesColumns;
     while (nextLine(line))
     {
         position = 0;
@@ -351,8 +359,8 @@ bool FrameTimesReader::next(FrameTimeRecord& record)
         return false;
     }
     size_t position = 0;
-    std::array<std::string_view, 16> words{};
-    const size_t count = version_ < 2 ? 12 : 16;
+    std::array<std::string_view, 22> words{};
+    const size_t count = version_ < 2 ? 12 : version_ < 3 ? 16 : 22;
     for (size_t i = 0; i < count; ++i)
     {
         words[i] = nextWord(line, position);
@@ -394,7 +402,7 @@ bool FrameTimesReader::next(FrameTimeRecord& record)
     {
         ok = false;
     }
-    if (count == 16)
+    if (count >= 16)
     {
         bool smoothFound = false;
         for (const FrameTimesSmooth smooth :
@@ -408,6 +416,12 @@ bool FrameTimesReader::next(FrameTimeRecord& record)
         }
         ok = ok && smoothFound && parseSigned(words[13], record.behindUs) && parseSigned(words[14], record.jumpMm) &&
              parseSigned(words[15], record.jumpMilliDegrees);
+    }
+    if (count == 22)
+    {
+        ok = ok && parseSigned(words[16], record.groundUs) && parseSigned(words[17], record.buildUs) &&
+             parseSigned(words[18], record.objectsUs) && parseSigned(words[19], record.passesUs) &&
+             parseSigned(words[20], record.overlayUs) && parseSigned(words[21], record.models);
     }
     if (!ok)
     {

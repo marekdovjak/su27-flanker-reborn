@@ -60,6 +60,15 @@ FrameTimeRecord sampleRecord(uint64_t refresh)
     record.behindUs = refresh == 4 ? -1 : static_cast<int64_t>(refresh) * 1000;
     record.jumpMm = refresh == 5 ? 312 : 0;
     record.jumpMilliDegrees = refresh == 5 ? -27 : 0;
+    if (record.mode == FrameTimesMode::Modern)
+    {
+        record.groundUs = 55 + static_cast<int64_t>(refresh);
+        record.buildUs = refresh == 1 ? -1 : 8;
+        record.objectsUs = 955;
+        record.passesUs = 228;
+        record.overlayUs = 965;
+        record.models = 174;
+    }
     return record;
 }
 
@@ -69,7 +78,9 @@ bool sameRecord(const FrameTimeRecord& a, const FrameTimeRecord& b)
            a.cpuUs == b.cpuUs && a.gpuUs == b.gpuUs && a.frameUs == b.frameUs && a.step == b.step &&
            a.sinceUs == b.sinceUs && a.missed == b.missed && a.mode == b.mode && a.switched == b.switched &&
            a.smooth == b.smooth && a.behindUs == b.behindUs && a.jumpMm == b.jumpMm &&
-           a.jumpMilliDegrees == b.jumpMilliDegrees;
+           a.jumpMilliDegrees == b.jumpMilliDegrees && a.groundUs == b.groundUs && a.buildUs == b.buildUs &&
+           a.objectsUs == b.objectsUs && a.passesUs == b.passesUs && a.overlayUs == b.overlayUs &&
+           a.models == b.models;
 }
 
 } // namespace
@@ -125,6 +136,12 @@ TEST_CASE("frame times: a line that does not fit is not written")
     wide.behindUs = std::numeric_limits<int64_t>::min() + 1;
     wide.jumpMm = std::numeric_limits<int64_t>::min() + 1;
     wide.jumpMilliDegrees = std::numeric_limits<int64_t>::min() + 1;
+    wide.groundUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.buildUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.objectsUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.passesUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.overlayUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.models = std::numeric_limits<int64_t>::min() + 1;
     CHECK(formatFrameTimeRecord(wide, line) != 0);
 }
 
@@ -134,7 +151,7 @@ TEST_CASE("frame times: damaged files refused")
     FrameTimesHead head;
     CHECK(reader.open("", head) == FrameTimesError::NotFrameTimes);
     CHECK(reader.open("reborn-trace 1\n", head) == FrameTimesError::NotFrameTimes);
-    CHECK(reader.open("reborn-frame-times 3\n", head) == FrameTimesError::NewerVersion);
+    CHECK(reader.open("reborn-frame-times 4\n", head) == FrameTimesError::NewerVersion);
     CHECK(reader.open("reborn-frame-times 1\nwriter x\n", head) == FrameTimesError::NoColumns);
     CHECK(reader.open("reborn-frame-times 1\nfrobnicate 3\n", head) == FrameTimesError::BadHead);
     CHECK(reader.open("reborn-frame-times 1\ndisplay_millihz x\n", head) == FrameTimesError::BadHead);
@@ -144,6 +161,20 @@ TEST_CASE("frame times: damaged files refused")
     CHECK(reader.open("reborn-frame-times 1\ncolumns refresh time_us interval_us swap cpu_us gpu_us frame_us step "
                       "since_us missed mode switch smooth behind_us jump_mm jump_mdeg\n",
                       head) == FrameTimesError::NoColumns);
+
+    // Version 2 (no parts' times) read: the parts not measured.
+    REQUIRE(reader.open("reborn-frame-times 2\ncolumns refresh time_us interval_us swap cpu_us gpu_us frame_us step "
+                        "since_us missed mode switch smooth behind_us jump_mm jump_mdeg\n"
+                        "0 0 0 clock 1 -1 -1 0 0 0 modern 0 predict 0 0 0\n",
+                        head) == FrameTimesError::None);
+    {
+        FrameTimeRecord two;
+        REQUIRE(reader.next(two));
+        CHECK(reader.version() == 2);
+        CHECK(two.smooth == FrameTimesSmooth::Predict);
+        CHECK(two.objectsUs == -1);
+        CHECK(two.models == -1);
+    }
 
     // Version 1 (no smooth motion's columns) read, the columns separated by tabs and extra spaces.
     const std::string_view spaced = "reborn-frame-times 1\r\n"
