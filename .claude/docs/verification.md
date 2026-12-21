@@ -276,6 +276,9 @@ the frames or a window with either context.
 | `T_FREEF_TURNS` | the same in every pixel | 99.59 %, 2 |
 | `T_FREEF_TURNS-outside` | the same in every pixel | the same in every pixel |
 
+**Verified** 2026-12-21 (Windows 11, AMD Radeon RX 6800, its driver's ES 2.0 profile): every picture of the six
+flights, the world and the overlay, the same in every pixel.
+
 The overlay's differences lie in the cockpit's view (F1 only): the cockpit's picture smoothed by its shader and the
 HUD's antialiased vectors (`render-modern.md` "The overlay"), the drivers' two compilers rounding the fragment
 shaders apart. The window in an ES 2.0 context: `app-window-independence-gl-es2` ("The independence of the
@@ -534,9 +537,9 @@ MSVC x64 Debug, GCC and Clang on Linux, Apple Clang on the Mac (arm64), and A an
 
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
-**Verified** 2026-12-20 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
-(arm64) and B in EKA2L1 (the camera, the bands' slices, the smooth motion, the overlay's layout; the models' meshes
-and objects not on Symbian, `build.md` "Traps"). A in the VM: pending. The modern pictures themselves are compared
+**Verified** 2026-12-21 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
+(arm64), and A and B in EKA2L1 (the camera, the bands' slices, the smooth motion, the overlay's layout, the models'
+meshes and the objects chosen and posed: 292 cases, no failure). The modern pictures themselves are compared
 between two contexts on one machine ("The modern picture in OpenGL ES 2.0"); between platforms with M7 and M8.
 
 ## Local checks

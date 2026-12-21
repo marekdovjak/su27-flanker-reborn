@@ -94,7 +94,6 @@
     <ClCompile Include="..\..\tests\gl\GlTests.cpp" />
     <ClInclude Include="..\..\tests\gl\GlTestContext.h" />
     <ClCompile Include="..\..\tests\gl\ModernTests.cpp" />
-    <ClCompile Include="..\..\tests\gl\SmoothMotionTests.cpp" />
     <ClCompile Include="..\..\tests\gl\ModernOverlayTests.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />

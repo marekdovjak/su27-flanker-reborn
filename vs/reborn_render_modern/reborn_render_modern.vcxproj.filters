@@ -24,12 +24,6 @@
     <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\src\render\modern\ModernRenderer.h">
-      <Filter>src\render\modern</Filter>
-    </ClInclude>
-    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
-      <Filter>src\render\modern</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
@@ -42,18 +36,6 @@
     <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\src\render\modern\ModernOverlay.h">
-      <Filter>src\render\modern</Filter>
-    </ClInclude>
-    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp">
-      <Filter>src\render\modern</Filter>
-    </ClCompile>
-    <ClInclude Include="..\..\src\render\modern\ModernGround.h">
-      <Filter>src\render\modern</Filter>
-    </ClInclude>
-    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp">
-      <Filter>src\render\modern</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\ModelMeshes.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>
@@ -64,6 +46,24 @@
       <Filter>src\render\modern</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernRenderer.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernOverlay.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernGround.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\render\modern\ObjectPainter.h">

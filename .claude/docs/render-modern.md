@@ -430,11 +430,11 @@ flight's pictures"). The shaders are GLSL ES 1.00, high precision where the frag
 ## Tests
 
 The tests without a context are portable (`tests/unit/render/`, in `reborn_unit_tests` on every desktop and, but
-`ModernObjectsTests.cpp`, in the Symbian unit program, `build.md` "The tests"); those with one are in
-`reborn_gl_tests` (Windows). `ModernObjectsTests.cpp` is left out on Symbian: `ModelMeshes` is one object of about
-8 MB, and symbian-platform's runtime allocator (mimalloc) gives no block above about 4 MB in EKA2L1 (it ends the thread
-with `KErrNoMemory`, also for `new (std::nothrow)`); the meshes' tables are cut into blocks or sized for the phones
-with M8.
+the `*GameTests.cpp`, in the Symbian unit program, `build.md` "The tests"); those with one are in `reborn_gl_tests`
+(Windows). For Symbian the large tables are blocks of their own, none above about 3.5 MB (`build.md` "Traps"):
+`ModelMeshes` (about 2.6 MB) makes its build scratch at its first mesh (the vertices, 2 MB, and the indices and faces,
+about 1 MB), `ModernObjects` (about 3.4 MB) its cells' cache with the map (about 2 MB), and the tests make each on the
+heap.
 
 `tests/unit/render/ModernCameraTests.cpp`: the camera (the classic projection at 640 x 480, the vertical angle kept at
 16:9, the field of view's setting, positions far apart relative in 64 bits, the matrix against the projection, the

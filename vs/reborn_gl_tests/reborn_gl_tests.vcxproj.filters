@@ -21,9 +21,6 @@
     <ClCompile Include="..\..\tests\gl\ModernTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\tests\gl\SmoothMotionTests.cpp">
-      <Filter>tests\gl</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\tests\gl\ModernOverlayTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>

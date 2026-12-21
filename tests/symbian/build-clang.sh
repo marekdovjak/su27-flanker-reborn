@@ -19,6 +19,8 @@ PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '^/mnt/' | paste -sd: -)"
 export PATH
 # shellcheck disable=SC1091
 . "$venv/bin/activate"
+# The SDK the CLI packs with: this one, also where none was made active (`symbian sdk install` records one).
+export SYMBIAN_SDK_MANIFEST="${SYMBIAN_SDK_MANIFEST:-$sdk/sdk.json}"
 # The work folder is emptied, so it must be this script's own (marked), or new.
 if [ -e "$work" ] && [ ! -f "$work/.reborn-unit-work" ]; then
     echo "refusing to empty $work: not a work folder of this script" >&2

@@ -6,9 +6,17 @@
       <Configuration>Debug</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Release|x64">
       <Configuration>Release</Configuration>
       <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -52,6 +60,30 @@
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <InlineFunctionExpansion>Disabled</InlineFunctionExpansion>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <WarningLevel>Level4</WarningLevel>
+      <ConformanceMode>true</ConformanceMode>
+      <ExceptionHandling>false</ExceptionHandling>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <SupportJustMyCode>false</SupportJustMyCode>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(RebornRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
@@ -76,27 +108,59 @@
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <DebugInformationFormat>None</DebugInformationFormat>
+      <WarningLevel>Level4</WarningLevel>
+      <ConformanceMode>true</ConformanceMode>
+      <ExceptionHandling>false</ExceptionHandling>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <SupportJustMyCode>false</SupportJustMyCode>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(RebornRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\render\modern\ModernCamera.h" />
     <ClCompile Include="..\..\src\render\modern\ModernCamera.cpp" />
     <ClInclude Include="..\..\src\render\modern\SkyBackdrop.h" />
     <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp" />
-    <ClInclude Include="..\..\src\render\modern\ModernRenderer.h" />
-    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp" />
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h" />
     <ClCompile Include="..\..\src\render\modern\SmoothMotion.cpp" />
     <ClInclude Include="..\..\src\render\modern\OverlayLayout.h" />
     <ClCompile Include="..\..\src\render\modern\OverlayLayout.cpp" />
-    <ClInclude Include="..\..\src\render\modern\ModernOverlay.h" />
-    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp" />
-    <ClInclude Include="..\..\src\render\modern\ModernGround.h" />
-    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModelMeshes.h" />
     <ClCompile Include="..\..\src\render\modern\ModelMeshes.cpp" />
     <ClInclude Include="..\..\src\render\modern\ModernObjects.h" />
     <ClCompile Include="..\..\src\render\modern\ModernObjects.cpp" />
+    <ClInclude Include="..\..\src\render\modern\ModernRenderer.h" />
+    <ClCompile Include="..\..\src\render\modern\ModernRenderer.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernOverlay.h" />
+    <ClCompile Include="..\..\src\render\modern\ModernOverlay.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\ModernGround.h" />
+    <ClCompile Include="..\..\src\render\modern\ModernGround.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\modern\ObjectPainter.h" />
-    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp" />
+    <ClCompile Include="..\..\src\render\modern\ObjectPainter.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
     <None Include="..\..\src\render\modern\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

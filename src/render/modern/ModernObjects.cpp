@@ -7,6 +7,8 @@
 #include "scene/ObjectModels.h"
 #include "sim/SimObject.h"
 
+#include <new>
+
 namespace reborn::render::modern
 {
 
@@ -145,6 +147,18 @@ void ModernObjects::setModels(const scene::ObjectModels* models, const ModelMesh
     }
 }
 
+struct ModernObjects::CellCache
+{
+    std::array<CellSlot, size_t{kCellSlotsSide} * kCellSlotsSide> slots{};
+    std::array<CellObject, kMaxCachedObjects> pool{};
+    size_t used = 0;
+};
+
+ModernObjects::~ModernObjects()
+{
+    delete cells_;
+}
+
 void ModernObjects::setMap(sim::MapFiles* files)
 {
     blocks_.reset();
@@ -152,6 +166,10 @@ void ModernObjects::setMap(sim::MapFiles* files)
     forgetCells();
     if (files != nullptr)
     {
+        if (cells_ == nullptr)
+        {
+            cells_ = new (std::nothrow) CellCache;
+        }
         blocks_.emplace(*files);
         ground_.emplace(*files);
     }
@@ -373,7 +391,7 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
             return;
         }
         const bool pixel =
-            static_cast<float>(distance) > static_cast<float>(x86::mul(type.drawDistance >> 2, int32_t{3})) *
+            static_cast<float>(distance) > static_cast<float>(x86::mul(static_cast<int32_t>(type.drawDistance >> 2), int32_t{3})) *
                                                sizeFactor_;
         mark(at, pixel ? cameraScale_ : markSize_, camera);
         return;
@@ -425,11 +443,15 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
 
 void ModernObjects::forgetCells()
 {
-    for (CellSlot& slot : cellSlots_)
+    if (cells_ == nullptr)
+    {
+        return;
+    }
+    for (CellSlot& slot : cells_->slots)
     {
         slot.used = false;
     }
-    cellPoolUsed_ = 0;
+    cells_->used = 0;
 }
 
 template <typename Visit>
@@ -469,8 +491,8 @@ void ModernObjects::readCell(int32_t bz, int32_t bx, const data::MapSubBlock& su
 
 const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
 {
-    CellSlot& slot = cellSlots_[static_cast<size_t>((bz & (kCellSlotsSide - 1)) * kCellSlotsSide +
-                                                    (bx & (kCellSlotsSide - 1)))];
+    CellSlot& slot = cells_->slots[static_cast<size_t>((bz & (kCellSlotsSide - 1)) * kCellSlotsSide +
+                                                       (bx & (kCellSlotsSide - 1)))];
     if (slot.used && slot.z == bz && slot.x == bx)
     {
         return slot;
@@ -490,20 +512,20 @@ const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
     // map each picture when they never fit.
     uint32_t count = 0;
     readCell(bz, bx, *sub, [&](const CellObject&) { ++count; });
-    if (cellPoolUsed_ + count > cellPool_.size())
+    if (cells_->used + count > cells_->pool.size())
     {
         forgetCells();
         slot.used = true;
         slot.present = true;
         slot.z = bz;
         slot.x = bx;
-        if (count > cellPool_.size())
+        if (count > cells_->pool.size())
         {
             return slot;
         }
     }
     slot.cached = true;
-    slot.first = static_cast<uint32_t>(cellPoolUsed_);
+    slot.first = static_cast<uint32_t>(cells_->used);
     constexpr int32_t kHighest = 0x7FFFFFFF;
     core::fixed::Vector3i low{kHighest, kHighest, kHighest};
     core::fixed::Vector3i high{-kHighest - 1, -kHighest - 1, -kHighest - 1};
@@ -511,7 +533,7 @@ const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
     readCell(bz, bx, *sub,
              [&](const CellObject& object)
              {
-                 cellPool_[cellPoolUsed_++] = object;
+                 cells_->pool[cells_->used++] = object;
                  low = {object.at.x < low.x ? object.at.x : low.x, object.at.y < low.y ? object.at.y : low.y,
                         object.at.z < low.z ? object.at.z : low.z};
                  high = {object.at.x > high.x ? object.at.x : high.x, object.at.y > high.y ? object.at.y : high.y,
@@ -535,7 +557,7 @@ const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
 
 void ModernObjects::cellObjects(const ModernCamera& camera)
 {
-    if (!blocks_)
+    if (!blocks_ || cells_ == nullptr)
     {
         return;
     }
@@ -610,7 +632,7 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             }
             for (uint32_t i = 0; i < slot.count; ++i)
             {
-                cellObject(camera, cellPool_[slot.first + i], fullMultiplier);
+                cellObject(camera, cells_->pool[slot.first + i], fullMultiplier);
             }
         }
     }

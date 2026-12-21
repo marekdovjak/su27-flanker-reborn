@@ -48,6 +48,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernCameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/SmoothMotionTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/OverlayLayoutTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernObjectsTests.cpp
 )
 target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(reborn_unit_clang PRIVATE REBORN_TEST_MINIMAL REBORN_UNIT_TAG="clang" REBORN_ENTRY_MAIN)

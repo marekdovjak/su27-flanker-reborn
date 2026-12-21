@@ -174,7 +174,9 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   doctest tests) and `tools/symbian/headless/`. Each program is a folder of its own: `symbian_add_executable` takes
   every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
   emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
-  through each, and over `/mnt/c` that made the configure take minutes instead of seconds.
+  through each, and over `/mnt/c` that made the configure take minutes instead of seconds. The CLI packs with the SDK of
+  `SYMBIAN_SDK_MANIFEST`, which the script sets to `~/symbian/sdk/sdk.json` when unset: without it, or an SDK made
+  active by `symbian sdk install`, `symbian package` ends with "Install a local SDK".
 - **A, GCC 14.2 with the Belle SDK**: `tests/symbian/build-gcc14.cmd` runs natively on Windows 11 when the Symbian
   tools are in `C:\Symbian` (GCC 14.2 in `gcc-14.2.0`, the Qt SDK 1.2.1's Belle SDK in `SymbianSR1Qt474` with its
   product header `include/symbian_os.hrh`, GCC's own preprocessor for the resource, the keys `keys\dev.key` and
@@ -428,8 +430,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
 - **A block above about 4 MB on Symbian B**: symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
   ends the thread with `KErrNoMemory` (exit -4, no report) for a block of 6 MB or more, `std::nothrow` too, though
-  the thread's heap may grow to 64 MB. A portable test's large objects are several blocks of at most a few MB; the
-  modern renderer's `ModelMeshes` (one block of about 8 MB) keeps `ModernObjectsTests.cpp` off Symbian until M8.
+  the thread's heap may grow to 64 MB; a block of 4 MB failed too (`new (std::nothrow)` gave null), and a second
+  set of a few such blocks ended the thread. A portable library's or test's large objects are a few blocks of at most
+  about 3.5 MB, made once (the modern renderer's `ModelMeshes` and `ModernObjects`: `render-modern.md` "Tests").
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
   writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
   bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a

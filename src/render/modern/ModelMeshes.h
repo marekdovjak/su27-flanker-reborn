@@ -143,8 +143,13 @@ public:
     static constexpr size_t kMaxLevels = 8192;
     static constexpr size_t kMaxEntryTable = kMaxMeshes * 16;
     static constexpr size_t kMaxParts = 32768;
-    static constexpr size_t kScratchVertices = 65536;
+    static constexpr size_t kScratchVertices = 32768; // 2 MB (the original's largest model has 1,404)
     static constexpr size_t kScratchIndices = 196608;
+
+    ModelMeshes() = default;
+    ModelMeshes(const ModelMeshes&) = delete;
+    ModelMeshes& operator=(const ModelMeshes&) = delete;
+    ~ModelMeshes();
 
     // Called with each mesh built: its vertices and lists, to keep (the GPU's buffers); returns its handle.
     using UploadFunction = uint32_t (*)(void* context, const ModelMesh& mesh, std::span<const MeshVertex> vertices,
@@ -205,9 +210,9 @@ private:
     std::array<MeshPart, kMaxParts> parts_{};
     size_t partCount_ = 0;
 
-    // The scratch of one mesh, and of its faces while it is built.
-    std::array<MeshVertex, kScratchVertices> scratchVertices_{};
-    std::array<uint16_t, kScratchIndices> scratchIndices_{};
+    // The scratch of one mesh (its vertices, its lists' indices) and of its faces while it is built: blocks of their
+    // own on the heap, made at the first mesh, so no block is larger than a few MB (build.md "Traps": Symbian B).
+    bool makeScratch();
     struct FaceSpan
     {
         uint32_t firstVertex = 0;
@@ -221,8 +226,9 @@ private:
         float minU = 0.0f, maxU = 0.0f, minV = 0.0f, maxV = 0.0f; // its extent in its plane
         uint8_t axis = 0;
     };
-    std::array<FaceSpan, 8192> faces_{};
-    std::array<std::array<uint32_t, kMeshLists>, 8193> faceStarts_{};
+    struct Scratch;
+    Scratch* scratch_ = nullptr;
+    MeshVertex* scratchVertices_ = nullptr; // kScratchVertices of them
 };
 
 } // namespace reborn::render::modern

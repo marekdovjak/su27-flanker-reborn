@@ -2,6 +2,8 @@
 
 #include "scene/ObjectModels.h"
 
+#include <new>
+
 namespace reborn::render::modern
 {
 
@@ -199,6 +201,32 @@ size_t triangulate(std::span<const Vec3> corners, const Vec3& normal, std::span<
     return made;
 }
 
+struct ModelMeshes::Scratch
+{
+    std::array<uint16_t, kScratchIndices> indices{};
+    std::array<FaceSpan, 8192> faces{};
+    std::array<std::array<uint32_t, kMeshLists>, 8193> faceStarts{};
+};
+
+ModelMeshes::~ModelMeshes()
+{
+    delete scratch_;
+    delete[] scratchVertices_;
+}
+
+bool ModelMeshes::makeScratch()
+{
+    if (scratch_ == nullptr)
+    {
+        scratch_ = new (std::nothrow) Scratch;
+    }
+    if (scratchVertices_ == nullptr)
+    {
+        scratchVertices_ = new (std::nothrow) MeshVertex[kScratchVertices];
+    }
+    return scratch_ != nullptr && scratchVertices_ != nullptr;
+}
+
 void ModelMeshes::clear()
 {
     meshCount_ = 0;
@@ -257,7 +285,7 @@ int32_t ModelMeshes::add(const data::ModelShape& shape, UploadFunction upload, v
             (void)add(shape.nested(face.part().reference), upload, context);
         }
     }
-    if (meshCount_ >= meshes_.size())
+    if (meshCount_ >= meshes_.size() || !makeScratch())
     {
         return -1;
     }
@@ -265,11 +293,11 @@ int32_t ModelMeshes::add(const data::ModelShape& shape, UploadFunction upload, v
     mesh = ModelMesh{};
     mesh.shape = shape;
     MeshScratch scratch;
-    scratch.vertices = scratchVertices_;
-    const size_t share = scratchIndices_.size() / kMeshLists;
+    scratch.vertices = std::span<MeshVertex>(scratchVertices_, kScratchVertices);
+    const size_t share = kScratchIndices / kMeshLists;
     for (size_t l = 0; l < kMeshLists; ++l)
     {
-        scratch.indices[l] = std::span<uint16_t>(scratchIndices_.data() + l * share, share);
+        scratch.indices[l] = std::span<uint16_t>(scratch_->indices.data() + l * share, share);
     }
     std::array<uint32_t, kMeshLists> counts{};
     const MeshError error = buildOne(mesh, scratch, counts);
@@ -302,9 +330,9 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
     const int32_t vertexTotal = head.vertices == 0 ? 0 : shape.vertexCount();
     int32_t faceTotal = head.faces == 0 ? 0 : shape.faceCount();
     MeshError error = MeshError::None;
-    if (static_cast<size_t>(faceTotal) > faces_.size())
+    if (static_cast<size_t>(faceTotal) > scratch_->faces.size())
     {
-        faceTotal = static_cast<int32_t>(faces_.size());
+        faceTotal = static_cast<int32_t>(scratch_->faces.size());
         error = MeshError::Indices;
     }
     const auto position = [&](int32_t index) -> Vec3
@@ -519,8 +547,8 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
 
     for (int32_t f = 0; f < faceTotal; ++f)
     {
-        faceStarts_[static_cast<size_t>(f)] = counts;
-        FaceSpan& span = faces_[static_cast<size_t>(f)];
+        scratch_->faceStarts[static_cast<size_t>(f)] = counts;
+        FaceSpan& span = scratch_->faces[static_cast<size_t>(f)];
         span = FaceSpan{};
         const data::ModelFace face = shape.face(f);
         switch (face.kind())
@@ -594,14 +622,14 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
             break;
         }
     }
-    faceStarts_[static_cast<size_t>(faceTotal)] = counts;
+    scratch_->faceStarts[static_cast<size_t>(faceTotal)] = counts;
 
     // The decals: a face lying in the plane of an earlier one it overlaps is drawn over it (one layer more).
     constexpr float kPlaneTolerance = 1.5f;
     constexpr float kEdge = 0.5f;
     for (int32_t f = 0; f < faceTotal; ++f)
     {
-        FaceSpan& a = faces_[static_cast<size_t>(f)];
+        FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
         if (a.list != kListFaces && a.list != kListDetail)
         {
             continue;
@@ -609,7 +637,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         float layer = 0.0f;
         for (int32_t g = 0; g < f; ++g)
         {
-            const FaceSpan& b = faces_[static_cast<size_t>(g)];
+            const FaceSpan& b = scratch_->faces[static_cast<size_t>(g)];
             if ((b.list != kListFaces && b.list != kListDetail) || b.axis != a.axis)
             {
                 continue;
@@ -639,7 +667,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         bool planar = true;
         for (int32_t f = 0; f < faceTotal && planar; ++f)
         {
-            const FaceSpan& a = faces_[static_cast<size_t>(f)];
+            const FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
             if (a.list != kListFaces && a.list != kListDetail)
             {
                 continue;
@@ -717,7 +745,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         level.distance = distance;
         level.flags = flags;
         level.faceCount = static_cast<int32_t>(faces) > faceTotal ? static_cast<uint16_t>(faceTotal) : faces;
-        level.ends = faceStarts_[level.faceCount];
+        level.ends = scratch_->faceStarts[level.faceCount];
         level.ends[kListShadow] = counts[kListShadow];
         ++mesh.levelCount;
     };
