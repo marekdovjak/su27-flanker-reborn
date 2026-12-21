@@ -479,6 +479,19 @@ TEST_CASE("GL: a target's stencil: a pixel marked by its first fragment takes no
         MESSAGE("samples " << samples << ", depth " << scene.target.depthBits << " bits, stencil "
                            << scene.target.stencilBits << " bits, "
                            << std::string(scene.target.stencil != 0 ? "apart" : "packed"));
+        // Desktop GL has the packed form in its core; elsewhere (and without the optional features) a driver may
+        // take the stencil neither apart nor packed: then the target honestly has none (the next test case).
+        if (!f.es && optionalFeatures)
+        {
+            CHECK(scene.target.stencilBits == 8);
+        }
+        if (scene.target.stencilBits == 0)
+        {
+            CHECK(scene.target.stencil == 0);
+            CHECK(scene.target.depthBits == 16);
+            MESSAGE("no stencil here: the depth's fallback is tested instead");
+            continue;
+        }
         REQUIRE(scene.target.stencilBits == 8);
         CHECK((scene.target.depthBits == 16 || scene.target.depthBits == 24));
         f.stencilMask(0xFF);
@@ -503,6 +516,37 @@ TEST_CASE("GL: a target's stencil: a pixel marked by its first fragment takes no
         CHECK(within1(scene.read(32, 32), {64, 64, 64, scene.read(32, 32).a}));
         f.disable(gl::kStencilTest);
         f.disable(gl::kBlend);
+        CHECK_NO_GL_ERROR();
+    }
+}
+
+TEST_CASE("GL: without a stencil, a strict depth test with depth written darkens a plane's pixel once")
+{
+    REQUIRE_CONTEXT();
+    // The shadows' fallback where a target or the window has no stencil: overlapping triangles in one plane.
+    for (const int samples : {0, 4})
+    {
+        if (samples > 0 && !f.features.multisample)
+        {
+            continue;
+        }
+        Scene scene(f, samples, false);
+        CHECK(scene.target.stencilBits == 0);
+        scene.rectangle(-1, -1, 1, 1, 0, kWhite);
+        f.clear(gl::kDepthBufferBit);
+        f.enable(gl::kDepthTest);
+        f.depthFunc(gl::kLess);
+        f.depthMask(gl::kTrue);
+        f.enable(gl::kBlend);
+        f.blendFunc(gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+        scene.rectangle(-1, -1, 0.5f, 1, 0.25f, {0, 0, 0, 128});
+        scene.rectangle(-0.5f, -1, 1, 1, 0.25f, {0, 0, 0, 128});
+        const Rgba once = scene.read(8, 32);
+        CHECK(within1(once, {127, 127, 127, once.a}));
+        CHECK(scene.read(32, 32) == once);
+        CHECK(scene.read(56, 32) == once);
+        f.disable(gl::kBlend);
+        f.disable(gl::kDepthTest);
         CHECK_NO_GL_ERROR();
     }
 }

@@ -95,7 +95,8 @@ too): the path without them, for the tests.
   when asked (`makeTarget`'s `stencil`), a stencil of 8 bits: a renderbuffer of its own (`kStencilIndex8`) beside the
   depth where the framebuffer is complete so, else (a driver that takes them only together) one renderbuffer of both
   (`kDepth24Stencil8`, 24 bits of depth) with `packedDepthStencil`, else none (`Target::depthBits`, `stencilBits`,
-  `stencil` say which; Intel's Windows driver takes them apart, 2026-12-21); with
+  `stencil` say which; Intel's Windows driver takes them apart, AMD's (Radeon RX 6800, GL 3.3 core) only packed,
+  2026-12-21); with
   samples above 1 and `multisample`, multisampled colour (`kRgba8`), depth and stencil renderbuffers to draw into, the
   texture in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the
   feature a plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
@@ -124,7 +125,8 @@ Both read a one-channel texel's value as `.r`. Shaders are written once in GLSL 
 hidden window with the context asked (`--gl core` or `--gl es2`; `--no-optional` loads without the optional
 features), draws into a `Target` and reads the pixels back. Exact where OpenGL's rules fix the pixels (the depth test
 and its writing, the depth's clear and range, a target's stencil (a pixel marked by its first fragment takes no
-other, plain and multisampled), culling and the front face's winding, polygon offset over a sloped coplanar layer, the scissor on clears and draws, the colour mask, uniforms of a matrix, vectors and an array,
+other, plain and multisampled; where the target got none, its fallback instead: a strict depth test with the depth
+written darkens a pixel of one plane once), culling and the front face's winding, polygon offset over a sloped coplanar layer, the scissor on clears and draws, the colour mask, uniforms of a matrix, vectors and an array,
 vertex and index buffers static, streamed and in part replaced, 16- and 32-bit indices, RGBA and one-channel textures
 with nearest sampling, sub-images, clamp and repeat); within 1 where the specification leaves the rounding (blending,
 linear filtering), a range for the mipmap's grey; a multisampled target resolved (inside exact, the edge between) and
@@ -144,4 +146,7 @@ this WSL), so both skip (`build.md` "Traps").
 - `near` and `far` are macros of the Windows headers (doctest includes `windows.h`): no function or variable of that
   name in a test.
 - On OpenGL ES 2.0 a texture of sides not powers of two without `npotTextures` samples black with mipmaps or repeat.
+- A stencil apart from the depth (`kStencilIndex8` beside `kDepthComponent16`) is an incomplete framebuffer on some
+  drivers (AMD's): there only the packed form gives one, so `--no-optional` (no `packedDepthStencil`) leaves a
+  target without a stencil, and the shadows take the depth's fallback (`render-modern.md` "Drawing").
 - `glGetString(GL_EXTENSIONS)` is an error in desktop GL's core profile: `hasExtension` uses `getStringi` there.
