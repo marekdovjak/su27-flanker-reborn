@@ -8,6 +8,9 @@
 #include "sim/Aircraft.h"
 #include "sim/Collision.h"
 
+#include <array>
+#include <cstddef>
+
 namespace reborn::sim
 {
 
@@ -158,6 +161,24 @@ public:
 private:
     int32_t runMode(World& world);
     void slowPart(World& world);
+};
+
+// The AI aircraft of one flight: this code's pool, apart from the world (from the host's memory: LoadOptions::aiStore;
+// about 160 KB). An aircraft stays in it for the whole flight: the aircraft refer to each other.
+struct AiStore
+{
+    // This code's limit (the original's: its memory).
+    static constexpr size_t kMaxAircraft = 256;
+
+    // A new flight: every aircraft made again as new.
+    void reset();
+    // A new aircraft; null when all kMaxAircraft are made.
+    AiAircraft* newAircraft();
+    // The aircraft an object is, null for any other object.
+    const AiAircraft* find(const SimObject* object) const;
+
+    std::array<AiAircraft, kMaxAircraft> aircraft{};
+    size_t count = 0;
 };
 
 } // namespace reborn::sim

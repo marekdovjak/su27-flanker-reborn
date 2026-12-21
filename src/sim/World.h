@@ -65,6 +65,9 @@ struct LoadOptions
     // The ground objects' lists and the map's cells (reset by the load; the caller's, while the world is used). None:
     // a mission with ground objects, target marks, map hits or craters does not load (TooManyGroundObjects).
     GroundStore* groundStore = nullptr;
+    // The AI aircraft's pool (reset by the load; the caller's, while the world is used). None: no AI aircraft is
+    // made (each counted in World::aiAircraftNotMade).
+    AiStore* aiStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -144,7 +147,6 @@ public:
     static constexpr size_t kMaxFailures = 64;
     static constexpr size_t kClouds = 7;
     static constexpr size_t kSystems = 15;
-    static constexpr size_t kMaxAiAircraft = 256;
     static constexpr size_t kMaxTargetMarks = 256;
 
     explicit World(const GameData& gameData, const SimRates& simRates = {});
@@ -243,6 +245,8 @@ public:
     // The ground objects, their units' parts and the map's cells' objects as the simulation keeps them: the load's
     // LoadOptions::groundStore (none: no ground object).
     GroundStore* groundStore = nullptr;
+    // The AI aircraft: the load's LoadOptions::aiStore (none: no AI aircraft).
+    AiStore* aiStore = nullptr;
     MessageQueue messages;
     EventList events;
     Airfields airfields;
@@ -264,7 +268,8 @@ public:
     // them, as the reference frames of AIR1 are recorded).
     bool drawnPrediction = true;
 
-    // What the load and the steps could not do (this code's, not the original's): AI aircraft past kMaxAiAircraft.
+    // What the load and the steps could not do (this code's, not the original's): AI aircraft past AiStore's limit,
+    // or without a store.
     uint32_t aiAircraftNotMade = 0;
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
@@ -272,17 +277,8 @@ public:
     // Called by the flight groups.
     FlightGroup* newFlightGroup();
     FailureEvent* newFailure();
-    // An AI aircraft of the world's own (never freed during the flight: the aircraft refer to each other); null when
-    // all kMaxAiAircraft are made.
+    // Called by the flight groups: a new AI aircraft of the AI store's (null when it is full or there is no store).
     AiAircraft* newAiAircraft();
-    size_t aiAircraftCount() const
-    {
-        return aiAircraftCount_;
-    }
-    const AiAircraft& aiAircraft(size_t i) const
-    {
-        return aiAircraft_[i];
-    }
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no
@@ -325,8 +321,6 @@ private:
     size_t groupCount_ = 0;
     std::array<FailureEvent, kMaxFailures> failures_{};
     size_t failureCount_ = 0;
-    std::array<AiAircraft, kMaxAiAircraft> aiAircraft_{};
-    size_t aiAircraftCount_ = 0;
     std::array<TargetMark, kMaxTargetMarks> marks_{};
     size_t markCount_ = 0;
 };

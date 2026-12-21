@@ -22,9 +22,11 @@ GameData& emptyGame()
     return game;
 }
 
+// A world of its own with an AI store of its own (the store reset after the world is made again).
 World& freshWorld()
 {
     static World* world = nullptr;
+    static AiStore* store = nullptr;
     if (world != nullptr)
     {
         world->~World();
@@ -33,7 +35,10 @@ World& freshWorld()
     else
     {
         world = new World(emptyGame());
+        store = new AiStore();
     }
+    store->reset();
+    world->aiStore = store;
     return *world;
 }
 

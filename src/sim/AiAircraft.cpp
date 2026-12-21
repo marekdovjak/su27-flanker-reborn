@@ -6,6 +6,8 @@
 #include "sim/GameData.h"
 #include "sim/World.h"
 
+#include <new>
+
 namespace reborn::sim
 {
 
@@ -709,6 +711,33 @@ int32_t AiAircraft::terrainAhead(World& world, int32_t steepest, int32_t& height
         result = 0x50;
     }
     return result;
+}
+
+void AiStore::reset()
+{
+    for (size_t i = 0; i < count; ++i)
+    {
+        aircraft[i].~AiAircraft();
+        new (&aircraft[i]) AiAircraft();
+    }
+    count = 0;
+}
+
+AiAircraft* AiStore::newAircraft()
+{
+    return count < aircraft.size() ? &aircraft[count++] : nullptr;
+}
+
+const AiAircraft* AiStore::find(const SimObject* object) const
+{
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (object == &aircraft[i])
+        {
+            return &aircraft[i];
+        }
+    }
+    return nullptr;
 }
 
 } // namespace reborn::sim

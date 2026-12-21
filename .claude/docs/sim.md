@@ -684,12 +684,13 @@ aircraft types' AI numbers"). M6a step 5 builds them made and flying their route
 formation and the wingmen let go are M6a step 6's, their extra live-flight branches step 7's, their state words for the
 picture step 9's (they are drawn without them); their decisions M6b's.
 
-- **Made** by their flight group's spawn ("Flight groups") in the world's pool of 256 (one past them is counted in
-  `aiAircraftNotMade`): the type's kind, its kind's flags (bits 11..15 left out) with the moving parts' and the
-  aircraft's, its kind's health (16 bits); the collision check looking at nothing yet; the skill shift 2 (the spawn sets
-  the pilot's); the task as `1 << task`; the aircraft's init as the player's ("The player's aircraft": the side, the
-  speed, the pose and velocity, on the ground below `0x140`, else the switches up and the waypoint given, the stations);
-  Mach 0; the AI's flags 1; the first waypoint's mode (below); the type's fuel.
+- **Made** by their flight group's spawn ("Flight groups") in the AI store's pool of 256 (`AiStore`, beside the world as
+  the ground store: `LoadOptions::aiStore`; one past them, or any without a store, is counted in `aiAircraftNotMade`):
+  the type's kind, its kind's flags (bits 11..15 left out) with the moving parts' and the aircraft's, its kind's health
+  (16 bits); the collision check looking at nothing yet; the skill shift 2 (the spawn sets the pilot's); the task as `1
+  << task`; the aircraft's init as the player's ("The player's aircraft": the side, the speed, the pose and velocity, on
+  the ground below `0x140`, else the switches up and the waypoint given, the stations); Mach 0; the AI's flags 1; the
+  first waypoint's mode (below); the type's fuel.
 - **A new waypoint**: the mode's counters reset (turn step, phase, mode step, near point 1; the timers 0; the terrain's
   look in 16 steps; the type's speed change; the switches `0x77` cleared; the AI's flags `0x2FE` cleared), the targets
   dropped, one shot; its speed and height wanted, the height now the start height. A wingman's take-off (glued, phase
