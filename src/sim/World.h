@@ -15,6 +15,7 @@
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
 #include "sim/Rates.h"
+#include "sim/SoundRequests.h"
 #include "sim/TimeOfDay.h"
 #include "sim/TrackPlayer.h"
 
@@ -224,6 +225,7 @@ public:
     PlayerInput input;
     KeyState keys;
     KeyQueue keyQueue;
+    SoundRequests sounds;  // what the steps ask of the sound: written only, never read by the steps
     FrameClock frameClock; // the time and the pictures' pacing: never read by the steps
     TrackPlayer track;
     // The picture's part of the simulation's frame (sim.md "What the simulation reads from the picture").

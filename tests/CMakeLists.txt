@@ -75,6 +75,8 @@ add_executable(reborn_unit_tests
   unit/scene/OutsideLookTests.cpp
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
+  unit/audio/AudioTests.cpp
+  unit/audio/SoundGameTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -96,7 +98,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/CockpitViewOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp)
+    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -109,7 +111,7 @@ if(REBORN_GAME_DIR)
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
-    unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp
+    unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp unit/audio/SoundGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -120,7 +122,7 @@ if(REBORN_TRACES_DIR)
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::render_classic reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::render_classic reborn::doctest)
 # The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
 # meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
 # reference frames), on every platform.
@@ -617,6 +619,22 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --pictures p --renderer classic)
   set_tests_properties(app-pictures-classic-window PROPERTIES
     PASS_REGULAR_EXPRESSION "--pictures need --headless .or --pictures with --renderer modern.")
+  # The sound's options (a flight in the window only).
+  add_test(NAME app-sound-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --sound loud)
+  set_tests_properties(app-sound-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--sound takes off, original or modern: loud")
+  add_test(NAME app-sound-volume-range
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --sound-volume 101)
+  set_tests_properties(app-sound-volume-range PROPERTIES PASS_REGULAR_EXPRESSION "--sound-volume takes 0 to 100: 101")
+  add_test(NAME app-sound-latency-range
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --sound-latency 5)
+  set_tests_properties(app-sound-latency-range PROPERTIES PASS_REGULAR_EXPRESSION "--sound-latency takes 10 to 500 ms: 5")
+  add_test(NAME app-sound-interpolation-wrong
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --sound-interpolation sinc)
+  set_tests_properties(app-sound-interpolation-wrong PROPERTIES
+    PASS_REGULAR_EXPRESSION "--sound-interpolation takes nearest, linear or cubic: sinc")
+  add_test(NAME app-sound-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --sound original)
+  set_tests_properties(app-sound-headless PROPERTIES PASS_REGULAR_EXPRESSION "--audio-driver need a flight in")
   add_test(NAME app-renderer-no-flight COMMAND reborn --renderer classic)
   set_tests_properties(app-renderer-no-flight PROPERTIES
     PASS_REGULAR_EXPRESSION "--renderer, --display-clock and --frame-times need a flight in the window")

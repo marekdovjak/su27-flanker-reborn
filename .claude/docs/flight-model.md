@@ -11,7 +11,8 @@ reference flights the simulation can fly agree with the original's recordings at
 and `T_FREEF_TURNS` (FM15 live, turns in the air), each 3,200 steps; in `SWEEP1` the player's fields agree until the
 navigation changes the autopilot's modes (step 70, M6c). The regimes the references never reach (slow, falling, the
 departure, the Cobra, destroyed), the engines' failures and the autopilot's holds agree with the original's own
-routines over random states (`Tests`).
+routines over random states (`Tests`). The warnings the flight model and the failures set (2026-12-21, "The
+warnings"), for their sounds.
 
 ## Scope
 
@@ -139,16 +140,38 @@ before the objects' step is the clock's (`sim.md` "The time loop"): the 1/16 s s
 (`sim.md` "The airfields"), two detents to military power, the wheels' regime, the rotation and the lift-off at about step 350, the gear raised (G) at 400, the climb and the altitude held (H) from
 640.
 
+## The warnings
+
+**Read**. Four warnings, bit `1 << n` of the player's `warnings` for warning n, each with its sound (`audio.md`) and
+its lamp (the cockpit's round lamp blinking for 1 to 3, the launch lamp for 4: M6e):
+
+| Warning | Set by | Lasts |
+|---|---|---|
+| 1, the master warning | a failure not had yet, of any system but the pitot's, `0x800` and `0x8000` (`0x76FF`), when its event comes (`sim.md`); the fuel lamp lit by an engine's step while it was out ("The engines": short of the way home, not when the fuel runs out) | until M |
+| 2, the caution | each step the gear down above the pressure `0x708`; every 8th step near the ground (the cockpit's near-ground flag); each departure step; a radar's search seen (M6b) | 16 steps |
+| 3, a radar locked on | a radar's lock or a missile's seeker on us (M6b, M6c) | 48 steps |
+| 4, a missile launched at us | its message, unless the warning system failed (M6c) | 80 steps |
+
+A warning set again sets its steps again. At the end of the step's cockpit part (after the cockpit's flags) the
+steps of 2, 3 and 4 are counted down while set, each warning cleared when its count reaches 0; the master warning has
+no count. M (the cockpit's key, `sim.md` "The keys") clears them all and their counts. The original takes the
+warning's bit modulo 32 (a warning past 4 would write past its counts; no caller gives one): here only 1 to 4 count.
+The caution also puts out the chute switch's lamp and the gear's warning lights it (the cockpit's lamps: M6e). The
+warnings are not in the trace (the original's references do not record them; nothing of the flight reads them but
+the sound and the lamps).
+
 ## Not yet
 
-The collision check (M6), the warnings, the alerts, the cockpit's shaking and the g-meter (M6c), the navigation's modes
-other than none, which set the autopilot's modes and targets (M6c), the fire control, the radar warning, the radio.
+The collision check (M6), the alerts, the cockpit's shaking and the g-meter (M6c), the warnings' lamps (M6e), the
+navigation's modes other than none, which set the autopilot's modes and targets (M6c), the fire control, the radar
+warning, the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.
 
 ## Tests
 
+- `tests/unit/sim/KeysTests.cpp` (every platform): the warnings set, counted down, the master warning kept, M.
 - `tests/unit/sim/FlightModelTests.cpp` (every platform): the Mach number and the density, the wind's bands, an engine
   from rest, burning out and restarting, the controls' limits and the autopilot's release, on values worked out by
   hand.

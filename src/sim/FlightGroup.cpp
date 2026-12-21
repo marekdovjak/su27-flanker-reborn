@@ -342,8 +342,14 @@ uint32_t FailureEvent::run(World& world)
 {
     if (delay <= kLongWait)
     {
+        // A failure not had yet sounds the master warning (any but the pitot's and the flight control system's).
+        // (What else a failure does at once, the lamps among it: with the systems, M6.)
+        const uint32_t added = failures & ~world.player.failures;
         world.player.failures |= failures;
-        // (What a failure does at once, the lamps and the sound: with the systems.)
+        if ((added & kFailWithWarning) != 0)
+        {
+            world.player.warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
+        }
         return 0;
     }
     delay -= kLongWait;

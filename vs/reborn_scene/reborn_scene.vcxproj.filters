@@ -120,6 +120,12 @@
     <ClCompile Include="..\..\src\scene\CockpitSides.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\OutsideLook.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\OutsideLook.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <None Include="..\..\src\scene\CMakeLists.txt">
       <Filter>src\scene</Filter>
     </None>

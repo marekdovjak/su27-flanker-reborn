@@ -136,9 +136,8 @@ it is relative; nothing of a machine is in it.
   with `/safeseh`), the system libraries of the link line, and project references from CMake's dependencies (an
   executable references every library it links: MSBuild does not pass static libraries on). A target the x86 preset
   does not build (`reborn`, `platform`, `render_gl`, SDL3, `reborn_capture_check`,
-  `reborn_frame_times_check`) has only x64 and is not built in the solution's x86. An interface library (`core`,
-  `audio`) is a utility
-  project with its folder's headers.
+  `reborn_frame_times_check`) has only x64 and is not built in the solution's x86. An interface library (`core`)
+  is a utility project with its folder's headers.
 - **`vs/Reborn.props`** (by hand, imported by every project): `RebornRoot`, the toolset of the MSBuild that runs
   (`$(DefaultPlatformToolset)`: v145 under VS 2026, v143 under VS 2022), outputs in `build/vs/<platform>/<config>/`
   and objects in `build/vs/obj/<project>/`, the optional `vs/local.props`, and `reborn`'s debugger arguments.
@@ -350,7 +349,7 @@ on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` 
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
 `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
 `GroundGameTests.cpp`, `WorldGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp`,
-`WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `OutsideLookGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
+`WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `SoundGameTests.cpp`, `OutsideLookGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
 directly. The game tests take the game folder through a function that gives an empty path without it (`gameDir()`),
 never `std::filesystem::path(kGameDir)` of a null pointer (Traps). A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,

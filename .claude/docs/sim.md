@@ -50,6 +50,7 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/FrameClock.h`, `src/sim/FrameClock.cpp` — the time in ms, the steps and the part it reaches, the pictures'
   pacing.
 - `src/sim/Rates.h` — the simulation's rates as parameters, the original's by default.
+- `src/sim/SoundRequests.h` — what the steps ask of the sound, in their order ("The sound's requests").
 - `src/sim/TimeOfDay.h`, `src/sim/TimeOfDay.cpp` — the time of day: its keys interpolated, the sun, the camera's flags,
   the day's colours, the cockpit's light, refreshed every 9th picture; the palette at a time of the day.
 - `src/sim/TraceRecorder.h`, `src/sim/TraceRecorder.cpp` — the state trace written from the world.
@@ -60,8 +61,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/sim/WorldTests.cpp`, `tests/unit/sim/WorldGameTests.cpp` — the world without the game (every platform)
   and with it ("Tests").
-- `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves and a track played, without the game
-  (every platform).
+- `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played, the sound's requests and
+  the warnings, without the game (every platform).
 - `tests/tracks/` — the step each reference flight agrees to (`verification.md` "The simulation's gate").
 
 ## The game's data
@@ -352,8 +353,8 @@ the events:
    joystick: the platform's input); M shows or hides the radio's messages (cockpit `0x800`); the trim keys `;` `.`
    `,` `/` Z X held and let go; F (flaps up) and B (air brake in) only while that switch is on; E ejects; V the
    aircraft's command. W (the stores reloaded on the ground after a jettison, or jettisoned in the air) and I (the
-   radar's cursor): **planned** (M6c). A (the time accelerated), S (the sound), J (the controls' indicator): not the
-   simulation's. Any other key goes on to 4.
+   radar's cursor): **planned** (M6c). A (the time accelerated), S (the sound key: a request to the sound, "The
+   sound's requests"), J (the controls' indicator): not the simulation's. Any other key goes on to 4.
 3. **Without them, while the player may command**: Escape ends the flight (7); 1..6 the master modes (and the button
    `0x40`); 0, Backspace, Caps Lock the button "next" (2) while held; Tab the lock (`0x10`), `` ` `` the contact
    (`0x20`), Space the trigger (1), `,` `/` `;` `.` the cursor's buttons (`0x1000` .. `0x8000`; let go not while a
@@ -362,7 +363,7 @@ the events:
    held (the keyboard's controls); Page Up and Page Down the throttle to its next detent (`0x333`, `0xDE8`, `0xEA6`,
    `0x1000`; down to 0); F (with a Shift only while the flaps are up), B (with a Shift only while the air brake is in)
    and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
-   warnings: **planned** with the avionics (M6c).
+   warnings (`flight-model.md` "The warnings").
 4. **Always**: T the two smoke trails (objects: **planned** with the effects, M6), S the pause (the clock's speed: 0,
    or 1 from any other; "The time loop"), the views (F1..F8, F10, F11 only while the mission allows the view keys;
    the numpad, numpad * and /, NumLock, F9, numpad 0 pressed and let go: handed to the views, `ViewKeys`, `scene.md`
@@ -411,10 +412,10 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 |---|---|
 | W, let go | the wheel brakes (switch `0x100`) and their friction `0x800` while held |
 | L, let go | refuelling on the ground at rest, dumping fuel in the air (switch `0x200`) while held |
-| P | the drag chute (switch 8) once, on the ground faster than `0x32` |
-| F, B | the flaps (2), the air brake (4) moved the other way, not with the hydraulics failed |
+| P | the drag chute (switch 8) once, on the ground faster than `0x32`; its sound queued first |
+| F, B | the flaps (2), the air brake (4) moved the other way, not with the hydraulics failed; its sound queued first |
 | A, H | the autopilot's bank and pitch hold (lamp `0x80`), its altitude hold (lamp `0x100`): engaged (active 1) and the lamp lit, or released (active 2) and the lamp out; neither while the other's lamp is lit |
-| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation (its landing mode, the fire control's stations: M6c) |
+| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation (its landing mode, the fire control's stations: M6c); either way its sound queued after the move |
 | K | the Cobra, in flight within its limits (`flight-model.md` "The regimes") |
 | E, I, O, C, V | the jammer, the radar's and the EOS's search, the gun mode, the ripple: the avionics' (M6c) |
 | Q, [, ], Home, End, Insert, Delete, in the air | the decoys (M6c), the flight's attack and orders (M6b) |
@@ -428,6 +429,16 @@ ticks: every part at once where its switch puts it, and the switches above bit 6
 switch moving and `0x8000` (a change). A moving part goes a unit a tick towards its whole travel (on) or 0 (off) and
 stops there. The switches above bit 6 have no travel. Each step the flight model moves them on and takes their
 effects (`flight-model.md` "The switches").
+
+## The sound's requests
+
+**Read**. The original's steps ask the sound for two things, at the moment they happen: a sound queued by its number
+(the gear's 5 after its move, the flaps' 6, the air brake's 7 and the drag chute's 8 before theirs, "The aircraft's
+commands"; the touchdown's 9 when the wheels' regime starts from flight; the fire control's, the decoys' and the hits'
+with M6c and M6d, the hits' with a shift, quieter by the distance), and the sound key (Ctrl+S). The sound's own rules
+(whether it is on, the queue's limits) decide what comes of them (`audio.md`). Here the steps only write them, in their
+order, into `World::sounds` (`SoundRequests`: the latest 64 kept and the count of all written); the sound reads those it
+has not read after each frame. Nothing of the steps reads them, so no trace depends on them.
 
 ## A mission loaded
 

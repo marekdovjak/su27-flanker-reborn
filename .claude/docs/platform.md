@@ -7,7 +7,8 @@ input events, files and the user's folder, the log. It knows nothing of the game
 later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
-lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log.
+lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log;
+the sound's output, one stream of samples (2026-12-21).
 
 ## Scope
 
@@ -16,7 +17,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 
 ## Key Files
 
-- `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `GlContext`,
+- `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `startAudio`,
+  `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
   `makeFolder`, `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
@@ -85,6 +87,17 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   emptied when it is there; `close` says whether the last bytes were written), the path in UTF-8. A failed open
   leaves the system's reason in `lastError()` without the path (SDL's "Couldn't open <path>:" is cut off), so the
   program names the path once. `makeFolder` makes a folder and any missing above it.
+
+## Sound
+
+`startAudio(driver)` starts the system's sound with a driver by name (SDL's `SDL_HINT_AUDIO_DRIVER`): empty the
+system's choice (WASAPI on Windows), `dummy` SDL's driver that plays nothing and takes the samples as fast as a device
+would (the tests and the agents: a flight with a hidden window never plays to the speakers, `app.md` "The sound");
+`audioDriver()` names the one in use, `audioDeviceRate()` the default device's samples a second. An `AudioStream` is
+one stream of samples on the default output device (SDL's `SDL_OpenAudioDeviceStream`): one channel, 8 bits unsigned
+or 32-bit float at the rate given, which the system converts to its device and plays at once in the order put;
+`queuedBytes` the bytes put and not yet taken by the device, `clear` drops them, `setGain` its volume (SDL's stream
+gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
 
 ## The clipboard
 

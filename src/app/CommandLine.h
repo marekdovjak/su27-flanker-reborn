@@ -54,6 +54,13 @@ struct Options
     int64_t irregularRefreshes = -1;
     std::string look;   // --look smooth|flat: the modern picture's look; empty: the settings'
     std::string smooth; // --smooth off|interpolate|predict: the modern picture's smooth motion; empty: the settings'
+    // The sound (app.md "The sound"): above the settings file's.
+    std::string sound;              // --sound off|original|modern; empty: the settings'
+    int32_t soundVolume = -1;       // --sound-volume <0..100>; -1: the settings'
+    int32_t soundLatency = -1;      // --sound-latency <ms>; -1: the settings'
+    std::string soundInterpolation; // --sound-interpolation nearest|linear|cubic; empty: the settings'
+    std::string audioDriver;        // --audio-driver <name>: the system's sound driver (dummy: none heard); empty:
+                                    // the system's, dummy with --hidden-window
     // --outside-<setting> <value> (the outside view by the mouse's settings): "name = value" lines read over the
     // settings file's
     std::string settingLines;

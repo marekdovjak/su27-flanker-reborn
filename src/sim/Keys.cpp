@@ -102,7 +102,9 @@ bool commandKey(World& world, uint8_t key, bool mayCommand)
             world.frameClock.accelerate();
         }
         return true;
-    case kKeyS: // the sound
+    case kKeyS: // the sound key: its cycle is the sound's (audio), in the steps' order of its requests
+        world.sounds.soundKey();
+        return true;
     case kKeyJ: // the controls' indicator shown
         return true;
     case kKeyF: // the flaps, only up with a modifier
@@ -349,8 +351,8 @@ void cockpitKey(World& world, uint8_t key)
     case released(kKeySpace):
         setButton(world, kButtonFire, false);
         break;
-    case kKeyM:
-        // The warnings cleared: the avionics' (M6c).
+    case kKeyM: // the warnings cleared
+        world.player.warnings.clear();
         break;
     case kKeyZ:
         holdControl(world, kHeldRudderLeft, true);

@@ -253,9 +253,17 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\OutsideLookTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\OutsideLookGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\audio\AudioTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\audio\SoundGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
@@ -321,6 +329,9 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\HudOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
@@ -328,6 +339,9 @@
       <Project>{353CEAF6-C832-57C0-ADAA-C2DA49941421}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_audio\reborn_audio.vcxproj">
+      <Project>{2B96F296-4FF6-5741-9287-CB9F78294AF6}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_data\reborn_data.vcxproj">
       <Project>{3BC272BF-6FCF-5FAD-9FC0-EE8AF8B1B614}</Project>

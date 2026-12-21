@@ -49,6 +49,103 @@ void stopVideo()
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+// ---- the sound
+
+bool startAudio(const char* driver)
+{
+    SDL_SetHint(SDL_HINT_AUDIO_DRIVER, driver != nullptr && driver[0] != '\0' ? driver : nullptr);
+    return SDL_InitSubSystem(SDL_INIT_AUDIO);
+}
+
+void stopAudio()
+{
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+}
+
+const char* audioDriver()
+{
+    const char* name = SDL_GetCurrentAudioDriver();
+    return name != nullptr ? name : "";
+}
+
+uint32_t audioDeviceRate()
+{
+    SDL_AudioSpec spec{};
+    int frames = 0;
+    if (!SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, &frames) || spec.freq <= 0)
+    {
+        return 0;
+    }
+    return static_cast<uint32_t>(spec.freq);
+}
+
+AudioStream::~AudioStream()
+{
+    close();
+}
+
+bool AudioStream::open(AudioFormat format, uint32_t rate)
+{
+    close();
+    SDL_AudioSpec spec{};
+    spec.format = format == AudioFormat::Unsigned8 ? SDL_AUDIO_U8 : SDL_AUDIO_F32;
+    spec.channels = 1;
+    spec.freq = static_cast<int>(rate);
+    SDL_AudioStream* stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    if (stream == nullptr)
+    {
+        return false;
+    }
+    if (!SDL_ResumeAudioStreamDevice(stream))
+    {
+        SDL_DestroyAudioStream(stream);
+        return false;
+    }
+    stream_ = stream;
+    return true;
+}
+
+void AudioStream::close()
+{
+    if (stream_ != nullptr)
+    {
+        SDL_DestroyAudioStream(static_cast<SDL_AudioStream*>(stream_));
+        stream_ = nullptr;
+    }
+}
+
+bool AudioStream::put(std::span<const uint8_t> bytes)
+{
+    return stream_ != nullptr &&
+           SDL_PutAudioStreamData(static_cast<SDL_AudioStream*>(stream_), bytes.data(), static_cast<int>(bytes.size()));
+}
+
+uint32_t AudioStream::queuedBytes() const
+{
+    if (stream_ == nullptr)
+    {
+        return 0;
+    }
+    const int queued = SDL_GetAudioStreamQueued(static_cast<SDL_AudioStream*>(stream_));
+    return queued > 0 ? static_cast<uint32_t>(queued) : 0;
+}
+
+void AudioStream::clear()
+{
+    if (stream_ != nullptr)
+    {
+        SDL_ClearAudioStream(static_cast<SDL_AudioStream*>(stream_));
+    }
+}
+
+void AudioStream::setGain(float gain)
+{
+    if (stream_ != nullptr)
+    {
+        SDL_SetAudioStreamGain(static_cast<SDL_AudioStream*>(stream_), gain);
+    }
+}
+
 // ---- the window
 
 Window::~Window()

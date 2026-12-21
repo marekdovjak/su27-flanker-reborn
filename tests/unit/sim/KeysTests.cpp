@@ -579,3 +579,98 @@ TEST_CASE("window keys: a script's key given as the window's comes back as its c
         CHECK((count == 1 && codes[0] == key));
     }
 }
+
+namespace
+{
+// The requests written since `from`, their sounds in order (kSoundKey for the sound key).
+std::array<uint8_t, 8> requestsSince(const World& world, uint32_t from, size_t& count)
+{
+    std::array<uint8_t, 8> sounds{};
+    count = 0;
+    for (uint32_t i = from; i < world.sounds.written() && count < sounds.size(); ++i)
+    {
+        sounds[count++] = world.sounds.at(i).sound;
+    }
+    return sounds;
+}
+} // namespace
+
+TEST_CASE("sound requests: Ctrl+S and the commands' sounds in their order; S alone pauses and asks nothing")
+{
+    World& world = freshWorld();
+    PlayerAircraft& player = world.player;
+    const uint32_t start = world.sounds.written();
+    tap(world, kKeyS); // the pause, not the sound
+    CHECK(world.sounds.written() == start);
+    press(world, kKeyCtrl);
+    tap(world, kKeyS);
+    press(world, up(kKeyCtrl));
+    press(world, kKeyF);
+    press(world, kKeyB);
+    player.speed = 0x33;
+    press(world, kKeyP);
+    player.regime = PlayerAircraft::kRegimeFlight;
+    player.qScaled = 0x100;
+    press(world, kKeyG); // down
+    press(world, kKeyG); // up
+    player.failures = kFailHydraulics;
+    press(world, kKeyG); // down: no hydraulics needed
+    press(world, kKeyG); // up: not without them
+    press(world, kKeyF);
+    size_t count = 0;
+    const std::array<uint8_t, 8> sounds = requestsSince(world, start, count);
+    REQUIRE(count == 7);
+    CHECK(sounds[0] == SoundRequests::kSoundKey);
+    CHECK(sounds[1] == kSoundFlaps);
+    CHECK(sounds[2] == kSoundAirbrake);
+    CHECK(sounds[3] == kSoundChute);
+    CHECK(sounds[4] == kSoundGear);
+    CHECK(sounds[5] == kSoundGear);
+    CHECK(sounds[6] == kSoundGear);
+    CHECK(world.sounds.at(start + 1).shift == 0);
+}
+
+TEST_CASE("sound requests: the latest 64 kept, the count of all written")
+{
+    SoundRequests requests;
+    for (uint32_t i = 0; i < 100; ++i)
+    {
+        requests.queue(static_cast<uint8_t>(i % 17), static_cast<uint8_t>(i % 3));
+    }
+    CHECK(requests.written() == 100);
+    CHECK(requests.at(99).sound == 99 % 17);
+    CHECK(requests.at(99).shift == 99 % 3);
+    CHECK(requests.at(36).sound == 36 % 17);
+}
+
+TEST_CASE("warnings: set with their steps, counted down, the master's kept, M clears them all")
+{
+    Warnings warnings;
+    warnings.set(Warnings::kCaution, 2);
+    warnings.set(Warnings::kLaunch, 3);
+    warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
+    CHECK(warnings.bits == 0x16);
+    warnings.set(0, 5); // no warning 0
+    warnings.set(5, 5); // nor 5
+    CHECK(warnings.bits == 0x16);
+    warnings.countDown();
+    CHECK(warnings.bits == 0x16);
+    warnings.countDown();
+    CHECK(warnings.bits == 0x12); // the caution's two steps run out
+    warnings.countDown();
+    CHECK(warnings.bits == 0x02); // the launch's three
+    for (int i = 0; i < 100; ++i)
+    {
+        warnings.countDown();
+    }
+    CHECK(warnings.bits == 0x02); // the master stays
+    warnings.set(Warnings::kLocked, 0x30);
+    CHECK(warnings.steps[1] == 0x30);
+
+    World& world = freshWorld();
+    world.player.warnings.set(Warnings::kCaution, 0x10);
+    world.player.warnings.set(Warnings::kMaster, 1);
+    press(world, kKeyM);
+    CHECK(world.player.warnings.bits == 0);
+    CHECK(world.player.warnings.steps[0] == 0);
+}

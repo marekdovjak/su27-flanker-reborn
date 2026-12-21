@@ -238,6 +238,61 @@ bool swapSettingOf(std::string_view name, SwapSetting& swap)
     return false;
 }
 
+std::string_view soundSettingName(SoundSetting sound)
+{
+    switch (sound)
+    {
+    case SoundSetting::Off:
+        return "off";
+    case SoundSetting::Original:
+        return "original";
+    case SoundSetting::Modern:
+        return "modern";
+    }
+    return "modern";
+}
+
+std::string_view soundInterpolationName(SoundInterpolation interpolation)
+{
+    switch (interpolation)
+    {
+    case SoundInterpolation::Nearest:
+        return "nearest";
+    case SoundInterpolation::Linear:
+        return "linear";
+    case SoundInterpolation::Cubic:
+        return "cubic";
+    }
+    return "cubic";
+}
+
+bool soundSettingOf(std::string_view name, SoundSetting& sound)
+{
+    for (const SoundSetting value : {SoundSetting::Off, SoundSetting::Original, SoundSetting::Modern})
+    {
+        if (sameWord(name, soundSettingName(value)))
+        {
+            sound = value;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolation)
+{
+    for (const SoundInterpolation value :
+         {SoundInterpolation::Nearest, SoundInterpolation::Linear, SoundInterpolation::Cubic})
+    {
+        if (sameWord(name, soundInterpolationName(value)))
+        {
+            interpolation = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std::span<ProgramSettingsProblem> problems)
 {
     size_t count = 0;
@@ -385,6 +440,43 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "field-of-view takes original or 20 to 120 degrees");
             }
         }
+        else if (sameWord(name, "sound"))
+        {
+            if (!soundSettingOf(value, settings.sound))
+            {
+                problem(lineNumber, "sound takes off, original or modern");
+            }
+        }
+        else if (sameWord(name, "sound-volume"))
+        {
+            if (parseNumber(value, number) && number <= 100)
+            {
+                settings.soundVolume = number;
+            }
+            else
+            {
+                problem(lineNumber, "sound-volume takes 0 to 100");
+            }
+        }
+        else if (sameWord(name, "sound-latency"))
+        {
+            if (parseNumber(value, number) && number >= ProgramSettings::kLeastSoundLatency &&
+                number <= ProgramSettings::kMostSoundLatency)
+            {
+                settings.soundLatency = number;
+            }
+            else
+            {
+                problem(lineNumber, "sound-latency takes 10 to 500 ms");
+            }
+        }
+        else if (sameWord(name, "sound-interpolation"))
+        {
+            if (!soundInterpolationOf(value, settings.soundInterpolation))
+            {
+                problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
+            }
+        }
         else if (sameWord(name, "outside-mouse") || sameWord(name, "outside-mouse-classic"))
         {
             ok = parseOnOff(value,
@@ -464,7 +556,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 19> kSettingLines = {{
+constexpr std::array<SettingLine, 23> kSettingLines = {{
     {"renderer", "# The picture at the start: modern or classic (classic flat, the original's). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
     {"antialiasing", "\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not "
@@ -482,6 +574,13 @@ constexpr std::array<SettingLine, 19> kSettingLines = {{
              "(the\n# original's flat colours and patterns).\n"},
     {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
                       "shows more at the\n# sides) or 20 to 120 degrees.\n"},
+    {"sound", "\n# The sound: off, original (the original's: 11 kHz, 8 bits, its mixer) or modern (the same sounds "
+              "smooth at the\n# device's rate). Ctrl+S in a flight cycles it: on with the engine, without it, off.\n"},
+    {"sound-volume", "\n# The sound's volume in %, 0 to 100.\n"},
+    {"sound-latency", "\n# The modern sound's samples made ahead of the device, 10 to 500 ms (less: sooner; too little "
+                      "crackles).\n"},
+    {"sound-interpolation", "\n# How the modern sound reads between the game's samples: nearest (the original's), "
+                            "linear or cubic.\n"},
     {"outside-mouse",
      "\n# The outside view (F2) turned by a drag of the mouse (or a finger) round its object and brought "
      "nearer or\n# farther by the wheel (or two fingers' pinch), beside the numpad's steps; the "
@@ -546,6 +645,22 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "look")
     {
         text.add(lookSettingName(settings.look));
+    }
+    else if (name == "sound")
+    {
+        text.add(soundSettingName(settings.sound));
+    }
+    else if (name == "sound-volume")
+    {
+        text.add(settings.soundVolume);
+    }
+    else if (name == "sound-latency")
+    {
+        text.add(settings.soundLatency);
+    }
+    else if (name == "sound-interpolation")
+    {
+        text.add(soundInterpolationName(settings.soundInterpolation));
     }
     else if (name == "outside-mouse" || name == "outside-mouse-classic")
     {
