@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace reborn::platform
 {
@@ -87,6 +88,11 @@ public:
     {
         return swapInterval_;
     }
+    // A picture onto the system's clipboard (RGBA, the bottom row first, and the same as a PNG's bytes): on Windows
+    // as a bitmap (CF_DIB) and the PNG (the format "PNG"), elsewhere the PNG (image/png). false when the clipboard
+    // cannot be had.
+    bool copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
+                     std::span<const uint8_t> png);
     // Borderless fullscreen on the window's display, or the window as it was; false when it cannot be had. A hidden
     // window stays as it is.
     bool setFullscreen(bool fullscreen);

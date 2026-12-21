@@ -219,7 +219,9 @@ The scene and the overlay's list are made at every picture, drawn or not (the ov
 start). `drawLatest` draws the latest picture late when it was not drawn (classic flat shown again by F12 between two
 frames): the world from the latest snapshot, the overlay's list as that picture made it (from the empty start, so
 its items that inherit what the world leaves may differ from the original's for that one picture; the next frame's
-is the original's again). The window's loop reads the latest snapshot (`snapshot`) and the tables the world draws
+is the original's again). `writeLatestFrame` writes the latest picture (drawn late as `drawLatest` when it was not)
+as a whole frame into a sink, as the manifest's frames are written (the report key's frame, `app.md` "The report
+key"); it fails with its reason (no picture yet, more primitives than kept) without failing the pictures. The window's loop reads the latest snapshot (`snapshot`) and the tables the world draws
 with (`tables`) and the sun's picture it read (`sunPicture`) for the modern renderer (`app.md` "A flight in the
 window"). Portable: every
 object, buffer, map block and model it keeps comes from the flight's host's memory once (none per picture; about

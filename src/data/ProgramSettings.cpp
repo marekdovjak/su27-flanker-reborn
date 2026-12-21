@@ -470,7 +470,8 @@ void addSetting(Text& text, const ProgramSettings& settings, std::string_view na
     Text theirs{fallback};
     addValue(mine, settings, name);
     addValue(theirs, defaults, name);
-    const bool isDefault = std::string_view(own.data(), mine.length) == std::string_view(fallback.data(), theirs.length);
+    const bool isDefault =
+        std::string_view(own.data(), mine.length) == std::string_view(fallback.data(), theirs.length);
     text.add(isDefault ? "# " : "");
     text.add(name);
     text.add(" = ");
@@ -511,7 +512,8 @@ bool settingOf(std::string_view line, std::string_view& name, std::string_view& 
 size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out)
 {
     Text text{out};
-    text.add("# Su-27 Flanker Reborn's settings (the command line goes above them). Lines: name = value; # a comment.\n");
+    text.add(
+        "# Su-27 Flanker Reborn's settings (the command line goes above them). Lines: name = value; # a comment.\n");
     text.add(kDefaultsNote);
     text.add("settings-version = ");
     text.add(kProgramSettingsVersion);

@@ -7,6 +7,7 @@
 #include "app/FlightPictures.h"
 #include "app/FrameTimesFile.h"
 #include "app/ModernPictures.h"
+#include "app/Reports.h"
 #include "app/Settings.h"
 #include "core/Random.h"
 #include "data/TraceKeys.h"
@@ -15,10 +16,12 @@
 #include "sim/Keys.h"
 #include "sim/World.h"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reborn::app
@@ -28,6 +31,12 @@ namespace
 {
 constexpr int kExitFailed = 1;
 constexpr uint16_t kScanF12 = 0x58; // F12's place (set 1): the program's key, never the game's
+// The report key's place: PrtScn (extended 0x37); Shift+F12 the same where Windows takes PrtScn. Never the game's.
+constexpr uint16_t kScanPrintScreen = platform::kScanCodeExtended | 0x37;
+constexpr uint16_t kScanLeftShift = 0x2A;
+constexpr uint16_t kScanRightShift = 0x36;
+// --press's name of the report key (the window's own, not a key of the trace's names).
+constexpr std::string_view kPressReportName = "prtscn";
 
 // The picture's modes F12 cycles (classic smooth joins in M6f).
 enum class Mode : uint8_t
@@ -66,10 +75,52 @@ std::string baseName(const std::string& path)
     return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
-// --press: the keys given as the window's, each at the start of a picture (Name@picture[+pictures]: pressed before
-// that frame of the flight, let go so many frames later); false with the reason logged.
-bool readPresses(const std::string& script, std::vector<data::ScriptedKey>& presses)
+bool sameName(std::string_view a, std::string_view b)
 {
+    if (a.size() != b.size())
+    {
+        return false;
+    }
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+        if (lower(a[i]) != lower(b[i]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// --press: the keys given as the window's, each at the start of a picture (Name@picture[+pictures]: pressed before
+// that frame of the flight, let go so many frames later); `prtscn@picture` the report key at that picture's refresh
+// (into `reports`, the pictures' numbers); false with the reason logged.
+bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& presses, std::vector<int64_t>& reports)
+{
+    // The report key's entries taken out first: the rest is the trace's key script.
+    std::string script;
+    for (size_t start = 0; start <= given.size();)
+    {
+        const size_t comma = std::min(given.find(',', start), given.size());
+        const std::string entry = given.substr(start, comma - start);
+        const size_t at = entry.find('@');
+        if (at != std::string::npos && sameName(std::string_view(entry).substr(0, at), kPressReportName))
+        {
+            const std::string number = entry.substr(
+                at + 1, entry.find('+') == std::string::npos ? std::string::npos : entry.find('+') - at - 1);
+            if (number.empty() || number.find_first_not_of("0123456789") != std::string::npos || number.size() > 9)
+            {
+                platform::log(("--press: '" + entry + "' is no prtscn@picture").c_str());
+                return false;
+            }
+            reports.push_back(std::stoll(number));
+        }
+        else if (!entry.empty())
+        {
+            script += (script.empty() ? "" : ",") + entry;
+        }
+        start = comma + 1;
+    }
     if (script.empty())
     {
         return true;
@@ -87,6 +138,26 @@ bool readPresses(const std::string& script, std::vector<data::ScriptedKey>& pres
     presses.resize(*count);
     return true;
 }
+
+// The window's picture as drawn (the bound framebuffer, the bottom row first) read back; empty when it cannot be.
+std::vector<uint8_t> readWindowPicture(const render::gl::Functions& f, int32_t width, int32_t height)
+{
+    std::vector<uint8_t> rgba(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+    if (width <= 0 || height <= 0)
+    {
+        return {};
+    }
+    while (f.getError() != render::gl::kNoError)
+    {
+    }
+    f.pixelStorei(render::gl::kPackAlignment, 4);
+    f.readPixels(0, 0, width, height, render::gl::kRgba, render::gl::kUnsignedByte, rgba.data());
+    if (f.getError() != render::gl::kNoError)
+    {
+        return {};
+    }
+    return rgba;
+}
 } // namespace
 
 int runWindowFlight(const Options& options)
@@ -94,8 +165,9 @@ int runWindowFlight(const Options& options)
     FlightFiles files(options);
     sim::FlightSetup setup;
     std::vector<data::ScriptedKey> presses;
+    std::vector<int64_t> pressedReports; // --press's report key: the pictures' numbers
     std::string capture;
-    if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses) ||
+    if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports) ||
         !capturePath(options, capture))
     {
         return kExitFailed;
@@ -214,6 +286,12 @@ int runWindowFlight(const Options& options)
     int64_t frames = 0;
     uint64_t refreshes = 0;
     uint32_t switches = 0;  // F12 pressed, not taken yet
+    uint32_t reportsWanted = 0; // the report key pressed, not taken yet
+    bool shiftHeld[2] = {false, false};
+    size_t nextReport = 0;
+    Reports reports;
+    std::string reportFolder;
+    const std::string flightStem = flightName.substr(0, flightName.find_last_of('.'));
     uint64_t switched = 0;  // F12's switches taken
     uint64_t missedAll = 0; // refreshes missed
     bool running = options.frames != 0;
@@ -264,12 +342,24 @@ int runWindowFlight(const Options& options)
                 break;
             case platform::EventType::KeyDown:
             case platform::EventType::KeyUp:
-                if (event.key == platform::Key::F12 || event.scanCode == kScanF12)
+                if (event.scanCode == kScanLeftShift || event.scanCode == kScanRightShift)
                 {
-                    // F12 is the program's: the picture's mode at this refresh, never the game's.
+                    shiftHeld[event.scanCode == kScanRightShift ? 1 : 0] = event.type == platform::EventType::KeyDown;
+                }
+                if (event.key == platform::Key::F12 || event.scanCode == kScanF12 || event.scanCode == kScanPrintScreen)
+                {
+                    // F12 is the program's: the picture's mode at this refresh, never the game's; PrtScn and
+                    // Shift+F12 the report key.
                     if (event.type == platform::EventType::KeyDown && !event.repeat)
                     {
-                        ++switches;
+                        if (event.scanCode == kScanPrintScreen || shiftHeld[0] || shiftHeld[1])
+                        {
+                            ++reportsWanted;
+                        }
+                        else
+                        {
+                            ++switches;
+                        }
                     }
                 }
                 else if (event.scanCode != 0)
@@ -293,15 +383,27 @@ int runWindowFlight(const Options& options)
             for (; nextPress < presses.size() && presses[nextPress].step <= static_cast<uint64_t>(frames); ++nextPress)
             {
                 const uint16_t place = sim::windowScanCode(presses[nextPress].code);
+                if (place == kScanLeftShift || place == kScanRightShift)
+                {
+                    shiftHeld[place == kScanRightShift ? 1 : 0] = presses[nextPress].pressed;
+                }
                 if (place == kScanF12)
                 {
-                    switches += presses[nextPress].pressed ? 1 : 0;
+                    if (presses[nextPress].pressed)
+                    {
+                        ++(shiftHeld[0] || shiftHeld[1] ? reportsWanted : switches);
+                    }
                 }
                 else
                 {
                     giveKey(place, presses[nextPress].pressed);
                 }
             }
+        }
+        // --press's report key at its picture's refresh.
+        for (; nextReport < pressedReports.size() && pressedReports[nextReport] <= frames; ++nextReport)
+        {
+            ++reportsWanted;
         }
         // F12: modern and classic flat in turn, from this refresh on.
         const bool switchedNow = switches != 0;
@@ -365,8 +467,21 @@ int runWindowFlight(const Options& options)
         display.window.pixelSize(width, height);
         const uint64_t drawStart = platform::microseconds();
         const bool gpuMeasured = frameTimes.isOpen() && gpuTimer.begin();
+        // The report key: the modern picture of this refresh read back as drawn (drawn first in classic flat's
+        // mode, then classic's over it), classic flat's picture of the same step and its frame; the files are
+        // written on a thread of their own.
+        const bool reportNow = reportsWanted != 0 && frames > 0 && modernMade;
+        ReportPictures report;
+        uint64_t reportUs = 0;
         if (mode == Mode::Classic)
         {
+            if (reportNow)
+            {
+                const uint64_t start = platform::microseconds();
+                modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+                report.modern = readWindowPicture(display.gl, width, height);
+                reportUs += platform::microseconds() - start;
+            }
             if (frameDue || mode != before)
             {
                 pictures.drawLatest(world); // drawn already when the frame ran in classic flat
@@ -378,6 +493,12 @@ int runWindowFlight(const Options& options)
         else
         {
             modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+            if (reportNow)
+            {
+                const uint64_t start = platform::microseconds();
+                report.modern = readWindowPicture(display.gl, width, height);
+                reportUs += platform::microseconds() - start;
+            }
         }
         if (gpuMeasured)
         {
@@ -387,6 +508,53 @@ int runWindowFlight(const Options& options)
         const uint64_t swapStart = platform::microseconds();
         display.window.swap();
         const uint64_t swapEnd = platform::microseconds();
+        // The report's classic picture and frame after the swap (the picture shown waits for none of it).
+        if (reportNow)
+        {
+            reportsWanted = 0;
+            const uint64_t start = platform::microseconds();
+            if (reportFolder.empty())
+            {
+                std::string user;
+                if (userFolder(options, user))
+                {
+                    reportFolder = pathIn(user, "Screenshots");
+                }
+            }
+            report.base =
+                reportFolder.empty() ? std::string() : Reports::nextBase(reportFolder, flightStem, pictures.step());
+            if (!report.base.empty())
+            {
+                report.step = pictures.step();
+                report.width = width;
+                report.height = height;
+                if (report.modern.empty())
+                {
+                    report.missing = "the modern picture (it cannot be read back)";
+                }
+                std::string error;
+                if (pictures.latestFrame(world, report.frame, error))
+                {
+                    report.classic.assign(pictures.frame().begin(), pictures.frame().end());
+                    report.classicWidth = FlightPictures::kWidth;
+                    report.classicHeight = FlightPictures::kHeight;
+                    report.palette = pictures.palette();
+                }
+                else
+                {
+                    report.missing +=
+                        (report.missing.empty() ? "" : "; ") + std::string("classic flat's picture (") + error + ")";
+                }
+                const uint64_t afterUs = platform::microseconds() - start;
+                const auto ms = [](uint64_t us)
+                { return std::to_string(us / 1000) + "." + std::to_string(us / 100 % 10); };
+                platform::log(("The report key: step " + std::to_string(report.step) + "; the picture read back " +
+                               ms(reportUs) + " ms before the swap, classic flat's picture and frame " + ms(afterUs) +
+                               " ms after it; the files to " + report.base + "-*")
+                                  .c_str());
+                reports.start(std::move(report));
+            }
+        }
 
         // The refresh's times: missed refreshes by the swap's interval against the display's period (vsync only).
         const uint32_t milliHz = display.window.refreshMilliHz();
@@ -440,6 +608,7 @@ int runWindowFlight(const Options& options)
                                                                        1000000u / (4u * displayClock)
                                                 : refreshes * 1000000u / displayClock;
         }
+        reports.poll(options.hiddenWindow ? nullptr : &display.window);
         if (displayClock == 0 && swapEnd - swapStart < 200)
         {
             platform::sleep(1); // no vsync (or a hidden window): no busy loop
@@ -509,6 +678,7 @@ int runWindowFlight(const Options& options)
             }
         }
     }
+    reports.poll(options.hiddenWindow || !display.window.isOpen() ? nullptr : &display.window, true);
     if (!frameTimes.close(gpuTimer))
     {
         failed = true;
@@ -530,6 +700,12 @@ int runWindowFlight(const Options& options)
     {
         platform::log(("Refreshes: " + std::to_string(refreshes) + ", " + std::to_string(missedAll) +
                        " missed; F12 switched " + std::to_string(switched) + " times")
+                          .c_str());
+    }
+    if (reports.written() + reports.failed() != 0)
+    {
+        platform::log(("Reports: " + std::to_string(reports.written()) + " written, " +
+                       std::to_string(reports.failed()) + " not whole")
                           .c_str());
     }
     if (failed || outcome.exitCode != 0)

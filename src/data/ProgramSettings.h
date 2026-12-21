@@ -95,10 +95,11 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
 // The version a file's text says (its `settings-version` line), 1 without one.
 uint32_t programSettingsVersion(std::string_view text);
 
-// A text of an earlier version made the current one: the version's line and a note of the comments first, then every line as it is but a
-// setting's value that was a default of version 1 (the defaults then: today's, and smooth's `off` before
-// `predict`), which becomes the comment of today's default (`# smooth = predict`): the player's own values, comments
-// and lines that do not read stay. Its length (0 when it does not fit) and in `changed` the values made comments.
+// A text of an earlier version made the current one: the version's line and a note of the comments first, then every
+// line as it is but a setting's value that was a default of version 1 (the defaults then: today's, and smooth's `off`
+// before `predict`), which becomes the comment of today's default (`# smooth = predict`): the player's own values,
+// comments and lines that do not read stay. Its length (0 when it does not fit) and in `changed` the values made
+// comments.
 size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed);
 
 std::string_view rendererSettingName(RendererSetting renderer);

@@ -8,11 +8,11 @@
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include <doctest/doctest.h>
 
+#include "core/X86.h"
 #include "data/FrameManifest.h"
 #include "data/Library.h"
 #include "data/PictureTables.h"
 #include "data/Settings.h"
-#include "core/X86.h"
 #include "render/classic/Shading.h"
 #include "render/classic/WorldDraw.h"
 #include "render/modern/ModelMeshes.h"
@@ -272,7 +272,7 @@ struct LevelResult
     uint32_t cellsFound = 0; // the modern objects' of the same kind within 2 m of classic's distance
     std::string first; // the first level that differs
     std::string missing; // classic's models the modern objects have not
-    uint32_t shades = 0;      // the models' shaded colour entries checked (flat and lit)
+    uint32_t shades = 0; // the models' shaded colour entries checked (flat and lit)
     uint32_t outsideRamp = 0; // of them, the smooth look's shade outside its ramp at a facing from away to the sun
     uint32_t classicTop = 0;  // of them, classic's brightest shade (facing the sun) the ramp's top
     uint32_t smoothTop = 0;   // of those, the smooth look's within half a shade of the top

@@ -14,7 +14,8 @@ original's 8-bit frame (**verified** 2026-12-19, below).
 ## Scope
 
 Owns: the game's palette and the frame's indices, the nearest colour, the cockpit's light as far as the mapping uses it,
-the PCX picture, the `*.IMG` format and the mapping, the `*.fnt` format and its conversion. Does not own: where a file
+the PCX picture, the `*.IMG` format and the mapping, the `*.fnt` format and its conversion; the PNG this program
+writes. Does not own: where a file
 is found (`lbb.md`), `FSIM.LBB` as a PE file (`data.md` "FSIM.LBB as data"), drawing a picture into a frame and showing
 it (`architecture.md` "The renderer and OpenGL"; the viewer: `app.md`), drawing a text with a font
 (`render-classic.md` "Symbols and text"), where the overlay draws the cockpit's pictures and its texts (`scene.md`
@@ -28,6 +29,8 @@ the frame's palette with its fade and glare (`scene.md` "The palette").
 - `src/data/Pcx.h`, `src/data/Pcx.cpp` — the PCX picture: its head, runs and palette.
 - `src/data/Picture.h`, `src/data/Picture.cpp` — the `*.IMG` pictures: the head, the forms, the mapping, the pixels.
 - `src/data/Font.h`, `src/data/Font.cpp` — the `*.fnt` fonts: their two forms, the conversion, a glyph's pixel.
+- `src/data/Png.h`, `src/data/Png.cpp` — a picture written as a PNG (the report key's, `app.md`).
+- `tests/unit/data/ProgramFilesTests.cpp` — a PNG written and read back by the test's own reader; every platform.
 - `tests/unit/data/PictureTests.cpp` — palettes and pictures written by the test, whole and damaged; every platform.
 - `tests/unit/data/PictureGameTests.cpp` — the game's palette and pictures (the desktop, with the game).
 - `tests/unit/fsimcode/PicturesOriginalTests.cpp` — against the original's own routines (Windows x86, with the game).
@@ -244,6 +247,15 @@ set pixel's square, every set pixel's centre within a pixel of the triangles (`t
 **Verified** 2026-12-20 on all five fonts' 256 characters and the HUD layout's 19 glyphs: the farthest outline point
 0.96 pixel from its bitmap (`font6x8`), 0.58 in the others and 0.84 in the HUD's; the farthest pixel 0.71.
 
+## PNG
+
+This program's own pictures for people (the report key's, `app.md` "The report key") are PNGs, written by `data`'s
+portable `writePng` (no library: `build.md`'s third-party code stays SDL3 and doctest): 8-bit RGB (colour type 2), no
+interlace, one `IDAT` whose zlib stream (`0x78 0x01`) holds the rows, each with filter 0, in stored deflate blocks of
+at most 65,535 bytes, then its Adler-32; every chunk's CRC-32 (`crc32`, the polynomial `0xEDB88320`). Not compressed
+(the size is `pngSize`: about 3 bytes a pixel, 2.7 MB at 1280 x 720): quick to write and simple to check; every viewer
+reads it.
+
 ## Tests
 
 - `tests/unit/data/PictureTests.cpp` (every platform, Symbian with A and B included): the palette read from a PE file
@@ -258,6 +270,10 @@ set pixel's square, every set pixel's centre within a pixel of the triangles (`t
   mapping with a darker light, form 2's runs only) and damaged ones (heads cut, no `I`, form 3, colours -1 and 256, a
   size the bytes cannot hold, cut in the colours, the pixels and the offsets, rows inside the table and past the end,
   a count of runs cut, a run past the size, a run of `0x8001`, a count of runs of `0x8000`).
+- `tests/unit/data/ProgramFilesTests.cpp` "a picture written as a PNG and read back" (every platform): 200 x 120
+  (two stored blocks) read back by the test's own reader (the signature, every chunk's CRC, IHDR, the blocks'
+  lengths and their complements, filter 0, the Adler-32) the same pixels; CRC-32's check value of "123456789"; an
+  output a byte short, an empty picture and too few pixels write nothing.
 - `tests/unit/data/PictureGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; without it the cases pass with a
   message): the palette of the player's `FSIM.LBB` (the count 160, the kept colours' indices); `SU27.PCX` decodes,
   640 x 480, every pixel below 236; `SW00.IMG`..`SW07.IMG` and every `*.img` of the four libraries (`htan.img`,

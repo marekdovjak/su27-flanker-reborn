@@ -6,9 +6,16 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reborn::platform
 {
+
+#if defined(_WIN32)
+// WindowsClipboard.cpp (windows.h kept out of this file).
+bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
+                                std::span<const uint8_t> png);
+#endif
 
 const char* backendName()
 {
@@ -155,6 +162,52 @@ bool Window::setSwapInterval(SwapInterval interval)
     }
     swapInterval_ = interval;
     return true;
+}
+
+namespace
+{
+// The clipboard's PNG elsewhere: SDL asks for its bytes when a program pastes, so they are kept until the next.
+std::vector<uint8_t>& clipboardPng()
+{
+    static std::vector<uint8_t> bytes;
+    return bytes;
+}
+
+const void* clipboardData(void* /*userdata*/, const char* mimeType, size_t* size)
+{
+    if (std::string_view(mimeType) != "image/png" || clipboardPng().empty())
+    {
+        *size = 0;
+        return nullptr;
+    }
+    *size = clipboardPng().size();
+    return clipboardPng().data();
+}
+} // namespace
+
+bool Window::copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
+                         std::span<const uint8_t> png)
+{
+    if (window_ == nullptr)
+    {
+        return false;
+    }
+#if defined(_WIN32)
+    void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window*>(window_)),
+                                        SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    return hwnd != nullptr && setWindowsClipboardPicture(hwnd, rgbaBottomUp, width, height, png);
+#else
+    (void)rgbaBottomUp;
+    (void)width;
+    (void)height;
+    if (png.empty())
+    {
+        return false;
+    }
+    clipboardPng().assign(png.begin(), png.end());
+    static const char* const types[] = {"image/png"};
+    return SDL_SetClipboardData(clipboardData, nullptr, nullptr, types, 1);
+#endif
 }
 
 bool Window::setFullscreen(bool fullscreen)

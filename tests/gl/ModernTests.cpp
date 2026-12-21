@@ -5,10 +5,10 @@
 // horizon), the sun's picture and a shadow drawn and read back.
 #include <doctest/doctest.h>
 
-#include "gl/GlTestContext.h"
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/Model.h"
+#include "gl/GlTestContext.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernRenderer.h"
 #include "render/modern/SkyBackdrop.h"
@@ -553,12 +553,24 @@ struct ShadowModel
     void write()
     {
         constexpr std::array<std::array<int16_t, 3>, 8> rootVertices = {{
-            {-200, 0, -200}, {200, 0, -200}, {200, 0, 200}, {-200, 0, 200},    // A
-            {-100, 100, 0},  {300, 100, 0},  {300, 100, 400}, {-100, 100, 400}, // B, above A
+            {-200, 0, -200},
+            {200, 0, -200},
+            {200, 0, 200},
+            {-200, 0, 200}, // A
+            {-100, 100, 0},
+            {300, 100, 0},
+            {300, 100, 400},
+            {-100, 100, 400}, // B, above A
         }};
         constexpr std::array<std::array<int16_t, 3>, 8> partVertices = {{
-            {0, 0, -300}, {350, 0, -300}, {350, 0, 100}, {0, 0, 100}, // C
-            {50, 0, -250}, {250, 0, -250}, {250, 0, 0}, {50, 0, 0},   // D, a decal on C
+            {0, 0, -300},
+            {350, 0, -300},
+            {350, 0, 100},
+            {0, 0, 100}, // C
+            {50, 0, -250},
+            {250, 0, -250},
+            {250, 0, 0},
+            {50, 0, 0}, // D, a decal on C
         }};
         const size_t root = head();
         std::array<uint16_t, 3> faces{};
@@ -604,7 +616,10 @@ struct ShadowModel
     {
         size = 0;
         constexpr std::array<std::array<int16_t, 3>, 4> vertices = {{
-            {-200, 0, -200}, {200, 0, -200}, {200, 0, 200}, {-200, 0, 200},
+            {-200, 0, -200},
+            {200, 0, -200},
+            {200, 0, 200},
+            {-200, 0, 200},
         }};
         const size_t root = head();
         std::array<uint16_t, 1> faces{};
@@ -705,8 +720,9 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
             {
                 continue;
             }
-            if (same(after, data::Rgb{static_cast<uint8_t>(before.r / 2), static_cast<uint8_t>(before.g / 2),
-                                      static_cast<uint8_t>(before.b / 2)},
+            if (same(after,
+                     data::Rgb{static_cast<uint8_t>(before.r / 2), static_cast<uint8_t>(before.g / 2),
+                               static_cast<uint8_t>(before.b / 2)},
                      1))
             {
                 ++once;
@@ -771,7 +787,10 @@ TEST_CASE("modern objects: a face's shades are classic's ramp's, the brightest a
         const data::Rgb a = snap.palette[static_cast<size_t>(i)];
         const data::Rgb b = snap.palette[static_cast<size_t>(i + 1)];
         const auto m = [share](uint8_t x, uint8_t y)
-        { return static_cast<uint8_t>(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * share + 0.5f); };
+        {
+            return static_cast<uint8_t>(static_cast<float>(x) +
+                                        (static_cast<float>(y) - static_cast<float>(x)) * share + 0.5f);
+        };
         return data::Rgb{m(a.r, b.r), m(a.g, b.g), m(a.b, b.b)};
     };
     for (const modern::Look look : {modern::Look::Flat, modern::Look::Smooth})
@@ -791,8 +810,8 @@ TEST_CASE("modern objects: a face's shades are classic's ramp's, the brightest a
         snap.timeOfDay.ambient = 0x2000;
         REQUIRE(drawn.capture());
         const Pixel middle = drawn.pixel(320, 240);
-        CHECK_MESSAGE(same(middle, flatLook ? snap.palette[41] : mixed(40, 0.5f), 1), middle.r, " ",
-                      middle.g, " ", middle.b);
+        CHECK_MESSAGE(same(middle, flatLook ? snap.palette[41] : mixed(40, 0.5f), 1), middle.r, " ", middle.g, " ",
+                      middle.b);
     }
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }

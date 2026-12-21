@@ -54,15 +54,13 @@ data::ProgramSettings loadSettings(const Options& options)
                     size_t changed = 0;
                     const size_t length = data::upgradeProgramSettings(text, upgraded, changed);
                     if (length != 0 &&
-                        writeWholeFile(path,
-                                       std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(upgraded.data()),
-                                                                length),
-                                       error))
+                        writeWholeFile(
+                            path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(upgraded.data()), length),
+                            error))
                     {
                         text = std::string_view(upgraded.data(), length);
                         platform::log(("Updated " + path + " to the settings' version " +
-                                       std::to_string(data::kProgramSettingsVersion) + ": " +
-                                       std::to_string(changed) +
+                                       std::to_string(data::kProgramSettingsVersion) + ": " + std::to_string(changed) +
                                        " values that were the defaults made comments, the defaults now in force")
                                           .c_str());
                     }

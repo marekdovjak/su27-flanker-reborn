@@ -6,6 +6,10 @@
 #               its trace written; then headless from that trace's controls (--controls-from): the same trace
 #   MODE headless  not a window: the flight headless with ARGS (its --irregular-pictures among them), then without
 #               --irregular-pictures: the two traces the same (the independence tests' headless way)
+#   MODE report  as press, the report key among the keys (--press prtscn@picture): each report's three files in the
+#               user's folder's Screenshots\ read back (reborn_capture_check --report: the modern picture's PNG of the
+#               window's size, classic flat's PNG its frame's picture) and the frame drawn again by frame-replay
+#               (REPLAY) the same; REPORTS of them; the trace as press's (the key reached no game)
 #   MODE capture  the window's last picture read back through the frame presenter (--capture): every pixel the
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
@@ -20,7 +24,8 @@
 # as skipped. Every run has a time limit; the window closes itself after FRAMES pictures at most (--frames; also
 # --steps, Escape).
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DTIMES_CHECK=<reborn_frame_times_check>
-#         -DGAME=<folder> -DMODE=keys|press|capture -DMISSION=<file> "-DARGS=<the flight's arguments>" -DFRAMES=<n>
+#         [-DREPLAY=<frame-replay>] -DGAME=<folder> -DMODE=keys|press|report|capture -DMISSION=<file>
+#         "-DARGS=<the flight's arguments>" -DFRAMES=<n> [-DREPORTS=<n>]
 #         -DOUT=<folder> -DNAME=<test> ["-DTIMES=<the check's options>"] ["-DSETTINGS=<name=value,...>"]
 #         ["-DNOTE=<text>"] -P WindowFlight.cmake
 cmake_minimum_required(VERSION 3.28)
@@ -172,11 +177,40 @@ if(MODE STREQUAL "capture")
   return()
 elseif(MODE STREQUAL "keys")
   set(headless_arguments ${flight_arguments})
-elseif(MODE STREQUAL "press")
+elseif(MODE STREQUAL "press" OR MODE STREQUAL "report")
   # The window's keys replayed from its trace; the seed and the split as the window's.
   set(headless_arguments ${flight_arguments} --controls-from "${window_trace}")
 else()
-  message(FATAL_ERROR "MODE must be keys, press or capture: '${MODE}'")
+  message(FATAL_ERROR "MODE must be keys, press, report or capture: '${MODE}'")
+endif()
+if(MODE STREQUAL "report")
+  if(NOT "${output}${errors}" MATCHES "([0-9]+) x ([0-9]+) pixels")
+    message(FATAL_ERROR "The window's size is not in the log")
+  endif()
+  set(width "${CMAKE_MATCH_1}")
+  set(height "${CMAKE_MATCH_2}")
+  file(GLOB modern_pictures "${OUT}/${NAME}-user/Screenshots/*-modern.png")
+  list(LENGTH modern_pictures count)
+  if(NOT count EQUAL REPORTS)
+    message(FATAL_ERROR "${count} reports in ${OUT}/${NAME}-user/Screenshots, ${REPORTS} wanted")
+  endif()
+  foreach(modern IN LISTS modern_pictures)
+    string(REGEX REPLACE "-modern\\.png$" "" base "${modern}")
+    execute_process(COMMAND "${CHECK}" --report "${modern}" ${width} ${height} "${base}-classic.png" "${base}-frame.bmp"
+      RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+    message("${base}: ${output}${errors}")
+    if(NOT result STREQUAL "0")
+      message(FATAL_ERROR "The report's files do not read back (reborn_capture_check ${result})")
+    endif()
+    if(REPLAY)
+      execute_process(COMMAND "${REPLAY}" --game "${GAME}" "${base}-frame.bmp"
+        RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+      message("${output}${errors}")
+      if(NOT result STREQUAL "0")
+        message(FATAL_ERROR "The report's frame is not drawn again the same (frame-replay ${result})")
+      endif()
+    endif()
+  endforeach()
 endif()
 execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${headless_arguments} --headless
     --trace "${headless_trace}"

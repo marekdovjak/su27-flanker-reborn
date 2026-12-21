@@ -630,6 +630,9 @@ if(REBORN_BUILD_APP)
       set(window_test ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
         -DCHECK=$<TARGET_FILE:reborn_capture_check> -DTIMES_CHECK=$<TARGET_FILE:reborn_frame_times_check>
         "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/window)
+      if(TARGET frame-replay)
+        list(APPEND window_test -DREPLAY=$<TARGET_FILE:frame-replay>)
+      endif()
       add_test(NAME app-window-keys
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-keys -DFRAMES=400
           "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10"
@@ -659,7 +662,15 @@ if(REBORN_BUILD_APP)
         set_tests_properties(app-window-smooth-${way} PROPERTIES
           SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       endforeach()
-      set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 PROPERTIES
+      # The report key (PrtScn, Shift+F12; app.md "The report key") four times on T_FTOFF.MIS in both pictures,
+      # F2 between: each report's modern and classic PNGs and its frame read back, the frame drawn again the same,
+      # and the same trace again headless (the key reached no game).
+      add_test(NAME app-window-report
+        COMMAND ${window_test} -DMODE=report -DMISSION=T_FTOFF.MIS -DNAME=app-window-report -DFRAMES=40 -DREPORTS=4
+          "-DARGS=--seed 1234 --press prtscn@5,f12@8,prtscn@12,f2@14,leftshift@20+3,f12@21,prtscn@30"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 app-window-report
+        PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.
       include(${CMAKE_CURRENT_SOURCE_DIR}/app/IndependenceTests.cmake)

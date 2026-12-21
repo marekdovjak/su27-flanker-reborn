@@ -1,6 +1,8 @@
 // data's files of this program itself: the frame times (--frame-times) written and read back, damaged ones refused;
-// the program's settings (reborn.ini) read leniently and written; every platform.
+// the program's settings (reborn.ini) read leniently and written; a report's picture written as a PNG and read back;
+// every platform.
 #include "data/FrameTimes.h"
+#include "data/Png.h"
 #include "data/ProgramSettings.h"
 
 #include "unit/Test.h"
@@ -359,4 +361,147 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
     // Too small a buffer: nothing.
     std::array<char, 16> small{};
     CHECK(upgradeProgramSettings(old, small, changed) == 0);
+}
+
+namespace
+{
+uint32_t big32(std::span<const uint8_t> b, size_t at)
+{
+    return static_cast<uint32_t>(b[at]) << 24 | static_cast<uint32_t>(b[at + 1]) << 16 |
+           static_cast<uint32_t>(b[at + 2]) << 8 | b[at + 3];
+}
+
+// A PNG of this program's writer read back: its chunks' CRCs, IHDR's sizes, the stored blocks' rows (filter 0) into
+// `rgb`; false when anything does not hold.
+bool readStoredPng(std::span<const uint8_t> png, uint32_t& width, uint32_t& height, std::span<uint8_t> rgb)
+{
+    constexpr std::array<uint8_t, 8> signature = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    if (png.size() < 8 + 25 + 12 + 12)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < signature.size(); ++i)
+    {
+        if (png[i] != signature[i])
+        {
+            return false;
+        }
+    }
+    size_t at = 8;
+    bool ended = false;
+    size_t pixel = 0;
+    while (at + 12 <= png.size() && !ended)
+    {
+        const uint32_t length = big32(png, at);
+        if (at + 12 + length > png.size() ||
+            crc32(png.subspan(at + 4, 4 + size_t{length})) != big32(png, at + 8 + length))
+        {
+            return false;
+        }
+        const std::span<const uint8_t> type = png.subspan(at + 4, 4);
+        const std::span<const uint8_t> body = png.subspan(at + 8, length);
+        if (type[0] == 'I' && type[1] == 'H')
+        {
+            width = big32(body, 0);
+            height = big32(body, 4);
+            if (body[8] != 8 || body[9] != 2 || body[12] != 0 || rgb.size() < size_t{width} * height * 3)
+            {
+                return false;
+            }
+        }
+        else if (type[0] == 'I' && type[1] == 'D')
+        {
+            if (body[0] != 0x78 || (body[0] * 256 + body[1]) % 31 != 0)
+            {
+                return false;
+            }
+            size_t z = 2;
+            size_t column = 0;
+            uint32_t a = 1;
+            uint32_t b = 0;
+            bool last = false;
+            while (!last)
+            {
+                last = (body[z] & 1) != 0;
+                if ((body[z] & 6) != 0)
+                {
+                    return false; // not stored
+                }
+                const uint32_t len = body[z + 1] | body[z + 2] << 8;
+                const uint32_t nlen = body[z + 3] | body[z + 4] << 8;
+                if ((len ^ 0xFFFF) != nlen)
+                {
+                    return false;
+                }
+                z += 5;
+                for (uint32_t i = 0; i < len; ++i, ++z)
+                {
+                    const uint8_t v = body[z];
+                    a = (a + v) % 65521;
+                    b = (b + a) % 65521;
+                    if (column == 0)
+                    {
+                        if (v != 0)
+                        {
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        rgb[pixel++] = v;
+                    }
+                    column = column == size_t{width} * 3 ? 0 : column + 1;
+                }
+            }
+            if (big32(body, z) != (b << 16 | a) || z + 4 != body.size())
+            {
+                return false;
+            }
+        }
+        else if (type[0] == 'I' && type[1] == 'E')
+        {
+            ended = true;
+        }
+        at += 12 + length;
+    }
+    return ended && at == png.size() && pixel == size_t{width} * height * 3;
+}
+} // namespace
+
+TEST_CASE("program files: a picture written as a PNG and read back")
+{
+    // 200 x 120: more than one stored block (65,535 bytes).
+    constexpr uint32_t width = 200;
+    constexpr uint32_t height = 120;
+    // On the heap (Symbian's static data stays small: build.md "Traps").
+    struct Pictures
+    {
+        std::array<uint8_t, width * height * 3> rgb{};
+        std::array<uint8_t, 8 + 25 + 12 + 2 + 2 * 5 + (3 * width + 1) * height + 4 + 12> png{};
+        std::array<uint8_t, width * height * 3> back{};
+    };
+    Pictures* pictures = new Pictures;
+    std::array<uint8_t, width * height * 3>& rgb = pictures->rgb;
+    std::array<uint8_t, 8 + 25 + 12 + 2 + 2 * 5 + (3 * width + 1) * height + 4 + 12>& png = pictures->png;
+    std::array<uint8_t, width * height * 3>& back = pictures->back;
+    for (size_t i = 0; i < rgb.size(); ++i)
+    {
+        rgb[i] = static_cast<uint8_t>(i * 7 + i / 600);
+    }
+    const size_t size = pngSize(width, height);
+    CHECK(size == 8 + 25 + 12 + 2 + 2 * 5 + (3 * width + 1) * height + 4 + 12);
+    CHECK(writePng(rgb, width, height, png) == size);
+    uint32_t w = 0;
+    uint32_t h = 0;
+    CHECK(readStoredPng(png, w, h, back));
+    CHECK(w == width);
+    CHECK(h == height);
+    CHECK(back == rgb);
+    // CRC-32's check value; too small an output and an empty picture write nothing.
+    const std::array<uint8_t, 9> digits = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    CHECK(crc32(digits) == 0xCBF43926u);
+    CHECK(writePng(rgb, width, height, std::span<uint8_t>(png.data(), size - 1)) == 0);
+    CHECK(pngSize(0, 5) == 0);
+    CHECK(writePng(std::span<const uint8_t>(rgb.data(), 10), width, height, png) == 0);
+    delete pictures;
 }

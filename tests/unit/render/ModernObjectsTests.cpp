@@ -654,8 +654,8 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
                                 const scene::ColourShade shade = scene::litShade(*tables, word);
                                 light = static_cast<int16_t>(reborn::core::x86::sar(
                                     reborn::core::x86::mul(int32_t{sum}, int32_t{shade.brightness}), 14));
-                                classic = reborn::render::classic::shadedColour(shade.ramp, light,
-                                                                                modern::kEngineColourBase);
+                                classic =
+                                    reborn::render::classic::shadedColour(shade.ramp, light, modern::kEngineColourBase);
                             }
                             else
                             {
