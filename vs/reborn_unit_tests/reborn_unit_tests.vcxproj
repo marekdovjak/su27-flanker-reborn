@@ -210,6 +210,7 @@
     <ClCompile Include="..\..\tests\unit\data\ObjectKindsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\SensorsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -335,6 +336,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\SensorsOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt" />

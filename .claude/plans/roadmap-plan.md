@@ -135,6 +135,8 @@ _Last updated: 2026-12-19_
 - **M6a step 3 — ground objects and units placed**: ✅ Done (2026-12-21). Every class from its record in its map cell,
   wrecks, target marks, map hits, craters, the query; `SWEEP1`, `SHIP1`, `SHOW_96` the same at step 0, `GATTACK4`
   but its first search's draws. `sim.md`.
+- **M6a step 4 — the sensors' search and the sides' contacts**: ✅ Done (2026-12-22). The search, the line of sight,
+  the contacts, the radar warning; `GATTACK4` to 243 (M6b), `SHIP1`/`SWEEP1` to 693/69 with the AI left out. `sim.md`.
 
 ## M0: the Symbian question
 

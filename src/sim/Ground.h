@@ -41,6 +41,18 @@ MeshHeight meshHeightAt(const data::TerrainMesh& mesh, int16_t z, int16_t x);
 // Does the face's outline, seen from above, hold the point (z, x)? As the original decides it.
 bool meshFaceHolds(const data::TerrainMesh& mesh, const data::MeshFace& face, int16_t z, int16_t x);
 
+// A point as the terrain's segment tests take it: (z, x, y), in metres from a sub-block's centre.
+using TerrainPoint = std::array<int16_t, 3>;
+
+// Where the segment from..to enters the box min..max, as the fraction of the way (0x4000 at `to`): 0 when `from` is
+// inside, -1 when the segment misses it (.claude/docs/map.md "The line of sight").
+int16_t segmentHitsBox(const TerrainPoint& min, const TerrainPoint& max, const TerrainPoint& from,
+                       const TerrainPoint& to);
+
+// Where the segment from..to first meets the mesh's near faces, as the fraction of the way (0x4000 at `to`), or
+// `limit` when it meets none nearer.
+int16_t meshHitSegment(const data::TerrainMesh& mesh, const TerrainPoint& from, const TerrainPoint& to, int16_t limit);
+
 // The ground's height in world units (a multiple of 32: whole metres), or the division fault of the face under it.
 struct GroundHeight
 {
@@ -75,6 +87,10 @@ public:
     // The coarse height of the region's cell or quarter under the world point (z, x); 0 without the region's heights.
     RegionHeight regionHeight(int32_t z, int32_t x, RegionDetail detail);
 
+    // Does the ground leave the segment between the world points from and to free (the original's line of sight:
+    // the sub-blocks it crosses, each asked whether its meshes meet the segment)? True where the map has no ground.
+    bool lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t toX, int32_t toY, int32_t toZ);
+
     // The first damaged block met (taken as absent, where the original ends the game): its error and file name.
     data::MapError error() const
     {
@@ -103,6 +119,8 @@ private:
     // The block of the coordinates (rounded to its level), nothing when the map has no file of it or it is damaged.
     const data::MapRegion* region(uint16_t z, uint16_t x);
     const data::MapSubBlock* subBlock(uint16_t z, uint16_t x);
+    // The line of sight's piece within one sub-block (z, x, y each); false when the ground meets it.
+    bool lineOfSightBlock(uint16_t z, uint16_t x, const std::array<int32_t, 3>& from, const std::array<int32_t, 3>& to);
     template <typename Block, size_t N>
     const Block* find(std::array<Kept<Block>, N>& kept, uint16_t z, uint16_t x, data::MapLevel level);
 

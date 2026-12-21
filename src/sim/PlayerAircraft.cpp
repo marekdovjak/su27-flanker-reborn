@@ -27,6 +27,7 @@ constexpr int32_t kCobraLeastPressure = 500;
 constexpr int32_t kCobraMostPressure = 0x4B0;
 constexpr int32_t kCobraMostMach = 0xD99;
 constexpr int16_t kMilitaryThrottle = 0xDE8; // in the air the throttle starts at military power
+constexpr uint32_t kJammerPod = 0x28; // the weapon type of the jammer pod (Sorb)
 constexpr int32_t kApproachEntry = 640000;   // the approach's first point out along the runway
 } // namespace
 
@@ -200,7 +201,11 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     {
         return false;
     }
-    // (The jammer pod's ECM: with the weapons.)
+    // A jammer pod carried jams (its level 2).
+    if (stations.select(kJammerPod, static_cast<uint16_t>(aircraftType.stationCount), game.tables) >= 0)
+    {
+        ecm = static_cast<uint8_t>(ecm | kEcmPod | kEcmPodChanged);
+    }
 
     // PlayerAircraft_init's part after it.
     if (world.version > data::MissionVersion::FM12)

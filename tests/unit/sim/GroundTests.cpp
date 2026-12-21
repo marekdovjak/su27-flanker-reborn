@@ -380,3 +380,97 @@ TEST_CASE("ground: the blocks kept never change a result")
     CHECK(ground.height(world(2, 50), world(2, 50)).height == 25 * 32);
     CHECK(ground.height(-1, -1).height == 77 * 32);
 }
+
+namespace
+{
+// A flat plateau at `metres` over the whole sub-block (its normal up, 1.14), as two triangles.
+SampleMesh plateau(int16_t metres)
+{
+    SampleMesh mesh;
+    mesh.vertex(-8000, -8000, metres);
+    mesh.vertex(-8000, 8000, metres);
+    mesh.vertex(8000, -8000, metres);
+    mesh.vertex(8000, 8000, metres);
+    mesh.face({0, 0, 0x4000}, {0, 2, 1});
+    mesh.face({0, 0, 0x4000}, {1, 2, 3});
+    return mesh;
+}
+
+// The map of the line of sight: region 000000 with heights (its quarter 0 at `highest` m), its sub-block 0 (blocks
+// z 0..3, x 0..3) empty of meshes and sub-block 1 (z 4..7) a plateau at 100 m; region 001000 without heights.
+void writeSightMap(int16_t highest)
+{
+    g_files.reset();
+    MapBytes& region = g_files.add("000000.map");
+    region.region(1, 0);
+    setQuarter(region, 0, 0, highest);
+    setQuarter(region, 4, 0, highest);
+    g_files.add("0000000.map").subBlock({});
+    const std::array<SampleMesh, 1> high{plateau(100)};
+    g_files.add("0000001.map").subBlock(high);
+    g_files.add("001000.map").region(0);
+}
+
+constexpr int32_t kMetre = 32;
+} // namespace
+
+TEST_CASE("ground: a segment against a box, as the original's outcodes")
+{
+    const TerrainPoint min{0, 0, 0};
+    const TerrainPoint max{100, 100, 100};
+    // From inside: 0. Both ends beyond one side: a miss.
+    CHECK(segmentHitsBox(min, max, {50, 50, 50}, {500, 500, 500}) == 0);
+    CHECK(segmentHitsBox(min, max, {-10, 50, 50}, {-5, 50, 50}) == -1);
+    CHECK(segmentHitsBox(min, max, {50, 50, 200}, {50, 50, 150}) == -1);
+    // Entering through the first axis's low side halfway: 0x2000.
+    CHECK(segmentHitsBox(min, max, {-100, 50, 50}, {100, 50, 50}) == 0x2000);
+    // Through the third's high side a quarter of the way.
+    CHECK(segmentHitsBox(min, max, {50, 50, 200}, {50, 50, -200}) == 0x1000);
+    // The later entry of two axes; past the box on the other: a miss.
+    CHECK(segmentHitsBox(min, max, {-100, -300, 50}, {100, 100, 50}) == 0x3000);
+    CHECK(segmentHitsBox(min, max, {-100, 50, 50}, {100, 250, 50}) == -1);
+}
+
+TEST_CASE("ground: a segment's first meeting with a mesh's near faces")
+{
+    const TerrainMesh mesh = written(plateau(10));
+    // Straight down onto it from 110 m to -90 m: halfway.
+    CHECK(meshHitSegment(mesh, {50, 50, 110}, {50, 50, -90}, 0x7FFF) == 0x2000);
+    // Not beyond the limit given; going up from below (its back) or level above: the limit.
+    CHECK(meshHitSegment(mesh, {50, 50, 110}, {50, 50, -90}, 0x1000) == 0x1000);
+    CHECK(meshHitSegment(mesh, {50, 50, -90}, {50, 50, 110}, 0x7FFF) == 0x7FFF);
+    CHECK(meshHitSegment(mesh, {0, 0, 50}, {100, 100, 50}, 0x7FFF) == 0x7FFF);
+    // Off its outline (its box): the limit.
+    CHECK(meshHitSegment(mesh, {9000, 50, 110}, {9000, 50, -90}, 0x7FFF) == 0x7FFF);
+    // A group whose vertex is farther from the line than the face radius is passed over.
+    SampleMesh far = plateau(10);
+    far.faceRadius = 100;
+    CHECK(meshHitSegment(written(far), {50, 50, 110}, {50, 50, -90}, 0x7FFF) == 0x7FFF);
+}
+
+TEST_CASE("ground: the line of sight over the sub-blocks it crosses")
+{
+    writeSightMap(1500);
+    Ground& ground = freshGround();
+    // Within sub-block 1, above its plateau: free; down through it: met.
+    const int32_t x = world(0, 0);
+    const int32_t z1 = world(4, -5000);
+    const int32_t z2 = world(4, 5000);
+    CHECK(ground.lineOfSight(x, 200 * kMetre, z1, x, 200 * kMetre, z2));
+    CHECK_FALSE(ground.lineOfSight(x, 200 * kMetre, z1, x, 50 * kMetre, z2));
+    // From below its faces' fronts: free.
+    CHECK(ground.lineOfSight(x, 50 * kMetre, z1, x, 200 * kMetre, z2));
+    // From sub-block 0 (no meshes) into sub-block 1 and down through its plateau: the second piece meets it.
+    CHECK_FALSE(ground.lineOfSight(x, 300 * kMetre, world(0, 0), x, 50 * kMetre, world(4, 6000)));
+    CHECK(ground.lineOfSight(x, 300 * kMetre, world(0, 0), x, 200 * kMetre, world(4, 6000)));
+    // The other way round: the first piece meets it; with a step in x too (out to blocks the map has not: free).
+    CHECK_FALSE(ground.lineOfSight(x, 150 * kMetre, world(4, 6000), x, 50 * kMetre, world(0, 0)));
+    CHECK(ground.lineOfSight(x, 200 * kMetre, world(4, 6000), 0x10 << 17, 150 * kMetre, 0x10 << 17));
+    // Both ends above the quarter's highest point: free without its meshes.
+    writeSightMap(40);
+    Ground& low = freshGround();
+    CHECK(low.lineOfSight(x, 200 * kMetre, z1, x, 50 * kMetre, z2));
+    CHECK_FALSE(low.lineOfSight(x, 200 * kMetre, z1, x, 30 * kMetre, z2));
+    // No region: free.
+    CHECK(low.lineOfSight(0x30 << 17, 0, 0, 0x30 << 17, -1000, 0x40000));
+}

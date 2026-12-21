@@ -30,6 +30,17 @@ enum ObjectFlag : uint32_t
     kObjectNotRemovable = 0x200000, // removing it does nothing
 };
 
+// An object's jamming (SimObject::ecm): the level is the sum of the jammers on, in the low 6 bits; two bits mark a
+// change to send (the network game).
+enum EcmBit : uint8_t
+{
+    kEcmKey = 0x1, // the player's jammer key (M6c)
+    kEcmPod = 0x2, // a jammer pod carried
+    kEcmLevel = 0x3F,
+    kEcmPodChanged = 0x40,
+    kEcmKeyChanged = 0x80,
+};
+
 // What a moving object's construction sets: moving, steps, a flight model.
 inline constexpr uint32_t kObjectMovingParts = kObjectMoving | kObjectSteps | kObjectFlightModel;
 // Cleared with kObjectAlive when an object is removed: the bits of its kind's own that mark its state.
@@ -95,6 +106,8 @@ public:
     uint32_t kind = 0;  // its low 9 bits index the kinds
     uint32_t flags = 0; // ObjectFlag
     int32_t health = 0; // a hit takes the warhead's damage off; at 0 or less it is destroyed
+    uint8_t reportedTo = 0; // the sides whose contacts hold it, a bit each (sim/SideContacts.h)
+    uint8_t ecm = 0;        // its jamming: the level in the low 6 bits (EcmBit); the radars see it less far
     core::fixed::Pose pose{};         // where the simulation has it (1.14 axes, world units)
     core::fixed::PoseFine poseFine{}; // the same << 3
     core::fixed::Vector3s velocity{}; // 1/8 unit per 128 Hz step (the older modes add it once a 1/16 s step)

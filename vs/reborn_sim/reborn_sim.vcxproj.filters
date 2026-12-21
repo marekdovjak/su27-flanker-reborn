@@ -99,6 +99,21 @@
     <ClCompile Include="..\..\src\sim\PlayerCommand.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\sim\PlayerMessages.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\SideContacts.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\SideContacts.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\Sensors.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Sensors.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\Input.h">
       <Filter>src\sim</Filter>
     </ClInclude>

@@ -17,6 +17,7 @@
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
 #include "sim/Rates.h"
+#include "sim/SideContacts.h"
 #include "sim/SoundRequests.h"
 #include "sim/TimeOfDay.h"
 #include "sim/TrackPlayer.h"
@@ -243,6 +244,8 @@ public:
     GroundStore* groundStore = nullptr;
     MessageQueue messages;
     EventList events;
+    // The sides' contacts: a table per side, made as a unit or a flight group of the side is read.
+    SideContactsTables contacts;
     Airfields airfields;
     PlayerAircraft player;
     PlayerInput input;

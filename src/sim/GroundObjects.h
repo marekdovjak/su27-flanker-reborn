@@ -128,6 +128,9 @@ public:
 private:
     StepResult combatStep(World& world);
     StepResult samSiteStep(World& world);
+    // The search's contacts and the chance each is taken (CombatUnit_scan, SamSite_scan).
+    void combatScan(World& world);
+    void samSiteScan(World& world);
     void link(World& world);
 };
 
@@ -171,10 +174,6 @@ void addGroundObject(World& world, GroundObject& object);
 // one removed when it moved to another cell), the entry's heading, kind and health its own; the object on its kind's
 // height, its flags' low 11 bits the kind's.
 void updateCell(World& world, GroundObject& object);
-
-// The sensor's turn (GroundSensor_scan): false while its countdown runs; else it searches (M6a step 4: nothing found
-// yet) and its countdown starts again at its type's period.
-bool sensorSearch(World& world, UnitSensor& sensor);
 
 // A target mark (record 0xC): 3 steps after the load the nearest ground object with the target flag within 96,000 of
 // its point is marked (0x40000) and given a side if it had none.
