@@ -57,4 +57,7 @@ None.
 
 ## Waiting for Marek
 
-Nothing at the moment.
+1. **The order of M6's parts** (2026-12-21, `roadmap-plan.md` "M6"): recommended M6a, then M6c and M6d on the demos
+   where the player attacks still targets alone (weapons and hits without AI), then M6b on the demos with AI, then
+   M6e, M6f, M6g; M6h judged after. The other way, M6b right after M6a, leaves its demos short of their weapons and
+   hits.

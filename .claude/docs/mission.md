@@ -55,8 +55,9 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
   bytes after their record (the next record's length, or the 0 that ends the records). `T_FREEF.MIS` and
   `T_FTOFF.MIS` (`FM10`, one flight group each) flown so give their group the starting waypoint 0 (the reading
   **verified** 2026-12-19 by the game test; what the original makes of it is for the loading, M3 step 8). `Mission::open`
-  takes which (`MissionStart::Play`, `Fly`); `readAs()` is the version the records are read as. The other effects of
-  the version (an `FM10` track's map library, the airfields, the drawing's prediction) are the loading's.
+  takes which (`MissionStart::Play`, `Fly`); `readAs()` is the version the records are read as. A track's file flown
+  is read as a mission: its records only, its step records never (**read**). The other effects of the version (an
+  `FM10` track's map library, the airfields, the drawing's prediction) are the loading's.
 
 ### The head
 
@@ -84,7 +85,7 @@ error 6).
 | 2 | 21 | a ground or sea unit: flags (`0x40` by chance, `0x80` destroyed before the mission), a number, the side (at most 4), the type (below `0x1E` a unit type, `0xFF` an object of the kind, others make nothing), x, y, z, the heading, the skill, the kind |
 | 8 | 10 | a failure of the player's aircraft: the systems' bits, the steps until it fails (0: a random time up to the third value), that limit |
 | 10 | 52 | the weather: the air's density (`0x4000` = 1) and the speed of sound at sea level, the engines' fuel and thrust scales, the turbulence (a limit and three height bands), the wind high and low (x, y, z), 12 bytes read by nothing, the cloud layer's height (32 bits), 4 bytes, clouds on (16 bits), 2 bytes |
-| `0xC` | 13 | a target mark: a mode (0 an object of the player's side, else of the other), x, y, z |
+| `0xC` | 13 | a target mark: a mode (1: the object marked gets the player's side when it has none; any other: the other side's), x, y, z (`sim.md` "The mission's targets, hits and craters") |
 | `0x15` | 20 | a hit on the map's objects: x, y, z, the damage, the radius (16 bits each), the clock |
 | `0x16` | 20 | a crater: the kind, x, y, z, the heading, the clock |
 | `0x1E` | 11 | the callsign of the player who recorded the track (written into a track recorded from a mission flown) |

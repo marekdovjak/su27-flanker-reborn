@@ -20,7 +20,8 @@ Owns: what the player's aircraft does each step once placed: `PlayerAircraft::st
 atmosphere, the engines, the controls and the autopilot. Does not own: the aircraft's placing, the switches' travel
 and the keys' commands (`sim.md` "The player's aircraft", "The aircraft's commands"), the pilot's controls as given
 (`sim.md` "The pilot's controls"), the tables' places in `FSIM.LBB` (`data.md` "FSIM.LBB as data"), the ground's
-heights (`map.md`), the fixed-point math (`core.md`).
+heights (`map.md`), the fixed-point math (`core.md`), the AI aircraft's own flight model and moves (`sim.md` "AI
+aircraft", **planned** M6a).
 
 ## Key Files
 

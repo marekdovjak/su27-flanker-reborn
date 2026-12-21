@@ -249,6 +249,22 @@ recorded.
 
 More fields (the weapons, the AI's state) join as M3 and M6 need them, by name, without a new version.
 
+### The other objects' fields
+
+**Planned** (M6a, `.claude/plans/roadmap-plan.md`; the recorder writes them first, then the simulation): object
+fields, so each object has them and those that hold nothing for it are 0, named so that `trace-diff` names an AI
+aircraft's or a unit's first wrong inner value (`sim.md` "AI aircraft", "Ground objects and units"). The names are
+fixed by the step that records them; what they hold:
+
+| Group | What |
+|---|---|
+| `ai.*` | an AI aircraft's mode and its phase, its waypoint, its leader's id and its place in the flight, the rates and the wanted rates, the angle of attack, the wanted speed and height, the fuel, the countdowns of its work every 16th step and of the terrain's look, its fine pose and position (live flight) |
+| `unit.*` | a ground unit's sensor: the steps to its next search, its antenna's heading and pitch |
+
+And a step field per side, `contacts.<side>`: how many enemy aircraft its contacts hold (`sim.md` "The sides'
+contacts"). The still objects (`sim.md` "Ground objects and units") stay out of the trace: the ids of the objects
+after them and the frames check them.
+
 ## Versions and how the format grows
 
 The version in the file's head is the only one a reader reads (`kTraceVersion`); a trace of another version is
