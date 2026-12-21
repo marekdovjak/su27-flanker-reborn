@@ -1,0 +1,4 @@
+# KVOTCHUR: the demo track KVOTCHUR.TRK played (FM10): the player leading three AI wingmen in formation, a landing
+# (M6a). 0: the wingmen (M6a) are in the object list from step 0; only the heads agree.
+args --play KVOTCHUR.TRK
+until 0

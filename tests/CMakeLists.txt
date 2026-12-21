@@ -213,9 +213,10 @@ if(TARGET trace-diff)
   trace_diff_test(dump-cut 0 "Steps: .*7 steps .0..6., cut short: the game ended the flight" --dump cut.trace)
 
   # M2's gate: the reference flights, each recorded twice by the original, the same under trace-diff and the flight's
-  # noise list (verification.md "The reference flights"). Local material in REBORN_TRACES_DIR, never committed;
-  # without the folder each test is reported as skipped.
-  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS)
+  # noise list (verification.md "The reference flights"); M6a's references the same way ("M6a's references"). Local
+  # material in REBORN_TRACES_DIR, never committed; without the folder each test is reported as skipped.
+  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS
+      AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS)
     add_test(NAME reference-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferencePair.cmake)
@@ -353,9 +354,10 @@ if(TARGET frame-diff)
   frame_diff_test(within-without-rgb-both 2 "--within needs --rgb-both" --rgb --within 2 a.bmp rgb-same.bmp)
 
   # M4's reference frames, each flight recorded twice by the original: the two runs the same in what they agree on
-  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"). Local material, never
-  # committed; without it each test is reported as skipped.
-  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
+  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"); M6a's the same way. Local
+  # material, never committed; without it each test is reported as skipped.
+  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
+      AIR6 AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside)
     add_test(NAME reference-frames-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferenceFrames.cmake)
@@ -399,7 +401,10 @@ if(TARGET frame-replay AND TARGET reborn_frame_samples)
   frame_replay_test(picture 1 "Wrote replay-difference.bmp" --picture replay-difference.bmp replay-pixel.bmp)
   frame_replay_test(manifest 1 "2 frames replayed, 1 differs" --manifest replay.txt)
 
-  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
+  # M6a's frames too, but AIR6's cockpit view: three of its frames hold primitives this replay does not draw yet
+  # (verification.md "M6a's references").
+  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
+      AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside)
     add_test(NAME frame-replay-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-replay> "-DGAME=${REBORN_GAME_DIR}"
         "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameReplay.cmake)
@@ -412,7 +417,8 @@ endif()
 # simulation's gate"); with the app the same flight by reborn --headless too (app-sim-<flight>: the same runner, the
 # app's files and log). Without the game or the references each test is reported as skipped.
 if(TARGET reborn-headless AND TARGET trace-diff)
-  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES)
+  foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES
+      AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
@@ -435,9 +441,13 @@ endif()
 # tests/frames/<flight>.txt's pixels differing beyond the two recordings' noise (verification.md "The pictures'
 # ratchet"); with the app the same by reborn --headless (app-frame-<flight>). Each build's frames go to
 # frames/<config>/<flight>, compared across builds by tools/compare-pictures.sh (verification.md "Determinism across
-# builds"). Without the game or the reference frames each test is reported as skipped.
+# builds"). Without the game or the reference frames each test is reported as skipped. M6a's live flights' frames
+# (AIR6_ROUTE, KVOTCHUR_TURNS and their outside views) have frame-* and app-frame-* from M6a step 1, their modern-* with
+# M6a step 9; AIR6's join when this program draws all of them (its player's navigation, M6c: verification.md "M6a's
+# references").
 if(TARGET frame-diff)
-  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside)
+  foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
+      AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>
@@ -453,6 +463,8 @@ if(TARGET frame-diff)
           -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DOUT=${CMAKE_CURRENT_BINARY_DIR}/app-frames/$<CONFIG>
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/FrameFlight.cmake)
       set_tests_properties(app-frame-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Pictures skipped:" TIMEOUT 600)
+    endif()
+    if(REBORN_BUILD_APP AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/modern/${flight}.txt)
       # M5's modern picture against classic flat at the same steps (verification.md "The modern picture against
       # classic flat"): the lowest share of the view's pixels agreeing not below tests/modern/<flight>.txt's.
       add_test(NAME modern-agree-${flight}

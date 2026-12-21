@@ -127,10 +127,14 @@ _Last updated: 2026-12-19_
     **Done** 2026-12-21 (`scene.md`): the look over the original's camera in `scene`, the mouse's and fingers' events in
     `platform`, the `outside-*` settings and `--mouse` in `app`; the independence tests' `mouse` ways.
 - **M6a's steps written** (2026-12-21, below).
+- **M6a step 1** ✅ Done (2026-12-21): the references recorded with `ai.*`, `unit.*`, `trail.*`, `contacts.*`; each
+  pair the same but `time.ms`, `SHOW_96` a reference, M2's four unchanged (`verification.md` "M6a's references").
+  Open for the plan: `AIR6` and `AEROS_D` whole need M6c's navigation (steps 57, 772); `KVOTCHUR`'s wingman crashes (1,850).
 - **M6a step 2 — the world's tables**: ✅ Done (2026-12-21). `data` reads the 30 ground unit types with their radar
   types, mount types, mounts and fire channels, and the aircraft types' AI numbers; every type of SCE 1.5. `data.md`.
 - **M6a step 3 — ground objects and units placed**: ✅ Done (2026-12-21). Every class from its record in its map cell,
-  wrecks, target marks, map hits, craters, the query; `SWEEP1`, `SHIP1`, `GATTACK4` the same at step 0. `sim.md`.
+  wrecks, target marks, map hits, craters, the query; `SWEEP1`, `SHIP1`, `SHOW_96` the same at step 0, `GATTACK4`
+  but its first search's draws. `sim.md`.
 
 ## M0: the Symbian question
 
@@ -863,11 +867,11 @@ two live flights) and `SWEEP1` moves on to its first difference past M6a's syste
 
 | Flight | File | Mode | Steps | What it checks |
 |---|---|---|---|---|
-| `AIR6` | `AIR6.TRK` | `FM10` | 7,802 | an AI Su-27 of the player's side flying its route to a landing beside the player |
-| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player leading three AI wingmen in formation, a landing |
+| `AIR6` | `AIR6.TRK` | `FM10` | 7,789 | an AI Su-27 of the player's side flying its route to a landing beside the player |
+| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player leading three AI wingmen in formation, a landing; a wingman flies into the ground at step 1,850 (the destroyed mode, M6d's) |
 | `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | the player's aerobatics with a wingman in formation |
 | `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: a four-ship taking off far away, a solo AI, 42 still objects of three sides, a friendly Shilka; a reference only if its two runs agree |
-| `SHIP1`, `GATTACK4` | `SHIP1.TRK`, `GATTACK4.TRK` | `FM10` | to their first M6b..d difference | ships, an early-warning radar and still objects; an S-300 site over its launchers and radars: every class placed |
+| `SHIP1`, `GATTACK4` | `SHIP1.TRK`, `GATTACK4.TRK` | `FM10` | 3,624 and 515, to their first M6b..d difference | ships, an early-warning radar and still objects; an S-300 site over its launchers and radars: every class placed |
 | `AIR6_ROUTE` | `AIR6.MIS` flown live | `FM15` | 3,200 | `T_FTOFF_CLIMB`'s take-off script from its runway, T twice (the smoke on and off), the AI Su-27 flying its route at 128 Hz |
 | `KVOTCHUR_TURNS` | `KVOTCHUR.TRK` flown live as a mission | `FM15` | 3,200 | `T_FREEF_TURNS`'s script: three wingmen holding formation through the turns |
 
@@ -896,7 +900,7 @@ frames; 10 needs 6, 7 and 9):
    the AI's flight model, its two moves, its drawn pose. Checked: `AIR6` to its first waypoint; the routines over random
    states (x86). Docs: `sim.md`, `flight-model.md` (its boundary).
 6. **The route modes** (`sim`): route, take-off, landing to the end of its flight, formation, wingmen let go, the
-   waypoints' kinds, the terrain ahead, the fuel. Checked: `AIR6`, `KVOTCHUR`, `AEROS_D`, `SHOW_96` whole. Docs:
+   waypoints' kinds, the terrain ahead, the fuel. Checked: `SHOW_96` whole; `AIR6`, `AEROS_D`, `KVOTCHUR` up to their first M6c or M6d difference (the player's navigation at steps 57 and 772, a wingman's crash at 1,850). Docs:
    `sim.md`.
 7. **The AI in live flight** (`sim`): the 128 Hz move and the branches that check `FM15`. Checked: `AIR6_ROUTE` and
    `KVOTCHUR_TURNS` whole. Docs: `sim.md`.
@@ -913,10 +917,9 @@ frames; 10 needs 6, 7 and 9):
 Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests, a change in `scene` or the
 renderers the `frame-*`, `modern-agree-*` and independence tests, before it lands.
 
-Done when `AIR6`, `KVOTCHUR`, `AEROS_D` (and `SHOW_96` if it is a reference), `AIR6_ROUTE` and `KVOTCHUR_TURNS` give
-their references' state at every step and field, the AI's and the units' fields included (`trace-diff` exit 0, no
-noise); `SWEEP1`, `SHIP1` and `GATTACK4` agree up to a first difference that `trace-diff` names in M6b's, M6c's or
-M6d's systems (the object and the field, the cause in `verification.md`'s table, the step in `tests/tracks/`); `AIR1`
+Done when `SHOW_96`, `AIR6_ROUTE` and `KVOTCHUR_TURNS` give their references' state at every step and field, the AI's
+and the units' fields included (`trace-diff` exit 0, no noise); `AIR6`, `AEROS_D`, `KVOTCHUR`, `SWEEP1`, `SHIP1` and
+`GATTACK4` agree up to a first difference that `trace-diff` names in M6b's, M6c's or M6d's systems (the object and the field, the cause in `verification.md`'s table, the step in `tests/tracks/`); `AIR1`
 and the live flights stay whole; the frames of the new flights have the original's 3D world pixel for pixel in both
 views (`frame-*` at 0) and `modern-agree-*` holds for them; every track of the game plays to its end or to such a
 first cause (none left empty by a missing AI aircraft); the same on every platform; the worst step on the E7 fits the
