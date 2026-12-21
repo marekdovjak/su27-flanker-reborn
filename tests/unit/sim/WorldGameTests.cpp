@@ -328,7 +328,7 @@ TEST_CASE("world (game): every track played to its end with its records")
         ++played;
     }
     MESSAGE(played, " tracks played to their end, ", quit, " of them by their own quit; ", passedBy,
-            " passed by the clock in a world left empty without its AI");
+            " passed by the clock in a world left empty without its units");
     CHECK(played >= 22);
 }
 

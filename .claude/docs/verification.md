@@ -281,9 +281,13 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
   `frame-replay-<flight>` for five of them (not `AIR6`'s cockpit view); the simulation's `sim-<flight>` ("The
   simulation's gate") and the pictures' `frame-<flight>` and `app-frame-<flight>` for the live flights and their
-  outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 14 and 19,782, its outside view 950 and
-  950, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 6,686 and 6,686) at what this program reaches today, raised as
-  M6a's steps land.
+  outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 0 and 19,768 from M6a step 5, its AI
+  aircraft drawn, its outside view 950 and 950, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 6,686 and 6,686) at
+  what this program reaches today, raised as M6a's steps land. The unit cases that compare the reference frames'
+  overlay, cameras and models flight by flight (`OverlayFramesGameTests.cpp`, `ReferenceFramesGameTests.cpp`,
+  `ModernObjectsGameTests.cpp`) read every flight of the frames' list and fail on the new ones (`AIR6`, its flight
+  apart from step 57, and `KVOTCHUR_TURNS`), with and without M6a step 5's AI aircraft (**verified** 2026-12-21):
+  they wait for a bound by flight.
 
 ### The modern picture against classic flat
 
