@@ -58,6 +58,8 @@ window (`platform.md`), the views that place the camera and the time of day that
   written as frames with their digests, timed ("A flight's pictures").
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
+- `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture scaled to 480 x
+  360 for a small screen without GL ("The picture on a small screen").
 - `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
   world's and the objects' drawing on tables and models written by the tests; every platform.
@@ -257,6 +259,18 @@ clamp and have no mipmaps, as these). Built only with the app (it needs `render_
   converted picture, which checks the shader's lookup too.
 - A flight in the window gives it each frame's picture and palette and draws it at every refresh of the display
   (`app.md` "A flight in the window"); `app-window-capture` compares its capture with the 8-bit picture it was given.
+
+## The picture on a small screen
+
+`showOnScreen` (`ScreenPicture.h`, portable) shows classic flat's picture where there is no GL to present it: the
+Symbian player's window on a 640 x 360 phone (`player.md`). The 640 x 480 frame through its palette into 32-bit
+words (`0x00RRGGBB`) of a target of the screen's size: scaled to three quarters, 480 x 360, in the middle, the rest
+black; optionally turned a quarter clockwise or anticlockwise (a screen in portrait). The scaling: each 4 x 4 block
+of the frame becomes 3 x 3 pixels; along each axis the three take their two source pixels with the weights 3:1,
+2:2 and 1:3; the rows first, then the columns, each sum of four rounded to a whole colour with the halves up, every
+channel alike (the three channels packed in one word, ten bits each, so a row costs one multiply-add per pixel and
+weight). A screen smaller than the picture as turned is refused. `tools/symbian/player/compare-screen.py` computes
+the same from a recorded frame.
 
 ## Units and spaces
 
@@ -552,6 +566,9 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
 `overlayPrimitive` an overlay item's. So a picture of this program is written as a frame and compared item by item.
 
 ## Tests
+
+- `tests/unit/render/ScreenPictureTests.cpp` (every platform): the picture on a small screen: the weights and the
+  rounding on a pattern worked out by hand, the bars, both turns, what is refused.
 
 - `tests/unit/render/RasteriserTests.cpp` (every platform, Symbian with A and B included): on frames of 16 x 12 made
   by the test, the pixels of each primitive where the original's rules decide them (a line's steps, a row either way

@@ -16,7 +16,12 @@
 # Drive E: (the memory card): REBORN_EMU_PUT_E names a local folder whose contents are copied into E: before the run
 # (the game's files in Data/Su27FlankerReborn/Game, a test's inputs); REBORN_EMU_GET_E a folder of E: (such as
 # Data/Su27FlankerReborn/Test) copied into OUT_DIR after it; REBORN_EMU_UNTIL_E="FILE LINE" ends the run early once
-# that file of E: holds that whole line (the program's last line of its report).
+# that file of E: holds that whole line (the program's last line of its report). At that line, before the end, through
+# the emulator's control socket: REBORN_EMU_CAPTURE=NAME saves the guest's screen as OUT_DIR/NAME.png;
+# REBORN_EMU_KEY=KEY (a key of symbian emu key: back, menu, select, ...; EKA2L1 0.1.0 does not take keys yet) or
+# REBORN_EMU_TAP="X Y" (a tap at the screen's pixel) presses and lets go, then waits up to 20 s for
+# REBORN_EMU_KEY_UNTIL_E="FILE LINE" (the program's last line after it) and says whether it came (OUT_DIR/key.txt:
+# "ended" or "not ended").
 set -euo pipefail
 
 if [ $# -lt 5 ]; then
@@ -91,6 +96,7 @@ emulate() {
             if [ -f "$until_file" ] && grep -qxF "$until_line" "$until_file"; then
                 sleep 1
                 early=1
+                at_until
                 echo "the report is complete: the emulator is ended"
                 kill "$child" 2>/dev/null || true
                 for _ in 1 2 3 4 5; do kill -0 "$child" 2>/dev/null || break; sleep 1; done
@@ -107,6 +113,54 @@ emulate() {
     [ "$early" = 0 ] || status=0
     child=""
     return "$status"
+}
+
+# The control socket's requests at the until-line (REBORN_EMU_CAPTURE, REBORN_EMU_KEY, REBORN_EMU_TAP).
+control() {
+    symbian emu "$@" --endpoint "$run/control.sock" --timeout 10
+}
+at_until() {
+    if [ -n "${REBORN_EMU_CAPTURE:-}" ]; then
+        touch "$run/capture.mark"
+        if control screenshot --name "$REBORN_EMU_CAPTURE" > "$run/capture.log" 2>&1; then
+            local png
+            png="$(find "$run" -maxdepth 3 -name "*.png" -newer "$run/capture.mark" | head -1)"
+            if [ -n "$png" ]; then
+                cp -- "$png" "$out/$REBORN_EMU_CAPTURE.png" && echo "the screen captured: $out/$REBORN_EMU_CAPTURE.png"
+            else
+                echo "the capture made no picture (capture.log)" >&2
+            fi
+        else
+            echo "the capture failed: $(tail -3 "$run/capture.log")" >&2
+        fi
+        cp -- "$run/capture.log" "$out/" || true
+    fi
+    if [ -n "${REBORN_EMU_KEY:-}${REBORN_EMU_TAP:-}" ]; then
+        local key_file="$drive_e/${REBORN_EMU_KEY_UNTIL_E%% *}" key_line="${REBORN_EMU_KEY_UNTIL_E#* }" result="not ended"
+        if [ -n "${REBORN_EMU_KEY:-}" ]; then
+            control key "$REBORN_EMU_KEY" press > "$run/key.log" 2>&1 ||
+                echo "the key $REBORN_EMU_KEY not pressed: $(tail -2 "$run/key.log")" >&2
+            sleep 0.2
+            control key "$REBORN_EMU_KEY" release >> "$run/key.log" 2>&1 || true
+        else
+            # shellcheck disable=SC2086
+            control pointer $REBORN_EMU_TAP press > "$run/key.log" 2>&1 ||
+                echo "the tap not made: $(tail -2 "$run/key.log")" >&2
+            sleep 0.2
+            # shellcheck disable=SC2086
+            control pointer $REBORN_EMU_TAP release >> "$run/key.log" 2>&1 || true
+        fi
+        cp -- "$run/key.log" "$out/" || true
+        for _ in $(seq 1 40); do
+            if [ -f "$key_file" ] && grep -qxF "$key_line" "$key_file"; then
+                result="ended"
+                break
+            fi
+            sleep 0.5
+        done
+        echo "$result" > "$out/key.txt"
+        echo "after the key or tap ${REBORN_EMU_KEY:-$REBORN_EMU_TAP}: $result"
+    fi
 }
 
 # A whole copy: the emulator writes into the firmware's files too (hard links changed the imported original).
@@ -149,6 +203,11 @@ fi
 if [ -n "${REBORN_EMU_UNTIL_E:-}" ]; then
     until_file="$drive_e/${REBORN_EMU_UNTIL_E%% *}"
     until_line="${REBORN_EMU_UNTIL_E#* }"
+fi
+# The control socket only for the program's run (not the installation's).
+if [ -n "${REBORN_EMU_CAPTURE:-}${REBORN_EMU_KEY:-}${REBORN_EMU_TAP:-}" ]; then
+    rm -f "$run/control.sock"
+    export EKA2L1_RESEARCH_CONTROL_SOCKET="$run/control.sock"
 fi
 status=0
 if [ -n "$arguments" ]; then

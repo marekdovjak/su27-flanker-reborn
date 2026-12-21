@@ -106,10 +106,8 @@ _Last updated: 2026-12-19_
   the report key fixed (2026-12-21). Steps 11 and 12 started: their unfinished work on `origin/wip/m5-step11` and
   `origin/wip/m5-step12` (each one WIP commit over an older main: merge main first); step 11 needs a 144 Hz display
   (the other PC; this notebook's is 60 Hz). Symbian A builds natively, no VM (`setup.md`).
-- **Next after M5's fixes** (Marek, 2026-12-20): a demo-track player on Symbian, ahead of M8: a small app in
-  landscape that flies a demo track or a recorded flight from the game folder on the card at the original's pace and
-  shows classic flat's picture (the 8-bit frame through its palette into the window's bitmap, 640 x 480 scaled to
-  480 x 360, bars beside); no controls, no sound. Built with A and B, run in EKA2L1 and on the E7 through CODA.
+- **A demo-track player on Symbian** (Marek, 2026-12-20, ahead of M8): B's build checked in EKA2L1 (the picture equal
+  to the PC's) and on the E7 (16.0 steps a second, `player.md`); A's build to run again in EKA2L1; the 808: open.
 
 ## M0: the Symbian question
 

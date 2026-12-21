@@ -1,9 +1,10 @@
-// Between the Symbian part of the headless program (HeadlessSymbian.cpp, the SDK's headers) and its portable part
-// (HeadlessRun.cpp, sim's runner): built-in types only, so neither side sees the other's headers (A's libstdc++
-// headers clash with the SDK's gcce.h).
+// Between a Symbian program's Symbian part (SymbianIo.cpp and the program's own, the SDK's headers) and its portable
+// part (FlightIo.cpp and the program's own, the portable libraries): built-in types only, so neither side sees the
+// other's headers (A's libstdc++ headers clash with the SDK's gcce.h). Used by the headless program and the player
+// (tools/symbian/headless/, tools/symbian/player/; build.md "Building for Symbian").
 #pragma once
 
-namespace reborn::headless
+namespace reborn::bridge
 {
 
 // What the Symbian part gives the portable part; each function gets `context` first.
@@ -12,7 +13,7 @@ struct Io
     void* context;
     // A line of the log.
     void (*log)(void* context, const char* text, unsigned length);
-    // Memory kept until freeAll, aligned for any object; null when there is none.
+    // Memory kept until the Symbian part frees all (after a flight), aligned for any object; null when there is none.
     void* (*allocate)(void* context, unsigned size);
     // The whole file into memory of allocate's; false when it cannot be read.
     bool (*readFile)(void* context, const char* path, unsigned pathLength, const unsigned char** bytes, unsigned* size);
@@ -31,10 +32,4 @@ struct Io
     const char* testFolder;
 };
 
-// One flight's command line (sim's flightArgumentsUsage, words split at spaces; without --game the game folder of
-// Io, a relative --trace, --controls-from, --clock-from, --pictures or --picture-steps in its test folder; with
-// --pictures the classic renderer's frames written there); 0 when it ran and its trace was written,
-// else 1 (2: a wrong command line).
-int runFlightLine(Io& io, const char* line, unsigned length);
-
-} // namespace reborn::headless
+} // namespace reborn::bridge

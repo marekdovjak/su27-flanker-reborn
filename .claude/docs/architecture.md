@@ -576,11 +576,12 @@ breakpoints, from the console; Carbide is not needed.
   | Folder | What it holds |
   |---|---|
   | `E:\Data\Su27FlankerReborn\Game\` | the game folder: the player's files laid out as the PC's game folder (`FSIM.LBB`, the libraries, `MISSION\`, ...), found as on the PC, only read |
-  | `E:\Data\Su27FlankerReborn\User\` | the user's folder: what the program writes for the player (later the settings, the player's tracks, captures); made by the program, empty so far |
+  | `E:\Data\Su27FlankerReborn\User\` | the user's folder: what the program writes for the player (later the settings, the player's tracks, captures); made by the program; so far the demo-track player's log (`player.md`) |
+  | `E:\Data\Su27FlankerReborn\player.txt` | the demo-track player's flight, written by the player (`player.md`); optional |
   | `E:\Data\Su27FlankerReborn\Test\` | development only, never needed by a player: the headless program's flights, scripted controls, traces (`Traces\`) and log (`build.md` "Building for Symbian") |
 
-  The headless program on Symbian takes `Game\` when its command line names no game folder (M3); the game for
-  Symbian (M8) will take the same folders.
+  The headless program on Symbian takes `Game\` when its command line names no game folder (M3), the demo-track
+  player too (`player.md`); the game for Symbian (M8) will take the same folders.
 
 ## The folders
 

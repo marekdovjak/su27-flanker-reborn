@@ -8,7 +8,8 @@
 // main() start-up has its own. The same file builds with the SDK's toolchain (E32Main) and with symbian-platform
 // (main()).
 
-#include <apgwgnam.h>
+#include "AppWindow.h"
+
 #include <e32base.h>
 #include <e32debug.h>
 #include <e32keys.h>
@@ -88,19 +89,6 @@ private:
     RBuf8 iText;
     TInt iDropped = 0;
 };
-
-// Names the window group as applications do (its application's UID and caption), so the task switcher lists it and
-// starting it again from the menu brings this one to the front instead of a second copy. Leaves on no memory.
-void NameForTaskList(RWsSession& ws, RWindowGroup& group)
-{
-    CApaWindowGroupName* name = CApaWindowGroupName::NewLC(ws);
-    name->SetAppUid(TUid::Uid(GLES_UID3));
-    name->SetCaptionL(_L("Reborn GLES " GLES_TAG));
-    name->SetHidden(EFalse);
-    name->SetSystem(EFalse);
-    name->SetWindowGroupName(group);
-    CleanupStack::PopAndDestroy(name);
-}
 
 TBool IsQuiet()
 {
@@ -544,9 +532,10 @@ void RunFill(Report& report, EGLint width, EGLint height)
 }
 
 // Everything after the window exists; returns how the run ended (for the report).
-const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RWindow& window, TInt groupId,
-                     TBool quiet)
+const char* DrawLoop(Report& report, reborn::symbian_window::AppWindow& app, TBool quiet)
 {
+    RWsSession& ws = app.ws;
+    RWindow& window = app.window;
     TSize size = window.Size();
     EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     EGLint major = 0;
@@ -689,13 +678,9 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     TBool timeNextSwap = EFalse;    // the first swap after a screen change is timed
     const auto followScreen = [&](TUint32 ms) -> TBool {
         const TUint32 began = User::FastCounter();
-        const TInt mode = screen.CurrentScreenMode();
-        screen.SetAppScreenMode(mode);
-        TPixelsAndRotation sizeAndRotation;
-        screen.GetScreenModeSizeAndRotation(mode, sizeAndRotation);
+        const TPixelsAndRotation sizeAndRotation = app.FollowScreen();
+        const TInt mode = app.screen->CurrentScreenMode();
         size = sizeAndRotation.iPixelSize;
-        window.SetExtent(TPoint(0, 0), size);
-        ws.Flush();
         const TUint32 extentUs = MicrosecondsSince(began);
         const TUint32 extentDone = User::FastCounter();
         eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -763,7 +748,7 @@ const char* DrawLoop(Report& report, RWsSession& ws, CWsScreenDevice& screen, RW
     // Without the focus (sent to the background, a system dialog on top) nothing is drawn: the window server
     // throttles a hidden window's swaps to one in about 800 ms, and a game must not burn the battery there.
     // Started on a locked phone or behind another application, the window has no focus and gets no FocusLost.
-    TBool paused = ws.GetFocusWindowGroup() != groupId;
+    TBool paused = !app.Focused();
     TUint32 pausedAt = 0;
     TUint32 pausedMs = 0;
     TInt pauses = paused ? 1 : 0;
@@ -960,69 +945,30 @@ TInt Run()
     report.Line("gles.mode=%s", quiet ? "quiet" : "interactive");
     const char* ending = "no window server";
 
-    RWsSession ws;
-    TInt error = ws.Connect();
-
+    reborn::symbian_window::AppWindow app;
+    const char* failed = nullptr;
+#if !defined(GLES_ENTRY_MAIN)
+    const TBool name = ETrue;
+#else
+    const TBool name = EFalse;
+#endif
+    const TInt error = app.Open(TUid::Uid(GLES_UID3), _L("Reborn GLES " GLES_TAG), name, failed);
+#if !defined(GLES_ENTRY_MAIN)
+    report.Line("ws.task_list_name=%d", app.nameError);
+#endif
     if (error == KErrNone)
     {
-        CWsScreenDevice* screen = new CWsScreenDevice(ws);
-        RWindowGroup group(ws);
-        RWindow window(ws);
-
-        if (screen == nullptr || screen->Construct() != KErrNone)
-        {
-            ending = "no screen device";
-        }
-        else if ((error = group.Construct(reinterpret_cast<TUint32>(&group), ETrue)) != KErrNone)
-        {
-            report.Line("ws.group_error=%d", error);
-            ending = "no window group";
-        }
-        else
-        {
-#if !defined(GLES_ENTRY_MAIN)
-            // Without memory for the name the test goes on unnamed: a leave must not skip the report.
-            TRAPD(nameError, NameForTaskList(ws, group));
-            report.Line("ws.task_list_name=%d", nameError);
-#else
-            // symbian-platform's plain start-up does not survive a leave from system code (it ended the test without
-            // a report on the 808): no task list name with compiler B for now.
-            group.SetName(_L("Reborn GLES " GLES_TAG));
-#endif
-            group.SetOrdinalPosition(0);
-            group.EnableScreenChangeEvents();
-            screen->SetAppScreenMode(screen->CurrentScreenMode());
-            const TSize size = screen->SizeInPixels();
-            report.Line("ws.screen_mode=%d of %d", screen->CurrentScreenMode(), screen->NumScreenModes());
-            report.Line("ws.screen=%dx%d", size.iWidth, size.iHeight);
-            report.Line("ws.display_mode=%d", screen->DisplayMode());
-
-            if ((error = window.Construct(group, reinterpret_cast<TUint32>(&window))) != KErrNone)
-            {
-                report.Line("ws.window_error=%d", error);
-                ending = "no window";
-            }
-            else
-            {
-                window.SetExtent(TPoint(0, 0), size);
-                window.PointerFilter(EPointerFilterDrag, 0);
-                window.EnableVisibilityChangeEvents();
-                window.Activate();
-                ws.Flush();
-                ending = DrawLoop(report, ws, *screen, window, group.Identifier(), quiet);
-                window.Close();
-            }
-
-            group.Close();
-        }
-
-        delete screen;
-        ws.Close();
+        report.Line("ws.screen_mode=%d of %d", app.screen->CurrentScreenMode(), app.screen->NumScreenModes());
+        report.Line("ws.screen=%dx%d", app.size.iWidth, app.size.iHeight);
+        report.Line("ws.display_mode=%d", app.screen->DisplayMode());
+        ending = DrawLoop(report, app, quiet);
     }
     else
     {
-        report.Line("ws.connect_error=%d", error);
+        report.Line("ws.error=%d (%s)", error, failed);
+        ending = failed;
     }
+    app.Close();
 
     report.Line("gles.ending=%s", ending);
     report.Line("gles.lines_dropped=%d", report.Dropped());
