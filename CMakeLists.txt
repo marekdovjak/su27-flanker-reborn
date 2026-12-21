@@ -66,9 +66,11 @@ if(REBORN_BUILD_TOOLS)
   add_subdirectory(tools/headless)
   add_subdirectory(tools/smooth-measure)
 endif()
-# On Symbian the headless simulation is a Symbian program of its own (build.md "Building for Symbian").
+# On Symbian the headless simulation and the demo-track player are Symbian programs of their own (build.md "Building
+# for Symbian").
 if(REBORN_SYMBIAN)
   add_subdirectory(tools/symbian/headless)
+  add_subdirectory(tools/symbian/player)
 endif()
 
 if(REBORN_BUILD_TESTS)

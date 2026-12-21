@@ -1,0 +1,749 @@
+// The demo-track player on Symbian (.claude/docs/player.md): a track of the game (or a flight the player's file
+// names) played at the original's pace with classic flat's picture, no controls, no sound. Two threads: the flight's
+// (256 KB of stack, a heap up to 64 MB: architecture.md "The budgets") runs the simulation and draws each picture
+// (PlayerRun.cpp) and hands it over; the program's main thread owns the window (the shared AppWindow) and shows the
+// latest picture: scaled to 480 x 360 through its palette into a bitmap of the screen's size, black bars beside,
+// turned a quarter when the screen is in portrait, so the picture always lies in landscape. The red key (the
+// program sent to the background), Escape, the right soft key or Backspace end it.
+//   reborn_player_<tag>.exe                 the flight of E:\Data\Su27FlankerReborn\player.txt, else the first track
+//                                           (*.TRK by name) of Game\MISSION\
+// The log: User\reborn-player-<tag>.txt (and RDebug), written every 5 s and at the end. No leaves but the task list's
+// name under a TRAP (compiler A): the same file builds with compiler A (E32Main) and B (main()).
+#include "AppWindow.h"
+#include "PlayerBridge.h"
+#include "SymbianIo.h"
+
+#include <e32base.h>
+#include <e32debug.h>
+#include <e32keys.h>
+#include <e32std.h>
+#include <f32file.h>
+#include <fbs.h>
+#include <w32std.h>
+
+#ifndef REBORN_PLAYER_TAG
+#define REBORN_PLAYER_TAG "unknown"
+#endif
+#ifndef REBORN_PLAYER_UID3
+#define REBORN_PLAYER_UID3 0
+#endif
+
+namespace
+{
+using namespace reborn::symbian_io;
+using reborn::symbian_window::AppWindow;
+
+const char kGameFolder[] = "E:\\Data\\Su27FlankerReborn\\Game\\";
+const char kTestFolder[] = "E:\\Data\\Su27FlankerReborn\\Test\\";
+_LIT(KPlayerFile, "E:\\Data\\Su27FlankerReborn\\player.txt");
+_LIT(KTracks, "E:\\Data\\Su27FlankerReborn\\Game\\MISSION\\*.TRK");
+_LIT(KLogFile, "E:\\Data\\Su27FlankerReborn\\User\\reborn-player-" REBORN_PLAYER_TAG ".txt");
+_LIT(KThreadName, "reborn-player-flight");
+_LIT(KCaption, "Reborn player " REBORN_PLAYER_TAG);
+const TInt kStack = 256 * 1024;
+const TInt kHeapMax = 64 * 1024 * 1024;
+const TInt kLogSize = 64 * 1024;
+const TInt kFrameBytes = 640 * 480;
+const TInt kMaxLine = 1024;
+const TUint32 kLogEveryMs = 5000;
+const TInt kStopWaitUs = 5000000;
+const TInt kExitCorner = 64; // the top right corner's pixels that end the player when tapped
+
+// Between the two threads, under `lock`.
+struct Shared
+{
+    RMutex lock;
+    TThreadId ui;
+    TUint8* frame = nullptr; // the latest picture (in the flight thread's heap; valid while that thread lives)
+    TUint8 palette[768];
+    TUint step = 0;
+    TBool any = EFalse;                // a picture came
+    TBool fresh = EFalse;              // a picture not shown yet
+    TRequestStatus* waiting = nullptr; // the main thread's request for the next picture
+    TBool stop = EFalse;               // the program is ending
+    TBuf8<1024> uiLines;               // the main thread's lines for the log
+};
+
+// The flight thread's own.
+struct Flight
+{
+    Shared* shared = nullptr;
+    IoState io;
+    reborn::bridge::Io bridge{};
+    RThread ui;
+    TUint32 lastLog = 0;
+    RTimer timer;
+    TBool timerMade = EFalse;
+};
+
+// A wait of the flight's thread through its own timer (User::After waited a minute and more now and then in EKA2L1).
+void Wait(Flight& flight, TInt microseconds)
+{
+    if (!flight.timerMade)
+    {
+        User::After(microseconds);
+        return;
+    }
+    TRequestStatus status;
+    flight.timer.HighRes(status, microseconds);
+    User::WaitForRequest(status);
+}
+
+TBool Stopping(Shared& shared)
+{
+    shared.lock.Wait();
+    const TBool stop = shared.stop;
+    shared.lock.Signal();
+    return stop;
+}
+
+// The wall clock in ms from the fast counter (its wraps counted), else the system's ticks.
+TUint32 FlightMs(Flight& flight)
+{
+    const unsigned long long perSecond = flight.bridge.ticksPerSecond;
+    return perSecond == 0 ? User::NTickCount()
+                          : static_cast<TUint32>(flight.bridge.ticks(&flight.io) * 1000u / perSecond);
+}
+
+// The main thread's lines taken into the log, the log written.
+void FlushLog(Flight& flight)
+{
+    Shared& shared = *flight.shared;
+    TBuf8<1024> lines;
+    shared.lock.Wait();
+    lines.Copy(shared.uiLines);
+    shared.uiLines.Zero();
+    shared.lock.Signal();
+    TPtrC8 rest(lines);
+    while (rest.Length() > 0)
+    {
+        TInt end = rest.Locate('\n');
+        if (end < 0)
+        {
+            end = rest.Length();
+        }
+        LogLine(flight.io, rest.Left(end));
+        rest.Set(end < rest.Length() ? rest.Mid(end + 1) : TPtrC8());
+    }
+    WriteLog(flight.io, KLogFile);
+    flight.lastLog = FlightMs(flight);
+}
+
+// --- the portable part's Screen ------------------------------------------------------------------------------------
+
+void ScreenShow(void* context, const unsigned char* frame, const unsigned char* palette, unsigned step)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    Shared& shared = *flight.shared;
+    shared.lock.Wait();
+    Mem::Copy(shared.frame, frame, kFrameBytes);
+    Mem::Copy(shared.palette, palette, sizeof(shared.palette));
+    shared.step = step;
+    shared.any = ETrue;
+    shared.fresh = ETrue;
+    if (shared.waiting != nullptr)
+    {
+        TRequestStatus* status = shared.waiting;
+        shared.waiting = nullptr;
+        flight.ui.RequestComplete(status, KErrNone);
+    }
+    shared.lock.Signal();
+}
+
+bool ScreenStopping(void* context)
+{
+    return Stopping(*static_cast<Flight*>(context)->shared);
+}
+
+unsigned ScreenMilliseconds(void* context)
+{
+    return FlightMs(*static_cast<Flight*>(context));
+}
+
+// Waits, at most 50 ms at a time so that the end is seen; the log written every 5 s.
+void ScreenSleep(void* context, unsigned ms)
+{
+    Flight& flight = *static_cast<Flight*>(context);
+    const TUint32 until = FlightMs(flight) + ms;
+    for (;;)
+    {
+        const TInt left = static_cast<TInt>(until - FlightMs(flight));
+        if (left <= 0 || Stopping(*flight.shared))
+        {
+            break;
+        }
+        Wait(flight, (left < 50 ? left : 50) * 1000);
+    }
+    if (FlightMs(flight) - flight.lastLog >= kLogEveryMs)
+    {
+        FlushLog(flight);
+    }
+}
+
+// The flight's line: player.txt's first line that is not empty or a comment, else the first track of the game.
+TBool FlightLine(Flight& flight, RBuf8& line)
+{
+    RFs& fs = flight.io.fs;
+    RFile file;
+    TInt size = 0;
+    if (file.Open(fs, KPlayerFile, EFileRead | EFileShareReadersOnly) == KErrNone && file.Size(size) == KErrNone &&
+        size > 0)
+    {
+        RBuf8 text;
+        if (text.Create(size) == KErrNone && file.Read(text, size) == KErrNone)
+        {
+            TPtrC8 rest(text);
+            while (rest.Length() > 0)
+            {
+                TInt end = rest.Locate('\n');
+                if (end < 0)
+                {
+                    end = rest.Length();
+                }
+                TPtrC8 candidate(rest.Left(end));
+                rest.Set(end < rest.Length() ? rest.Mid(end + 1) : TPtrC8());
+                const TInt comment = candidate.Locate('#');
+                if (comment >= 0)
+                {
+                    candidate.Set(candidate.Left(comment));
+                }
+                TBuf8<kMaxLine> trimmed;
+                trimmed.Copy(candidate.Left(kMaxLine));
+                trimmed.TrimAll();
+                if (trimmed.Length() > 0 && line.Create(trimmed) == KErrNone)
+                {
+                    text.Close();
+                    file.Close();
+                    return ETrue;
+                }
+            }
+        }
+        text.Close();
+    }
+    file.Close();
+    CDir* tracks = nullptr;
+    if (fs.GetDir(KTracks, KEntryAttNormal, ESortByName, tracks) == KErrNone && tracks != nullptr &&
+        tracks->Count() > 0 && line.Create((*tracks)[0].iName.Length()) == KErrNone)
+    {
+        line.Copy((*tracks)[0].iName);
+        delete tracks;
+        return ETrue;
+    }
+    delete tracks;
+    return EFalse;
+}
+
+TInt PlayFlights(Flight& flight)
+{
+    Shared& shared = *flight.shared;
+    reborn::bridge::Io& io = flight.bridge;
+    reborn::player::Screen screen{&flight, &ScreenShow, &ScreenStopping, &ScreenMilliseconds, &ScreenSleep};
+    RBuf8 line;
+    if (!FlightLine(flight, line))
+    {
+        LogLine(flight.io, _L8("player.error=no player.txt and no track in Game\\MISSION\\"));
+        FlushLog(flight);
+        return KErrNotFound;
+    }
+    TBuf8<kMaxLine + 32> head;
+    head.Append(_L8("player.flight="));
+    head.Append(line.Left(kMaxLine));
+    LogLine(flight.io, head);
+    TInt result = KErrNone;
+    for (TInt played = 1;; ++played)
+    {
+        const reborn::player::Ending ending = reborn::player::playFlight(
+            io, screen, reinterpret_cast<const char*>(line.Ptr()), static_cast<unsigned>(line.Length()));
+        EndFlight(flight.io);
+        TBuf8<96> after;
+        after.Format(_L8("player.flight_end=%d, the heap %d KB"), static_cast<TInt>(ending), User::Heap().Size() / 1024);
+        LogLine(flight.io, after);
+        if (ending == reborn::player::Ending::Again && !Stopping(shared))
+        {
+            after.Format(_L8("player.again=%d"), played + 1);
+            LogLine(flight.io, after);
+            FlushLog(flight);
+            continue;
+        }
+        if (ending == reborn::player::Ending::Held)
+        {
+            LogLine(flight.io, _L8("player.held=yes"));
+            FlushLog(flight);
+            while (!Stopping(shared))
+            {
+                Wait(flight, 100000);
+                if (FlightMs(flight) - flight.lastLog >= kLogEveryMs)
+                {
+                    FlushLog(flight);
+                }
+            }
+        }
+        result = ending == reborn::player::Ending::Failed ? KErrGeneral : KErrNone;
+        break;
+    }
+    line.Close();
+    FlushLog(flight);
+    return result;
+}
+
+TInt FlightThread(TAny* any)
+{
+    Flight flight;
+    flight.shared = static_cast<Shared*>(any);
+    TInt result = OpenIo(flight.io, "reborn_player " REBORN_PLAYER_TAG, kLogSize, 0);
+    TUint8* frame = result == KErrNone ? static_cast<TUint8*>(User::Alloc(kFrameBytes)) : nullptr;
+    if (frame != nullptr && flight.ui.Open(flight.shared->ui) == KErrNone)
+    {
+        flight.shared->lock.Wait();
+        flight.shared->frame = frame;
+        flight.shared->lock.Signal();
+        flight.bridge = MakeIo(flight.io, kGameFolder, kTestFolder);
+        flight.timerMade = flight.timer.CreateLocal() == KErrNone;
+        flight.lastLog = FlightMs(flight);
+        result = PlayFlights(flight);
+        if (flight.timerMade)
+        {
+            flight.timer.Close();
+        }
+        flight.ui.Close();
+    }
+    else
+    {
+        result = KErrNoMemory;
+    }
+    CloseIo(flight.io);
+    return result;
+}
+
+// --- the main thread: the window -----------------------------------------------------------------------------------
+
+void UiLine(Shared& shared, const TDesC8& line)
+{
+    RDebug::Printf("reborn_player %s: %S", REBORN_PLAYER_TAG, &line);
+    shared.lock.Wait();
+    if (shared.uiLines.Length() + line.Length() + 1 <= shared.uiLines.MaxLength())
+    {
+        shared.uiLines.Append(line);
+        shared.uiLines.Append('\n');
+    }
+    shared.lock.Signal();
+}
+
+// The picture's turn on a screen of this mode: none in landscape; in portrait the quarter that takes it to a
+// landscape mode's lie (the modes' rotations differ by it), clockwise when no mode tells.
+reborn::player::Turn TurnFor(AppWindow& app, const TPixelsAndRotation& now)
+{
+    if (now.iPixelSize.iWidth >= now.iPixelSize.iHeight)
+    {
+        return reborn::player::Turn::None;
+    }
+    for (TInt mode = 0; mode < app.screen->NumScreenModes(); ++mode)
+    {
+        TPixelsAndRotation other;
+        app.screen->GetScreenModeSizeAndRotation(mode, other);
+        if (other.iPixelSize.iWidth > other.iPixelSize.iHeight)
+        {
+            const TInt quarters = (static_cast<TInt>(other.iRotation) - static_cast<TInt>(now.iRotation) + 4) % 4;
+            if (quarters == 3)
+            {
+                return reborn::player::Turn::Anticlockwise;
+            }
+            return reborn::player::Turn::Clockwise;
+        }
+    }
+    return reborn::player::Turn::Clockwise;
+}
+
+class Window
+{
+public:
+    Window(Shared& shared) : shared_(shared) {}
+    ~Window()
+    {
+        delete gc_;
+        delete bitmap_;
+        app_.Close();
+    }
+
+    TInt Open(const char*& failed)
+    {
+#if !defined(REBORN_ENTRY_MAIN)
+        const TBool name = ETrue;
+#else
+        const TBool name = EFalse;
+#endif
+        TInt error = app_.Open(TUid::Uid(REBORN_PLAYER_UID3), KCaption, name, failed);
+        if (error == KErrNone)
+        {
+            app_.window.SetBackgroundColor(KRgbBlack);
+            error = app_.screen->CreateContext(gc_);
+            failed = "no graphics context";
+        }
+        if (error == KErrNone)
+        {
+            error = FollowScreen();
+            failed = "no bitmap";
+        }
+        return error;
+    }
+
+    // The screen's mode followed: the window, the bitmap of its size, the picture's turn.
+    TInt FollowScreen()
+    {
+        const TPixelsAndRotation now = app_.FollowScreen();
+        turn_ = TurnFor(app_, now);
+        delete bitmap_;
+        bitmap_ = new CFbsBitmap;
+        TInt error = bitmap_ == nullptr ? KErrNoMemory : bitmap_->Create(app_.size, EColor16MU);
+        TBuf8<128> line;
+        line.Format(_L8("player.screen=mode %d of %d, %dx%d, rotation %d, the picture turned %d, bitmap %d"),
+                    app_.screen->CurrentScreenMode(), app_.screen->NumScreenModes(), app_.size.iWidth,
+                    app_.size.iHeight, static_cast<TInt>(now.iRotation), static_cast<TInt>(turn_), error);
+        UiLine(shared_, line);
+        if (error != KErrNone)
+        {
+            delete bitmap_;
+            bitmap_ = nullptr;
+        }
+        return error;
+    }
+
+    // The latest picture into the bitmap (under the lock: the flight thread may be copying the next), then shown.
+    void Draw()
+    {
+        if (bitmap_ == nullptr)
+        {
+            return;
+        }
+        const TSize size = bitmap_->SizeInPixels();
+        const TInt stride = CFbsBitmap::ScanLineLength(size.iWidth, EColor16MU) / 4;
+        TBool converted = EFalse;
+        shared_.lock.Wait();
+        if (shared_.any)
+        {
+            bitmap_->BeginDataAccess();
+            converted = reborn::player::showOnScreen(
+                shared_.frame, shared_.palette, reinterpret_cast<unsigned*>(bitmap_->DataAddress()),
+                static_cast<unsigned>(stride * size.iHeight), size.iWidth, size.iHeight, stride, turn_);
+            bitmap_->EndDataAccess(EFalse);
+        }
+        shared_.fresh = EFalse;
+        shared_.lock.Signal();
+        if (!converted)
+        {
+            if (!refusedLogged_)
+            {
+                UiLine(shared_, _L8("player.error=the picture does not fit the screen"));
+                refusedLogged_ = ETrue;
+            }
+            return;
+        }
+        app_.window.Invalidate();
+        app_.window.BeginRedraw();
+        gc_->Activate(app_.window);
+        gc_->BitBlt(TPoint(0, 0), bitmap_);
+        gc_->Deactivate();
+        app_.window.EndRedraw();
+        app_.ws.Flush();
+        ++shown_;
+        // Keeps the screen lit and the phone from locking itself while the flight plays.
+        if (shown_ % 32 == 0)
+        {
+            User::ResetInactivityTime();
+        }
+    }
+
+    AppWindow& App()
+    {
+        return app_;
+    }
+
+private:
+    Shared& shared_;
+    AppWindow app_;
+    CWindowGc* gc_ = nullptr;
+    CFbsBitmap* bitmap_ = nullptr;
+    reborn::player::Turn turn_ = reborn::player::Turn::None;
+    TInt shown_ = 0;
+    TBool refusedLogged_ = EFalse;
+};
+
+// Asks for the next picture: completed now when one waits, else by the flight thread when it has one.
+void AskForPicture(Shared& shared, TRequestStatus& status)
+{
+    status = KRequestPending;
+    shared.lock.Wait();
+    if (shared.fresh)
+    {
+        TRequestStatus* own = &status;
+        User::RequestComplete(own, KErrNone);
+    }
+    else
+    {
+        shared.waiting = &status;
+    }
+    shared.lock.Signal();
+}
+
+// A line added at the end of the log's file (after the flight thread's last write).
+void AppendToLog(const TDesC8& line)
+{
+    RFs fs;
+    if (fs.Connect() != KErrNone)
+    {
+        return;
+    }
+    RFile file;
+    TInt error = file.Open(fs, KLogFile, EFileWrite);
+    if (error == KErrNotFound)
+    {
+        fs.MkDirAll(KLogFile);
+        error = file.Create(fs, KLogFile, EFileWrite);
+    }
+    if (error == KErrNone)
+    {
+        TInt end = 0;
+        file.Seek(ESeekEnd, end);
+        file.Write(line);
+        file.Close();
+    }
+    fs.Close();
+}
+
+// The window's loop until the end: the window server's events, the flight's pictures, the flight thread's end. Each
+// request is waited for once its signal is taken (User::WaitForRequest takes a signal even of a request completed
+// before): `armed` says which are outstanding.
+const char* Loop(Shared& shared, Window& window, RThread& thread, TRequestStatus& threadStatus)
+{
+    AppWindow& app = window.App();
+    TRequestStatus eventStatus;
+    TRequestStatus pictureStatus;
+    app.ws.EventReady(&eventStatus);
+    TBool eventArmed = ETrue;
+    AskForPicture(shared, pictureStatus);
+    TBool pictureArmed = ETrue;
+    TBool threadArmed = ETrue;
+    TBool focused = app.Focused();
+    TInt keysLogged = 0;
+    const char* ending = nullptr;
+    while (ending == nullptr)
+    {
+        User::WaitForAnyRequest();
+        if (threadArmed && threadStatus != KRequestPending)
+        {
+            threadArmed = EFalse;
+            ending = "the flight's thread ended";
+        }
+        else if (pictureArmed && pictureStatus != KRequestPending)
+        {
+            window.Draw();
+            AskForPicture(shared, pictureStatus);
+        }
+        else if (eventArmed && eventStatus != KRequestPending)
+        {
+            if (eventStatus.Int() != KErrNone)
+            {
+                eventArmed = EFalse;
+                ending = "the window server's events failed";
+                break;
+            }
+            TWsEvent event;
+            app.ws.GetEvent(event);
+            app.ws.EventReady(&eventStatus);
+            TBuf8<96> line;
+            switch (event.Type())
+            {
+            case EEventKey:
+            {
+                const TUint code = event.Key()->iCode;
+                if (keysLogged < 20)
+                {
+                    ++keysLogged;
+                    line.Format(_L8("player.key=code %u scan %d"), code, event.Key()->iScanCode);
+                    UiLine(shared, line);
+                }
+                if (code == EKeyEscape || code == EKeyNo || code == EKeyDevice1 || code == EKeyBackspace)
+                {
+                    ending = "a key";
+                }
+                break;
+            }
+            case EEventKeyDown:
+            {
+                // Some keys come only as a key down (the emulator's back key, as it seems): their scan codes.
+                const TInt scan = event.Key()->iScanCode;
+                if (keysLogged < 20)
+                {
+                    ++keysLogged;
+                    line.Format(_L8("player.key_down=scan %d"), scan);
+                    UiLine(shared, line);
+                }
+                if (scan == EStdKeyEscape || scan == EStdKeyNo || scan == EStdKeyDevice1 || scan == EStdKeyBackspace)
+                {
+                    ending = "a key";
+                }
+                break;
+            }
+            case EEventPointer:
+                // A tap in the screen's top right corner (touch phones, the emulator).
+                if (event.Pointer()->iType == TPointerEvent::EButton1Up &&
+                    event.Pointer()->iPosition.iX >= app.size.iWidth - kExitCorner &&
+                    event.Pointer()->iPosition.iY < kExitCorner)
+                {
+                    UiLine(shared, _L8("player.tap=the corner"));
+                    ending = "a tap in the corner";
+                }
+                break;
+            case EEventFocusGained:
+                focused = ETrue;
+                UiLine(shared, _L8("player.focus=gained"));
+                break;
+            case EEventFocusLost:
+                // The red key or the menu key sent the program to the background (the red key itself never reaches
+                // it); a program started without the focus goes on until it has had it.
+                UiLine(shared, _L8("player.focus=lost"));
+                if (focused)
+                {
+                    ending = "sent to the background";
+                }
+                break;
+            case EEventScreenDeviceChanged:
+                if (window.FollowScreen() != KErrNone)
+                {
+                    ending = "no bitmap for the screen";
+                }
+                else
+                {
+                    window.Draw(); // the latest picture again, in the new mode
+                }
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    // The flight stops; its thread is waited for (at most 5 s, then ended).
+    shared.lock.Wait();
+    shared.stop = ETrue;
+    const TBool waiting = shared.waiting == &pictureStatus;
+    shared.waiting = nullptr;
+    shared.lock.Signal();
+    if (pictureArmed)
+    {
+        if (waiting)
+        {
+            TRequestStatus* own = &pictureStatus;
+            User::RequestComplete(own, KErrCancel);
+        }
+        User::WaitForRequest(pictureStatus);
+    }
+    if (eventArmed)
+    {
+        app.ws.EventReadyCancel();
+        User::WaitForRequest(eventStatus);
+    }
+    if (threadArmed)
+    {
+        RTimer timer;
+        if (timer.CreateLocal() == KErrNone)
+        {
+            TRequestStatus timerStatus;
+            timer.After(timerStatus, kStopWaitUs);
+            User::WaitForRequest(threadStatus, timerStatus);
+            if (threadStatus == KRequestPending)
+            {
+                thread.Kill(KErrTimedOut);
+                User::WaitForRequest(threadStatus);
+            }
+            if (timerStatus == KRequestPending)
+            {
+                timer.Cancel();
+                User::WaitForRequest(timerStatus);
+            }
+            timer.Close();
+        }
+        else
+        {
+            User::WaitForRequest(threadStatus);
+        }
+    }
+    return ending;
+}
+
+TInt Main()
+{
+    RDebug::Printf("reborn_player %s: start", REBORN_PLAYER_TAG);
+    Shared shared;
+    shared.ui = RThread().Id();
+    if (shared.lock.CreateLocal() != KErrNone)
+    {
+        return KErrNoMemory;
+    }
+    TInt result = RFbsSession::Connect();
+    const char* ending = "the bitmap server cannot be had";
+    if (result == KErrNone)
+    {
+        Window window(shared);
+        const char* failed = "";
+        result = window.Open(failed);
+        if (result != KErrNone)
+        {
+            ending = failed;
+        }
+        else
+        {
+            RThread thread;
+            result = thread.Create(KThreadName, FlightThread, kStack, KMinHeapSize, kHeapMax, &shared, EOwnerThread);
+            if (result != KErrNone)
+            {
+                ending = "the flight's thread cannot be made";
+            }
+            else
+            {
+                TRequestStatus threadStatus;
+                thread.Logon(threadStatus);
+                thread.Resume();
+                ending = Loop(shared, window, thread, threadStatus);
+                TBuf8<KMaxExitCategoryName + 64> line;
+                TBuf8<KMaxExitCategoryName> category;
+                category.Copy(thread.ExitCategory());
+                line.Format(_L8("player.thread=exit type %d, reason %d, '%S'\n"), static_cast<TInt>(thread.ExitType()),
+                            thread.ExitReason(), &category);
+                AppendToLog(line);
+                result = thread.ExitType() == EExitKill ? thread.ExitReason() : KErrGeneral;
+                thread.Close();
+            }
+        }
+        RFbsSession::Disconnect();
+    }
+    TBuf8<160> line;
+    line.Format(_L8("player.exit=%s\nplayer.end=ok\n"), ending);
+    AppendToLog(line);
+    RDebug::Printf("reborn_player %s: %s, %d", REBORN_PLAYER_TAG, ending, result);
+    shared.lock.Close();
+    return result;
+}
+} // namespace
+
+#if defined(REBORN_ENTRY_MAIN)
+// symbian-platform's start-up gives main() a cleanup stack and catches leaves itself.
+int main()
+{
+    return Main();
+}
+#else
+// The window server's own code uses the cleanup stack, so the thread needs one and a trap around the run (without
+// them: panic E32USER-CBase 69).
+GLDEF_C TInt E32Main()
+{
+    CTrapCleanup* cleanup = CTrapCleanup::New();
+    if (cleanup == nullptr)
+    {
+        return KErrNoMemory;
+    }
+    TInt result = KErrNone;
+    TRAPD(leave, result = Main());
+    delete cleanup;
+    return leave != KErrNone ? leave : result;
+}
+#endif

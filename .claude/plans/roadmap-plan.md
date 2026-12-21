@@ -107,10 +107,8 @@ _Last updated: 2026-12-19_
   50 missed refreshes per 200 s left are Windows' presentation, accepted (`decisions.md`). **Step 12** ✅ Done
   (2026-12-21): `modern-es2-*` the same as GL 3.3 in every pixel (RX 6800); `render_modern`'s portable tests on Linux,
   the Mac, A and B in EKA2L1; the Mac's window by hand left for Marek or M7. Symbian A builds natively (`setup.md`).
-- **Next after M5's fixes** (Marek, 2026-12-20): a demo-track player on Symbian, ahead of M8: a small app in
-  landscape that flies a demo track or a recorded flight from the game folder on the card at the original's pace and
-  shows classic flat's picture (the 8-bit frame through its palette into the window's bitmap, 640 x 480 scaled to
-  480 x 360, bars beside); no controls, no sound. Built with A and B, run in EKA2L1 and on the E7 through CODA.
+- **A demo-track player on Symbian** ✅ Done (2026-12-21) (Marek, 2026-12-20, ahead of M8): A's and B's builds checked in EKA2L1 (the
+  picture equal to the PC's) and B's on the E7 (16.0 steps a second, `player.md`); open: the 808, EKA2L1's stall.
 - **Small steps after M5** (Marek, 2026-12-21), each picture- or sound-only, beside other work (they touch neither
   the simulation nor the modern renderer's files):
   - **The engine's sound and the warnings** (`audio`, `platform`), ahead of the rest of M6f: the game's samples from

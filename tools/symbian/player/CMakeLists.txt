@@ -1,0 +1,21 @@
+# The demo-track player as a Symbian program (PlayerSymbian.cpp, PlayerRun.cpp and the shared bridge and window in
+# tools/symbian/shared/; player.md), built with compiler B by tests/symbian/build-clang.sh through this project's own
+# CMake; compiler A builds the same sources with tests/symbian/build-gcc14.cmd. symbian_add_executable also takes
+# every source of this folder (it has symbian.toml with an [application]): only this program's own are here.
+set(shared ${PROJECT_SOURCE_DIR}/tools/symbian/shared)
+symbian_add_executable(reborn_player_clang
+  ${CMAKE_CURRENT_SOURCE_DIR}/PlayerSymbian.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/PlayerRun.cpp
+  ${shared}/SymbianIo.cpp
+  ${shared}/FlightIo.cpp
+  ${shared}/AppWindow.cpp
+)
+target_include_directories(reborn_player_clang PRIVATE ${shared})
+target_compile_definitions(reborn_player_clang PRIVATE REBORN_PLAYER_TAG="clang" REBORN_PLAYER_UID3=0xE527000F
+  REBORN_ENTRY_MAIN REBORN_VERSION="${PROJECT_VERSION}")
+target_compile_options(reborn_player_clang PRIVATE -ffp-contract=off)
+target_link_libraries(reborn_player_clang PRIVATE reborn::core reborn::data reborn::sim reborn::scene
+  reborn::render_classic
+  Symbian::EUser Symbian::CxxAbi Symbian::Hal Symbian::WindowServer
+  "${SYMBIAN_SDK_PREFIX}/proxies/efsrv/efsrv.dso" "${SYMBIAN_SDK_PREFIX}/proxies/fbscli/fbscli.dso")
+symbian_publish_executable(reborn_player_clang UID3 0xE527000F)

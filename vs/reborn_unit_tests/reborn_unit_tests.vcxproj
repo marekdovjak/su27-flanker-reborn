@@ -225,6 +225,7 @@
     <ClCompile Include="..\..\tests\unit\render\CameraTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\ClipperTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\ScreenPictureTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawGameTests.cpp">

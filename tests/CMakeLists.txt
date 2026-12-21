@@ -57,6 +57,7 @@ add_executable(reborn_unit_tests
   unit/render/CameraTests.cpp
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
+  unit/render/ScreenPictureTests.cpp
   unit/render/WorldDrawTests.cpp
   unit/render/WorldObjectsTests.cpp
   unit/render/WorldDrawGameTests.cpp
