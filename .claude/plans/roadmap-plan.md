@@ -110,6 +110,17 @@ _Last updated: 2026-12-19_
   landscape that flies a demo track or a recorded flight from the game folder on the card at the original's pace and
   shows classic flat's picture (the 8-bit frame through its palette into the window's bitmap, 640 x 480 scaled to
   480 x 360, bars beside); no controls, no sound. Built with A and B, run in EKA2L1 and on the E7 through CODA.
+- **Small steps after M5** (Marek, 2026-12-21), each picture- or sound-only, beside other work (they touch neither
+  the simulation nor the modern renderer's files):
+  - **The engine's sound and the warnings** (`audio`, `platform`), ahead of the rest of M6f: the game's samples from
+    `FS.LBB`, the engine's pitch by the engines' rpm and the warning sounds by the simulation's warnings, mixed as the
+    original's mixer; the sound key's cycle. The original style as the original (11 kHz, 8 bits, the nearest sample);
+    the modern one the same samples resampled smoothly. Tests: the mixer's output on samples the tests write (every
+    platform), the independence tests with sound on. Weapons, explosions and the radio wait for M6c, M6d.
+  - **The outside views by mouse and touch** (`platform`, `scene`): in F2 a drag turns the camera round its object and
+    the wheel (a pinch) brings it nearer or farther, smoothly, beside the numpad's steps; picture-only (the
+    simulation reads only the cockpit's look angles). On in the modern style, a setting off by default in the
+    original style; touch on the desktop through SDL now, on the phones with M7 and M8.
 
 ## M0: the Symbian question
 
@@ -777,7 +788,7 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 - M6c: avionics and weapons: radar, EOS, fire control, missiles, guns, bombs.
 - M6d: hits, damage, crashes, the end of the flight, the debriefing byte for byte.
 - M6e: the cockpit and its instruments, the views F1..F11, the map; whole frames compared.
-- M6f: sound, joystick, classic smooth.
+- M6f: sound (the engine's and the warnings' earlier, after M5), joystick, classic smooth.
 - M6h (to be judged first, Marek 2026-12-20: whether it is done at all): the world's rate, the player and the world at
   128+128 or 256+256 steps a second, every quantity a step scaled to the step's length (`sim.md` "The rates"), the
   original's 128+16 the default, a gate of its own (no recordings of the original at those rates).
