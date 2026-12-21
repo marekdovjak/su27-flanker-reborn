@@ -805,7 +805,7 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 - M6g: every set of reference flights the same (the demos, the New missions tracks, the live flights) and every
   mission of the game flies; record and replay of our own flights.
 
-The order proposed (Marek decides): M6a, then M6c and M6d on the demos where the player attacks still targets alone
+The order (Marek, 2026-12-21, `decisions.md`): M6a, then M6c and M6d on the demos where the player attacks still targets alone
 (`CAS_*`, `GATTACK1..3`, `PINPOINT`: weapons and hits without AI), then M6b on the demos with AI (`SWEEP*`, `SHIP*`),
 then M6e, M6f, M6g; M6h judged after.
 

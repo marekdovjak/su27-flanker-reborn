@@ -54,10 +54,9 @@ None.
 | 2026-12-21 | **The modern picture's defaults by M5 step 11's measurement** (the 2026-12-20 rule applied, not a new choice): ground distance 64, object distance 8, detail 8, the highest that hold 144 Hz fullscreen at 2560 x 1440 with MSAA 4x on the desktop PC with room (`verification.md` "Performance"); all three stay settings. |
 | 2026-12-21 | **M5 step 11 closed with a residue** (Marek): about 50 refreshes in 200 s are missed at 144 Hz fullscreen whatever is drawn (a program that only clears and swaps misses them too): Windows' presentation of a windowed OpenGL picture, not the program; accepted. A presentation through DXGI's flip model (a large change) is not done for M5; it belongs with E4 if ever (`verification.md` "Performance"). |
 | 2026-12-21 | **Two small steps right after M5** (Marek): the engine's sound and the warnings ahead of the rest of M6f (the original style as the original's mixer; the modern one resampled smoothly), and the outside views turned and zoomed by the mouse and by touch (picture-only; on in the modern style, off by default in the original style). `roadmap-plan.md` "Small steps after M5". |
+| 2026-12-21 | **The order of M6's parts**: M6a, then M6c and M6d on the demos where the player attacks still targets alone (weapons and hits without AI), then M6b on the demos with AI, then M6e, M6f, M6g; M6h judged after (`roadmap-plan.md` "M6"). |
+| 2026-12-21 | **M6a's references**: the developer's harness extended to write the AI aircraft's and the units' fields (as the player's in M3 step 2) and the flights of `verification.md` "M6a's references" recorded on the notebook; `SHOW_96` (`New missions`) a reference only if its two runs agree. The original's ground units and ships never move; moving ones would be a deviation (an option, later, if ever). |
 
 ## Waiting for Marek
 
-1. **The order of M6's parts** (2026-12-21, `roadmap-plan.md` "M6"): recommended M6a, then M6c and M6d on the demos
-   where the player attacks still targets alone (weapons and hits without AI), then M6b on the demos with AI, then
-   M6e, M6f, M6g; M6h judged after. The other way, M6b right after M6a, leaves its demos short of their weapons and
-   hits.
+Nothing at the moment.
