@@ -2,6 +2,7 @@ reborn_add_library(sim
   DEPENDS core data
   SOURCES Ground.h Ground.cpp
     SimObject.h ObjectList.h ObjectList.cpp Events.h Events.cpp GameData.h GameData.cpp
+    MapCells.h MapCells.cpp GroundObjects.h GroundObjects.cpp
     Airfields.h Airfields.cpp Stations.h Stations.cpp FlightGroup.h FlightGroup.cpp
     Atmosphere.h Atmosphere.cpp Engines.h Engines.cpp Controls.h Controls.cpp
     PlayerAircraft.h PlayerAircraft.cpp PlayerStep.cpp PlayerRegimes.cpp PlayerCommand.cpp

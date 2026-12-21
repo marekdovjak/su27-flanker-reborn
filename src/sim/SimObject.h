@@ -11,6 +11,7 @@ namespace reborn::sim
 
 class World;
 class ObjectList;
+class GroundObject;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -24,6 +25,7 @@ enum ObjectFlag : uint32_t
     kObjectAlive = 0x8000,         // in the world (set when added)
     kObjectAircraft = 0x10000,     // an aircraft
     kObjectPlayer = 0x20000,       // the player's aircraft (set from FM15 on)
+    kObjectMarked = 0x40000,       // a mission's target marked for a side (a target mark)
     kObjectRemote = 0x80000,       // another computer's object (the network game)
     kObjectNotRemovable = 0x200000, // removing it does nothing
 };
@@ -72,6 +74,15 @@ public:
     // Once a frame after its steps, for an object with kObjectFlightModel: the drawn pose is the pose, its position
     // `aheadMs` on by the velocity while the flight runs (the files below FM15 predict the pictures between the steps).
     virtual void predictDrawn(int32_t aheadMs, bool running);
+    // A ground object or unit (sim/GroundObjects.h), else null.
+    virtual GroundObject* groundObject()
+    {
+        return nullptr;
+    }
+    virtual const GroundObject* groundObject() const
+    {
+        return nullptr;
+    }
 
     // The next object of the object list (null after the last).
     SimObject* next() const

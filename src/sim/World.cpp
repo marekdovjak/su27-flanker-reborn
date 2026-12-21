@@ -12,11 +12,12 @@ namespace
 constexpr int32_t kCloudHeightLow = 64000;
 constexpr int32_t kCloudHeightHigh = 0x1F400;
 constexpr uint32_t kCloudSquare = 0xFFFFF;
-constexpr uint8_t kUnitDestroyed = 0x80;
-constexpr uint8_t kUnitByChance = 0x40;
-constexpr uint8_t kUnitStaticObject = 0xFF;
-constexpr uint8_t kUnitTypes = 0x1E;
 } // namespace
+
+bool usesDemoMap(const data::Mission& mission, data::MissionStart start)
+{
+    return start == data::MissionStart::Play && mission.readAs() == data::MissionVersion::FM10;
+}
 
 std::string_view loadErrorText(LoadError error)
 {
@@ -32,6 +33,11 @@ std::string_view loadErrorText(LoadError error)
         return "more flight groups than this program keeps";
     case LoadError::TooManyFailures:
         return "more failure records than this program keeps";
+    case LoadError::TooManyGroundObjects:
+        return "more ground objects, or more of their fire channels or weapon mounts, than this program keeps (or no "
+               "room given for them)";
+    case LoadError::TooManyTargetMarks:
+        return "more target marks than this program keeps";
     }
     return "unknown error";
 }
@@ -73,6 +79,21 @@ FlightGroup* World::newFlightGroup()
 FailureEvent* World::newFailure()
 {
     return failureCount_ < failures_.size() ? &failures_[failureCount_++] : nullptr;
+}
+
+GroundObject* World::newGroundObject()
+{
+    return groundStore != nullptr ? groundStore->newObject() : nullptr;
+}
+
+bool World::newUnitChannels(size_t count, uint16_t& first)
+{
+    return groundStore != nullptr && groundStore->newChannels(count, first);
+}
+
+bool World::newUnitMounts(size_t count, uint16_t& first)
+{
+    return groundStore != nullptr && groundStore->newMounts(count, first);
 }
 
 void World::setClock(uint32_t steps)
@@ -125,25 +146,6 @@ void World::createCloudLayer(uint32_t seed)
     }
 }
 
-void World::readUnit(const data::UnitRecord& unit)
-{
-    // Destroyed before the mission (a wreck in its map cell) and the static objects: with the ground (M3 step 6, M6a).
-    if ((unit.flags & kUnitDestroyed) != 0 || unit.type == kUnitStaticObject || unit.type >= kUnitTypes)
-    {
-        return;
-    }
-    // By chance: one in eight is not there, the skill drawn up to its own. The draws are the original's; the unit
-    // itself is made with the ground units (M6a).
-    if ((unit.flags & kUnitByChance) != 0)
-    {
-        if (static_cast<int16_t>(random.draw(8)) == 0)
-        {
-            return;
-        }
-        random.draw(static_cast<int32_t>(unit.skill) + 1);
-    }
-}
-
 LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
 {
     LoadResult result;
@@ -178,6 +180,15 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
     }
     frameClock.predict = predictOn;
+    if (options.ground != nullptr)
+    {
+        ground = options.ground;
+    }
+    groundStore = options.groundStore;
+    if (groundStore != nullptr)
+    {
+        groundStore->reset(options.mapFiles, &game.kinds, game.objectDetail);
+    }
     applyHeader(missionHead);
 
     data::MissionRecordCursor cursor = mission.records();
@@ -204,9 +215,17 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             break;
         }
         case data::MissionRecordType::Unit:
-            readUnit(record.as<data::UnitRecord>());
+        {
+            const size_t before = groundObjectCount();
+            if (!readUnitRecord(*this, record.as<data::UnitRecord>()))
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
             ++result.units;
+            result.groundObjects += static_cast<uint32_t>(groundObjectCount() - before);
             break;
+        }
         case data::MissionRecordType::Failure:
         {
             FailureEvent* failure = newFailure();
@@ -230,10 +249,53 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             break;
         }
         case data::MissionRecordType::TargetMark:
+        {
+            // Read, kept for the debriefing (M6d), and run when the mission's objects are in place.
+            if (groundStore == nullptr)
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
+            if (markCount_ == marks_.size())
+            {
+                result.error = LoadError::TooManyTargetMarks;
+                return result;
+            }
+            TargetMark& mark = marks_[markCount_++];
+            mark.record = record.as<data::TargetMarkRecord>();
+            events.schedule(mark, TargetMark::kDelay, clock);
+            ++result.targetMarks;
+            break;
+        }
         case data::MissionRecordType::MapHit:
+        {
+            // Applied as it is read (kept for the debriefing: M6d).
+            const data::MapHitRecord hit = record.as<data::MapHitRecord>();
+            if (groundStore == nullptr)
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
+            groundStore->cells.applyHit({hit.x, hit.y, hit.z}, hit.damage, hit.radius);
+            ++result.mapHits;
+            break;
+        }
         case data::MissionRecordType::Crater:
+        {
+            // Placed as it is read, on the ground (kept for the debriefing: M6d).
+            const data::CraterRecord crater = record.as<data::CraterRecord>();
+            if (groundStore == nullptr)
+            {
+                result.error = LoadError::TooManyGroundObjects;
+                return result;
+            }
+            const int32_t height = ground != nullptr ? ground->height(crater.z, crater.x).height : 0;
+            groundStore->cells.addObject(crater.kind, {crater.x, crater.y, crater.z}, crater.heading, height);
+            ++result.craters;
+            break;
+        }
         case data::MissionRecordType::Callsign:
-            // The target marks, the map's hits and craters (with the ground) and the callsign (with the network).
+            // The callsign (the debriefing, the network).
             ++result.otherRecords;
             break;
         default:

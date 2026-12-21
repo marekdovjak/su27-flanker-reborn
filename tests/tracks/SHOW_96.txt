@@ -1,5 +1,5 @@
 # SHOW_96: the track SHOW_96.TRK of the CD's New missions played (FM10): an airshow, a four-ship taking off far away,
-# a solo AI, 42 still objects of three sides, a friendly Shilka (M6a); its path in the game folder. 0: the AI aircraft
-# and the unit (M6a) are in the object list from step 0; only the heads agree.
+# a solo AI, 42 still objects of three sides, a friendly Shilka (M6a); its path in the game folder. 1: step 0 the
+# same (the still objects' ids, the Shilka); the AI aircraft (M6a step 5) join at step 1.
 args --play "New missions/MISSIONS/FLYING/SHOW_96.TRK"
-until 0
+until 1

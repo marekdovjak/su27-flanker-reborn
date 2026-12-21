@@ -4,6 +4,7 @@
 #pragma once
 
 #include "data/FsimTables.h"
+#include "data/GroundUnitTypes.h"
 #include "data/Library.h"
 #include "data/ObjectKinds.h"
 #include "data/Palette.h"
@@ -49,6 +50,9 @@ struct GameData
     data::TrigTableData trig{};
     data::SimTables tables{};
     data::ObjectKindTable kinds{};
+    data::GroundUnitTables groundUnits{}; // the ground unit types, their radar types and mounts
+    // The cells' objects kept (0..3): su27.ini's object detail when the game folder has it, else FSIM.LBB's.
+    int32_t objectDetail = 3;
     // What the picture's part of the simulation's frame reads (the time of day, the views).
     data::GamePalette palette{};
     data::TimeOfDayTables timeOfDay{};

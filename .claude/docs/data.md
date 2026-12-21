@@ -162,7 +162,7 @@ name without its end.
 ## The ground unit types
 
 **Read** 2026-12-21; SCE 1.5's tables read whole by `readGroundUnitTables` (M6a step 2); what the simulation makes of
-them: `sim.md` "Ground objects and units" (**planned**). A unit record's type below `0x1E` indexes `FSIM.LBB`'s 30
+them: `sim.md` "Ground objects and units". A unit record's type below `0x1E` indexes `FSIM.LBB`'s 30
 ground unit types. A type's addresses point at records of three tables; this program keeps each as the index of its
 record (a radar type, a mount type, a weapon type's slot) and refuses a file where one points at no record of its table.
 
@@ -250,8 +250,9 @@ type's numbers in their ranges, its pieces' kinds kept).
 game folder's `su27.ini` says). The player's settings file `su27.ini` in the game folder: the head "SU27" (32 bits)
 and the version `0x10A` (32 bits), a block of `0x3A` bytes, the network settings (`0x4E` bytes), the five sides' map
 colours (a byte each, the low 4 bits). The simulation's start reads it once; the block counts only when the head and
-the version are right and the network settings were read whole. Of the block the picture takes the **object detail**
-(`+0x35`, its low 2 bits): the cells' objects kept (`map.md` "The cells' objects"); without the block it stays what
+the version are right and the network settings were read whole. Of the block the picture and the simulation's map
+cells (`sim.md` "Ground objects and units") take the **object detail** (`+0x35`, its low 2 bits): the cells' objects
+kept (`map.md` "The cells' objects"); without the block it stays what
 `FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The block's other bytes (the joystick, the sound, the mirrors) are not read
 yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp` (every platform), the frames for the game's file.
 

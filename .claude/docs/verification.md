@@ -546,7 +546,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
-| `SWEEP1` | `--play SWEEP1.TRK` | the head | step 0: the ground unit (M6a) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | step 0 (**verified** 2026-12-21) | step 1: the AI group's Su-27 (M6a step 5) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
 | `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |
@@ -554,8 +554,9 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `T_FTOFF_PICTURES` | `T_FTOFF_CLOCK`'s and `--irregular-pictures 7` | the whole flight (3,200 steps) | none |
 | `AIR6` | `--play AIR6.TRK` | step 0 (**verified** 2026-12-21) | step 1: the AI aircraft (M6a); the player's fields to step 57 (the navigation, M6c); 7,802 steps against the original's 7,789 (its quit) |
 | `KVOTCHUR`, `AEROS_D` | `--play <flight>.TRK` | the head | step 0: the AI wingmen (M6a) |
-| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | the head | step 0: the Shilka (M6a) and the still objects' ids |
-| `SHIP1`, `GATTACK4` | `--play <flight>.TRK` | the head | step 0: the units (M6a; `GATTACK4`'s first in the generator, the units' draws at the load) |
+| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 0 (**verified** 2026-12-21) | step 1: the AI aircraft (M6a step 5) |
+| `SHIP1` | `--play SHIP1.TRK` | step 0 (**verified** 2026-12-21) | step 1: the first ground-alert pair (M6a step 5) |
+| `GATTACK4` | `--play GATTACK4.TRK` | the head | step 0: `random.sim` alone: the search radar's first search draws (M6a step 4); the units and their fields the same; then the track radar's first target at step 243 (M6b) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the head | step 0: the AI aircraft (M6a); the player's fields whole |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the head | step 0: the wingmen (M6a); the player's fields whole |
 

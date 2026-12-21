@@ -21,7 +21,7 @@ size_t ObjectList::bucketOf(uint16_t id)
 void ObjectList::add(SimObject& object)
 {
     object.flags |= kObjectAlive;
-    // (A ground object's cell entry: the map's, planned with the ground objects.)
+    // (A ground object's map cell entry is made before: addGroundObject, sim/GroundObjects.h.)
     if ((object.flags & (kObjectSteps | kObjectFlightModel | kObjectRemote)) == 0)
     {
         object.next_ = stillHead_;

@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -70,12 +71,43 @@ private:
     std::map<std::string, std::vector<uint8_t>> files_;
 };
 
+// A map library's blocks, each read once and kept while it lives.
+class LibraryBlocks final : public MapFiles
+{
+public:
+    explicit LibraryBlocks(const data::Library& library) : library_(library) {}
+
+    std::span<const uint8_t> mapFile(std::string_view name) override
+    {
+        auto kept = files_.find(std::string(name));
+        if (kept == files_.end())
+        {
+            std::vector<uint8_t> file;
+            if (const std::optional<data::LibraryEntry> entry = library_.find(name))
+            {
+                file.resize(entry->size);
+                if (library_.read(*entry, file) != data::LibraryRead::Ok)
+                {
+                    file.clear();
+                }
+            }
+            kept = files_.emplace(std::string(name), std::move(file)).first;
+        }
+        return kept->second;
+    }
+
+private:
+    const data::Library& library_;
+    std::map<std::string, std::vector<uint8_t>> files_;
+};
+
 // The game's data, loaded once.
 struct Game
 {
     Folder folder;
     GameData data;
     GameDataResult result;
+    std::unique_ptr<GroundStore> store = std::make_unique<GroundStore>(); // every world's in turn
 };
 
 Game& game()
@@ -164,7 +196,9 @@ TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places
     data::Mission mission;
     REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);
     auto world = std::make_unique<World>(g.data);
-    const LoadResult result = world->load(mission, {});
+    LoadOptions options;
+    options.groundStore = g.store.get();
+    const LoadResult result = world->load(mission, options);
     REQUIRE(result.error == LoadError::None);
     CHECK(result.flightGroups == 1);
     CHECK(world->version == data::MissionVersion::FM10);
@@ -244,6 +278,7 @@ TEST_CASE("world (game): AIR1.TRK played: its controls each step, the flaps' key
     auto world = std::make_unique<World>(g.data);
     LoadOptions options;
     options.track = &steps;
+    options.groundStore = g.store.get();
     REQUIRE(world->load(mission, options).error == LoadError::None);
     REQUIRE(world->track.playing());
 
@@ -301,6 +336,7 @@ TEST_CASE("world (game): every track played to its end with its records")
         auto world = std::make_unique<World>(g.data);
         LoadOptions options;
         options.track = &steps;
+        options.groundStore = g.store.get();
         const LoadResult loaded = world->load(mission, options);
         if (loaded.error != LoadError::None)
         {
@@ -309,11 +345,10 @@ TEST_CASE("world (game): every track played to its end with its records")
         const uint32_t done = playTrack(*world, steps.lastStep() + 1);
         if (world->flightEnd != kFlightTrackEnded && world->flightEnd != kFlightQuit)
         {
-            // The world was left empty: its AI aircraft, units or objects are not made yet (M6), so the clock jumped
-            // to the next flight group past the track's records, which are never read again. In most of them the
-            // player's flight ends before (it flies into the ground or the sea: the stores it releases, its damage and
-            // what it met are not made yet; this world has no ground).
-            CHECK((world->aiAircraftNotMade > 0 || loaded.units > 0));
+            // The world was left empty: its AI aircraft are not made yet (M6a step 5), so the clock jumped to the next
+            // flight group past the track's records, which are never read again (none since the ground objects are
+            // made: they stay in the world).
+            CHECK(world->aiAircraftNotMade > 0);
             ++passedBy;
             continue;
         }
@@ -343,6 +378,14 @@ TEST_CASE("world (game): every mission flown and every track played loads and st
     REQUIRE(g.result.error == GameDataError::None);
     size_t loaded = 0;
     size_t placed = 0;
+    // The map's cells as the load fills them: the most sub-blocks and entries of one file against this code's pools.
+    LibraryBlocks map(g.data.mapLibrary);
+    LibraryBlocks demoMap(g.data.demoMapLibrary);
+    size_t mostSubBlocks = 0;
+    size_t mostEntries = 0;
+    size_t mostGroundObjects = 0;
+    size_t mostChannels = 0;
+    size_t mostMounts = 0;
     for (const char* extension : {".MIS", ".TRK"})
     {
         for (const std::filesystem::path& path : gameFiles(extension))
@@ -358,6 +401,8 @@ TEST_CASE("world (game): every mission flown and every track played loads and st
             LoadOptions options;
             options.start = start;
             options.seed = 1234;
+            options.mapFiles = usesDemoMap(mission, start) ? &demoMap : &map;
+            options.groundStore = g.store.get();
             const LoadResult result = world->load(mission, options);
             CHECK_MESSAGE(result.error == LoadError::None, loadErrorText(result.error));
             if (result.error != LoadError::None)
@@ -374,8 +419,25 @@ TEST_CASE("world (game): every mission flown and every track played loads and st
                     world->step();
                 }
             }
+            CHECK(g.store->cells.lost() == 0);
+            mostSubBlocks = std::max(mostSubBlocks, g.store->cells.subBlocks());
+            mostEntries = std::max(mostEntries, g.store->cells.entriesUsed());
+            mostGroundObjects = std::max(mostGroundObjects, world->groundObjectCount());
+            size_t channels = 0;
+            size_t mounts = 0;
+            for (size_t i = 0; i < world->groundObjectCount(); ++i)
+            {
+                channels += world->groundObject(i).channelCount;
+                mounts += world->groundObject(i).mountCount;
+            }
+            mostChannels = std::max(mostChannels, channels);
+            mostMounts = std::max(mostMounts, mounts);
         }
     }
-    MESSAGE(loaded, " missions and tracks loaded, the player placed in ", placed);
+    MESSAGE(loaded, " missions and tracks loaded, the player placed in ", placed, "; the most map sub-blocks read ",
+            mostSubBlocks, " (of ", MapCells::kMaxSubBlocks, "), entries ", mostEntries, " (of ", MapCells::kMaxEntries,
+            "), ground objects ", mostGroundObjects, " (of ", GroundStore::kMaxObjects, "), fire channels ",
+            mostChannels, " (of ", GroundStore::kMaxChannels, "), weapon mounts ", mostMounts, " (of ",
+            GroundStore::kMaxMounts, ")");
     CHECK(loaded >= 74);
 }
