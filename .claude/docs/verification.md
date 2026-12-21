@@ -667,37 +667,42 @@ code.
   time a second of the flight at 128+16, 75 µs at 128+128, 160 µs at 256+256; the slowest step 0.1 to 0.2 ms. The
   phones (an estimate): the E7's 0.13 ms a step at 16 Hz (M3 above) gives about 2 ms a second; the world's own work a
   step (the AI, M6) is multiplied by 8 at 128 Hz and by 16 at 256 Hz.
-- **M5 step 11, the modern picture's frame times** (2026-12-20, this PC: an i7-12700H, the picture on its Intel Iris Xe
-  (the GL context the driver gives; the laptop's NVIDIA GPU not chosen), its display 3072 x 1920 at 60 Hz, Release,
-  `--frame-times`; other builds ran on the machine meanwhile, so the slowest refreshes carry its noise). The display
-  has no 144 Hz: **measured** with vsync is 60 Hz only; 144 Hz is **inferred** from runs with `--display-clock 144`
-  in a hidden window at the display's size (3072 x 1920), MSAA 4x, the flights flown by the references' controls
-  (`--controls-from`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB`, 60 s each), the renderer's CPU time (`cpu_us`) and GPU
-  time (timer queries, `gpu_us`) per refresh after the first second against the period (6.94 ms at 144 Hz, 4.17 ms
-  at 240 Hz). The simulation's frame (`frame_us`) adds at most 0.3 ms (3.7 ms in a frame that draws classic flat's
-  picture). In ms, average / 99th percentile / slowest:
+- **M5 step 11, the modern picture's frame times** (2026-12-21, the desktop PC: 24 threads, an AMD Radeon RX 6800
+  (GL 3.3 core), the display 2560 x 1440 at 144 Hz; Release, `--frame-times`; the flights flown by the references'
+  controls, `--controls-from` `T_FREEF_TURNS` and `T_FTOFF_CLIMB`, 3,200 steps (200 s) each, the views F1, then F2
+  and F1 again by `--press`; nothing else building or running meanwhile). **Fullscreen** at 2560 x 1440, vsync,
+  MSAA 4x, F12 pressed 20 times by `--press`; the modern refreshes after the first second, in ms, average / 99th
+  percentile / slowest, against 6.94 ms:
 
-  | Run | Distances, detail | modern CPU | modern GPU | holds |
-  |---|---|---|---|---|
-  | `T_FREEF`, 60 Hz vsync, fullscreen (measured, 6 s, F12 4 times) | 4, 4, 2 | 1.9 / 4.5 / 9.0 | 3.3 / 3.9 / 4.3 | no refresh missed after the first second, none at a switch |
-  | `T_FREEF`, 144 Hz (inferred) | 4, 4, 2 | 1.7 / 2.6 / 45.8 | 2.9 / 4.2 / 7.1 | yes, about half the period used on average; one refresh of 46 ms CPU (a single stall, not repeated) |
-  | `T_FTOFF`, 144 Hz (inferred) | 4, 4, 2 | 2.5 / 4.9 / 8.1 | 2.4 / 3.2 / 4.3 | yes; the 99th percentile within 70 % of the period |
-  | `T_FREEF`, 144 Hz, F12 20 times (inferred) | 4, 4, 2 | 3.4 / 9.1 / 15.6 | 3.9 / 5.2 / 7.7 | no refresh at a switch over the clock's period by the loop's count; the switches' refreshes took up to 11.9 ms of wall time: not within 6.94 ms |
-  | `T_FREEF`, 144 Hz (inferred) | 64, 64, 64 | 19.9 / 32.2 / 49.4 | 9.8 / 13.5 / 14.7 | no: not even 60 Hz |
-  | `T_FTOFF`, 144 Hz (inferred) | 64, 64, 64 | 5.3 / 11.8 / 21.5 | 2.9 / 5.2 / 9.6 | no at 144 Hz, about 60 Hz |
-  | `T_FREEF`, 144 Hz, one at 64 (inferred, 20 s) | ground 64 | 5.1 / 36.4 / 59.0 | 3.8 / 4.8 / 5.7 | no: the blocks' building |
-  | | objects 64 | 10.3 / 24.3 / 38.1 | 5.2 / 7.3 / 8.6 | no: the objects |
-  | | detail 64 | 3.6 / 5.2 / 21.3 | 3.2 / 4.1 / 4.4 | nearly |
+  | Run | Distances, detail | modern CPU | modern GPU | missed refreshes (all) | the switches' refreshes |
+  |---|---|---|---|---|---|
+  | `T_FREEF`, 144 Hz | 64, 8, 8 (the defaults) | 0.43 / 0.66 / 5.3 | 1.6 / 2.7 / 2.8 | 91 of 28,743 | 5 to 9 ms, one 14.5 |
+  | `T_FTOFF`, 144 Hz | 64, 8, 8 (the defaults) | 0.26 / 0.77 / 2.1 | 1.0 / 4.4 / 8.6 | 69 of 28,747 | 1 to 8 ms, one 10.6 |
+  | `T_FREEF`, 144 Hz | 64, 6, 8 | 0.31 / 0.44 / 1.5 | 1.2 / 2.6 / 7.2 | 85 | |
+  | `T_FREEF`, 144 Hz | 64, 10, 10 | 0.57 / 0.93 / 4.8 | 2.6 / 5.1 / 9.6 | 75 | |
+  | `T_FREEF`, 144 Hz | 64, 12, 12 | 0.75 / 1.3 / 3.0 | 3.1 / 6.6 / 7.0 | 284 | up to 13.3 ms |
+  | `T_FTOFF`, 144 Hz | 64, 12, 12 | 0.28 / 0.75 / 3.1 | 1.2 / 6.2 / 7.2 | 81 | |
+  | `T_FREEF`, 144 Hz | 64, 64, 64 | 2.8 / 3.5 / 7.1 | 7.5 / 10.9 / 21.4 | 6,222 of 23,149 | 14 to 28 ms |
 
-  Where the CPU goes (`T_FREEF`, the report's parts' times, average / 99th percentile in µs): at the defaults the
-  objects' decision 955 / 1,371 (174 models drawn), the overlay 965 / 2,142 (with the driver's waits), the depth
-  passes 228 / 458, the ground's choice 55 / 200 and its building 8 / 166 (the slowest 3.8 ms, at the start); with the
-  objects at 64 the objects' decision 3,359 / 5,230 (2,944 models, 3,495 marks) and the passes 2,363 / 3,857 (a draw
-  call per model's part); with the ground at 64 the building's 99th percentile 431 and its slowest 3.6 ms. The
-  objects' decision walks every cell within the cells' reach (about ±15 sub-blocks at the defaults' altitude) and
-  each of their objects, and the sub-blocks' cache holds 96 of them, fewer than the ~960 looked at: the cost is there
-  whatever is drawn. **Not done yet** (M5 step 11 continues): the cells walked by a cache of their own with their
-  objects' reach and the view's frustum, the models' draw calls batched, the blocks' building spread under a time
-  budget, the F12 switch's refresh made to fit 144 Hz, the defaults raised to the farthest that holds with room (the
-  defaults 4, 4, 2 stay meanwhile: they hold 144 Hz with about half the period left on average and a third at the
-  99th percentile).
+  **The defaults** (`app.md` "The settings file") are the highest that hold 144 Hz with room: the 99th percentile
+  within 70 % of the period for the CPU and the GPU in both flights (the take-off over the airfield is the heaviest:
+  its GPU's 4.4 ms); 10, 10 and 12, 12 pass it on the GPU (5.1 and 6.6 ms) and 12, 12 misses refreshes by load. The
+  ground's distance costs little (its choice and building 0.03 ms on average, the slowest 1.2 ms), so it is at its
+  highest; the objects' distance and the detail make the draws. About 70 to 90 refreshes of 28,700 are missed
+  whatever the load (as many in classic flat, whose refresh takes 0.1 ms, and at the lighter settings): the system's,
+  not the picture's. A switch's refresh (F12) costs at most 2.4 ms of CPU at the defaults (the first modern picture
+  after classic flat) and fits; at the highest multipliers it does not (5 to 7 ms). The highest multipliers draw at
+  about 90 Hz on this PC, GPU-bound, and reach the objects' table's room (`ModernObjects::kMaxDraws`, 8,192 models).
+
+  **The hidden window** (`--hidden-window --size 2560x1440`, MSAA 4x, `--display-clock`, the same flights) measures
+  the CPU but not the GPU's whole cost: its GPU times are a third to a half of fullscreen's at the same settings (no
+  pixel of a hidden window is shaded), so a setting is checked fullscreen. At the defaults, 144 Hz: CPU 0.36 / 0.98 /
+  2.1 (`T_FREEF`) and 0.29 / 0.99 / 5.8 (`T_FTOFF`); at 60 Hz the same flights 0.39 / 0.72 / 1.6 and 0.29 / 1.0 / 2.5,
+  no refresh over the period. The highest multipliers at 60 Hz: CPU 5.2 / 9.3 / 10.9 and GPU 5.8 / 8.8 / 11.3
+  (`T_FREEF`), 2.3 / 8.9 / 14.1 and 2.6 / 8.6 / 12.1 (`T_FTOFF`): about 60 Hz on average, not at the 99th percentile.
+  Where the CPU goes at the highest multipliers (`T_FREEF`, the parts' columns, average / 99th percentile): the
+  objects' decision 2.2 / 2.7 ms (posing the 8,192 models' parts; the cells' walk about 0.5 ms of it), the depth
+  passes 1.9 / 6.5 ms, the ground 0.03 / 0.04. At 60 Hz windowed the display's own rate would need a change of the
+  display's mode, so 60 Hz is measured by the display clock only.
+  The notebook's (an i7-12700H with Intel Iris Xe, 2026-12-20, the earlier code): 60 Hz fullscreen at the then
+  defaults 4, 4, 2 held (no refresh missed after the first second, CPU 1.9 / 4.5 / 9.0, GPU 3.3 / 3.9 / 4.3 ms).

@@ -551,9 +551,12 @@ size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t
     result.add(kProgramSettingsVersion);
     result.add("\n");
     result.add(kDefaultsNote);
-    // Version 1's defaults: today's, and smooth's earlier off.
+    // Version 1's defaults: today's, and the earlier ones (smooth off; the distances 4 and 4, the detail 2).
     ProgramSettings earlier;
     earlier.smooth = SmoothSetting::Off;
+    earlier.groundDistance = 4;
+    earlier.objectDistance = 4;
+    earlier.detail = 2;
     const ProgramSettings defaults;
     while (!text.empty())
     {

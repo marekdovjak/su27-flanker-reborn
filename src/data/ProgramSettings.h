@@ -60,10 +60,11 @@ struct ProgramSettings
     bool fullscreen = false;
     uint32_t antialiasing = 4; // the window's samples: 0 (none), 2, 4, 8 or 16
     SwapSetting swap = SwapSetting::Adaptive;
-    // The modern picture's (planned: M5 steps 5, 6 and 7; their defaults set by step 11's measurement).
-    uint32_t groundDistance = 4; // the ground's reach, times the original's
-    uint32_t objectDistance = 4; // the objects' draw distance, times the kind's
-    uint32_t detail = 2;         // the models' level of detail by their size on the screen, times
+    // The modern picture's; the defaults the highest that hold 144 Hz with room (M5 step 11's measurement,
+    // .claude/docs/verification.md "Performance").
+    uint32_t groundDistance = 64; // the ground's reach, times the original's
+    uint32_t objectDistance = 8;  // the objects' draw distance, times the kind's
+    uint32_t detail = 8;          // the models' level of detail by their size on the screen, times
     // The cells' objects the modern picture keeps by their detail level: 0 to 3 (3 all of them), or kObjectDetailGame
     // (the game's su27.ini, as the original and classic flat).
     static constexpr int32_t kObjectDetailGame = -1;

@@ -342,7 +342,7 @@ TEST_CASE("program settings: the defaults written as comments, the player's own 
     CHECK(countOf(ownText, "\nsmooth = interpolate\n") == 1);
     CHECK(countOf(ownText, "\nground-distance = 16\n") == 1);
     CHECK(countOf(ownText, "\nobject-detail = game\n") == 1);
-    CHECK(countOf(ownText, "\n# object-distance = 4\n") == 1);
+    CHECK(countOf(ownText, "\n# object-distance = 8\n") == 1);
     ProgramSettings back;
     CHECK(readProgramSettings(ownText, back, problems) == 0);
     CHECK(back == own);
@@ -357,6 +357,8 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
                                  "antialiasing = 8\r\n"
                                  "smooth = off\r\n"
                                  "ground-distance = 4\r\n"
+                                 "detail = 2\r\n"
+                                 "object-distance = 7\r\n"
                                  "look = flat   # the player's\r\n"
                                  "speed = 11\r\n"
                                  "field-of-view = original\r\n";
@@ -366,12 +368,14 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
     const size_t length = upgradeProgramSettings(old, out, changed);
     REQUIRE(length != 0);
     const std::string_view text(out.data(), length);
-    CHECK(changed == 5);
+    CHECK(changed == 6);
     CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
     CHECK(countOf(text, "\n# renderer = modern\r\n") == 1);
     CHECK(countOf(text, "\n# fullscreen = off\r\n") == 1);
     CHECK(countOf(text, "\n# smooth = predict\r\n") == 1); // the earlier default off: today's default
-    CHECK(countOf(text, "\n# ground-distance = 4\r\n") == 1);
+    CHECK(countOf(text, "\n# ground-distance = 64\r\n") == 1); // the earlier defaults: today's
+    CHECK(countOf(text, "\n# detail = 8\r\n") == 1);
+    CHECK(countOf(text, "\nobject-distance = 7\r\n") == 1); // the player's own
     CHECK(countOf(text, "\n# field-of-view = original\r\n") == 1);
     // The player's own values, the comments and the line that does not read stay as they were.
     CHECK(countOf(text, "\nantialiasing = 8\r\n") == 1);

@@ -479,6 +479,10 @@ step and the frames' spacing behind, or a step when on the steps. The math itsel
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all
   of them leaves the later one hidden in the earlier.
 - The meshes' tables are fixed arrays of several megabytes: `ModelMeshes` and `ModernObjects` live on the heap.
+- A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`): the highest
+  multipliers reach it near the airfields; the defaults stay well below (`verification.md` "Performance").
+- A hidden window's GPU time (`--hidden-window`, timer queries) leaves out most of the pixels' cost (none of its pixels
+  is shown): measure a setting's GPU time fullscreen, the hidden window for the CPU's.
 - The renderer holds the backdrop's corners, the tables and the smooth motion's kept steps (about a megabyte): make
   it on the heap. The overlay's tracer and pictures' buffers are its own heap blocks (megabytes).
 - The ground's scratch (a chunk's vertices and indices, about 15 MB) and the chunks' table are on the heap; a chunk
