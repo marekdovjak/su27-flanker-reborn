@@ -246,7 +246,14 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         const std::string_view value = trimmed(line.substr(equals + 1));
         uint32_t number = 0;
         bool ok = true;
-        if (sameWord(name, "renderer"))
+        if (sameWord(name, "settings-version"))
+        {
+            if (!parseNumber(value, number) || number < 1)
+            {
+                problem(lineNumber, "settings-version takes a number");
+            }
+        }
+        else if (sameWord(name, "renderer"))
         {
             ok = rendererSettingOf(value, settings.renderer);
             if (!ok)
@@ -356,59 +363,243 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
     return count;
 }
 
+namespace
+{
+
+constexpr std::string_view kDefaultsNote = "# A setting in a comment (# name = value) is at its default, which a later "
+                                           "version may change: remove the #\n# and set a value to keep one of your "
+                                           "own.\n";
+
+// The settings in the file's order, each with the comment before it.
+struct SettingLine
+{
+    std::string_view name;
+    std::string_view comment;
+};
+
+constexpr std::array<SettingLine, 11> kSettingLines = {{
+    {"renderer", "# The picture at the start: modern or classic (classic flat, the original's). F12 cycles them.\n"},
+    {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
+    {"antialiasing", "\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not "
+                     "so many).\n"},
+    {"swap", "\n# How a picture waits for the display: vsync, adaptive (a late picture shown at once) or off.\n"},
+    {"ground-distance", "\n# The modern picture's reach and detail, times the original's (1: the original's), 1 to "
+                        "64.\n"},
+    {"object-distance", ""},
+    {"detail", ""},
+    {"object-detail", "\n# The map cells' objects the modern picture draws by their detail level: 0 (fewest) to 3 "
+                      "(all), or game (the\n# game's su27.ini, as the original).\n"},
+    {"smooth", "\n# Smooth motion between the simulation's steps in the modern picture: off, interpolate or "
+               "predict.\n"},
+    {"look", "\n# The modern picture's look: smooth (the original's OpenGL driver's: gradients, shading) or flat "
+             "(the\n# original's flat colours and patterns).\n"},
+    {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
+                      "shows more at the\n# sides) or 20 to 120 degrees.\n"},
+}};
+
+// A setting's value as the file writes it.
+void addValue(Text& text, const ProgramSettings& settings, std::string_view name)
+{
+    if (name == "renderer")
+    {
+        text.add(rendererSettingName(settings.renderer));
+    }
+    else if (name == "fullscreen")
+    {
+        text.add(settings.fullscreen ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "antialiasing")
+    {
+        text.add(settings.antialiasing);
+    }
+    else if (name == "swap")
+    {
+        text.add(swapSettingName(settings.swap));
+    }
+    else if (name == "ground-distance")
+    {
+        text.add(settings.groundDistance);
+    }
+    else if (name == "object-distance")
+    {
+        text.add(settings.objectDistance);
+    }
+    else if (name == "detail")
+    {
+        text.add(settings.detail);
+    }
+    else if (name == "object-detail")
+    {
+        if (settings.objectDetail == ProgramSettings::kObjectDetailGame)
+        {
+            text.add("game");
+        }
+        else
+        {
+            text.add(static_cast<uint32_t>(settings.objectDetail));
+        }
+    }
+    else if (name == "smooth")
+    {
+        text.add(smoothSettingName(settings.smooth));
+    }
+    else if (name == "look")
+    {
+        text.add(lookSettingName(settings.look));
+    }
+    else if (name == "field-of-view")
+    {
+        if (settings.fieldOfView == 0)
+        {
+            text.add("original");
+        }
+        else
+        {
+            text.add(settings.fieldOfView);
+        }
+    }
+}
+
+// The setting's line, `# name = default` or `name = value`.
+void addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
+{
+    const ProgramSettings defaults;
+    std::array<char, 32> own{};
+    std::array<char, 32> fallback{};
+    Text mine{own};
+    Text theirs{fallback};
+    addValue(mine, settings, name);
+    addValue(theirs, defaults, name);
+    const bool isDefault = std::string_view(own.data(), mine.length) == std::string_view(fallback.data(), theirs.length);
+    text.add(isDefault ? "# " : "");
+    text.add(name);
+    text.add(" = ");
+    text.add(isDefault ? std::string_view(fallback.data(), theirs.length) : std::string_view(own.data(), mine.length));
+    text.add("\n");
+}
+
+// A line of the text and the rest after it (its line break: '\n', a '\r' before it kept in the line).
+std::string_view nextLine(std::string_view& text)
+{
+    const size_t newline = text.find('\n');
+    const std::string_view line = text.substr(0, newline);
+    text = newline == std::string_view::npos ? std::string_view() : text.substr(newline + 1);
+    return line;
+}
+
+// A line's setting: its name and value, false for a comment, an empty line or a line without '='.
+bool settingOf(std::string_view line, std::string_view& name, std::string_view& value)
+{
+    const size_t comment = line.find('#');
+    if (comment != std::string_view::npos)
+    {
+        line = line.substr(0, comment);
+    }
+    line = trimmed(line);
+    const size_t equals = line.find('=');
+    if (equals == std::string_view::npos)
+    {
+        return false;
+    }
+    name = trimmed(line.substr(0, equals));
+    value = trimmed(line.substr(equals + 1));
+    return true;
+}
+
+} // namespace
+
 size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out)
 {
     Text text{out};
-    text.add("# Su-27 Flanker Reborn's settings (the command line goes above them). Lines: name = value; # a comment.\n"
-             "\n"
-             "# The picture at the start: modern or classic (classic flat, the original's). F12 cycles them.\n"
-             "renderer = ");
-    text.add(rendererSettingName(settings.renderer));
-    text.add("\n\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\nfullscreen = ");
-    text.add(settings.fullscreen ? std::string_view("on") : std::string_view("off"));
-    text.add("\n\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not so "
-             "many).\nantialiasing = ");
-    text.add(settings.antialiasing);
-    text.add("\n\n# How a picture waits for the display: vsync, adaptive (a late picture shown at once) or off.\n"
-             "swap = ");
-    text.add(swapSettingName(settings.swap));
-    text.add("\n\n# The modern picture's reach and detail, times the original's (1: the original's), 1 to 64.\n"
-             "ground-distance = ");
-    text.add(settings.groundDistance);
-    text.add("\nobject-distance = ");
-    text.add(settings.objectDistance);
-    text.add("\ndetail = ");
-    text.add(settings.detail);
-    text.add("\n\n# The map cells' objects the modern picture draws by their detail level: 0 (fewest) to 3 (all), or "
-             "game (the\n# game's su27.ini, as the original).\nobject-detail = ");
-    if (settings.objectDetail == ProgramSettings::kObjectDetailGame)
+    text.add("# Su-27 Flanker Reborn's settings (the command line goes above them). Lines: name = value; # a comment.\n");
+    text.add(kDefaultsNote);
+    text.add("settings-version = ");
+    text.add(kProgramSettingsVersion);
+    text.add("\n\n");
+    for (const SettingLine& line : kSettingLines)
     {
-        text.add("game");
+        text.add(line.comment);
+        addSetting(text, settings, line.name);
     }
-    else
-    {
-        text.add(static_cast<uint32_t>(settings.objectDetail));
-    }
-    text.add("\n\n# Smooth motion between the simulation's steps in the modern picture: off, interpolate or predict.\n"
-             "smooth = ");
-    text.add(smoothSettingName(settings.smooth));
-    text.add(
-        "\n\n# The modern picture's look: smooth (the original's OpenGL driver's: gradients, shading) or flat (the\n"
-        "# original's flat colours and patterns).\nlook = ");
-    text.add(lookSettingName(settings.look));
-    text.add(
-        "\n\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window shows more at "
-        "the\n# sides) or 20 to 120 degrees.\nfield-of-view = ");
-    if (settings.fieldOfView == 0)
-    {
-        text.add("original");
-    }
-    else
-    {
-        text.add(settings.fieldOfView);
-    }
-    text.add("\n");
     return text.ok ? text.length : 0;
+}
+
+uint32_t programSettingsVersion(std::string_view text)
+{
+    uint32_t version = 1;
+    while (!text.empty())
+    {
+        std::string_view name;
+        std::string_view value;
+        uint32_t number = 0;
+        if (settingOf(nextLine(text), name, value) && sameWord(name, "settings-version") &&
+            parseNumber(value, number) && number >= 1)
+        {
+            version = number;
+        }
+    }
+    return version;
+}
+
+size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed)
+{
+    changed = 0;
+    Text result{out};
+    result.add("settings-version = ");
+    result.add(kProgramSettingsVersion);
+    result.add("\n");
+    result.add(kDefaultsNote);
+    // Version 1's defaults: today's, and smooth's earlier off.
+    ProgramSettings earlier;
+    earlier.smooth = SmoothSetting::Off;
+    const ProgramSettings defaults;
+    while (!text.empty())
+    {
+        const bool broken = text.find('\n') != std::string_view::npos;
+        const std::string_view line = nextLine(text);
+        std::string_view name;
+        std::string_view value;
+        bool wasDefault = false;
+        if (settingOf(line, name, value) && !sameWord(name, "settings-version"))
+        {
+            for (const ProgramSettings& base : {defaults, earlier})
+            {
+                ProgramSettings read = base;
+                std::array<ProgramSettingsProblem, 1> problems{};
+                if (readProgramSettings(line, read, problems) == 0 && read == base)
+                {
+                    wasDefault = true;
+                }
+            }
+        }
+        if (wasDefault)
+        {
+            for (const SettingLine& setting : kSettingLines)
+            {
+                if (sameWord(setting.name, name))
+                {
+                    result.add("# ");
+                    result.add(setting.name);
+                    result.add(" = ");
+                    addValue(result, defaults, setting.name);
+                    ++changed;
+                }
+            }
+            if (!line.empty() && line.back() == '\r')
+            {
+                result.add("\r");
+            }
+        }
+        else
+        {
+            result.add(line);
+        }
+        if (broken)
+        {
+            result.add("\n");
+        }
+    }
+    return result.ok ? result.length : 0;
 }
 
 } // namespace reborn::data

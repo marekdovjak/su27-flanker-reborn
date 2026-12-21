@@ -42,7 +42,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   game's `sun.img`; the modern pictures beside the classic frames (`--pictures` with `--renderer modern`).
 - `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
-- `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back (every platform).
+- `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back, the settings'
+  defaults written as comments and the player's own as values, a file of version 1 upgraded (every platform).
 - `src/app/CMakeLists.txt` — the target (`build.md`).
 - `tests/app/CaptureCheck.cpp` — `reborn_capture_check`: a capture compared with the picture as `data` converts it, or
   with a frame.
@@ -299,10 +300,22 @@ does reaches the simulation.
 
 The program's own settings: `reborn.ini` in the user's folder (`platform.md` "The user's folder"; `--user`'s with it);
 the original's `su27.ini` stays the original's (`data.md`). Lines `name = value`, `#` a comment, names and words in any
-case; read at the start of any window (the flight's, the viewer's, the main loop's); made with every setting, its
-default and a comment when missing ("Wrote <path>: the settings' defaults"). A line that does not read is logged with
+case; read at the start of any window (the flight's, the viewer's, the main loop's); made when missing ("Wrote
+<path>: the settings' defaults") with its version (`settings-version = 2`) and every setting with a comment, each at
+its default **as a comment** (`# smooth = predict`): a setting the file does not set as a value takes the program's
+default, so a default changed later reaches every player who has not chosen otherwise; a value the player writes
+(removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version.
+**A file of version 1** (no version line: written with every value, so the defaults of then were pinned, as `smooth =
+off` before `predict`) is upgraded once when read: the version's line and a note of the comments' meaning put first, each value that was a default of
+version 1 (today's defaults, and `smooth = off`) made the comment of today's default, every other line (the player's
+own values, comments, lines that do not read) kept as it is; written back and logged ("Updated <path> to the
+settings' version 2: <n> values that were the defaults made comments, the defaults now in force"). A value of
+version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
+it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`).
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`). The tests'
+files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
+they are.
 
 | Setting | Values | Default | What |
 |---|---|---|---|

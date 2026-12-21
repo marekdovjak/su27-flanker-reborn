@@ -106,7 +106,8 @@ endif()
 file(REMOVE_RECURSE "${OUT}/${NAME}-user")
 if(SETTINGS)
   string(REPLACE "," "\n" settings_lines "${SETTINGS}")
-  file(WRITE "${OUT}/${NAME}-user/reborn.ini" "${settings_lines}\n")
+  # The file's version current: its values are taken as they are (an older file's defaults would become comments).
+  file(WRITE "${OUT}/${NAME}-user/reborn.ini" "settings-version = 2\n${settings_lines}\n")
 endif()
 execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${arguments} --frames ${FRAMES}
     --trace "${window_trace}" --user "${OUT}/${NAME}-user" --hidden-window ${capture_arguments} ${times_arguments}

@@ -257,12 +257,106 @@ TEST_CASE("program settings: read leniently, written and read back")
     const size_t defaultLength = writeProgramSettings(defaults, written);
     REQUIRE(defaultLength != 0);
     ProgramSettings read;
-    read.renderer = RendererSetting::Classic;
     CHECK(readProgramSettings(std::string_view(written.data(), defaultLength), read, problems) == 0);
-    CHECK(read.renderer == RendererSetting::Modern);
-    CHECK(read.look == LookSetting::Smooth);
-    CHECK(read.fieldOfView == 0);
-    CHECK(read.objectDetail == 3);
+    CHECK(read == defaults);
     std::array<char, 16> small{};
     CHECK(writeProgramSettings(defaults, small) == 0);
+}
+
+namespace
+{
+size_t countOf(std::string_view text, std::string_view part)
+{
+    size_t count = 0;
+    for (size_t at = text.find(part); at != std::string_view::npos; at = text.find(part, at + 1))
+    {
+        ++count;
+    }
+    return count;
+}
+} // namespace
+
+TEST_CASE("program settings: the defaults written as comments, the player's own as values")
+{
+    std::array<ProgramSettingsProblem, 4> problems{};
+    std::array<char, kMaxProgramSettingsText> written{};
+
+    // The defaults: every setting a comment of its default, the version a value.
+    const ProgramSettings defaults;
+    const size_t length = writeProgramSettings(defaults, written);
+    REQUIRE(length != 0);
+    const std::string_view text(written.data(), length);
+    CHECK(countOf(text, "\nsettings-version = 2\n") == 1);
+    CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
+    CHECK(countOf(text, "\n# smooth = predict\n") == 1);
+    CHECK(countOf(text, "\n# renderer = modern\n") == 1);
+    CHECK(countOf(text, "\n# field-of-view = original\n") == 1);
+    CHECK(countOf(text, "\nsmooth =") == 0);
+    // A default read from them follows the program's: a file of defaults pins none of them.
+    ProgramSettings other;
+    other.smooth = SmoothSetting::Off;
+    CHECK(readProgramSettings(text, other, problems) == 0);
+    CHECK(other.smooth == SmoothSetting::Off);
+
+    // The player's own: as values, the rest comments; read back the same.
+    ProgramSettings own;
+    own.smooth = SmoothSetting::Interpolate;
+    own.groundDistance = 16;
+    own.objectDetail = ProgramSettings::kObjectDetailGame;
+    const size_t ownLength = writeProgramSettings(own, written);
+    REQUIRE(ownLength != 0);
+    const std::string_view ownText(written.data(), ownLength);
+    CHECK(countOf(ownText, "\nsmooth = interpolate\n") == 1);
+    CHECK(countOf(ownText, "\nground-distance = 16\n") == 1);
+    CHECK(countOf(ownText, "\nobject-detail = game\n") == 1);
+    CHECK(countOf(ownText, "\n# object-distance = 4\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(ownText, back, problems) == 0);
+    CHECK(back == own);
+}
+
+TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
+{
+    // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
+    const std::string_view old = "# Su-27 Flanker Reborn's settings\r\n"
+                                 "renderer = modern\r\n"
+                                 "fullscreen = off\r\n"
+                                 "antialiasing = 8\r\n"
+                                 "smooth = off\r\n"
+                                 "ground-distance = 4\r\n"
+                                 "look = flat   # the player's\r\n"
+                                 "speed = 11\r\n"
+                                 "field-of-view = original\r\n";
+    CHECK(programSettingsVersion(old) == 1);
+    std::array<char, kMaxProgramSettingsText> out{};
+    size_t changed = 0;
+    const size_t length = upgradeProgramSettings(old, out, changed);
+    REQUIRE(length != 0);
+    const std::string_view text(out.data(), length);
+    CHECK(changed == 5);
+    CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
+    CHECK(countOf(text, "\n# renderer = modern\r\n") == 1);
+    CHECK(countOf(text, "\n# fullscreen = off\r\n") == 1);
+    CHECK(countOf(text, "\n# smooth = predict\r\n") == 1); // the earlier default off: today's default
+    CHECK(countOf(text, "\n# ground-distance = 4\r\n") == 1);
+    CHECK(countOf(text, "\n# field-of-view = original\r\n") == 1);
+    // The player's own values, the comments and the line that does not read stay as they were.
+    CHECK(countOf(text, "\nantialiasing = 8\r\n") == 1);
+    CHECK(countOf(text, "\nlook = flat   # the player's\r\n") == 1);
+    CHECK(countOf(text, "\nspeed = 11\r\n") == 1);
+    CHECK(countOf(text, "# Su-27 Flanker Reborn's settings\r\n") == 1);
+
+    std::array<ProgramSettingsProblem, 4> problems{};
+    ProgramSettings settings;
+    CHECK(readProgramSettings(text, settings, problems) == 1); // speed
+    CHECK(settings.smooth == SmoothSetting::Predict);
+    CHECK(settings.antialiasing == 8);
+    CHECK(settings.look == LookSetting::Flat);
+
+    // Upgraded once: the current version's file is not upgraded again (the app checks the version first), and
+    // upgrading it would change nothing but add a second version line.
+    CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
+    // Too small a buffer: nothing.
+    std::array<char, 16> small{};
+    CHECK(upgradeProgramSettings(old, small, changed) == 0);
 }
