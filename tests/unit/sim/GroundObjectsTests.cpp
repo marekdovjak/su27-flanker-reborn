@@ -216,8 +216,10 @@ TEST_CASE("ground objects: a static object of the mission placed in its cell, on
     CHECK(world.objects.firstStill() == object);
     // On its kind's height, whatever the record's.
     CHECK(object->pose.position.y == 12 * 8);
-    CHECK(object->pose.position.x == r.x);
-    CHECK(object->pose.position.z == r.z);
+    const int32_t x = r.x; // (a packed field)
+    const int32_t z = r.z;
+    CHECK(object->pose.position.x == x);
+    CHECK(object->pose.position.z == z);
     CHECK(object->cellZ == kBlockZ);
     CHECK(object->cellX == kBlockX);
     const CellEntry* e = entryOf(world, *object);
