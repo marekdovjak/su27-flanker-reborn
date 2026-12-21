@@ -142,6 +142,10 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 7 ms
   (the largest 46,413 vertices, 64,779 indices, its skirts included), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS
   at 144 Hz misses no refresh by it.
+- **The horizon** the sea level's cut and the haze's colour are taken from is the backdrop's: the view's camera the
+  picture's camera was placed from (`prepare`'s `view`: the smooth motion's at the picture's moment, never the
+  snapshot's own), computed once a picture (`GroundReport::horizon`); with prediction the two would differ by the
+  altitude and the turn of a step's part.
 - **What a picture draws**, chosen per vertex by the vertex shader (a vertex left out goes beyond the far plane, its
   triangle with it):
   - The tiles' polygons, points and style 1 dots (`GroundKind` 0 to 2) when their tile's centre is within the
@@ -237,7 +241,9 @@ here is how they are drawn and the multipliers.
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
 - **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the shadows (`LESS`:
-  each pixel darkened once where the shadow's triangles meet exactly), then the marks; blending for the smooth
+  each pixel darkened once where the shadow's triangles meet exactly; where two of a shadow's triangles overlap (its
+  faces flattened onto one another) the pixel is darkened twice, so a shadow shows faint seams: there is no stencil
+  yet), then the marks; blending for the smooth
   look's patterns and shadows. The palette is the frame's (a texture; the frame index looked up in the shader).
 - **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
   rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move.
@@ -378,12 +384,16 @@ instruments (M6e, **planned**: chosen with the widened clip as the pictures are)
 ## Drawing and capturing
 
 `ModernRenderer::draw(snapshot, sinceStepUs, width, height)`: the smooth motion's refresh (its poses and camera; the
-snapshot's own when off or not handed over), the viewport, the clear, the camera placed from the smooth motion's (only
+snapshot's own when off or not handed over; every part of the picture, the backdrop, the sun, the ground, the objects
+and the HUD's anchor, from that one camera), the viewport, the clear, the camera placed from the smooth motion's (only
 the overlay without tables, a view or a projection: `DrawReport::placed`), the backdrop, the sun, the depth's passes
 (the ground in each, then the objects, built once at the smooth motion's poses: `motion().object(i)` of the
 snapshot's object i), the overlay; what it did in `report()` (the ground's: `GroundReport`, the chunks wanted,
-pending, built and drawn, the dots, the reach, the counts made; the objects' counts: `ObjectsReport`), the overlay's
-in `overlayReport()`, the smooth motion's in `motion().report()`.
+pending, built and drawn, the dots, the reach, the counts made, the building's CPU time; the objects' counts:
+`ObjectsReport`; with a clock given (`setClock`, the app's µs) the CPU time of the ground's choice and building, the
+objects' decision, the depth passes' drawing and the overlay's), the overlay's in `overlayReport()`, the smooth
+motion's in `motion().report()`. The parts' times count the driver's waits too (a framebuffer switched in the
+overlay can wait for the GPU).
 `capture` builds the ground completely first, then draws into a target of its own (`render-gl.md` "Drawing with the
 layer") and reads its RGBA pixels back, the bottom row first; the app writes them as a 24-bit BMP (`app.md` "The
 flight's pictures"). The shaders are GLSL ES 1.00, high precision where the fragment shader has it.
@@ -396,7 +406,8 @@ projection at 640 x 480, the vertical angle kept at 16:9, the field of view's se
 places than passes, and the bands' slices (the thin bands skipped, a level view); with the hidden window's context
 the backdrop flat (each pixel its slice's colour and pattern) and smooth (the colours at their levels, the gradient
 between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the flags, the clouds and behind the
-camera) and the depth's passes reported. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
+camera) and the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
+haze) the one of the smooth motion's camera, not the snapshot's. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
 `overlay-average`). The ground's triangles: `scene.md` "Tests".
 

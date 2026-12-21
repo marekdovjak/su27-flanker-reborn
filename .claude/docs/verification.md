@@ -667,3 +667,37 @@ code.
   time a second of the flight at 128+16, 75 µs at 128+128, 160 µs at 256+256; the slowest step 0.1 to 0.2 ms. The
   phones (an estimate): the E7's 0.13 ms a step at 16 Hz (M3 above) gives about 2 ms a second; the world's own work a
   step (the AI, M6) is multiplied by 8 at 128 Hz and by 16 at 256 Hz.
+- **M5 step 11, the modern picture's frame times** (2026-12-20, this PC: an i7-12700H, the picture on its Intel Iris Xe
+  (the GL context the driver gives; the laptop's NVIDIA GPU not chosen), its display 3072 x 1920 at 60 Hz, Release,
+  `--frame-times`; other builds ran on the machine meanwhile, so the slowest refreshes carry its noise). The display
+  has no 144 Hz: **measured** with vsync is 60 Hz only; 144 Hz is **inferred** from runs with `--display-clock 144`
+  in a hidden window at the display's size (3072 x 1920), MSAA 4x, the flights flown by the references' controls
+  (`--controls-from`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB`, 60 s each), the renderer's CPU time (`cpu_us`) and GPU
+  time (timer queries, `gpu_us`) per refresh after the first second against the period (6.94 ms at 144 Hz, 4.17 ms
+  at 240 Hz). The simulation's frame (`frame_us`) adds at most 0.3 ms (3.7 ms in a frame that draws classic flat's
+  picture). In ms, average / 99th percentile / slowest:
+
+  | Run | Distances, detail | modern CPU | modern GPU | holds |
+  |---|---|---|---|---|
+  | `T_FREEF`, 60 Hz vsync, fullscreen (measured, 6 s, F12 4 times) | 4, 4, 2 | 1.9 / 4.5 / 9.0 | 3.3 / 3.9 / 4.3 | no refresh missed after the first second, none at a switch |
+  | `T_FREEF`, 144 Hz (inferred) | 4, 4, 2 | 1.7 / 2.6 / 45.8 | 2.9 / 4.2 / 7.1 | yes, about half the period used on average; one refresh of 46 ms CPU (a single stall, not repeated) |
+  | `T_FTOFF`, 144 Hz (inferred) | 4, 4, 2 | 2.5 / 4.9 / 8.1 | 2.4 / 3.2 / 4.3 | yes; the 99th percentile within 70 % of the period |
+  | `T_FREEF`, 144 Hz, F12 20 times (inferred) | 4, 4, 2 | 3.4 / 9.1 / 15.6 | 3.9 / 5.2 / 7.7 | no refresh at a switch over the clock's period by the loop's count; the switches' refreshes took up to 11.9 ms of wall time: not within 6.94 ms |
+  | `T_FREEF`, 144 Hz (inferred) | 64, 64, 64 | 19.9 / 32.2 / 49.4 | 9.8 / 13.5 / 14.7 | no: not even 60 Hz |
+  | `T_FTOFF`, 144 Hz (inferred) | 64, 64, 64 | 5.3 / 11.8 / 21.5 | 2.9 / 5.2 / 9.6 | no at 144 Hz, about 60 Hz |
+  | `T_FREEF`, 144 Hz, one at 64 (inferred, 20 s) | ground 64 | 5.1 / 36.4 / 59.0 | 3.8 / 4.8 / 5.7 | no: the blocks' building |
+  | | objects 64 | 10.3 / 24.3 / 38.1 | 5.2 / 7.3 / 8.6 | no: the objects |
+  | | detail 64 | 3.6 / 5.2 / 21.3 | 3.2 / 4.1 / 4.4 | nearly |
+
+  Where the CPU goes (`T_FREEF`, the report's parts' times, average / 99th percentile in µs): at the defaults the
+  objects' decision 955 / 1,371 (174 models drawn), the overlay 965 / 2,142 (with the driver's waits), the depth
+  passes 228 / 458, the ground's choice 55 / 200 and its building 8 / 166 (the slowest 3.8 ms, at the start); with the
+  objects at 64 the objects' decision 3,359 / 5,230 (2,944 models, 3,495 marks) and the passes 2,363 / 3,857 (a draw
+  call per model's part); with the ground at 64 the building's 99th percentile 431 and its slowest 3.6 ms. The
+  objects' decision walks every cell within the cells' reach (about ±15 sub-blocks at the defaults' altitude) and
+  each of their objects, and the sub-blocks' cache holds 96 of them, fewer than the ~960 looked at: the cost is there
+  whatever is drawn. **Not done yet** (M5 step 11 continues): the cells walked by a cache of their own with their
+  objects' reach and the view's frustum, the models' draw calls batched, the blocks' building spread under a time
+  budget, the F12 switch's refresh made to fit 144 Hz, the defaults raised to the farthest that holds with room (the
+  defaults 4, 4, 2 stay meanwhile: they hold 144 Hz with about half the period left on average and a third at the
+  99th percentile).

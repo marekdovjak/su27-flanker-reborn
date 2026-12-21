@@ -15,7 +15,6 @@
 #include "sim/Keys.h"
 #include "sim/World.h"
 
-#include <algorithm> // TEMP-PROFILE
 #include <array>
 #include <memory>
 #include <optional>
@@ -232,7 +231,6 @@ int runWindowFlight(const Options& options)
     uint64_t displayClockUs = 0; // the display clock's time since the start
     const bool irregularRefreshes = options.irregularRefreshes >= 0;
     core::random::SimRandom refreshChance(static_cast<uint32_t>(irregularRefreshes ? options.irregularRefreshes : 0));
-    std::vector<std::array<int64_t, 9>> tempProfile; // TEMP-PROFILE
     const auto loopUs = [&]() -> uint64_t
     { return displayClock != 0 ? startUs + displayClockUs : platform::microseconds(); };
     const auto giveKey = [&](uint16_t place, bool pressed)
@@ -380,14 +378,6 @@ int runWindowFlight(const Options& options)
         else
         {
             modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
-            // TEMP-PROFILE
-            if (refreshUs - startUs > 1000000)
-            {
-                const auto& r = modern.report();
-                tempProfile.push_back({r.groundUs, r.ground.buildUs, r.objectsUs, r.passesUs, r.overlayUs,
-                                       static_cast<int64_t>(r.objects.draws), static_cast<int64_t>(r.objects.marks),
-                                       static_cast<int64_t>(r.ground.chunksDrawn), static_cast<int64_t>(r.ground.stepsBuilt)});
-            }
         }
         if (gpuMeasured)
         {
@@ -453,22 +443,6 @@ int runWindowFlight(const Options& options)
         if (displayClock == 0 && swapEnd - swapStart < 200)
         {
             platform::sleep(1); // no vsync (or a hidden window): no busy loop
-        }
-    }
-    // TEMP-PROFILE
-    if (!tempProfile.empty())
-    {
-        const char* names[] = {"ground", "build", "objects", "passes", "overlay", "draws", "marks", "chunksDrawn", "steps"};
-        for (size_t c = 0; c < 9; ++c)
-        {
-            std::vector<int64_t> v;
-            for (const auto& row : tempProfile) v.push_back(row[c]);
-            std::sort(v.begin(), v.end());
-            int64_t sum = 0;
-            for (int64_t x : v) sum += x;
-            platform::log((std::string("PROFILE ") + names[c] + " avg " + std::to_string(sum / static_cast<int64_t>(v.size())) +
-                           " p50 " + std::to_string(v[v.size() / 2]) + " p99 " + std::to_string(v[v.size() * 99 / 100]) +
-                           " max " + std::to_string(v.back())).c_str());
         }
     }
     // --capture: the last picture shown, read back at its own size (classic flat: 640 x 480 through the frame
