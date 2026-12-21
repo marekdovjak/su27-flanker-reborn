@@ -1,0 +1,8 @@
+# KVOTCHUR_TURNS: KVOTCHUR.TRK flown live as a mission by T_FREEF_TURNS's keys, three AI wingmen in formation.
+# The pictures' ratchet (verification.md "The pictures' ratchet"): allow is the most pixels of the world's picture
+# inside the view, allow-final of the final picture, that may differ from the original's beyond the two recordings'
+# noise; lowered as M6a's steps land (the AI aircraft, the trails and their picture, M6a steps 5 to 9), never raised.
+# 2026-12-21: this program's picture without the AI aircraft and the trails.
+args --mission KVOTCHUR.TRK --steps 3200 --seed 1234 --keys H@8,Left@300+10,Right@700+10,Right@1100+10,Left@1500+10,Left@1900+10,Right@2300+10,Right@2600+10,Left@3000+10
+allow 0
+allow-final 19171

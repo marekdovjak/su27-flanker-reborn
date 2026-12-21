@@ -1,0 +1,4 @@
+# AIR6: the demo track AIR6.TRK played (FM10): an AI Su-27 of the player's side flying its route to a landing beside
+# the player (M6a). 1: the steps before it agree; at step 1 the AI aircraft (M6a) joins the object list.
+args --play AIR6.TRK
+until 1

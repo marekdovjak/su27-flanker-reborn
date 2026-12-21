@@ -9,7 +9,8 @@ and field that differ. The format is this project's own: fields named by what th
 memory layout, addresses or offsets. State: version 1 specified here; the writer, the reader, the noise list and the
 comparison in `data`; `tools/trace-diff` with its ctest cases (M2 step 5). The recorder writes it (M2 step 6): its
 names of the generators, of the keys and the fields' types as the original keeps them are the ones below, the player's
-own state (`player.*`, M3 step 2) included. This program's simulation writes it (M3 step 4, `sim.md` "The trace"):
+own state (`player.*`, M3 step 2) and the other objects' and the sides' contacts (`ai.*`, `unit.*`, `trail.*`,
+`contacts.*`, M6a step 1) included. This program's simulation writes it (M3 step 4, `sim.md` "The trace"):
 the fields it computes so far, the rest joining as M3's steps land.
 
 ## Scope
@@ -247,23 +248,87 @@ The player's object (in the object fields) has the pose the flight model makes f
 and the angle of attack. Neither the drawn poses (moved ahead by the wall clock) nor anything else the drawing writes is
 recorded.
 
-More fields (the weapons, the AI's state) join as M3 and M6 need them, by name, without a new version.
+More fields (the weapons, the AI's state) join as M3 and M6 need them, by name, without a new version: the other
+objects' and the sides' contacts below (M6a step 1).
 
 ### The other objects' fields
 
-**Planned** (M6a, `.claude/plans/roadmap-plan.md`; the recorder writes them first, then the simulation): object
-fields, so each object has them and those that hold nothing for it are 0, named so that `trace-diff` names an AI
-aircraft's or a unit's first wrong inner value (`sim.md` "AI aircraft", "Ground objects and units"). The names are
-fixed by the step that records them; what they hold:
+The AI aircraft's, the ground units' and the trails' own state (M6a step 1): object fields after the ones above, so
+every object has them and those that hold nothing for it are 0 (an object of another class: all of a group 0), named
+so that `trace-diff` names an AI aircraft's or a unit's first wrong inner value (`sim.md` "AI aircraft", "Ground
+objects and units", "Trails"). The recorder writes them from M6a step 1 (**verified** 2026-12-21: the old fields of
+every flight the same as before), this program's simulation as M6a's steps land. The types are the widths the
+original keeps; the meanings **read** unless marked. A field of a part the class has not (a launcher has no sensor)
+is 0. An object reference is written as the id of the object it holds, 0 for none.
 
-| Group | What |
-|---|---|
-| `ai.*` | an AI aircraft's mode and its phase, its waypoint, its leader's id and its place in the flight, the rates and the wanted rates, the angle of attack, the wanted speed and height, the fuel, the countdowns of its work every 16th step and of the terrain's look, its fine pose and position (live flight) |
-| `unit.*` | a ground unit's sensor: the steps to its next search, its antenna's heading and pitch |
+| Name | Type | What |
+|---|---|---|
+| `ai.mode` | `i32` | the AI's mode (13; `sim.md` "AI aircraft"): 0 the route, 1 the take-off, 2 the landing, 3 air combat, 4 the formation, 5 and 6 an attack, 7 the rockets, 8 the anti-radar route, 9 the AWACS, 10 destroyed, 11 the wingmen let go, 12 the missile defence |
+| `ai.mode_step`, `ai.phase` | `i32` | the mode's own step (the route, the take-off, the landing and destroyed count in the first, the others in the second) |
+| `ai.manoeuvre`, `ai.turn_step`, `ai.near_point` | `i32` | the steps of the flight to a point and of a turn (or a climb), and the turn's "the point is behind or too close" |
+| `ai.waypoint`, `ai.waypoint_count` | `i16` | its waypoint and its route's count of them |
+| `ai.leader` | `u16` | its leader's id (0: none) |
+| `ai.join_id`, `ai.tail_id`, `ai.target_id` | `i16` | the aircraft it follows in its flight, the last of its flight (a leader's; 0 alone), the target's id it was given |
+| `ai.flight_flags` | `u16` | the flight's flags (1 can lead, 2 answers the flight's calls, 4 the close formation, 8 an order) |
+| `ai.flags` | `u32` | the AI's flags (1 may attack the ground, 2 an errand off the route, 4 busy, 8 the afterburner, `0x20` pursuing, `0x40` following the terrain, `0x80` closing in, `0x100` the altitude locked, `0x200` no ground check) |
+| `ai.task_mask` | `u32` | 1 << its group's task |
+| `ai.skill_shift`, `ai.reaction_time` | `i32` | 3 less the pilot's skill (0 the best) and the reaction time it gives, `0x10 <<` it |
+| `ai.alpha`, `ai.beta`, `ai.indicated_speed`, `ai.mach` | `i16` | the angle of attack, the sideslip, the indicated speed and the Mach number (`0x1000` = 1) |
+| `ai.rates.x`, `.y`, `.z`; `ai.wanted_rates.*` | `i16` | the turn rates per move (roll, yaw, pitch) and the ones its mode wants |
+| `ai.trim_alpha` | `i32` | the angle of attack its pitch rate is added to |
+| `ai.wanted_speed`, `ai.wanted_height` | `i32` | the speed its waypoint wants, the height the terrain's look wants |
+| `ai.min_speed`, `ai.max_speed`, `ai.pitch_limit`, `ai.pitch_limit_base`, `ai.accel` | `i32` | the speed's limits by the height, the pitch's limit and its base from the type, the speed's change a step |
+| `ai.fuel` | `i32` | the fuel left in seconds (below 10: home) |
+| `ai.slow_in`, `ai.terrain_in` | `i32` | steps to the work done every 16th step (counting 15..0) and to the next look at the terrain ahead |
+| `ai.to_point.*`, `ai.wanted_up.*` | `i16` | a turn's direction to its point and the up it banks to (`0x4000` = 1) |
+| `ai.start_height` | `i32` | the height when the waypoint began |
+| `ai.aim_point.*` | `i32` | an attack's ground target or waypoint |
+| `ai.target_distance`, `ai.final_distance` | `i32` | the distance to the target in world units; the landing's distance to the touchdown (negative past it) |
+| `ai.reaim_in`, `ai.manoeuvre_time` | `i32` | steps to the next aim of a manoeuvre and to the next choice of one |
+| `ai.collision.countdown` | `i16` | steps to its next collision check |
+| `ai.collision.flags`, `.ground_in`, `.tile_objects_in`, `.objects_in` | `u8` | what it collides with (1 the ground, 2 the map's objects, 4 the moving objects) and the checks until the next look at each |
+| `ai.switches.on` | `u16` | the switches its modes set, as the player's (`player.switches.on`: 1 the gear, 2 the flaps, 4 the air brake, ...) |
+| `ai.fine.axis0.x` .. `.axis2.z`, `ai.fine.position.*` | `i32` | the fine pose the 128 Hz move turns (`0x20000` = 1) and its position in 1/8 unit; what they last held in the older modes |
+| `ai.search_in`, `ai.radar_in`, `ai.lock_time`, `ai.missile_time`, `ai.decoy_in`, `ai.shots` | `i32` | M6b's: steps to its next search for a target and its next radar check, its radar lock's age, its missile's time of flight left, steps to its decoys, the rounds or stores for its waypoint |
+| `ai.target`, `ai.target2`, `ai.threat` | `u16` | M6b's: the ids of its target, the missile it defends against, the missile aimed at it |
+| `ai.target_range`, `ai.range_rate`, `ai.target_cos`, `ai.aspect_cos` | `i32` | M6b's: its target's range (`>> 8`), the range's rate, the line of sight against its nose and against the target's |
+| `unit.skill` | `i32` | its skill as the load drew it (0 for a combat unit) |
+| `unit.sensor.countdown` | `i32` | its search's steps to the next scan (a combat unit, a search or early-warning radar, a search-and-track radar) |
+| `unit.channel.countdown`, `unit.channel.targets` | `i32` | M6b's: its fire channel's (a combat unit's first) steps to the next track and the targets it holds |
+| `unit.channel.target` | `u16` | M6b's: its channel's first target's id |
+| `unit.mount.rounds`, `unit.mount.countdown` | `i32` | M6b's: its weapon mount's (a combat unit's first) rounds left and steps to its next try |
+| `unit.mount.target` | `u16` | M6b's: its mount's target's id |
+| `unit.launch_delay` | `i32` | M6b's: a combat unit's or a SAM site's steps to its next launch |
+| `trail.flags`, `trail.width_shift`, `trail.colour` | `u8` | the trail's kind (1 follows a missile, 2 short, 4 at an offset), its width's shift and its colour |
+| `trail.offset.*` | `i16` | its place in its object's axes `>> 3`, with flag 4 (0 without: the original never sets it then) |
+| `trail.steps`, `trail.age` | `u32` | its steps (from `0xFFFE`; a point every 4th) and the steps since its object went (finished at `0xF0`) |
+| `trail.width` | `i32` | its width |
+| `trail.object` | `u16` | the id of the object it follows (0 once let go) |
+| `trail.head` | `i16` | its newest point's place in its ring of 40 (from 39 down) |
+| `trail.point.*` | `i16` | its newest point, relative to the trail's position `>> 3`; 0 while `trail.steps` is still `0xFFFE` (no point written yet) |
 
-And a step field per side, `contacts.<side>`: how many enemy aircraft its contacts hold (`sim.md` "The sides'
-contacts"). The still objects (`sim.md` "Ground objects and units") stay out of the trace: the ids of the objects
-after them and the frames check them.
+**What the drawing writes is not recorded** (as the drawn poses): the drawing of an AI aircraft moves its switches'
+parts on (their travel, the clock they were last moved at, the parts still moving; its modes' changes move them too),
+a ground unit's drawing turns its antennae (the sensor's, the channels', the mounts'; the simulation only flips a
+launcher's missile bits and the gun's firing bit), and a trail's drawing cuts its ring's oldest point where it has
+faded (the step drops the oldest only when the ring is full). These follow the pictures, so they differ between two
+runs at 8 times the speed (**verified** 2026-12-21: two runs of `AIR6`, `KVOTCHUR`, `AEROS_D`, `SHOW_96`, `SHIP1`,
+`GATTACK4` and `SWEEP1` differed only there); the frames check them.
+
+The fields marked M6b's hold the AI's and the units' decisions (`roadmap-plan.md` M6b), recorded now so that a
+track's first difference in M6b's systems is named (its first target) and M6b needs no new recording of these
+flights.
+
+The sides' contacts (`sim.md` "The sides' contacts") are step fields after the player's, for the sides 0..7 (the
+original's eight places; the sides above 4 never have a table):
+
+| Name | Type | What |
+|---|---|---|
+| `contacts.<side>.count` | `i32` | its table's entries in use; -1 while the side has no table |
+| `contacts.<side>.hash` | `u32` | FNV-1a (32 bits, from `0x811C9DC5`, prime `0x01000193`) over its entries in use (id not 0) in the table's order, each as its values one after another, little-endian: the id (16 bits), the clock it was last seen at (32), its position `x`, `y`, `z` (32 each), its marks (16: 1 another side's aircraft, 2 its own side's, 4 the fire control's, 8 with a heading) and its heading (16); `0x811C9DC5` for none, 0 with no table |
+
+The still objects (`sim.md` "Ground objects and units") stay out of the trace: the ids of the objects after them and
+the frames check them.
 
 ## Versions and how the format grows
 
@@ -361,7 +426,8 @@ not built for Symbian (a phone's trace is compared on the PC).
 
 The developer's own harness compiles `src/data/Trace.h`, `src/data/Trace.cpp` and `src/core/Types.h` from this
 repository (C++20, nothing else of this project, no other library), gives a `TraceSink` of its own (a file) and per
-step sets the values by the names of "The fields of version 1", the player's fields included: `writer`
+step sets the values by the names of "The fields of version 1", the player's and the other objects' fields and the
+sides' contacts included: `writer`
 `reference-recorder 1`, `split` as forced (or `clock`), `seed` as applied, the keys of a live flight as scripted
 controls, each step's `time.ms`. How a reference is recorded and what its two runs gave:
 `verification.md` "Recording a reference".
