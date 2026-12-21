@@ -255,7 +255,9 @@ here is how they are drawn and the multipliers.
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
 - **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the
-  shadows, then the marks; blending for the smooth look's patterns and shadows. **Each pixel a shadow covers is
+  shadows, then the marks, in the objects' order (a draw binds its model's buffers and sets the shadow's, the
+  layers' and the light points' values only when they differ from the draw before); blending for the smooth look's
+  patterns and shadows. **Each pixel a shadow covers is
   darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its parts
   flattened, two objects' shadows): with a stencil (the window's, `platform.md`; a capture's target's, `render-gl.md`)
   the pass's first shadow clears it, every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
