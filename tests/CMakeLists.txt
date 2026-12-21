@@ -46,6 +46,7 @@ add_executable(reborn_unit_tests
   unit/data/ObjectKindsTests.cpp
   unit/sim/WorldTests.cpp
   unit/sim/AiAircraftTests.cpp
+  unit/sim/GroundObjectsTests.cpp
   unit/sim/WorldGameTests.cpp
   unit/sim/KeysTests.cpp
   unit/sim/FlightModelTests.cpp

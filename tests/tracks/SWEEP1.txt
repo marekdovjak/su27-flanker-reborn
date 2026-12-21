@@ -1,4 +1,5 @@
-# SWEEP1: the demo track SWEEP1.TRK played (FM10), the player in the air beside a ground unit and an AI group. 0: the
-# flight model's first step and the ground unit (M6a) are in step 0; only the heads agree.
+# SWEEP1: the demo track SWEEP1.TRK played (FM10), the player in the air beside ground objects, an early warning radar
+# and an AI group. 1: step 0 the same (the player, the ground objects and the radar's first search); the AI group's
+# ground-alert Su-27, made when its side's contacts hold an enemy (M6a step 4), joins in step 1.
 args --play SWEEP1.TRK
-until 0
+until 1

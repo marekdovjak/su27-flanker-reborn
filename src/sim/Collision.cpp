@@ -3,6 +3,8 @@
 #include "core/FixedMath.h"
 #include "core/Pose.h"
 #include "core/X86.h"
+#include "sim/GroundObjects.h"
+#include "sim/MapCells.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -20,13 +22,74 @@ constexpr int32_t kLowObjectBelow = 0x1900; // the ground objects are looked for
 constexpr int32_t kNearestCellObject = 8;   // the most steps a near ground object counts
 constexpr int32_t kNearObject = 30000;      // nearer, a moving object's steps come from the closing speed
 constexpr int32_t kNotClosing = 0x18;
-constexpr uint32_t kCollidable = 0x8; // the moving objects another one can hit
-constexpr int32_t kTerrainSteps = 32; // the ground's relief is looked at along this many steps of the velocity
+constexpr uint16_t kSkippedKind = 0x2000; // the kinds kCollideSkipKinds leaves out
+constexpr uint32_t kCollidable = 0x8;     // the moving objects another one can hit
+constexpr int32_t kTerrainSteps = 32;     // the ground's relief is looked at along this many steps of the velocity
 
 // A look's counter at its end: at most 2 left is the next check, else 2 less.
 void lookAgain(uint8_t& in)
 {
     in = in <= 2 ? uint8_t{1} : static_cast<uint8_t>(in - 2);
+}
+
+// The map cells' objects within (speed + 4 x its radius + 600) x 8 of a moving object below 0x1900: the steps to the
+// nearest one ahead of it (at most kNearestCellObject). One within a step of its speed is looked at by the box test of
+// the two (a hit, or its steps: M6d, sim.md "The collision check"), taken here as a near miss (1 step). With
+// kCollideSkipKinds the kinds of flag 0x2000 are left out.
+int32_t nearCellObjects(World& world, const SimObject& object, int32_t ownRadius, uint8_t checkFlags)
+{
+    int32_t nearest = kNearestCellObject;
+    if (world.groundStore == nullptr)
+    {
+        return nearest;
+    }
+    Vector3s direction = object.velocity;
+    normalize(direction);
+    const data::ObjectKindTable& kinds = world.game.kinds;
+    GroundQuery query(world.groundStore->cells, kinds, object.pose.position,
+                      x86::mul(x86::add(x86::add(object.speed, x86::mul(ownRadius, 4)), 600), 8), 0);
+    while (query.next())
+    {
+        const CellEntry& entry = query.entry();
+        const GroundObject* found = query.object();
+        const uint32_t kind = (found != nullptr ? found->kind : entry.kind) & 0x1FF;
+        if ((checkFlags & kCollideSkipKinds) != 0 && (kinds[kind].flags & kSkippedKind) != 0)
+        {
+            continue;
+        }
+        const Vector3i at = found != nullptr ? found->pose.position : query.entryPosition();
+        const int32_t radii = x86::add(int32_t{kinds[kind].radius}, ownRadius);
+        const int32_t distance = x86::sar(query.distance(), 5);
+        if (distance > radii)
+        {
+            // Ahead of it, and within the distance less a sixteenth less the radii.
+            const int32_t reach = x86::add(x86::sar(distance, 4), radii);
+            const Vector3s offset{static_cast<int16_t>(x86::sar(x86::sub(at.x, object.pose.position.x), 5)),
+                                  static_cast<int16_t>(x86::sar(x86::sub(at.y, object.pose.position.y), 5)),
+                                  static_cast<int16_t>(x86::sar(x86::sub(at.z, object.pose.position.z), 5))};
+            const int32_t ahead = dot14(offset, direction);
+            if (ahead <= 0 || x86::sub(x86::sub(distance, reach), ahead) > 0)
+            {
+                continue;
+            }
+        }
+        const int32_t left = x86::shl(x86::sub(distance, radii), 5);
+        if (left <= object.speed)
+        {
+            // Within a step: the box test (M6d), a near miss here.
+            if (nearest > 1)
+            {
+                nearest = 1;
+            }
+            continue;
+        }
+        const int32_t steps = x86::idiv(x86::Dividend<int32_t>{left}, object.speed).quotient;
+        if (nearest > steps)
+        {
+            nearest = steps;
+        }
+    }
+    return nearest;
 }
 } // namespace
 
@@ -53,10 +116,7 @@ CollisionHit Collision::check(World& world, SimObject& object)
             const int32_t height = at.y;
             if (height < kLowObjectBelow)
             {
-                // The map cells' objects within (speed + 4 x its radius + 600) x 8, each against its box: the query of
-                // the cells' objects and the box test come with the ground objects and the hits (sim.md "The
-                // collision check"); none near counts the most steps.
-                cellObjectsIn = static_cast<uint8_t>(kNearestCellObject);
+                cellObjectsIn = static_cast<uint8_t>(nearCellObjects(world, object, ownRadius, flags));
             }
             else
             {

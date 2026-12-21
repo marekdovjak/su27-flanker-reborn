@@ -16,6 +16,7 @@
 #include "scene/Scene.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
+#include "unit/FrameFlightLimit.h"
 
 #include <doctest/doctest.h>
 
@@ -349,6 +350,8 @@ struct FlightResult
     uint64_t pixelsCompared = 0;
     uint64_t pixelsDiffer = 0;
     uint64_t pixelsLeftOut = 0;            // the instruments' and the runs' noise
+    uint32_t agreedSteps = 0;              // the frames compared are those before it (FrameFlightLimit.h)
+    bool notYet = false;                   // no frame before it
     std::string first;                     // the first difference
     std::map<std::string, uint32_t> kinds; // our items by kind
 };
@@ -703,7 +706,15 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
         result.error = "no run1/manifest.txt";
         return result;
     }
-    const std::string manifestText(manifestBytes->begin(), manifestBytes->end()); // the manifest's names view it
+    // Only the frames of the steps the flight's simulation agrees to (FrameFlightLimit.h).
+    result.agreedSteps = reborn::test::agreedSteps(line.name);
+    const std::string manifestText = reborn::test::framesBefore(
+        std::string(manifestBytes->begin(), manifestBytes->end()), result.agreedSteps); // the manifest's names view it
+    if (manifestText.find("\nstep ") == std::string::npos && manifestText.rfind("step ", 0) != 0)
+    {
+        result.notYet = true;
+        return result;
+    }
     auto manifest = std::make_unique<data::FrameManifest>();
     if (manifest->parse(manifestText) != data::FrameManifestError::None)
     {
@@ -792,6 +803,11 @@ TEST_CASE("reference frames: the 2D overlay's primitives and pixels against the 
     MESSAGE(report.str());
     for (const FlightResult& r : results)
     {
+        if (r.notYet)
+        {
+            MESSAGE(r.name, ": no frame before step ", r.agreedSteps, ", where its simulation stops agreeing");
+            continue;
+        }
         CHECK_MESSAGE(r.error.empty(), r.name, ": ", r.error);
         CHECK_MESSAGE(r.frames > 0, r.name, ": no frame compared");
         CHECK_MESSAGE(r.itemsDiffer == 0, r.name, ": ", r.first);

@@ -16,10 +16,11 @@ every step; a flight run headless, the same in every program (M3 step 11: `rebor
 program); the picture's part of the simulation's frame (M4 step 5): the time of day refreshed every 9th picture, the
 drawn poses predicted, the view keys and the cursor buttons handed to the views (`scene.md`), which write the look
 angles back; a flight in reborn's window (M4 step 10): its frames by the wall clock's pacing, the window's keys as the
-original's key messages make them, kept in the trace as its scripted controls; the AI aircraft made by their flight
-groups and flying their route at both modes of time (M6a step 5: "AI aircraft"). Not yet: the padlock, the ground point
-and the other values the picture writes ("What the simulation reads from the picture"), the ground objects and units,
-the sides' contacts, the mission's targets, hits and craters, the AI's modes beyond the route and the trails
+original's key messages make them, kept in the trace as its scripted controls; the mission's ground objects and units
+placed in their map cells with their sensors, fire channels and mounts, the target marks, the map's hits and craters
+(M6a step 3); the AI aircraft made by their flight groups and flying their route at both modes of time (M6a step 5:
+"AI aircraft"). Not yet: the padlock, the ground point and the other values the picture writes ("What the simulation
+reads from the picture"), a unit's search and the sides' contacts, the AI's modes beyond the route and the trails
 (**planned**, M6a: their sections below), the AI's and the air defence's decisions (M6b), the weapons and the avionics
 (M6c), the keys' effects on those.
 
@@ -37,6 +38,10 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   messages.
 - `src/sim/Events.h`, `src/sim/Events.cpp` — the events by their time.
 - `src/sim/GameData.h`, `src/sim/GameData.cpp` — the game's data a flight needs, loaded once.
+- `src/sim/MapCells.h`, `src/sim/MapCells.cpp` — the map's cells and their objects as the simulation keeps them, the
+  query of the ground's objects and the nearest one, a hit on the map's objects, a crater.
+- `src/sim/GroundObjects.h`, `src/sim/GroundObjects.cpp` — the mission's ground objects and units made from their
+  records, their map cells, their steps so far, the SAM site, the target mark; the ground store that holds them.
 - `src/sim/Airfields.h`, `src/sim/Airfields.cpp` — the airfields, the nearest one, the runway claimed, a group placed.
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values.
 - `src/sim/FlightGroup.h`, `src/sim/FlightGroup.cpp` — a flight group read and its spawn; the failure event.
@@ -70,6 +75,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/sim/WorldTests.cpp`, `tests/unit/sim/WorldGameTests.cpp` — the world without the game (every platform)
   and with it ("Tests").
+- `tests/unit/sim/GroundObjectsTests.cpp` — the ground objects, units and cells on tables and blocks written by the
+  test (every platform); `tests/unit/fsimcode/GroundOriginalTests.cpp` the query against the original's ("Tests").
 - `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played, the sound's requests and
   the warnings, without the game (every platform).
 - `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
@@ -81,7 +88,9 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 `loadGameData` reads, once before any flight: `FSIM.LBB`'s trigonometric and simulation tables (`data.md` "FSIM.LBB as
 data"), the libraries `MAP.LBB`, `MAP0.LBB`, `FS.LBB` and `SHPLIB.LBB` (a missing one finds nothing; `SHPLIB.LBB`
 must open), the object kinds of `shplib.bin`, each model found as the original's loader finds it with `SHPLIB.LBB`
-in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"); the picture's part of the frame: the
+in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"), the ground unit types and their radars,
+mounts and fire channels (`data.md` "The ground unit types"), the object detail that keeps the map cells' objects
+(`su27.ini`'s, else `FSIM.LBB`'s default: `data.md`); the picture's part of the frame: the
 game's palette, the time of day's tables and its 19 keys (found the same way), the views' tables (`data.md`). The caller gives the files' bytes
 (`GameFiles`) and keeps them while the data are used.
 
@@ -102,6 +111,7 @@ velocity (16-bit, 1/8 unit per 128 Hz step) and a speed. The flags this code nam
 | `0x8000` | in the world |
 | `0x10000` | an aircraft |
 | `0x20000` | the player's aircraft (set in files above `FM12`) |
+| `0x40000` | a mission's target marked for a side (a target mark) |
 | `0x80000` | another computer's |
 | `0x200000` | removing it does nothing |
 
@@ -115,8 +125,8 @@ Bits 0..10 come from the kind (`data.md` "The object kinds"); bits 11..15 of a k
   another computer's goes to the head of the object list, any other to the head of the list of still objects. Its id
   is the last id plus the step (1 alone), its low 12 bits, with the computer's top 4 bits (0 alone): the first object
   of a flight is 1, and ids wrap after `0xFFF` to 0. It goes to the head of its bucket of 256: `((id >> 8) + id) & 0xFF`,
-  the shift arithmetic on 16 bits. (A ground object's map cell and a target's debriefing event: **planned** with the
-  ground objects and the debriefing.)
+  the shift arithmetic on 16 bits. A ground object (`0x800`) has its map cell's entry made or moved first ("Ground
+  objects and units"). (A target's debriefing event: **planned** with the debriefing, M6d.)
 - **Removing** (not for flag `0x200000`): health 0, flags `0x8000` and `0xFF` cleared, out of both lists and its
   bucket, id 0. Its link to the next object stays, so a walk of the list that removes it goes on.
 - **Finding** an id: its bucket's chain, the newest first.
@@ -237,7 +247,7 @@ a picture after each step: the original at the normal speed, where every step is
 | the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown (M6c) |
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
-| the map blocks' cache | the terrain's drawing loads blocks and evicts others | the ground's hits on a block are lost with it | long flights over much ground (M6); its effect not followed yet |
+| the map blocks' cache | the terrain's drawing loads blocks and evicts others (1,200 slots) | a block evicted loses its cells' changes (the hits, the craters, the units' entries); a block asked for is read again from the map whether the picture had it or not | long flights over much ground; this code keeps every sub-block it read for the flight: not followed yet |
 | a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on) |
 
 The drawing also writes state the steps never read (**read** 2026-12-21; **verified** 2026-12-21 that two runs at 8
@@ -342,7 +352,8 @@ the events:
 - The first record's step is counted from the clock when the mission is read (`TrackPlayer::begin`, after the head's
   clock is set); a record is due when the clock equals it. The clock's jump of an empty world (above) can pass records
   by: they are never read (the clock does not come back), and the track never ends. In the game's tracks this happens
-  only where this code leaves the world empty: AI aircraft not made yet (16 of 124 tracks, M6a).
+  only where this code leaves the world empty: none of the 124 tracks since the ground objects are made (their AI
+  aircraft are not yet, M6a step 5).
 - Each due record in the file's order: its keys through the key handler, each as the key queue holds it; once a view
   key (F1..F10, the numpad but its - and +, numpad * and /, NumLock, numpad 0 let go) came from the key queue while the
   track plays (the window's, or a script's), the track's own view keys are dropped from then on (`isTrackViewKey`,
@@ -475,10 +486,18 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   | Record | What the load does |
   |---|---|
   | 1, a flight group | read and scheduled ("Flight groups") |
-  | 2, a unit | by chance (`0x40`): one in eight is not there (a draw of 8 gives 0), else its skill is drawn up to its own; the unit itself, the destroyed wrecks and the static objects: **planned** (M6a, "Ground objects and units") |
+  | 2, a unit | a ground object or unit, a wreck or nothing ("Ground objects and units") |
   | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail |
   | 10, the weather | the atmosphere and its copy; the cloud layer made once when the record has clouds (1): its height held to 64,000..`0x1F400` and written back, the clouds' generator seeded with the stamp and stepped 21 times for the 7 clouds' kinds and places |
-  | `0xC`, `0x15`, `0x16`, `0x1E` | the target marks, the map's hits and craters, the callsign: counted, **planned** (M6a, "The mission's targets, hits and craters"; the callsign with the debriefing, M6d) |
+  | `0xC`, `0x15`, `0x16` | a target mark's event, a map hit applied, a crater placed ("The mission's targets, hits and craters") |
+  | `0x1E` | the callsign: counted (the debriefing's, M6d) |
+
+  The ground objects, their units' parts and the map's cells live in the caller's `GroundStore`
+  (`LoadOptions::groundStore`, about 1.1 MB in 32 bits, apart from the world's 0.2 MB; without one a file with ground
+  objects, target marks, map hits or craters does not load). The map's cells start empty and each sub-block is read
+  when first asked for (`LoadOptions::mapFiles`: the map in the map's slot, `usesDemoMap`); the ground
+  (`LoadOptions::ground`) gives a crater its height. `LoadResult` counts the
+  unit records read and the ground objects they made, the target marks, map hits, craters and other records.
 
 ## Flight groups
 
@@ -550,38 +569,81 @@ field from step 0 on):
 
 ## Ground objects and units
 
-**Planned** (M6a, `.claude/plans/roadmap-plan.md`); the facts **read** 2026-12-21. The original's ground objects,
-ground units and ships never move: they are made at the load and changed only by a hit (M6d). A unit record
-(`mission.md` "The records", type 2) is handled as the load reads it, in the file's order:
+**Read** 2026-12-21; **verified** 2026-12-21 at step 0 of `SHIP1`, `GATTACK4` and `SWEEP1` against their references
+(the object list, ids, kinds, flags, health, sides, places and the `unit.*` fields; `SHOW_96` too; `GATTACK4` but its
+search radar's first search's draws, M6a step 4), and the query against the original's own routines ("Tests"). The
+original's ground objects, ground units and ships never move: they are made at
+the load and changed only by a hit (M6d). A unit record (`mission.md` "The records", type 2) is handled as the load
+reads it, in the file's order (`readUnitRecord`):
 
-- **Destroyed before the mission** (`0x80`): the record kept for the debriefing (M6d), and a ground object of the
-  record's kind placed and put into its map cell with health 0, out of the world (`0x8000` cleared, no id).
-- **Type `0xFF`**: a ground object of the record's kind: the identity turned to the record's heading at its place, its
-  flags the kind's (bits 12..14 left out) with `0x800` and `0x8000`, the kind's health, the record's side; added to the
-  world, so it takes the next id, and into its map cell. It takes no step: it goes to the still objects, not into the
-  trace (`verification.md` "Recording a reference" 3), and only the later objects' ids show it (`SWEEP1`'s eight take
-  the ids 2..9: its radar is 10 and its enemy aircraft 11, as the reference has them).
-- **Type below `0x1E`**: with `0x40` one in eight is not there and the skill is drawn ("A mission loaded"); the skill
-  held to the head's limits; its side's contacts made ("The sides' contacts"); then by the type's class
-  (`data.md` "The ground unit types", read by `data`'s `readGroundUnitTables`): with bit `0x10` first a SAM site,
-  which links the radars and launchers near it of the same system (the types with the same fire channels' list;
-  M6b); then by the low 4 bits a combat unit (1: the guns, the SAM vehicles, every ship; a sensor, weapon mounts and
-  fire channels), a launcher (2), a launcher with a radar (3), a search (4), track (5) or search-and-track radar (6),
-  an early-warning radar (7); 0 makes nothing more. Each is added (an id). Its kind is the type's.
-- **The map cell**: any ground object added goes into the cell its position falls in (`>> 17` each way), its entry's
-  place the position less the block's origin `>> 3`, its heading from its axes, its kind and health; its height is
-  its kind's (the entry's, `<< 3` its position's), not the ground's; its flags' low 11 bits become the kind's. The
-  same routine would move an entry to another cell, but only the add and the destruction call it.
-- **A cell's object** (the map's own, `map.md` "The cells' objects") becomes a ground object when a query of the
-  ground's objects finds it (the target mark, the collision check, an area's damage, a SAM site's link): its entry's
-  kind, place, heading and health, in the world but never added (no id, in no list), tied to its entry.
-- **Random numbers at the load**: the chance and the skill above; a sensor's first search after a draw of `0x50`
-  steps and its type's period (none in `FM10` files: at once).
-- **The step**: a combat unit with health: its sensor's search ("The sides' contacts"), then what it does with its
-  targets, its fire channels and mounts (M6b); the radars and launchers by their parts the same way; an early-warning
-  radar only its search; a ground object nothing. A unit that sees nothing draws no random number.
+- **Destroyed before the mission** (`0x80`): its record kept for the debriefing (M6d), and a ground object of the
+  record's kind placed and put into its map cell with health 0, out of the world (`0x8000` cleared, no id). The object
+  is only its entry's; this code keeps the entry alone (nothing reads the object but a query, which lets it go).
+- **Type `0xFF`**: a ground object of the record's kind placed (below): added to the world, so it takes the next id,
+  and into its map cell. It takes no step: it goes to the still objects, not into the trace (`verification.md`
+  "Recording a reference" 3), and only the later objects' ids show it (`SWEEP1`'s eight take the ids 2..9: its radar
+  is 10 and its enemy aircraft 11, as the reference has them).
+- **Type `0x1E` or more**: nothing.
+- **Any other type**: by chance (`0x40`) one in eight is not there (a draw of 8 gives 0 as 16 bits), else its skill is
+  a draw of its skill + 1 (a byte); the skill held to the head's limits (below the lowest: the lowest; at or above the
+  highest: the highest); its side's contacts made ("The sides' contacts", M6a step 4); then by the type's class
+  (`data.md` "The ground unit types", read by `data`'s `readGroundUnitTables`): with bit `0x10` first a SAM site, then
+  by the low 4 bits one unit (0: nothing more). Its kind is the type's.
+
+  | Class | Its parts | Its step |
+  |---|---|---|
+  | SAM site (`0x10`) | its skill; no kind, health 0, its flags exactly `0x2000` (not on the ground: no cell) | below |
+  | 1 combat unit (the guns, the SAM vehicles, every ship) | a sensor, every mount, every fire channel, the launch delay 0; its skill 0 | with health: its sensor's search, each channel's track, the launch delay counted down to -1 |
+  | 2 launcher | the first mount | none (its SAM site's) |
+  | 3 launcher with a radar | the first fire channel and the first mount | none |
+  | 4 search radar | a sensor | none (its SAM site searches with it) |
+  | 5 track radar | the first fire channel | none |
+  | 6 search-and-track radar | the first fire channel and a sensor | none |
+  | 7 early-warning radar | a sensor | its sensor's search (whatever its health) |
+
+  Each part is made before the unit is placed; the unit takes the step (`0x2000`) and is added (its id).
+- **Placed** (any ground object): the identity axes turned to the record's heading, its position the record's, its
+  flags the kind's low 11 bits, then the kind's flags without bits 12..14 with `0x800` and `0x8000`, the kind's health
+  (zero-extended), the record's side; its fine pose from it.
+- **Its parts**: a sensor (its type's radar type) waits `draw(0x50)` (16 bits) + its radar type's search period
+  before its first search; in `FM10` files 0, no draw. A fire channel tracks at once (countdown 0) and holds its radar
+  type's number of targets. A mount holds its mount type's rounds, its countdown `0x18`, no target. Each has a turning
+  antenna (state words `0x1FE`, heading and pitch 0, the clock it was made at) for the picture (M6a step 9).
+- **The map cell** (`updateCell`): the cell its position falls in (`>> 17` each way); its entry's place the position
+  less the cell's centre `>> 3` (the height `>> 3`); a new entry (the sub-block held) when it has none, or one in
+  another cell (that one freed), else the same entry moved; the entry's heading the object's (16 bits), its kind and
+  health the object's, its height the kind's, and the object's height that `<< 3` (not the ground's); the object's
+  flags' bits 11..15 kept, the others the kind's (bits 16 and above cleared). Only the add calls it at the load.
+- **The cells** (`MapCells`): each 4 km cell's list of entries (the map's own objects, `map.md` "The cells' objects",
+  those its kind's model and the object detail keep, `data.md`; the ground objects added; the craters), its
+  sub-block read from the map when first asked for, the original's whether its cache held it or not (a sub-block the
+  map has not is none, unless an add holds it: an empty one then). A list adds into the first free entry from the
+  last one added on, round; full, it grows by 8 entries. This code keeps every sub-block it read for the flight (the
+  original's cache of 1,200 evicts: "What the simulation reads from the picture"), at most 256 sub-blocks and
+  16,384 entries (the map: 525 and 83,459; a game's file at its load and first 32 steps at most 96 and 9,452); more is
+  logged and ends the run. The units' lists (`GroundStore`): at most 2,048 ground objects, 1,024 fire channels and
+  2,048 weapon mounts (the game's files: 843, 216, 366); more fails the load.
+- **The query** (`GroundQuery`): the cells of the square of the radius around a point, x outer, z inner, each list in
+  its order; an entry of a kind with every flag asked (the flags sign-extended against the kind's), whose distance
+  (`ApproxLength3` of the z and x differences and the point's height, each `>> 3`) is below the radius `>> 3`; the
+  distance `<< 3`. A cell's object (the map's own) found becomes a ground object of its entry for the while: in the
+  world, never added, let go by its finder, so nothing done to it stays. **The nearest** (`findNearestGround`, the
+  point's height 0): an entry strictly nearer than the last, with `0x800` among the flags one no attacker has claimed,
+  with no kind flag of those left out.
+- **A SAM site**, at its first step, links: the nearest ground object with the target flag (`0x8`) within `0xC80`, if
+  it is a search or search-and-track radar of its side and system (the type's), is its search radar (a
+  search-and-track one also its first radar); then every launcher, track radar and launcher with a radar of its side
+  and system with the target flag within 160,000 (the query's order): its launchers (at most 11) and radars (at most
+  5). Each step: the launch delay counted down to -1; with launchers its search radar's search (without one its side's
+  contacts every 128 steps, M6a step 4); each radar's first channel's track; (the targets, M6b). When the clock's low
+  byte is 0: a search radar not in the world is let go; launchers all gone: none; radars all gone (or none linked): it
+  lets everything go and is finished (out of the world).
+- **A sensor's search**: its countdown counted down; when it was not above 0 it searches (M6a step 4: nothing found
+  yet, no random number drawn) and waits its period again. **A channel's track**: its countdown counted down; at 0 or
+  less (the targets, M6b) it waits `0x20` again.
 - **The picture**: a unit's state words (its sensor's antenna, its channels and mounts) for its model
-  (`scene.md` "The model's state words"); a ship's places for the outside view's numpad (`scene.md` "The views").
+  (`scene.md` "The model's state words", M6a step 9); a ship's places for the outside view's numpad (`scene.md` "The
+  views").
 
 ## The sides' contacts
 
@@ -597,18 +659,21 @@ aircraft of its side's table near its point) and by the AI's choice of targets (
 
 ## The mission's targets, hits and craters
 
-**Planned** (M6a); **read** 2026-12-21.
+**Read** 2026-12-21, tested on files written by the tests (no file of the game has a map hit, a crater or a unit
+destroyed before the mission; 1,789 target marks).
 
 - **A target mark** (record `0xC`) is an event 3 steps after the load: the nearest ground object within 96,000 of its
   point (the cells' objects included, "Ground objects and units") gets `0x40000`, and a side if it had none: the
-  player's for the mode 1, else the other (2 when the player's side is 1, else 1). The marks are also kept for the
+  player's for the mode 1, else the other (2 when the player's side is 1, else 1). A cell's object found (no ground
+  object of its own) keeps nothing of it ("Ground objects and units": the query). The marks are also kept for the
   debriefing (M6d).
 - **A map hit** (record `0x15`), applied as it is read: every cell's object of a known kind whose distance from the
   hit (across, not up) is below the sum of its kind's radius and the hit's radius, `× 0x20`, loses the hit's damage;
-  at 0 or less its kind becomes its destroyed kind (`data.md` "The object kinds"; 0: it goes). Only the map blocks the
-  cache holds at that moment are touched ("What the simulation reads from the picture": the cache).
-- **A crater** (record `0x16`), placed as it is read: a cell's object of its kind at its place and heading, at the
-  ground's height.
+  at 0 or less it lets its object go and its kind becomes its destroyed kind (`data.md` "The object kinds"; 0: it
+  goes, the list's count less one). A known kind: 1..`0x16A`; an entry with health below 0 is not hit. Every sub-block
+  of the square of the hit's radius is read from the map as it is asked for.
+- **A crater** (record `0x16`), placed as it is read: a cell's object of its kind (1..`0x16A`, else nothing) at its
+  place and heading, its height its kind's above the ground's under it (`>> 3`), its sub-block held.
 
 ## AI aircraft
 
@@ -680,8 +745,13 @@ picture step 9's (they are drawn without them); their decisions M6b's.
 reaches 0: three looks, each with its own counter of steps, at the end the countdown the nearest of the ground's and of
 those its flags include (2: the cells' objects, 4: the moving objects), and each counter less it.
 
-- **The cells' objects** (every `0x23` steps; moving only): below the height `0x1900` the map cells' objects near it
-  (the steps to the nearest at most 8); above, the steps until it falls there at half the speed less the climb.
+- **The cells' objects** (every `0x23` steps; moving only): below the height `0x1900` the ground query ("Ground objects
+  and units") within `(speed + 4 x own radius + 600) x 8` of it, any kind (with flag 8 not the kinds of flag `0x2000`);
+  an object's kind and position its ground object's when it has one, else the entry's. Beyond the two radii (the
+  kind's and the player's own) it counts only ahead of the velocity's direction and within the distance less a
+  sixteenth less the radii (the query's distance `>> 5`, the offset's `>> 5`); its steps `((distance - radii) << 5) /
+  speed`, the fewest from 8 the counter; one within a step goes to the box test. Above `0x1900`, the steps until it
+  falls there at half the speed less the climb.
 - **The moving objects** (every `0x70` steps): each other moving object of flag 8: within the two kinds' radii `<< 5` a
   box test over the step (its hit: M6d); nearer than 30,000 the steps until the gap closes at the closing speed (`0x18`
   when not closing); else the distance `>> 11`.
@@ -689,8 +759,9 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
   less the climb; reached, the object is put on the height 0 along its velocity and hit. With flag 1 (the AI's locked
   altitude) the ground's relief along 32 steps of the velocity instead.
 - A look's counter at its end: 2 or less is 1, else 2 less.
-- **Not yet**: the cells' objects (M6a step 3's query: none counts the most steps), the box test and its hits (M6d), the
-  relief's test (taken as clear).
+- **Not yet**: the box test and its hits (M6d: an object or a cells' object within a step counts as 1 step; the
+  original also makes a passing ground object for a map's object that has none while it tests it), the relief's test
+  (taken as clear).
 
 ## Trails
 
@@ -712,7 +783,8 @@ memory kept until the run ends, a counter for the steps' times; and optionally a
 predicted. It does what `app.md` "A flight without a window"
 describes (the game's data loaded, the file read and loaded into a world, the ground from the map's slot, the frames by
 "The time loop", the trace's head and end, the log's lines) and allocates nothing itself: the game's data, the world,
-the ground, the readers, the keys, the clock's times and every map block read come from the host's memory (each map
+the ground, the ground store, the readers, the keys, the clock's times and every map block read come from the host's
+memory (each map
 block read once and kept, at most 2,048; one more ends the run with an error, never a different flight). With `--time`
 each step is timed (from its frame's start or the step before, without the trace's record) and the log says the
 slowest step, its number, the average and the sum.
@@ -778,9 +850,12 @@ from a key's place (the PC keyboard's scan code, `0x100` for an extended key):
 It writes every field the reference recorder writes (`trace.md` "The player's fields"): `split`, `clock`,
 `random.sim`, `random.clouds` and the player's fields (the flight model's, the controls as given and as read, the
 autopilot, the switches, the lamps, the cockpit, the ground below, the positions and both paths); each object's id,
-kind, side, flags, health, position, pose axes, velocity, speed and aircraft velocity, and an AI aircraft's `ai.*`
-fields (0 for any other object; `trace.md` "The other objects' fields"). `trace-diff` notes the fields only the
-reference has and does not compare them: M6a's references' `unit.*` and `trail.*`.
+kind, side, flags, health, position, pose axes, velocity, speed and aircraft velocity, an AI aircraft's `ai.*` fields
+(0 for any other object; `trace.md` "The other objects' fields") and a ground unit's fields (`unit.skill`,
+`unit.sensor.countdown`, `unit.channel.countdown`, `unit.channel.targets`, `unit.channel.target`, `unit.mount.rounds`,
+`unit.mount.countdown`, `unit.mount.target`, `unit.launch_delay`: a combat unit's first channel and mount, any other
+unit's own; 0 for a part its class has not and for every other object). `trace-diff` notes the fields only the
+reference has and does not compare them: the trails' and the sides' contacts' (M6a steps 4, 8).
 
 ## Tests
 
@@ -801,9 +876,19 @@ reference has and does not compare them: M6a's references' `unit.*` and `trail.*
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
   loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder
-  loads and runs 32 steps (345 files, the player placed in 296); every track played with its records to its end (120
-  of 124, 9 of them by their own quit; the other 4 left empty without their units, after the player's flight ended
-  against what is not made yet: its stores' release, its damage, the ground, which this test has not).
+  loads over its map and runs 32 steps (345 files, the player placed in 296; the map's cells and the units' lists
+  within this code's limits, the most of one file said); every track played with its records to its end (124,
+  9 of them by their own quit; none left empty: the ground objects and the AI aircraft stay in the world after the
+  player's flight ended against what is not made yet: its stores' release, its damage, the ground, which this test
+  has not).
+- `tests/unit/sim/GroundObjectsTests.cpp` (every platform): a static object and a unit of every class placed (ids,
+  flags, health, cell, skill, sensor, channels, mounts, the SAM site), `FM10`'s sensors and the skills' limits, a unit
+  by chance, a wreck; the cells (a sub-block read, a list grown and used round, held sub-blocks), the query's order and
+  distance, the nearest, an entry moved; a map hit, a crater; a target mark; the units' steps, a SAM site linked and
+  finished.
+- `tests/unit/fsimcode/GroundOriginalTests.cpp` (Windows x86 with the game): 3,000 queries over random cells' lists
+  against the original's `GroundQuery_init` and `GroundQuery_next` run from `FSIM.LBB` (the entries found, their
+  order and distances).
 - `tests/unit/sim/AiAircraftTests.cpp` (every platform): a flight's links (the top leader, the tail, each one's
   wingman, the tail leaving, one before it telling its wingman, the top leader detached) and the AI's two moves on
   hand-worked values.

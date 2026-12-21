@@ -1,0 +1,196 @@
+// The mission's ground objects and units (.claude/docs/sim.md "Ground objects and units"): a ground object placed
+// from its unit record in its map cell, a ground unit of a type of FSIM.LBB by its class (a combat unit, a launcher, a
+// radar of four kinds, a SAM site over a system's radars and launchers) with its sensor, fire channels and weapon
+// mounts, their steps as far as M6a builds them; the target marks (.claude/docs/sim.md "The mission's targets, hits
+// and craters").
+#pragma once
+
+#include "data/GroundUnitTypes.h"
+#include "data/Mission.h"
+#include "sim/Events.h"
+#include "sim/MapCells.h"
+#include "sim/SimObject.h"
+
+#include <array>
+#include <cstddef>
+
+namespace reborn::sim
+{
+
+// What a ground object is: a plain one (a building, a static object of the mission) or a unit of a class.
+enum class GroundClass : uint8_t
+{
+    Object,
+    Combat,            // a sensor, weapon mounts and fire channels: the guns, the short-range SAMs, every ship
+    Launcher,          // a mount
+    LauncherRadar,     // a fire channel and a mount
+    SearchRadar,       // a sensor (its SAM site searches with it)
+    TrackRadar,        // a fire channel
+    SearchTrackRadar,  // a fire channel and a sensor
+    EarlyWarningRadar, // a sensor whose search is its step
+    SamSite,           // no kind, no health: links the radars and launchers of its system and directs them
+};
+
+// The turning part of a unit's model: its state words (bits: tracking 1, a launcher's missiles 0x1FE, a gun firing
+// 0x200; heading; pitch) and the clock it last turned at. The picture turns it (M6a step 9).
+struct Antenna
+{
+    uint16_t bits = 0x1FE;
+    int16_t heading = 0;
+    int16_t pitch = 0;
+    int16_t clock = 0;
+};
+
+// A search radar or sight.
+struct UnitSensor
+{
+    uint8_t type = data::kNoRadarType; // its radar type
+    int32_t countdown = 0;             // steps to the next search
+    Antenna antenna{};
+};
+
+// A fire channel: a radar that tracks up to its type's targets at once (the targets: M6b).
+struct UnitChannel
+{
+    uint8_t type = data::kNoRadarType;
+    int32_t countdown = 0; // steps to the next track
+    int32_t slots = 0;     // the targets it holds at once (its type's)
+    Antenna antenna{};
+};
+
+// A weapon mount: a launcher or a gun (its targets and fire: M6b).
+struct UnitMount
+{
+    uint16_t mount = 0; // its mount in the tables (data::GroundUnitTables::mounts)
+    int32_t rounds = 0;
+    int32_t countdown = 0; // steps to its next try
+    int32_t wait = 0;
+    int32_t burst = 0;
+    uint16_t target = 0; // its target's id
+    Antenna antenna{};
+};
+
+class GroundObject final : public SimObject
+{
+public:
+    // The 1/16 s step of a unit (a plain ground object takes none): sim.md "Ground objects and units".
+    StepResult step(World& world) override;
+    GroundObject* groundObject() override
+    {
+        return this;
+    }
+    const GroundObject* groundObject() const override
+    {
+        return this;
+    }
+
+    bool isUnit() const
+    {
+        return unitClass != GroundClass::Object;
+    }
+    // The class has a sensor, fire channels, weapon mounts, a launch delay (what the trace's unit fields hold).
+    bool hasSensor() const;
+    bool hasLaunchDelay() const
+    {
+        return unitClass == GroundClass::Combat || unitClass == GroundClass::SamSite;
+    }
+
+    // Its record as read (the debriefing writes it back, M6d).
+    data::UnitRecord record{};
+    int32_t heading = 0;  // the record's (14 bits a turn)
+    int16_t claimEnd = 0; // an attacker's claim on it as a target (M6b): 0 free
+    // Its entry in its map cell (-1: none).
+    uint16_t cellZ = 0;
+    uint16_t cellX = 0;
+    int32_t cellIndex = -1;
+
+    // A unit.
+    GroundClass unitClass = GroundClass::Object;
+    uint8_t type = 0;       // its ground unit type
+    int32_t skill = 0;      // the record's skill as the load drew and held it (0 for a combat unit)
+    int32_t skillDelay = 0; // skill << 5 (M6b: added to a mount's countdown after each round)
+    UnitSensor sensor{};
+    // Its fire channels and mounts in the world's lists (World::unitChannel, World::unitMount).
+    uint16_t firstChannel = 0;
+    uint16_t channelCount = 0;
+    uint16_t firstMount = 0;
+    uint16_t mountCount = 0;
+    int32_t launchDelay = 0; // a combat unit's or a SAM site's: steps to its next launch (counted down to -1)
+
+    // A SAM site.
+    bool linked = false;
+    GroundObject* searchRadar = nullptr;
+    std::array<GroundObject*, 6> radars{};
+    int32_t radarCount = 0;
+    std::array<GroundObject*, 12> launchers{};
+    int32_t launcherCount = 0;
+
+private:
+    StepResult combatStep(World& world);
+    StepResult samSiteStep(World& world);
+    void link(World& world);
+};
+
+// The ground objects of one flight, their units' fire channels and weapon mounts, and the map's cells they are in:
+// this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 1.1 MB).
+struct GroundStore
+{
+    // This code's limits (the game's files at most: 843 ground objects, 216 fire channels, 366 weapon mounts).
+    static constexpr size_t kMaxObjects = 2048;
+    static constexpr size_t kMaxChannels = 1024;
+    static constexpr size_t kMaxMounts = 2048;
+
+    // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
+    void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
+    // A new ground object (null when the list is full); `count` channels or mounts in a row, the first's index (false
+    // when full).
+    GroundObject* newObject();
+    bool newChannels(size_t count, uint16_t& first);
+    bool newMounts(size_t count, uint16_t& first);
+
+    MapCells cells;
+    std::array<GroundObject, kMaxObjects> objects{};
+    size_t objectCount = 0;
+    std::array<UnitChannel, kMaxChannels> channels{};
+    size_t channelCount = 0;
+    std::array<UnitMount, kMaxMounts> mounts{};
+    size_t mountCount = 0;
+    bool full = false; // an object, channel or mount found no room (the load fails)
+};
+
+// A unit record read as the load reads it (World::load): a wreck, a static object or a unit of its type's class,
+// each added in the file's order (its id) and into its map cell. False when this code's lists are full or the world
+// has no ground store.
+bool readUnitRecord(World& world, const data::UnitRecord& record);
+
+// A ground object into the world (ObjectList::add for an object on the ground): alive, its map cell's entry made or
+// moved (GroundObject_updateCell), then onto its list.
+void addGroundObject(World& world, GroundObject& object);
+
+// GroundObject_updateCell: the entry of its cell at its place (a new one in the cell its position falls in, the old
+// one removed when it moved to another cell), the entry's heading, kind and health its own; the object on its kind's
+// height, its flags' low 11 bits the kind's.
+void updateCell(World& world, GroundObject& object);
+
+// The sensor's turn (GroundSensor_scan): false while its countdown runs; else it searches (M6a step 4: nothing found
+// yet) and its countdown starts again at its type's period.
+bool sensorSearch(World& world, UnitSensor& sensor);
+
+// A target mark (record 0xC): 3 steps after the load the nearest ground object with the target flag within 96,000 of
+// its point is marked (0x40000) and given a side if it had none.
+class TargetMark final : public Event
+{
+public:
+    static constexpr uint32_t kDelay = 3;
+    static constexpr int32_t kRadius = 96000;
+
+    uint32_t run(World& world) override;
+    EventType type() const override
+    {
+        return EventType::TargetMark;
+    }
+
+    data::TargetMarkRecord record{};
+};
+
+} // namespace reborn::sim

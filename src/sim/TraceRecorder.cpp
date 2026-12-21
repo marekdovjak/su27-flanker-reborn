@@ -160,7 +160,16 @@ enum ObjectField : size_t
     kAircraftVelocity,           // 3
     kAi = kAircraftVelocity + 3, // the AI aircraft's fields (kAiFields), 0 for any other object
     kAiFieldCount = 83,
-    kObjectFieldCount = kAi + kAiFieldCount,
+    kUnitSkill = kAi + kAiFieldCount,
+    kUnitSensorCountdown,
+    kUnitChannelCountdown,
+    kUnitChannelTargets,
+    kUnitChannelTarget,
+    kUnitMountRounds,
+    kUnitMountCountdown,
+    kUnitMountTarget,
+    kUnitLaunchDelay,
+    kObjectFieldCount,
 };
 
 constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
@@ -272,7 +281,53 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"ai.range_rate", TraceType::I32},
     {"ai.target_cos", TraceType::I32},
     {"ai.aspect_cos", TraceType::I32},
+    // A ground unit's (sim.md "Ground objects and units"; 0 for any other object, and for a part its class has not).
+    {"unit.skill", TraceType::I32},
+    {"unit.sensor.countdown", TraceType::I32},
+    {"unit.channel.countdown", TraceType::I32},
+    {"unit.channel.targets", TraceType::I32},
+    {"unit.channel.target", TraceType::U16},
+    {"unit.mount.rounds", TraceType::I32},
+    {"unit.mount.countdown", TraceType::I32},
+    {"unit.mount.target", TraceType::U16},
+    {"unit.launch_delay", TraceType::I32},
 }};
+
+// A ground unit's fields: its sensor's, its first fire channel's and weapon mount's, its launch delay.
+void setUnitValues(data::TraceRecordValues& o, const World& world, const SimObject& object)
+{
+    for (size_t i = kUnitSkill; i < kObjectFieldCount; ++i)
+    {
+        o.setInt(i, 0);
+    }
+    const GroundObject* unit = object.groundObject();
+    if (unit == nullptr || !unit->isUnit())
+    {
+        return;
+    }
+    o.setInt(kUnitSkill, unit->skill);
+    if (unit->hasSensor())
+    {
+        o.setInt(kUnitSensorCountdown, unit->sensor.countdown);
+    }
+    if (unit->channelCount > 0)
+    {
+        const UnitChannel& channel = world.unitChannel(unit->firstChannel);
+        o.setInt(kUnitChannelCountdown, channel.countdown);
+        o.setInt(kUnitChannelTargets, channel.slots);
+    }
+    if (unit->mountCount > 0)
+    {
+        const UnitMount& mount = world.unitMount(unit->firstMount);
+        o.setInt(kUnitMountRounds, mount.rounds);
+        o.setInt(kUnitMountCountdown, mount.countdown);
+        o.setInt(kUnitMountTarget, mount.target);
+    }
+    if (unit->hasLaunchDelay())
+    {
+        o.setInt(kUnitLaunchDelay, unit->launchDelay);
+    }
+}
 
 // The step's values in kStepFields' order.
 void setStepValues(data::TraceRecordValues& s, const World& world, bool timeField)
@@ -433,7 +488,7 @@ void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
 {
     if (a == nullptr)
     {
-        for (size_t i = kAi; i < kObjectFieldCount; ++i)
+        for (size_t i = kAi; i < kUnitSkill; ++i)
         {
             o.setInt(i, 0);
         }
@@ -575,6 +630,7 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         o.setInt(kSpeed, object->speed);
         setVector(o, kAircraftVelocity, object->aircraftVelocity);
         setAiValues(o, (object->flags & kObjectAircraft) != 0 ? world.asAiAircraft(object) : nullptr);
+        setUnitValues(o, world, *object);
         error = writer_.writeObject();
         if (error != data::TraceWriteError::None)
         {

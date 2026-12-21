@@ -117,6 +117,9 @@
     <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\WorldGameTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>

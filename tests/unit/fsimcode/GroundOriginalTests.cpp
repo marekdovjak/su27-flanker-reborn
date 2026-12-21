@@ -7,6 +7,7 @@
 #include "data/Library.h"
 #include "data/Map.h"
 #include "sim/Ground.h"
+#include "sim/MapCells.h"
 #include "unit/data/MapSample.h"
 #include "unit/fsimcode/OriginalImage.h"
 
@@ -17,6 +18,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -48,6 +50,9 @@ constexpr uint32_t kPointsVtable = 0x45E1D0;
 constexpr uint32_t kMeshClassId = 0x413990;
 constexpr uint32_t kPolygonClassId = 0x4139B0;
 constexpr uint32_t kPointsClassId = 0x413900;
+constexpr uint32_t kGroundQueryInit = 0x4030E0; // this (query 0x28 bytes, filter at +0x1A null; centre*, radius, flags)
+constexpr uint32_t kGroundQueryNext = 0x403150; // this (query): the entry's object, or 0; the distance at +0x24
+constexpr uint32_t kOriginalKinds = 0x47E9A8;   // the kinds: 0x12 bytes each, their flags at +0xA
 
 class Random
 {
@@ -209,6 +214,40 @@ public:
             data = keep(block);
         }
         slot(z, x, 2, data);
+    }
+
+    // A sub-block whose cells hold the lists given (their addresses, 0: none) and no tiles.
+    void subBlockObjects(uint16_t z, uint16_t x, const std::array<uint32_t, MapSubBlock::kCells>& lists)
+    {
+        std::vector<uint8_t> block(0x8A, 0);
+        for (size_t c = 0; c < MapSubBlock::kCells; ++c)
+        {
+            std::memcpy(block.data() + 0xE + 8 * c, &lists[c], 4);
+        }
+        slot(z, x, 2, keep(block));
+    }
+
+    // A cell's list in the original's layout (a vtable never called, count, capacity, next, then 0x10 bytes an entry:
+    // z, x, y, kind, heading, health, object).
+    uint32_t cellObjects(const CellList& list, const MapCells& cells, const std::vector<uint32_t>& objects)
+    {
+        std::vector<uint8_t> bytes(0xA + 0x10 * static_cast<size_t>(list.capacity), 0);
+        std::memcpy(bytes.data() + 4, &list.count, 2);
+        std::memcpy(bytes.data() + 6, &list.capacity, 2);
+        std::memcpy(bytes.data() + 8, &list.next, 2);
+        for (int32_t i = 0; i < list.capacity; ++i)
+        {
+            const CellEntry& e = const_cast<MapCells&>(cells).entry(list, i);
+            uint8_t* at = bytes.data() + 0xA + 0x10 * static_cast<size_t>(i);
+            std::memcpy(at + 0, &e.z, 2);
+            std::memcpy(at + 2, &e.x, 2);
+            std::memcpy(at + 4, &e.y, 2);
+            std::memcpy(at + 6, &e.kind, 2);
+            std::memcpy(at + 8, &e.heading, 2);
+            std::memcpy(at + 0xA, &e.health, 2);
+            std::memcpy(at + 0xC, &objects[static_cast<size_t>(i)], 4);
+        }
+        return address(keep(bytes));
     }
 
 private:
@@ -778,5 +817,114 @@ TEST_CASE("original: the coarse heights of the maps' regions and of tables made 
             compareAt(*ground, z, x, 0, "made");
         }
     }
+    compare.check();
+}
+
+TEST_CASE("original: the ground's query of the cells' objects, in its order and with its distances")
+{
+    if (!available())
+    {
+        return;
+    }
+    OriginalImage& image = original().image;
+    Comparison compare("ground query");
+    Random random;
+    OriginalMap memory(image);
+    // The kinds' flags, here and in the original's table (bit 15 for the sign-extended compare).
+    static reborn::data::ObjectKindTable kinds{};
+    for (uint16_t k = 1; k < 40; ++k)
+    {
+        kinds[k].flags = static_cast<uint16_t>(random.next() & 0x800F);
+        std::memcpy(image.bytesAt(kOriginalKinds + 0x12 * k + 0xA), &kinds[k].flags, 2);
+    }
+    // The cells of 3 x 3 sub-blocks around (0x100, 0x200), each with up to 14 entries added (a list grows by 8),
+    // some of them freed again.
+    static MapCells cells;
+    cells.reset(nullptr, &kinds, 3);
+    constexpr uint16_t kLowZ = 0xFC;
+    constexpr uint16_t kLowX = 0x1FC;
+    for (uint16_t bz = kLowZ; bz < kLowZ + 12; ++bz)
+    {
+        for (uint16_t bx = kLowX; bx < kLowX + 12; ++bx)
+        {
+            CellList& list = *cells.cell(bz, bx, true);
+            const int32_t count = random.range(0, 14);
+            for (int32_t i = 0; i < count; ++i)
+            {
+                cells.add(list, static_cast<uint16_t>(random.range(1, 39)),
+                          static_cast<int16_t>(random.range(-0x2000, 0x1FFF)),
+                          static_cast<int16_t>(random.range(-0x2000, 0x1FFF)),
+                          static_cast<int16_t>(random.range(0, 600)), static_cast<int16_t>(random.next()));
+                const int32_t freed = random.range(0, list.capacity - 1);
+                if (random.range(0, 4) == 0 && cells.entry(list, freed).kind != 0)
+                {
+                    cells.remove(list, freed); // (an entry in use: freeing a free one would spoil the count)
+                }
+            }
+        }
+    }
+    // The same lists in the original's cache, each entry's object a distinct address (never read without a filter).
+    std::map<const CellEntry*, uint32_t> objectOf;
+    uint32_t nextObject = 0x10000000;
+    for (uint16_t sz = kLowZ; sz < kLowZ + 12; sz = static_cast<uint16_t>(sz + 4))
+    {
+        for (uint16_t sx = kLowX; sx < kLowX + 12; sx = static_cast<uint16_t>(sx + 4))
+        {
+            std::array<uint32_t, MapSubBlock::kCells> lists{};
+            for (size_t c = 0; c < MapSubBlock::kCells; ++c)
+            {
+                const uint16_t bz = static_cast<uint16_t>(sz + (c & 3));
+                const uint16_t bx = static_cast<uint16_t>(sx + (c >> 2));
+                const CellList& list = *cells.cell(bz, bx, false);
+                if (list.capacity == 0)
+                {
+                    continue;
+                }
+                std::vector<uint32_t> objects;
+                for (int32_t i = 0; i < list.capacity; ++i)
+                {
+                    objects.push_back(nextObject);
+                    objectOf[&cells.entry(list, i)] = nextObject;
+                    nextObject += 0x10;
+                }
+                lists[c] = memory.cellObjects(list, cells, objects);
+            }
+            memory.subBlockObjects(sz, sx, lists);
+        }
+    }
+
+    constexpr uint16_t kFlags[] = {0, 1, 8, 9, 0x8000, 0x8008};
+    size_t found = 0;
+    for (int q = 0; q < 3000; ++q)
+    {
+        const int32_t low = (0x100 << 17) - 0x8000;
+        const reborn::core::fixed::Vector3i centre{random.range((0x200 << 17) - 0x8000, (0x204 << 17) + 0x8000),
+                                                   random.range(-1000, 80000),
+                                                   random.range(low, (0x104 << 17) + 0x8000)};
+        const int32_t radius = random.range(1, 0x28000);
+        const uint16_t flags = kFlags[q % 6];
+        std::array<uint32_t, 10> query{};
+        const int32_t point[3] = {centre.x, centre.y, centre.z};
+        const uint32_t args[3] = {address(point), static_cast<uint32_t>(radius), flags};
+        image.callThis(kGroundQueryInit, address(query.data()), args, 3);
+        GroundQuery ours(cells, kinds, centre, radius, flags);
+        for (int guard = 0; guard < 4096; ++guard)
+        {
+            const OriginalResult r = image.callThis(kGroundQueryNext, address(query.data()));
+            const bool more = ours.next();
+            compare.same(r.exception == 0 && (r.eax != 0) == more, "found or not");
+            if (r.eax == 0 || !more)
+            {
+                break;
+            }
+            ++found;
+            int32_t distance = 0;
+            std::memcpy(&distance, reinterpret_cast<const uint8_t*>(query.data()) + 0x24, 4);
+            compare.same(objectOf[&ours.entry()] == r.eax, "the entry");
+            compare.same(distance == ours.distance(), "the distance");
+        }
+    }
+    MESSAGE("ground query: " << found << " entries found");
+    CHECK(found > 1000);
     compare.check();
 }
