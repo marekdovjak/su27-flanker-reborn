@@ -17,8 +17,9 @@ program); the picture's part of the simulation's frame (M4 step 5): the time of 
 drawn poses predicted, the view keys and the cursor buttons handed to the views (`scene.md`), which write the look
 angles back; a flight in reborn's window (M4 step 10): its frames by the wall clock's pacing, the window's keys as the
 original's key messages make them, kept in the trace as its scripted controls. Not yet: the padlock, the ground point and the other values the picture writes ("What the simulation
-reads from the picture"), the AI aircraft and the ground units (M6), the weapons and the avionics (M6c), the keys'
-effects on those.
+reads from the picture"), the ground objects and units, the sides' contacts, the mission's targets, hits and craters,
+the AI aircraft flying their routes and the trails (**planned**, M6a: their sections below), the AI's and the air
+defence's decisions (M6b), the weapons and the avionics (M6c), the keys' effects on those.
 
 ## Scope
 
@@ -323,7 +324,7 @@ the events:
 - The first record's step is counted from the clock when the mission is read (`TrackPlayer::begin`, after the head's
   clock is set); a record is due when the clock equals it. The clock's jump of an empty world (above) can pass records
   by: they are never read (the clock does not come back), and the track never ends. In the game's tracks this happens
-  only where this code leaves the world empty: AI aircraft not made yet (16 of 124 tracks, M6b).
+  only where this code leaves the world empty: AI aircraft not made yet (16 of 124 tracks, M6a).
 - Each due record in the file's order: its keys through the key handler, each as the key queue holds it; once a view
   key (F1..F10, the numpad but its - and +, numpad * and /, NumLock, numpad 0 let go) came from the key queue while the
   track plays (the window's, or a script's), the track's own view keys are dropped from then on (`isTrackViewKey`,
@@ -363,7 +364,7 @@ the events:
    `0x1000`; down to 0); F (with a Shift only while the flaps are up), B (with a Shift only while the air brake is in)
    and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
    warnings (`flight-model.md` "The warnings").
-4. **Always**: T the two smoke trails (objects: **planned** with the effects, M6), S the pause (the clock's speed: 0,
+4. **Always**: T the two smoke trails (**planned**, M6a: "Trails"), S the pause (the clock's speed: 0,
    or 1 from any other; "The time loop"), the views (F1..F8, F10, F11 only while the mission allows the view keys;
    the numpad, numpad * and /, NumLock, F9, numpad 0 pressed and let go: handed to the views, `ViewKeys`, `scene.md`
    "The views"). Ctrl+A (2.) accelerates
@@ -456,10 +457,10 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   | Record | What the load does |
   |---|---|
   | 1, a flight group | read and scheduled ("Flight groups") |
-  | 2, a unit | by chance (`0x40`): one in eight is not there (a draw of 8 gives 0), else its skill is drawn up to its own; the unit itself, the destroyed wrecks and the static objects: **planned** (M6a) |
+  | 2, a unit | by chance (`0x40`): one in eight is not there (a draw of 8 gives 0), else its skill is drawn up to its own; the unit itself, the destroyed wrecks and the static objects: **planned** (M6a, "Ground objects and units") |
   | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail |
   | 10, the weather | the atmosphere and its copy; the cloud layer made once when the record has clouds (1): its height held to 64,000..`0x1F400` and written back, the clouds' generator seeded with the stamp and stepped 21 times for the 7 clouds' kinds and places |
-  | `0xC`, `0x15`, `0x16`, `0x1E` | the target marks, the map's hits and craters, the callsign: counted, **planned** |
+  | `0xC`, `0x15`, `0x16`, `0x1E` | the target marks, the map's hits and craters, the callsign: counted, **planned** (M6a, "The mission's targets, hits and craters"; the callsign with the debriefing, M6d) |
 
 ## Flight groups
 
@@ -480,7 +481,7 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   the runway of the nearest airfield (below), or again in `0x1F0` steps when it is busy; a task-4 group first needs an
   enemy aircraft near its point (else again in `0x200`; the side's contacts come with the AI). Each aircraft takes the
   group's running number (4 bits); the player's aircraft is placed (below) and added to the list; an AI aircraft is
-  **planned** (M6b) and only counted. Again in `0x1E0` steps while aircraft are left.
+  **planned** (M6a, "AI aircraft") and only counted. Again in `0x1E0` steps while aircraft are left.
 
 ## The airfields
 
@@ -522,6 +523,98 @@ field from step 0 on):
   the stores' masses, the stores' drag of the record's stations; the autopilot reset; the home airfield (the nearest
   to the route's last point) and its approach's entry 20 km out along its runway; on the ground the airfield it stands
   at; the switches' effects; with the head's "bare kind" flag and no stores' drag the kind becomes `0xFF`.
+
+## Ground objects and units
+
+**Planned** (M6a, `.claude/plans/roadmap-plan.md`); the facts **read** 2026-12-21. The original's ground objects,
+ground units and ships never move: they are made at the load and changed only by a hit (M6d). A unit record
+(`mission.md` "The records", type 2) is handled as the load reads it, in the file's order:
+
+- **Destroyed before the mission** (`0x80`): the record kept for the debriefing (M6d), and a ground object of the
+  record's kind placed and put into its map cell with health 0, out of the world (`0x8000` cleared, no id).
+- **Type `0xFF`**: a ground object of the record's kind: the identity turned to the record's heading at its place, its
+  flags the kind's (bits 12..14 left out) with `0x800` and `0x8000`, the kind's health, the record's side; added to the
+  world, so it takes the next id, and into its map cell. It takes no step: it goes to the still objects, not into the
+  trace (`verification.md` "Recording a reference" 3), and only the later objects' ids show it (`SWEEP1`'s eight take
+  the ids 2..9: its radar is 10 and its enemy aircraft 11, as the reference has them).
+- **Type below `0x1E`**: with `0x40` one in eight is not there and the skill is drawn ("A mission loaded"); the skill
+  held to the head's limits; its side's contacts made ("The sides' contacts"); then by the type's class
+  (`data.md` "The ground unit types"): with bit `0x10` first a SAM site, which links the radars and launchers near
+  it (M6b); then by the low 4 bits a combat unit (1: the guns, the SAM vehicles, every ship; a sensor, weapon mounts
+  and fire channels), a launcher (2), a launcher with a radar (3), a search (4), track (5) or search-and-track radar
+  (6), an early-warning radar (7); 0 makes nothing more. Each is added (an id). Its kind is the type's.
+- **The map cell**: any ground object added goes into the cell its position falls in (`>> 17` each way), its entry's
+  place the position less the block's origin `>> 3`, its heading from its axes, its kind and health; its height is
+  its kind's (the entry's, `<< 3` its position's), not the ground's; its flags' low 11 bits become the kind's. The
+  same routine would move an entry to another cell, but only the add and the destruction call it.
+- **A cell's object** (the map's own, `map.md` "The cells' objects") becomes a ground object when a query of the
+  ground's objects finds it (the target mark, the collision check, an area's damage, a SAM site's link): its entry's
+  kind, place, heading and health, in the world but never added (no id, in no list), tied to its entry.
+- **Random numbers at the load**: the chance and the skill above; a sensor's first search after a draw of `0x50`
+  steps and its type's period (none in `FM10` files: at once).
+- **The step**: a combat unit with health: its sensor's search ("The sides' contacts"), then what it does with its
+  targets, its fire channels and mounts (M6b); the radars and launchers by their parts the same way; an early-warning
+  radar only its search; a ground object nothing. A unit that sees nothing draws no random number.
+- **The picture**: a unit's state words (its sensor's antenna, its channels and mounts) for its model
+  (`scene.md` "The model's state words"); a ship's places for the outside view's numpad (`scene.md` "The views").
+
+## The sides' contacts
+
+**Planned** (M6a); **read** 2026-12-21. A table per side (0..4), made when a unit or a flight group of the side is
+read: an entry per enemy aircraft known, its id, the clock it was last seen at, its place and, when it moves, its
+heading. A sensor that sees an enemy aircraft reports it there (a ground unit's search here; the AWACS's and the AI's
+radars, M6b), and the radar's search tells the aircraft it sees by a message (the radar warning, `flight-model.md`
+"The warnings"). The side's event runs every `0xA8` steps: a side that knows every object (the table's flag `0x80`)
+refreshes each entry from its object and drops the gone; any other drops the entries not seen for `0xA8` steps and
+clears the object's mark of being known by that side. Read by a task-4 group's spawn ("Flight groups": an enemy
+aircraft of its side's table near its point) and by the AI's choice of targets (M6b).
+
+## The mission's targets, hits and craters
+
+**Planned** (M6a); **read** 2026-12-21.
+
+- **A target mark** (record `0xC`) is an event 3 steps after the load: the nearest ground object within 96,000 of its
+  point (the cells' objects included, "Ground objects and units") gets `0x40000`, and a side if it had none: the
+  player's for the mode 1, else the other (2 when the player's side is 1, else 1). The marks are also kept for the
+  debriefing (M6d).
+- **A map hit** (record `0x15`), applied as it is read: every cell's object of a known kind whose distance from the
+  hit (across, not up) is below the sum of its kind's radius and the hit's radius, `× 0x20`, loses the hit's damage;
+  at 0 or less its kind becomes its destroyed kind (`data.md` "The object kinds"; 0: it goes). Only the map blocks the
+  cache holds at that moment are touched ("What the simulation reads from the picture": the cache).
+- **A crater** (record `0x16`), placed as it is read: a cell's object of its kind at its place and heading, at the
+  ground's height.
+
+## AI aircraft
+
+**Planned** (M6a, their flight; their decisions M6b); **read** 2026-12-21.
+
+- **Made** by their flight group's spawn ("Flight groups") as the player's is, in the air or on a runway: a task-4
+  group (the ground alert) takes off only when its side's contacts hold an enemy aircraft near its point; at most two
+  together on a runway (the approach's place, `0x1F0` steps again when busy). The aircraft of a group are a flight: a
+  leader and its wingmen, each its place in the flight; the player's group makes its wingmen beside the player.
+- **Their step**, at the 1/16 s (an AI aircraft takes the 1/16 s step and the moves): the velocity from the nose and the
+  speed; every 16th step the air data at its height (the Mach number, the indicated speed), the speed held between its
+  least and most, the pitch limit from its type's pitch rate and corner speed, the fuel and the speed's change by the
+  wanted speed within limits; the terrain ahead looked at (a climb to clear it); then its mode, which sets the wanted
+  rates (roll, yaw, pitch) and the angle of attack, both held to limits; a mode that ends its waypoint moves to the next
+  (the route's end: the flight left); then the targets and the threats (M6b).
+- **Their moves**: the older modes once a step after the objects, the position on by the velocity, the rates eased
+  halfway to the wanted ones, the axes turned by them and made orthonormal; live flight (`FM15`) eight times a step on
+  the fine pose and position. Their drawn pose predicted as the others' ("The drawn poses").
+- **The modes** (13), set by the waypoint's kind as it is reached: a turning point flies the route (or, for a task
+  that patrols, air combat; the AWACS's orbit), 1 the take-off, 2 the landing (the approach, the final, the touchdown,
+  the roll-out, the end of its flight), 3..6 an attack with its weapon (M6b), 9 the wingmen on, 10 the wingmen let go;
+  a wingman's take-off, landing and wingmen on become the formation on its leader. M6a builds the route, the take-off,
+  the landing, the formation's keeping of its place and the wingmen let go; air combat, the attacks, the rockets, the
+  AWACS, the missile defence, the formation's engaging and the orders are M6b's, the destroyed mode M6d's.
+- **The fuel**: short of fuel, it says so by the radio and flies to its route's last point.
+
+## Trails
+
+**Planned** (M6a); **read** 2026-12-21. A trail is an object that follows another and keeps its last 40 places, a new
+one every 4th step, relative to itself; with its object gone it ages and is finished after 240 steps. The T key makes
+the player's two smoke trails (let go below a speed of 10 or above `0x294`); missiles (M6c) and burning engines (M6d)
+make theirs. Drawn by the picture from its places.
 
 ## A flight run headless
 

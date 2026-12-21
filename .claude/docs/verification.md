@@ -215,6 +215,30 @@ picture and the primitives the rasteriser was given.
   `frame-diff --manifest`: what the two runs disagree on is the frame's noise, and a pair whose 3D world differs
   inside the view, or whose final pictures or primitives differ, is looked into before it replaces the folder's.
 
+### M6a's references
+
+**Planned** (M6a, `.claude/plans/roadmap-plan.md`): the flights where the mission's objects exist and the AI aircraft
+fly their routes with no enemy in sight, so a whole flight checks M6a's systems alone (`sim.md` "Ground objects and
+units", "AI aircraft"). Chosen 2026-12-21 from the game's files (their records read: the groups' sides, tasks and
+waypoints, the units' types): no demo has a ground unit or a ship that moves (none does in the original), and every
+demo with an enemy aircraft fights.
+
+| Flight | File | Mode | Steps | Why |
+|---|---|---|---|---|
+| `AIR6` | `AIR6.TRK` | `FM10` | 7,802 | an AI Su-27 of the player's side, task 0, flying a route near the player's to a landing |
+| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player's group of four: three AI wingmen in formation, a landing |
+| `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | aerobatics with a wingman in formation (the same at 8 times, "Recording a reference" 7) |
+| `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | a four-ship from a far airfield (take-off, waypoints 9..11, landing), a solo AI, 42 still objects of three sides, a Shilka of the player's side; a reference only if its two runs agree |
+| `SHIP1` | `SHIP1.TRK` | `FM10` | to its first M6b difference | two ships, an early-warning radar, still objects, two ground-alert pairs |
+| `GATTACK4` | `GATTACK4.TRK` | `FM10` | to its first M6b..d difference | an S-300 site (a SAM site over its search radar, its track radar and five launchers), still objects |
+| `AIR6_ROUTE` | `AIR6.MIS` flown live | `FM15` | 3,200 | from its runway with `T_FTOFF_CLIMB`'s keys (checked to climb clear) and T twice; the AI Su-27 in the air flying its 11 points at 128 Hz |
+| `KVOTCHUR_TURNS` | `KVOTCHUR.TRK` flown live | `FM15` | 3,200 | `T_FREEF_TURNS`'s keys; the three wingmen through the turns (a track's file flown is its mission: its steps are not read, `mission.md`) |
+
+`SWEEP1` is recorded again with the new fields (`trace.md` "The other objects' fields"); the tracks at 8 times the
+speed, the live flights at the normal speed with the seed 1234 and the split 0, each twice. Frames (as "The reference
+frames"): `AIR6`, `AIR6_ROUTE`, `KVOTCHUR_TURNS`, every 80th step, in the views they fly in and in F2, at the normal
+speed. A track whose player reaches the navigation's modes (M6c) is compared up to there.
+
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same

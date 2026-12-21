@@ -124,6 +124,7 @@ _Last updated: 2026-12-19_
     the wheel (a pinch) brings it nearer or farther, smoothly, beside the numpad's steps; picture-only (the
     simulation reads only the cockpit's look angles). On in the modern style, a setting off by default in the
     original style; touch on the desktop through SDL now, on the phones with M7 and M8.
+- **M6a's steps written** (2026-12-21, below).
 
 ## M0: the Symbian question
 
@@ -786,7 +787,8 @@ flight) with M9; replays of our own flights with M6g (`verification.md` "Record 
 Each part ends when no reference flight's first difference lies in its systems (`tools/trace-diff` names the object
 and the field) and the frames compare wherever it draws; its flights join the gate.
 
-- M6a: the world: the objects, the mission's events, ground units and ships moving.
+- M6a: the world: the objects, the mission's events, the ground units and ships placed, the AI aircraft flying
+  their routes (below; the original's ground units and ships never move).
 - M6b: AI: aircraft, air defence, their decisions.
 - M6c: avionics and weapons: radar, EOS, fire control, missiles, guns, bombs.
 - M6d: hits, damage, crashes, the end of the flight, the debriefing byte for byte.
@@ -800,6 +802,119 @@ and the field) and the frames compare wherever it draws; its flights join the ga
   into the flight's own track so a replay switches at the same step (such a track no longer plays in the original).
 - M6g: every set of reference flights the same (the demos, the New missions tracks, the live flights) and every
   mission of the game flies; record and replay of our own flights.
+
+The order proposed (Marek decides): M6a, then M6c and M6d on the demos where the player attacks still targets alone
+(`CAS_*`, `GATTACK1..3`, `PINPOINT`: weapons and hits without AI), then M6b on the demos with AI (`SWEEP*`, `SHIP*`),
+then M6e, M6f, M6g; M6h judged after.
+
+### M6a: the world, its objects and events, the AI aircraft flying their routes
+
+What is there from M5: the object list with its ids, buckets, still objects and messages, the events by their time,
+the clock and the step of both modes (`sim.md`); a mission loaded with its head, the flight groups as events (the
+player's aircraft made and placed, an AI aircraft only counted), the failures, the weather; the unit records, the
+target marks, the map's hits and craters read by `data` (`mission.md`) but not loaded; the object kinds (`data.md`),
+the aircraft types' kind, flags, height and stations, the airfields and the runway's claim (`sim.md` "The
+airfields"); the ground's and a region's coarse height, the cells' objects read (`map.md`); the trace's object fields
+for every object (`trace.md`); the drawn poses and the snapshot with every object's pose, the player's state words
+(`scene.md`), both renderers drawing any object of the snapshot by its kind's model. Of the references only `SWEEP1`
+has other objects (8 still objects behind ids 2..9, an early-warning radar with id 10 from step 0, an enemy Su-27 with
+id 11 from step 1 that takes off and fights, then missiles, trails, explosions): its first difference is the radar at
+step 0 (`verification.md` "The simulation's gate"); no reference has an object of the mission move in the frames.
+
+What M6a needs from the original (**read** 2026-12-21; the facts in `sim.md`'s planned sections "Ground objects and
+units", "The sides' contacts", "The mission's targets, hits and craters", "AI aircraft", "Trails"):
+
+- **The ground units and ships never move.** A unit record makes, as it is read, a ground object of its kind (type
+  `0xFF`: a still object in its map cell), a wreck (destroyed before the mission), or a ground unit of one of 30 types
+  in `FSIM.LBB` by its class: a combat unit (the guns, the SAM vehicles and every ship), a launcher, a launcher with a
+  radar, a search, track or search-and-track radar, an early-warning radar, with a SAM site over some. Every one takes
+  an id in the file's order, the still ones too; a unit by chance and its skill draw random numbers, and a sensor's
+  first search a random delay (not in `FM10`). Their step is their sensor's search and their fire (M6b). What moves is
+  the aircraft, the weapons, the effects and the trails.
+- **The AI aircraft**: made by their group's spawn (in the air, on a runway, a task-4 group only when its side's
+  contacts hold an enemy near its point), flown by a flight model of their own (the speed held between limits by the
+  indicated speed, the pitch limit by the corner speed, the rates eased halfway to the wanted ones, the older move
+  once a step, the 128 Hz move eight times) and by 13 modes, of which the route, the take-off, the landing, the
+  formation on a leader and the wingmen let go are M6a's; their route's waypoint kinds pick the mode; the terrain
+  ahead, the fuel.
+- **The world's bookkeeping**: the sides' contacts (a table per side its radars report into, refreshed by an event
+  every `0xA8` steps); the target marks (3 steps after the load the nearest ground object made the mission's target);
+  the map's hits and craters applied at the load; a cell's object made a ground object when a query finds it; the
+  trails (the T key's smoke, and those that follow missiles and burning engines) as objects.
+
+**The boundary with M6b**: M6a has an AI aircraft's flight (its flight model, its moves, the route modes, the
+formation's keeping of its place, the terrain, the fuel, the flight's links) and a ground unit's existence and its
+sensor's search (what it sees, reported to its side's contacts and to the aircraft it sees); M6b what each does with
+what it sees: the target's choice, the combat modes (air combat, attack, rockets, missile defence, the AWACS), the
+formation's engaging, the orders and the radio, a unit's targets, fire channels and launches. An AI aircraft whose
+task patrols (CAP, sweep, escort) flies air combat at a turning point: M6b. The weapons they fire are M6c's, a hit
+M6d's. A track's first difference in M6b's systems is an AI aircraft's or a unit's first target.
+
+**The reference flights** (`verification.md` "M6a's references", planned): the existing four stay whole (`AIR1`, the
+two live flights) and `SWEEP1` moves on to its first difference past M6a's systems (its enemy's first target, or step
+70, the player's navigation, M6c); M4's frames stay at 0. New recordings, each twice, by the developer's harness
+(`verification.md` "Recording a reference"), with the AI's and the units' fields (`trace.md`, planned):
+
+| Flight | File | Mode | Steps | What it checks |
+|---|---|---|---|---|
+| `AIR6` | `AIR6.TRK` | `FM10` | 7,802 | an AI Su-27 of the player's side flying its route to a landing beside the player |
+| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player leading three AI wingmen in formation, a landing |
+| `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | the player's aerobatics with a wingman in formation |
+| `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: a four-ship taking off far away, a solo AI, 42 still objects of three sides, a friendly Shilka; a reference only if its two runs agree |
+| `SHIP1`, `GATTACK4` | `SHIP1.TRK`, `GATTACK4.TRK` | `FM10` | to their first M6b..d difference | ships, an early-warning radar and still objects; an S-300 site over its launchers and radars: every class placed |
+| `AIR6_ROUTE` | `AIR6.MIS` flown live | `FM15` | 3,200 | `T_FTOFF_CLIMB`'s take-off script from its runway, T twice (the smoke on and off), the AI Su-27 flying its route at 128 Hz |
+| `KVOTCHUR_TURNS` | `KVOTCHUR.TRK` flown live as a mission | `FM15` | 3,200 | `T_FREEF_TURNS`'s script: three wingmen holding formation through the turns |
+
+The tracks at 8 times the speed, the live flights at the normal speed with the seed 1234 and the split 0; `SWEEP1`
+again with the new fields; the frames (every 80th step, the views flown and F2) of `AIR6`, `AIR6_ROUTE` and
+`KVOTCHUR_TURNS` at the normal speed. A track whose player reaches the navigation's modes (M6c) first is compared up
+to there; the live flights avoid them.
+
+The steps (1 and 2 do not depend on each other and can go at once; 3 and 5 need 2 and can go at once; 4 needs 3; 6
+needs 5 (its task-4 spawn also 4); 7 needs 6 and 1's live flights; 8 can go beside 3 to 6; 9 needs 3, 5, 8 and 1's
+frames; 10 needs 6, 7 and 9):
+
+1. **The references for M6a recorded** (Marek or the orchestrator, the harness): the recorder writes the AI's and the
+   units' fields; the flights of the table twice each. Checked: each pair under `trace-diff` and `frame-diff`, the
+   four M2 references unchanged in their old fields. Docs: `verification.md`, `trace.md`.
+2. **The world's tables** (`data`): the ground unit types, their radar types, weapon mounts and fire channels; the
+   aircraft types' AI fields (speeds, rates, climb). Tests: PE files the tests write; every type of SCE 1.5 read. Docs:
+   `data.md`.
+3. **Ground objects and units placed** (`sim`): every class made from its record (ids, flags, health, side, its map
+   cell and height, random draws), wrecks, still objects, the map's hits and craters, the target marks, a cell's object
+   found by a query. Checked: `SWEEP1`, `SHIP1`, `GATTACK4` at step 0; the original's routines (x86). Docs: `sim.md`.
+4. **The sensors' search and the sides' contacts** (`sim`): a unit's sensor (its delay, antenna, range, the line of
+   sight), the early-warning radar's step, the contacts' table and its event, the radar's message to an aircraft it
+   sees. Checked: `SWEEP1` and `SHIP1` up to a unit's first target; the routines (x86). Docs: `sim.md`.
+5. **AI aircraft made and flying** (`sim`): the spawn's AI part (in the air, the take-off's place, the flight's links),
+   the AI's flight model, its two moves, its drawn pose. Checked: `AIR6` to its first waypoint; the routines over random
+   states (x86). Docs: `sim.md`, `flight-model.md` (its boundary).
+6. **The route modes** (`sim`): route, take-off, landing to the end of its flight, formation, wingmen let go, the
+   waypoints' kinds, the terrain ahead, the fuel. Checked: `AIR6`, `KVOTCHUR`, `AEROS_D`, `SHOW_96` whole. Docs:
+   `sim.md`.
+7. **The AI in live flight** (`sim`): the 128 Hz move and the branches that check `FM15`. Checked: `AIR6_ROUTE` and
+   `KVOTCHUR_TURNS` whole. Docs: `sim.md`.
+8. **Trails** (`sim`): the trail object (its points, its end), the T key's two smoke trails. Checked: `AIR6_ROUTE`'s
+   T; the routine (x86). Docs: `sim.md`.
+9. **The picture of the world** (`scene`, `render/classic`, `render/modern`): the AI aircraft's and the units' state
+   words, the trails drawn; the new frames (`frame-*` at 0), `modern-agree-*` for them; the smooth motion measured
+   again on the AI (`tools/smooth-measure`). Docs: `scene.md`, `render-classic.md`, `render-modern.md`,
+   `verification.md`.
+10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on Windows, Linux, the Mac, Symbian A and B
+    (EKA2L1, the E7, the 808); the worst step against the budget, also of the largest mission flown (`New missions`'
+    `TB_VS_MB` tracks: 736 units). Docs: `verification.md`, `build.md`.
+
+Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests, a change in `scene` or the
+renderers the `frame-*`, `modern-agree-*` and independence tests, before it lands.
+
+Done when `AIR6`, `KVOTCHUR`, `AEROS_D` (and `SHOW_96` if it is a reference), `AIR6_ROUTE` and `KVOTCHUR_TURNS` give
+their references' state at every step and field, the AI's and the units' fields included (`trace-diff` exit 0, no
+noise); `SWEEP1`, `SHIP1` and `GATTACK4` agree up to a first difference that `trace-diff` names in M6b's, M6c's or
+M6d's systems (the object and the field, the cause in `verification.md`'s table, the step in `tests/tracks/`); `AIR1`
+and the live flights stay whole; the frames of the new flights have the original's 3D world pixel for pixel in both
+views (`frame-*` at 0) and `modern-agree-*` holds for them; every track of the game plays to its end or to such a
+first cause (none left empty by a missing AI aircraft); the same on every platform; the worst step on the E7 fits the
+budget (M6a's gate).
 
 ## Later, each with its own plan
 

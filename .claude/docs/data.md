@@ -94,6 +94,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the aircraft types | `0x4663E0` | 14 records of `0x63` bytes: kind (32 bits, `+0`), flags (`+4`; `0x100` the group's aircraft made together), name (`+8`), the height on the ground (`+0x3B`), the stations' layout (`+0x5B`; its first 16 bits the count of stations, the model's stores' words: `scene.md` "The frame snapshot") | `readSimTables` |
 | the airfields | `0x463708` | 6 addresses of records of `0x80` bytes: when the runway is free again (`+6`), the reference point (`+0xA`), the length to the touchdown (`+0x16`), the heading (`+0x1E`, 16 bits) | `readSimTables` |
 | the sixth airfield of the files below `FM15` | `0x463608` | one such record | `readSimTables` |
+| the ground unit types | `0x468B90` | 30 records of `0x24` bytes: the kind (16 bits, `+0`), the name (`+2`), the class (`+0x12`, "The ground unit types"), the sensor's radar type (`+0x14`, an address), the weapon mounts (a count `+0x18`, an address `+0x1A`), the fire channels' radar types (a count `+0x1E`, an address `+0x20`) | **planned** (M6a) |
 | the weapon types | `0x467D30` | 70 addresses (0: none) of records: the category in the kind's bits 8..15 (`+1`), the mass (`+0x1E`), the drag (`+0x22`, a byte), the pylon's kind (`+0x23`), the shot's kind (`+0x2D`) | `readSimTables` |
 | the gear's contact | `0x463B84` | the flight path's height on the ground, the drawn pose's height (32-bit), the contact point (3 × 16-bit) | `readSimTables` |
 | the moving parts' travel | `0x465948` | 7 × 16-bit | `readSimTables` |
@@ -154,6 +155,17 @@ and asks a `ShapeLookup` of the caller for each model (`sim`'s `loadGameData` gi
 1.5 keeps 361 of its 362 kinds (**verified** 2026-12-19). Tests (`tests/unit/data/ObjectKindsTests.cpp`): a list
 written by the test, models found, missing and damaged, the 362-kind limit, a list cut short or without its end, a
 name without its end.
+
+## The ground unit types
+
+**Planned** (M6a, `sim.md` "Ground objects and units"); **read** 2026-12-21. A unit record's type below `0x1E` indexes
+`FSIM.LBB`'s ground unit types. The class's low 4 bits pick what the load makes: 1 a combat unit, 2 a launcher, 3 a
+launcher with a radar, 4 a search radar, 5 a track radar, 6 a search-and-track radar, 7 an early-warning radar; bit
+`0x10` puts a SAM site over it. SCE 1.5's 30 types: 19 combat units (the guns, the short-range SAM vehicles and every
+ship), 3 launchers, 1 launcher with a radar, 2 search radars and 1 search-and-track radar each under a SAM site, 1
+track radar, 3 early-warning radars. The radar types, the mounts' entries and their weapons are records the addresses
+point at, read with them; the aircraft types' fields the AI flies by (its speeds, rates, climb) join the aircraft
+types' row with M6a.
 
 ## The settings
 

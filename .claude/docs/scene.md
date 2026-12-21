@@ -475,7 +475,9 @@ object gives its model 0x1C state words, read as its colour slots by its colour 
 | 17 | the Mach number |
 | 18.. | the pylons' kinds of the stations 1 to the type's count of stations less one (0: empty) |
 
-Other objects give no words yet: theirs come with their simulation (**planned**).
+Other objects give no words yet: theirs come with their simulation (**planned**: an AI aircraft's from its own state
+and a ground unit's from its sensor's antenna, its channels and mounts in M6a, `sim.md` "AI aircraft", "Ground objects
+and units"; the weapons' in M6c, the effects' in M6d).
 
 ## Tests
 
