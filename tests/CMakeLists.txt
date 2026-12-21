@@ -695,3 +695,13 @@ if(REBORN_BUILD_APP)
     set_tests_properties(app-capture-pcx-equal PROPERTIES FIXTURES_REQUIRED capture-pcx)
   endif()
 endif()
+
+# The tests that open a GL context take one lock, so they run one at a time: several contexts at once, each with
+# multisampling, a stencil and capture targets, crashed the graphics driver of the developer's notebook (Intel Iris Xe:
+# a bug check 0x10E in Windows' video memory manager) twice (build.md "Traps").
+get_property(reborn_tests DIRECTORY PROPERTY TESTS)
+foreach(test IN LISTS reborn_tests)
+  if(test MATCHES "^(gl|modern-agree-|app-window-|app-game$|app-view$|app-play|app-capture-)")
+    set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu)
+  endif()
+endforeach()

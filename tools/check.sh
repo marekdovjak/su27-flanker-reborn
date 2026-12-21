@@ -19,6 +19,8 @@
 # the Linux and Mac parts build no app.
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
 set -uo pipefail
+# At most 4 jobs in a build or a test run: the notebook stays usable (the developer works on it meanwhile).
+export CMAKE_BUILD_PARALLEL_LEVEL=4 CTEST_PARALLEL_LEVEL=4
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
 logs="$repo/build/check"
@@ -112,7 +114,7 @@ part_windows() {
     # Release first: its pictures are the base.
     for config in release debug; do
         msvc_build msvc cmake --build --preset windows-msvc-x64-$config || return 1
-        msvc ctest --preset windows-msvc-x64-$config -j 8 || return 1
+        msvc ctest --preset windows-msvc-x64-$config -j 4 || return 1
     done
     compare_pictures build/windows-msvc-x64/tests/frames/Debug
 }
