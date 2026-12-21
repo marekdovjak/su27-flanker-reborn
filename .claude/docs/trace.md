@@ -257,8 +257,9 @@ The AI aircraft's, the ground units' and the trails' own state (M6a step 1): obj
 every object has them and those that hold nothing for it are 0 (an object of another class: all of a group 0), named
 so that `trace-diff` names an AI aircraft's or a unit's first wrong inner value (`sim.md` "AI aircraft", "Ground
 objects and units", "Trails"). The recorder writes them from M6a step 1 (**verified** 2026-12-21: the old fields of
-every flight the same as before), this program's simulation as M6a's steps land. The types are the widths the
-original keeps; the meanings **read** unless marked. A field of a part the class has not (a launcher has no sensor)
+every flight the same as before), this program's simulation as M6a's steps land: the `ai.*` fields from M6a step 5
+(`TraceRecorder`; 0 for any object not an AI aircraft), `unit.*` and `trail.*` not yet (`trace-diff` notes them).
+The types are the widths the original keeps; the meanings **read** unless marked. A field of a part the class has not (a launcher has no sensor)
 is 0. An object reference is written as the id of the object it holds, 0 for none.
 
 | Name | Type | What |

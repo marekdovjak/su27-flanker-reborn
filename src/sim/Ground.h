@@ -4,6 +4,7 @@
 // kept in a small cache; which blocks are kept never changes a result.
 #pragma once
 
+#include "core/Pose.h"
 #include "core/Types.h"
 #include "core/X86.h"
 #include "data/Map.h"
@@ -74,6 +75,10 @@ public:
 
     // The coarse height of the region's cell or quarter under the world point (z, x); 0 without the region's heights.
     RegionHeight regionHeight(int32_t z, int32_t x, RegionDetail detail);
+
+    // The highest coarse height (the 4 km cells' values as the region's table holds them, not clamped, from 0) of the
+    // cells the segment from..to crosses, a cell at a time from from's to to's, in world units.
+    int32_t maxHeightAlong(const core::fixed::Vector3i& from, const core::fixed::Vector3i& to);
 
     // The first damaged block met (taken as absent, where the original ends the game): its error and file name.
     data::MapError error() const

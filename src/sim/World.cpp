@@ -81,6 +81,16 @@ FailureEvent* World::newFailure()
     return failureCount_ < failures_.size() ? &failures_[failureCount_++] : nullptr;
 }
 
+AiAircraft* World::newAiAircraft()
+{
+    return aiStore != nullptr ? aiStore->newAircraft() : nullptr;
+}
+
+const AiAircraft* World::asAiAircraft(const SimObject* object) const
+{
+    return aiStore != nullptr ? aiStore->find(object) : nullptr;
+}
+
 GroundObject* World::newGroundObject()
 {
     return groundStore != nullptr ? groundStore->newObject() : nullptr;
@@ -188,6 +198,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     if (groundStore != nullptr)
     {
         groundStore->reset(options.mapFiles, &game.kinds, game.objectDetail);
+    }
+    aiStore = options.aiStore;
+    if (aiStore != nullptr)
+    {
+        aiStore->reset();
     }
     applyHeader(missionHead);
 

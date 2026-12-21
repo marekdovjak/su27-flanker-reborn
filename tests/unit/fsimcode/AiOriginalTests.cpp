@@ -1,0 +1,699 @@
+// sim's AI aircraft against the original's own routines, run from the player's FSIM.LBB (Windows x86, with the game
+// folder given to CMake as REBORN_GAME_DIR; without it the cases say so and pass): the two moves (the older one and the
+// 128 Hz one), the flying's building blocks (level the wings, roll to the wanted up, climb to a height, turn to a
+// point, fly to a point) and the route over random states (.claude/docs/sim.md "AI aircraft"). The original's routines
+// take the aircraft as their object: the tests write the same state into an object of the original's layout and into
+// this code's aircraft, run both and compare every field.
+#include "core/Pose.h"
+#include "data/FsimTables.h"
+#include "data/SimTables.h"
+#include "sim/AiAircraft.h"
+#include "sim/GameData.h"
+#include "sim/World.h"
+#include "unit/fsimcode/OriginalImage.h"
+
+#include <doctest/doctest.h>
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include <float.h>
+
+#include <array>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace reborn;
+using namespace reborn::core;
+using namespace reborn::core::fixed;
+using namespace reborn::sim;
+using reborn::test::OriginalImage;
+using reborn::test::OriginalResult;
+
+namespace
+{
+// The routines' places in SCE 1.5's FSIM.LBB (all thiscall: the aircraft in ecx).
+constexpr uint32_t kOldStep = 0x4340E0;
+constexpr uint32_t kFlightModelStep = 0x434240;
+constexpr uint32_t kLevelOff = 0x4440D0;
+constexpr uint32_t kRollToWantedUp = 0x4442B0;
+constexpr uint32_t kClimbTo = 0x4443C0; // (height, pitch)
+constexpr uint32_t kTurnTo = 0x444750;  // (Vec3i* point)
+constexpr uint32_t kFlyTo = 0x444C70;   // (Vec3i* point)
+constexpr uint32_t kModeRoute = 0x4430F0;
+
+// The globals.
+constexpr uint32_t kAiAircraftVtable = 0x45E710;
+constexpr uint32_t kAircraftTypes = 0x4663E0; // 14 of 0x63 bytes
+constexpr uint32_t kAircraftTypeSize = 0x63;
+constexpr uint32_t kFormatVersion = 0x4643F8;
+constexpr uint32_t kFtolImport = 0x51C488;
+constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 0x35314D46}; // "FM10".."FM15"
+
+// The original's AI aircraft: its size and the fields' places.
+constexpr size_t kObjectSize = 0x256;
+namespace at
+{
+constexpr uint32_t kVtable = 0x0;
+constexpr uint32_t kRefCount = 0x4;
+constexpr uint32_t kPose = 0x13; // axes, then the position at +0x12
+constexpr uint32_t kPoseFine = 0x4F;
+constexpr uint32_t kSpeed = 0x91;
+constexpr uint32_t kVelocity = 0x95;
+constexpr uint32_t kAircraftVelocity = 0x9B;
+constexpr uint32_t kAlpha = 0xEB;
+constexpr uint32_t kBeta = 0xED;
+constexpr uint32_t kIndicatedSpeed = 0xEF;
+constexpr uint32_t kMach = 0xF1;
+constexpr uint32_t kRates = 0xF3;
+constexpr uint32_t kType = 0xFB; // a pointer
+constexpr uint32_t kWaypoint = 0xFF;
+constexpr uint32_t kWaypointCount = 0x101;
+constexpr uint32_t kRoute = 0x103; // a pointer
+constexpr uint32_t kSwitchesOn = 0x107;
+constexpr uint32_t kFlightFlags = 0x17B;
+constexpr uint32_t kCollision = 0x182; // countdown, then flags, ground, cell objects, objects (bytes)
+constexpr uint32_t kSkillShift = 0x188;
+constexpr uint32_t kReactionTime = 0x18C;
+constexpr uint32_t kPitchLimitBase = 0x190;
+constexpr uint32_t kReaimIn = 0x194;
+constexpr uint32_t kManoeuvreTime = 0x198;
+constexpr uint32_t kFuel = 0x19C;
+constexpr uint32_t kTerrainIn = 0x1A0;
+constexpr uint32_t kWantedHeight = 0x1A4;
+constexpr uint32_t kToPoint = 0x1BC;
+constexpr uint32_t kWantedUp = 0x1C2;
+constexpr uint32_t kWantedSpeed = 0x1C8;
+constexpr uint32_t kPitchLimit = 0x1CC;
+constexpr uint32_t kMinSpeed = 0x1D0;
+constexpr uint32_t kMaxSpeed = 0x1D4;
+constexpr uint32_t kModeStep = 0x1D8;
+constexpr uint32_t kNearPoint = 0x1DC;
+constexpr uint32_t kManoeuvre = 0x1E0;
+constexpr uint32_t kPhase = 0x1E4;
+constexpr uint32_t kTurnStep = 0x1E8;
+constexpr uint32_t kSlowIn = 0x1EC;
+constexpr uint32_t kAccel = 0x1F0;
+constexpr uint32_t kTrimAlpha = 0x1F4;
+constexpr uint32_t kWantedRates = 0x1F8;
+constexpr uint32_t kTargetDistance = 0x1FE;
+constexpr uint32_t kStartHeight = 0x202;
+constexpr uint32_t kAimPoint = 0x206;
+constexpr uint32_t kFinalDistance = 0x212;
+constexpr uint32_t kAiFlags = 0x216;
+constexpr uint32_t kMode = 0x242;
+} // namespace at
+
+class Random
+{
+public:
+    uint32_t next()
+    {
+        state_ ^= state_ << 13;
+        state_ ^= state_ >> 17;
+        state_ ^= state_ << 5;
+        return state_;
+    }
+    int32_t range(int32_t low, int32_t high) // low..high
+    {
+        return low + static_cast<int32_t>(next() % static_cast<uint32_t>(high - low + 1));
+    }
+    bool chance(uint32_t percent)
+    {
+        return next() % 100 < percent;
+    }
+
+private:
+    uint32_t state_ = 0x6A09E667u;
+};
+
+std::string text(const char* format, ...)
+{
+    char buffer[512];
+    va_list arguments;
+    va_start(arguments, format);
+    std::vsnprintf(buffer, sizeof buffer, format, arguments);
+    va_end(arguments);
+    return buffer;
+}
+
+// The comparison of many calls: counts them and the differences, keeps the first difference's description.
+class Comparison
+{
+public:
+    explicit Comparison(const char* name) : name_(name) {}
+
+    void call()
+    {
+        ++calls_;
+    }
+    void skip()
+    {
+        ++skipped_;
+    }
+    void same(int64_t ours, int64_t theirs, const char* field, uint64_t call)
+    {
+        if (ours == theirs)
+        {
+            return;
+        }
+        if (call != lastDifferent_)
+        {
+            lastDifferent_ = call;
+            ++differences_;
+        }
+        if (first_.empty())
+        {
+            first_ = text("call %llu, %s: ours %lld, the original's %lld", static_cast<unsigned long long>(call), field,
+                          static_cast<long long>(ours), static_cast<long long>(theirs));
+        }
+    }
+
+    void check() const
+    {
+        MESSAGE(std::string(name_) << ": " << calls_ << " calls, " << skipped_ << " skipped (a division fault)");
+        if (differences_ != 0)
+        {
+            MESSAGE(std::string(name_) << ": " << differences_ << " differ, the first: " << first_);
+        }
+        CHECK(calls_ > skipped_);
+        CHECK(differences_ == 0);
+    }
+
+private:
+    const char* name_;
+    uint64_t calls_ = 0;
+    uint64_t skipped_ = 0;
+    uint64_t differences_ = 0;
+    uint64_t lastDifferent_ = ~uint64_t{0};
+    std::string first_;
+};
+
+uint32_t address(const void* p)
+{
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
+
+std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
+{
+    std::FILE* file = nullptr;
+    if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
+    {
+        return std::nullopt;
+    }
+    std::vector<uint8_t> bytes;
+    uint8_t buffer[65536];
+    size_t got = 0;
+    while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
+    {
+        bytes.insert(bytes.end(), buffer, buffer + got);
+    }
+    std::fclose(file);
+    return bytes;
+}
+
+// The game's FSIM.LBB mapped once, its tables as data reads them, and a world made of them.
+struct Original
+{
+    OriginalImage image;
+    GameData game;
+    std::unique_ptr<World> world;
+    std::string error;
+
+    template <typename T>
+    void put(uint32_t place, const T& value)
+    {
+        std::memcpy(image.bytesAt(place), &value, sizeof(T));
+    }
+    uint32_t mapped(uint32_t place)
+    {
+        return address(image.bytesAt(place));
+    }
+};
+
+Original& original()
+{
+    static Original* loaded = []
+    {
+        Original* o = new Original;
+        const std::string folder = reborn::test::gameFolder();
+        if (folder.empty())
+        {
+            o->error = "no game folder (REBORN_GAME_DIR)";
+            return o;
+        }
+        const std::string path = folder + "/FSIM.LBB";
+        if (!o->image.load(path))
+        {
+            o->error = o->image.error();
+            return o;
+        }
+        const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
+        const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
+        const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
+        if (!trig || !tables)
+        {
+            o->error = path + ": the tables cannot be read";
+            return o;
+        }
+        o->game.trig = *trig;
+        o->game.tables = *tables;
+        o->world = std::make_unique<World>(o->game);
+        // The fine axes' orthonormalisation calls the _ftol import: MSVCRT's own.
+        const HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
+        void* ftol = msvcrt != nullptr ? reinterpret_cast<void*>(GetProcAddress(msvcrt, "_ftol")) : nullptr;
+        if (ftol == nullptr)
+        {
+            o->error = "msvcrt.dll's _ftol not found";
+            return o;
+        }
+        o->put<uint32_t>(kFtolImport, address(ftol));
+        return o;
+    }();
+    return *loaded;
+}
+
+bool available()
+{
+    if (!original().error.empty())
+    {
+        MESSAGE("skipped: " << original().error);
+        return false;
+    }
+    return true;
+}
+
+// The x87 FPU as the original's start-up sets it for the time of a test: a double's precision, rounding to nearest.
+class FpuAsTheGame
+{
+public:
+    FpuAsTheGame()
+    {
+        _controlfp_s(&saved_, 0, 0);
+        unsigned int unused = 0;
+        _controlfp_s(&unused, _PC_53 | _RC_NEAR, _MCW_PC | _MCW_RC);
+    }
+    FpuAsTheGame(const FpuAsTheGame&) = delete;
+    FpuAsTheGame& operator=(const FpuAsTheGame&) = delete;
+    ~FpuAsTheGame()
+    {
+        unsigned int unused = 0;
+        _controlfp_s(&unused, saved_, _MCW_PC | _MCW_RC);
+    }
+
+private:
+    unsigned int saved_ = 0;
+};
+
+// One field of the aircraft as the original holds it: its name, place, size in bytes, and this code's value.
+struct Field
+{
+    std::string name;
+    uint32_t place;
+    uint32_t size; // 1, 2 or 4
+    int64_t value;
+};
+
+void addVector(std::vector<Field>& out, const char* name, uint32_t place, const Vector3s& v)
+{
+    out.push_back({std::string(name) + ".x", place, 2, v.x});
+    out.push_back({std::string(name) + ".y", place + 2, 2, v.y});
+    out.push_back({std::string(name) + ".z", place + 4, 2, v.z});
+}
+
+void addVector(std::vector<Field>& out, const char* name, uint32_t place, const Vector3i& v)
+{
+    out.push_back({std::string(name) + ".x", place, 4, v.x});
+    out.push_back({std::string(name) + ".y", place + 4, 4, v.y});
+    out.push_back({std::string(name) + ".z", place + 8, 4, v.z});
+}
+
+// Every field the routines read or write.
+std::vector<Field> fieldsOf(const AiAircraft& a)
+{
+    std::vector<Field> f;
+    for (uint32_t i = 0; i < 3; ++i)
+    {
+        addVector(f, ("pose.axis" + std::to_string(i)).c_str(), at::kPose + 6 * i, a.pose.axes.axis[i]);
+        addVector(f, ("fine.axis" + std::to_string(i)).c_str(), at::kPoseFine + 12 * i, a.poseFine.axes.axis[i]);
+    }
+    addVector(f, "pose.position", at::kPose + 0x12, a.pose.position);
+    addVector(f, "fine.position", at::kPoseFine + 0x24, a.poseFine.position);
+    f.push_back({"speed", at::kSpeed, 4, a.speed});
+    addVector(f, "velocity", at::kVelocity, a.velocity);
+    addVector(f, "aircraftVelocity", at::kAircraftVelocity, a.aircraftVelocity);
+    f.push_back({"alpha", at::kAlpha, 2, a.alpha});
+    f.push_back({"beta", at::kBeta, 2, a.beta});
+    f.push_back({"indicatedSpeed", at::kIndicatedSpeed, 2, a.indicatedSpeed});
+    f.push_back({"mach", at::kMach, 2, a.mach});
+    addVector(f, "rates", at::kRates, a.rates);
+    f.push_back({"waypoint", at::kWaypoint, 2, a.waypoint});
+    f.push_back({"waypointCount", at::kWaypointCount, 2, a.waypointCount});
+    f.push_back({"switches.on", at::kSwitchesOn, 2, a.switches.on});
+    f.push_back({"flightFlags", at::kFlightFlags, 2, a.flightFlags});
+    f.push_back({"collision.countdown", at::kCollision, 2, a.collision.countdown});
+    f.push_back({"collision.flags", at::kCollision + 2, 1, a.collision.flags});
+    f.push_back({"collision.groundIn", at::kCollision + 3, 1, a.collision.groundIn});
+    f.push_back({"collision.cellObjectsIn", at::kCollision + 4, 1, a.collision.cellObjectsIn});
+    f.push_back({"collision.objectsIn", at::kCollision + 5, 1, a.collision.objectsIn});
+    f.push_back({"skillShift", at::kSkillShift, 4, a.skillShift});
+    f.push_back({"reactionTime", at::kReactionTime, 4, a.reactionTime});
+    f.push_back({"pitchLimitBase", at::kPitchLimitBase, 4, a.pitchLimitBase});
+    f.push_back({"reaimIn", at::kReaimIn, 4, a.reaimIn});
+    f.push_back({"manoeuvreTime", at::kManoeuvreTime, 4, a.manoeuvreTime});
+    f.push_back({"fuel", at::kFuel, 4, a.fuel});
+    f.push_back({"terrainIn", at::kTerrainIn, 4, a.terrainIn});
+    f.push_back({"wantedHeight", at::kWantedHeight, 4, a.wantedHeight});
+    addVector(f, "toPoint", at::kToPoint, a.toPoint);
+    addVector(f, "wantedUp", at::kWantedUp, a.wantedUp);
+    f.push_back({"wantedSpeed", at::kWantedSpeed, 4, a.wantedSpeed});
+    f.push_back({"pitchLimit", at::kPitchLimit, 4, a.pitchLimit});
+    f.push_back({"minSpeed", at::kMinSpeed, 4, a.minSpeed});
+    f.push_back({"maxSpeed", at::kMaxSpeed, 4, a.maxSpeed});
+    f.push_back({"modeStep", at::kModeStep, 4, a.modeStep});
+    f.push_back({"nearPoint", at::kNearPoint, 4, a.nearPoint});
+    f.push_back({"manoeuvre", at::kManoeuvre, 4, a.manoeuvre});
+    f.push_back({"phase", at::kPhase, 4, a.phase});
+    f.push_back({"turnStep", at::kTurnStep, 4, a.turnStep});
+    f.push_back({"slowIn", at::kSlowIn, 4, a.slowIn});
+    f.push_back({"accel", at::kAccel, 4, a.accel});
+    f.push_back({"trimAlpha", at::kTrimAlpha, 4, a.trimAlpha});
+    addVector(f, "wantedRates", at::kWantedRates, a.wantedRates);
+    f.push_back({"targetDistance", at::kTargetDistance, 4, a.targetDistance});
+    f.push_back({"startHeight", at::kStartHeight, 4, a.startHeight});
+    addVector(f, "aimPoint", at::kAimPoint, a.aimPoint);
+    f.push_back({"finalDistance", at::kFinalDistance, 4, a.finalDistance});
+    f.push_back({"aiFlags", at::kAiFlags, 4, static_cast<int32_t>(a.aiFlags)});
+    f.push_back({"mode", at::kMode, 4, a.mode});
+    return f;
+}
+
+int64_t readField(const uint8_t* object, const Field& field)
+{
+    switch (field.size)
+    {
+    case 1:
+        return static_cast<int8_t>(object[field.place]);
+    case 2:
+    {
+        int16_t v = 0;
+        std::memcpy(&v, object + field.place, 2);
+        return v;
+    }
+    default:
+    {
+        int32_t v = 0;
+        std::memcpy(&v, object + field.place, 4);
+        return v;
+    }
+    }
+}
+
+void writeField(uint8_t* object, const Field& field)
+{
+    const int32_t v = static_cast<int32_t>(field.value);
+    std::memcpy(object + field.place, &v, field.size);
+}
+
+// The original's own object of this code's aircraft: its fields, its type and route as pointers.
+struct OriginalAircraft
+{
+    alignas(8) std::array<uint8_t, kObjectSize + 16> bytes{};
+
+    void from(const AiAircraft& a, size_t type, const void* route)
+    {
+        bytes.fill(0);
+        Original& o = original();
+        const uint32_t vtable = o.mapped(kAiAircraftVtable);
+        std::memcpy(bytes.data() + at::kVtable, &vtable, 4);
+        const uint32_t one = 1;
+        std::memcpy(bytes.data() + at::kRefCount, &one, 4);
+        const uint32_t typeAt = o.mapped(kAircraftTypes + static_cast<uint32_t>(type) * kAircraftTypeSize);
+        std::memcpy(bytes.data() + at::kType, &typeAt, 4);
+        const uint32_t routeAt = address(route);
+        std::memcpy(bytes.data() + at::kRoute, &routeAt, 4);
+        for (const Field& field : fieldsOf(a))
+        {
+            writeField(bytes.data(), field);
+        }
+    }
+    uint32_t self() const
+    {
+        return address(bytes.data());
+    }
+    // Every field against this code's aircraft.
+    void compare(const AiAircraft& a, Comparison& comparison, uint64_t call) const
+    {
+        for (const Field& field : fieldsOf(a))
+        {
+            comparison.same(field.value, readField(bytes.data(), field), field.name.c_str(), call);
+        }
+    }
+};
+
+// The original's waypoints' layout: the position, the speed, the kind, the count (0x12 bytes).
+#pragma pack(push, 1)
+struct OriginalWaypoint
+{
+    int32_t x, y, z;
+    int16_t speed;
+    int16_t kind;
+    uint16_t count;
+};
+#pragma pack(pop)
+static_assert(sizeof(OriginalWaypoint) == 0x12);
+
+Axes randomAxes(Random& random, const TrigTables& trig)
+{
+    Axes axes = identityAxes();
+    turnHeading(trig, axes, static_cast<int16_t>(random.range(-0x8000, 0x7FFF)));
+    if (random.chance(80))
+    {
+        turnPitch(trig, axes, static_cast<int16_t>(random.chance(20) ? 0 : random.range(-0x1000, 0x1000)));
+        turnRoll(trig, axes, static_cast<int16_t>(random.chance(20) ? 0 : random.range(-0x6000, 0x6000)));
+    }
+    else if (random.chance(30))
+    {
+        // The nose straight up or down.
+        turnPitch(trig, axes, random.chance(50) ? 0x1000 : -0x1000);
+    }
+    return axes;
+}
+
+Vector3s randomShort(Random& random, int32_t limit)
+{
+    return {static_cast<int16_t>(random.range(-limit, limit)), static_cast<int16_t>(random.range(-limit, limit)),
+            static_cast<int16_t>(random.range(-limit, limit))};
+}
+
+Vector3s randomUnit(Random& random)
+{
+    Vector3s v = randomShort(random, 0x4000);
+    if (v.x == 0 && v.y == 0 && v.z == 0)
+    {
+        v.y = 0x4000;
+    }
+    normalize(v);
+    return v;
+}
+
+// A random state of this code's aircraft (its version and type set into the world and the original).
+struct State
+{
+    size_t version = 0;
+    size_t type = 0;
+};
+
+State randomState(Random& random, AiAircraft& a)
+{
+    Original& o = original();
+    World& world = *o.world;
+    const TrigTables& trig = world.game.trigTables();
+    State s;
+    s.version = static_cast<size_t>(random.range(0, 3));
+    s.type = static_cast<size_t>(random.range(0, 13));
+    world.version = static_cast<data::MissionVersion>(s.version);
+    o.put<uint32_t>(kFormatVersion, kVersions[s.version]);
+    a.typeIndex = s.type;
+    a.pose.axes = randomAxes(random, trig);
+    for (size_t i = 0; i < 3; ++i)
+    {
+        a.poseFine.axes.axis[i] = toFine(a.pose.axes.axis[i]);
+        if (random.chance(30))
+        {
+            a.poseFine.axes.axis[i].x += random.range(-7, 7);
+            a.poseFine.axes.axis[i].z += random.range(-7, 7);
+        }
+    }
+    a.pose.position = {random.range(-0x400000, 0x400000), random.range(0, 20000), random.range(-0x400000, 0x400000)};
+    a.poseFine.position = positionToFine(a.pose.position);
+    a.poseFine.position.x += random.range(0, 7);
+    a.speed = random.chance(3) ? random.range(-1, 1) : random.range(60, 1200);
+    a.velocity = randomShort(random, 400);
+    a.aircraftVelocity = randomShort(random, 1000);
+    a.alpha = static_cast<int16_t>(random.range(-40, 120));
+    a.beta = static_cast<int16_t>(random.range(-10, 10));
+    a.indicatedSpeed = static_cast<int16_t>(random.range(0, 1000));
+    a.mach = static_cast<int16_t>(random.range(0, 5000));
+    a.rates = randomShort(random, random.chance(50) ? 0x40 : 0x400);
+    a.wantedRates = randomShort(random, random.chance(50) ? 0x40 : 0x400);
+    a.toPoint = randomUnit(random);
+    a.wantedUp = random.chance(30) ? Vector3s{0, 0x4000, 0} : randomUnit(random);
+    a.turnStep = random.chance(5) ? random.range(0, 5) : random.range(1, 4);
+    a.manoeuvre = random.chance(5) ? random.range(0, 5) : random.range(0, 3);
+    a.manoeuvreTime = random.range(-3, 20);
+    a.nearPoint = random.range(0, 2);
+    a.pitchLimit = random.range(30, 400);
+    a.slowIn = random.chance(50) ? 0 : random.range(1, 15);
+    a.aiFlags = static_cast<uint32_t>(random.range(0, 0x3FF));
+    a.wantedHeight = random.range(0, 16000);
+    a.trimAlpha = random.range(-100, 200);
+    a.modeStep = random.range(0, 3);
+    a.startHeight = random.range(0, 16000);
+    a.collision.flags = static_cast<uint8_t>(random.range(0, 15));
+    return s;
+}
+
+Vector3i randomPoint(Random& random, const AiAircraft& a)
+{
+    const int32_t reach = random.chance(30) ? 3000 : 200000;
+    return {a.pose.position.x + random.range(-reach, reach), random.range(0, 16000),
+            a.pose.position.z + random.range(-reach, reach)};
+}
+
+constexpr uint64_t kCalls = 200000;
+
+// Runs one routine over random states: `ours` runs this code's, `args` gives the original's arguments.
+template <typename Ours, typename Args>
+void compareRoutine(const char* name, uint32_t routine, Ours ours, Args args, bool compareResult = true)
+{
+    if (!available())
+    {
+        return;
+    }
+    FpuAsTheGame fpu;
+    Original& o = original();
+    Random random;
+    Comparison comparison(name);
+    auto aircraft = std::make_unique<AiAircraft>();
+    OriginalAircraft theirs;
+    std::array<Waypoint, 2> route{};
+    std::array<OriginalWaypoint, 2> theirRoute{};
+    for (uint64_t call = 0; call < kCalls; ++call)
+    {
+        AiAircraft& a = *aircraft;
+        const State s = randomState(random, a);
+        Vector3i point = randomPoint(random, a);
+        for (size_t i = 0; i < route.size(); ++i)
+        {
+            route[i].position = randomPoint(random, a);
+            route[i].kind = static_cast<int16_t>(random.chance(50) ? random.range(0xB, 0xC) : random.range(0, 0xF));
+            theirRoute[i] = {route[i].position.x, route[i].position.y, route[i].position.z, 0, route[i].kind, 0};
+        }
+        a.route = route.data();
+        a.waypoint = static_cast<int16_t>(random.range(0, 1));
+        theirs.from(a, s.type, theirRoute.data());
+        std::array<uint32_t, 2> stack{};
+        const uint32_t count = args(a, point, stack);
+        comparison.call();
+        const OriginalResult result = o.image.callThis(routine, theirs.self(), stack.data(), count);
+        const int32_t ourResult = ours(*o.world, a, point);
+        if (result.exception != 0)
+        {
+            comparison.skip();
+            continue;
+        }
+        if (compareResult)
+        {
+            comparison.same(ourResult, static_cast<int32_t>(result.eax), "the result", call);
+        }
+        theirs.compare(a, comparison, call);
+    }
+    comparison.check();
+}
+
+uint32_t noArguments(const AiAircraft&, const Vector3i&, std::array<uint32_t, 2>&)
+{
+    return 0;
+}
+
+uint32_t pointArgument(const AiAircraft&, const Vector3i& point, std::array<uint32_t, 2>& stack)
+{
+    stack[0] = address(&point);
+    return 1;
+}
+} // namespace
+
+TEST_CASE("original: the AI aircraft's older move")
+{
+    compareRoutine(
+        "oldStep", kOldStep,
+        [](World& world, AiAircraft& a, const Vector3i&)
+        {
+            a.oldStep(world);
+            return 0;
+        },
+        noArguments, false);
+}
+
+TEST_CASE("original: the AI aircraft's 128 Hz move")
+{
+    compareRoutine(
+        "flightModelStep", kFlightModelStep,
+        [](World& world, AiAircraft& a, const Vector3i&)
+        {
+            a.flightModelStep(world);
+            return 0;
+        },
+        noArguments, false);
+}
+
+TEST_CASE("original: the AI aircraft levels its wings and rolls to the wanted up")
+{
+    compareRoutine(
+        "levelOff", kLevelOff, [](World& world, AiAircraft& a, const Vector3i&) { return a.levelOff(world); },
+        noArguments);
+    compareRoutine(
+        "rollToWantedUp", kRollToWantedUp,
+        [](World& world, AiAircraft& a, const Vector3i&) { return a.rollToWantedUp(world); }, noArguments);
+}
+
+TEST_CASE("original: the AI aircraft climbs to a height")
+{
+    // The pitch: 0 (the type's climb), or one of its own.
+    static int32_t pitch = 0;
+    static Random choice;
+    compareRoutine(
+        "climbTo", kClimbTo,
+        [](World& world, AiAircraft& a, const Vector3i& point) { return a.climbTo(world, point.y, pitch); },
+        [](const AiAircraft&, const Vector3i& point, std::array<uint32_t, 2>& stack)
+        {
+            pitch = choice.chance(50) ? 0 : choice.range(-0x2000, 0x2000);
+            stack[0] = static_cast<uint32_t>(point.y);
+            stack[1] = static_cast<uint32_t>(pitch);
+            return 2u;
+        });
+}
+
+TEST_CASE("original: the AI aircraft turns to a point and flies to it")
+{
+    compareRoutine(
+        "turnTo", kTurnTo, [](World& world, AiAircraft& a, const Vector3i& point) { return a.turnTo(world, point); },
+        pointArgument);
+    compareRoutine(
+        "flyTo", kFlyTo, [](World& world, AiAircraft& a, const Vector3i& point) { return a.flyTo(world, point); },
+        pointArgument);
+}
+
+TEST_CASE("original: the AI aircraft's route")
+{
+    compareRoutine(
+        "modeRoute", kModeRoute, [](World& world, AiAircraft& a, const Vector3i&) { return a.modeRoute(world); },
+        noArguments);
+}

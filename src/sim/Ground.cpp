@@ -158,6 +158,76 @@ RegionHeight Ground::regionHeight(int32_t z, int32_t x, RegionDetail detail)
     return result;
 }
 
+int32_t Ground::maxHeightAlong(const core::fixed::Vector3i& from, const core::fixed::Vector3i& to)
+{
+    constexpr int32_t kCellSize = 0x20000;
+    constexpr int32_t kMostCells = 256; // this code's guard: a segment of the callers' crosses a few cells
+    int16_t stepZ = 1;
+    int16_t stepX = 1;
+    int32_t sizeZ = kCellSize;
+    int32_t sizeX = kCellSize;
+    int16_t highest = 0;
+    uint16_t blockZ = data::mapBlockOf(from.z);
+    uint16_t blockX = data::mapBlockOf(from.x);
+    const uint16_t endZ = data::mapBlockOf(to.z);
+    const uint16_t endX = data::mapBlockOf(to.x);
+    // The cell's centre.
+    int32_t edgeZ = x86::add(x86::shl(int32_t{static_cast<int16_t>(blockZ)}, 17), kCellSize >> 1);
+    int32_t edgeX = x86::add(x86::shl(int32_t{static_cast<int16_t>(blockX)}, 17), kCellSize >> 1);
+    if (to.z < from.z)
+    {
+        stepZ = -1;
+        sizeZ = -kCellSize;
+    }
+    if (to.x < from.x)
+    {
+        stepX = -1;
+        sizeX = -kCellSize;
+    }
+    edgeZ = x86::add(edgeZ, x86::sar(sizeZ, 1));
+    edgeX = x86::add(edgeX, x86::sar(sizeX, 1));
+    for (int32_t cells = 0; cells < kMostCells; ++cells)
+    {
+        const data::MapRegion* block = region(blockZ, blockX);
+        if (block != nullptr && block->hasHeights())
+        {
+            const int16_t value = block->heights().cells[cellIndex(blockZ, blockX)];
+            if (highest < value)
+            {
+                highest = value;
+            }
+        }
+        if (endZ == blockZ && endX == blockX)
+        {
+            break;
+        }
+        // The next cell across the edge the segment reaches first (its share of the way, 0x4000 the whole).
+        int16_t alongZ = 0x7FFF;
+        int16_t alongX = 0x7FFF;
+        if (endZ != blockZ)
+        {
+            alongZ = static_cast<int16_t>(
+                core::fixed::divShift14Wide(x86::sub(edgeZ, from.z), x86::sub(to.z, from.z)).value);
+        }
+        if (endX != blockX)
+        {
+            alongX = static_cast<int16_t>(
+                core::fixed::divShift14Wide(x86::sub(edgeX, from.x), x86::sub(to.x, from.x)).value);
+        }
+        if (alongZ < alongX)
+        {
+            blockZ = static_cast<uint16_t>(blockZ + stepZ);
+            edgeZ = x86::add(edgeZ, sizeZ);
+        }
+        else
+        {
+            blockX = static_cast<uint16_t>(blockX + stepX);
+            edgeX = x86::add(edgeX, sizeX);
+        }
+    }
+    return x86::shl(int32_t{highest}, 5);
+}
+
 const data::MapRegion* Ground::region(uint16_t z, uint16_t x)
 {
     return find(regions_, z, x, MapLevel::Region);

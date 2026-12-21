@@ -31,8 +31,8 @@ enum WaypointKind : int16_t
 class FlightGroup final : public Event
 {
 public:
-    static constexpr uint8_t kPilotPlayer = 4; // a pilot byte: the player's aircraft
-    static constexpr int32_t kTaskGai = 4;     // the task whose group takes off with its own route (GAI, a guess)
+    static constexpr uint8_t kPilotPlayer = 4;       // a pilot byte: the player's aircraft
+    static constexpr int32_t kTaskGai = 4;           // the task whose group takes off with its own route (GAI, a guess)
     static constexpr uint32_t kNextAircraft = 0x1E0; // the steps to the next run while aircraft are left
     static constexpr uint32_t kRunwayBusyAgain = 0x1F0; // the steps to try again when the runway is busy
     static constexpr uint32_t kNoEnemyAgain = 0x200;    // a GAI group's next look for an enemy
@@ -49,14 +49,16 @@ public:
     }
 
     bool hasTaskGai() const;
+    // The record's pilot byte i (the player's 4, else a skill), 0 past the eight.
+    uint8_t pilotByte(int32_t i) const;
 
     data::FlightGroupRecord record{};
     std::array<uint32_t, 12> extra{};
     std::array<Waypoint, data::Mission::kMaxWaypoints> route{};
-    int16_t waypoint = 1;  // the point the aircraft head for first
-    int32_t left = 0;      // the aircraft still to make
-    int32_t index = 0;     // the next one's pilot byte
-    uint16_t leaderId = 0; // the aircraft the next run follows
+    int16_t waypoint = 1;     // the point the aircraft head for first
+    int32_t left = 0;         // the aircraft still to make
+    int32_t index = 0;        // the next one's pilot byte
+    uint16_t leaderId = 0;    // the aircraft the next run follows
     bool recordFreed = false; // done: the original frees the record
 };
 

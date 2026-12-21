@@ -232,14 +232,14 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 
 | Flight | File | Mode | Steps | What it holds (**verified** 2026-12-21, read from the traces) |
 |---|---|---|---|---|
-| `AIR6` | `AIR6.TRK` | `FM10` | 7,789 | an AI Su-27 of the player's side (task 0) made at step 1 in the air, its route (waypoints 1..4), from step 1,545 its landing, gone at step 7,707 (its flight's end); the two landings' dropped drag chutes (kind `0xAE`) at steps 7,250 and 7,530; the track quits itself |
+| `AIR6` | `--play AIR6.TRK` | step 57 (**verified** 2026-12-22) | step 57: the player's navigation (M6c); the AI aircraft agrees to step 1,546, its landing (M6a step 6); 7,802 steps against the original's 7,789 (its quit) |
 | `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player's group of four in the air: three AI wingmen in formation (mode 4) from step 0; at step 1,850 the fourth flies into the ground (mode 10, destroyed; its explosion's effects, M6d), the player's smoke at 5,446..5,854, the other two landing from steps 7,200 and 7,570 |
 | `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | aerobatics with a wingman in formation from the runway (mode 4), its landing from step 5,030 |
-| `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: two pairs take off at steps 1 and 481 (a leader's take-off, its wingman's formation), the solo AI flies two points and leaves at step 62, the wingmen let go (mode 11) at 6,259; the player's side's Shilka; its two runs the same: a reference |
-| `SHIP1` | `SHIP1.TRK` | `FM10` | 3,624 | two ships, an early-warning radar (its side's contacts from step 0), two ground-alert pairs (task 4) taking off at steps 1 and 497; then M6b..d: the player's first missile at step 694 (M6c), the first air combat (mode 3) at 820, the ship's first target at 2,405 |
+| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 1 (**verified** 2026-12-22) | step 1: the pair taking off (M6a step 6); its solo AI aircraft agrees to its end (step 61) |
+| `SHIP1` | `--play SHIP1.TRK` | step 1 (**verified** 2026-12-22) | step 1: the first ground-alert pair, made when its side's contacts hold an enemy (M6a step 4) |
 | `GATTACK4` | `GATTACK4.TRK` | `FM10` | 515 | an S-300 site (a SAM site over its search radar, its track radar and five launchers) and still objects; then M6b..d: the track radar's first target at step 243, its first missile at 272, the player's first weapon at 288 (M6c) |
-| `AIR6_ROUTE` | `AIR6.MIS` flown live | `FM15` | 3,200 | `T_FTOFF_CLIMB`'s keys from AIR6's runway (it leaves the ground at about step 350 and levels off at about 480 m) and T at steps 1,200 and 2,000 (the two smoke trails from step 1,201, let go at 2,001, gone at 2,240); the AI Su-27 in the air from step 0 flying its route at 128 Hz (waypoints 1..7) |
-| `KVOTCHUR_TURNS` | `KVOTCHUR.TRK` flown live | `FM15` | 3,200 | `T_FREEF_TURNS`'s keys (the altitude held, four turns) from KVOTCHUR's start in the air at 1,000 m; the three wingmen in formation (mode 4) through the turns (a track's file flown is its mission: its steps are not read, `mission.md`) |
+| `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | step 1,201 (**verified** 2026-12-22) | step 1,201: the smoke trails (M6a step 8); the player and the AI aircraft whole |
+| `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the head | step 0: the wingmen's formation (M6a step 6); the player's fields whole |
 
 - **The keys**: `AIR6_ROUTE` `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640,T@1200,T@2000` (`T_FTOFF_CLIMB`'s,
   checked first at 8 times the speed to climb clear of AIR6's runway: it does, unchanged, and the same at the normal
@@ -270,18 +270,25 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 - **The time**: the eight tracks (`AIR1` and `SWEEP1` among them), 16 runs, 4 at once: 197 s; the four live flights
   (M2's two among them), 8 runs, 4 at once: 409 s; the frames, 12 runs, 4 at once: 902 s (`AIR6` at the normal speed
   is 490 s).
-- **This program today** (2026-12-21, before M6a's code): the player's own state agrees with the references wherever
-  M6a's objects do not touch it (the AI aircraft, the units and the trails left out): `AIR6_ROUTE` and
-  `KVOTCHUR_TURNS` whole; `KVOTCHUR` to step 1,857 (the wingman's explosion); `AIR6` to step 57 and `AEROS_D` to step
-  772, where the navigation lets the autopilot's bank and pitch holds in (M6c, as `SWEEP1` at step 70): these two
-  tracks are whole only with M6c's navigation. `AIR6`'s frames are drawn to step 1,920 only (its flight apart from
-  there), so its `frame-*` tests wait.
+- **This program today** (2026-12-21, M6a step 5: the AI aircraft made and flying their route): the player's own
+  state agrees with the references wherever M6a's later objects do not touch it: `AIR6_ROUTE` and `KVOTCHUR_TURNS`
+  whole; `KVOTCHUR`'s player object whole, its step fields to step 1,990; `AIR6` to step 57 and `AEROS_D` to step 772,
+  where the navigation lets the autopilot's bank and pitch holds in (M6c, as `SWEEP1` at step 70): these two tracks are
+  whole only with M6c's navigation. The AI aircraft: `AIR6_ROUTE`'s whole (to the trails at step 1,201 the whole
+  object list), `AIR6`'s to its landing at step 1,546, `SHOW_96`'s solo whole; the formations, take-offs and landings
+  wait for M6a step 6. `AIR6`'s frames are drawn to step 1,920 only (its flight apart from there), so its `frame-*`
+  tests wait.
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
   `frame-replay-<flight>` for five of them (not `AIR6`'s cockpit view); the simulation's `sim-<flight>` ("The
   simulation's gate") and the pictures' `frame-<flight>` and `app-frame-<flight>` for the live flights and their
-  outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 14 and 19,782, its outside view 950 and
-  950, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 6,686 and 6,686) at what this program reaches today, raised as
-  M6a's steps land.
+  outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 0 and 19,768 from M6a step 5, its AI
+  aircraft drawn, its outside view 950 and 950, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 6,686 and 6,686) at
+  what this program reaches today, raised as M6a's steps land. The unit cases that compare the reference frames
+  flight by flight (`OverlayFramesGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `ModernObjectsGameTests.cpp`) compare each flight's
+  frames of the steps its simulation agrees to: those before the step of its gate (`tests/tracks/<flight>.txt`'s
+  `until`, an outside view its flight's; `tests/unit/FrameFlightLimit.h`), all of a flight without one. M4's flights
+  are whole; `AIR6_ROUTE` to step 1,200; `AIR6` (57) and `KVOTCHUR_TURNS` (0) have no frame before theirs yet, said by
+  the case. Each frame comes in as its flight's gate is raised.
 
 ### The modern picture against classic flat
 
@@ -546,19 +553,19 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
-| `SWEEP1` | `--play SWEEP1.TRK` | step 0 (**verified** 2026-12-21) | step 1: the AI group's Su-27 (M6a step 5) in the object list; the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | step 1 (**verified** 2026-12-22) | step 1: the ground-alert Su-27, made when its side's contacts hold an enemy (M6a step 4); the player's fields agree until step 70, where the navigation allows the autopilot's bank and pitch holds (M6c), the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
 | `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_CLOCK` | the same with `T_FREEF.MIS` | the whole flight (3,200 steps) | none |
 | `T_FTOFF_PICTURES` | `T_FTOFF_CLOCK`'s and `--irregular-pictures 7` | the whole flight (3,200 steps) | none |
-| `AIR6` | `--play AIR6.TRK` | step 0 (**verified** 2026-12-21) | step 1: the AI aircraft (M6a); the player's fields to step 57 (the navigation, M6c); 7,802 steps against the original's 7,789 (its quit) |
-| `KVOTCHUR`, `AEROS_D` | `--play <flight>.TRK` | the head | step 0: the AI wingmen (M6a) |
-| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 0 (**verified** 2026-12-21) | step 1: the AI aircraft (M6a step 5) |
-| `SHIP1` | `--play SHIP1.TRK` | step 0 (**verified** 2026-12-21) | step 1: the first ground-alert pair (M6a step 5) |
+| `AIR6` | `--play AIR6.TRK` | step 57 (**verified** 2026-12-22) | step 57: the player's navigation (M6c); the AI aircraft agrees to step 1,546, its landing (M6a step 6); 7,802 steps against the original's 7,789 (its quit) |
+| `KVOTCHUR`, `AEROS_D` | `--play <flight>.TRK` | the head | step 0: the AI wingmen's formation and take-off (M6a step 6) |
+| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 1 (**verified** 2026-12-22) | step 1: the pair taking off (M6a step 6); its solo AI aircraft agrees to its end (step 61) |
+| `SHIP1` | `--play SHIP1.TRK` | step 1 (**verified** 2026-12-22) | step 1: the first ground-alert pair, made when its side's contacts hold an enemy (M6a step 4) |
 | `GATTACK4` | `--play GATTACK4.TRK` | the head | step 0: `random.sim` alone: the search radar's first search draws (M6a step 4); the units and their fields the same; then the track radar's first target at step 243 (M6b) |
-| `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the head | step 0: the AI aircraft (M6a); the player's fields whole |
-| `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the head | step 0: the wingmen (M6a); the player's fields whole |
+| `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | step 1,201 (**verified** 2026-12-22) | step 1,201: the smoke trails (M6a step 8); the player and the AI aircraft whole |
+| `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the head | step 0: the wingmen's formation (M6a step 6); the player's fields whole |
 
 The `*_CLOCK` flights (**verified** 2026-12-19) are the original's live flights with the split its clock gave (the
 harness at the normal speed, the same seed and keys as `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, each step's `time.ms`

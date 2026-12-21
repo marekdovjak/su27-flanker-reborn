@@ -4,6 +4,7 @@
 
 #include "core/Random.h"
 #include "data/Mission.h"
+#include "sim/AiAircraft.h"
 #include "sim/Airfields.h"
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
@@ -64,6 +65,9 @@ struct LoadOptions
     // The ground objects' lists and the map's cells (reset by the load; the caller's, while the world is used). None:
     // a mission with ground objects, target marks, map hits or craters does not load (TooManyGroundObjects).
     GroundStore* groundStore = nullptr;
+    // The AI aircraft's pool (reset by the load; the caller's, while the world is used). None: no AI aircraft is
+    // made (each counted in World::aiAircraftNotMade).
+    AiStore* aiStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -241,6 +245,8 @@ public:
     // The ground objects, their units' parts and the map's cells' objects as the simulation keeps them: the load's
     // LoadOptions::groundStore (none: no ground object).
     GroundStore* groundStore = nullptr;
+    // The AI aircraft: the load's LoadOptions::aiStore (none: no AI aircraft).
+    AiStore* aiStore = nullptr;
     MessageQueue messages;
     EventList events;
     Airfields airfields;
@@ -262,7 +268,8 @@ public:
     // them, as the reference frames of AIR1 are recorded).
     bool drawnPrediction = true;
 
-    // What the load and the steps could not do yet (this code's, not the original's).
+    // What the load and the steps could not do (this code's, not the original's): AI aircraft past AiStore's limit,
+    // or without a store.
     uint32_t aiAircraftNotMade = 0;
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
@@ -270,6 +277,10 @@ public:
     // Called by the flight groups.
     FlightGroup* newFlightGroup();
     FailureEvent* newFailure();
+    // Called by the flight groups: a new AI aircraft of the AI store's (null when it is full or there is no store).
+    AiAircraft* newAiAircraft();
+    // The AI aircraft an object is, null for any other object.
+    const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no
     // store); `count` channels or mounts in a row, the first's index (false when full). The rest: with a store only.
     GroundObject* newGroundObject();

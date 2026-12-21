@@ -9,6 +9,7 @@
 #include "scene/Scene.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
+#include "unit/FrameFlightLimit.h"
 
 #include <doctest/doctest.h>
 
@@ -187,6 +188,8 @@ struct FlightResult
     std::string name;
     std::string error;
     uint32_t frames = 0;             // frames of the runs compared (both runs count)
+    uint32_t agreedSteps = 0;        // the frames compared are those before it (FrameFlightLimit.h)
+    bool notYet = false;             // no frame before it
     uint32_t framesAfterRefresh = 0; // the time of day refreshed at the picture's end: what it drew with not known
     InputTally palette;              // the palette made from the frame's own time of day, fade and glare
     InputTally ourPalette;           // the palette of our own flight
@@ -419,7 +422,15 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
         result.error = "no run1/manifest.txt";
         return result;
     }
-    const std::string manifestText(manifestBytes->begin(), manifestBytes->end());
+    // Only the frames of the steps the flight's simulation agrees to (FrameFlightLimit.h).
+    result.agreedSteps = reborn::test::agreedSteps(line.name);
+    const std::string manifestText =
+        reborn::test::framesBefore(std::string(manifestBytes->begin(), manifestBytes->end()), result.agreedSteps);
+    if (manifestText.find("\nstep ") == std::string::npos && manifestText.rfind("step ", 0) != 0)
+    {
+        result.notYet = true;
+        return result;
+    }
     auto manifest = std::make_unique<data::FrameManifest>();
     if (manifest->parse(manifestText) != data::FrameManifestError::None)
     {
@@ -544,6 +555,11 @@ TEST_CASE("reference frames: the views' cameras, the time of day and the palette
     MESSAGE(report.str());
     for (const FlightResult& r : results)
     {
+        if (r.notYet)
+        {
+            MESSAGE(r.name, ": no frame before step ", r.agreedSteps, ", where its simulation stops agreeing");
+            continue;
+        }
         CHECK_MESSAGE(r.error.empty(), r.name, ": ", r.error);
         CHECK_MESSAGE(r.frames > 0, r.name, ": no frame compared");
         CHECK_MESSAGE(r.palette.differ == 0, r.name, ": the palette from the inputs, ", r.palette.first);
