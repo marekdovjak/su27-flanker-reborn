@@ -400,8 +400,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **Several GL contexts at once crash the graphics driver** of the developer's notebook (Intel Iris Xe, Windows 11):
   a bug check 0x10E (`VIDEO_MEMORY_MANAGEMENT_INTERNAL`) restarted it twice while `ctest -j 8` ran the GL tests
   side by side. The tests that open a GL context (`gl*`, `modern-agree-*`, `app-window-*`, `app-game`, `app-view`,
-  `app-play*`, `app-capture-*`) share the lock `gpu` (`tests/CMakeLists.txt`), so they run one at a time at any `-j`;
-  a new such test matches those names or joins the lock. `tools/check.sh` builds and tests with at most 4 jobs.
+  `app-play*`, `app-capture-*`) run one at a time on each card at any `-j` (`tests/CMakeLists.txt`): with
+  `REBORN_TEST_GPUS=2` (the default on Windows where `nvidia-smi` is found: Optimus, an integrated and an NVIDIA card)
+  they alternate between the two cards, each with its lock (`gpu-0`, `gpu-1`) and the card chosen by NVIDIA's
+  `SHIM_MCCOMPAT` (`0x800000000` the integrated, `0x800000001` the NVIDIA); with `1`, one lock `gpu`. A new such
+  test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`, and the `windows-vs` part).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"
   dialog (an index out of range of `std::array`, a bad iterator) that waits for a click, so a test or a tool run by a

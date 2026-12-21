@@ -696,12 +696,30 @@ if(REBORN_BUILD_APP)
   endif()
 endif()
 
-# The tests that open a GL context take one lock, so they run one at a time: several contexts at once, each with
+# The tests that open a GL context run one at a time on each graphics card: several contexts at once, each with
 # multisampling, a stencil and capture targets, crashed the graphics driver of the developer's notebook (Intel Iris Xe:
-# a bug check 0x10E in Windows' video memory manager) twice (build.md "Traps").
+# a bug check 0x10E in Windows' video memory manager) twice (build.md "Traps"). On Windows with NVIDIA's Optimus (an
+# integrated and an NVIDIA card, nvidia-smi found) they alternate between the two cards, chosen by SHIM_MCCOMPAT, each
+# card with its own lock; elsewhere one lock.
+set(reborn_test_gpus_default 1)
+if(WIN32)
+  find_program(REBORN_NVIDIA_SMI nvidia-smi)
+  if(REBORN_NVIDIA_SMI)
+    set(reborn_test_gpus_default 2)
+  endif()
+endif()
+set(REBORN_TEST_GPUS ${reborn_test_gpus_default} CACHE STRING
+    "Graphics cards the GL tests share: 2 alternates them between the integrated and the NVIDIA card (Windows)")
 get_property(reborn_tests DIRECTORY PROPERTY TESTS)
+set(reborn_gpu 0)
 foreach(test IN LISTS reborn_tests)
   if(test MATCHES "^(gl|modern-agree-|app-window-|app-game$|app-view$|app-play|app-capture-)")
-    set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu)
+    if(REBORN_TEST_GPUS EQUAL 2)
+      set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-${reborn_gpu})
+      set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x80000000${reborn_gpu})
+      math(EXPR reborn_gpu "1 - ${reborn_gpu}")
+    else()
+      set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu)
+    endif()
   endif()
 endforeach()
