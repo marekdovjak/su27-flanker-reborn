@@ -162,6 +162,13 @@ centre, asked of each item of the sub-block's own tile in its order: the first m
 detail), in metres, clamped to 0..2000 (the original logs `AltRegion = %ld` first: `outOfRange`), `<< 5`; no region
 or no heights: 0. The AI, the player's step and the missiles use it (**read**).
 
+`Ground::maxHeightAlong(from, to)`: the highest coarse cell value (the table's own, not clamped; from 0) of the cells
+the segment crosses from `from`'s cell to `to`'s, `<< 5` (**read**; the AI's terrain looks of `AIR6_ROUTE` agree,
+`sim.md` "AI aircraft"). The walk crosses the edge the segment reaches first: each axis's share of the way to its next
+edge (`divShift14Wide` of the edge's and the end's offsets, 16 bits; `0x7FFF` when that axis's cell is the end's),
+the smaller one's axis steps; a cell without a region or heights adds nothing. This code stops after 256 cells (the
+AI's segments cross a few).
+
 ## The player's look at the ground
 
 The player's flight model looks at the ground every few steps (**verified** 2026-12-19 against the references, 1,136

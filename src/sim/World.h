@@ -4,6 +4,7 @@
 
 #include "core/Random.h"
 #include "data/Mission.h"
+#include "sim/AiAircraft.h"
 #include "sim/Airfields.h"
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
@@ -124,6 +125,7 @@ public:
     static constexpr size_t kMaxFailures = 64;
     static constexpr size_t kClouds = 7;
     static constexpr size_t kSystems = 15;
+    static constexpr size_t kMaxAiAircraft = 256;
 
     explicit World(const GameData& gameData, const SimRates& simRates = {});
     World(const World&) = delete;
@@ -239,7 +241,7 @@ public:
     // them, as the reference frames of AIR1 are recorded).
     bool drawnPrediction = true;
 
-    // What the load and the steps could not do yet (this code's, not the original's).
+    // What the load and the steps could not do (this code's, not the original's): AI aircraft past kMaxAiAircraft.
     uint32_t aiAircraftNotMade = 0;
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
@@ -247,6 +249,19 @@ public:
     // Called by the flight groups.
     FlightGroup* newFlightGroup();
     FailureEvent* newFailure();
+    // An AI aircraft of the world's own (never freed during the flight: the aircraft refer to each other); null when
+    // all kMaxAiAircraft are made.
+    AiAircraft* newAiAircraft();
+    size_t aiAircraftCount() const
+    {
+        return aiAircraftCount_;
+    }
+    const AiAircraft& aiAircraft(size_t i) const
+    {
+        return aiAircraft_[i];
+    }
+    // The AI aircraft an object is, null for any other object.
+    const AiAircraft* asAiAircraft(const SimObject* object) const;
 
 private:
     void applyHeader(const data::MissionHeadRecord& missionHead);
@@ -259,6 +274,8 @@ private:
     size_t groupCount_ = 0;
     std::array<FailureEvent, kMaxFailures> failures_{};
     size_t failureCount_ = 0;
+    std::array<AiAircraft, kMaxAiAircraft> aiAircraft_{};
+    size_t aiAircraftCount_ = 0;
 };
 
 } // namespace reborn::sim

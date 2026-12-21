@@ -45,6 +45,7 @@ add_executable(reborn_unit_tests
   unit/data/GroundUnitTypesGameTests.cpp
   unit/data/ObjectKindsTests.cpp
   unit/sim/WorldTests.cpp
+  unit/sim/AiAircraftTests.cpp
   unit/sim/WorldGameTests.cpp
   unit/sim/KeysTests.cpp
   unit/sim/FlightModelTests.cpp
@@ -97,7 +98,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
     unit/fsimcode/GroundOriginalTests.cpp unit/fsimcode/FlightModelOriginalTests.cpp
     unit/fsimcode/TimeOfDayOriginalTests.cpp unit/fsimcode/SunOriginalTests.cpp
-    unit/fsimcode/CockpitViewOriginalTests.cpp
+    unit/fsimcode/CockpitViewOriginalTests.cpp unit/fsimcode/AiOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
     unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp)

@@ -6,6 +6,7 @@
 #include "core/FixedMath.h"
 #include "core/Pose.h"
 #include "data/Mission.h"
+#include "sim/Aircraft.h"
 #include "sim/Controls.h"
 #include "sim/Engines.h"
 #include "sim/FlightGroup.h"
@@ -18,39 +19,6 @@ namespace reborn::sim
 {
 
 struct GameData;
-
-// The aircraft's moving parts and switches: what is set, what still moves, each part's travel.
-struct Switches
-{
-    static constexpr uint16_t kGear = 0x1;
-    static constexpr uint16_t kFlaps = 0x2;
-    static constexpr uint16_t kAirbrake = 0x4;
-    static constexpr uint16_t kChute = 0x8;
-    static constexpr uint16_t kAfterburner = 0x20;
-    static constexpr uint16_t kParts = 0x7F; // bits 0..6: the parts that move
-    static constexpr uint16_t kWheelBrakes = 0x100;
-    static constexpr uint16_t kRefuel = 0x200;
-    static constexpr uint16_t kChanged = 0x8000;   // in moving: a change (to send in a network game)
-    static constexpr int32_t kLongestTicks = 0x50; // more ticks since the last move: every part where it goes at once
-
-    uint16_t on = 0;
-    uint16_t moving = 0;
-    int32_t clock = 0; // when the parts last moved
-    std::array<int16_t, 7> travel{};
-
-    // Every part at once where `bits` puts it (its whole travel or 0), none moving.
-    void reset(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel);
-    // The moving parts on their way by the clock's ticks since `clock`; the clock taken.
-    void advance(uint32_t now, const std::array<int16_t, 7>& wholeTravel);
-    // The parts of `bits` set on, off or the other way (the switches above bit 6 have no travel): advanced first, then
-    // those parts moving, and kChanged when any moves.
-    void set(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel);
-    void clear(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel);
-    void toggle(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel);
-
-private:
-    void startMoving(uint16_t bits);
-};
 
 class PlayerAircraft;
 
@@ -194,7 +162,7 @@ struct Navigation
     core::fixed::Vector3i approachEntry{}; // its approach's first point, 20 km out along the runway
 };
 
-class PlayerAircraft final : public SimObject
+class PlayerAircraft final : public Aircraft
 {
 public:
     // The regimes of the flight model.
@@ -215,7 +183,7 @@ public:
     // the mass; kind 0xFF when the mission head asks and it carries no stores' drag. False when its stations hold a
     // weapon type past the table (the original's fatal error 6).
     bool place(World& world, const core::fixed::Vector3i& position, uint16_t heading, size_t typeIndex,
-               const FlightGroup& group, int16_t firstWaypoint, bool hasLeader);
+               const FlightGroup& group, int16_t firstWaypoint, Aircraft* leader);
 
     // The 1/16 s step: the controls, the air data, every 16th step the atmosphere, the tables by Mach, the fuel and
     // the wind, then the path's step, the engines, the ground effect and the regime's step.
@@ -247,29 +215,10 @@ public:
     // flight ends.
     int32_t regimeStep(World& world);
 
-    // The aircraft's part.
-    data::FlightGroupRecord group{};
-    std::array<uint32_t, 12> groupExtra{};
-    size_t typeIndex = 0;
-    const Waypoint* route = nullptr;
-    uint8_t waypointCount = 0;
-    int16_t waypoint = 0;
-    uint8_t number = 0;
-    uint16_t joinId = 0;
-    uint16_t tailId = 0;
-    uint16_t targetId = 0;
-    uint16_t flightFlags = 0;
-    bool hasLeader = false;
-    int16_t alpha = 0; // the angle of attack: the body turned from the flight path
-    int16_t beta = 0;  // the sideslip
-    int16_t indicatedSpeed = 0;
-    int16_t mach = 0;              // 0x1000 = Mach 1
-    core::fixed::Vector3s rates{}; // the flight path's turn rates per move: roll, yaw, pitch
-    int32_t heading = 0;           // of the pose, 14 bits
+    // The aircraft's part (with Aircraft's).
+    int32_t heading = 0; // of the pose, 14 bits
     int32_t bank = 0;
     int32_t pitch = 0;
-    Switches switches;
-    Stations stations;
     core::fixed::Pose fmDrawn{}; // the flight path where the picture draws it (predictDrawn)
 
     // The flight model's part.

@@ -132,6 +132,9 @@ _Last updated: 2026-12-19_
   Open for the plan: `AIR6` and `AEROS_D` whole need M6c's navigation (steps 57, 772); `KVOTCHUR`'s wingman crashes (1,850).
 - **M6a step 2 — the world's tables**: ✅ Done (2026-12-21). `data` reads the 30 ground unit types with their radar
   types, mount types, mounts and fire channels, and the aircraft types' AI numbers; every type of SCE 1.5. `data.md`.
+- **M6a step 5 — AI aircraft made and flying**: ✅ Done (2026-12-21). Made by the spawn with the flight's links, their
+  step, both moves (128 Hz included), the route; `AIR6_ROUTE` to the trails (1,201), `AIR6` to 57 (its AI to 1,546); the
+  routines agree with the original's (x86). `sim.md` "AI aircraft". Open: the new frame flights' unit game tests.
 
 ## M0: the Symbian question
 

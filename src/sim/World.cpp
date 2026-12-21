@@ -75,6 +75,23 @@ FailureEvent* World::newFailure()
     return failureCount_ < failures_.size() ? &failures_[failureCount_++] : nullptr;
 }
 
+AiAircraft* World::newAiAircraft()
+{
+    return aiAircraftCount_ < aiAircraft_.size() ? &aiAircraft_[aiAircraftCount_++] : nullptr;
+}
+
+const AiAircraft* World::asAiAircraft(const SimObject* object) const
+{
+    for (size_t i = 0; i < aiAircraftCount_; ++i)
+    {
+        if (object == &aiAircraft_[i])
+        {
+            return &aiAircraft_[i];
+        }
+    }
+    return nullptr;
+}
+
 void World::setClock(uint32_t steps)
 {
     clock = frameClock.set(steps);
