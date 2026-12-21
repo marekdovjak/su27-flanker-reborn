@@ -222,6 +222,14 @@ here is how they are drawn and the multipliers.
   objects' multiplier; the map's cells' objects within the original's cells' reach (the tiles' tree at level 4, by
   the altitude) times the multiplier (capped, `kMaxCellReach`), kept by the objects' detail (`object-detail`, the game's
   `su27.ini` by default) as classic's; each outside the view's frustum (its sphere, widened by half) left out.
+- **The cells' cache** (`ModernObjects`): a cell's kept objects (place, model, heading, reach) are read from the map
+  once and kept from picture to picture in a ring of 64 x 64 cells' slots (wider than the widest reach) over a pool
+  of objects, emptied when full (a cell that alone does not fit is read from the map each picture) and when the
+  models, the map or the objects' detail change; each slot also keeps a sphere around its objects' spheres, so a cell
+  wholly outside the view's frustum is skipped without looking at its objects. The cells are walked in the same order
+  and each object tested as without the cache: the picture is the same (tested over every reference frame: emptied,
+  kept and read again, the same draws and marks). `ObjectsReport` counts the cells skipped (`cellsOut`) and read
+  (`cellsRead`).
 - **The level of detail** from the original's distance over the size factor: the target's pixels per unit of tangent
   over the original's view's, times the detail multiplier. At 640 x 480, the original's field of view and the
   multipliers 1 the factor is 1 and the original's integers are used: the level, the model or glyph of a cell's
