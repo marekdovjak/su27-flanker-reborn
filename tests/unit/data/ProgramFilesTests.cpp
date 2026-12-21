@@ -60,6 +60,15 @@ FrameTimeRecord sampleRecord(uint64_t refresh)
     record.behindUs = refresh == 4 ? -1 : static_cast<int64_t>(refresh) * 1000;
     record.jumpMm = refresh == 5 ? 312 : 0;
     record.jumpMilliDegrees = refresh == 5 ? -27 : 0;
+    if (record.mode == FrameTimesMode::Modern)
+    {
+        record.groundUs = 55 + static_cast<int64_t>(refresh);
+        record.buildUs = refresh == 1 ? -1 : 8;
+        record.objectsUs = 955;
+        record.passesUs = 228;
+        record.overlayUs = 965;
+        record.models = 174;
+    }
     return record;
 }
 
@@ -69,7 +78,9 @@ bool sameRecord(const FrameTimeRecord& a, const FrameTimeRecord& b)
            a.cpuUs == b.cpuUs && a.gpuUs == b.gpuUs && a.frameUs == b.frameUs && a.step == b.step &&
            a.sinceUs == b.sinceUs && a.missed == b.missed && a.mode == b.mode && a.switched == b.switched &&
            a.smooth == b.smooth && a.behindUs == b.behindUs && a.jumpMm == b.jumpMm &&
-           a.jumpMilliDegrees == b.jumpMilliDegrees;
+           a.jumpMilliDegrees == b.jumpMilliDegrees && a.groundUs == b.groundUs && a.buildUs == b.buildUs &&
+           a.objectsUs == b.objectsUs && a.passesUs == b.passesUs && a.overlayUs == b.overlayUs &&
+           a.models == b.models;
 }
 
 } // namespace
@@ -125,6 +136,12 @@ TEST_CASE("frame times: a line that does not fit is not written")
     wide.behindUs = std::numeric_limits<int64_t>::min() + 1;
     wide.jumpMm = std::numeric_limits<int64_t>::min() + 1;
     wide.jumpMilliDegrees = std::numeric_limits<int64_t>::min() + 1;
+    wide.groundUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.buildUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.objectsUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.passesUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.overlayUs = std::numeric_limits<int64_t>::min() + 1;
+    wide.models = std::numeric_limits<int64_t>::min() + 1;
     CHECK(formatFrameTimeRecord(wide, line) != 0);
 }
 
@@ -134,7 +151,7 @@ TEST_CASE("frame times: damaged files refused")
     FrameTimesHead head;
     CHECK(reader.open("", head) == FrameTimesError::NotFrameTimes);
     CHECK(reader.open("reborn-trace 1\n", head) == FrameTimesError::NotFrameTimes);
-    CHECK(reader.open("reborn-frame-times 3\n", head) == FrameTimesError::NewerVersion);
+    CHECK(reader.open("reborn-frame-times 4\n", head) == FrameTimesError::NewerVersion);
     CHECK(reader.open("reborn-frame-times 1\nwriter x\n", head) == FrameTimesError::NoColumns);
     CHECK(reader.open("reborn-frame-times 1\nfrobnicate 3\n", head) == FrameTimesError::BadHead);
     CHECK(reader.open("reborn-frame-times 1\ndisplay_millihz x\n", head) == FrameTimesError::BadHead);
@@ -144,6 +161,20 @@ TEST_CASE("frame times: damaged files refused")
     CHECK(reader.open("reborn-frame-times 1\ncolumns refresh time_us interval_us swap cpu_us gpu_us frame_us step "
                       "since_us missed mode switch smooth behind_us jump_mm jump_mdeg\n",
                       head) == FrameTimesError::NoColumns);
+
+    // Version 2 (no parts' times) read: the parts not measured.
+    REQUIRE(reader.open("reborn-frame-times 2\ncolumns refresh time_us interval_us swap cpu_us gpu_us frame_us step "
+                        "since_us missed mode switch smooth behind_us jump_mm jump_mdeg\n"
+                        "0 0 0 clock 1 -1 -1 0 0 0 modern 0 predict 0 0 0\n",
+                        head) == FrameTimesError::None);
+    {
+        FrameTimeRecord two;
+        REQUIRE(reader.next(two));
+        CHECK(reader.version() == 2);
+        CHECK(two.smooth == FrameTimesSmooth::Predict);
+        CHECK(two.objectsUs == -1);
+        CHECK(two.models == -1);
+    }
 
     // Version 1 (no smooth motion's columns) read, the columns separated by tabs and extra spaces.
     const std::string_view spaced = "reborn-frame-times 1\r\n"
@@ -311,7 +342,7 @@ TEST_CASE("program settings: the defaults written as comments, the player's own 
     CHECK(countOf(ownText, "\nsmooth = interpolate\n") == 1);
     CHECK(countOf(ownText, "\nground-distance = 16\n") == 1);
     CHECK(countOf(ownText, "\nobject-detail = game\n") == 1);
-    CHECK(countOf(ownText, "\n# object-distance = 4\n") == 1);
+    CHECK(countOf(ownText, "\n# object-distance = 8\n") == 1);
     ProgramSettings back;
     CHECK(readProgramSettings(ownText, back, problems) == 0);
     CHECK(back == own);
@@ -326,6 +357,8 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
                                  "antialiasing = 8\r\n"
                                  "smooth = off\r\n"
                                  "ground-distance = 4\r\n"
+                                 "detail = 2\r\n"
+                                 "object-distance = 7\r\n"
                                  "look = flat   # the player's\r\n"
                                  "speed = 11\r\n"
                                  "field-of-view = original\r\n";
@@ -335,12 +368,14 @@ TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults
     const size_t length = upgradeProgramSettings(old, out, changed);
     REQUIRE(length != 0);
     const std::string_view text(out.data(), length);
-    CHECK(changed == 5);
+    CHECK(changed == 6);
     CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
     CHECK(countOf(text, "\n# renderer = modern\r\n") == 1);
     CHECK(countOf(text, "\n# fullscreen = off\r\n") == 1);
     CHECK(countOf(text, "\n# smooth = predict\r\n") == 1); // the earlier default off: today's default
-    CHECK(countOf(text, "\n# ground-distance = 4\r\n") == 1);
+    CHECK(countOf(text, "\n# ground-distance = 64\r\n") == 1); // the earlier defaults: today's
+    CHECK(countOf(text, "\n# detail = 8\r\n") == 1);
+    CHECK(countOf(text, "\nobject-distance = 7\r\n") == 1); // the player's own
     CHECK(countOf(text, "\n# field-of-view = original\r\n") == 1);
     // The player's own values, the comments and the line that does not read stay as they were.
     CHECK(countOf(text, "\nantialiasing = 8\r\n") == 1);

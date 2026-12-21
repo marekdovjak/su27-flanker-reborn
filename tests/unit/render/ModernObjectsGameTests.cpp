@@ -277,6 +277,8 @@ struct LevelResult
     uint32_t classicTop = 0;  // of them, classic's brightest shade (facing the sun) the ramp's top
     uint32_t smoothTop = 0;   // of those, the smooth look's within half a shade of the top
     std::string shadeFirst;   // the first entry that does not
+    uint32_t cacheChecked = 0; // pictures built again with the cells' cache emptied and with it kept
+    uint32_t cacheSame = 0;    // of them, the same draws and marks each time, the kept cache reading no cell
 };
 
 // A flight's pictures at its manifest's steps drawn by classic flat's world (its levels told) and given to the modern
@@ -396,6 +398,39 @@ private:
         }
     }
 
+    // The cells' cache changes no picture: the same objects built with the cache emptied (the map set again) and
+    // again with it kept (then no cell read from the map), and their draws and marks the same.
+    void cache(const scene::FrameSnapshot& s, const modern::ModernCamera& camera)
+    {
+        const auto same = [](const modern::ModelDraw& a, const modern::ModelDraw& b)
+        {
+            const auto vec = [](const modern::Vec3& u, const modern::Vec3& v)
+            { return u.x == v.x && u.y == v.y && u.z == v.z; };
+            return a.mesh == b.mesh && a.level == b.level && a.shadow == b.shadow && a.object == b.object &&
+                   vec(a.origin, b.origin) && vec(a.axes[0], b.axes[0]) && vec(a.axes[2], b.axes[2]) &&
+                   a.entryCount == b.entryCount;
+        };
+        const std::vector<modern::ModelDraw> first(objects_->draws().begin(), objects_->draws().end());
+        const size_t marks = objects_->marks().size();
+        const auto check = [&]
+        {
+            const std::span<const modern::ModelDraw> again = objects_->draws();
+            bool equal = again.size() == first.size() && objects_->marks().size() == marks;
+            for (size_t i = 0; equal && i < again.size(); ++i)
+            {
+                equal = same(again[i], first[i]);
+            }
+            return equal;
+        };
+        objects_->setMap(files_.get());
+        objects_->build(s, camera);
+        const bool emptied = check() && objects_->report().cellsRead > 0;
+        objects_->build(s, camera);
+        const bool kept = check() && objects_->report().cellsRead == 0;
+        ++result_.cacheChecked;
+        result_.cacheSame += emptied && kept ? 1 : 0;
+    }
+
     static void told(void* context, const render::classic::ModelLevelChoice& choice)
     {
         static_cast<Levels*>(context)->classic_.push_back(choice);
@@ -444,6 +479,7 @@ private:
         }
         objects_->build(s, camera);
         ++result_.pictures;
+        cache(s, camera);
         shades(t);
         std::vector<modern::LevelChoice> ours(objects_->levels().begin(), objects_->levels().end());
         std::vector<bool> used(ours.size(), false);
@@ -627,6 +663,8 @@ TEST_CASE("modern objects: the level of detail at the original's settings is cla
         MESSAGE(r.name, ": ", r.shades, " shaded colours, classic's at the ramp's top ", r.classicTop,
                 ", the smooth look's ", r.smoothTop);
         CHECK(r.outsideRamp == 0);
+        CHECK(r.cacheChecked == r.pictures);
+        CHECK(r.cacheSame == r.cacheChecked);
         CHECK_MESSAGE(r.smoothTop == r.classicTop, r.name, ": ", r.shadeFirst);
         classicTop += r.classicTop;
     }

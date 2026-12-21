@@ -239,6 +239,7 @@ int runWindowFlight(const Options& options)
         setUpModern(modern, pictures, settings);
         modern.setSmooth(smoothWay(settings.smooth));
         modern.setDepthBits(display.window.depthBits());
+        modern.setClock(&platform::microseconds); // the parts' times (the frame times' build_us)
         modern.setStencilBits(display.window.stencilBits());
         display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
         display.presenter.setPalette(pictures.palette());
@@ -597,6 +598,14 @@ int runWindowFlight(const Options& options)
                 record.behindUs = rounded(smooth.behindUs());
                 record.jumpMm = rounded(smooth.subjectJumpUnits * 1000.0 / 32.0);
                 record.jumpMilliDegrees = rounded(smooth.subjectJumpDegrees * 1000.0);
+                // The picture's parts' CPU times (the renderer's report, its clock the platform's).
+                const render::modern::DrawReport& parts = modern.report();
+                record.groundUs = parts.groundUs;
+                record.buildUs = parts.ground.buildUs;
+                record.objectsUs = parts.objectsUs;
+                record.passesUs = parts.passesUs;
+                record.overlayUs = parts.overlayUs;
+                record.models = static_cast<int64_t>(parts.objects.draws);
             }
             frameTimes.add(record, gpuMeasured);
             frameTimes.flush(gpuTimer, false);

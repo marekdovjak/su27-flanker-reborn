@@ -362,7 +362,7 @@ they are.
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
-| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 4, 4, 2 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults set by step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look) |
+| `ground-distance`, `object-distance`, `detail` | 1 to 64 | 64, 8, 8 | the modern picture's reach and detail, times the original's (1: the original's); `ground-distance` the ground's (`render-modern.md` "The ground"), `object-distance` and `detail` the objects' (`render-modern.md` "The objects"); their defaults the highest the desktop PC holds at 144 Hz fullscreen with room, by M5 step 11's measurement (`decisions.md` 2026-12-20, the modern mode's look; the numbers in `verification.md` "Performance"); a file of version 1 whose values were the defaults then (4, 4, 2) takes today's |
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
@@ -371,9 +371,9 @@ they are.
 ### The frame times
 
 `--frame-times <file>`: a text of this program's own (`data`'s `FrameTimes`, portable, written and read back). The
-head: `reborn-frame-times 2`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
+head: `reborn-frame-times 3`; `writer reborn <version>`; `display_millihz` the display's refresh rate in 1/1000 Hz as
 the system gives it (0 unknown); `display_clock_hz` (0: the wall clock); then the columns' line, and a line per refresh
-of whitespace-separated fields (version 1, read too, ends at `switch`):
+of whitespace-separated fields (read too: version 1, which ends at `switch`, and version 2, at `jump_mdeg`):
 
 | Column | What |
 |---|---|
@@ -386,12 +386,14 @@ of whitespace-separated fields (version 1, read too, ends at `switch`):
 | `frame_us` | the simulation frame's time run in this refresh (its steps and its picture), -1 when none ran |
 | `step` | the step the picture drew (the trace's number of the last step run) |
 | `since_us` | the loop's clock since the latest frame ran |
-| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock |
+| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock. A late swap followed by an early one (the pair within two periods) counts too: the vblanks really lost are the elapsed time over the period less the refreshes |
 | `mode` | `modern` or `classic` |
 | `switch` | 1 when F12 switched the mode at this refresh |
 | `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |
 | `behind_us` | how far the state the modern picture drew is behind the picture's moment, in the wall clock's µs (`render-modern.md` "Smooth motion"); -1 for classic flat |
 | `jump_mm`, `jump_mdeg` | prediction's correction of the camera's subject when a step came (the pose shown before against the new prediction), in mm and 1/1000 degree; 0 otherwise |
+| `ground_us`, `build_us`, `objects_us`, `passes_us`, `overlay_us` | the modern picture's parts' CPU times (`render-modern.md` "Drawing and capturing"): the ground chosen and built, its building alone, the objects decided, the depth's passes drawn, the overlay drawn; -1 for classic flat |
+| `models` | the models the modern picture drew; -1 for classic flat |
 
 At the end the log says "Wrote <file>: <n> refreshes" and, for any window flight, "Refreshes: <n>, <m> missed; F12
 switched <k> times".

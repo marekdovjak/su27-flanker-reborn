@@ -289,8 +289,21 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     drawBackdrop(camera, snapshot);
     drawSun(camera, snapshot);
 
+    // The parts' CPU times (the report's) by the clock given.
+    uint64_t mark = clock_ != nullptr ? clock_() : 0;
+    const auto lap = [&](int64_t& out)
+    {
+        if (clock_ != nullptr)
+        {
+            const uint64_t now = clock_();
+            out = static_cast<int64_t>(now - mark);
+            mark = now;
+        }
+    };
+
     // The objects of the picture, and the palette they are shaded through.
     objects_.build(snapshot, camera, &motion_);
+    lap(report_.objectsUs);
     report_.objects = objects_.report();
     const bool objects = !objects_.draws().empty() || !objects_.marks().empty();
     if (objects)
@@ -302,7 +315,8 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
 
     // The 3D world's depth passes, the farthest first, each with its own cleared depth: the ground, then the
     // objects.
-    ground_.prepare(camera, snapshot, completeGround_);
+    ground_.prepare(camera, motion_.camera(), snapshot, completeGround_);
+    lap(report_.groundUs);
     report_.depthPasses = depthPasses(kNear, kFar, depthBits_, report_.passes);
     for (size_t i = 0; i < report_.depthPasses; ++i)
     {
@@ -316,9 +330,11 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     f.disable(kDepthTest);
     f.disable(kBlend);
     report_.ground = ground_.report();
+    lap(report_.passesUs);
 
     // The 2D overlay over the world.
     drawOverlay(&camera, snapshot, width, height);
+    lap(report_.overlayUs);
 }
 
 void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width,

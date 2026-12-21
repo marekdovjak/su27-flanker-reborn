@@ -369,6 +369,10 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     {
         f.enableVertexAttribArray(static_cast<GLuint>(i));
     }
+    boundBuffers_ = 0xFFFFFFFFu;
+    shadowValue_ = biasValue_ = pointValue_ = -1.0f;
+    entriesFirst_ = 0xFFFFFFFFu;
+    entriesCount_ = 0;
     // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
     // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
     // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
@@ -471,22 +475,43 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
     f.uniformMatrix4fv(model_, 1, kFalse, model.data());
     f.uniform3f(eye_, d.eye.x, d.eye.y, d.eye.z);
     f.uniform3f(sun_, d.sun.x, d.sun.y, d.sun.z);
-    f.uniform1f(shadowMode_, d.shadow != ShadowMode::None ? 1.0f : 0.0f);
-    f.uniform1f(bias_, d.shadow != ShadowMode::None ? kShadowLayers : d.layers);
-    f.uniform1f(pointSize_, d.pointSize);
-    if (d.entryCount > 0)
+    const float shadowValue = d.shadow != ShadowMode::None ? 1.0f : 0.0f;
+    const float biasValue = d.shadow != ShadowMode::None ? kShadowLayers : d.layers;
+    if (shadowValue != shadowValue_)
+    {
+        f.uniform1f(shadowMode_, shadowValue);
+        shadowValue_ = shadowValue;
+    }
+    if (biasValue != biasValue_)
+    {
+        f.uniform1f(bias_, biasValue);
+        biasValue_ = biasValue;
+    }
+    if (d.pointSize != pointValue_)
+    {
+        f.uniform1f(pointSize_, d.pointSize);
+        pointValue_ = d.pointSize;
+    }
+    if (d.entryCount > 0 && (d.firstEntry != entriesFirst_ || d.entryCount > entriesCount_))
     {
         const std::span<const ShadeEntry> entries = objects.entries().subspan(d.firstEntry, d.entryCount);
         f.uniform4fv(entries_, static_cast<GLsizei>(entries.size()), &entries[0].kind);
+        entriesFirst_ = d.firstEntry;
+        entriesCount_ = d.entryCount;
     }
-    f.bindBuffer(kArrayBuffer, b.vertices);
-    f.bindBuffer(kElementArrayBuffer, b.indices);
-    const GLsizei stride = static_cast<GLsizei>(sizeof(MeshVertex));
-    f.vertexAttribPointer(0, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, x)));
-    f.vertexAttribPointer(1, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, nx)));
-    f.vertexAttribPointer(2, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, px)));
-    f.vertexAttribPointer(3, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, front)));
-    f.vertexAttribPointer(4, 2, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, layer)));
+    if (mesh.gpu != boundBuffers_)
+    {
+        // The same model drawn again (a row of the cells' buildings, a model's parts) keeps its buffers.
+        boundBuffers_ = mesh.gpu;
+        f.bindBuffer(kArrayBuffer, b.vertices);
+        f.bindBuffer(kElementArrayBuffer, b.indices);
+        const GLsizei stride = static_cast<GLsizei>(sizeof(MeshVertex));
+        f.vertexAttribPointer(0, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, x)));
+        f.vertexAttribPointer(1, 3, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, nx)));
+        f.vertexAttribPointer(2, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, px)));
+        f.vertexAttribPointer(3, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, front)));
+        f.vertexAttribPointer(4, 2, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, layer)));
+    }
     const auto list = [&](GLenum mode, MeshList l, uint32_t count)
     {
         if (count > 0)

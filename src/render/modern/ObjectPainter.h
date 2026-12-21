@@ -79,6 +79,14 @@ private:
     size_t bufferCount_ = 0;
     std::array<float, 4 * 2048> markVertices_{};
     size_t drawn_ = 0;
+    // The state a pass's draws left (set again only when it changes): the mesh's buffers bound and pointed at, the
+    // per-draw values of the shadow, the layers and the light points.
+    uint32_t boundBuffers_ = 0xFFFFFFFFu;
+    float shadowValue_ = -1.0f;
+    float biasValue_ = -1.0f;
+    float pointValue_ = -1.0f;
+    uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
+    uint32_t entriesCount_ = 0;
 };
 
 } // namespace reborn::render::modern
