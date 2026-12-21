@@ -108,6 +108,9 @@
     <ClInclude Include="..\..\src\sim\Rates.h">
       <Filter>src\sim</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\sim\SoundRequests.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\sim\FrameClock.h">
       <Filter>src\sim</Filter>
     </ClInclude>

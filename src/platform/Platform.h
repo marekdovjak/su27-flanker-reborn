@@ -27,6 +27,50 @@ const char* lastError();
 bool startVideo();
 void stopVideo();
 
+// The sound's output (platform.md "Sound"): the system's sound started with a driver (empty: the system's choice;
+// "dummy": a device that plays nothing, as fast as the clock, for the tests), then one stream of samples, one channel,
+// that the system converts to its device and plays in its order. False with the reason in lastError().
+bool startAudio(const char* driver);
+void stopAudio();
+// The driver in use ("wasapi", "dummy", ...); empty before startAudio.
+const char* audioDriver();
+// The samples a second of the default output device (0 unknown).
+uint32_t audioDeviceRate();
+
+enum class AudioFormat : uint8_t
+{
+    Unsigned8, // 0x80 silence
+    Float32,   // -1 to 1
+};
+
+class AudioStream
+{
+public:
+    AudioStream() = default;
+    AudioStream(const AudioStream&) = delete;
+    AudioStream& operator=(const AudioStream&) = delete;
+    ~AudioStream();
+
+    // On the default output device, playing at once; false with the reason in lastError().
+    bool open(AudioFormat format, uint32_t rate);
+    void close();
+    bool isOpen() const
+    {
+        return stream_ != nullptr;
+    }
+    // Samples added at the stream's end.
+    bool put(std::span<const uint8_t> bytes);
+    // The bytes put and not yet taken by the device.
+    uint32_t queuedBytes() const;
+    // What was put and not taken dropped.
+    void clear();
+    // The volume: 1 as made, 0 silent.
+    void setGain(float gain);
+
+private:
+    void* stream_ = nullptr;
+};
+
 // The kind of GL context a window gets.
 enum class GlContext : uint8_t
 {

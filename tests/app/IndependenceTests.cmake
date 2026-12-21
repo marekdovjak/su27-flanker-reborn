@@ -38,6 +38,10 @@ set(reborn_independence_ways
   "pacing-original|keys|--display-clock 144 --frame-pacing original|smooth=interpolate|"
   # The window's context OpenGL ES 2.0 (the phones' feature set, render-gl.md), both renderers (F12 twice).
   "gl-es2|keys|--gl es2 --display-clock 60 --press f12@20,f12@60||"
+  # The sound in each style and off (a hidden window plays it through SDL's dummy driver: never to the speakers).
+  "sound-original|keys|--display-clock 60|sound=original|"
+  "sound-modern|keys|--display-clock 144 --press f12@20,f12@60|sound=modern,sound-latency=10,sound-interpolation=linear,sound-volume=50|"
+  "sound-off|keys|--display-clock 60|sound=off|"
 )
 
 set(reborn_independence_tests "")

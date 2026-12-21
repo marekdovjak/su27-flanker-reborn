@@ -204,6 +204,12 @@
     <ClCompile Include="..\..\src\data\Png.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\Sound.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Sound.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <None Include="..\..\src\data\CMakeLists.txt">
       <Filter>src\data</Filter>
     </None>

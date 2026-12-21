@@ -15,6 +15,7 @@ add_executable(reborn
   Settings.h Settings.cpp
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
+  FlightAudio.h FlightAudio.cpp
 )
 target_link_libraries(reborn PRIVATE
   reborn::core reborn::data reborn::sim reborn::scene reborn::audio

@@ -32,7 +32,7 @@ app          command line, modes, main loop, F12, settings
  ├ editor    (later) the mission editor, debug UI                 not on Symbian
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
  ├ scene     views and cameras, the frame snapshot, the 2D overlay list
- ├ audio     the original's mixer
+ ├ audio     the original's mixer, the modern one
  ├ sim       world, objects, flight model, AI, weapons, avionics, mission, tracks
  ├ data      game folder, libraries, file structs and their converters
  └ core      types, x86 integer arithmetic, fixed-point and pose math, random numbers, log, containers
@@ -49,7 +49,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `data` | the game folder and its check; the `*.LBB` libraries; `FSIM.LBB` as a data source; the file structs and their converters: palettes, pictures, fonts, models, the map, missions, tracks, HUD layouts, `su27.ini`, `joywin.ini`; writing what the original writes; this project's state trace (`trace.md`) | `core` |
 | `sim` | the world and the object list, the player's flight model, the other objects' movement, AI, weapons, damage, avionics (fire control, radar, EOS), the mission's events, tracks recorded and played, the time of 1/16 s and 1/128 s steps. Deterministic, no platform, no drawing | `core`, `data` |
 | `scene` | the views F1..F11 and their cameras, the frame snapshot, the 2D overlay list (HUD, cockpit instruments, texts, the map's symbols), the picture's data both renderers read (the objects' models, the map's blocks, the scene's slots, colours, parts' commands, bands, styles) | `sim` |
-| `audio` | the original's sound effects and mixer; samples out to the platform | `sim` |
+| `audio` | the original's sound effects and mixer, the modern mixer of the same sounds; samples out to the platform through an output the app gives (`audio.md`) | `sim` |
 | `render/classic` | the original's 3D pipeline and its two drivers: the software rasteriser (8-bit) and the smooth one | `scene`, `render/gl` (smooth only) |
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |

@@ -10,6 +10,9 @@
     <Filter Include="tests\unit">
       <UniqueIdentifier>{7EFE9ABE-673E-5809-8E0B-74A77B796A8A}</UniqueIdentifier>
     </Filter>
+    <Filter Include="tests\unit\audio">
+      <UniqueIdentifier>{F1D4D81D-AA18-595B-A5AE-38F37CB80127}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests\unit\core">
       <UniqueIdentifier>{1B7EDDB5-6475-5E76-8DA9-AF779AA512C2}</UniqueIdentifier>
     </Filter>
@@ -195,6 +198,12 @@
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\audio\AudioTests.cpp">
+      <Filter>tests\unit\audio</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\audio\SoundGameTests.cpp">
+      <Filter>tests\unit\audio</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <Filter>tests\unit\core</Filter>
     </ClCompile>
@@ -265,6 +274,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\HudOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt">

@@ -1,5 +1,6 @@
 #include "app/CommandLine.h"
 
+#include "data/ProgramSettings.h"
 #include "sim/HeadlessFlight.h"
 
 #include <charconv>
@@ -121,6 +122,67 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 return false;
             }
             options.smooth = way;
+        }
+        else if (argument == "--sound")
+        {
+            std::string_view style;
+            if (!value(style))
+            {
+                return false;
+            }
+            if (style != "off" && style != "original" && style != "modern")
+            {
+                error = "--sound takes off, original or modern: " + std::string(style);
+                return false;
+            }
+            options.sound = style;
+        }
+        else if (argument == "--sound-volume" || argument == "--sound-latency")
+        {
+            const bool volume = argument == "--sound-volume";
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            int32_t number = 0;
+            const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), number);
+            const int32_t least = volume ? 0 : static_cast<int32_t>(data::ProgramSettings::kLeastSoundLatency);
+            const int32_t most = volume ? 100 : static_cast<int32_t>(data::ProgramSettings::kMostSoundLatency);
+            if (result != std::errc{} || end != text.data() + text.size() || number < least || number > most)
+            {
+                error = volume ? "--sound-volume takes 0 to 100: " + std::string(text)
+                               : "--sound-latency takes 10 to 500 ms: " + std::string(text);
+                return false;
+            }
+            (volume ? options.soundVolume : options.soundLatency) = number;
+        }
+        else if (argument == "--sound-interpolation")
+        {
+            std::string_view way;
+            if (!value(way))
+            {
+                return false;
+            }
+            if (way != "nearest" && way != "linear" && way != "cubic")
+            {
+                error = "--sound-interpolation takes nearest, linear or cubic: " + std::string(way);
+                return false;
+            }
+            options.soundInterpolation = way;
+        }
+        else if (argument == "--audio-driver")
+        {
+            std::string_view driver;
+            if (!value(driver) || driver.empty())
+            {
+                if (error.empty())
+                {
+                    error = "--audio-driver needs a driver's name";
+                }
+                return false;
+            }
+            options.audioDriver = driver;
         }
         else if (argument == "--frame-pacing")
         {
@@ -369,6 +431,14 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--smooth needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
+    if ((!options.sound.empty() || options.soundVolume >= 0 || options.soundLatency >= 0 ||
+         !options.soundInterpolation.empty() || !options.audioDriver.empty()) &&
+        (!flight || options.headless || options.modernPictures))
+    {
+        error = "--sound, --sound-volume, --sound-latency, --sound-interpolation and --audio-driver need a flight in "
+                "the window: --play <track> or --mission <file> without --headless";
+        return false;
+    }
     if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0 || !options.press.empty()))
     {
         error = "--headless, --trace, --steps and --press need a flight: --play <track> or --mission <file>";
@@ -457,7 +527,10 @@ const char* usage()
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
-           "              [--smooth off|interpolate|predict] [--frame-times <file>]    (a flight in the window)\n"
+           "              [--smooth off|interpolate|predict] [--frame-times <file>]\n"
+           "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
+           "              [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]\n"
+           "                                                                        (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
@@ -467,7 +540,8 @@ const char* usage()
            "              <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [the headless options]\n"
            "              (the modern pictures beside the classic frames, drawn in a hidden window)\n"
            "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
-           "  view; S pauses, Ctrl+A speeds the time up; F12 the picture (modern, classic flat); PrtScn or\n"
+           "  view; S pauses, Ctrl+A speeds the time up; Ctrl+S the sound (on with the engine, without it, off),\n"
+           "  M clears the warnings; F12 the picture (modern, classic flat); PrtScn or\n"
            "  Shift+F12 a report (the pictures and the frame into the user's folder's Screenshots, the modern\n"
            "  picture to the clipboard); Alt+Enter fullscreen; Escape (or closing the window) ends the flight\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
@@ -507,6 +581,14 @@ const char* usage()
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"
            "                    (default: the settings', off)\n"
+           "  --sound off|original|modern  the sound (default: the settings', modern): the original's (11 kHz,\n"
+           "                    8 bits, its mixer) or the same sounds smooth at the device's rate\n"
+           "  --sound-volume <0..100>  the sound's volume in % (default: the settings', 100)\n"
+           "  --sound-latency <ms>  the modern sound's samples made ahead, 10 to 500 (default: the settings', 40)\n"
+           "  --sound-interpolation nearest|linear|cubic  how the modern sound reads between samples (default:\n"
+           "                    the settings', cubic)\n"
+           "  --audio-driver <name>  the system's sound driver (dummy: none heard; the default with\n"
+           "                    --hidden-window)\n"
            "  --frame-pacing steps|original  the window's frames moved onto the steps' moments (default) or\n"
            "                    the original's pacing as it is\n"
            "  --display-clock <hz>  the window's loop goes on by a refresh of that rate per picture, without\n"
