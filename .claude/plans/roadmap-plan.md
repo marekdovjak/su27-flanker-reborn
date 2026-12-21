@@ -127,6 +127,9 @@ _Last updated: 2026-12-19_
     **Done** 2026-12-21 (`scene.md`): the look over the original's camera in `scene`, the mouse's and fingers' events in
     `platform`, the `outside-*` settings and `--mouse` in `app`; the independence tests' `mouse` ways.
 - **M6a's steps written** (2026-12-21, below).
+- **M6a step 1** ✅ Done (2026-12-21): the references recorded with `ai.*`, `unit.*`, `trail.*`, `contacts.*`; each
+  pair the same but `time.ms`, `SHOW_96` a reference, M2's four unchanged (`verification.md` "M6a's references").
+  Open for the plan: `AIR6` and `AEROS_D` whole need M6c's navigation (steps 57, 772); `KVOTCHUR`'s wingman crashes (1,850).
 
 ## M0: the Symbian question
 
@@ -859,11 +862,11 @@ two live flights) and `SWEEP1` moves on to its first difference past M6a's syste
 
 | Flight | File | Mode | Steps | What it checks |
 |---|---|---|---|---|
-| `AIR6` | `AIR6.TRK` | `FM10` | 7,802 | an AI Su-27 of the player's side flying its route to a landing beside the player |
-| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player leading three AI wingmen in formation, a landing |
+| `AIR6` | `AIR6.TRK` | `FM10` | 7,789 | an AI Su-27 of the player's side flying its route to a landing beside the player |
+| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player leading three AI wingmen in formation, a landing; a wingman flies into the ground at step 1,850 (the destroyed mode, M6d's) |
 | `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | the player's aerobatics with a wingman in formation |
 | `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: a four-ship taking off far away, a solo AI, 42 still objects of three sides, a friendly Shilka; a reference only if its two runs agree |
-| `SHIP1`, `GATTACK4` | `SHIP1.TRK`, `GATTACK4.TRK` | `FM10` | to their first M6b..d difference | ships, an early-warning radar and still objects; an S-300 site over its launchers and radars: every class placed |
+| `SHIP1`, `GATTACK4` | `SHIP1.TRK`, `GATTACK4.TRK` | `FM10` | 3,624 and 515, to their first M6b..d difference | ships, an early-warning radar and still objects; an S-300 site over its launchers and radars: every class placed |
 | `AIR6_ROUTE` | `AIR6.MIS` flown live | `FM15` | 3,200 | `T_FTOFF_CLIMB`'s take-off script from its runway, T twice (the smoke on and off), the AI Su-27 flying its route at 128 Hz |
 | `KVOTCHUR_TURNS` | `KVOTCHUR.TRK` flown live as a mission | `FM15` | 3,200 | `T_FREEF_TURNS`'s script: three wingmen holding formation through the turns |
 

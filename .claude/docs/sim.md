@@ -228,6 +228,13 @@ a picture after each step: the original at the normal speed, where every step is
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others | the ground's hits on a block are lost with it | long flights over much ground (M6); its effect not followed yet |
+| a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on) |
+
+The drawing also writes state the steps never read (**read** 2026-12-21; **verified** 2026-12-21 that two runs at 8
+times differ there and nowhere else, `trace.md` "The other objects' fields"): an AI aircraft's drawing moves its
+switches' parts on (their travel, the clock they last moved at, the parts still moving; its modes' changes move them
+too, but read only the switches set), and a ground unit's drawing turns its antennae (its sensor's, its channels', its
+mounts': the steps only flip a launcher's missile bits and the gun's firing bit). The trace leaves these out.
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
 cockpit's needles and the sound are the picture's own, as is the outside view's camera with the mouse's look over it
@@ -615,7 +622,8 @@ aircraft of its side's table near its point) and by the AI's choice of targets (
 **Planned** (M6a); **read** 2026-12-21. A trail is an object that follows another and keeps its last 40 places, a new
 one every 4th step, relative to itself; with its object gone it ages and is finished after 240 steps. The T key makes
 the player's two smoke trails (let go below a speed of 10 or above `0x294`); missiles (M6c) and burning engines (M6d)
-make theirs. Drawn by the picture from its places.
+make theirs. Drawn by the picture from its places; the drawing also marks the point where it has faded as the ring's
+oldest ("What the simulation reads from the picture").
 
 ## A flight run headless
 
