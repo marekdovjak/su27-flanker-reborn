@@ -99,4 +99,6 @@ screen and presses keys through the emulator's control socket):
 Results in `build/player/emulator/<tag>/`. The phones: the same package installed through CODA
 (`tools/symbian/coda`: `put` the game's files, the tracks and `player.txt`, `install`, `run`), or started from the
 menu; the log read with `get`. On the E7 (B's build, `AEROS_S.TRK`, 2026-12-21): 16.0 steps a second from the
-first 5 s on, about 8 pictures a second.
+first 5 s on, about 8 pictures a second. On the 808 (B's build, `AIR2.TRK`, 2026-12-21): 16.0 steps a second
+from the first 5 s on, about 14 pictures a second. Its log has one `player.error=the picture does not fit the screen`
+at the start: the screen's change event comes before the first picture, `Draw` finds none yet; harmless.

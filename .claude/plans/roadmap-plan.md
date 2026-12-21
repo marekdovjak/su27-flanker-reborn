@@ -107,7 +107,7 @@ _Last updated: 2026-12-19_
   50 missed refreshes per 200 s left are Windows' presentation, accepted (`decisions.md`). Step 12 next on
   `origin/wip/m5-step12` (merge main first). Symbian A builds natively, no VM (`setup.md`).
 - **A demo-track player on Symbian** ✅ Done (2026-12-21) (Marek, 2026-12-20, ahead of M8): A's and B's builds checked in EKA2L1 (the
-  picture equal to the PC's) and B's on the E7 (16.0 steps a second, `player.md`); open: the 808, EKA2L1's stall.
+  picture equal to the PC's) and B's on the E7 and the 808 (16.0 steps a second, `player.md`); open: EKA2L1's stall.
 - **Small steps after M5** (Marek, 2026-12-21), each picture- or sound-only, beside other work (they touch neither
   the simulation nor the modern renderer's files):
   - **The engine's sound and the warnings** (`audio`, `platform`), ahead of the rest of M6f: the game's samples from
