@@ -688,9 +688,17 @@ code.
   within 70 % of the period for the CPU and the GPU in both flights (the take-off over the airfield is the heaviest:
   its GPU's 4.4 ms); 10, 10 and 12, 12 pass it on the GPU (5.1 and 6.6 ms) and 12, 12 misses refreshes by load. The
   ground's distance costs little (its choice and building 0.03 ms on average, the slowest 1.2 ms), so it is at its
-  highest; the objects' distance and the detail make the draws. About 70 to 90 refreshes of 28,700 are missed
-  whatever the load (as many in classic flat, whose refresh takes 0.1 ms, and at the lighter settings): the system's,
-  not the picture's. A switch's refresh (F12) costs at most 2.4 ms of CPU at the defaults (the first modern picture
+  highest; the objects' distance and the detail make the draws. **The missed refreshes left**: 70 to 90 flagged in each
+  200 s run whatever the load (35 to 57 lost by the clock: the elapsed time over the period less the refreshes; the
+  per-refresh count also flags a late swap followed by an early one, e.g. 11 ms then 2.5 ms). At each of them the
+  loop's own work was small (the events 3 µs, the picture 0.3 to 0.6 ms, no simulation frame on most, no sleep: the
+  swap waits for the display) and the swap itself blocked 10 to 34 ms; spaced irregularly (0.01 to 10 s apart), not
+  after F12 nor at the steps. Unchanged by classic flat alone (0.1 ms refreshes), without `--frame-times` (no file
+  written, no timer queries), with `glFinish` after the swap, and with SDL's exclusive fullscreen at the desktop's
+  mode (short runs of 46 s, 12 to 18 each); a program of a few lines that only clears and swaps an SDL OpenGL window
+  in fullscreen with vsync missed 9 in 45 s on the same PC. So they come from the presentation of a windowed OpenGL
+  picture on Windows (the desktop's composition and the driver), not from the program; more of them while the PC is
+  used beside the run. A switch's refresh (F12) costs at most 2.4 ms of CPU at the defaults (the first modern picture
   after classic flat) and fits; at the highest multipliers it does not (5 to 7 ms). The highest multipliers draw at
   about 90 Hz on this PC, GPU-bound, and reach the objects' table's room (`ModernObjects::kMaxDraws`, 8,192 models).
 

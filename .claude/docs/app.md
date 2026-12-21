@@ -386,7 +386,7 @@ of whitespace-separated fields (read too: version 1, which ends at `switch`, and
 | `frame_us` | the simulation frame's time run in this refresh (its steps and its picture), -1 when none ran |
 | `step` | the step the picture drew (the trace's number of the last step run) |
 | `since_us` | the loop's clock since the latest frame ran |
-| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock |
+| `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock. A late swap followed by an early one (the pair within two periods) counts too: the vblanks really lost are the elapsed time over the period less the refreshes |
 | `mode` | `modern` or `classic` |
 | `switch` | 1 when F12 switched the mode at this refresh |
 | `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |
