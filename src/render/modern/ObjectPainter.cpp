@@ -17,8 +17,8 @@ namespace
     "precision mediump float;\n"                                                                                       \
     "#endif\n"
 
-// A model: each corner's shade (a frame index, continuous in the smooth look) from its face's colour entry on the
-// eye's side, lit by its normal (the corner's in the smooth look, the face's in the flat one) where the entry says;
+// A model: each corner's shade (a frame index, continuous in the smooth look; ModernObjects' entryShade is the same
+// arithmetic on the CPU, the tests' reference) from its face's colour entry on the eye's side, lit by its normal (the corner's in the smooth look, the face's in the flat one) where the entry says;
 // a patterned face's second colour and its pattern's rows; pulled towards the camera by its layer (a decal, a flat
 // kind on the ground, a shadow) as a share of its distance, which keeps its place on the target. A shadow is the
 // shadow's colour and pattern, all of it in one layer (its faces' decal layers left out: one plane).

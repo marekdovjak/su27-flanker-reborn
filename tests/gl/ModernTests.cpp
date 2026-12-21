@@ -20,6 +20,7 @@
 #include <array>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace modern = reborn::render::modern;
@@ -513,8 +514,10 @@ struct ShadowModel
         }
         return at;
     }
-    // The squares' vertices and faces (4 corners each, facing down); the faces' offsets into `faces`.
-    void squares(size_t model, std::span<const std::array<int16_t, 3>> vertices, std::span<uint16_t> faces)
+    // The squares' vertices and faces (4 corners each, facing down or up, their front's colour, no back); the faces'
+    // offsets into `faces`.
+    void squares(size_t model, std::span<const std::array<int16_t, 3>> vertices, std::span<uint16_t> faces,
+                 uint16_t colour = 0x0F03, int32_t normalY = -0x4000)
     {
         set16(model + 0x11, here());
         u16(static_cast<uint32_t>(vertices.size()));
@@ -539,10 +542,10 @@ struct ShadowModel
             u8(2);
             u16(4);
             u16(corners[f]);
-            u16(0x0F03); // its front's colour
-            u16(0xFFFF); // no back
+            u16(colour);
+            u16(0xFFFF);
             s16(0);
-            s16(-0x4000); // facing down
+            s16(normalY);
             s16(0);
         }
     }
@@ -594,6 +597,21 @@ struct ShadowModel
             u16(f);
         }
         set16(partAt + 1, nestedAt);
+    }
+
+    // A square facing up in the colour given (no shadow).
+    void writeFace(uint16_t colour)
+    {
+        size = 0;
+        constexpr std::array<std::array<int16_t, 3>, 4> vertices = {{
+            {-200, 0, -200}, {200, 0, -200}, {200, 0, 200}, {-200, 0, 200},
+        }};
+        const size_t root = head();
+        std::array<uint16_t, 1> faces{};
+        squares(root, vertices, faces, colour, 0x4000);
+        set16(root + 0x13, here());
+        u16(1);
+        u16(faces[0]);
     }
 };
 
@@ -702,5 +720,79 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
     MESSAGE("shadowed pixels: " << once << " once, " << other << " otherwise");
     CHECK(once > 2000);
     CHECK(other == 0);
+    drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a face's shades are classic's ramp's, the brightest at its top, in both looks")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+
+    // A square facing up, flat by the ambient (brightness 0xF, the ramp of colour 3: the tables' ramp 0, grey, 32
+    // shades from frame index 26 to 57), looked at from above.
+    const auto made = std::make_unique<ShadowScene>();
+    ShadowScene& s = *made;
+    s.model.writeFace(0x0F03);
+    REQUIRE(s.models.models[ShadowScene::kKind].open(std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) ==
+            data::ModelError::None);
+    s.models.present[ShadowScene::kKind] = true;
+    s.models.trig = &s.trig;
+    data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+    kind.hasShape = true;
+    kind.radius = 20;
+    kind.drawDistance = 3000;
+    drawn.renderer->setObjectModels(&s.models, nullptr);
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000};
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0};
+    snap.camera.pose.position = {0, 2000, 0};
+    for (int i = 26; i <= 58; ++i)
+    {
+        const auto v = static_cast<uint8_t>(40 + 6 * (i - 26));
+        snap.palette[static_cast<size_t>(i)] = data::Rgb{v, v, static_cast<uint8_t>(v / 2)};
+    }
+    snap.timeOfDay.cameraFlags = 0;
+    snap.timeOfDay.sunLight = 0x2000;
+    snap.timeOfDay.sunDirection = {0, 0x4000, 0};
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    o.drawn.axes = reborn::core::fixed::identityAxes();
+    o.drawn.position = {0, 0, 0};
+
+    const auto mixed = [&](int i, float share)
+    {
+        const data::Rgb a = snap.palette[static_cast<size_t>(i)];
+        const data::Rgb b = snap.palette[static_cast<size_t>(i + 1)];
+        const auto m = [share](uint8_t x, uint8_t y)
+        { return static_cast<uint8_t>(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * share + 0.5f); };
+        return data::Rgb{m(a.r, b.r), m(a.g, b.g), m(a.b, b.b)};
+    };
+    for (const modern::Look look : {modern::Look::Flat, modern::Look::Smooth})
+    {
+        const bool flatLook = look == modern::Look::Flat;
+        INFO(std::string(flatLook ? "flat" : "smooth"));
+        drawn.renderer->setLook(look);
+        // The brightest light (0x7FFF * 0xF0 >> 14, past 255): the ramp's top, 57, in both looks (classic's).
+        snap.timeOfDay.ambient = 0x7FFF;
+        REQUIRE(drawn.capture());
+        CHECK(drawn.renderer->report().objects.listObjects == 1);
+        const Pixel top = drawn.pixel(320, 240);
+        CHECK_MESSAGE(same(top, snap.palette[57], 1), top.r, " ", top.g, " ", top.b);
+        CHECK(same(top, mixed(57, 0.0f), 1));
+        // Light 120 (0x2000 * 0xF0 >> 14): classic's shade 120 >> 3 = 15, index 41; the smooth look's 120 / 8 - 0.5,
+        // half way from 40 to 41.
+        snap.timeOfDay.ambient = 0x2000;
+        REQUIRE(drawn.capture());
+        const Pixel middle = drawn.pixel(320, 240);
+        CHECK_MESSAGE(same(middle, flatLook ? snap.palette[41] : mixed(40, 0.5f), 1), middle.r, " ",
+                      middle.g, " ", middle.b);
+    }
     drawn.renderer->setObjectModels(nullptr, nullptr);
 }
