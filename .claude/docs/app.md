@@ -9,7 +9,8 @@ fonts and writes a capture of a page; a track played or a mission flown without 
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
 simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
 (so far the sky, the ground's bands and the sun, by the smooth motion's way) or classic flat (the world, the cockpit and the HUD's basics, F1 and F2), F12
-cycling them; its frame times written; the program's settings file; its trace replaying headless.
+cycling them; the outside view turned and zoomed by the mouse and by touch; its frame times written; the program's
+settings file; its trace replaying headless.
 
 ## Scope
 
@@ -64,7 +65,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
-       [--rates <player>+<world>]                                                  (a flight in the window)
+       [--rates <player>+<world>] [--mouse <script>] [--outside-<setting> <value>] (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
@@ -106,6 +107,20 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   the tests: a flight "flown by hand". `prtscn@picture` is the report key at that picture's refresh (the window's own
   name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too. Only in
   the window.
+- `--mouse <script>`: the mouse's and the fingers' gestures given as the window's own events (`kind@picture[=values],...`),
+  each before that frame of the window's flight (counted from 0), through the same handling as the system's events
+  (so taken only while the outside view is shown and the mode's setting is on): `drag@n=dx/dy` the left button
+  pressed, moved by so many pixels and let go; `wheel@n=notches` (positive away from the player: nearer);
+  `swipe@n=dx/dy` a finger's drag; `pinch@n=percent` two fingers an eighth of the window's height apart moved to that
+  percent of it; `reset@n` the middle button. Places about the window's middle. For the tests (the independence
+  tests' `mouse` ways); a wrong entry: its text, exit 1. Only in the window. At the flight's end the log says "The
+  outside view's look: <n> gestures taken (<a> drags, <b> wheel turns, <c> pinches, <d> resets); at the end heading
+  <h>, pitch <p> degrees, distance <z> %" when any was taken or a script was given.
+- `--outside-mouse on|off`, `--outside-mouse-classic on|off`, `--outside-turn <degrees>`, `--outside-invert
+  none|across|up|both`, `--outside-wheel <percent>`, `--outside-nearest <percent>`, `--outside-farthest <percent>`,
+  `--outside-ease <ms>`: the outside view by the mouse's settings ("The settings"), above the file's; each value read
+  as the file reads its line, a wrong one: its reason, exit 2. With `--mouse`: only with a flight in the window (not
+  headless, not the modern pictures), else exit 2.
 - `--trace <file>`: the flight's state trace (`trace.md`) written there at the end.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
   flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
@@ -255,12 +270,17 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's, so is the
    report key (PrtScn, Shift+F12: "The report key"; Shift itself still goes to the game as a key held); any other
    key, pressed, repeated while held or let go, goes by its place through the original's key messages (`sim.md` "The
-   window's keys") to the codes for the next frame.
+   window's keys") to the codes for the next frame. The mouse and the fingers (`platform.md`) move the outside view's
+   look while the latest frame's view is the outside view and the setting of the mode shown is on (`outside-mouse`,
+   `outside-mouse-classic`): a move with the left or right button held drags, the wheel and two fingers' pinch zoom,
+   one finger drags, the middle button resets (`scene.md` "The outside view by the mouse and touch"); the window left
+   lets go of the buttons and the fingers. None of it reaches the game.
 2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
    rate per refresh before (with `--irregular-refreshes` each refresh's interval by chance). Whether the next frame is due by it (the first at once, then at the time the pacing set:
    `FrameClock::present`'s due time; the original's levels, a late frame a level slower, its lateness added to the next
    advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"); when due, `--press`'s keys of that frame
-   (F12 among them counted as the window's F12, Shift+F12 and `prtscn` as the report key).
+   (F12 among them counted as the window's F12, Shift+F12 and `prtscn` as the report key), `--mouse`'s gestures of
+   that frame (as step 1's), then the outside view's look's target given to the views for the frame.
 3. F12: each press counted switches the mode, modern and classic flat in turn (classic smooth joins in M6f), from this
    refresh on, logged ("F12: classic flat", "F12: the modern picture"); classic flat's drawing of the 8-bit picture
    follows (`render-classic.md` "A flight's pictures"). Under a debugger on Windows, F12 also breaks into the
@@ -276,13 +296,15 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    step and the frames' spacing; only at the normal speed). The moment the frame was due (the pacing's due time before
    it ran; the refresh's own at the first frame, or when it was more than a second late) is kept: the flight's time of
    the frame and the loop's clock since that moment go on together. The frame's snapshot is handed to the modern
-   renderer whatever is shown (`ModernRenderer::takeFrame`: its smooth motion keeps the latest steps). A frame the flight ended in (the quit, a track's end,
+   renderer whatever is shown (`ModernRenderer::takeFrame`: its smooth motion keeps the latest steps); the outside view's look read back from the views as they limited it (its
+   pitch and zoom, the raise above the ground). A frame the flight ended in (the quit, a track's end,
    `--steps`) ends the loop after this refresh's picture; so does `--frames` (counted in frames).
 5. The picture of the mode shown, from the latest frame: classic flat its 8-bit frame through its palette, scaled into
    the window with its 4:3 shape kept, centred, letterboxed (by a whole factor when it fits once), given to the frame
    presenter when a frame ran or the mode changed (a picture made while modern was shown drawn now: the world from the
    latest snapshot, the overlay's list as made then); modern from the latest snapshot and the loop's time since the
-   latest frame was due (`render/modern`, "The modern picture"). Then
+   latest frame was due (`render/modern`, "The modern picture"), the outside view's look shown (eased by the loop's
+   clock since the refresh before) turning the snapshot's outside camera. Then
    the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
    when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line. The report
    key's picture is read back before the swap, its classic picture and frame made after it ("The report key"); the
@@ -352,7 +374,7 @@ settings' version 2: <n> values that were the defaults made comments, the defaul
 version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
 it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`). The tests'
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`, `--outside-*`). The tests'
 files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
 they are.
 
@@ -366,6 +388,12 @@ they are.
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
+| `outside-mouse`, `outside-mouse-classic` | `on`, `off` | `on`, `off` | the outside view (F2) turned by a drag of the mouse or a finger and brought nearer or farther by the wheel or a pinch, beside the numpad's steps, in the modern picture and in classic flat (the original's style: off unless the player chooses; `decisions.md` 2026-12-21); the middle button the numpad's view again (`scene.md` "The outside view by the mouse and touch") |
+| `outside-turn` | 10 to 1440 | 180 | degrees a drag across the window's height turns |
+| `outside-invert` | `none`, `across`, `up`, `both` | `none` | a drag's ways turned round (by default to the right the camera goes left round its object, down it goes up: the object as if held) |
+| `outside-wheel` | 1 to 100 | 15 | a notch of the wheel: the distance so many percent nearer (away from the player) or farther |
+| `outside-nearest`, `outside-farthest` | 1 to 100, 100 to 10000 | 10, 1000 | the mouse's distance within these percent of the numpad's (the original's least and most distance stay) |
+| `outside-ease` | 0 to 1000 | 60 | the modern picture follows the mouse by this time constant in ms (0 at once); classic flat follows the simulation's frames |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
 
 ### The frame times
@@ -432,7 +460,9 @@ F12 the picture (modern, classic flat), PrtScn or Shift+F12 a report ("The repor
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, H the autopilot's bank and pitch hold, A its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
-outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); S pauses, Ctrl+A speeds the time up (S
+outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); in the outside view also a drag of the
+mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
+numpad's view again (in classic flat with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
 again: the normal speed); Escape or Ctrl+Q ends the flight. The capture is the last picture shown (Escape at the moment
 wanted); a relative name goes into the user's folder (`%APPDATA%\Su27 Flanker Reborn\Reborn\`), the trace into the
 current folder. Then the flight replayed headless from its own trace:
@@ -508,7 +538,8 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
-range), `app-size-headless`, `app-irregular-refreshes-no-clock`. The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
+range), `app-size-headless`, `app-irregular-refreshes-no-clock`, `app-outside-wrong` (an `--outside-*` value out of
+its range), `app-mouse-headless` (`--mouse` without the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
 (`render-gl.md` "Tests"). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
@@ -539,7 +570,7 @@ range), `app-size-headless`, `app-irregular-refreshes-no-clock`. The GL layer's 
 - The independence tests `app-window-independence-<way>` (`ctest -L independence`; `verification.md` "The
   independence of the simulation"): `app-window-keys`' flight through each way of drawing, the table of ways in
   `tests/app/IndependenceTests.cmake`; each with its own settings written into its user's folder (`SETTINGS`: a
-  setting that does not read fails it).
+  setting that does not read fails it); with `--mouse` the window's flight must have taken some of its gestures.
 - `app-game`: found, an OpenGL context, 30 pictures; `app-view`: the viewer from its first page, 30 pictures (both in
   a hidden window); `app-view-unknown`: a file that is no page is refused.
 - `app-capture-cockpit` writes `sw00.bmp` into a user's folder of the build (`--user`, a relative name), and

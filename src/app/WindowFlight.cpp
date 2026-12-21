@@ -13,6 +13,7 @@
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
 #include "render/modern/ModernRenderer.h"
+#include "scene/OutsideLook.h"
 #include "sim/Keys.h"
 #include "sim/World.h"
 
@@ -139,6 +140,182 @@ bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& press
     return true;
 }
 
+// --mouse: the mouse's and the fingers' gestures given as the window's, each before a frame (kind@picture[=values]:
+// drag=dx/dy a drag with the left button, wheel=notches, swipe=dx/dy a finger's drag, pinch=percent two fingers apart
+// by that percent of their distance, reset the middle button); false with the reason logged.
+struct MouseEntry
+{
+    enum class Kind : uint8_t
+    {
+        Drag,
+        Wheel,
+        Swipe,
+        Pinch,
+        Reset
+    };
+    Kind kind = Kind::Drag;
+    int64_t picture = 0;
+    int32_t a = 0;
+    int32_t b = 0;
+};
+
+bool readMouse(const std::string& given, std::vector<MouseEntry>& entries)
+{
+    const auto number = [](const std::string& text, int32_t& out)
+    {
+        if (text.empty() || text.size() > 7 || text.find_first_not_of("-0123456789") != std::string::npos ||
+            text.find('-', 1) != std::string::npos || text == "-")
+        {
+            return false;
+        }
+        out = static_cast<int32_t>(std::stol(text));
+        return true;
+    };
+    for (size_t start = 0; start < given.size();)
+    {
+        const size_t comma = std::min(given.find(',', start), given.size());
+        const std::string entry = given.substr(start, comma - start);
+        start = comma + 1;
+        const size_t at = entry.find('@');
+        const size_t equals = entry.find('=');
+        const std::string kind = entry.substr(0, at);
+        const std::string picture =
+            at == std::string::npos
+                ? std::string()
+                : entry.substr(at + 1, equals == std::string::npos ? std::string::npos : equals - at - 1);
+        const std::string values = equals == std::string::npos ? std::string() : entry.substr(equals + 1);
+        MouseEntry made;
+        int32_t frame = 0;
+        bool ok = at != std::string::npos && number(picture, frame) && frame >= 0;
+        made.picture = frame;
+        const size_t slash = values.find('/');
+        const auto pair = [&]()
+        {
+            return slash != std::string::npos && number(values.substr(0, slash), made.a) &&
+                   number(values.substr(slash + 1), made.b);
+        };
+        if (ok && sameName(kind, "drag"))
+        {
+            made.kind = MouseEntry::Kind::Drag;
+            ok = pair();
+        }
+        else if (ok && sameName(kind, "swipe"))
+        {
+            made.kind = MouseEntry::Kind::Swipe;
+            ok = pair();
+        }
+        else if (ok && sameName(kind, "wheel"))
+        {
+            made.kind = MouseEntry::Kind::Wheel;
+            ok = number(values, made.a);
+        }
+        else if (ok && sameName(kind, "pinch"))
+        {
+            made.kind = MouseEntry::Kind::Pinch;
+            ok = number(values, made.a) && made.a > 0;
+        }
+        else if (ok && sameName(kind, "reset"))
+        {
+            made.kind = MouseEntry::Kind::Reset;
+            ok = values.empty();
+        }
+        else
+        {
+            ok = false;
+        }
+        if (!ok)
+        {
+            platform::log(("--mouse: '" + entry +
+                           "' is no drag@picture=dx/dy, wheel@picture=notches, swipe@picture=dx/dy, "
+                           "pinch@picture=percent or reset@picture")
+                              .c_str());
+            return false;
+        }
+        entries.push_back(made);
+    }
+    std::stable_sort(entries.begin(), entries.end(),
+                     [](const MouseEntry& x, const MouseEntry& y) { return x.picture < y.picture; });
+    return true;
+}
+
+// The events a --mouse entry gives, as the window would (places about the middle of a window of the size given).
+std::vector<platform::Event> mouseEvents(const MouseEntry& entry, int32_t width, int32_t height)
+{
+    std::vector<platform::Event> events;
+    const float cx = static_cast<float>(width) / 2.0f;
+    const float cy = static_cast<float>(height) / 2.0f;
+    const auto add = [&](platform::EventType type, float x, float y)
+    {
+        platform::Event e;
+        e.type = type;
+        e.x = x;
+        e.y = y;
+        events.push_back(e);
+        return &events.back();
+    };
+    const float a = static_cast<float>(entry.a);
+    const float b = static_cast<float>(entry.b);
+    switch (entry.kind)
+    {
+    case MouseEntry::Kind::Drag:
+    {
+        add(platform::EventType::MouseDown, cx, cy)->button = platform::MouseButton::Left;
+        platform::Event* motion = add(platform::EventType::MouseMotion, cx + a, cy + b);
+        motion->dx = a;
+        motion->dy = b;
+        motion->buttons = 1u << static_cast<uint8_t>(platform::MouseButton::Left);
+        add(platform::EventType::MouseUp, cx + a, cy + b)->button = platform::MouseButton::Left;
+        break;
+    }
+    case MouseEntry::Kind::Wheel:
+        add(platform::EventType::MouseWheel, cx, cy)->wheel = a;
+        break;
+    case MouseEntry::Kind::Swipe:
+    {
+        add(platform::EventType::FingerDown, cx, cy)->finger = 1;
+        platform::Event* motion = add(platform::EventType::FingerMotion, cx + a, cy + b);
+        motion->finger = 1;
+        motion->dx = a;
+        motion->dy = b;
+        add(platform::EventType::FingerUp, cx + a, cy + b)->finger = 1;
+        break;
+    }
+    case MouseEntry::Kind::Pinch:
+    {
+        const float apart = static_cast<float>(height) / 8.0f;
+        add(platform::EventType::FingerDown, cx - apart / 2.0f, cy)->finger = 1;
+        add(platform::EventType::FingerDown, cx + apart / 2.0f, cy)->finger = 2;
+        const float x = cx - apart / 2.0f + apart * a / 100.0f;
+        platform::Event* motion = add(platform::EventType::FingerMotion, x, cy);
+        motion->finger = 2;
+        motion->dx = x - (cx + apart / 2.0f);
+        add(platform::EventType::FingerUp, x, cy)->finger = 2;
+        add(platform::EventType::FingerUp, cx - apart / 2.0f, cy)->finger = 1;
+        break;
+    }
+    case MouseEntry::Kind::Reset:
+        add(platform::EventType::MouseDown, cx, cy)->button = platform::MouseButton::Middle;
+        add(platform::EventType::MouseUp, cx, cy)->button = platform::MouseButton::Middle;
+        break;
+    }
+    return events;
+}
+
+scene::OutsideLookSettings outsideLookSettings(const data::ProgramSettings& settings)
+{
+    scene::OutsideLookSettings look;
+    look.turnDegrees = settings.outsideTurn;
+    look.invert = settings.outsideInvert == data::InvertSetting::Across ? scene::LookInvert::Across
+                  : settings.outsideInvert == data::InvertSetting::Up   ? scene::LookInvert::Up
+                  : settings.outsideInvert == data::InvertSetting::Both ? scene::LookInvert::Both
+                                                                        : scene::LookInvert::None;
+    look.wheelPercent = settings.outsideWheel;
+    look.nearestPercent = settings.outsideNearest;
+    look.farthestPercent = settings.outsideFarthest;
+    look.easeMs = settings.outsideEase;
+    return look;
+}
+
 // The window's picture as drawn (the bound framebuffer, the bottom row first) read back; empty when it cannot be.
 std::vector<uint8_t> readWindowPicture(const render::gl::Functions& f, int32_t width, int32_t height)
 {
@@ -167,8 +344,9 @@ int runWindowFlight(const Options& options)
     std::vector<data::ScriptedKey> presses;
     std::vector<int64_t> pressedReports; // --press's report key: the pictures' numbers
     std::string capture;
+    std::vector<MouseEntry> mouseScript; // --mouse
     if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports) ||
-        !capturePath(options, capture))
+        !readMouse(options.mouse, mouseScript) || !capturePath(options, capture))
     {
         return kExitFailed;
     }
@@ -317,6 +495,89 @@ int runWindowFlight(const Options& options)
         const size_t count = pressed ? windowKeys.pressed(place, codes) : windowKeys.released(place, codes);
         keys.insert(keys.end(), codes.begin(), codes.begin() + static_cast<std::ptrdiff_t>(count));
     };
+    // The outside view by the mouse and touch (scene.md "The outside view by the mouse and touch"): the gestures move
+    // the look's target while the outside view is shown and the mode's setting is on (the modern picture's, classic
+    // flat's); the views take the target at each frame (classic flat follows the frames), the modern picture the look
+    // eased at each refresh. Nothing of it reaches the simulation.
+    scene::OutsideLookControl look;
+    look.setSettings(outsideLookSettings(settings));
+    scene::TouchGestures touches;
+    bool dragging = false; // the left or right button held since it was pressed in the window
+    size_t nextMouse = 0;
+    uint64_t lookDrags = 0;
+    uint64_t lookWheels = 0;
+    uint64_t lookPinches = 0;
+    uint64_t lookResets = 0;
+    uint64_t lastRefreshUs = 0;
+    const auto pointer = [&](const platform::Event& e)
+    {
+        const bool on = (mode == Mode::Modern ? settings.outsideMouse : settings.outsideMouseClassic) &&
+                        pictures.snapshot().view == scene::ViewKind::Outside;
+        int32_t width = 0;
+        int32_t height = 0;
+        display.window.pixelSize(width, height);
+        const double perHeight = height > 0 ? 1.0 / height : 0.0;
+        scene::TouchGestures::Gesture gesture;
+        switch (e.type)
+        {
+        case platform::EventType::MouseDown:
+            if (e.button == platform::MouseButton::Left || e.button == platform::MouseButton::Right)
+            {
+                dragging = true;
+            }
+            else if (e.button == platform::MouseButton::Middle && on)
+            {
+                look.reset();
+                ++lookResets;
+            }
+            return;
+        case platform::EventType::MouseUp:
+            if (e.button == platform::MouseButton::Left || e.button == platform::MouseButton::Right)
+            {
+                dragging = false;
+            }
+            return;
+        case platform::EventType::MouseMotion:
+        {
+            const uint8_t held = (1u << static_cast<uint8_t>(platform::MouseButton::Left)) |
+                                 (1u << static_cast<uint8_t>(platform::MouseButton::Right));
+            if (dragging && (e.buttons & held) != 0 && on && (e.dx != 0.0f || e.dy != 0.0f))
+            {
+                look.drag(e.dx * perHeight, e.dy * perHeight);
+                ++lookDrags;
+            }
+            return;
+        }
+        case platform::EventType::MouseWheel:
+            if (on && e.wheel != 0.0f)
+            {
+                look.wheel(e.wheel);
+                ++lookWheels;
+            }
+            return;
+        case platform::EventType::FingerDown:
+            touches.down(e.finger, e.x, e.y);
+            return;
+        case platform::EventType::FingerUp:
+            touches.up(e.finger);
+            return;
+        case platform::EventType::FingerMotion:
+            gesture = touches.move(e.finger, e.x, e.y);
+            break;
+        default:
+            return;
+        }
+        if (on && gesture.drag)
+        {
+            look.drag(gesture.dx * perHeight, gesture.dy * perHeight);
+            ++lookDrags;
+        }
+        if (on && gesture.pinch)
+        {
+            look.pinch(gesture.ratio);
+            ++lookPinches;
+        }
+    };
     while (running)
     {
         platform::Event event;
@@ -327,7 +588,18 @@ int runWindowFlight(const Options& options)
             case platform::EventType::Quit:
                 running = false;
                 break;
+            case platform::EventType::MouseDown:
+            case platform::EventType::MouseUp:
+            case platform::EventType::MouseMotion:
+            case platform::EventType::MouseWheel:
+            case platform::EventType::FingerDown:
+            case platform::EventType::FingerUp:
+            case platform::EventType::FingerMotion:
+                pointer(event);
+                break;
             case platform::EventType::FocusLost:
+                dragging = false;
+                touches.clear();
                 if (pauseWhenLeft && !clock.paused)
                 {
                     clock.pause();
@@ -423,6 +695,22 @@ int runWindowFlight(const Options& options)
         int64_t frameUs = -1;
         if (frameDue)
         {
+            // --mouse: the gestures given before this frame, as the window gives them.
+            for (; nextMouse < mouseScript.size() && mouseScript[nextMouse].picture <= frames; ++nextMouse)
+            {
+                int32_t width = 0;
+                int32_t height = 0;
+                display.window.pixelSize(width, height);
+                for (const platform::Event& e : mouseEvents(mouseScript[nextMouse], width, height))
+                {
+                    pointer(e);
+                }
+            }
+            // The look's target into the views for this frame, read back as they limited it.
+            pictures.setOutsideLook(look.target());
+        }
+        if (frameDue)
+        {
             first = false;
             for (const uint8_t code : keys)
             {
@@ -439,6 +727,7 @@ int runWindowFlight(const Options& options)
             frameUs = static_cast<int64_t>(platform::microseconds() - frameStart);
             ++frames;
             latestFrameUs = refreshUs;
+            look.limitTo(pictures.outsideLook());
             if (modernMade)
             {
                 modern.takeFrame(pictures.snapshot()); // whatever is shown: the smooth motion keeps the latest steps
@@ -461,6 +750,12 @@ int runWindowFlight(const Options& options)
                 running = false;
             }
         }
+
+        // The look shown, eased to its target by the loop's clock (the modern picture's; classic flat follows the
+        // frames).
+        look.ease(lastRefreshUs == 0 ? 0.0 : static_cast<double>(refreshUs - lastRefreshUs));
+        lastRefreshUs = refreshUs;
+        modern.setOutsideLook(look.shown());
 
         // The picture of the mode shown from the latest frame.
         int32_t width = 0;
@@ -709,6 +1004,18 @@ int runWindowFlight(const Options& options)
     {
         platform::log(("Refreshes: " + std::to_string(refreshes) + ", " + std::to_string(missedAll) +
                        " missed; F12 switched " + std::to_string(switched) + " times")
+                          .c_str());
+    }
+    if (lookDrags + lookWheels + lookPinches + lookResets != 0 || !mouseScript.empty())
+    {
+        const scene::OutsideLook& at = look.target();
+        const auto degrees = [](double angle)
+        { return std::to_string(static_cast<int64_t>(angle * 360.0 / scene::kAngleTurn + (angle < 0 ? -0.5 : 0.5))); };
+        platform::log(("The outside view's look: " + std::to_string(lookDrags + lookWheels + lookPinches + lookResets) +
+                       " gestures taken (" + std::to_string(lookDrags) + " drags, " + std::to_string(lookWheels) +
+                       " wheel turns, " + std::to_string(lookPinches) + " pinches, " + std::to_string(lookResets) +
+                       " resets); at the end heading " + degrees(at.heading) + ", pitch " + degrees(at.pitch) +
+                       " degrees, distance " + std::to_string(static_cast<int64_t>(at.zoom * 100.0 + 0.5)) + " %")
                           .c_str());
     }
     if (reports.written() + reports.failed() != 0)

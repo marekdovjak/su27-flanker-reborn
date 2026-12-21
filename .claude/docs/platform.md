@@ -7,7 +7,7 @@ input events, files and the user's folder, the log. It knows nothing of the game
 later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
-lost and had again, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log.
+lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log.
 
 ## Scope
 
@@ -18,7 +18,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 
 - `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
-  `glProcAddress`, `Key`, `Event`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
+  `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
   `makeFolder`, `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -69,6 +69,16 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
+- **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`
+  (the place, the move since the event before and the buttons held, bit `1 << button`), `MouseWheel` (notches,
+  positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back; a fine
+  wheel's parts as fractions); `FingerDown`, `FingerMotion`, `FingerUp` (a touch cancelled comes as lifted), each with
+  the finger's own number while it touches. Places and moves in the window's drawing area's pixels from its top left
+  (`pixelSize`'s): SDL's mouse places, which are in the window's units, times the window's pixel density; a finger's
+  place over the window (0..1) times the area's pixels. The mouse events SDL makes of a finger (`SDL_TOUCH_MOUSEID`)
+  are not given: the program sees the finger's own. On the desktop a touch screen's fingers come through SDL3 now; the
+  phones' backends give the same events (**planned**, M7, M8). The program's use: the outside view turned and zoomed
+  (`scene.md` "The outside view by the mouse and touch", `app.md`).
 - **The time**: `milliseconds` a monotonic clock (SDL's ticks), `microseconds` the same clock finer (SDL's
   nanoseconds' ticks, for the frame times), `sleep` waits at least so many milliseconds.
 - **Files**: `InputFile` reads a file from its start to its end, `OutputFile` writes one from its start (made, or

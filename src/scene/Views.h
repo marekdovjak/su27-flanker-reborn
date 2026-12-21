@@ -2,19 +2,23 @@
 // picture, as the original's views place its view camera: the cockpit view F1 (the camera at the player's drawn pose
 // and eye, turned by the cockpit's pan; its view rectangle and corners) and the outside view F2 (the object followed,
 // its distance and direction, the numpad's commands, the camera kept above the ground). The other views are planned
-// (M6e). The renderer's camera takes the pose, the view rectangle and the corners given here.
+// (M6e). The renderer's camera takes the pose, the view rectangle and the corners given here. The outside view takes
+// the picture's own look over it (the mouse's and touch's turn and zoom, scene.md "The outside view by the mouse and
+// touch"), none by default.
 #pragma once
 
 #include "core/FixedMath.h"
 #include "core/Pose.h"
 #include "core/Types.h"
 #include "data/ViewTables.h"
+#include "scene/OutsideLook.h"
 #include "sim/Keys.h"
 
 namespace reborn::sim
 {
 class World;
 class SimObject;
+class Ground;
 } // namespace reborn::sim
 
 namespace reborn::scene
@@ -71,6 +75,7 @@ struct ViewCamera
     ViewRect rect{};
     ViewCorners corners{};
     CameraSubject subject{};
+    OutsidePlacement outside{}; // the outside view's: what its camera was placed from (placed false otherwise)
 };
 
 // The views' own commands besides the keys (the original's codes).
@@ -155,6 +160,16 @@ public:
     core::fixed::Vector3s outsideShift{};
     int32_t goneClock = 0;
 
+    // The picture's own look over the outside view (the mouse's and touch's; none: the original's camera exactly):
+    // given before a frame, limited where the camera is placed (the pitch and the zoom to the original's limits, the
+    // pitch raised to keep the eye above the ground), so read back after it. With the look not none the eye is also
+    // kept above the ground's height under it by the picture's own ground (`lookGround`, null: the original's
+    // lowest only), never the simulation's (its blocks' cache is the simulation's).
+    OutsideLook outsideLook{};
+    sim::Ground* lookGround = nullptr;
+    // What the camera was last placed from (its look's whole parts among them).
+    OutsidePlacement outsidePlacement{};
+
     // The peek (numpad 0 held): the view and the cockpit's look before it.
     bool peekReady = true;
     ViewKind viewBeforePeek = ViewKind::None;
@@ -179,8 +194,34 @@ private:
     void outsideEnter(sim::World& world);
     void outsideNext(sim::World& world);
     void outsideCommand(sim::World& world, uint8_t key);
+    void outsidePlace(sim::World& world, const sim::SimObject& watched);
+    int32_t outsideFloor(const core::fixed::Vector3i& eye);
     void outsideDraw(sim::World& world);
 };
+
+// The outside view's limits (the original's): the eye's distance at most, its lowest height and the pitch the
+// camera is raised to at most to keep it there; with the look over it the eye kept so far above the ground too.
+inline constexpr int32_t kOutsideMostDistance = 96000;
+inline constexpr int32_t kOutsideLowest = 0x20;
+inline constexpr int16_t kOutsidePitchMost = 0xE38;
+inline constexpr int32_t kLookAboveGround = 0x40;
+// The pitch the camera is raised by at a time while it is too low (the numpad's 8 without a modifier).
+inline constexpr int16_t kOutsideRaise = 0x44;
+
+// The outside view's camera placed (the original's, after its command): the distance at least `least` (in 1/64 of
+// the radius, the state's), the direction from the angles, the distance times the radius at most kOutsideMostDistance
+// (the state's distance cut to it), the offset the direction times it. With the look over it: its heading added, its
+// pitch added within the original's -0x1000..0x1000 (the look's pitch cut so), the distance times its zoom within the
+// least and the most (the look's zoom cut so); its angles in whole units. The look none: the original's exactly.
+struct OutsideGeometry
+{
+    core::fixed::Vector3s direction{}; // from the eye to the object, 1.14
+    int32_t distance = 0;              // world units
+    core::fixed::Vector3i offset{};    // the object's position less the eye's
+    OutsidePlacement placement{};      // what it was placed from (placed and floor not set)
+};
+OutsideGeometry placeOutside(const core::fixed::TrigTables& trig, OutsideViewState& outside, OutsideLook& look,
+                             int16_t radius, int16_t least);
 
 // The cockpit view's command (the original's): the numpad's look around (4/6 across by 0x140, 8/2 up and down by 0xA0,
 // 7/9/1/3 both, 5 ahead, 0 down at the panel's foot, . at the panel, the padlock's keys); false for a key it does not

@@ -43,6 +43,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/PictureDataTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/GroundMeshesTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/CockpitSidesTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/scene/OutsideLookTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/GlyphTraceTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/HudWorldTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/SmoothingTests.cpp

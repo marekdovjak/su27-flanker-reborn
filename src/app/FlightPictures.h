@@ -47,6 +47,16 @@ public:
     {
         pictures_.drawEveryPicture(every);
     }
+    // The look over the outside view given before a frame and read back after it (render/classic's
+    // FlightPictures::setOutsideLook).
+    void setOutsideLook(const scene::OutsideLook& look)
+    {
+        pictures_.setOutsideLook(look);
+    }
+    scene::OutsideLook outsideLook() const
+    {
+        return pictures_.outsideLook();
+    }
     // The latest picture drawn now if it was not when it was made (render/classic's FlightPictures::drawLatest).
     bool drawLatest(const sim::World& world)
     {

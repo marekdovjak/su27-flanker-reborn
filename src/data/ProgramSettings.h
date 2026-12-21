@@ -1,9 +1,10 @@
 // This program's own settings (reborn.ini in the user's folder; the original's su27.ini stays the original's): the
 // picture's mode at the start, fullscreen, antialiasing, the swap's wait, the modern picture's distances and detail,
-// smooth motion. A text of `name = value` lines, `#` a comment; read leniently (a line that does not read is reported
-// and its setting keeps its default) and written with every setting and its comment, a setting at its default as a
-// comment (`# smooth = predict`) so a later default reaches it, the player's own as a value; a file of an earlier
-// version upgraded once (.claude/docs/app.md "The settings"). Portable.
+// smooth motion, the outside view turned and zoomed by the mouse and by touch. A text of `name = value` lines, `#` a
+// comment; read leniently (a line that does not read is reported and its setting keeps its default) and written with
+// every setting and its comment, a setting at its default as a comment (`# smooth = predict`) so a later default
+// reaches it, the player's own as a value; a file of an earlier version upgraded once (.claude/docs/app.md "The
+// settings"). Portable.
 #pragma once
 
 #include "core/Types.h"
@@ -47,6 +48,15 @@ enum class SmoothSetting : uint8_t
     Predict
 };
 
+// Which ways of a drag of the outside view are turned round.
+enum class InvertSetting : uint8_t
+{
+    None,
+    Across,
+    Up,
+    Both
+};
+
 struct ProgramSettings
 {
     // The multipliers' range (1: the original's reach and choice).
@@ -73,6 +83,24 @@ struct ProgramSettings
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
 
+    // The outside view by the mouse and touch (scene.md "The outside view by the mouse and touch"): on in the modern
+    // picture, off in classic flat (the original's style; decided 2026-12-21), each the player's choice.
+    static constexpr uint32_t kMinTurn = 10;
+    static constexpr uint32_t kMaxTurn = 1440;
+    static constexpr uint32_t kMaxWheel = 100;
+    static constexpr uint32_t kMaxNearest = 100;
+    static constexpr uint32_t kMinFarthest = 100;
+    static constexpr uint32_t kMaxFarthest = 10000;
+    static constexpr uint32_t kMaxEase = 1000;
+    bool outsideMouse = true;         // in the modern picture
+    bool outsideMouseClassic = false; // in classic flat
+    uint32_t outsideTurn = 180;       // degrees a drag across the window's height turns
+    InvertSetting outsideInvert = InvertSetting::None;
+    uint32_t outsideWheel = 15;      // percent nearer or farther a notch of the wheel
+    uint32_t outsideNearest = 10;    // percent of the numpad's distance the mouse brings it nearest
+    uint32_t outsideFarthest = 1000; // and farthest
+    uint32_t outsideEase = 60;       // ms: the modern picture follows the mouse by this time constant (0: at once)
+
     bool operator==(const ProgramSettings&) const = default;
 };
 
@@ -90,7 +118,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings,
 
 // The file's text with its version and every setting with a comment each: a setting at its default as a comment
 // (`# name = default`), another as its value. Its length, 0 when it does not fit.
-inline constexpr size_t kMaxProgramSettingsText = 4096;
+inline constexpr size_t kMaxProgramSettingsText = 8192;
 size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out);
 
 // The version a file's text says (its `settings-version` line), 1 without one.
@@ -107,10 +135,15 @@ std::string_view rendererSettingName(RendererSetting renderer);
 std::string_view smoothSettingName(SmoothSetting smooth);
 std::string_view swapSettingName(SwapSetting swap);
 std::string_view lookSettingName(LookSetting look);
+std::string_view invertSettingName(InvertSetting invert);
 // A name to its value; false when it is none.
 bool rendererSettingOf(std::string_view name, RendererSetting& renderer);
 bool smoothSettingOf(std::string_view name, SmoothSetting& smooth);
 bool swapSettingOf(std::string_view name, SwapSetting& swap);
 bool lookSettingOf(std::string_view name, LookSetting& look);
+bool invertSettingOf(std::string_view name, InvertSetting& invert);
+
+// A setting's name the file knows (the command line takes `--<name> <value>` of the `outside-*` settings).
+bool isProgramSetting(std::string_view name);
 
 } // namespace reborn::data

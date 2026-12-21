@@ -1,7 +1,9 @@
 #include "app/CommandLine.h"
 
+#include "data/ProgramSettings.h"
 #include "sim/HeadlessFlight.h"
 
+#include <array>
 #include <charconv>
 #include <string_view>
 
@@ -108,6 +110,24 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.look = look;
         }
+        else if (argument.starts_with("--outside-") && data::isProgramSetting(argument.substr(2)))
+        {
+            // A setting of the outside view by the mouse: read as the settings file reads its line.
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            const std::string line = std::string(argument.substr(2)) + " = " + std::string(text) + "\n";
+            data::ProgramSettings probe;
+            std::array<data::ProgramSettingsProblem, 1> problems{};
+            if (data::readProgramSettings(line, probe, problems) != 0)
+            {
+                error = std::string(argument) + ": " + std::string(problems[0].reason) + ": " + std::string(text);
+                return false;
+            }
+            options.settingLines += line;
+        }
         else if (argument == "--smooth")
         {
             std::string_view way;
@@ -205,7 +225,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         }
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
-                 argument == "--press" || argument == "--frame-times")
+                 argument == "--press" || argument == "--frame-times" || argument == "--mouse")
         {
             std::string_view text;
             if (!value(text))
@@ -214,8 +234,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             if (text.empty())
             {
-                error = std::string(argument) +
-                        (argument == "--keys" || argument == "--press" ? " needs a script" : " needs a file");
+                error = std::string(argument) + (argument == "--keys" || argument == "--press" || argument == "--mouse"
+                                                     ? " needs a script"
+                                                     : " needs a file");
                 return false;
             }
             std::string& target = argument == "--play"          ? options.play
@@ -224,6 +245,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--keys"        ? options.keys
                                   : argument == "--clock-from"  ? options.clockFrom
                                   : argument == "--press"       ? options.press
+                                  : argument == "--mouse"       ? options.mouse
                                   : argument == "--frame-times" ? options.frameTimes
                                                                 : options.controlsFrom;
             target = text;
@@ -386,6 +408,13 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--press needs the window: it gives the window's keys (without --headless)";
         return false;
     }
+    if ((!flight || options.headless || options.modernPictures) &&
+        (!options.mouse.empty() || !options.settingLines.empty()))
+    {
+        error = "--mouse and --outside-* need a flight in the window: --play <track> or --mission <file> without "
+                "--headless";
+        return false;
+    }
     if ((!flight || options.headless) &&
         (!options.renderer.empty() || options.displayClock != 0 || !options.frameTimes.empty()))
     {
@@ -457,7 +486,8 @@ const char* usage()
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
-           "              [--smooth off|interpolate|predict] [--frame-times <file>]    (a flight in the window)\n"
+           "              [--smooth off|interpolate|predict] [--frame-times <file>] [--mouse <script>]\n"
+           "              [--outside-<setting> <value>]                                  (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
@@ -467,7 +497,9 @@ const char* usage()
            "              <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [the headless options]\n"
            "              (the modern pictures beside the classic frames, drawn in a hidden window)\n"
            "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
-           "  view; S pauses, Ctrl+A speeds the time up; F12 the picture (modern, classic flat); PrtScn or\n"
+           "  view (in F2 also a drag of the mouse or a finger, the wheel or a pinch nearer and farther, the middle\n"
+           "  button the numpad's view again); S pauses, Ctrl+A speeds the time up; F12 the picture (modern, classic "
+           "flat); PrtScn or\n"
            "  Shift+F12 a report (the pictures and the frame into the user's folder's Screenshots, the modern\n"
            "  picture to the clipboard); Alt+Enter fullscreen; Escape (or closing the window) ends the flight\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
@@ -488,6 +520,9 @@ const char* usage()
            "  --headless        no window: the flight's steps as fast as they run\n"
            "  --press <script>  keys given as the window's: Name@picture[+pictures],... (for tests; prtscn@picture\n"
            "                    the report key)\n"
+           "  --mouse <script>  the mouse and fingers given as the window's, before a picture (for tests):\n"
+           "                    drag@picture=dx/dy (pixels, the left button), wheel@picture=notches (+ nearer),\n"
+           "                    swipe@picture=dx/dy (a finger), pinch@picture=percent (two fingers), reset@picture\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
            "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its\n"
            "                    trace's steps; in the window: no limit)\n"
@@ -515,6 +550,10 @@ const char* usage()
            "                    to three of the clock's refreshes (for tests)\n"
            "  --frame-times <file>  each refresh's times written there (the renderer's CPU and GPU time, the\n"
            "                    simulation frame's, missed refreshes, F12)\n"
+           "  --outside-mouse on|off, --outside-mouse-classic on|off, --outside-turn <degrees>,\n"
+           "  --outside-invert none|across|up|both, --outside-wheel <percent>, --outside-nearest <percent>,\n"
+           "  --outside-farthest <percent>, --outside-ease <ms>  the outside view by the mouse and touch\n"
+           "                    (above the settings' values of the same names)\n"
            "  The settings: reborn.ini in the user's folder (made with its defaults when missing)\n"
            "  --help, -h        this text\n";
 }

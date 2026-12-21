@@ -392,3 +392,52 @@ TEST_CASE("smooth motion: frames paced as the original's, refreshes at 144 Hz: n
         }
     }
 }
+
+TEST_CASE("smooth motion: the outside view turned to the mouse's look shown, none the placed camera")
+{
+    Fixture f;
+    atStep(*f.a, 100, 64);
+    // Placed as the views place it: 102 units from the subject, from behind it (a half turn) and about 11 degrees
+    // above, with no look.
+    scene::OutsidePlacement& placed = f.a->camera.outside;
+    placed.placed = true;
+    placed.heading = 0x2000;
+    placed.pitch = 514;
+    placed.distance = 102;
+    placed.baseDistance = 102;
+    placed.nearest = 16;
+    placed.farthest = 96000;
+    placed.floor = -1000000;
+    f.motion->takeFrame(*f.a);
+    for (const modern::SmoothWay way : {modern::SmoothWay::Off, modern::SmoothWay::Interpolate})
+    {
+        f.motion->setWay(way);
+        f.motion->setOutsideLook(scene::OutsideLook{});
+        f.motion->refresh(*f.a, 20000);
+        const bool made = f.motion->cameraMade();
+        CHECK((made == (way == modern::SmoothWay::Interpolate)));
+        if (way == modern::SmoothWay::Off)
+        {
+            CHECK(f.motion->camera().pose.position.x == f.a->camera.pose.position.x);
+            CHECK(f.motion->camera().pose.position.y == f.a->camera.pose.position.y);
+        }
+        // Half a turn round: in front of the subject, looking back at it.
+        scene::OutsideLook look;
+        look.heading = 8192.0;
+        f.motion->setOutsideLook(look);
+        f.motion->refresh(*f.a, 20000);
+        CHECK(f.motion->cameraMade());
+        const sm::SmoothPose& camera = f.motion->cameraPose();
+        const double subjectX = f.motion->object(0).position.x;
+        CHECK(closeTo(camera.position.x - subjectX, 100.0, 1.0));
+        CHECK(closeTo(camera.position.y, 5020.0, 1.0));
+        CHECK(closeTo(camera.position.z, 0.0, 1.0));
+        CHECK(camera.axes[2].x < -0.95);
+        CHECK(f.motion->camera().pose.axes.axis[2].x < -0x3C00);
+    }
+    // The cockpit's view is never turned.
+    f.a->view = scene::ViewKind::Cockpit;
+    f.motion->setWay(modern::SmoothWay::Off);
+    f.motion->refresh(*f.a, 20000);
+    CHECK_FALSE(f.motion->cameraMade());
+}

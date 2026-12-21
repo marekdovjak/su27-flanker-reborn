@@ -173,11 +173,28 @@ enum class Key : uint8_t
 
 enum class EventType : uint8_t
 {
-    Quit,       // the window was closed or the system ends the program
-    KeyDown,    // with key, scanCode and repeat
-    KeyUp,      // with key and scanCode
-    FocusLost,  // the window no longer has the keyboard (another window in front, minimised)
-    FocusGained // the window has the keyboard again
+    Quit,         // the window was closed or the system ends the program
+    KeyDown,      // with key, scanCode and repeat
+    KeyUp,        // with key and scanCode
+    FocusLost,    // the window no longer has the keyboard (another window in front, minimised)
+    FocusGained,  // the window has the keyboard again
+    MouseDown,    // a mouse button pressed: button, x, y
+    MouseUp,      // a mouse button let go: button, x, y
+    MouseMotion,  // the mouse moved: x, y, dx, dy and the buttons held
+    MouseWheel,   // the wheel turned: wheel notches (positive away from the player), x, y
+    FingerDown,   // a finger on the touch screen: finger, x, y
+    FingerUp,     // a finger lifted (or its touch cancelled): finger, x, y
+    FingerMotion, // a finger moved: finger, x, y, dx, dy
+};
+
+// The mouse's buttons (MouseDown, MouseUp) and their bits in Event::buttons (1 << button).
+enum class MouseButton : uint8_t
+{
+    None,
+    Left,
+    Middle,
+    Right,
+    Other // the fourth and later
 };
 
 // A key's place as the PC keyboard's scan code (set 1) names it, whatever the layout: kScanCodeExtended added for a
@@ -190,6 +207,18 @@ struct Event
     Key key = Key::Unknown;
     uint16_t scanCode = 0; // 0: a key without a place on the PC keyboard
     bool repeat = false;   // a key held down
+    // The mouse and the fingers, in the window's drawing area's pixels from its top left (pixelSize's): the place, the
+    // move since the event before (motion), the wheel's notches, the button, the buttons held (motion: bit 1 << the
+    // button), the finger's own number while it touches (the touch screen's events; the mouse events the system makes
+    // of them are not given).
+    MouseButton button = MouseButton::None;
+    uint8_t buttons = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float wheel = 0.0f;
+    uint64_t finger = 0;
 };
 
 // The next event, false when none waits.

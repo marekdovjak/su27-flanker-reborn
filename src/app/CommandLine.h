@@ -39,6 +39,9 @@ struct Options
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)
     bool outsideView = false; // --view outside with a flight: the outside view chosen at the first step (F2@0)
     std::string press;        // --press <script>: the window's keys given (Name@picture[+pictures],...)
+    // --mouse <script>: the window's mouse and fingers given (kind@picture[=values],...: drag, wheel, swipe, pinch,
+    // reset; app.md "The command line")
+    std::string mouse;
 
     // The display (app.md "A flight in the window", "The settings"): above the settings file's.
     std::string renderer;      // --renderer modern|classic: the picture at the start; empty: the settings'
@@ -51,6 +54,9 @@ struct Options
     int64_t irregularRefreshes = -1;
     std::string look;   // --look smooth|flat: the modern picture's look; empty: the settings'
     std::string smooth; // --smooth off|interpolate|predict: the modern picture's smooth motion; empty: the settings'
+    // --outside-<setting> <value> (the outside view by the mouse's settings): "name = value" lines read over the
+    // settings file's
+    std::string settingLines;
     // --frame-pacing steps|original: the window's frames moved onto the steps' moments (the default) or the
     // original's pacing as it is (app.md "A flight in the window")
     bool alignFrames = true;
