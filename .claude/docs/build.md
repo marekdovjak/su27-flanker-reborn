@@ -57,6 +57,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   (`verification.md` "Performance").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
   by it in EKA2L1 or on a phone and compared here ("Building for Symbian").
+- `tools/symbian/player/` — the demo-track player on Symbian (`player.md`); `tools/symbian/shared/` — the Symbian
+  code the programs share (the bridge between a program's two parts, files and log, the window).
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
   the desktop, the small runner where doctest cannot run.
 - `tests/symbian/` — the portable unit tests as a Symbian program, its builds with compilers A and B.
@@ -157,17 +159,20 @@ it is relative; nothing of a machine is in it.
 
 ## Building for Symbian
 
-The portable libraries, their unit tests and the headless simulation, as M0 decided (`decisions.md`,
-`architecture.md` "Building for Symbian"); the platform backend and the app for Symbian come with M8.
+The portable libraries, their unit tests, the headless simulation and the demo-track player (`player.md`), as M0
+decided (`decisions.md`, `architecture.md` "Building for Symbian"); the platform backend and the app for Symbian come
+with M8.
 
 - **B, symbian-platform** (in WSL): `tests/symbian/build-clang.sh` configures this project's own `CMakeLists.txt`
   with the SDK's toolchain file (`symbian-arm.cmake`, ARMv5T, Release, warnings as errors), builds
-  `reborn_unit_clang` and `reborn_headless_clang`, packs each with its folder's `symbian.toml` (`tests/symbian/`,
-  `tools/symbian/headless/`) and self-signs it: `build/symbian/reborn_unit_clang.sisx`,
-  `build/symbian/reborn_headless_clang.sisx` and their `.elf`. The toolchain file sets `SYMBIAN_TARGET_ARCH`; the
+  `reborn_unit_clang`, `reborn_headless_clang` and `reborn_player_clang`, packs each with its folder's `symbian.toml`
+  (`tests/symbian/`, `tools/symbian/headless/`, `tools/symbian/player/`) and self-signs it:
+  `build/symbian/reborn_<unit|headless|player>_clang.sisx` and their `.elf`. The packager is told the SDK's manifest
+  (`SYMBIAN_SDK_MANIFEST`, as every B build script of `tools/symbian/` tells it), so no SDK needs to be installed
+  as the active one. The toolchain file sets `SYMBIAN_TARGET_ARCH`; the
   project then sets `REBORN_SYMBIAN`, turns `REBORN_BUILD_APP` off, includes the SDK's `SymbianApp`, links each
   library with `Symbian::Runtime` (the SDK's libc++ headers and options) and builds `tests/symbian/` (in place of the
-  doctest tests) and `tools/symbian/headless/`. Each program is a folder of its own: `symbian_add_executable` takes
+  doctest tests), `tools/symbian/headless/` and `tools/symbian/player/`. Each program is a folder of its own: `symbian_add_executable` takes
   every source below a folder with a `symbian.toml`. Its work folder is `~/reborn-build/unit-clang` (`UNIT_WORK`),
   emptied only when it carries the script's mark. The script takes the Windows folders out of WSL's `PATH` first: CMake's `find_program` looks
   through each, and over `/mnt/c` that made the configure take minutes instead of seconds.
@@ -176,11 +181,10 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   product header `include/symbian_os.hrh`, GCC's own preprocessor for the resource, the keys `keys\dev.key` and
   `dev.cer`; `setup.md`), else in the Symbian VM, sent with `tools/symbian/vm/send.sh`. Either way it compiles the same sources by the commands of the M0 programs (no CMake): the
   portable ones (the libraries once for both programs) with only the compiler's freestanding headers, the Symbian
-  parts with the SDK's; `build/symbian/reborn_unit_gcc14.sisx`, `build/symbian/reborn_headless_gcc14.sisx` and their
-  `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
+  parts with the SDK's; `build/symbian/reborn_<unit|headless|player>_gcc14.sisx` and their `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
   symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`.
   The objects go to the linker through response files (`lib.rsp`, `tests.rsp`, `headless.rsp` in the work folder
-  `C:\reborn-build\unit-gcc14`): the list is longer than cmd's 8,191 characters. A's freestanding library is the strict check of the allow list:
+  `C:\reborn-build\unit-gcc14`; `shared.rsp` and `player.rsp` too): the list is longer than cmd's 8,191 characters. A's freestanding library is the strict check of the allow list:
   a standard header outside it does not compile there. A is also where `int32_t` is `long`, not `int` (`core.md`):
   code that mixes them compiles on the desktop and fails here. Warnings are errors for the portable sources only
   (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
@@ -198,10 +202,12 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
 - **Verified** 2026-12-19: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
   the 808.
 - **The headless simulation** (`tools/symbian/headless/`; UIDs 0xE527000C for A, 0xE527000D for B):
-  `HeadlessSymbian.cpp` (the Symbian part: files, the log, the counter, the thread) and `HeadlessRun.cpp` (the
+  `HeadlessSymbian.cpp` (the Symbian part: the flights' list, the log, the thread) and `HeadlessRun.cpp` (the
   portable part: a flight's command line into `sim`'s `runFlight`, `sim.md` "A flight run headless"), joined by
-  `HeadlessBridge.h`, which has only built-in types (A's libstdc++ headers clash with the SDK's `gcce.h`, so neither
-  part sees the other's headers). The flights run in a thread of their own with 256 KB of stack and a heap of up to
+  `tools/symbian/shared/Bridge.h`, which has only built-in types (A's libstdc++ headers clash with the SDK's `gcce.h`,
+  so neither part sees the other's headers); the bridge's Symbian side (`SymbianIo`: files, the log, the flight's
+  memory, the counter) and its portable side (`FlightIo`: the command line in the program's folders, the flight's
+  file found, the game's files, the flight's host) are shared with the player. The flights run in a thread of their own with 256 KB of stack and a heap of up to
   64 MB (`architecture.md` "The budgets"); every file and block comes from that heap (`User::Alloc`) and is freed after
   each flight. Its folders are `architecture.md` "Data"'s on drive E:: the game from `Game\` when a line names no
   `--game`, a relative `--trace`, `--controls-from`, `--clock-from`, `--pictures`, `--picture-steps` or `@` file in
@@ -230,6 +236,14 @@ The portable libraries, their unit tests and the headless simulation, as M0 deci
   `tools/compare-pictures.sh`: from EKA2L1 the frames come back too (and are checked against their digests), from a
   phone only the two lists (the frames, about 130 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Ends
   with 1 unless every flight of every build ran and equals its reference, and every picture the base's.
+- **The demo-track player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
+  Symbian part (`PlayerSymbian.cpp`: the window, the flight's thread, the exit keys) and the portable part
+  (`PlayerRun.cpp`), joined by `PlayerBridge.h` as the headless program's are. `tools/symbian/player/run-player.sh
+  <gcc14|clang>` (in WSL, `REBORN_GAME_DIR`) runs it twice in EKA2L1: the screen at a held step against
+  `reborn-headless`'s frame of that step scaled the same way (`compare-screen.py`), and the pace (reported only:
+  EKA2L1 is slower than a phone). **Verified** 2026-12-21: both builds' screens equal the PC's frame at step 400 (no
+  pixel off), the tap in the corner ends them; on the E7 B's build plays at 16.0 steps a second. EKA2L1 sometimes
+  holds the flight's thread for seconds to minutes around its fourth frame (not seen on the phone).
 
 ## The local check
 

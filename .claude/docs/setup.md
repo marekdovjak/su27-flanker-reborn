@@ -46,8 +46,8 @@ CODA and the emulator work and their traps (`architecture.md` "Building for Symb
 
 The main Symbian build (`decisions.md`). Everything lives in the WSL user's home, nothing in the repository.
 
-1. **WSL 2 with Ubuntu** (24.04 in M0): `wsl --install -d Ubuntu`; the scripts call the distribution `Ubuntu`
-   (`wsl.exe -d Ubuntu`), so not `Ubuntu-24.04`. A user with a password (sudo asks for it; agents do
+1. **WSL 2 with Ubuntu** (24.04): `wsl --install -d Ubuntu-24.04` (or `Ubuntu`); the scripts run in the default
+   distribution (`wsl.exe -e`), so it is the default one (`wsl -l -v` marks it with `*`). A user with a password (sudo asks for it; agents do
    not type it: the commands with `sudo` are Marek's).
 2. **Python's venv**: `sudo apt-get install -y python3-venv`, then `python3 -m venv ~/symbian/venv` and
    `~/symbian/venv/bin/pip install symbian-platform` (the version the M0 work used: 0.3.0).
@@ -56,7 +56,10 @@ The main Symbian build (`decisions.md`). Everything lives in the WSL user's home
    `~/symbian/sdk/bin/ninja` and `~/symbian/sdk/cmake/symbian-arm.cmake` exist (the build scripts expect these paths;
    `SYMBIAN_SDK` and `SYMBIAN_VENV` point elsewhere).
 4. **Signing**: nothing to do; the first build makes the identity `reborn-dev` (`symbian signing create`).
-5. **Check**: `wsl.exe -d Ubuntu -- bash tools/symbian/probe/build-clang.sh` (from Git Bash with
+5. **The packager** (`symbian package`) finds the SDK by its manifest: the build scripts give it
+   `SYMBIAN_SDK_MANIFEST=<the SDK>/sdk.json` themselves, so nothing is set up (without it, on a machine where `symbian
+   sdk install` never ran: "Install a local SDK with symbian sdk install or pass --sdk").
+6. **Check**: `wsl.exe -e bash tools/symbian/probe/build-clang.sh` (from Git Bash with
    `MSYS_NO_PATHCONV=1`, the path as `/mnt/c/...`) ends with `built .../build/symbian/reborn_probe_clang.sisx`.
 
 ### The emulator, EKA2L1
@@ -112,7 +115,7 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
 4. **Check**: `python -I tools/symbian/coda/coda.py <address>:1534 hello` lists the phone's services;
    `tools/symbian/probe/run-on-phone.sh <address>:1534 <name>` installs and runs both probes and compares them with
    the PC (`build/probe/host/msvc-x64.txt` first, from the probe's host build).
-   **Tidying up**: the project's programs are packages with UIDs `E5270001`..`E527000D`;
+   **Tidying up**: the project's programs are packages with UIDs `E5270001`..`E527000F`;
    `coda.py <address>:1534 uninstall E5270001 E5270002 ...` removes them (CODA's SymbianInstall `uninstall`, the UID as
    eight hex digits; one not installed is skipped); the checks install what they run again.
 5. **The game's files on the memory card** (allowed by Marek, 2026-12-19, `decisions.md`): in

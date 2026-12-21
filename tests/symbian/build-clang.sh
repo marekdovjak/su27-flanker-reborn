@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds the portable unit tests and the headless simulation (tools/symbian/headless/) for Symbian with compiler B,
+# Builds the portable unit tests, the headless simulation (tools/symbian/headless/) and the demo-track player
+# (tools/symbian/player/) for Symbian with compiler B,
 # symbian-platform 0.3.0 (Clang/LLD 23), in WSL or on Linux: this project's own CMake configured with the SDK's
-# toolchain file (only the portable libraries, tests/symbian/ and tools/symbian/headless/), then packed and
-# self-signed as the M0 programs (tools/symbian/budget/build-clang.sh). Results:
-# build/symbian/reborn_unit_clang.sisx and reborn_headless_clang.sisx, each with its ELF and symbols beside it (.elf).
+# toolchain file (only the portable libraries and those three programs), then packed and self-signed as the M0
+# programs (tools/symbian/budget/build-clang.sh). Results: build/symbian/reborn_unit_clang.sisx,
+# reborn_headless_clang.sisx and reborn_player_clang.sisx, each with its ELF and symbols beside it (.elf).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -19,6 +20,8 @@ PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '^/mnt/' | paste -sd: -)"
 export PATH
 # shellcheck disable=SC1091
 . "$venv/bin/activate"
+# The packager finds the SDK by its manifest (a machine without `symbian sdk install` has no active SDK).
+export SYMBIAN_SDK_MANIFEST="${SYMBIAN_SDK_MANIFEST:-$sdk/sdk.json}"
 # The work folder is emptied, so it must be this script's own (marked), or new.
 if [ -e "$work" ] && [ ! -f "$work/.reborn-unit-work" ]; then
     echo "refusing to empty $work: not a work folder of this script" >&2
@@ -33,7 +36,7 @@ touch "$work/.reborn-unit-work"
     -DCMAKE_MAKE_PROGRAM="$sdk/bin/ninja" -DSYMBIAN_TARGET_ARCH=armv5t -DCMAKE_BUILD_TYPE=Release \
     -DREBORN_WARNINGS_AS_ERRORS=ON
 "$sdk/bin/cmake" --build "$work/cmake" -j 4 --target reborn_unit_clang reborn_unit_clang_e32 reborn_headless_clang \
-    reborn_headless_clang_e32
+    reborn_headless_clang_e32 reborn_player_clang reborn_player_clang_e32
 
 if [ ! -d "$HOME/.symbian/signing/$identity" ]; then
     symbian signing create --identity "$identity" --common-name "Su-27 Flanker Reborn developer"
@@ -53,3 +56,4 @@ pack() { # NAME PROJECT_FOLDER E32_FOLDER
 }
 pack reborn_unit_clang "$here" tests/symbian
 pack reborn_headless_clang "$repo/tools/symbian/headless" tools/symbian/headless
+pack reborn_player_clang "$repo/tools/symbian/player" tools/symbian/player

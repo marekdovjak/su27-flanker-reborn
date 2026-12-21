@@ -13,6 +13,8 @@ out="$repo/build/symbian/reborn_gles_clang.sisx"
 
 # shellcheck disable=SC1091
 . "$venv/bin/activate"
+# The packager finds the SDK by its manifest (a machine without `symbian sdk install` has no active SDK).
+export SYMBIAN_SDK_MANIFEST="${SYMBIAN_SDK_MANIFEST:-$sdk/sdk.json}"
 # The work folder is emptied, so it must be this script's own (marked), or new.
 if [ -e "$work" ] && [ ! -f "$work/.reborn-gles-work" ]; then
     echo "refusing to empty $work: not a work folder of this script" >&2

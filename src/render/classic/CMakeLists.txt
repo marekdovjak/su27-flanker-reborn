@@ -11,6 +11,7 @@ set(sources
   WorldDraw.h WorldDraw.cpp WorldObjects.cpp Shading.h Shading.cpp
   OverlayDraw.h OverlayDraw.cpp
   FlightPictures.h FlightPictures.cpp
+  ScreenPicture.h ScreenPicture.cpp
 )
 set(depends core data sim scene)
 if(REBORN_BUILD_APP)
