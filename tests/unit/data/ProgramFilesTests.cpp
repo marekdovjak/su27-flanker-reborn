@@ -1,6 +1,8 @@
 // data's files of this program itself: the frame times (--frame-times) written and read back, damaged ones refused;
-// the program's settings (reborn.ini) read leniently and written; every platform.
+// the program's settings (reborn.ini) read leniently and written; a report's picture written as a PNG and read back;
+// every platform.
 #include "data/FrameTimes.h"
+#include "data/Png.h"
 #include "data/ProgramSettings.h"
 
 #include "unit/Test.h"
@@ -257,12 +259,249 @@ TEST_CASE("program settings: read leniently, written and read back")
     const size_t defaultLength = writeProgramSettings(defaults, written);
     REQUIRE(defaultLength != 0);
     ProgramSettings read;
-    read.renderer = RendererSetting::Classic;
     CHECK(readProgramSettings(std::string_view(written.data(), defaultLength), read, problems) == 0);
-    CHECK(read.renderer == RendererSetting::Modern);
-    CHECK(read.look == LookSetting::Smooth);
-    CHECK(read.fieldOfView == 0);
-    CHECK(read.objectDetail == 3);
+    CHECK(read == defaults);
     std::array<char, 16> small{};
     CHECK(writeProgramSettings(defaults, small) == 0);
+}
+
+namespace
+{
+size_t countOf(std::string_view text, std::string_view part)
+{
+    size_t count = 0;
+    for (size_t at = text.find(part); at != std::string_view::npos; at = text.find(part, at + 1))
+    {
+        ++count;
+    }
+    return count;
+}
+} // namespace
+
+TEST_CASE("program settings: the defaults written as comments, the player's own as values")
+{
+    std::array<ProgramSettingsProblem, 4> problems{};
+    std::array<char, kMaxProgramSettingsText> written{};
+
+    // The defaults: every setting a comment of its default, the version a value.
+    const ProgramSettings defaults;
+    const size_t length = writeProgramSettings(defaults, written);
+    REQUIRE(length != 0);
+    const std::string_view text(written.data(), length);
+    CHECK(countOf(text, "\nsettings-version = 2\n") == 1);
+    CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
+    CHECK(countOf(text, "\n# smooth = predict\n") == 1);
+    CHECK(countOf(text, "\n# renderer = modern\n") == 1);
+    CHECK(countOf(text, "\n# field-of-view = original\n") == 1);
+    CHECK(countOf(text, "\nsmooth =") == 0);
+    // A default read from them follows the program's: a file of defaults pins none of them.
+    ProgramSettings other;
+    other.smooth = SmoothSetting::Off;
+    CHECK(readProgramSettings(text, other, problems) == 0);
+    CHECK(other.smooth == SmoothSetting::Off);
+
+    // The player's own: as values, the rest comments; read back the same.
+    ProgramSettings own;
+    own.smooth = SmoothSetting::Interpolate;
+    own.groundDistance = 16;
+    own.objectDetail = ProgramSettings::kObjectDetailGame;
+    const size_t ownLength = writeProgramSettings(own, written);
+    REQUIRE(ownLength != 0);
+    const std::string_view ownText(written.data(), ownLength);
+    CHECK(countOf(ownText, "\nsmooth = interpolate\n") == 1);
+    CHECK(countOf(ownText, "\nground-distance = 16\n") == 1);
+    CHECK(countOf(ownText, "\nobject-detail = game\n") == 1);
+    CHECK(countOf(ownText, "\n# object-distance = 4\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(ownText, back, problems) == 0);
+    CHECK(back == own);
+}
+
+TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
+{
+    // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
+    const std::string_view old = "# Su-27 Flanker Reborn's settings\r\n"
+                                 "renderer = modern\r\n"
+                                 "fullscreen = off\r\n"
+                                 "antialiasing = 8\r\n"
+                                 "smooth = off\r\n"
+                                 "ground-distance = 4\r\n"
+                                 "look = flat   # the player's\r\n"
+                                 "speed = 11\r\n"
+                                 "field-of-view = original\r\n";
+    CHECK(programSettingsVersion(old) == 1);
+    std::array<char, kMaxProgramSettingsText> out{};
+    size_t changed = 0;
+    const size_t length = upgradeProgramSettings(old, out, changed);
+    REQUIRE(length != 0);
+    const std::string_view text(out.data(), length);
+    CHECK(changed == 5);
+    CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
+    CHECK(countOf(text, "\n# renderer = modern\r\n") == 1);
+    CHECK(countOf(text, "\n# fullscreen = off\r\n") == 1);
+    CHECK(countOf(text, "\n# smooth = predict\r\n") == 1); // the earlier default off: today's default
+    CHECK(countOf(text, "\n# ground-distance = 4\r\n") == 1);
+    CHECK(countOf(text, "\n# field-of-view = original\r\n") == 1);
+    // The player's own values, the comments and the line that does not read stay as they were.
+    CHECK(countOf(text, "\nantialiasing = 8\r\n") == 1);
+    CHECK(countOf(text, "\nlook = flat   # the player's\r\n") == 1);
+    CHECK(countOf(text, "\nspeed = 11\r\n") == 1);
+    CHECK(countOf(text, "# Su-27 Flanker Reborn's settings\r\n") == 1);
+
+    std::array<ProgramSettingsProblem, 4> problems{};
+    ProgramSettings settings;
+    CHECK(readProgramSettings(text, settings, problems) == 1); // speed
+    CHECK(settings.smooth == SmoothSetting::Predict);
+    CHECK(settings.antialiasing == 8);
+    CHECK(settings.look == LookSetting::Flat);
+
+    // Upgraded once: the current version's file is not upgraded again (the app checks the version first), and
+    // upgrading it would change nothing but add a second version line.
+    CHECK(programSettingsVersion(text) == kProgramSettingsVersion);
+    // Too small a buffer: nothing.
+    std::array<char, 16> small{};
+    CHECK(upgradeProgramSettings(old, small, changed) == 0);
+}
+
+namespace
+{
+uint32_t big32(std::span<const uint8_t> b, size_t at)
+{
+    return static_cast<uint32_t>(b[at]) << 24 | static_cast<uint32_t>(b[at + 1]) << 16 |
+           static_cast<uint32_t>(b[at + 2]) << 8 | b[at + 3];
+}
+
+// A PNG of this program's writer read back: its chunks' CRCs, IHDR's sizes, the stored blocks' rows (filter 0) into
+// `rgb`; false when anything does not hold.
+bool readStoredPng(std::span<const uint8_t> png, uint32_t& width, uint32_t& height, std::span<uint8_t> rgb)
+{
+    constexpr std::array<uint8_t, 8> signature = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    if (png.size() < 8 + 25 + 12 + 12)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < signature.size(); ++i)
+    {
+        if (png[i] != signature[i])
+        {
+            return false;
+        }
+    }
+    size_t at = 8;
+    bool ended = false;
+    size_t pixel = 0;
+    while (at + 12 <= png.size() && !ended)
+    {
+        const uint32_t length = big32(png, at);
+        if (at + 12 + length > png.size() ||
+            crc32(png.subspan(at + 4, 4 + size_t{length})) != big32(png, at + 8 + length))
+        {
+            return false;
+        }
+        const std::span<const uint8_t> type = png.subspan(at + 4, 4);
+        const std::span<const uint8_t> body = png.subspan(at + 8, length);
+        if (type[0] == 'I' && type[1] == 'H')
+        {
+            width = big32(body, 0);
+            height = big32(body, 4);
+            if (body[8] != 8 || body[9] != 2 || body[12] != 0 || rgb.size() < size_t{width} * height * 3)
+            {
+                return false;
+            }
+        }
+        else if (type[0] == 'I' && type[1] == 'D')
+        {
+            if (body[0] != 0x78 || (body[0] * 256 + body[1]) % 31 != 0)
+            {
+                return false;
+            }
+            size_t z = 2;
+            size_t column = 0;
+            uint32_t a = 1;
+            uint32_t b = 0;
+            bool last = false;
+            while (!last)
+            {
+                last = (body[z] & 1) != 0;
+                if ((body[z] & 6) != 0)
+                {
+                    return false; // not stored
+                }
+                const uint32_t len = body[z + 1] | body[z + 2] << 8;
+                const uint32_t nlen = body[z + 3] | body[z + 4] << 8;
+                if ((len ^ 0xFFFF) != nlen)
+                {
+                    return false;
+                }
+                z += 5;
+                for (uint32_t i = 0; i < len; ++i, ++z)
+                {
+                    const uint8_t v = body[z];
+                    a = (a + v) % 65521;
+                    b = (b + a) % 65521;
+                    if (column == 0)
+                    {
+                        if (v != 0)
+                        {
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        rgb[pixel++] = v;
+                    }
+                    column = column == size_t{width} * 3 ? 0 : column + 1;
+                }
+            }
+            if (big32(body, z) != (b << 16 | a) || z + 4 != body.size())
+            {
+                return false;
+            }
+        }
+        else if (type[0] == 'I' && type[1] == 'E')
+        {
+            ended = true;
+        }
+        at += 12 + length;
+    }
+    return ended && at == png.size() && pixel == size_t{width} * height * 3;
+}
+} // namespace
+
+TEST_CASE("program files: a picture written as a PNG and read back")
+{
+    // 200 x 120: more than one stored block (65,535 bytes).
+    constexpr uint32_t width = 200;
+    constexpr uint32_t height = 120;
+    // On the heap (Symbian's static data stays small: build.md "Traps").
+    struct Pictures
+    {
+        std::array<uint8_t, width * height * 3> rgb{};
+        std::array<uint8_t, 8 + 25 + 12 + 2 + 2 * 5 + (3 * width + 1) * height + 4 + 12> png{};
+        std::array<uint8_t, width * height * 3> back{};
+    };
+    Pictures* pictures = new Pictures;
+    std::array<uint8_t, width * height * 3>& rgb = pictures->rgb;
+    std::array<uint8_t, 8 + 25 + 12 + 2 + 2 * 5 + (3 * width + 1) * height + 4 + 12>& png = pictures->png;
+    std::array<uint8_t, width * height * 3>& back = pictures->back;
+    for (size_t i = 0; i < rgb.size(); ++i)
+    {
+        rgb[i] = static_cast<uint8_t>(i * 7 + i / 600);
+    }
+    const size_t size = pngSize(width, height);
+    CHECK(size == 8 + 25 + 12 + 2 + 2 * 5 + (3 * width + 1) * height + 4 + 12);
+    CHECK(writePng(rgb, width, height, png) == size);
+    uint32_t w = 0;
+    uint32_t h = 0;
+    CHECK(readStoredPng(png, w, h, back));
+    CHECK(w == width);
+    CHECK(h == height);
+    CHECK(back == rgb);
+    // CRC-32's check value; too small an output and an empty picture write nothing.
+    const std::array<uint8_t, 9> digits = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    CHECK(crc32(digits) == 0xCBF43926u);
+    CHECK(writePng(rgb, width, height, std::span<uint8_t>(png.data(), size - 1)) == 0);
+    CHECK(pngSize(0, 5) == 0);
+    CHECK(writePng(std::span<const uint8_t>(rgb.data(), 10), width, height, png) == 0);
+    delete pictures;
 }

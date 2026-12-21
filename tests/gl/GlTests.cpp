@@ -150,9 +150,9 @@ struct Scene
     GLuint buffer = 0;
     GLint transform = -1;
 
-    explicit Scene(gl::Functions& functions, int samples = 0) : f(functions)
+    explicit Scene(gl::Functions& functions, int samples = 0, bool stencil = false) : f(functions)
     {
-        REQUIRE(gl::makeTarget(f, target, kSize, kSize, samples));
+        REQUIRE(gl::makeTarget(f, target, kSize, kSize, samples, stencil));
         char log[1024] = {};
         program = gl::makeProgram(f, kColourVertex, kColourFragment, kColourAttributes, 2, log, sizeof log);
         INFO(log);
@@ -174,6 +174,7 @@ struct Scene
         f.disable(gl::kBlend);
         f.disable(gl::kScissorTest);
         f.disable(gl::kPolygonOffsetFill);
+        f.disable(gl::kStencilTest);
         f.depthMask(gl::kTrue);
         f.bindFramebuffer(gl::kFramebuffer, 0);
         f.bindBuffer(gl::kArrayBuffer, 0);
@@ -335,7 +336,7 @@ TEST_CASE("GL: the context and its optional features")
                   << f.features.multisample << " x" << f.features.maxSamples << ", anisotropy " << f.features.anisotropy
                   << " x" << f.features.maxAnisotropy << ", timer queries " << f.features.timerQueries
                   << ", 32-bit indices " << f.features.uint32Indices << ", any-size textures "
-                  << f.features.npotTextures);
+                  << f.features.npotTextures << ", packed depth and stencil " << f.features.packedDepthStencil);
     CHECK(f.versionMajor >= 2);
     CHECK(f.features.multisample == (f.renderbufferStorageMultisample != nullptr));
     CHECK(f.features.multisample == (f.blitFramebuffer != nullptr));
@@ -344,6 +345,7 @@ TEST_CASE("GL: the context and its optional features")
     {
         CHECK(f.features.uint32Indices);
         CHECK(f.features.npotTextures);
+        CHECK(f.features.packedDepthStencil);
     }
     if (!optionalFeatures)
     {
@@ -352,6 +354,7 @@ TEST_CASE("GL: the context and its optional features")
         CHECK(!f.features.timerQueries);
         CHECK(!f.features.uint32Indices);
         CHECK(!f.features.npotTextures);
+        CHECK(!f.features.packedDepthStencil);
     }
     CHECK_NO_GL_ERROR();
 }
@@ -461,6 +464,91 @@ TEST_CASE("GL: blending mixes by the source's alpha; separate alpha factors")
     scene.rectangle(0, -1, 1, 1, 0, {0, 100, 0, 50});
     CHECK(scene.read(48, 32) == Rgba{0, 100, 255, 255});
     CHECK_NO_GL_ERROR();
+}
+
+TEST_CASE("GL: a target's stencil: a pixel marked by its first fragment takes no other")
+{
+    REQUIRE_CONTEXT();
+    for (const int samples : {0, 4})
+    {
+        if (samples > 0 && !f.features.multisample)
+        {
+            continue;
+        }
+        Scene scene(f, samples, true);
+        MESSAGE("samples " << samples << ", depth " << scene.target.depthBits << " bits, stencil "
+                           << scene.target.stencilBits << " bits, "
+                           << std::string(scene.target.stencil != 0 ? "apart" : "packed"));
+        // Desktop GL has the packed form in its core; elsewhere (and without the optional features) a driver may
+        // take the stencil neither apart nor packed: then the target honestly has none (the next test case).
+        if (!f.es && optionalFeatures)
+        {
+            CHECK(scene.target.stencilBits == 8);
+        }
+        if (scene.target.stencilBits == 0)
+        {
+            CHECK(scene.target.stencil == 0);
+            CHECK(scene.target.depthBits == 16);
+            MESSAGE("no stencil here: the depth's fallback is tested instead");
+            continue;
+        }
+        REQUIRE(scene.target.stencilBits == 8);
+        CHECK((scene.target.depthBits == 16 || scene.target.depthBits == 24));
+        f.stencilMask(0xFF);
+        f.clearStencil(0);
+        scene.rectangle(-1, -1, 1, 1, 0, kWhite);
+        f.clear(gl::kStencilBufferBit);
+        f.enable(gl::kStencilTest);
+        f.stencilFunc(gl::kNotequal, 1, 0xFF);
+        f.stencilOp(gl::kKeep, gl::kKeep, gl::kReplace);
+        f.enable(gl::kBlend);
+        f.blendFunc(gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+        // Two black halves over white overlapping in the middle: each pixel darkened once.
+        scene.rectangle(-1, -1, 0.5f, 1, 0, {0, 0, 0, 128});
+        scene.rectangle(-0.5f, -1, 1, 1, 0, {0, 0, 0, 128});
+        const Rgba once = scene.read(8, 32);
+        CHECK(within1(once, {127, 127, 127, once.a}));
+        CHECK(scene.read(32, 32) == once);
+        CHECK(scene.read(56, 32) == once);
+        // Cleared, it takes the next again.
+        f.clear(gl::kStencilBufferBit);
+        scene.rectangle(-1, -1, 1, 1, 0, {0, 0, 0, 128});
+        CHECK(within1(scene.read(32, 32), {64, 64, 64, scene.read(32, 32).a}));
+        f.disable(gl::kStencilTest);
+        f.disable(gl::kBlend);
+        CHECK_NO_GL_ERROR();
+    }
+}
+
+TEST_CASE("GL: without a stencil, a strict depth test with depth written darkens a plane's pixel once")
+{
+    REQUIRE_CONTEXT();
+    // The shadows' fallback where a target or the window has no stencil: overlapping triangles in one plane.
+    for (const int samples : {0, 4})
+    {
+        if (samples > 0 && !f.features.multisample)
+        {
+            continue;
+        }
+        Scene scene(f, samples, false);
+        CHECK(scene.target.stencilBits == 0);
+        scene.rectangle(-1, -1, 1, 1, 0, kWhite);
+        f.clear(gl::kDepthBufferBit);
+        f.enable(gl::kDepthTest);
+        f.depthFunc(gl::kLess);
+        f.depthMask(gl::kTrue);
+        f.enable(gl::kBlend);
+        f.blendFunc(gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+        scene.rectangle(-1, -1, 0.5f, 1, 0.25f, {0, 0, 0, 128});
+        scene.rectangle(-0.5f, -1, 1, 1, 0.25f, {0, 0, 0, 128});
+        const Rgba once = scene.read(8, 32);
+        CHECK(within1(once, {127, 127, 127, once.a}));
+        CHECK(scene.read(32, 32) == once);
+        CHECK(scene.read(56, 32) == once);
+        f.disable(gl::kBlend);
+        f.disable(gl::kDepthTest);
+        CHECK_NO_GL_ERROR();
+    }
 }
 
 TEST_CASE("GL: the scissor limits the clear and the drawing; the colour mask")
@@ -843,8 +931,8 @@ int reborn::platform::programMain(int argc, char** argv)
             platform::stopVideo();
             return 77;
         }
-        std::printf("The window: %d samples, %d depth bits, swap interval %d\n", window.samples(), window.depthBits(),
-                    static_cast<int>(window.swapInterval()));
+        std::printf("The window: %d samples, %d depth bits, %d stencil bits, swap interval %d\n", window.samples(),
+                    window.depthBits(), window.stencilBits(), static_cast<int>(window.swapInterval()));
         gl::Functions functions;
         const char* missing = "";
         if (!gl::load(functions, &missing, optional))

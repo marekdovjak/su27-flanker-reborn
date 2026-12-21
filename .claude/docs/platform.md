@@ -6,7 +6,7 @@ What the program needs of the system, behind one interface: the program's start,
 input events, files and the user's folder, the log. It knows nothing of the game. Backends: `sdl` (SDL3: Windows now, macOS, iOS, Android
 later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backend with one window (shown or hidden,
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
-bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
+and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log.
 
 ## Scope
@@ -19,9 +19,11 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
-  `makeFolder`, `InputFile`, `OutputFile`.
+  `makeFolder`, `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
+- `src/platform/sdl/WindowsClipboard.cpp` — the clipboard's picture on Windows (Win32, `windows.h` kept out of the
+  backend's other file).
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
 ## The interface
@@ -37,9 +39,10 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
     driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
     M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
     (`app.md`).
-  - `samples` (the window's own multisampling, 0 none) and `depthBits` (24 by default): a driver without the samples
-    refuses the pixel format, so `open` tries half as many down to none; `samples()` and `depthBits()` give what the
-    context got.
+  - `samples` (the window's own multisampling, 0 none), `depthBits` (24 by default) and `stencilBits` (8 by
+    default; the modern picture's shadows use it, `render-modern.md` "The objects"): a driver without the samples
+    refuses the pixel format, so `open` tries half as many down to none, then the same again without the stencil;
+    `samples()`, `depthBits()` and `stencilBits()` give what the context got.
   - `swapInterval`: `Off` (as fast as it draws), `Vsync` (each refresh), `Adaptive` (each refresh, a late picture shown
     at once; the default): Adaptive where the driver has it, else Vsync; else the window runs without. 
     `setSwapInterval` changes it later (false when the driver has not the one asked), `swapInterval()` is the one in
@@ -73,6 +76,17 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   leaves the system's reason in `lastError()` without the path (SDL's "Couldn't open <path>:" is cut off), so the
   program names the path once. `makeFolder` makes a folder and any missing above it.
 
+## The clipboard
+
+`Window::copyPicture(rgba, width, height, png)` puts a picture (RGBA, the bottom row first, as `glReadPixels` gives
+it) and its PNG's bytes onto the system's clipboard (the report key, `app.md` "The report key"); false when the
+clipboard cannot be had. On Windows it owns the clipboard by the window's `HWND` (SDL's
+`SDL_PROP_WINDOW_WIN32_HWND_POINTER`; with no owner `SetClipboardData` fails after `EmptyClipboard`) and sets two
+formats at once: `CF_DIB` (a `BITMAPINFOHEADER`, 32 bits, `BI_RGB`, the bottom row first: what every program pastes)
+and the registered format `PNG` (what browsers and editors prefer); another program holding the clipboard gets ten
+tries 10 ms apart. Elsewhere SDL's clipboard with `image/png`: SDL asks for the bytes when a program pastes, so the
+latest PNG stays kept.
+
 ## The user's folder
 
 Where the program writes its files; the game folder is only read (`architecture.md` "Data"). `userFolder(organisation,
@@ -85,6 +99,8 @@ memory card (its backend, M8).
 ## Traps
 
 - SDL3's functions return `bool` (true on success), unlike SDL2's 0.
+- SDL3's Windows clipboard (3.4.22) is not used for pictures: its conversion of `image/bmp` into `CF_DIB` returns the
+  wrong handle, and of several MIME types it gives Windows only the first; hence `WindowsClipboard.cpp`.
 - `SDL_GL_GetProcAddress` gives OpenGL 1.1's functions too on Windows (from `opengl32.dll`).
 - SDL on Linux builds its OpenGL (GLX) part only with the system's GL headers (`GL/gl.h`, `GL/glx.h`), and its OpenGL
   ES part loads Mesa's `libEGL.so.1` and `libGLESv2.so.2` at run time: without them a window has no context

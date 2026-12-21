@@ -210,6 +210,7 @@ void loadOptional(Functions& f)
     // Formats of the core.
     features.uint32Indices = !f.es || es3 || hasExtension(f, "GL_OES_element_index_uint");
     features.npotTextures = !f.es || es3 || hasExtension(f, "GL_OES_texture_npot");
+    features.packedDepthStencil = !f.es || es3 || hasExtension(f, "GL_OES_packed_depth_stencil");
 }
 } // namespace
 
@@ -370,7 +371,74 @@ void setSampling(const Functions& f, Filter filter, Wrap wrap, GLfloat anisotrop
     }
 }
 
-bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei height, GLsizei samples)
+namespace
+{
+// The storage of the renderbuffer bound, multisampled or not.
+void storeRenderbuffer(const Functions& f, GLsizei samples, GLenum format, GLsizei width, GLsizei height)
+{
+    if (samples > 1)
+    {
+        f.renderbufferStorageMultisample(kRenderbuffer, samples, format, width, height);
+    }
+    else
+    {
+        f.renderbufferStorage(kRenderbuffer, format, width, height);
+    }
+}
+
+// The depth (and the stencil when asked) of the framebuffer bound: the stencil in a renderbuffer of its own beside the
+// 16-bit depth, else (a driver that takes them only together) packed with a 24-bit depth, else none. Whether the
+// framebuffer is complete.
+bool attachDepth(const Functions& f, Target& target, bool stencil)
+{
+    const GLsizei samples = target.samples;
+    f.genRenderbuffers(1, &target.depth);
+    f.bindRenderbuffer(kRenderbuffer, target.depth);
+    storeRenderbuffer(f, samples, kDepthComponent16, target.width, target.height);
+    f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
+    target.depthBits = 16;
+    if (stencil)
+    {
+        f.genRenderbuffers(1, &target.stencil);
+        f.bindRenderbuffer(kRenderbuffer, target.stencil);
+        storeRenderbuffer(f, samples, kStencilIndex8, target.width, target.height);
+        f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.stencil);
+        target.stencilBits = 8;
+        if (f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete)
+        {
+            f.bindRenderbuffer(kRenderbuffer, 0);
+            return true;
+        }
+        f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
+        f.deleteRenderbuffers(1, &target.stencil);
+        target.stencil = 0;
+        target.stencilBits = 0;
+        if (f.features.packedDepthStencil)
+        {
+            f.bindRenderbuffer(kRenderbuffer, target.depth);
+            storeRenderbuffer(f, samples, kDepth24Stencil8, target.width, target.height);
+            f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
+            f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, target.depth);
+            if (f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete)
+            {
+                target.depthBits = 24;
+                target.stencilBits = 8;
+                f.bindRenderbuffer(kRenderbuffer, 0);
+                return true;
+            }
+            f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
+        }
+        // Without a stencil, as a target that asked none.
+        f.bindRenderbuffer(kRenderbuffer, target.depth);
+        storeRenderbuffer(f, samples, kDepthComponent16, target.width, target.height);
+        f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
+    }
+    f.bindRenderbuffer(kRenderbuffer, 0);
+    return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
+}
+} // namespace
+
+bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei height, GLsizei samples, bool stencil)
 {
     deleteTarget(f, target);
     target.width = width;
@@ -393,13 +461,9 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
     f.bindFramebuffer(kFramebuffer, textureFramebuffer);
     f.framebufferTexture2D(kFramebuffer, kColorAttachment0, kTexture2d, target.texture, 0);
     bool complete = true;
-    f.genRenderbuffers(1, &target.depth);
     if (target.samples == 0)
     {
         target.framebuffer = textureFramebuffer;
-        f.bindRenderbuffer(kRenderbuffer, target.depth);
-        f.renderbufferStorage(kRenderbuffer, kDepthComponent16, width, height);
-        f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
     }
     else
     {
@@ -412,12 +476,8 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
         f.bindRenderbuffer(kRenderbuffer, target.colour);
         f.renderbufferStorageMultisample(kRenderbuffer, target.samples, kRgba8, width, height);
         f.framebufferRenderbuffer(kFramebuffer, kColorAttachment0, kRenderbuffer, target.colour);
-        f.bindRenderbuffer(kRenderbuffer, target.depth);
-        f.renderbufferStorageMultisample(kRenderbuffer, target.samples, kDepthComponent16, width, height);
-        f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
     }
-    f.bindRenderbuffer(kRenderbuffer, 0);
-    complete = complete && f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
+    complete = complete && attachDepth(f, target, stencil);
     if (!complete)
     {
         f.bindFramebuffer(kFramebuffer, 0);
@@ -460,6 +520,10 @@ void deleteTarget(const Functions& f, Target& target)
     if (target.depth != 0)
     {
         f.deleteRenderbuffers(1, &target.depth);
+    }
+    if (target.stencil != 0)
+    {
+        f.deleteRenderbuffers(1, &target.stencil);
     }
     if (target.texture != 0)
     {

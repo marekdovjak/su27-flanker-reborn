@@ -1,9 +1,12 @@
 // The check of a capture (ctest, with the game): the BMP the program wrote equals the picture as data converts it,
 // pixel for pixel through the frame's palette; or a window flight's capture equals a frame its headless twin wrote, the
-// frame's indices through the frame's own palette (.claude/docs/app.md "Tests").
+// frame's indices through the frame's own palette; or the report key's files: the modern picture's PNG of the window's
+// size, classic flat's PNG the frame's picture through its palette (.claude/docs/app.md "Tests").
 //   reborn_capture_check <game folder> <picture: SWnn.IMG or SU27.PCX> <capture.bmp>
 //   reborn_capture_check --frame <frame.bmp> <capture.bmp>
-// Its own reader of the BMP, independent of the program's writer: a 24-bit BI_RGB file, the bottom row first.
+//   reborn_capture_check --report <modern.png> <width> <height> <classic.png> <frame.bmp>
+// Its own readers, independent of the program's writers: the BMP a 24-bit BI_RGB file, the bottom row first; the PNG
+// 8-bit RGB in stored deflate blocks (what the program writes), its CRCs and Adler-32 checked.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "data/Frame.h"
 #include "data/FsimTables.h"
@@ -17,6 +20,8 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <vector>
@@ -103,12 +108,180 @@ bool frameExpected(const std::string& path, Expected& expected)
     return true;
 }
 
+namespace
+{
+uint32_t big32(const std::vector<uint8_t>& b, size_t at)
+{
+    return static_cast<uint32_t>(b[at]) << 24 | static_cast<uint32_t>(b[at + 1]) << 16 |
+           static_cast<uint32_t>(b[at + 2]) << 8 | b[at + 3];
+}
+
+uint32_t crcOf(const uint8_t* bytes, size_t size)
+{
+    uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < size; ++i)
+    {
+        c ^= bytes[i];
+        for (int k = 0; k < 8; ++k)
+        {
+            c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        }
+    }
+    return c ^ 0xFFFFFFFFu;
+}
+
+// A PNG as the program writes it (8-bit RGB, unfiltered rows in stored blocks), its pixels from the top; false with
+// the reason printed.
+bool readPng(const std::string& path, Expected& picture)
+{
+    const std::optional<std::vector<uint8_t>> file = readFile(path);
+    static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    if (!file || file->size() < 8 || std::memcmp(file->data(), signature, 8) != 0)
+    {
+        std::fprintf(stderr, "%s: not a PNG\n", path.c_str());
+        return false;
+    }
+    const std::vector<uint8_t>& b = *file;
+    std::vector<uint8_t> stream;
+    size_t at = 8;
+    bool ended = false;
+    while (at + 12 <= b.size() && !ended)
+    {
+        const uint32_t length = big32(b, at);
+        if (at + 12 + length > b.size() || crcOf(&b[at + 4], 4 + size_t{length}) != big32(b, at + 8 + length))
+        {
+            std::fprintf(stderr, "%s: a chunk's CRC or length is wrong at %zu\n", path.c_str(), at);
+            return false;
+        }
+        const std::string type(reinterpret_cast<const char*>(&b[at + 4]), 4);
+        if (type == "IHDR")
+        {
+            picture.width = static_cast<int32_t>(big32(b, at + 8));
+            picture.height = static_cast<int32_t>(big32(b, at + 12));
+            if (b[at + 16] != 8 || b[at + 17] != 2 || b[at + 20] != 0)
+            {
+                std::fprintf(stderr, "%s: not 8-bit RGB without interlace\n", path.c_str());
+                return false;
+            }
+        }
+        else if (type == "IDAT")
+        {
+            stream.insert(stream.end(), b.begin() + static_cast<std::ptrdiff_t>(at + 8),
+                          b.begin() + static_cast<std::ptrdiff_t>(at + 8 + length));
+        }
+        else if (type == "IEND")
+        {
+            ended = true;
+        }
+        at += 12 + length;
+    }
+    if (!ended || stream.size() < 6 || (stream[0] * 256 + stream[1]) % 31 != 0 || (stream[0] & 0x0F) != 8)
+    {
+        std::fprintf(stderr, "%s: no end, or not a zlib stream\n", path.c_str());
+        return false;
+    }
+    std::vector<uint8_t> raw;
+    size_t z = 2;
+    for (bool last = false; !last;)
+    {
+        if (z + 5 > stream.size() || (stream[z] & 6) != 0)
+        {
+            std::fprintf(stderr, "%s: a block that is not stored\n", path.c_str());
+            return false;
+        }
+        last = (stream[z] & 1) != 0;
+        const size_t len = stream[z + 1] | stream[z + 2] << 8;
+        if (((stream[z + 3] | stream[z + 4] << 8) ^ 0xFFFF) != len || z + 5 + len > stream.size())
+        {
+            std::fprintf(stderr, "%s: a stored block's length is wrong\n", path.c_str());
+            return false;
+        }
+        raw.insert(raw.end(), stream.begin() + static_cast<std::ptrdiff_t>(z + 5),
+                   stream.begin() + static_cast<std::ptrdiff_t>(z + 5 + len));
+        z += 5 + len;
+    }
+    uint32_t a = 1;
+    uint32_t s = 0;
+    for (const uint8_t v : raw)
+    {
+        a = (a + v) % 65521;
+        s = (s + a) % 65521;
+    }
+    const size_t rowBytes = static_cast<size_t>(picture.width) * 3 + 1;
+    if (z + 4 > stream.size() || big32(stream, z) != (s << 16 | a) || raw.size() != rowBytes * picture.height)
+    {
+        std::fprintf(stderr, "%s: the Adler-32 or the rows' size is wrong\n", path.c_str());
+        return false;
+    }
+    for (int32_t y = 0; y < picture.height; ++y)
+    {
+        const uint8_t* row = &raw[static_cast<size_t>(y) * rowBytes];
+        if (row[0] != 0)
+        {
+            std::fprintf(stderr, "%s: a row filtered\n", path.c_str());
+            return false;
+        }
+        for (int32_t x = 0; x < picture.width; ++x)
+        {
+            picture.pixels.push_back(Rgb{row[1 + 3 * x], row[2 + 3 * x], row[3 + 3 * x]});
+        }
+    }
+    return true;
+}
+
+// The report key's files: the modern picture's PNG of the window's size, not of one colour; classic flat's the
+// frame's final picture through its palette; the frame read.
+int checkReport(char** argv)
+{
+    Expected modern;
+    Expected classic;
+    Expected frame;
+    if (!readPng(argv[2], modern) || !readPng(argv[5], classic) || !frameExpected(argv[6], frame))
+    {
+        return 1;
+    }
+    const int32_t width = std::atoi(argv[3]);
+    const int32_t height = std::atoi(argv[4]);
+    size_t colours = 0;
+    for (const Rgb& c : modern.pixels)
+    {
+        colours += c == modern.pixels[0] ? 0 : 1;
+    }
+    if (modern.width != width || modern.height != height || colours == 0)
+    {
+        std::fprintf(stderr, "%s: %d x %d (the window %d x %d), %zu pixels not the first's colour\n", argv[2],
+                     modern.width, modern.height, width, height, colours);
+        return 1;
+    }
+    size_t differ = 0;
+    if (classic.width != frame.width || classic.height != frame.height)
+    {
+        std::fprintf(stderr, "%s: %d x %d, the frame %d x %d\n", argv[5], classic.width, classic.height, frame.width,
+                     frame.height);
+        return 1;
+    }
+    for (size_t i = 0; i < frame.pixels.size(); ++i)
+    {
+        differ += classic.pixels[i] == frame.pixels[i] ? 0 : 1;
+    }
+    std::printf("The report: the modern picture %d x %d; classic flat's %d x %d, %zu pixels differ from its frame\n",
+                modern.width, modern.height, classic.width, classic.height, differ);
+    return differ == 0 ? 0 : 1;
+}
+} // namespace
+
 int main(int argc, char** argv)
 {
+    if (argc == 7 && std::string(argv[1]) == "--report")
+    {
+        return checkReport(argv);
+    }
     if (argc != 4)
     {
         std::fprintf(stderr, "Usage: reborn_capture_check <game folder> <SWnn.IMG or SU27.PCX> <capture.bmp>\n"
-                             "       reborn_capture_check --frame <frame.bmp> <capture.bmp>\n");
+                             "       reborn_capture_check --frame <frame.bmp> <capture.bmp>\n"
+                             "       reborn_capture_check --report <modern.png> <width> <height> <classic.png> "
+                             "<frame.bmp>\n");
         return 2;
     }
     const std::string game = argv[1];

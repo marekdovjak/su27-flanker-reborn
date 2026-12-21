@@ -2,14 +2,18 @@
 // holding frames/ for the second case; without them a case says so and passes): every model of SHPLIB.LBB builds
 // into meshes; at every reference frame's step of the six reference flights, flown headless, the level of detail the
 // modern objects give each model at the original's settings (640 x 480, the original's field of view, the
-// multipliers 1) is the one classic flat's drawing chose.
+// multipliers 1) is the one classic flat's drawing chose, and the shades the modern objects' colours give (the
+// smooth look's, render-modern.md "The objects") stay within classic's ramps at the frame's light, the brightest
+// faces (the Su-27's white) at the ramp's top where classic's are.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include <doctest/doctest.h>
 
+#include "core/X86.h"
 #include "data/FrameManifest.h"
 #include "data/Library.h"
 #include "data/PictureTables.h"
 #include "data/Settings.h"
+#include "render/classic/Shading.h"
 #include "render/classic/WorldDraw.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
@@ -268,6 +272,11 @@ struct LevelResult
     uint32_t cellsFound = 0; // the modern objects' of the same kind within 2 m of classic's distance
     std::string first; // the first level that differs
     std::string missing; // classic's models the modern objects have not
+    uint32_t shades = 0; // the models' shaded colour entries checked (flat and lit)
+    uint32_t outsideRamp = 0; // of them, the smooth look's shade outside its ramp at a facing from away to the sun
+    uint32_t classicTop = 0;  // of them, classic's brightest shade (facing the sun) the ramp's top
+    uint32_t smoothTop = 0;   // of those, the smooth look's within half a shade of the top
+    std::string shadeFirst;   // the first entry that does not
 };
 
 // A flight's pictures at its manifest's steps drawn by classic flat's world (its levels told) and given to the modern
@@ -330,6 +339,63 @@ public:
     }
 
 private:
+    // Each model's shaded colour entries at the frame's light: the smooth look's shade within the ramp from facing away
+    // to facing the sun, and where classic's index facing the sun (the original's arithmetic: the ambient and the
+    // sun's light added in 16 bits, times the brightness >> 14, render/classic's shadedColour) is the ramp's top, the
+    // smooth look's within half a shade of it.
+    void shades(const sim::TimeOfDayState& t)
+    {
+        namespace x86 = core::x86;
+        const std::span<const modern::ShadeEntry> entries = objects_->entries();
+        for (const modern::ModelDraw& d : objects_->draws())
+        {
+            if (d.shadow != modern::ShadowMode::None)
+            {
+                continue;
+            }
+            for (size_t i = d.firstEntry; i < size_t{d.firstEntry} + d.entryCount && i < entries.size(); ++i)
+            {
+                const modern::ShadeEntry& e = entries[i];
+                if (e.kind < 1.5f || e.kind > 3.5f)
+                {
+                    continue;
+                }
+                ++result_.shades;
+                const float top = e.base + 256.0f * e.scale - 1.0f;
+                const float away = modern::entryShade(e, t.ambient, t.sunLight, -1.0f, true);
+                const float facing = modern::entryShade(e, t.ambient, t.sunLight, 1.0f, true);
+                if (away < e.base || facing > top || away > facing)
+                {
+                    ++result_.outsideRamp;
+                }
+                int32_t light = static_cast<int32_t>(e.value);
+                if (e.kind > 2.5f)
+                {
+                    const int16_t sum = x86::add(t.ambient, t.sunLight);
+                    const auto brightness = static_cast<int32_t>(e.value * 16384.0f + 0.5f);
+                    light = static_cast<int16_t>(x86::sar(x86::mul(int32_t{sum}, brightness), 14));
+                }
+                const auto offset = static_cast<int32_t>(e.base) - modern::kEngineColourBase;
+                const uint32_t ramp = offset == 0x10 ? 0u : static_cast<uint32_t>((offset >> 4) - 2);
+                const uint8_t classic = render::classic::shadedColour(ramp, light, modern::kEngineColourBase);
+                if (static_cast<float>(classic) != top)
+                {
+                    continue;
+                }
+                ++result_.classicTop;
+                if (facing >= top - 0.5f)
+                {
+                    ++result_.smoothTop;
+                }
+                else if (result_.shadeFirst.empty())
+                {
+                    result_.shadeFirst = "step " + std::to_string(snapshot_->step) + ": classic " +
+                                         std::to_string(classic) + ", smooth " + std::to_string(facing);
+                }
+            }
+        }
+    }
+
     static void told(void* context, const render::classic::ModelLevelChoice& choice)
     {
         static_cast<Levels*>(context)->classic_.push_back(choice);
@@ -378,6 +444,7 @@ private:
         }
         objects_->build(s, camera);
         ++result_.pictures;
+        shades(t);
         std::vector<modern::LevelChoice> ours(objects_->levels().begin(), objects_->levels().end());
         std::vector<bool> used(ours.size(), false);
         for (const render::classic::ModelLevelChoice& theirs : classic_)
@@ -545,6 +612,7 @@ TEST_CASE("modern objects: the level of detail at the original's settings is cla
         MESSAGE("skipped: no reference frames (", framesFolder.string(), "/flights.txt)");
         return;
     }
+    uint32_t classicTop = 0;
     for (const FlightLine& flight : flights)
     {
         const LevelResult r = runLevels(*g, flight, framesFolder);
@@ -556,5 +624,12 @@ TEST_CASE("modern objects: the level of detail at the original's settings is cla
         CHECK(r.same == r.found);
         CHECK(r.cellsSame == r.cellsChecked);
         CHECK_MESSAGE(r.found + r.cellsFound == r.classicModels, r.name, " not found:", r.missing);
+        MESSAGE(r.name, ": ", r.shades, " shaded colours, classic's at the ramp's top ", r.classicTop,
+                ", the smooth look's ", r.smoothTop);
+        CHECK(r.outsideRamp == 0);
+        CHECK_MESSAGE(r.smoothTop == r.classicTop, r.name, ": ", r.shadeFirst);
+        classicTop += r.classicTop;
     }
+    // The Su-27's white faces lit by day reach the top in the reference flights.
+    CHECK(classicTop > 0);
 }

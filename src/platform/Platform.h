@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace reborn::platform
 {
@@ -51,6 +52,7 @@ struct WindowSettings
     GlContext context = GlContext::Core33;
     int32_t samples = 0;    // the window's multisampling, 0 none; fewer taken (down to none) when not had
     int32_t depthBits = 24; // the window's depth buffer, 0 none
+    int32_t stencilBits = 8; // the window's stencil buffer, 0 none; none taken when not had
     SwapInterval swapInterval = SwapInterval::Adaptive;
     bool fullscreen = false; // borderless over the whole display (Alt+Enter switches it)
 };
@@ -86,13 +88,18 @@ public:
     {
         return swapInterval_;
     }
+    // A picture onto the system's clipboard (RGBA, the bottom row first, and the same as a PNG's bytes): on Windows
+    // as a bitmap (CF_DIB) and the PNG (the format "PNG"), elsewhere the PNG (image/png). false when the clipboard
+    // cannot be had.
+    bool copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
+                     std::span<const uint8_t> png);
     // Borderless fullscreen on the window's display, or the window as it was; false when it cannot be had. A hidden
     // window stays as it is.
     bool setFullscreen(bool fullscreen);
     bool fullscreen() const;
     // The refresh rate of the window's display in 1/1000 Hz as the system gives it; 0 when it is not known.
     uint32_t refreshMilliHz() const;
-    // What the context got: the window's samples (0 none) and depth bits.
+    // What the context got: the window's samples (0 none), depth bits and stencil bits.
     int32_t samples() const
     {
         return samples_;
@@ -101,6 +108,10 @@ public:
     {
         return depthBits_;
     }
+    int32_t stencilBits() const
+    {
+        return stencilBits_;
+    }
 
 private:
     void* window_ = nullptr;
@@ -108,6 +119,7 @@ private:
     SwapInterval swapInterval_ = SwapInterval::Off;
     int32_t samples_ = 0;
     int32_t depthBits_ = 0;
+    int32_t stencilBits_ = 0;
 };
 
 // Alt+Enter is the window's own key (fullscreen on and off), never the game's: the Enter (either: the main one or

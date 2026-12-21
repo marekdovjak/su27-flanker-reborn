@@ -6,8 +6,8 @@ The thin OpenGL layer under the renderers (`architecture.md` "The renderer and O
 GL's types and constants, a loader of the functions it uses, shaders and the platforms' differences, and a few helpers
 over them. State (M5 step 2): what a 3D renderer needs of OpenGL ES 2.0 (vertex and index buffers, static and
 streamed; textures of RGBA and of one channel with sub-images, clamp and repeat, nearest, linear and mipmaps;
-programs with uniforms; the depth test, culling, polygon offset, blending, the scissor; framebuffers with a 16-bit
-depth renderbuffer), the optional features above it, a mesh cut into parts that 16-bit indices draw. Its users: the
+programs with uniforms; the depth test, the stencil test, culling, polygon offset, blending, the scissor; framebuffers
+with a 16-bit depth renderbuffer and an 8-bit stencil), the optional features above it, a mesh cut into parts that 16-bit indices draw. Its users: the
 classic renderer's frame presenter (`render-classic.md` "The frame presenter"), the modern renderer from M5 step 3.
 
 ## Scope
@@ -64,6 +64,7 @@ too): the path without them, for the tests.
 | `timerQueries`, `timerDisjoint` | desktop GL 3.3 (`ARB_timer_query`); OpenGL ES with `EXT_disjoint_timer_query` (`timerDisjoint`: a result is void while `kGpuDisjoint` reads true) | `genQueries`, `deleteQueries`, `beginQuery`, `endQuery`, `getQueryObjectuiv`, `getQueryObjectui64v` (the `EXT` names on ES, the plain ones where ES 3 has them) |
 | `uint32Indices` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_element_index_uint` | `kUnsignedInt` in `drawElements` |
 | `npotTextures` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_texture_npot` | mipmaps and repeat on a texture of any size |
+| `packedDepthStencil` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_packed_depth_stencil` | `kDepth24Stencil8` in a renderbuffer (a target's stencil where the driver takes none apart) |
 
 ## Drawing with the layer
 
@@ -84,15 +85,21 @@ too): the path without them, for the tests.
   `uniform1f`..`uniform4f`, `uniform1fv`..`uniform4fv` (vectors and arrays), `uniformMatrix3fv`/`uniformMatrix4fv`
   (matrices by columns, transpose `kFalse`: OpenGL ES 2.0 has no other). An array of uniforms is indexed by a
   variable only in a vertex shader (GLSL ES 1.00); a fragment shader indexes by constants.
-- **State**: `enable`/`disable` of `kDepthTest`, `kCullFace`, `kBlend`, `kScissorTest`, `kPolygonOffsetFill`;
-  `depthFunc`, `depthMask`, `clearDepth`, `depthRange`, `cullFace`, `frontFace`, `polygonOffset`, `blendFunc`,
+- **State**: `enable`/`disable` of `kDepthTest`, `kStencilTest`, `kCullFace`, `kBlend`, `kScissorTest`,
+  `kPolygonOffsetFill`; `depthFunc`, `depthMask`, `clearDepth`, `depthRange`, `stencilFunc`, `stencilOp`,
+  `stencilMask`, `clearStencil`, `cullFace`, `frontFace`, `polygonOffset`, `blendFunc`,
   `blendFuncSeparate`, `blendEquation`, `scissor`, `colorMask`, `lineWidth` (1 everywhere; wider lines are not in
   desktop GL's core profile).
 - **Pictures drawn off the window** (`Target`): `makeTarget` makes a colour texture (RGBA, 8 bits a channel, nearest,
-  clamped) with a depth renderbuffer of 16 bits (`kDepthComponent16`, the only depth format of OpenGL ES 2.0); with
-  samples above 1 and `multisample`, multisampled colour (`kRgba8`) and depth renderbuffers to draw into, the texture
-  in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the feature a
-  plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
+  clamped) with a depth renderbuffer of 16 bits (`kDepthComponent16`, the only depth format of OpenGL ES 2.0) and,
+  when asked (`makeTarget`'s `stencil`), a stencil of 8 bits: a renderbuffer of its own (`kStencilIndex8`) beside the
+  depth where the framebuffer is complete so, else (a driver that takes them only together) one renderbuffer of both
+  (`kDepth24Stencil8`, 24 bits of depth) with `packedDepthStencil`, else none (`Target::depthBits`, `stencilBits`,
+  `stencil` say which; Intel's Windows driver takes them apart, AMD's (Radeon RX 6800, GL 3.3 core) only packed,
+  2026-12-21); with
+  samples above 1 and `multisample`, multisampled colour (`kRgba8`), depth and stencil renderbuffers to draw into, the
+  texture in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the
+  feature a plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
   texture's framebuffer, where `readPixels` reads the picture; `deleteTarget` frees it all.
 
 ## The platforms' differences
@@ -117,8 +124,9 @@ Both read a one-channel texel's value as `.r`. Shaders are written once in GLSL 
 `reborn_gl_tests` (`tests/gl/GlTests.cpp`, doctest, with the app's build: it needs the platform) opens a small
 hidden window with the context asked (`--gl core` or `--gl es2`; `--no-optional` loads without the optional
 features), draws into a `Target` and reads the pixels back. Exact where OpenGL's rules fix the pixels (the depth test
-and its writing, the depth's clear and range, culling and the front face's winding, polygon offset over a sloped
-coplanar layer, the scissor on clears and draws, the colour mask, uniforms of a matrix, vectors and an array,
+and its writing, the depth's clear and range, a target's stencil (a pixel marked by its first fragment takes no
+other, plain and multisampled; where the target got none, its fallback instead: a strict depth test with the depth
+written darkens a pixel of one plane once), culling and the front face's winding, polygon offset over a sloped coplanar layer, the scissor on clears and draws, the colour mask, uniforms of a matrix, vectors and an array,
 vertex and index buffers static, streamed and in part replaced, 16- and 32-bit indices, RGBA and one-channel textures
 with nearest sampling, sub-images, clamp and repeat); within 1 where the specification leaves the rounding (blending,
 linear filtering), a range for the mipmap's grey; a multisampled target resolved (inside exact, the edge between) and
@@ -138,4 +146,7 @@ this WSL), so both skip (`build.md` "Traps").
 - `near` and `far` are macros of the Windows headers (doctest includes `windows.h`): no function or variable of that
   name in a test.
 - On OpenGL ES 2.0 a texture of sides not powers of two without `npotTextures` samples black with mipmaps or repeat.
+- A stencil apart from the depth (`kStencilIndex8` beside `kDepthComponent16`) is an incomplete framebuffer on some
+  drivers (AMD's): there only the packed form gives one, so `--no-optional` (no `packedDepthStencil`) leaves a
+  target without a stencil, and the shadows take the depth's fallback (`render-modern.md` "Drawing").
 - `glGetString(GL_EXTENSIONS)` is an error in desktop GL's core profile: `hasExtension` uses `getStringi` there.

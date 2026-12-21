@@ -159,6 +159,10 @@ public:
     // The last picture drawn as a frame (its 8-bit picture, its palette, the scene's inputs; no world's picture, no
     // primitives) into the sink; false when it cannot be made (the reason in error()).
     bool writeShownFrame(const sim::World& world, data::TraceSink& sink);
+    // The latest picture (drawn now if it was not: drawLatest) as a whole frame, as the manifest's frames are written
+    // (the scene's inputs with the camera, the 3D world's picture, the primitives: frame-replay draws it again) into
+    // the sink; false when it cannot be made, the reason in `why` (not an error of the pictures: the flight goes on).
+    bool writeLatestFrame(const sim::World& world, data::TraceSink& sink, std::string_view& why);
     // What failed so far (no memory, the overlay's data, the renderer's tables, a frame not written); empty: nothing.
     std::string_view error() const
     {
@@ -191,6 +195,7 @@ private:
     void fail(std::string_view a, std::string_view b = {}, std::string_view c = {});
     bool append(std::span<char> buffer, size_t& length, std::string_view text);
     void writeFrame(const sim::World& world);
+    data::FrameWriteError wholeFrame(const sim::World& world, data::FrameWriter& writer);
     bool frameHead(const sim::World& world, data::FrameWriter& writer, bool withCamera);
     void logTimes();
     static void log(void* context, std::string_view message);

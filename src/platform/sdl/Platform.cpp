@@ -6,9 +6,16 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reborn::platform
 {
+
+#if defined(_WIN32)
+// WindowsClipboard.cpp (windows.h kept out of this file).
+bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
+                                std::span<const uint8_t> png);
+#endif
 
 const char* backendName()
 {
@@ -51,8 +58,8 @@ Window::~Window()
 
 namespace
 {
-// The attributes of the context asked: the kind, the depth buffer and the samples.
-void setAttributes(const WindowSettings& settings, int32_t samples)
+// The attributes of the context asked: the kind, the depth and stencil buffers and the samples.
+void setAttributes(const WindowSettings& settings, int32_t stencilBits, int32_t samples)
 {
     SDL_GL_ResetAttributes();
     if (settings.context == GlContext::Es2)
@@ -69,6 +76,7 @@ void setAttributes(const WindowSettings& settings, int32_t samples)
     }
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, settings.depthBits);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, stencilBits);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 1 ? 1 : 0);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples > 1 ? samples : 0);
 }
@@ -91,24 +99,32 @@ bool Window::open(const WindowSettings& settings)
         // SDL's fullscreen without a display mode: borderless over the desktop.
         flags |= SDL_WINDOW_FULLSCREEN;
     }
-    // The samples asked, else half as many, down to none: a driver without them refuses the pixel format.
+    // The samples asked, else half as many, down to none: a driver without them refuses the pixel format; then the
+    // same again without the stencil buffer.
     SDL_Window* window = nullptr;
     SDL_GLContext context = nullptr;
-    for (int32_t samples = settings.samples > 1 ? settings.samples : 0;; samples /= 2)
+    for (int32_t stencilBits = settings.stencilBits; context == nullptr; stencilBits = 0)
     {
-        setAttributes(settings, samples > 1 ? samples : 0);
-        window = SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
-        if (window != nullptr)
+        for (int32_t samples = settings.samples > 1 ? settings.samples : 0;; samples /= 2)
         {
-            context = SDL_GL_CreateContext(window);
-            if (context != nullptr)
+            setAttributes(settings, stencilBits, samples > 1 ? samples : 0);
+            window = SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
+            if (window != nullptr)
+            {
+                context = SDL_GL_CreateContext(window);
+                if (context != nullptr)
+                {
+                    break;
+                }
+                SDL_DestroyWindow(window);
+                window = nullptr;
+            }
+            if (samples <= 1)
             {
                 break;
             }
-            SDL_DestroyWindow(window);
-            window = nullptr;
         }
-        if (samples <= 1)
+        if (context == nullptr && stencilBits == 0)
         {
             return false;
         }
@@ -119,6 +135,8 @@ bool Window::open(const WindowSettings& settings)
     samples_ = SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &value) && value > 1 ? value : 0;
     value = 0;
     depthBits_ = SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &value) ? value : 0;
+    value = 0;
+    stencilBits_ = SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &value) ? value : 0;
     // Without the swap interval asked the program still runs, only paced otherwise.
     swapInterval_ = SwapInterval::Off;
     setSwapInterval(settings.swapInterval);
@@ -144,6 +162,52 @@ bool Window::setSwapInterval(SwapInterval interval)
     }
     swapInterval_ = interval;
     return true;
+}
+
+namespace
+{
+// The clipboard's PNG elsewhere: SDL asks for its bytes when a program pastes, so they are kept until the next.
+std::vector<uint8_t>& clipboardPng()
+{
+    static std::vector<uint8_t> bytes;
+    return bytes;
+}
+
+const void* clipboardData(void* /*userdata*/, const char* mimeType, size_t* size)
+{
+    if (std::string_view(mimeType) != "image/png" || clipboardPng().empty())
+    {
+        *size = 0;
+        return nullptr;
+    }
+    *size = clipboardPng().size();
+    return clipboardPng().data();
+}
+} // namespace
+
+bool Window::copyPicture(std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
+                         std::span<const uint8_t> png)
+{
+    if (window_ == nullptr)
+    {
+        return false;
+    }
+#if defined(_WIN32)
+    void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window*>(window_)),
+                                        SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    return hwnd != nullptr && setWindowsClipboardPicture(hwnd, rgbaBottomUp, width, height, png);
+#else
+    (void)rgbaBottomUp;
+    (void)width;
+    (void)height;
+    if (png.empty())
+    {
+        return false;
+    }
+    clipboardPng().assign(png.begin(), png.end());
+    static const char* const types[] = {"image/png"};
+    return SDL_SetClipboardData(clipboardData, nullptr, nullptr, types, 1);
+#endif
 }
 
 bool Window::setFullscreen(bool fullscreen)

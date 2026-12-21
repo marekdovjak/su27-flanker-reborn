@@ -324,7 +324,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
         ground_.draw(camera, snapshot, report_.passes[i]);
         if (objects)
         {
-            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_);
+            painter_.draw(objects_, camera, report_.passes[i], look_, light, paletteTexture_, stencilBits_ > 0);
         }
     }
     f.disable(kDepthTest);
@@ -464,17 +464,20 @@ bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t since
     }
     const Functions& f = *gl_;
     Target target;
-    if (!makeTarget(f, target, width, height))
+    if (!makeTarget(f, target, width, height, 0, true))
     {
         return false;
     }
     f.bindFramebuffer(kFramebuffer, target.framebuffer);
     const int32_t windowBits = depthBits_;
-    depthBits_ = 16; // the target's depth renderbuffer
+    const int32_t windowStencil = stencilBits_;
+    depthBits_ = 16; // the passes of the target's least depth (packed with the stencil it has 24 bits)
+    stencilBits_ = target.stencilBits;
     completeGround_ = true;
     draw(snapshot, sinceStepUs, width, height);
     completeGround_ = false;
     depthBits_ = windowBits;
+    stencilBits_ = windowStencil;
     resolveTarget(f, target);
     f.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words
     f.readPixels(0, 0, width, height, kRgba, kUnsignedByte, rgba.data());

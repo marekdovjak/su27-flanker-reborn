@@ -146,6 +146,12 @@ public:
     {
         depthBits_ = bits;
     }
+    // The bits of the window's stencil buffer (with some the shadows darken each pixel once, render-modern.md "The
+    // objects"); a picture captured off the window has its target's.
+    void setStencilBits(int32_t bits)
+    {
+        stencilBits_ = bits;
+    }
 
     // The smooth motion's way (render-modern.md "Smooth motion"; off by default: the snapshot drawn as it is).
     void setSmooth(SmoothWay way)
@@ -195,6 +201,7 @@ private:
     Look look_ = Look::Smooth;
     uint32_t fieldOfView_ = kFieldOfViewOriginal;
     int32_t depthBits_ = 24;
+    int32_t stencilBits_ = 0;
     DrawReport report_{};
     SmoothMotion motion_{};
 

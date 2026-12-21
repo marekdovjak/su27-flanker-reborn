@@ -3,12 +3,14 @@
 // lists, its levels as their ends, its colour entries, a decal's layer, a smooth face's corners' normals, its part and
 // shadow); an object drawn as its model at the level its distance chooses, its part posed (the pivot where classic's
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
-// shadow by day.
+// shadow by day; the shades of every colour word within classic's ramp, the brightest at its top.
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
 
 #include "core/Pose.h"
+#include "core/X86.h"
+#include "render/classic/Shading.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
 #include "sim/SimObject.h"
@@ -17,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 namespace modern = reborn::render::modern;
 namespace data = reborn::data;
@@ -594,4 +597,122 @@ TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects t
     g.snapshot.objects[0].flags = 0;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK_FALSE(objects.draws().empty());
+}
+
+TEST_CASE("modern objects: the shades within classic's ramp, the brightest at the ramp's top")
+{
+    // Every colour word (16 brightnesses, 32 ramps, the own bit among them) flat and lit, at lights from none to past
+    // the brightest, against classic's index (render/classic's flatColour and litColour's arithmetic): the flat look
+    // classic's index (lit: within 1, the floats' rounding), the smooth look within the ramp, within half a shade of
+    // classic's (lit: one and a half), and at the brightest light at the ramp's top.
+    auto tables = std::make_unique<data::PictureTables>();
+    for (size_t i = 0; i < tables->colourRamps.size(); ++i)
+    {
+        tables->colourRamps[i] = static_cast<uint8_t>(i);
+    }
+    for (size_t i = 0; i < tables->defaultBrightness.size(); ++i)
+    {
+        tables->defaultBrightness[i] = 0xF0;
+        tables->defaultRamps[i] = static_cast<uint8_t>(i);
+    }
+    // The ambient and the sun's light together within 16 bits (the original's sum wraps past them; the floats do not).
+    constexpr std::array<int16_t, 6> ambients = {0, 0x1000, 0x2000, 0x3000, 0x4000, 0x5FFF};
+    constexpr std::array<int16_t, 2> sunLights = {0, 0x2000};
+    constexpr std::array<int16_t, 5> facings = {-0x4000, 0, 0x1000, 0x2000, 0x4000};
+    size_t checked = 0;
+    size_t flatWrong = 0;
+    size_t outsideRamp = 0;
+    size_t smoothApart = 0;
+    size_t topChecked = 0;
+    size_t topMissed = 0;
+    std::string first;
+    for (uint32_t brightness = 0; brightness < 16; ++brightness)
+    {
+        for (uint32_t ramp = 0; ramp < 32; ++ramp)
+        {
+            const auto word = static_cast<uint16_t>(brightness << 8 | ramp);
+            for (const bool lit : {false, true})
+            {
+                for (const int16_t ambient : ambients)
+                {
+                    for (const int16_t sunLight : sunLights)
+                    {
+                        for (const int16_t facing : facings)
+                        {
+                            const modern::ShadeEntry e = modern::shadeEntry(*tables, word, lit, ambient);
+                            int32_t light = 0;
+                            uint8_t classic = 0;
+                            if (lit)
+                            {
+                                int16_t sum = ambient;
+                                if (facing > 0)
+                                {
+                                    sum = reborn::core::x86::add(
+                                        sum, static_cast<int16_t>(reborn::core::x86::sar(
+                                                 reborn::core::x86::mul(int32_t{sunLight}, int32_t{facing}), 14)));
+                                }
+                                const scene::ColourShade shade = scene::litShade(*tables, word);
+                                light = static_cast<int16_t>(reborn::core::x86::sar(
+                                    reborn::core::x86::mul(int32_t{sum}, int32_t{shade.brightness}), 14));
+                                classic =
+                                    reborn::render::classic::shadedColour(shade.ramp, light, modern::kEngineColourBase);
+                            }
+                            else
+                            {
+                                const scene::ColourShade shade = scene::flatShade(*tables, word);
+                                light = static_cast<int16_t>(reborn::core::x86::sar(
+                                    reborn::core::x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
+                                classic = reborn::render::classic::flatColour(*tables, word, ambient,
+                                                                              modern::kEngineColourBase);
+                            }
+                            const float f = static_cast<float>(facing) / 16384.0f;
+                            const float flat = modern::entryShade(e, ambient, sunLight, f, false);
+                            const float smooth = modern::entryShade(e, ambient, sunLight, f, true);
+                            const float c = static_cast<float>(classic);
+                            ++checked;
+                            const float slack = lit ? 1.0f : 0.0f;
+                            const bool flatOk = flat >= c - slack && flat <= c + slack;
+                            bool inRamp = true;
+                            bool closeBy = true;
+                            if (e.kind < 1.5f)
+                            {
+                                closeBy = smooth == c;
+                            }
+                            else
+                            {
+                                const float top = e.base + 256.0f * e.scale - 1.0f;
+                                inRamp = smooth >= e.base && smooth <= top;
+                                closeBy = smooth >= c - 0.5f - slack && smooth <= c + 0.5f + slack;
+                                if (light >= 0xFF)
+                                {
+                                    ++topChecked;
+                                    if (smooth != top || flat != top)
+                                    {
+                                        ++topMissed;
+                                    }
+                                }
+                            }
+                            flatWrong += flatOk ? 0 : 1;
+                            outsideRamp += inRamp ? 0 : 1;
+                            smoothApart += closeBy ? 0 : 1;
+                            if ((!flatOk || !inRamp || !closeBy) && first.empty())
+                            {
+                                first = "word " + std::to_string(word) + (lit ? " lit" : " flat") + " ambient " +
+                                        std::to_string(ambient) + " sun " + std::to_string(sunLight) + " facing " +
+                                        std::to_string(facing) + ": classic " + std::to_string(classic) + ", flat " +
+                                        std::to_string(flat) + ", smooth " + std::to_string(smooth);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    INFO(first);
+    CHECK(checked == 16 * 32 * 2 * ambients.size() * sunLights.size() * facings.size());
+    CHECK(flatWrong == 0);
+    CHECK(outsideRamp == 0);
+    CHECK(smoothApart == 0);
+    CHECK(topChecked > 0);
+    CHECK(topMissed == 0);
 }

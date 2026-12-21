@@ -49,6 +49,18 @@ struct ShadeEntry
     float value = 0.0f; // flat: the light (0..255); lit: the brightness over 1.14
 };
 
+// The frame index the engine's colours start at (classic's palette base of the models' colours).
+inline constexpr uint8_t kEngineColourBase = 10;
+
+// A face's resolved colour word as its entry: lit by the normal (`lit`: the word's scene bit and the level's lit flag,
+// scene's colourLit), else flat by the ambient (its light computed as classic's) or the ramp's own index.
+ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient);
+
+// The shade an entry gives where the face's normal meets the sun's direction by `facing` (their dot product; the light
+// added only when above 0), as the models' shader makes it: a frame index, continuous in the smooth look (from the
+// ramp's base to its top, base + 256 * scale - 1), in the original's whole steps in the flat one (classic's index).
+float entryShade(const ShadeEntry& entry, float ambient, float sunLight, float facing, bool smooth);
+
 enum class ShadowMode : uint8_t
 {
     None,     // the model

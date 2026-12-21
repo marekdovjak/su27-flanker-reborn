@@ -74,9 +74,9 @@ set(folder "${OUT}/${FLIGHT}")
 file(REMOVE_RECURSE "${folder}" "${OUT}/${FLIGHT}-user")
 file(MAKE_DIRECTORY "${folder}")
 # The original's reach and detail: the distances' and the detail's multipliers 1, the cells' objects by su27.ini's
-# object detail (app.md "The settings").
+# object detail (app.md "The settings"; the file's version current, so nothing in it is upgraded).
 file(WRITE "${OUT}/${FLIGHT}-user/reborn.ini"
-  "ground-distance = 1\nobject-distance = 1\ndetail = 1\nobject-detail = game\n")
+  "settings-version = 2\nground-distance = 1\nobject-distance = 1\ndetail = 1\nobject-detail = game\n")
 execute_process(COMMAND "${REBORN}" --game "${GAME}" ${arguments} --pictures "${folder}" --picture-steps "${run1}"
     --renderer modern --look flat --size 640x480 --user "${OUT}/${FLIGHT}-user"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)

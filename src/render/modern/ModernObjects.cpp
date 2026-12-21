@@ -26,7 +26,7 @@ constexpr int32_t kNearKinds = 20000;     // a kind drawn nearer than this: beyo
 constexpr int32_t kKindsWithShape = 0x16B; // a part's kind below this
 constexpr uint16_t kKindFlat = 0x40;
 constexpr uint16_t kKindCrater = 0x80;
-constexpr uint8_t kColourBase = 10; // the engine's colours from this frame index
+constexpr uint8_t kColourBase = kEngineColourBase;
 constexpr uint8_t kFarColour = 8;   // the marks'
 constexpr size_t kFarGlyph = 4;     // the dots' fifth symbol: the far objects' and the nearest light points'
 constexpr uint16_t kFlagDay = 0x1;  // the camera's flag: the shadows drawn
@@ -572,6 +572,54 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
     return &draw;
 }
 
+ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient)
+{
+    ShadeEntry out;
+    if (lit)
+    {
+        const scene::ColourShade shade = scene::litShade(tables, word);
+        rampOf(shade.ramp, out);
+        out.kind = 3.0f;
+        out.value = static_cast<float>(shade.brightness) / kOne;
+        return out;
+    }
+    const scene::ColourShade shade = scene::flatShade(tables, word);
+    if (shade.own)
+    {
+        out.kind = 1.0f;
+        out.base = static_cast<float>(kColourBase + shade.ramp);
+        return out;
+    }
+    rampOf(shade.ramp, out);
+    out.kind = 2.0f;
+    int32_t light = static_cast<int16_t>(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
+    light = light < 0 ? 0 : (light > 0xFF ? 0xFF : light);
+    out.value = static_cast<float>(light);
+    return out;
+}
+
+float entryShade(const ShadeEntry& entry, float ambient, float sunLight, float facing, bool smooth)
+{
+    // The models' shader's shadeOf (ObjectPainter.cpp), step by step.
+    if (entry.kind < 1.5f)
+    {
+        return entry.base;
+    }
+    float value = entry.value;
+    if (entry.kind > 2.5f)
+    {
+        value = (ambient + sunLight * (facing > 0.0f ? facing : 0.0f)) * entry.value;
+    }
+    value = value < 0.0f ? 0.0f : (value > 255.0f ? 255.0f : value);
+    if (smooth)
+    {
+        const float top = 256.0f * entry.scale - 1.0f;
+        const float shade = value * entry.scale - 0.5f;
+        return entry.base + (shade < 0.0f ? 0.0f : (shade > top ? top : shade));
+    }
+    return entry.base + static_cast<float>(static_cast<int32_t>(value * entry.scale));
+}
+
 void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const scene::ColourWords& colours)
 {
     if (entryCount_ + mesh.entryCount > entries_.size())
@@ -598,31 +646,8 @@ void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const
         else
         {
             const uint16_t word = scene::resolveColour(e.word, colours, slots_, seed_, reads);
-            if (e.use == EntryUse::Polygon && scene::colourLit(word, draw.levelFlags))
-            {
-                const scene::ColourShade shade = scene::litShade(*tables_, word);
-                rampOf(shade.ramp, out);
-                out.kind = 3.0f;
-                out.value = static_cast<float>(shade.brightness) / kOne;
-            }
-            else
-            {
-                const scene::ColourShade shade = scene::flatShade(*tables_, word);
-                if (shade.own)
-                {
-                    out.kind = 1.0f;
-                    out.base = static_cast<float>(kColourBase + shade.ramp);
-                }
-                else
-                {
-                    rampOf(shade.ramp, out);
-                    out.kind = 2.0f;
-                    int32_t light = static_cast<int16_t>(
-                        x86::sar(x86::mul(static_cast<int32_t>(ambient_), int32_t{shade.brightness}), 14));
-                    light = light < 0 ? 0 : (light > 0xFF ? 0xFF : light);
-                    out.value = static_cast<float>(light);
-                }
-            }
+            out = shadeEntry(*tables_, word, e.use == EntryUse::Polygon && scene::colourLit(word, draw.levelFlags),
+                             static_cast<int16_t>(ambient_));
         }
         entries_[entryCount_++] = out;
     }

@@ -41,5 +41,5 @@ fi
 cmake -S "$repo" -B "$work" -G Ninja -DCMAKE_BUILD_TYPE=Release -DREBORN_BUILD_APP=OFF \
     -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_GAME_DIR="${REBORN_GAME_DIR:-}" -DREBORN_TRACES_DIR="${REBORN_TRACES_DIR:-}" "${args[@]}" > "$work.configure.log" 2>&1 \
     || { cat "$work.configure.log"; exit 1; }
-cmake --build "$work"
-ctest --test-dir "$work" --output-on-failure
+cmake --build "$work" -j 4
+ctest --test-dir "$work" --output-on-failure -j 4

@@ -4,7 +4,7 @@
 
 The picture's measurement, as the state trace is the simulation's (`trace.md`): a frame of the picture written as a
 file of this project's own, by the recorder of the references (the original, M4 step 2) and by this program (M4
-step 7), and compared by `tools/frame-diff`, which counts the pixels that differ beyond the noise of the reference's
+step 7; also the report key's frame, `app.md` "The report key"), and compared by `tools/frame-diff`, which counts the pixels that differ beyond the noise of the reference's
 two runs and names the first input or 2D primitive that differs. A frame's file is an 8-bit BMP any viewer shows (the
 final picture and its 256 colours), followed by this project's own part in versioned, tagged blocks: the picture's
 inputs, the 3D world's picture before the cockpit and the HUD, the 2D primitives the scene gave the rasteriser. A
