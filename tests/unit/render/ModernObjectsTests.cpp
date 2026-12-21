@@ -16,7 +16,6 @@
 
 #include <array>
 #include <cstdint>
-#include <memory>
 
 namespace modern = reborn::render::modern;
 namespace data = reborn::data;
@@ -540,7 +539,7 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     objects.build(g.snapshot, camera640(g.snapshot));
     REQUIRE(objects.levels().size() == 1);
     CHECK(objects.levels()[0].level == 1);
-    REQUIRE_FALSE(objects.draws().empty());
+    REQUIRE(!objects.draws().empty());
     CHECK(objects.draws()[0].pointSize == 1.0f);
 
     // Beyond half its draw distance (a kind drawn nearer than 20,000): an aircraft a mark, else nothing.

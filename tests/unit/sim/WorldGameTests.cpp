@@ -27,6 +27,13 @@ const char* const kGameDir = REBORN_GAME_DIR_STRING;
 const char* kGameDir = nullptr; // not const: MSVC 14.44 (VS 2022) warns C4127 on a constant test
 #endif
 
+// The game folder as a path, empty without it (a path of a null pointer is undefined: GCC warns, -Wnonnull, where it
+// sees the null).
+std::filesystem::path gameDir()
+{
+    return kGameDir == nullptr ? std::filesystem::path() : std::filesystem::path(kGameDir);
+}
+
 std::optional<std::vector<uint8_t>> readFile(const std::filesystem::path& path)
 {
     std::FILE* file = std::fopen(path.string().c_str(), "rb");
@@ -53,7 +60,7 @@ public:
         auto found = files_.find(std::string(name));
         if (found == files_.end())
         {
-            std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / std::string(name));
+            std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / std::string(name));
             found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
         }
         return found->second;
@@ -98,7 +105,7 @@ std::string upper(std::string text)
 std::vector<std::filesystem::path> gameFiles(std::string_view extension)
 {
     std::vector<std::filesystem::path> files;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(std::filesystem::path(kGameDir)))
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(gameDir()))
     {
         if (entry.is_regular_file() && upper(entry.path().extension().string()) == extension)
         {
@@ -152,7 +159,7 @@ TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places
     }
     Game& g = game();
     REQUIRE(g.result.error == GameDataError::None);
-    const std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / "MISSION/AIR1.TRK");
+    const std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / "MISSION/AIR1.TRK");
     REQUIRE(bytes.has_value());
     data::Mission mission;
     REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);
@@ -228,7 +235,7 @@ TEST_CASE("world (game): AIR1.TRK played: its controls each step, the flaps' key
     }
     Game& g = game();
     REQUIRE(g.result.error == GameDataError::None);
-    const std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / "MISSION/AIR1.TRK");
+    const std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / "MISSION/AIR1.TRK");
     REQUIRE(bytes.has_value());
     data::Mission mission;
     REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);

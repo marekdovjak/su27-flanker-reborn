@@ -5,11 +5,13 @@
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
 `platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
-`tools/frame-replay`, `tools/headless` (`reborn-headless`) and `tools/smooth-measure` (with the app); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`tools/frame-replay`, `tools/headless` (`reborn-headless`) and `tools/smooth-measure`; the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
-`render-classic.md`). A Visual Studio solution generated
+`render-classic.md`); so are `render_modern`'s parts without GL (its camera, the backdrop's geometry, the smooth
+motion, the overlay's layout, the models' meshes and the objects), its drawing only with the app
+(`src/render/modern/CMakeLists.txt`, `render-modern.md`). A Visual Studio solution generated
 from CMake's model (`vs/`) builds the same targets on Windows for the IDE.
 
 ## Scope
@@ -45,7 +47,9 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   `reborn_frame_samples`, the frames, masks and manifests `frame-diff`'s and `frame-replay`'s cases compare
   (`frames.md` "Tests"); `ReferenceFrames.cmake` and `FrameReplay.cmake`, a reference flight's frames compared and
   replayed (`verification.md` "The reference frames"); `ModernAgree.cmake`, a reference flight drawn by both renderers
-  and compared (`verification.md` "The modern picture against classic flat").
+  and compared (`verification.md` "The modern picture against classic flat"); `ModernEs2.cmake`, a reference flight's
+  modern pictures in OpenGL ES 2.0 and in desktop GL 3.3 compared (`verification.md` "The modern picture in OpenGL ES
+  2.0").
 - `tests/modern/` — each reference flight's share of the view's pixels the modern picture agrees in.
 - `tests/tracks/` — each reference flight's arguments and the step it agrees to (`verification.md`).
 - `tools/trace-diff/CMakeLists.txt` — the desktop tool's target (`trace.md` "trace-diff").
@@ -53,7 +57,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/frame-replay/CMakeLists.txt` — the desktop tool's target (`frames.md` "frame-replay").
 - `tools/headless/` — `reborn-headless`, the headless simulation without a window or SDL (`sim.md` "A flight run
   headless").
-- `tools/smooth-measure/CMakeLists.txt` — the desktop tool's target, on `render_modern` so built only with the app
+- `tools/smooth-measure/CMakeLists.txt` — the desktop tool's target, on `render_modern`'s portable smooth motion
   (`verification.md` "Performance").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
   by it in EKA2L1 or on a phone and compared here ("Building for Symbian").
@@ -96,7 +100,7 @@ about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
-`tools/headless`, and with `REBORN_BUILD_APP` `tools/smooth-measure`),
+`tools/headless`, `tools/smooth-measure`),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine
@@ -129,7 +133,7 @@ it is relative; nothing of a machine is in it.
   (`$(RebornRoot)...`, `$(RebornThirdPartyDir)...`), MASM per platform (`X86Cpu.asm` x64, `OriginalCall.asm` Win32
   with `/safeseh`), the system libraries of the link line, and project references from CMake's dependencies (an
   executable references every library it links: MSBuild does not pass static libraries on). A target the x86 preset
-  does not build (`reborn`, `platform`, `render_gl`, `render_modern`, SDL3, `reborn_capture_check`,
+  does not build (`reborn`, `platform`, `render_gl`, SDL3, `reborn_capture_check`,
   `reborn_frame_times_check`) has only x64 and is not built in the solution's x86. An interface library (`core`,
   `audio`) is a utility
   project with its folder's headers.
@@ -266,8 +270,14 @@ CMake (empty: the tests that need them are skipped).
   `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
-  `render_modern` is built with the app, M5 step 12 brings its portable code to Linux, the Mac and Symbian); `platform` nothing of
-  the game. A `DEPENDS` outside the table stops the configure.
+  `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
+  `render_gl` with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
+- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: Windows' presets). Linux and the Mac
+  (`tools/check-linux.sh`, `tools/check-mac.sh`) build without it: SDL3's window there needs development packages
+  this WSL lacks (Traps) and the Mac's window is checked by hand (M7), so they build and test what is portable of the
+  renderers (the classic renderer's rasteriser and pipeline, the modern one's parts without GL) and leave
+  `render_gl`, `platform` and the app to Windows. A renderer's part goes into the portable sources when it needs no
+  GL: its tests then run on every platform, Symbian included ("The tests").
 - **Neither renderer uses the other**: what both read of the picture (the objects' models, the map's blocks each keeps
   in its own cache, the scene's slots, the colour words' resolution and shades, a part's commands decoded, the bands
   and the styles) lies in `scene` (`scene.md` "The picture's shared data"); `render_classic` keeps only its x86-exact
@@ -322,8 +332,9 @@ on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` 
 ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
 `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
 `GroundGameTests.cpp`, `WorldGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp`,
-`WorldDrawGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
-directly. A new portable test file also goes into
+`WorldDrawGameTests.cpp`, `ModernObjectsGameTests.cpp`, `tests/unit/fsimcode/`) use doctest
+directly. The game tests take the game folder through a function that gives an empty path without it (`gameDir()`),
+never `std::filesystem::path(kGameDir)` of a null pointer (Traps). A new portable test file also goes into
 `tests/symbian/CMakeLists.txt` and `tests/symbian/build-gcc14.cmd`. The desktop tests that read the game folder get it as `REBORN_GAME_DIR_STRING`,
 set on their source file when `REBORN_GAME_DIR` is given (`tests/CMakeLists.txt`); `MissionGameTests.cpp`,
 `GroundGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `OverlayFramesGameTests.cpp` and `WorldDrawGameTests.cpp` also get the reference traces' folder as `REBORN_TRACES_DIR_STRING` when `REBORN_TRACES_DIR` is given.
@@ -357,7 +368,9 @@ ratchet of `tests/frames/<flight>.txt` (`tests/tools/FrameFlight.cmake`; skipped
 `app-frame-<flight>` the same with `reborn --headless --pictures` (`tests/app-frames/<config>/`), and
 `modern-agree-<flight>` draws the same steps with the modern renderer in a hidden window and compares them with
 `frame-diff --rgb` within `tests/modern/<flight>.txt` (`tests/tools/ModernAgree.cmake`, `tests/modern-pictures/<config>/`;
-skipped without the game, the frames or a window with OpenGL). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
+skipped without the game, the frames or a window with OpenGL), and `modern-es2-<flight>` draws them in OpenGL ES 2.0
+and in desktop GL 3.3 and compares them with `frame-diff --rgb-both` (`tests/tools/ModernEs2.cmake`,
+`tests/modern-es2/<config>/`; skipped the same way). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
 `app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
@@ -401,6 +414,10 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   `abort()` writes no message box, and the system's error boxes are off, so the program ends with the assert's text
   on stderr. A new program made with `add_executable` gets it by calling `reborn_compile_options` as the others do.
 - **A `std::array` field in a packed record** at an odd place: symbian-platform's Clang refuses it (`-Wunaligned-access`); a plain C array of the same type is accepted.
+- **A block above about 4 MB on Symbian B**: symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
+  ends the thread with `KErrNoMemory` (exit -4, no report) for a block of 6 MB or more, `std::nothrow` too, though
+  the thread's heap may grow to 64 MB. A portable test's large objects are several blocks of at most a few MB; the
+  modern renderer's `ModelMeshes` (one block of about 8 MB) keeps `ModernObjectsTests.cpp` off Symbian until M8.
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
   writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
   bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a
@@ -434,5 +451,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - The portable libraries are built without RTTI, so `reborn_unit_tests` is too (`/GR-`, `-fno-rtti`): a test class
   derived from a class of theirs with an out-of-line virtual function (`sim`'s `SimObject`) asks for the base's type
   information, which GCC and Clang emit only with the base's own code; MSVC links it anyway.
+- **GCC's `-Wnonnull` in a game test without `REBORN_GAME_DIR`**: `std::filesystem::path(kGameDir)` with `kGameDir`
+  a null pointer the optimiser can see is an error with warnings as errors (Linux, a build without the game folder);
+  the game tests go through `gameDir()`, which gives an empty path without the folder.
+- **A function only the app's parts use** (an unused helper of a file in a library's portable sources): GCC and Clang
+  refuse it (`-Wunused-function`, Linux, the Mac, Symbian) where MSVC says nothing; a file built everywhere keeps only
+  what it calls.
 - The first run of a newly built test program can take seconds longer than the tests themselves (the virus scanner
   reads the new file); `--duration=true` gives the tests' own times.

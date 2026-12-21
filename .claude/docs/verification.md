@@ -37,6 +37,8 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tools/ModernAgree.cmake`, `tests/modern/` — a reference flight drawn by both renderers and compared by the
   share of the view's pixels that agree (the `ctest` tests `modern-agree-*`, "The modern picture against classic
   flat").
+- `tests/tools/ModernEs2.cmake` — a reference flight's modern pictures in OpenGL ES 2.0 against desktop GL 3.3 (the
+  `ctest` tests `modern-es2-*`, "The modern picture in OpenGL ES 2.0").
 - `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps against the truth between them
   ("Performance", M5 step 8).
 
@@ -249,6 +251,37 @@ line of F2 94.3 to 94.8 % (its glyphs' edges).
 Above the ground classic draws, the bands agree but for single pixels where a band's edge crosses a row: the classic
 edge walk's rounding (`render-classic.md` "The polygon") against the exact line.
 
+### The modern picture in OpenGL ES 2.0
+
+The modern renderer uses OpenGL ES 2.0's feature set only (`render-gl.md`), so the phones can draw it (M8). Kept by
+`ctest`'s `modern-es2-<flight>`, the six reference flights (`tests/tools/ModernEs2.cmake`): the modern pictures of
+`modern-agree-<flight>` (the world alone and with the overlay, 640 x 480, the flat look, the original's field of view,
+reach and detail) drawn twice, in a hidden window with `--gl core` (desktop GL 3.3) and with `--gl es2` (OpenGL ES
+2.0: the desktop driver's ES profile; the script fails when the log names no ES context), and compared with
+`frame-diff --rgb-both --manifest` (`frames.md` "frame-diff"). **The rule**: in every picture at least 99 % of the
+pixels have the same colour, and no pixel's colour is more than 3 apart in a channel. Antialiasing is off in both:
+the pictures are drawn into a target of one sample (ES 2.0 has no multisampled framebuffers on this driver,
+`render-gl.md` "The optional features"), whatever the window's samples. The renderer asks for no optional feature, so
+the ES 2.0 context's optional features (this driver has some) do not change what it draws. Skipped without the game,
+the frames or a window with either context.
+
+**Verified** 2026-12-20 (Windows 11, Intel Iris Xe, "OpenGL ES 2.0 - Build 32.0.101.7085"):
+
+| Flight | The world | The overlay: the lowest share the same, the largest difference |
+|---|---|---|
+| `AIR1` | the same in every pixel | 99.65 %, 1 |
+| `AIR1-outside` | the same in every pixel | the same in every pixel |
+| `T_FTOFF_CLIMB` | the same in every pixel | 99.57 %, 2 |
+| `T_FTOFF_CLIMB-outside` | the same in every pixel | the same in every pixel |
+| `T_FREEF_TURNS` | the same in every pixel | 99.59 %, 2 |
+| `T_FREEF_TURNS-outside` | the same in every pixel | the same in every pixel |
+
+The overlay's differences lie in the cockpit's view (F1 only): the cockpit's picture smoothed by its shader and the
+HUD's antialiased vectors (`render-modern.md` "The overlay"), the drivers' two compilers rounding the fragment
+shaders apart. The window in an ES 2.0 context: `app-window-independence-gl-es2` ("The independence of the
+simulation"). Mesa's ES 2.0 in WSL is not installed on this machine (`render-gl.md` "Tests"): the comparison runs on
+Windows only.
+
 ## The oracle
 
 Defined in M2 before any simulation code, so that a first difference is never a doubt about the measurement. The
@@ -402,10 +435,11 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `multipliers-1`, `multipliers-64` | the settings' `ground-distance`, `object-distance` and `detail` at 1 and at 64, their highest (written into the test's `reborn.ini`; a setting that does not read fails the test) |
 | `smooth-off`, `smooth-interpolate`, `smooth-predict` | the settings' `smooth` |
 | `pacing-original` | `--frame-pacing original` at 144 Hz, interpolating: the frames by the original's pacing as it is (the others move them onto the steps' moments, `app.md` "A flight in the window") |
+| `gl-es2` | the window's context OpenGL ES 2.0 (`--gl es2`), at a display clock of 60 Hz, F12 twice (both renderers) |
 
 **Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
 they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. Sound off
-joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 17 pass in Release (24 s, the two by
+joins with sound (M6f). **Verified** 2026-12-20 (Windows 11, Intel Iris Xe): all 18 pass in Release (24 s, the two by
 the wall clock about 5 s each, the rest about a second) and Debug (39 s). Only on Windows (`tools/check.sh`'s
 `windows-msvc`): the Linux and Mac parts build no app; Linux through Mesa in WSL when it runs there.
 
@@ -466,7 +500,7 @@ passed stays in the gate.
 | M2 | the data tests: readers and converters, damaged and truncated files; the oracle's reference traces agree with themselves (`reference-*`, "M2's four") |
 | M3 | `AIR1`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` run by the simulation: their references' state at every step and field (`sim-*`; so far up to the steps of "The simulation's gate"), on x64 and on ARM (Symbian with `run-flights.sh`, "Determinism across builds") |
 | M4 | the frames of M4's comparison; the frames' inputs and palette (the views' cameras, the time of day: `scene.md` "Tests"); the world's primitives from the frames' inputs (`render-classic.md` "Tests"); the pictures' ratchet (`frame-*`, "The reference frames"): the world of every reference frame, both views, pixel for pixel (`allow 0`) |
-| M5 | the independence tests (`app-window-independence-*`, "The independence of the simulation"); the modern picture against classic flat (`modern-agree-*`, "The modern picture against classic flat") |
+| M5 | the independence tests (`app-window-independence-*`, "The independence of the simulation"); the modern picture against classic flat (`modern-agree-*`, "The modern picture against classic flat") and in OpenGL ES 2.0 (`modern-es2-*`, "The modern picture in OpenGL ES 2.0") |
 | M6 | each part's reference flights as it ends; at the end every set |
 
 ## Determinism across builds
@@ -497,6 +531,13 @@ part. **Verified** 2026-12-20: all 192 frames of the six flights (both views, th
 byte as Windows x64 Release's, which pass the ratchet (the world inside the view the original's in every frame), with
 MSVC x64 Debug, GCC and Clang on Linux, Apple Clang on the Mac (arm64), and A and B in EKA2L1, on the E7 and on the
 808 (the E7 three times and the 808 four with each build, the frames from the phones compared by their digests).
+
+The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
+original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
+**Verified** 2026-12-20 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
+(arm64) and B in EKA2L1 (the camera, the bands' slices, the smooth motion, the overlay's layout; the models' meshes
+and objects not on Symbian, `build.md` "Traps"). A in the VM: pending. The modern pictures themselves are compared
+between two contexts on one machine ("The modern picture in OpenGL ES 2.0"); between platforms with M7 and M8.
 
 ## Local checks
 

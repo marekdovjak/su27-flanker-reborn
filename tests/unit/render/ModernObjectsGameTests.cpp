@@ -40,6 +40,13 @@ const char* const kGameDir = REBORN_GAME_DIR_STRING;
 #else
 const char* kGameDir = nullptr; // not const: MSVC 14.44 (VS 2022) warns C4127 on a constant test
 #endif
+
+// The game folder as a path, empty without it (a path of a null pointer is undefined: GCC warns, -Wnonnull, where it
+// sees the null).
+std::filesystem::path gameDir()
+{
+    return kGameDir == nullptr ? std::filesystem::path() : std::filesystem::path(kGameDir);
+}
 #if defined(REBORN_TRACES_DIR_STRING)
 const char* const kTracesDir = REBORN_TRACES_DIR_STRING;
 #else
@@ -72,7 +79,7 @@ public:
         auto found = files_.find(std::string(name));
         if (found == files_.end())
         {
-            std::optional<std::vector<uint8_t>> bytes = readFile(std::filesystem::path(kGameDir) / std::string(name));
+            std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / std::string(name));
             found = files_.emplace(std::string(name), bytes ? std::move(*bytes) : std::vector<uint8_t>()).first;
         }
         return found->second;
@@ -496,10 +503,10 @@ LevelResult runLevels(Game& game, const FlightLine& line, const std::filesystem:
         result.error = "run1/manifest.txt cannot be read";
         return result;
     }
-    std::optional<std::vector<uint8_t>> file = readFile(std::filesystem::path(kGameDir) / "MISSION" / line.file);
+    std::optional<std::vector<uint8_t>> file = readFile(gameDir() / "MISSION" / line.file);
     if (!file)
     {
-        file = readFile(std::filesystem::path(kGameDir) / line.file);
+        file = readFile(gameDir() / line.file);
     }
     if (!file)
     {

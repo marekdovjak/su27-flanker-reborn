@@ -321,6 +321,45 @@ FrameColourComparison compareFrameColours(const FramePixels& a, const FramePalet
     return result;
 }
 
+RgbPictureComparison compareRgbPictures(const BmpRgb& a, const BmpRgb& b, uint8_t within)
+{
+    RgbPictureComparison result;
+    FrameColourComparison& colours = result.colours;
+    if (a.width != b.width || a.height != b.height)
+    {
+        colours.sameSize = false;
+        return result;
+    }
+    const auto apart = [](uint8_t x, uint8_t y) { return static_cast<uint8_t>(x > y ? x - y : y - x); };
+    for (uint32_t y = 0; y < a.height; ++y)
+    {
+        for (uint32_t x = 0; x < a.width; ++x)
+        {
+            ++colours.compared;
+            const Rgb colourA = a.at(x, y);
+            const Rgb colourB = b.at(x, y);
+            uint8_t most = apart(colourA.r, colourB.r);
+            const uint8_t g = apart(colourA.g, colourB.g);
+            const uint8_t blue = apart(colourA.b, colourB.b);
+            most = g > most ? g : most;
+            most = blue > most ? blue : most;
+            result.largest = most > result.largest ? most : result.largest;
+            if (most <= within)
+            {
+                ++colours.agree;
+            }
+            else if (colours.differ() == 1)
+            {
+                colours.firstX = x;
+                colours.firstY = y;
+                colours.firstA = colourA;
+                colours.firstB = colourB;
+            }
+        }
+    }
+    return result;
+}
+
 FramePixelComparison compareFramePixels(const FramePixels& a, const FramePixels& b, const FramePixels* pair,
                                         std::span<const uint8_t> mask, std::span<uint8_t> states)
 {

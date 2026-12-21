@@ -32,7 +32,7 @@ value types and names shared with the trace (`trace.md`).
   `writeBmp8`,
   `FrameWriter` (into a `TraceSink`) with `FrameInputs` and `FrameValues`, `FrameReader` and `FrameItemCursor`.
 - `src/data/FrameCompare.h`, `src/data/FrameCompare.cpp` — the mask, `compareFramePixels`, `compareFrames` and its
-  differences, `compareFrameColours` (a frame against an RGB picture).
+  differences, `compareFrameColours` (a frame against an RGB picture), `compareRgbPictures` (two RGB pictures).
 - `src/data/FrameManifest.h`, `src/data/FrameManifest.cpp` — the manifest and a frame's default file name.
 - `tools/frame-diff/` — the program `frame-diff` and its target.
 - `tools/frame-replay/` — the program `frame-replay` and its target: a frame's primitives drawn again by
@@ -266,6 +266,10 @@ against the frame's final or 3D world's picture through the frame's colours, pix
 compared, those whose colour is the same (all three channels exact), those left out, the first that is not; a picture
 of each pixel's state on request. Another size is not compared.
 
+**Two RGB pictures** (`compareRgbPictures`): the modern renderer's pictures of two contexts or builds, every pixel:
+those whose colours agree, each channel within a difference given of the other's (0: the same colour), the first that
+does not, the largest difference of a channel. Another size is not compared.
+
 ## frame-diff
 
 ```
@@ -273,6 +277,7 @@ frame-diff [options] <A> <B>
 frame-diff --manifest [options] <A's manifest> <B's manifest>
 frame-diff --rgb [--manifest] [--agree <percent>] [--view | --rect | --exclude | --mask] [--only frame|world |
            --overlay] [--picture <bmp>] <A> <B, an RGB picture>
+frame-diff --rgb-both [--manifest] [--agree <percent>] [--within <n>] <A, an RGB picture> <B, an RGB picture>
 frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
 ```
 
@@ -298,6 +303,11 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
   `--allow` or `--max`. With `--overlay` A's final picture in the overlay's pixels only: outside A's view rectangle,
   and inside it where its final picture differs from its world's (the modern picture with its overlay,
   `render-modern.md` "The overlay"); no `--only`.
+- **`--rgb-both`**: A too an RGB picture (with `--manifest` each of A's manifest against B's of the same step and
+  view): every pixel, the share whose colours agree (`--within <n>`, 0 to 255: each channel within n; default 0, the
+  same colour), the largest difference, the first beyond with both colours; "The same" while the share is not below
+  `--agree`. With `--manifest` each picture's line, then the summary as `--rgb`'s. No other option
+  (`verification.md` "The modern picture in OpenGL ES 2.0").
 - `--dump` prints the size, the properties, the inputs with their types, whether the world's picture is there, the
   kinds with their fields and, with `--items`, those items as text; `--export-world` writes the world's picture as a
   BMP with the frame's colours.
@@ -376,7 +386,8 @@ about 5 s in Release.
   world's pixel, the pair's noise (pixels, colours, inputs, a corner) and a difference beside it, a pair of another
   size, masks (the view's rectangle, rectangles clipped, a mask of another size), the palette, an input changed and of
   another type, a property, another size, a corner moved, an item missing, the list cut short, the sink stopping; a frame's colours against an
-  RGB picture (the same, pixels changed, the mask and the states, another size).
+  RGB picture (the same, pixels changed, the mask and the states, another size); two RGB pictures (24 bits top down
+  against 32 bottom up: the same, two pixels changed, within a difference, another size).
 - **ctest** (`frame-samples` writes the frames; `frame-diff-*` run the program, each with its exit code and the line
   it must print): the command line's errors, a missing file, equal, a pixel, `--allow`, the world's pixel, `--only`,
   the pair's noise (enough and not), a pair of another size, the overlay changed with and without `--view`, `--rect`,
@@ -385,7 +396,8 @@ about 5 s in Release.
   `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one);
   `--rgb` (`frame-diff-rgb-*`: the same, pixels changed with and without `--view`, `--agree`, the final picture, its
   picture, not an RGB BMP, its refusals, manifests above and below `--agree`, `--overlay` against the final picture
-  and against the world's).
+  and against the world's); `--rgb-both` (`frame-diff-rgb-both-*`: the same, pixels changed, `--within`, `--agree`,
+  manifests, a frame for A, its refusals; `--within` without it).
 - **ctest of `frame-replay`** (`frame-replay-sample-*`, on the samples' frames of 64 x 48 whose world (a polygon over
   the view and a pixel) and overlay (a polygon below it) are what their items draw): the command line's errors, a
   missing file, a frame without `world.items`, the same, `--world`, a pixel that differs, a row not drawn (a clip

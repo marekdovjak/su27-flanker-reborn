@@ -49,11 +49,12 @@ if(REBORN_BUILD_APP)
   add_subdirectory(src/platform)
   add_subdirectory(src/render/gl)
 endif()
-# The classic renderer's rasteriser and 3D pipeline are portable (every platform, Symbian included); its frame
-# presenter (GL) only with the app.
+# The classic renderer's rasteriser and 3D pipeline and the modern renderer's parts without GL are portable (every
+# platform, Symbian included); what draws through GL (the frame presenter, the modern renderer's drawing) only with
+# the app.
 add_subdirectory(src/render/classic)
+add_subdirectory(src/render/modern)
 if(REBORN_BUILD_APP)
-  add_subdirectory(src/render/modern)
   add_subdirectory(src/app)
 endif()
 
@@ -63,10 +64,7 @@ if(REBORN_BUILD_TOOLS)
   add_subdirectory(tools/frame-diff)
   add_subdirectory(tools/frame-replay)
   add_subdirectory(tools/headless)
-  if(REBORN_BUILD_APP)
-    # On render/modern's smooth motion: only where the app is built.
-    add_subdirectory(tools/smooth-measure)
-  endif()
+  add_subdirectory(tools/smooth-measure)
 endif()
 # On Symbian the headless simulation is a Symbian program of its own (build.md "Building for Symbian").
 if(REBORN_SYMBIAN)
