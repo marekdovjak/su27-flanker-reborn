@@ -166,7 +166,7 @@ _Last updated: 2026-12-19_
 - **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` whole with step 7's box test; open: in `SHIP1` from 319
   (left out of its test), the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
 - **M6c step 5 — the weapons released and flying**: ✅ Done (2026-12-22). The attack demos and `PINPOINT_LIVE` whole,
-  `SHIP1` to 821 (M6b); `CAS_1_LIVE` to 79 (a crater 1 unit off, the original's own noise). `weapons.md`.
+  `SHIP1` to 821 (M6b), `CAS_1_LIVE` whole (one crater within 1 unit). `weapons.md`.
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 - **M6c step 7 — the hits on the ground**: ✅ Done (2026-12-22). The box test, the explosion, the damage,

@@ -222,7 +222,7 @@ if(TARGET trace-diff)
     field.trace)
   trace_diff_test(noise-order 0 "The same: 10 steps.*12 objects" --noise noise-order.txt a.trace order.trace)
   trace_diff_test(noise-not-enough 1 "First difference: step 4" --noise noise-field.txt a.trace order.trace)
-  trace_diff_test(noise-bad 3 "noise-bad.txt:1: a word that is not field, where or steps" --noise noise-bad.txt a.trace
+  trace_diff_test(noise-bad 3 "noise-bad.txt:1: a word that is not field, where, steps or within" --noise noise-bad.txt a.trace
     field.trace)
   trace_diff_test(noise-unknown 3 "noise-unknown.txt:2: no field positon.y in either trace" --noise noise-unknown.txt
     a.trace field.trace)

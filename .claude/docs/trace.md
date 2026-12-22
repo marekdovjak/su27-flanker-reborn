@@ -467,8 +467,9 @@ per entry; `#` starts a comment; blank lines are skipped. A line is words with t
 | `field` | a field's name | that field's values (a step field or an object field) |
 | `where` | `NAME=NUMBER` | objects whose field `NAME` has that value (decimal, negative, or `0x` hexadecimal; compared as the field's type reads it, sign- or zero-extended) |
 | `steps` | `A`, `A-B` or `A-` | those step numbers |
+| `within` | a number from 1 | with `field`: its values are still compared, an integer's difference up to that much taken as none |
 
-- With `field`: those values are not compared (with `where`: of objects either trace's object matches).
+- With `field` and no `within`: those values are not compared (with `where`: of objects either trace's object matches).
 - With `where` and no `field`: the matching objects are taken out of both lists before the lists are compared, so the
   lists may differ in them, in count and in order (effects and projectiles that come and go).
 - With only `steps`: those steps are not compared at all; their numbers and count still are.

@@ -172,11 +172,19 @@ bool objectTakenOut(const TraceNoise& noise, const std::array<int16_t, TraceNois
     return false;
 }
 
-// A step field's value left out (objects empty) or an object field's (of either object).
-bool valueLeftOut(const TraceNoise& noise, const Plan& plan, const TraceReader& a, const TraceReader& b,
-                  std::string_view field, uint32_t step, std::span<const uint8_t> objectA,
-                  std::span<const uint8_t> objectB, bool isObject)
+// What the noise says of a value: left out, or the difference it tolerates.
+struct ValueNoise
 {
+    bool leftOut = false;
+    uint32_t within = 0;
+};
+
+// Of a step field's value (objects empty) or an object field's (of either object).
+ValueNoise valueNoise(const TraceNoise& noise, const Plan& plan, const TraceReader& a, const TraceReader& b,
+                      std::string_view field, uint32_t step, std::span<const uint8_t> objectA,
+                      std::span<const uint8_t> objectB, bool isObject)
+{
+    ValueNoise result;
     for (size_t i = 0; i < noise.count(); ++i)
     {
         const TraceNoiseEntry& entry = noise.entry(i);
@@ -184,17 +192,32 @@ bool valueLeftOut(const TraceNoise& noise, const Plan& plan, const TraceReader& 
         {
             continue;
         }
-        if (entry.whereField.empty())
+        if (!entry.whereField.empty() &&
+            !(isObject && (whereMatches(entry, plan.whereA[i], a.objectFields(), objectA) ||
+                           whereMatches(entry, plan.whereB[i], b.objectFields(), objectB))))
         {
-            return true;
+            continue;
         }
-        if (isObject && (whereMatches(entry, plan.whereA[i], a.objectFields(), objectA) ||
-                         whereMatches(entry, plan.whereB[i], b.objectFields(), objectB)))
+        if (entry.within == 0)
         {
-            return true;
+            return {true, 0};
         }
+        result.within = entry.within > result.within ? entry.within : result.within;
     }
-    return false;
+    return result;
+}
+
+// Two integers no farther apart than `within` (never two of another type).
+bool isWithin(const TraceValue& a, const TraceValue& b, uint32_t within)
+{
+    if (within == 0 || !a.isInteger() || !b.isInteger())
+    {
+        return false;
+    }
+    const bool aLess = a.isSigned() ? a.asInt() < b.asInt() : a.bits() < b.bits();
+    const uint64_t valueA = static_cast<uint64_t>(a.asInt());
+    const uint64_t valueB = static_cast<uint64_t>(b.asInt());
+    return (aLess ? valueB - valueA : valueA - valueB) <= within;
 }
 
 int16_t indexOf(const TraceFieldTable& table, std::string_view name)
@@ -217,7 +240,7 @@ std::string_view traceNoiseErrorText(TraceNoiseError error)
     case TraceNoiseError::None:
         return "no error";
     case TraceNoiseError::UnknownWord:
-        return "a word that is not field, where or steps";
+        return "a word that is not field, where, steps or within";
     case TraceNoiseError::NoValue:
         return "a word without its value";
     case TraceNoiseError::BadName:
@@ -226,6 +249,8 @@ std::string_view traceNoiseErrorText(TraceNoiseError error)
         return "where needs NAME=NUMBER";
     case TraceNoiseError::BadSteps:
         return "steps needs A, A-B or A-";
+    case TraceNoiseError::BadWithin:
+        return "within needs a number from 1 and a field in its line";
     case TraceNoiseError::Twice:
         return "a word twice in a line";
     case TraceNoiseError::TooMany:
@@ -262,7 +287,7 @@ TraceNoiseError TraceNoise::parse(std::string_view text)
         {
             any = true;
             const std::string_view value = nextWord(line, position);
-            if (word != "field" && word != "where" && word != "steps")
+            if (word != "field" && word != "where" && word != "steps" && word != "within")
             {
                 error = TraceNoiseError::UnknownWord;
             }
@@ -299,6 +324,19 @@ TraceNoiseError TraceNoise::parse(std::string_view text)
                     entry.whereField = value.substr(0, equals);
                 }
             }
+            else if (word == "within")
+            {
+                uint64_t most = 0;
+                if (entry.within != 0)
+                {
+                    error = TraceNoiseError::Twice;
+                }
+                else if (!parseUnsigned(value, UINT32_MAX, most) || most == 0)
+                {
+                    error = TraceNoiseError::BadWithin;
+                }
+                entry.within = static_cast<uint32_t>(most);
+            }
             else
             {
                 if (haveSteps)
@@ -311,6 +349,10 @@ TraceNoiseError TraceNoise::parse(std::string_view text)
                 }
                 haveSteps = true;
             }
+        }
+        if (error == TraceNoiseError::None && entry.within != 0 && entry.field.empty())
+        {
+            error = TraceNoiseError::BadWithin;
         }
         if (error == TraceNoiseError::None && any && count_ == kMaxEntries)
         {
@@ -544,7 +586,9 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
                 continue;
             }
             const TraceField& field = a.stepFields().field(i);
-            if (plan.stepNoisy[i] && valueLeftOut(noise, plan, a, b, field.name, step, {}, {}, false))
+            const ValueNoise tolerance =
+                plan.stepNoisy[i] ? valueNoise(noise, plan, a, b, field.name, step, {}, {}, false) : ValueNoise();
+            if (tolerance.leftOut)
             {
                 ++result.leftOut;
                 continue;
@@ -553,7 +597,11 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             const TraceValue valueB =
                 traceValue(b.stepFields().field(static_cast<size_t>(plan.stepMap[i])), stepB.values);
             ++result.values;
-            if (!sameTraceValue(valueA, valueB))
+            if (!sameTraceValue(valueA, valueB) && isWithin(valueA, valueB, tolerance.within))
+            {
+                ++result.tolerated;
+            }
+            else if (!sameTraceValue(valueA, valueB))
             {
                 TraceDifference difference;
                 difference.kind = TraceDifferenceKind::StepField;
@@ -611,7 +659,10 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
                     continue;
                 }
                 const TraceField& field = a.objectFields().field(i);
-                if (plan.objectNoisy[i] && valueLeftOut(noise, plan, a, b, field.name, step, objectA, objectB, true))
+                const ValueNoise tolerance =
+                    plan.objectNoisy[i] ? valueNoise(noise, plan, a, b, field.name, step, objectA, objectB, true)
+                                        : ValueNoise();
+                if (tolerance.leftOut)
                 {
                     ++result.leftOut;
                     continue;
@@ -620,7 +671,11 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
                 const TraceValue valueB =
                     traceValue(b.objectFields().field(static_cast<size_t>(plan.objectMap[i])), objectB);
                 ++result.values;
-                if (!sameTraceValue(valueA, valueB))
+                if (!sameTraceValue(valueA, valueB) && isWithin(valueA, valueB, tolerance.within))
+                {
+                    ++result.tolerated;
+                }
+                else if (!sameTraceValue(valueA, valueB))
                 {
                     TraceDifference difference;
                     difference.kind = TraceDifferenceKind::ObjectField;
