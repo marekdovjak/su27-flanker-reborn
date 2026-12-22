@@ -6,7 +6,9 @@ The player's avionics: the navigation computer of the master mode НАВ (its ro
 director and the autopilot's targets they set) and the fire control of the other master modes (the radar, the EOS,
 the contacts and the lock, the weapon chosen, the aim modes and the trigger), with the jammer. State: **planned**
 (M6c, `.claude/plans/roadmap-plan.md`): everything below is **read** 2026-12-22 from the analysis of the program,
-none of it built or verified yet. What a weapon does once it leaves its station, and the hits: `weapons.md`.
+none of it built or verified yet, but the radar's numbers and the approach speeds, read from `FSIM.LBB` (M6c step 2,
+`data.md` "The weapons' and the avionics' tables"). What a weapon does once it leaves its station, and the hits:
+`weapons.md`.
 
 ## Scope
 
@@ -20,7 +22,10 @@ radar screen and the other instruments (M6e), the AI's own weapons and targets (
 
 ## Key Files
 
-None yet; planned in `src/sim/` (the navigation, the fire control) with its tests in `tests/unit/sim/` and
+- `src/data/WeaponTables.h`, `src/data/WeaponTables.cpp` — the player's radar's numbers, the approach speeds, the
+  weapon types the fire control reads (`data.md` "The weapons' and the avionics' tables").
+
+Planned in `src/sim/` (the navigation, the fire control) with its tests in `tests/unit/sim/` and
 `tests/unit/fsimcode/`.
 
 ## Where it runs
@@ -97,7 +102,9 @@ route), 2 ВОЗВ (the return home), 3 ПОС (the landing).
 - **The director**: its pitch half way to the wanted pitch less the aircraft's; its bank the wanted bank. The leg's
   course (the HSI's pointer, M6e): the route's leg from the previous waypoint, else the runway's.
 
-The approach speeds are `FSIM.LBB`'s table by the height's band (`data.md`, planned); the approach's points as the AI's
+The approach speeds are `FSIM.LBB`'s three tables of four (`data.md` "The weapons' and the avionics' tables"): the band
+by the height above the runway (above 350 m, 200 m, 50 m, lower; the flare the last), the table by the aircraft's empty
+mass's ratio (from `0x351E` the first, below `0x2CCC` the third, else the second); the approach's points as the AI's
 (`sim.md` "The airfields").
 
 ## The fire control
@@ -139,9 +146,10 @@ failure. Each choice first clears the last aim (the aim point, marks, ranges, th
 
 ## The radar and the EOS
 
-The radar's numbers (`FSIM.LBB`, `data.md` planned): its kind 1, search range 150 km, track range 135 km, the search
-zone ±15° each way, the scan bar's and the EOS's ±2.5°, a search every `0x50` steps; close combat 15 km in a cone
-`0x238` up and `0x1C7` down, every `0x20` steps; the helmet's look limit 12.5° and lock cone `0x88`; the ground radar's
+The radar's numbers (`FSIM.LBB`, `data.md` "The weapons' and the avionics' tables"; SCE 1.5's **read** 2026-12-22 by
+reading the developer's file): its kind 1, search range 150 km, track range 135 km, the search zone ±15° each way, the
+scan bar's and the EOS's ±2.5°, a search every `0x50` steps; close combat 15 km in a cone ±`0x238` across, `0x238` up
+and `0x1C7` down, every `0x20` steps; the helmet's look limit 12.5° and lock cone `0x88`; the ground radar's
 cursor limits ±`0xAAA`; 10 contacts.
 
 | Radar mode | Its step |

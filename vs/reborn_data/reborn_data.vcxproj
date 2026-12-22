@@ -178,6 +178,8 @@
     <ClCompile Include="..\..\src\data\ObjectKinds.cpp" />
     <ClInclude Include="..\..\src\data\GroundUnitTypes.h" />
     <ClCompile Include="..\..\src\data\GroundUnitTypes.cpp" />
+    <ClInclude Include="..\..\src\data\WeaponTables.h" />
+    <ClCompile Include="..\..\src\data\WeaponTables.cpp" />
     <ClInclude Include="..\..\src\data\Model.h" />
     <ClCompile Include="..\..\src\data\Model.cpp" />
     <ClInclude Include="..\..\src\data\Symbol.h" />

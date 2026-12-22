@@ -8,6 +8,7 @@ reborn_add_library(data
     Mission.h Mission.cpp TrackSteps.h TrackSteps.cpp
     Map.h Map.cpp
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp GroundUnitTypes.h GroundUnitTypes.cpp
+    WeaponTables.h WeaponTables.cpp
     Model.h Model.cpp Symbol.h Symbol.cpp PictureTables.h PictureTables.cpp TimeOfDay.h TimeOfDay.cpp
     HudLayout.h HudLayout.cpp ViewTables.h ViewTables.cpp OverlayTables.h OverlayTables.cpp
     Settings.h Settings.cpp ProgramSettings.h ProgramSettings.cpp FrameTimes.h FrameTimes.cpp Png.h Png.cpp
