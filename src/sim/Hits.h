@@ -6,6 +6,7 @@
 
 #include "core/Pose.h"
 #include "data/WeaponTables.h"
+#include "sim/EjectionSeat.h"
 #include "sim/Events.h"
 #include "sim/SmokePlume.h"
 
@@ -131,7 +132,7 @@ struct Crater
 };
 
 // What the hits of a flight keep, beside the world (as the effects' store): the hits and the craters on the map (the
-// mission's, then the flight's, the oldest first), the destructions going on, the smoke plumes.
+// mission's, then the flight's, the oldest first), the destructions going on, the smoke plumes, the ejection seats.
 struct HitStore
 {
     // This code's limits (the original's: its memory).
@@ -150,6 +151,7 @@ struct HitStore
     std::array<DestructionEvent, kMaxDestructions> destructions{};
     std::array<AircraftDestructionEvent, kMaxAircraftDestructions> aircraftDestructions{};
     PlumeStore plumes;
+    SeatStore seats;
 };
 
 } // namespace reborn::sim

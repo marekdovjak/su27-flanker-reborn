@@ -1143,13 +1143,13 @@ FlightOutcome FlightRun::finish()
                          << std::string_view(" effects (the effects' store full): the flight is not the original's"))
                      .view());
     }
-    if (const uint32_t lost =
-            world.hitsNotKept + world.destructionsNotMade + world.plumesNotMade + p.groundStore->passingNotMade;
+    if (const uint32_t lost = world.hitsNotKept + world.destructionsNotMade + world.plumesNotMade + world.seatsNotMade +
+                              p.groundStore->passingNotMade;
         lost != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << lost
-                         << std::string_view(" hits, craters, destructions or smoke plumes (the hits' store full): the "
-                                             "flight is not the original's"))
+                         << std::string_view(" hits, craters, destructions, smoke plumes or ejection seats (the hits' "
+                                             "store full): the flight is not the original's"))
                      .view());
     }
     if (p.groundStore->cells.lost() != 0)

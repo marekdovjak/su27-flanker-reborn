@@ -169,9 +169,9 @@ the sound and the lamps).
 
 ## The systems that fail
 
-A failure (`PlayerAircraft::fail`: the mission's, `sim.md` "The events"; a hit's, M6d) sets the systems' bits
-(`player.failures`); each one not had yet does at once (**read**; the marked ones **verified** 2026-12-22 by `SWEEP1`'s
-hits at steps 859 and 983):
+A failure (`PlayerAircraft::fail`: the mission's, `sim.md` "The events"; a hit's, "A hit on the player") sets the
+systems' bits (`player.failures`); each one not had yet does at once (**read**; the marked ones **verified**
+2026-12-22 by `SWEEP1`'s hits at steps 859 and 983):
 
 | Bit | System | At once |
 |---|---|---|
@@ -185,18 +185,42 @@ hits at steps 859 and 983):
 
 and the master warning for any of `0x76FF` ("The warnings"). What a failed system does later is in its own part.
 
+## A hit on the player
+
+**Built** 2026-12-22 (M6d step 5, `PlayerAircraft::hitSystems`). **Verified** 2026-12-22: the draws, the strengths, the
+systems that fail and the shake asked for against the original's own routine over 500,000 random hits (x86); the draws
+and the failures by the five recorded hits that leave the player flying (`SWEEP1` 859 and 983, `SHIP1` 2,654 and 2,976,
+`SHIP1_LIVE` 2,054 in an `FM15` file), each ending at the recorded generator.
+
+The health falls where the damage is done (`weapons.md` "Hits"); while some is left the player is told the damage
+(message 6), and it goes through its 15 systems' strengths (`World::systemStrengths`, `sim.md`; the bit of a failure is
+the system's number):
+
+- A system is drawn (15, the simulation's generator) and loses the damage. With strength left the hit ends there. One
+  that had less than the damage is at 0 and fails, and what is left of the damage goes on to the next drawn; one drawn
+  again at 0 passes it on whole.
+- A system left with exactly 0 does not fail, and the draws go on with a damage of 0 (the original's slip); a later hit
+  that draws it fails it.
+- From `FM15` on a hit draws at most 16 times. `FM12` and older have no end but a system with strength left: with none
+  the original would draw for ever; this code stops there.
+- Then the systems fail together (`fail`). A hit without health left does nothing here.
+- **A wingman's hit**: in formation it passes its message to its top leader (`sim.md` "AI aircraft"). A hit names no
+  sender, so a leading player takes it as its own and its own systems are damaged, its health not (the original's slip,
+  **verified** by x86 for the message as it comes).
+- **The shake** is the picture's: 5 pictures for a damage under 11, else 9 (then the palette darkens too in a view of the
+  cockpit: **read**). The steps read nothing of it, so they only ask for it (`hitShake`); drawn with M6d step 8.
+
 ## The player destroyed
 
 **Verified** 2026-12-22 (`SHIP1` 3,308, `GATTACK4` 442, `CAS_3` 1,164: the state of that step): told that it is destroyed
 (`weapons.md` "An aircraft's destruction") the player goes into the regime 6 (`startFalling`: a roll rate of `0xCC`, no
 acceleration, alpha's and beta's targets 0) and is ejected: the controls but the throttle cleared, cockpit `0x8000` on
-and `0x800` off, the end code 4, its flight told. The regime flies it to the ground, where it crashes as any other.
+and `0x800` off, the seat (`weapons.md` "The ejection seat"), the end code 4, its flight told. The regime flies it to the ground, where it crashes as any other.
 
 ## Not yet
 
-The player's damage by parts (M6d), the ejection seat (M6d), the alerts, the cockpit's shaking
-and the g-meter (M6c), the warnings' lamps (M6e), the radar warning's lamps drawn (M6e; its messages and lamps:
-`sim.md` "The radar warning"), the radio.
+The alerts, the cockpit's shaking drawn (a hit's: M6d step 8) and the g-meter (M6c), the warnings' lamps (M6e), the
+radar warning's lamps drawn (M6e; its messages and lamps: `sim.md` "The radar warning"), the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.
@@ -212,5 +236,7 @@ division the original faults on (a crash of the program) gives 0.
   each), `Controls_update` with the autopilot (2,000,000), the regimes' steps (300,000 random states each for flight,
   slow, falling, the departure, the Cobra, destroyed and the wheels, and near the ground), the state written at its
   places in the original's aircraft and globals. The original's division faults are skipped and counted.
+- `tests/unit/sim/HitsTests.cpp`, `tests/unit/fsimcode/HitsOriginalTests.cpp`, `tests/unit/sim/HitsGameTests.cpp`: a hit
+  on the player's systems, on hand-worked values, against the original's routine and by the recorded hits.
 - The reference flights (`verification.md` "The simulation's gate"): `sim-AIR1`, `sim-T_FTOFF_CLIMB` and
   `sim-T_FREEF_TURNS` whole.

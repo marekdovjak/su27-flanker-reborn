@@ -947,6 +947,7 @@ void AiAircraft::receive(World& world, const Message& message)
     {
     case kMessageLocked:
     case kMessageTracked:
+    case kMessageDamaged:
         // A wingman in formation passes it to its top leader, in the air only. (A top leader is never joined itself: the
         // original would call itself without end.)
         if ((flightFlags & kFlightJoined) != 0)
@@ -958,7 +959,7 @@ void AiAircraft::receive(World& world, const Message& message)
             return;
         }
         // The oldest files' aircraft answers by chance: the draw is made whatever it then does. (The answer, an attack
-        // on the one that tracks it: M6b; so is a hit's.)
+        // on the one that tracks it, or on a target found after a hit: M6b.)
         if (world.version == data::MissionVersion::FM10)
         {
             world.random.draw(skillShift + 1);
@@ -990,11 +991,12 @@ void AiAircraft::receive(World& world, const Message& message)
     }
     case kMessageDestroyed:
         // It falls: no target of the mission any more, no decoys, its last point the destroyed mode's, the flight on
-        // without it. (The radio's call, the target it dropped: M6b. The seat of a type that has one: M6d.)
+        // without it. The pilot of a type that ejects leaves. (The radio's call, the target it dropped: M6b.)
         flags &= ~kDestroyedClears;
         if ((type.flags & kTypeEjects) != 0)
         {
             flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
+            ejectSeat(world, *this);
         }
         decoyIn = 0;
         target = 0;

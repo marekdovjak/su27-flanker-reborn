@@ -55,6 +55,7 @@ add_executable(reborn_unit_tests
   unit/sim/KeysTests.cpp
   unit/sim/TrailTests.cpp
   unit/sim/EffectTests.cpp
+  unit/sim/EjectionSeatTests.cpp
   unit/sim/HitsTests.cpp
   unit/sim/HitsGameTests.cpp
   unit/sim/FlightModelTests.cpp

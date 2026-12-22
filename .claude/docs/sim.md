@@ -79,6 +79,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Effect.h`, `src/sim/Effect.cpp` — an effect: its makings, step and moves; the effects' store; the drag chute
   and the decoys dropped; the player's decoys (`weapons.md` "Effects", "Decoys").
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
+- `src/sim/EjectionSeat.h`, `src/sim/EjectionSeat.cpp` — the ejection seat and its parachute (`weapons.md` "The ejection
+  seat").
 - `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer of the master mode НАВ (`avionics.md` "The
   navigation"); `src/sim/PlayerStep.cpp` runs its buttons and step in the player's update.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
@@ -498,8 +500,8 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 | Q, in the air | the decoys: a pair every `0x20` steps while any are left and the dispenser works, sound 12 after (`weapons.md` "Decoys") |
 | [, ] | the flight's attack orders (M6b) |
 
-The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the end code 4
-and its wingman told to lead (the seat: **planned**, M6d).
+The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the seat made
+(`weapons.md` "The ejection seat"), its wingman told to lead, the end code 4, the ejections counted.
 
 **The switches' moves**: a part's switch set, cleared or turned the other way first moves the moving parts by the
 clock's ticks since they last moved (none moving: the clock only taken; the clock gone back, or more than `0x50`
@@ -900,13 +902,15 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   target: the formation, joined), `0xB` close formation on or off, `0xC` take the lead (its leader detached; alone in
   formation it goes on along the route from its leader's waypoint), `0xD` its leader landed (to its own landing),
   `0x10` break off and go free, `0xA` back on the route (joined and not yet ordered: the formation's break).
-- **A radar's lock** (messages 1 locked, 8 tracked): a wingman in formation passes it to its top leader, in the air
-  only; the others answer, in an `FM10` file by chance: a draw of the skill's shift + 1, made whatever comes of it
-  (**verified** 2026-12-22: `SHOW_96` every 33 steps from 4,993). The answer (an attack on the one that locked it): M6b.
+- **A radar's lock and a hit** (messages 1 locked, 8 tracked, 6 hit): a wingman in formation passes it to its top
+  leader, in the air only; the others answer, in an `FM10` file by chance: a draw of the skill's shift + 1, made
+  whatever comes of it (**verified** 2026-12-22 for the lock: `SHOW_96` every 33 steps from 4,993; the hit's
+  **read**). The answer (an attack on the one that locked it, or on a target it looks for once hit): M6b. What a
+  passed hit does to a leading player: `flight-model.md` "A hit on the player".
 - **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
   they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
   the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its
-  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b), its pilot's ejection seat (M6d).
+  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b).
 - **Told it is destroyed** (message 5) it falls: `weapons.md` "An aircraft's destruction".
 
 ### The collision check
@@ -1017,7 +1021,8 @@ nearest ground object: M6b); the AI's air combat,
 attacks, rockets, missile defence and evasion, its target's choice, launches and answers to attack orders, a free
 wingman's target (the top leader the player's, or without a target: M6b, M6c); an effect made moving keeps its decoy
 flags only by chance from `FM11` (built with M6c step 6, the original's routine over the four versions agrees: x86,
-`weapons.md` "Decoys"); the player's damage (M6d); the view keys (`FM10`, `scene.md`). The sides' contacts, a sensor's search, the early-warning radar, the
+`weapons.md` "Decoys"); the draws of a hit on the player end at 16 only from `FM15` on (`flight-model.md` "A hit on the
+player"); the view keys (`FM10`, `scene.md`). The sides' contacts, a sensor's search, the early-warning radar, the
 trails, the airfields' approach and claim and the collision check read no version: live flight differs there only by
 the moves above.
 

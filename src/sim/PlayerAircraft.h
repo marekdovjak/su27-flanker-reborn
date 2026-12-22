@@ -84,6 +84,18 @@ enum Failure : uint32_t
     kFailWithWarning = 0x76FF, // the failures that sound the master warning: all but the pitot's, 0x800 and 0x8000
 };
 
+// What a hit asks of the picture (the cockpit's shake: M6d's step 8): the picture counts it down itself, so the steps
+// only write it, as the sound's requests.
+struct HitShake
+{
+    static constexpr int16_t kLight = 5; // pictures, by a damage under kStrongDamage
+    static constexpr int16_t kStrong = 9;
+    static constexpr int32_t kStrongDamage = 11;
+
+    uint32_t asked = 0;   // the hits since the flight began
+    int16_t pictures = 0; // the last one's
+};
+
 // The cockpit's flags (PlayerAircraft::cockpit) the flight model and the keys set or read.
 enum CockpitFlag : uint16_t
 {
@@ -312,6 +324,8 @@ public:
     uint32_t lamps = 0;     // the status lamps (StatusLamp)
     uint32_t failures = 0;  // the systems failed (Failure)
     uint16_t cockpit = 0;   // the cockpit's flags (CockpitFlag)
+    int16_t ejections = 0;  // of the flight (1 at most)
+    HitShake hitShake;
     Warnings warnings;      // the warnings (their sounds: audio)
     RadarWarning radarWarning;
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
@@ -324,13 +338,18 @@ public:
     PlayerDecoys decoys;     // the decoys left (Q)
 
     // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
-    // forwarded, a launch at it: M6b; a hit: M6d.) Destroyed: it falls, its pilot ejects, its wingman is told to lead.
+    // forwarded, a launch at it: M6b.) A hit: its systems' damage (hitSystems). Destroyed: it falls, its pilot ejects,
+    // its wingman is told to lead.
     void receive(World& world, const Message& message) override;
     // The radar warning's lamps put out and its radars forgotten when their time is up (looked at every 0x30 steps or
     // sooner; the player's step calls it).
     void radarWarningStep(const World& world);
 
 private:
+    // A hit of `damage` that left it flying: a system drawn (the simulation's generator) loses it of its strength
+    // (World::systemStrengths); one that had less fails and the rest goes on to another drawn, up to 16 in all from
+    // FM15 on. Those that failed do so together (fail).
+    void hitSystems(World& world, int32_t damage);
     int32_t update(World& world);
     // The master-mode button (1..6) taken: НАВ again, or another master mode entered.
     void masterModeButton(World& world);
