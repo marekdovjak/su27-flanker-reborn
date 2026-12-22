@@ -270,7 +270,23 @@ TEST_CASE("original: the AI aircraft's air combat")
             }
             else if (a.phase == 2 || a.phase == 3)
             {
-                a.target.set(&sky.aircraft(sky.pick(r, 0)));
+                // An aircraft, a guided body (now and then a mission's target: the player's [ may give one its
+                // flight), or none: the original faults there (ai.md "An AI aircraft's modes that fight"; skipped, this
+                // code must not fault).
+                if (r.chance(75))
+                {
+                    a.target.set(&sky.aircraft(sky.pick(r, 0)));
+                }
+                else if (r.chance(85))
+                {
+                    GuidedBody& body = sky.bodies[static_cast<size_t>(r.range(0, 1))];
+                    body.flags |= r.chance(70) ? uint32_t{kObjectTarget} : 0u;
+                    a.target.set(&body);
+                }
+                else
+                {
+                    a.target.set(nullptr);
+                }
             }
             // (Without a target only the level-off is flown.)
             if (a.phase == 5)

@@ -186,6 +186,9 @@ _Last updated: 2026-12-19_
   `S_LEAD_LIVE` whole, `T_DSHIP` to 7,155 (`fc.point*`, M6e); x86 the same. `ai.md`.
 - **M6e step 7 — the views F3, F4, F6 and F8**: ✅ Done (2026-12-22): `AIR6`'s, `CAS_1`'s and `GATTACK1`'s left-out
   frames the original's again; `GATTACK4` and `SHIP1_LIVE-ship` recorded, every camera exact (the units' aim: M6b step 10). `scene.md`.
+- **M6b step 9 — M6b in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version built and
+  checked, x86 over the four versions (the drop bodies' scatter added); an air combat left without a target, where the
+  original faults, ends. `ai.md` "By the file's version".
 - **M6e step 8 — the map F10 and the clock F11**: ✅ Done (2026-12-22): both renderers, the pick, the fast time;
   `SHIP1_LIVE-map` exact, `SHIP1_LIVE-clock` but its digits (the original's fast time). `scene.md`.
 
@@ -1055,6 +1058,7 @@ before it; 10 can begin after 2):
    whole without it); x86 the same, the radio's texts too. The turret's words and the radio's boxes drawn: step 10.
 9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Checked: `S_LEAD_LIVE`. Docs:
    `ai.md`.
+   **Done** (2026-12-22): every branch built, verified by x86 over the four versions and the flights it names.
 10. **The picture of it** (`scene`, both renderers, `audio`): the units' antennae, the gun's bit, the turrets, F9, the
     radio's boxes, its sounds if any. Checked: `frame-*`, `modern-agree-*`; x86 for the words. Docs: `scene.md`, `render-*.md`.
 11. **Everywhere, and the phones' budget**: the new `sim-*` on every platform, the worst step of `T_DSHIP`. Docs:
