@@ -1,5 +1,6 @@
-// sim's aircraft without the game: a flight's links (its top leader, its tail, a wingman, leaving the flight) and the
-// AI aircraft's older and 128 Hz moves on hand-worked values; every platform. The AI's routines against the original's
+// sim's aircraft without the game: a flight's links (its top leader, its tail, a wingman, leaving the flight, a split,
+// its place), the messages to a flight and an AI's answers to some, and the AI aircraft's older and 128 Hz moves on
+// hand-worked values; every platform. The AI's routines against the original's
 // own: tests/unit/fsimcode/AiOriginalTests.cpp (Windows x86); its flights against the references: the sim-* tests.
 #include "sim/AiAircraft.h"
 #include "sim/World.h"
@@ -113,6 +114,80 @@ TEST_CASE("aircraft: the top leader detached: its wingman leads the rest")
     CHECK((f.second->flightFlags & kFlightCanLead) != 0);
     CHECK(f.third->topLeader() == f.second);
     CHECK((f.first->flightFlags & kFlightCanLead) == 0);
+}
+
+TEST_CASE("aircraft: a flight's places, its followers told one by one, the flight told from its tail")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    CHECK(f.first->flightPosition() == 1);
+    CHECK(f.second->flightPosition() == 2);
+    CHECK(f.third->flightPosition() == 3);
+    // The followers: the first tells the second, then the second the third (taken the last sent first).
+    CHECK(f.first->tellFollowers(world, kMessageRejoin, 0));
+    REQUIRE(!world.messages.empty());
+    Message told = world.messages.take();
+    CHECK(told.from == f.second->id);
+    CHECK(told.to == f.third->id);
+    CHECK(told.kind == kMessageRejoin);
+    REQUIRE(!world.messages.empty());
+    told = world.messages.take();
+    CHECK(told.from == f.first->id);
+    CHECK(told.to == f.second->id);
+    CHECK(world.messages.empty());
+    CHECK_FALSE(f.third->tellFollowers(world, kMessageRejoin, 0));
+    // The flight: the first member from the tail up that answers (joined), never the teller.
+    CHECK(f.first->tellFlight(world, kMessageOrderRoute, 0));
+    REQUIRE(!world.messages.empty());
+    told = world.messages.take();
+    CHECK(told.to == f.third->id);
+    CHECK(told.kind == kMessageOrderRoute);
+    f.third->flightFlags = static_cast<uint16_t>(f.third->flightFlags & ~kFlightJoined);
+    CHECK(f.first->tellFlight(world, kMessageOrderRoute, 0));
+    CHECK(world.messages.take().to == f.second->id);
+    f.second->flightFlags = static_cast<uint16_t>(f.second->flightFlags & ~kFlightJoined);
+    CHECK_FALSE(f.first->tellFlight(world, kMessageOrderRoute, 0));
+}
+
+TEST_CASE("aircraft: a flight split: the second leaves with its wingman, the top leader alone leads no more")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    f.second->split(world, 0);
+    CHECK(f.second->leader == nullptr);
+    CHECK(f.second->tailId == f.third->id);
+    CHECK((f.second->flightFlags & kFlightJoined) == 0);
+    CHECK(f.third->topLeader() == f.second);
+    CHECK(f.first->tailId == 0);
+    CHECK((f.first->flightFlags & kFlightCanLead) == 0);
+}
+
+TEST_CASE("AI aircraft: the flight's messages: close formation, rejoin, break off")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    AiAircraft& a = *f.third;
+    a.pose.position.y = 1000; // flying (the type's ground height 0)
+    a.mode = kAiRoute;
+    a.receive(world, Message{f.first->id, a.id, kMessageCloseFormation, 0});
+    CHECK((a.flightFlags & kFlightClose) != 0);
+    a.receive(world, Message{f.first->id, a.id, kMessageCloseFormation, 0});
+    CHECK((a.flightFlags & kFlightClose) == 0);
+    // Rejoin: not joined, flying: the formation, joined.
+    a.flightFlags = kFlightFree;
+    a.receive(world, Message{f.first->id, a.id, kMessageRejoin, 0});
+    CHECK(a.mode == kAiFormation);
+    CHECK((a.flightFlags & kFlightJoined) != 0);
+    CHECK((a.flightFlags & kFlightFree) == 0);
+    // Break off: free, the formation's break with the route ordered.
+    a.receive(world, Message{f.first->id, a.id, kMessageOrderBugout, 0});
+    CHECK((a.flightFlags & kFlightFree) != 0);
+    CHECK((a.flightFlags & kFlightOrderRoute) != 0);
+    CHECK(a.phase == 4);
+    // Ordered once: a second order does nothing.
+    a.phase = 2;
+    a.receive(world, Message{f.first->id, a.id, kMessageOrderRoute, 0});
+    CHECK(a.phase == 2);
 }
 
 TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rates eased, the nose pitched")

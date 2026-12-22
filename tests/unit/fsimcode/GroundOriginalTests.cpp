@@ -29,6 +29,7 @@
 
 using namespace reborn::data;
 using namespace reborn::sim;
+using reborn::core::fixed::Vector3i;
 using reborn::core::x86::DivisionFault;
 using reborn::test::MapBytes;
 using reborn::test::OriginalImage;
@@ -53,6 +54,7 @@ constexpr uint32_t kPointsClassId = 0x413900;
 constexpr uint32_t kGroundQueryInit = 0x4030E0; // this (query 0x28 bytes, filter at +0x1A null; centre*, radius, flags)
 constexpr uint32_t kGroundQueryNext = 0x403150; // this (query): the entry's object, or 0; the distance at +0x24
 constexpr uint32_t kLineOfSight = 0x4127A0;    // cdecl (from {x, y, z}*, to*, hit* or null): 1 free, 0 met
+constexpr uint32_t kSegmentHit = 0x412CE0;     // cdecl (from {x, y, z}*, to*, hit*): the fraction, or -1
 constexpr uint32_t kMeshHitSegment = 0x401E50; // this (mesh; from (z, x, y)*, to*, limit, hit* or null)
 constexpr uint32_t kSegmentHitsBox = 0x416DE0; // cdecl (min (z, x, y)*, max*, from*, to*, hit* or null)
 constexpr uint32_t kOriginalKinds = 0x47E9A8;   // the kinds: 0x12 bytes each, their flags at +0xA
@@ -1110,6 +1112,7 @@ TEST_CASE("original: the line of sight over both maps")
         return;
     }
     Comparison compare("line of sight");
+    Comparison hits("segment hit");
     Random random;
     size_t blocked = 0;
     for (const std::string_view libraryName : {kMapLibraryName, kDemoMapLibraryName})
@@ -1146,10 +1149,26 @@ TEST_CASE("original: the line of sight over both maps")
                                            : ground->height(toZ, toX).height + random.range(-20 * 32, 300 * 32);
             const int32_t from[3] = {fromX, fromY, fromZ};
             const int32_t to[3] = {toX, toY, toZ};
-            const uint32_t args[3] = {address(from), address(to), 0};
+            int32_t theirHit[3] = {0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const uint32_t args[3] = {address(from), address(to), address(theirHit)};
             const OriginalResult r = original().image.callStack(kLineOfSight, args, 3);
-            const bool ours = ground->lineOfSight(fromX, fromY, fromZ, toX, toY, toZ);
-            const bool same = r.exception == 0 && ((r.eax & 0xFFFF) != 0) == ours;
+            Vector3i ourHit{0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const bool ours = ground->lineOfSight(fromX, fromY, fromZ, toX, toY, toZ, &ourHit);
+            const bool same = r.exception == 0 && ((r.eax & 0xFFFF) != 0) == ours &&
+                              (ours || (theirHit[0] == ourHit.x && theirHit[1] == ourHit.y && theirHit[2] == ourHit.z));
+            // The segment's hit: the relief's point or the sea level's.
+            int32_t theirPoint[3] = {0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const uint32_t hitArgs[3] = {address(from), address(to), address(theirPoint)};
+            const OriginalResult h = original().image.callStack(kSegmentHit, hitArgs, 3);
+            Vector3i ourPoint{0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const int16_t fraction = ground->segmentHit({fromX, fromY, fromZ}, {toX, toY, toZ}, ourPoint);
+            const bool sameHit = h.exception == 0 && static_cast<int16_t>(h.eax) == fraction &&
+                                 theirPoint[0] == ourPoint.x && theirPoint[1] == ourPoint.y &&
+                                 theirPoint[2] == ourPoint.z;
+            hits.same(sameHit, sameHit ? ""
+                                       : describe("segment hit", fromZ, fromX,
+                                                  h.exception != 0 ? -2 : static_cast<int16_t>(h.eax), fraction)
+                                             .c_str());
             blocked += ours ? 0 : 1;
             compare.same(same, same ? ""
                                     : describe(std::string(libraryName).c_str(), fromZ, fromX,
@@ -1161,4 +1180,5 @@ TEST_CASE("original: the line of sight over both maps")
     MESSAGE(blocked << " met by the ground");
     CHECK(blocked > 15000);
     compare.check();
+    hits.check();
 }

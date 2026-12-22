@@ -323,6 +323,36 @@ bool ModernObjects::inView(const ModernCamera& camera, const Vec3& centre, float
              outside(camera.tangentY(0.0f), c.y, false));
 }
 
+bool ModernObjects::inOriginalView(const ModernCamera& camera, const Vec3& centre, float radius)
+{
+    // The original scales its camera's space so that the wider of the view's half tangents, across and up, is 1 and
+    // the narrower the depth's scale: an object is in view while its depth is above minus its radius and its scaled
+    // distance across and up is below three radii past the depth (render-modern.md "The objects").
+    const Vec3 c = camera.toCamera(centre);
+    const auto wider = [](float a, float b)
+    {
+        a = a < 0.0f ? -a : a;
+        b = b < 0.0f ? -b : b;
+        return a > b ? a : b;
+    };
+    const float tx = wider(camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width)));
+    const float ty = wider(camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height)));
+    if (!(tx > 0.0f) || !(ty > 0.0f))
+    {
+        return false;
+    }
+    const float k = tx < ty ? tx : ty;
+    const float z = c.z * k;
+    if (!(z + radius * k > 0.0f))
+    {
+        return false;
+    }
+    const float reach = 3.0f * radius + z;
+    const float x = c.x * k / tx;
+    const float y = c.y * k / ty;
+    return x < reach && x > -reach && y < reach && y > -reach;
+}
+
 float ModernObjects::reachOf(const data::ObjectKind& type, int32_t mesh) const
 {
     // The kind's sphere or its model's, whichever is larger, widened by half (the original's tests are as wide: an
@@ -379,7 +409,9 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     }
     const Vec3 at = pose != nullptr ? camera.relativeSmoothed(pose->position) : camera.relative(p);
     float depth = 0.0f;
-    if (!inView(camera, at, reachOf(type, meshIndex), depth))
+    // Its sphere in the view, or in the original's wider test (classic draws what that keeps).
+    if (!inView(camera, at, reachOf(type, meshIndex), depth) &&
+        !inOriginalView(camera, at, static_cast<float>(type.radius) * 32.0f))
     {
         return;
     }

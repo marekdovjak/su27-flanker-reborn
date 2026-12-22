@@ -165,6 +165,8 @@
     <ClInclude Include="..\..\src\sim\AiAircraft.h" />
     <ClCompile Include="..\..\src\sim\AiAircraft.cpp" />
     <ClCompile Include="..\..\src\sim\AiFlight.cpp" />
+    <ClCompile Include="..\..\src\sim\AiModes.cpp" />
+    <ClCompile Include="..\..\src\sim\AiPursuit.cpp" />
     <ClInclude Include="..\..\src\sim\PlayerAircraft.h" />
     <ClCompile Include="..\..\src\sim\PlayerAircraft.cpp" />
     <ClCompile Include="..\..\src\sim\PlayerStep.cpp" />

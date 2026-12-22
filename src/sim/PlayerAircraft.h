@@ -212,6 +212,15 @@ public:
     // The drawn pose and the drawn flight path: the pose and the path, both positions `aheadMs` on by the aircraft's
     // velocity (units per 1/16 s) while the flight runs.
     void predictDrawn(int32_t aheadMs, bool running) override;
+    // What a wingman keeps its place by: the flight path.
+    const core::fixed::Pose& flightPose() const override
+    {
+        return fmPose;
+    }
+    const core::fixed::PoseFine& flightPoseFine() const override
+    {
+        return fmPoseFine;
+    }
 
     // The pose from the flight path turned by the sideslip and the angle of attack; on the ground (regime 0) at the
     // gear's contact height, the drawn pose's position less the contact point turned.

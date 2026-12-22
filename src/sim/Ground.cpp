@@ -142,7 +142,8 @@ int16_t segmentHitsBox(const TerrainPoint& min, const TerrainPoint& max, const T
     return t;
 }
 
-int16_t meshHitSegment(const data::TerrainMesh& mesh, const TerrainPoint& from, const TerrainPoint& to, int16_t limit)
+int16_t meshHitSegment(const data::TerrainMesh& mesh, const TerrainPoint& from, const TerrainPoint& to, int16_t limit,
+                       TerrainPoint* hit)
 {
     using core::fixed::Vector3s;
     const data::TerrainMeshRecord& head = mesh.head();
@@ -203,6 +204,10 @@ int16_t meshHitSegment(const data::TerrainMesh& mesh, const TerrainPoint& from, 
                         if (meshFaceHolds(mesh, face, z, x))
                         {
                             best = t;
+                            if (hit != nullptr)
+                            {
+                                *hit = {z, x, pointAt(from[2], to[2], t)};
+                            }
                         }
                     }
                 }
@@ -419,7 +424,7 @@ int32_t Ground::maxHeightAlong(const core::fixed::Vector3i& from, const core::fi
 }
 
 bool Ground::lineOfSightBlock(uint16_t z, uint16_t x, const std::array<int32_t, 3>& from,
-                              const std::array<int32_t, 3>& to)
+                              const std::array<int32_t, 3>& to, core::fixed::Vector3i* hit)
 {
     // The region's quarter: no heights, or both ends above its highest point: free.
     const data::MapRegion* region = this->region(z, x);
@@ -450,6 +455,7 @@ bool Ground::lineOfSightBlock(uint16_t z, uint16_t x, const std::array<int32_t, 
     const TerrainPoint a = local(from);
     const TerrainPoint b = local(to);
     int16_t best = 0x7FFF;
+    TerrainPoint met{};
     data::TerrainItemCursor items = subBlock->tile().items();
     data::TerrainItem item;
     while (items.next(item))
@@ -458,16 +464,27 @@ bool Ground::lineOfSightBlock(uint16_t z, uint16_t x, const std::array<int32_t, 
         {
             continue;
         }
-        const int16_t at = meshHitSegment(item.mesh(), a, b, best);
+        const int16_t at = meshHitSegment(item.mesh(), a, b, best, hit != nullptr ? &met : nullptr);
         if (at >= 0 && best > at)
         {
             best = at;
         }
     }
-    return best > 0x4000;
+    if (best > 0x4000)
+    {
+        return true;
+    }
+    // The point met, back in world units (its height from 0).
+    if (hit != nullptr)
+    {
+        *hit = {x86::add(x86::mul(int32_t{met[1]}, 0x20), centreX), x86::shl(int32_t{met[2]}, 5),
+                x86::add(x86::mul(int32_t{met[0]}, 0x20), centreZ)};
+    }
+    return false;
 }
 
-bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t toX, int32_t toY, int32_t toZ)
+bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t toX, int32_t toY, int32_t toZ,
+                         core::fixed::Vector3i* hit)
 {
     // The segment's pieces by the sub-blocks it crosses, from the start's towards the end's (z, x, y each): at each
     // step the nearer of the next z edge and the next x edge, the crossing's other coordinates along the whole
@@ -481,7 +498,7 @@ bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t to
     const uint16_t endX = blockOf(end[1]);
     if (endZ == blockZ && endX == blockX)
     {
-        return lineOfSightBlock(blockZ, blockX, start, end);
+        return lineOfSightBlock(blockZ, blockX, start, end, hit);
     }
     constexpr int32_t kBlockSize = 0x80000;
     const int32_t stepZ = start[0] > end[0] ? -kBlockSize : kBlockSize;
@@ -506,7 +523,7 @@ bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t to
         }
         if (endZ == blockZ && endX == blockX)
         {
-            return lineOfSightBlock(blockZ, blockX, piece, end);
+            return lineOfSightBlock(blockZ, blockX, piece, end, hit);
         }
         const bool crossesZ = alongX > alongZ;
         std::array<int32_t, 3> crossing{};
@@ -524,7 +541,7 @@ bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t to
             crossing = {x86::add(start[0], core::fixed::mulDiv(along, x86::sub(end[0], start[0]), whole).value), edgeX,
                         x86::add(start[2], core::fixed::mulDiv(along, x86::sub(end[2], start[2]), whole).value)};
         }
-        if (!lineOfSightBlock(blockZ, blockX, piece, crossing))
+        if (!lineOfSightBlock(blockZ, blockX, piece, crossing, hit))
         {
             return false;
         }
@@ -541,6 +558,45 @@ bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t to
         piece = crossing;
     }
     return true;
+}
+
+int16_t Ground::segmentHit(const core::fixed::Vector3i& from, const core::fixed::Vector3i& to,
+                           core::fixed::Vector3i& hit)
+{
+    using core::fixed::approxLength3;
+    // From at or below the sea level: met where it is.
+    if (from.y < 1)
+    {
+        hit = {from.x, 0, from.z};
+        return 0;
+    }
+    core::fixed::Vector3i point = to;
+    int32_t along = 0;
+    int32_t whole = 0;
+    if (!lineOfSight(from.x, from.y, from.z, to.x, to.y, to.z, &point))
+    {
+        // The relief: the share of the way to its point (both lengths without a root).
+        whole = approxLength3(x86::sub(to.x, from.x), x86::sub(to.y, from.y), x86::sub(to.z, from.z));
+        along = approxLength3(x86::sub(from.x, point.x), x86::sub(from.y, point.y), x86::sub(from.z, point.z));
+    }
+    else
+    {
+        // Free of the relief: the sea level, when `to` is below it.
+        if (to.y >= 0)
+        {
+            return -1;
+        }
+        whole = x86::sub(from.y, to.y);
+        point = {x86::add(core::fixed::mulDiv(from.y, x86::sub(to.x, from.x), whole).value, from.x), 0,
+                 x86::add(core::fixed::mulDiv(from.y, x86::sub(to.z, from.z), whole).value, from.z)};
+        along = from.y;
+    }
+    const int16_t fraction = static_cast<int16_t>(core::fixed::divShift14Wide(along, whole).value);
+    if (fraction >= 0)
+    {
+        hit = point;
+    }
+    return fraction;
 }
 
 const data::MapRegion* Ground::region(uint16_t z, uint16_t x)

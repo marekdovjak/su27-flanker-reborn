@@ -220,9 +220,19 @@ int32_t AiAircraft::runMode(World& world)
     case kAiAntiRadar:
         // (The anti-radar route's attacks on the radars that light it: M6b.)
         return modeRoute(world);
+    case kAiTakeOff:
+        return modeTakeOff(world);
+    case kAiLanding:
+        return modeLanding(world);
+    case kAiFormation:
+        return modeFormation(world);
+    case kAiWingmenOff:
+        return modeWingmenOff(world);
+    case kAiDestroyed:
+        return modeDestroyed(world);
     default:
-        // The take-off, the landing, the formation, the wingmen let go (M6a's next step), air combat, the attacks,
-        // the AWACS, the missile defence (M6b), destroyed (M6d): not flown yet; the aircraft flies on as it is.
+        // Air combat, the attacks, the rockets, the AWACS, the missile defence (M6b): not flown yet; the aircraft
+        // flies on as it is.
         return 0;
     }
 }

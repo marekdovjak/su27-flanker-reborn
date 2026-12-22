@@ -16,6 +16,7 @@
 
 using namespace reborn::data;
 using namespace reborn::sim;
+using reborn::core::fixed::Vector3i;
 using reborn::core::x86::DivisionFault;
 using reborn::test::MapBytes;
 using reborn::test::SampleMesh;
@@ -473,4 +474,37 @@ TEST_CASE("ground: the line of sight over the sub-blocks it crosses")
     CHECK_FALSE(low.lineOfSight(x, 200 * kMetre, z1, x, 30 * kMetre, z2));
     // No region: free.
     CHECK(low.lineOfSight(0x30 << 17, 0, 0, 0x30 << 17, -1000, 0x40000));
+}
+
+TEST_CASE("ground: a segment's hit on the relief or the sea level, and its point")
+{
+    writeSightMap(1500);
+    Ground& ground = freshGround();
+    const int32_t x = world(0, 0);
+    const int32_t z = world(4, 0);
+    Vector3i hit{};
+    // Straight down onto the plateau at 100 m from 200 m to 0 m: halfway, its point on the plateau.
+    CHECK(ground.segmentHit({x, 200 * kMetre, z}, {x, 0, z}, hit) == 0x2000);
+    CHECK(hit.x == x);
+    CHECK(hit.y == 100 * kMetre);
+    CHECK(hit.z == z);
+    // The line of sight's own point the same.
+    Vector3i seen{};
+    CHECK_FALSE(ground.lineOfSight(x, 200 * kMetre, z, x, 0, z, &seen));
+    CHECK(seen.y == 100 * kMetre);
+    // Free of the relief and staying above 0: none, the point left.
+    hit = {1, 2, 3};
+    CHECK(ground.segmentHit({x, 200 * kMetre, z}, {x, 150 * kMetre, z}, hit) == -1);
+    CHECK(hit.x == 1);
+    // Over the sea (no region): down through 0 a quarter of the way.
+    const int32_t sea = 0x30 << 17;
+    CHECK(ground.segmentHit({sea, 1000, sea}, {sea + 4000, -3000, sea}, hit) == 0x1000);
+    CHECK(hit.x == sea + 1000);
+    CHECK(hit.y == 0);
+    CHECK(hit.z == sea);
+    // From at or below 0: met at once, where it is.
+    CHECK(ground.segmentHit({sea, 0, sea + 5}, {sea, 100, sea}, hit) == 0);
+    CHECK(hit.x == sea);
+    CHECK(hit.y == 0);
+    CHECK(hit.z == sea + 5);
 }

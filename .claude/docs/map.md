@@ -202,6 +202,20 @@ axis `from` is outside of (`(bound - from) << 14 / (to - from)` in 16 bits), the
 0); the other two axes' coordinates there (`from + (to - from) × t >> 14`, 16 bits) must lie within the box (with no
 fraction above 0 taken, the axes `to` is outside of are checked at 0), else a miss.
 
+With a point asked for, a mesh's meeting gives it (z and x along the segment as above, the height `from + (to - from)
+× t >> 14`, 16 bits) each time a face is met no farther than the best so far, and a piece met gives it back in world
+units (z and x `× 0x20` plus the sub-block's centre, the height `<< 5`).
+
+## The segment's hit
+
+**Verified** 2026-12-22 against the original's own routine ("Tests"). `Ground::segmentHit(from, to, hit)`, the AI's
+collision check's look at the relief (`sim.md` "The collision check"): `from` at or below 0 (height below 1): 0, the
+point `from` at the height 0. Else the line of sight with its point: met, the fraction is the length from `from` to
+the point over the whole length (`ApproxLength3` each, `(a << 14) / b` in 64 bits, cut to 16); free and `to` not below
+0: -1, no point; free and `to` below 0: the sea level's crossing (x and z `from.y × (to - from) / (from.y - to.y)`
+from `from`, 64-bit products; the height 0), its fraction `from.y` over `from.y - to.y`. A fraction of 0 or more
+gives its point.
+
 ## The player's look at the ground
 
 The player's flight model looks at the ground every few steps (**verified** 2026-12-19 against the references, 1,136
@@ -228,7 +242,8 @@ file"). The flight model itself: `flight-model.md`.
   absent regions and sub-blocks, a region without heights, negative coordinates, a damaged block (taken as absent, its
   error and name kept), the coarse heights and their clamps, the blocks kept; a segment against a box (inside, misses,
   each axis's entry), a mesh's meeting (the limit, its back, its box, the face radius), the line of sight within a
-  sub-block, across two and into the blocks the map has not, a quarter's height above both ends.
+  sub-block, across two and into the blocks the map has not, a quarter's height above both ends; the segment's hit on
+  the relief, on the sea level, from at 0 and none, with their points.
 - `tests/unit/data/MapGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): every block of `MAP.LBB` and `MAP0.LBB`
   reads at its name's level, every name is its coordinates', the counts above, the cells' objects' included; which
   objects are kept at each detail: `tests/unit/data/PictureDataGameTests.cpp` (`models.md`).
@@ -241,5 +256,5 @@ file"). The flight model itself: `flight-model.md`.
   coarse heights of every cell and quarter of both maps and of tables made with any values (the clamps and their
   message): no difference; deliberate faults give thousands. The line of sight: `SegmentHitsBox` over 2 million boxes
   and segments made with any values, `TerrainMesh_hitSegment` over segments near every mesh of both maps and meshes
-  made with any values, `TerrainLineOfSight` over 600,000 segments from both maps' regions (short, kilometres long and across the
-  map, near the ground and high): no difference. About 5 s in Release (more with the line of sight), a minute in Debug.
+  made with any values, `TerrainLineOfSight` (its point too) and `TerrainSegmentHit` over 600,000 segments from both
+  maps' regions (short, kilometres long and across the map, near the ground and high): no difference. About 5 s in Release (more with the line of sight), a minute in Debug.

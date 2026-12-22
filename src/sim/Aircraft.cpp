@@ -214,6 +214,41 @@ bool Aircraft::tellWingman(World& world, int16_t message, int16_t arg)
     return true;
 }
 
+bool Aircraft::tellFollowers(World& world, int16_t message, int16_t arg)
+{
+    Aircraft* follower = wingman(world);
+    if (follower == nullptr)
+    {
+        return false;
+    }
+    world.messages.send({id, follower->id, message, arg});
+    follower->tellFollowers(world, message, arg);
+    return true;
+}
+
+bool Aircraft::tellFlight(World& world, int16_t message, int16_t arg)
+{
+    for (const Aircraft* member = flightTail(world); member != nullptr && member != this; member = member->leader)
+    {
+        if ((member->flightFlags & kFlightJoined) != 0)
+        {
+            world.messages.send({id, member->id, message, arg});
+            return true;
+        }
+    }
+    return false;
+}
+
+int32_t Aircraft::flightPosition() const
+{
+    int32_t count = 0;
+    for (const Aircraft* member = this; member != nullptr; member = member->leader)
+    {
+        ++count;
+    }
+    return count;
+}
+
 void Aircraft::leaveFlight(World& world)
 {
     const Aircraft* tail = flightTail(world);
@@ -289,6 +324,47 @@ void Aircraft::detach(World& world, uint16_t target)
         top->tailId = id;
         next->leader = leader;
         leader = tail;
+    }
+}
+
+void Aircraft::split(World& world, uint16_t target)
+{
+    if ((flightFlags & kFlightCanLead) == 0)
+    {
+        return;
+    }
+    Aircraft* top = topLeader();
+    Aircraft* tail = flightTail(world);
+    Aircraft* next = wingman(world);
+    // The flags of the low byte only, as the original clears them.
+    const auto clearLow = [](uint16_t& value, uint16_t bits) { value = static_cast<uint16_t>(value & ~bits); };
+    clearLow(flightFlags, kFlightJoined);
+    targetId = target;
+    if (target == 0)
+    {
+        // (Without a leader the original reads its id from memory 0: a top leader that can lead never splits off.)
+        const uint16_t behind = leader != nullptr ? leader->id : 0;
+        top->tailId = behind;
+        if (top->id == behind)
+        {
+            clearLow(top->flightFlags, kFlightCanLead);
+            top->tailId = 0;
+        }
+        leader = nullptr;
+        if (next == nullptr)
+        {
+            clearLow(flightFlags, kFlightCanLead);
+            tailId = 0;
+            return;
+        }
+        tailId = tail != nullptr ? tail->id : 0;
+        return;
+    }
+    if (next != nullptr && next != tail)
+    {
+        leader = tail;
+        top->tailId = next->id;
+        tail->leader = top;
     }
 }
 

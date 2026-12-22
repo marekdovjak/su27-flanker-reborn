@@ -6,6 +6,7 @@
 
 #include "core/FixedMath.h"
 #include "sim/Aircraft.h"
+#include "sim/Airfields.h"
 #include "sim/Collision.h"
 
 #include <array>
@@ -65,6 +66,32 @@ enum AiWaypointKind : int16_t
     kAiPointDestroyed = 0xF,
 };
 
+// The manoeuvres of the pursuit (AiAircraft::manoeuvre; flyTo counts its own steps in the same field).
+enum AiManoeuvre : int32_t
+{
+    kManoeuvreTurnAway = 1,         // the wanted up away horizontally
+    kManoeuvreLiftAway = 2,         // the lift away from the other (an overshoot)
+    kManoeuvreLiftCross = 3,        // the lift across the line to it
+    kManoeuvreBehind = 4,           // aimed behind it
+    kManoeuvrePursuitOffAngle = 5,  // flown as the pursuit
+    kManoeuvrePursuit = 6,          // aimed at it (raised when far)
+    kManoeuvrePursuitLevel = 7,     // the same, the turn kept level
+    kManoeuvreUnder = 8,            // aimed 3 km under it
+    kManoeuvreStraightUp = 9,
+    kManoeuvreMirrorX = 0xA,        // the aim mirrored in x
+    kManoeuvreMirrorZ = 0xB,        // in z
+    kManoeuvreClimbOut = 0xC,       // the wings level, pull up, climb, level off
+    kManoeuvreLevelOff = 0xD,
+    kManoeuvreBeamNoseSide = 0xE,   // across the line from a missile, to the nose's side, climbing
+    kManoeuvreBeamPure = 0xF,       // straight across it
+    kManoeuvreBeamLevelA = 0x10,    // across, to one side, level
+    kManoeuvreBeamLevelB = 0x11,    // to the other side
+    kManoeuvreBeamClimbA = 0x12,    // to one side, climbing
+    kManoeuvreBeamClimbB = 0x13,    // to the other side
+    kManoeuvreBeam14 = 0x14,        // counted with them, no aim of its own
+    kManoeuvreStraightAway = 0x15,
+};
+
 class AiAircraft final : public Aircraft
 {
 public:
@@ -105,6 +132,30 @@ public:
     int32_t flyTo(World& world, const core::fixed::Vector3i& point);
     // The route (modes 0 and 8): turn to the waypoint, then fly to it; -1 there.
     int32_t modeRoute(World& world);
+
+    // The other modes of M6a (AiModes.cpp): the take-off (then its flight joined, or -1), the landing to the end of
+    // its flight (1 there) and its final approach, the formation on its leader, the wingmen let go (-1 at their end),
+    // the destroyed aircraft's dive.
+    int32_t modeTakeOff(World& world);
+    int32_t modeLanding(World& world);
+    void flyFinal(World& world);
+    int32_t modeFormation(World& world);
+    int32_t modeWingmenOff(World& world);
+    int32_t modeDestroyed(World& world);
+    // The pursuit (AiPursuit.cpp), of its leader in formation: its distance and angles to the other (targetDistance,
+    // targetCos, aspectCos, targetRange, rangeRate; in formation to its slot behind its leader; the offset's height
+    // >> 8), the manoeuvre and the speed chosen when its time has run out, the manoeuvre flown, the pull-out near
+    // the ground; pursue's 1 when the manoeuvre's time has run out.
+    int32_t measureAspect(const SimObject& other);
+    void engage(World& world, const SimObject& other);
+    void flyManoeuvre(World& world, const SimObject& other);
+    int32_t lowPullUp(World& world, int32_t ground);
+    int32_t climbOut(World& world);
+    int32_t pursue(World& world, const SimObject& other);
+    // Its waypoint its top leader's (one on when let go under an AI top leader), within 1 .. the last.
+    void followTopLeader(World& world);
+    // The messages of its flight: rejoin, the close formation, the leader left or landed, the orders to break off.
+    void receive(World& world, const Message& message) override;
 
     // The terrain ahead (along the nose's next 32 units): the steps until it climbs (0: now, 0x50: near it), and the
     // height it wants.
@@ -157,8 +208,13 @@ public:
     uint16_t target = 0;
     uint16_t target2 = 0;
     uint16_t threat = 0;
+    int32_t approachSlot = -1; // the airfield whose approach it lands on (held to the end of its flight), -1 none
 
 private:
+    // The ground's coarse height of its 4 km cell.
+    int32_t groundRegion(World& world) const;
+    // The approach of approachSlot.
+    Approach approachPoint(const World& world) const;
     int32_t runMode(World& world);
     void slowPart(World& world);
 };
