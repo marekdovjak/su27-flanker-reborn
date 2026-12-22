@@ -1,7 +1,9 @@
 # Checks that the parts reborn_unit_tests runs in (tests/CMakeLists.txt "in parts") hold each of its cases once: the
 # cases every part's filter lets through (doctest's --count) add up to all of them, and no part is empty.
 #
-#   cmake -DTESTS=<reborn_unit_tests> "-DPARTS=<filter>|<filter>|..." -P UnitParts.cmake
+#   cmake -DTESTS=<reborn_unit_tests> "-DPARTS=<filter>|<filter>@<filter>|..." -P UnitParts.cmake
+#
+# "|" stands between the parts, "@" between the options of one part.
 cmake_minimum_required(VERSION 3.25)
 
 function(count_cases out)
@@ -17,7 +19,8 @@ count_cases(all)
 string(REPLACE "|" ";" parts "${PARTS}")
 set(sum 0)
 foreach(part IN LISTS parts)
-  count_cases(cases "${part}")
+  string(REPLACE "@" ";" options "${part}")
+  count_cases(cases ${options})
   message(STATUS "${cases} cases: ${part}")
   if(cases EQUAL 0)
     message(FATAL_ERROR "the part ${part} has no case")
