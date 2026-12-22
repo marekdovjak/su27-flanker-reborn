@@ -23,7 +23,7 @@ aircraft made by their flight groups and flying their route at both modes of tim
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
 hits on the ground and the smoke plumes (M6c step 7's first half: `weapons.md` "Hits"; the weapons that make them come
-with step 5). Not yet: the padlock, the ground point and the other values the
+with step 5). Not yet: the ground point and the other values the
 picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b), the
 weapons and the avionics (M6c), the keys' effects on those.
 
@@ -279,7 +279,7 @@ a picture after each step: the original at the normal speed, where every step is
 | Value | The picture writes it | The simulation reads it | When it matters |
 |---|---|---|---|
 | the sun's direction and light | every 9th picture, from the time's step ("The time of day"); frozen in the map and clock views | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
-| the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures); a flight nobody draws has the views too (`FlightViews`, `scene.md`) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet; a track records them each step, so it replays them; where the view turns them in НАВ they are in the trace (**verified** 2026-12-22: `AIR6` from step 3,943) |
+| the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures: `scene.md` "The padlock" says what that changes); a flight nobody draws has the views too (`FlightViews`, `scene.md`) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet; a track records them each step, so it replays them; where the view turns them in НАВ they are in the trace (**verified** 2026-12-22: `AIR6` from step 3,943) |
 | the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
 | the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown; here at every picture (`avionics.md` "What verifies the fire control", open) |
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |

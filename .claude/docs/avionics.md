@@ -9,8 +9,7 @@ the contacts and the lock, the weapon chosen, the aim modes and the trigger), wi
 from `FSIM.LBB` (`data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the
 navigation, by the reference flights (`AIR6`, `AEROS_D`, `AIR6_NAV`) and its routines against the original's own; the
 fire control up to the choice of the station that fires: "What verifies the fire control" says by what, part by part.
-**Planned**: the store's release itself (M6c step 5), the padlock and what the HUD draws of the fire control (step 9),
-the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
+**Planned**: the store's release itself (M6c step 5), the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
 weapon does once it leaves its station, and the hits: `weapons.md`.
 
 ## Scope
@@ -283,7 +282,7 @@ and the camera; the fire control's step and the padlock key call it), the ground
 drawing in ЗЕМЛЯ, each picture it is shown), the sun (`weapons.md` "Missiles"). Headless a picture follows each step,
 so they are computed headless too: the look angles by `scene`'s views (`FlightViews` when no picture is asked for), the
 ground point by the fire control at each picture (`FireControl::radarScreenPicture`; its open difference: "What verifies
-the fire control"); the padlock: **planned** (step 9).
+the fire control"). The padlock's choice, its look and its hold: **verified** 2026-12-22 (`scene.md` "The padlock").
 
 ## The trace
 

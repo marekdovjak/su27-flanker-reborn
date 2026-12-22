@@ -1,0 +1,8 @@
+# CAS_1: the modern picture against classic flat at the reference frames' steps before step 702
+# (tests/frames/CAS_1.txt; verification.md "The modern picture against classic flat"): the lowest share of the view's
+# pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured by
+# about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
+agree 92.7
+average 97.0
+overlay 98.6
+overlay-average 98.9

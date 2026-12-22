@@ -1,8 +1,9 @@
 // The modern renderer's 2D overlay (.claude/docs/render-modern.md "The overlay"; its mapping and the HUD's anchor
 // without a context: tests/unit/render/OverlayLayoutTests.cpp): the HUD's angles and its attitude at a moment, and the
 // list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's
-// glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9 and 21:9 (pictures the test writes) the same in every pixel as the three
-// pictures drawn as one, the sides covered, and 4:3 unchanged.
+// glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9
+// and 21:9 (pictures the test writes) the same in every pixel as the three pictures drawn as one, the sides covered,
+// and 4:3 unchanged.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -38,9 +39,9 @@ bool near1(float a, float b, float within)
 scene::ViewCamera pitchedCamera(int32_t y, int16_t sine, int16_t cosine)
 {
     scene::ViewCamera camera;
-    camera.pose.axes.axis[0] = {0x4000, 0, 0};                                     // right
+    camera.pose.axes.axis[0] = {0x4000, 0, 0};                                                  // right
     camera.pose.axes.axis[1] = {0, static_cast<int16_t>(-cosine), static_cast<int16_t>(-sine)}; // down
-    camera.pose.axes.axis[2] = {0, static_cast<int16_t>(-sine), cosine};           // ahead
+    camera.pose.axes.axis[2] = {0, static_cast<int16_t>(-sine), cosine};                        // ahead
     camera.pose.position = {1000, y, 2000};
     camera.rect.set(0, 0, 640, 480);
     camera.corners = scene::cockpitCorners(camera.rect, 100, 100);
@@ -63,7 +64,8 @@ TEST_CASE("modern overlay: the HUD's angles of axes as the simulation's, its att
     std::array<uint16_t, fixed::TrigTables::kArctangentEntries> arctangent{};
     for (size_t i = 0; i < arctangent.size(); ++i)
     {
-        arctangent[i] = static_cast<uint16_t>(std::atan(static_cast<double>(i) / 256.0) * 8192.0 / 3.14159265358979323846 + 0.5);
+        arctangent[i] =
+            static_cast<uint16_t>(std::atan(static_cast<double>(i) / 256.0) * 8192.0 / 3.14159265358979323846 + 0.5);
     }
     const fixed::TrigTables trig{sine, arctangent};
     for (const std::array<int32_t, 3> angles :
@@ -99,8 +101,8 @@ TEST_CASE("modern overlay: the HUD's angles of axes as the simulation's, its att
     step.pitch = 0x100;
     step.bank = 0x1FF0;
     step.directorBank = 7.0f;
-    const scene::HudAttitude moved = modern::attitudeAt(step, scene::smooth::stepPose(from, {}).axes,
-                                                        scene::smooth::stepPose(to, {}).axes);
+    const scene::HudAttitude moved =
+        modern::attitudeAt(step, scene::smooth::stepPose(from, {}).axes, scene::smooth::stepPose(to, {}).axes);
     CHECK(near1(moved.heading, 0x4100, 4.0f));
     CHECK(near1(moved.pitch, 0x180, 4.0f));
     CHECK(near1(moved.bank, 0x2010, 4.0f));
@@ -175,7 +177,8 @@ struct Overlaid
     // The pixel (x, y from the top) as an RGB.
     data::Rgb pixel(int32_t x, int32_t y) const
     {
-        const size_t i = (static_cast<size_t>(height - 1 - y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
+        const size_t i =
+            (static_cast<size_t>(height - 1 - y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
         return data::Rgb{rgba[i], rgba[i + 1], rgba[i + 2]};
     }
 
@@ -272,6 +275,80 @@ TEST_CASE("modern overlay: a text's glyphs traced and drawn, the status line acr
     CHECK(is(drawn.pixel(1660, 1056), palette[42], 2));
     // Above the bar, outside the centred frame: the world (the sky), not black.
     CHECK_FALSE(is(drawn.pixel(50, 500), palette[0], 4));
+}
+
+namespace
+{
+// A HUD symbol of the file's form, 120 x 120, a frame around it: a cell of 488 x 488 texels (4 a pixel), so the atlas
+// holds 15 beside a text.
+std::array<uint8_t, 10 + 120 * 15> largeSymbol()
+{
+    std::array<uint8_t, 10 + 120 * 15> bytes{};
+    bytes[0] = 120;
+    bytes[2] = 120;
+    bytes[4] = 60;
+    bytes[6] = 60;
+    bytes[8] = 15; // bytes a row
+    for (size_t row = 0; row < 120; ++row)
+    {
+        for (size_t i = 0; i < 15; ++i)
+        {
+            const bool edge = row < 2 || row >= 118;
+            bytes[10 + row * 15 + i] = static_cast<uint8_t>(edge ? 0xFF : i == 0 ? 0xC0 : i == 14 ? 0x03 : 0);
+        }
+    }
+    return bytes;
+}
+} // namespace
+
+TEST_CASE("modern overlay: every glyph of a picture drawn when the atlas starts again within it")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    std::array<uint8_t, 6 + 256 * 8> font{};
+    font[0] = 1;
+    font[2] = 8;
+    font[4] = 8;
+    for (size_t row = 1; row <= 6; ++row)
+    {
+        font[6 + 'A' * 8 + row] = 0x7E;
+        font[6 + 'B' * 8 + row] = 0x7E;
+    }
+    std::vector<std::array<uint8_t, 10 + 120 * 15>> symbols(16, largeSymbol());
+    const std::array<char, 2> text = {'A', 'B'};
+    const auto fill = [&](scene::OverlayList& list, size_t from, size_t to)
+    {
+        list.begin(scene::OverlayState{});
+        list.state().colour = 41;
+        list.setFont(scene::OverlayFont::Font8x8, font);
+        list.text(300, 300, text, 2);
+        for (size_t i = from; i < to; ++i)
+        {
+            list.symbol(symbols[i], 80 + 30 * static_cast<int32_t>(i), 100);
+        }
+    };
+    Overlaid drawn;
+    REQUIRE(drawn.make(*context));
+    fill(*drawn.list, 0, 15); // full but for a little
+    REQUIRE(drawn.capture(640, 480));
+    CHECK(drawn.renderer->overlayReport().glyphsMissing == 0);
+    fill(*drawn.list, 15, 16); // the text is there, the symbol has no room any more
+    REQUIRE(drawn.capture(640, 480));
+    CHECK(drawn.renderer->overlayReport().glyphsMissing == 0);
+    const data::FramePalette palette = overlayPalette();
+    CHECK(is(drawn.pixel(303, 303), palette[41], 8)); // 'A'
+    CHECK(is(drawn.pixel(311, 303), palette[41], 8)); // 'B'
+    // The whole picture as one that began with an empty atlas.
+    Overlaid fresh;
+    REQUIRE(fresh.make(*context));
+    fill(*fresh.list, 15, 16);
+    REQUIRE(fresh.capture(640, 480));
+    size_t different = 0;
+    for (size_t i = 0; i < fresh.rgba.size(); ++i)
+    {
+        different += fresh.rgba[i] != drawn.rgba[i] ? 1u : 0u;
+    }
+    CHECK(different == 0);
 }
 
 namespace

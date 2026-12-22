@@ -11,6 +11,7 @@
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DFRAMES=<tests/frames> -DOUT=<folder> -P ModernEs2.cmake
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/FramesUntil.cmake")
 
 set(least_same 99)   # the share of the pixels of the same colour, in percent
 set(within 3)        # the largest difference of a channel anywhere
@@ -25,6 +26,7 @@ if(NOT DIR OR NOT EXISTS "${run1}")
   return()
 endif()
 
+frames_until("${FRAMES}/${FLIGHT}.txt" "${run1}" "${OUT}-until/${FLIGHT}" run1)
 file(STRINGS "${FRAMES}/${FLIGHT}.txt" lines REGEX "^args ")
 list(GET lines 0 line)
 string(REGEX REPLACE "^args " "" line "${line}")

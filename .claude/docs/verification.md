@@ -33,6 +33,7 @@ libraries and the time loop's design (`architecture.md`).
   phone, compared here, and the budget's flights timed
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
+- `tests/tools/FramesUntil.cmake` — a recording's manifest cut at a flight's `until`, for the pictures' tests.
 - `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
   with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The reference frames").
 - `tests/tools/ModernAgree.cmake`, `tests/modern/` — a reference flight drawn by both renderers and compared by the
@@ -410,17 +411,24 @@ the split 0.
   1,200: 13 pixels of the cockpit's picture at 290, 425, colour 225 for 228) and `PINPOINT`'s in 42 of 44 (a picture
   of 309,251 bytes this program does not find among the game's). This program's own pictures of them (`frame-*`)
   differ from the first release on (no weapons yet; `CAS_1`'s player, its stores kept, meets the ground at step 986
-  and its pictures end there): they join the pictures' ratchet when it flies the attacks.
+  and its pictures end there). Since M6c step 9 (2026-12-22) they are in the pictures' ratchet up to that release: a
+  flight's file in `tests/frames/` may say `until <step>`, and only the frames before it are drawn and compared
+  (`tests/tools/FramesUntil.cmake`, a copy of the recording's manifest cut there with its frames). **Verified**
+  2026-12-22, the world's pictures of all 38 frames of the six the same pixel for pixel but 3 pixels of one
+  (`CAS_1-outside`, step 560, at the aircraft: open); the final pictures of the outside views the same (but those 3),
+  of the cockpit views up to 20,005 (`CAS_1`) and 19,782 (`PINPOINT`) pixels apart: the instruments and the radar
+  screen (M6e).
 - **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
-  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) only
-  before the ground mode (`frames` in `tests/tracks/`, "The simulation's gate"): only `PINPOINT`'s first frame, at step 80.
+  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) up
+  to the first release (`until` in `tests/tracks/`, "The simulation's gate"): 8, 2 and 9 steps' frames, the ground
+  mode's HUD in them the same as the original's (**verified** 2026-12-22).
 
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
-size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights
-(`tests/tools/ModernAgree.cmake`): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
+size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights,
+later M6a's live ones and M6c's attacks up to their first release (`tests/tools/ModernAgree.cmake`): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
 and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
 hidden window at 640 x 480 in the flat look with the original's field of view and reach (the user's folder's settings
 with `ground-distance`, `object-distance` and `detail` at 1 and `object-detail` the game's; `app.md` "The flight's
@@ -676,8 +684,8 @@ list) in place of the manifest's. A line `skip <a line of a noise list>` leaves 
 the original yet, beside the original's own noise; the test prints what it left out. Only with Marek's yes
 (`decisions.md`), only from its first difference on, and gone once the part is built (today `SHIP1`'s alone). A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
 inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) compare only the frames before it
-where the picture's own parts still to build come before the simulation's first difference (`CAS_1` 38, `GATTACK1` 36,
-`PINPOINT` 87: the ground mode's HUD and cursor, M6c); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
+where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 4,800
+alone); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 

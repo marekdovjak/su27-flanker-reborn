@@ -1,6 +1,7 @@
 #include "scene/Hud.h"
 
 #include "core/X86.h"
+#include "scene/HudDraw.h"
 #include "scene/OverlayData.h"
 #include "scene/TextFormat.h"
 #include "scene/Views.h"
@@ -8,60 +9,21 @@
 namespace reborn::scene
 {
 
-namespace
-{
 using core::x86::add;
 using core::x86::idiv;
 using core::x86::mul;
 using core::x86::neg;
 using core::x86::sar;
 using core::x86::sub;
+using hud::divide;
+using hud::kAngleUnit;
+using hud::mulDivInt;
+using hud::remainder;
 
-// The HUD's elements (the original's set by the master mode; the caret's bit is set by no mode, so never drawn).
-enum HudElement : uint32_t
+namespace
 {
-    kElementRangeScale = 0x8,
-    kElementCaret = 0x20,
-    kElementPitchLine = 0x200,
-    kElementAircraft = 0x400,
-    kElementFixedLines = 0x800,
-    kElementBoresight = 0x1000,
-    kElementDistance = 0x4000,
-};
-
-// The HUD's letters among the formats (kHudFormat*'s neighbours, 4 bytes apart).
-enum HudLetter : uint8_t
-{
-    kLetterSensor = 8,
-    kLetterRadarSearch = 9,
-    kLetterEosSearch = 10,
-    kLetterS = 11,
-    kLetterLaunch = 12,
-    kLetterLaunchBlink = 13,
-    kLetterBreakAway = 14,
-    kFormatFlightTime = 20,
-};
-
-constexpr int32_t kAngleUnit = 0x472;    // the angle the HUD's scale gives its pixels for (6.25 degrees)
 constexpr int32_t kCrossAngle = 0x16C;   // the cross near the ground, and the landing cross's reach
 constexpr int32_t kLeastPressure = 0x1E; // the least speed in the air: that of this dynamic pressure
-
-// a * b / c: the product's low 32 bits divided (the original's MulDivInt and its inline sums).
-int32_t mulDivInt(int32_t a, int32_t b, int32_t c)
-{
-    return idiv(static_cast<int64_t>(mul(a, b)), c).quotient;
-}
-
-// a / b (cdq, idiv: truncated toward 0).
-int32_t divide(int32_t a, int32_t b)
-{
-    return idiv(static_cast<int64_t>(a), b).quotient;
-}
-
-int32_t remainder(int32_t a, int32_t b)
-{
-    return idiv(static_cast<int64_t>(a), b).remainder;
-}
 
 void glyphAt(OverlayList& list, const OverlayData& data, uint16_t offset, int32_t x, int32_t y)
 {
@@ -71,68 +33,10 @@ void glyphAt(OverlayList& list, const OverlayData& data, uint16_t offset, int32_
         list.symbol(bytes, x, y);
     }
 }
+} // namespace
 
-class HudDraw
+namespace hud
 {
-public:
-    HudDraw(OverlayList& list, const OverlayData& data, const HudInputs& in, const core::fixed::TrigTables& trig)
-        : list_(list), data_(data), in_(in), trig_(trig), head_(data.hud.head())
-    {
-    }
-
-    void draw();
-
-private:
-    int32_t toPixelsX(int32_t angle) const
-    {
-        return mulDivInt(angle, data_.tables.hudAngleScaleX, kAngleUnit);
-    }
-    int32_t toPixelsY(int32_t angle) const
-    {
-        return mulDivInt(angle, data_.tables.hudAngleScaleY, kAngleUnit);
-    }
-    void glyph(uint16_t offset, int32_t x, int32_t y)
-    {
-        const std::span<uint8_t> bytes = data_.glyph(offset);
-        if (!bytes.empty())
-        {
-            list_.symbol(bytes, x, y);
-        }
-    }
-    void text(const data::HudPlace& place, std::span<const char> chars, size_t count)
-    {
-        list_.text(place.x, place.y, chars, static_cast<int32_t>(count));
-    }
-    void letter(uint8_t which, int32_t x, int32_t y, int32_t count)
-    {
-        const data::OverlayText& t = data_.tables.hudFormats[which];
-        list_.text(x, y, std::span<const char>(t.bytes.data(), t.bytes.size()), count);
-    }
-    size_t format(std::span<char> out, uint8_t which, std::initializer_list<FormatArg> args)
-    {
-        return formatText(out, data_.tables.hudFormats[which].view(),
-                          std::span<const FormatArg>(args.begin(), args.size()));
-    }
-    void scaleMark(const data::HudScaleRecord& scale, uint16_t mark, int32_t x, int32_t y, int32_t value);
-
-    void navigation();
-    void groundCross();
-    void speedAndAltitude();
-    void tapeAndFixed();
-    void letters();
-    void pitchLine();
-    void flightTime();
-    void distanceAndName();
-
-    OverlayList& list_;
-    const OverlayData& data_;
-    const HudInputs& in_;
-    const core::fixed::TrigTables& trig_;
-    const data::HudLayoutRecord& head_;
-    uint32_t elements_ = 0;
-    std::span<const char> modeName_;
-};
-
 void HudDraw::draw()
 {
     if (!data_.loaded || (in_.failures & kHudFailure) != 0)
@@ -163,17 +67,17 @@ void HudDraw::draw()
                               ? static_cast<size_t>(in_.masterMode)
                               : 0;
     modeName_ = data_.tables.masterModeNames[master];
-    if (in_.masterMode == 0)
-    {
-        navigation();
-    }
+    sensor_ = fire_.sensorOn() ? Sensor::On : Sensor::Off;
+    masterMode();
     groundCross();
     speedAndAltitude();
     tapeAndFixed();
     letters();
     pitchLine();
-    flightTime();
+    rangeScale();
+    targetData();
     distanceAndName();
+    weapon();
 
     list_.setCentre(saved.centreX, saved.centreY);
     list_.setClip(saved.clip);
@@ -238,8 +142,8 @@ void HudDraw::navigation()
     const auto clamp = [](int32_t v) { return v < -kCrossAngle ? -kCrossAngle : v >= kCrossAngle ? kCrossAngle : v; };
     const int16_t lx = static_cast<int16_t>(mulDivInt(data_.tables.hudAngleScaleX, clamp(in_.localizer), kAngleUnit));
     const int16_t ly = static_cast<int16_t>(mulDivInt(data_.tables.hudAngleScaleY, clamp(in_.glidePath), kAngleUnit));
-    int16_t across = static_cast<int16_t>(divide(int32_t{data_.tables.hudAngleScaleX} << 3, 0x19));
-    int16_t up = static_cast<int16_t>(divide(int32_t{data_.tables.hudAngleScaleY} << 3, 0x19));
+    int16_t across = zoneScaleX();
+    int16_t up = zoneScaleY();
     list_.line(lx, -up, lx, up);
     list_.line(across, ly, -across, ly);
     across = static_cast<int16_t>(across >> 1);
@@ -348,39 +252,38 @@ void HudDraw::tapeAndFixed()
 void HudDraw::letters()
 {
     list_.setFont(OverlayFont::Font8x16, data_.font8x16);
-    const int32_t sensor = in_.sensorOn ? (in_.lockHeld ? 2 : 1) : 0;
-    if (sensor != 0 && ((sensor & 1) != 0 || (in_.simClock & 4) != 0))
+    if (sensor_ == Sensor::On || (sensor_ == Sensor::LockKey && (in_.simClock & 4) != 0))
     {
-        letter(kLetterSensor, -0x72, -0x1E, 1);
+        letter(data::kHudLetterSensor, -0x72, -0x1E, 1);
     }
-    if (in_.radarSearching)
+    if (fire_.radarSearching)
     {
-        letter(kLetterRadarSearch, -0x72, -4, 1);
+        letter(data::kHudLetterRadarSearch, -0x72, -4, 1);
     }
-    else if (in_.eosSearching)
+    else if (fire_.eosSearching)
     {
-        letter(kLetterEosSearch, -0x72, -4, 1);
+        letter(data::kHudLetterEosSearch, -0x72, -4, 1);
     }
     if ((in_.hudSymbols & kHudLetterS) != 0)
     {
-        letter(kLetterS, -0x72, 0x16, 1);
+        letter(data::kHudLetterC, -0x72, 0x16, 1);
     }
     if ((in_.hudSymbols & kHudLaunchBlink) != 0)
     {
-        if (!in_.searchBlocked && in_.canFire && (in_.simClock & 4) != 0)
+        if (!fire_.gunMode && fire_.canFire && (in_.simClock & 4) != 0)
         {
-            letter(kLetterLaunchBlink, -8, 0x34, 2);
+            letter(data::kHudLetterLaunchBlink, -8, 0x34, 2);
         }
     }
     else
     {
         if ((in_.hudSymbols & kHudLaunch) != 0)
         {
-            letter(kLetterLaunch, -8, 0x34, 2);
+            letter(data::kHudLetterLaunch, -8, 0x34, 2);
         }
         if ((in_.hudSymbols & kHudBreakAway) != 0)
         {
-            letter(kLetterBreakAway, -0xC, 0x44, 3);
+            letter(data::kHudLetterBreakAway, -0xC, 0x44, 3);
         }
     }
 }
@@ -405,18 +308,6 @@ void HudDraw::pitchLine()
     list_.setPart(OverlayPart::Hud);
 }
 
-void HudDraw::flightTime()
-{
-    if ((in_.hudSymbols & kHudLaunchBlink) != 0 || (in_.hudSymbols & kHudRangeReadout) == 0)
-    {
-        return;
-    }
-    char buffer[OverlayItem::kMaxText];
-    const int16_t time = in_.flightTime;
-    const size_t n = format(buffer, kFormatFlightTime, {int32_t{time} >> 4, ((time & 0xF) * 10) >> 4});
-    text(head_.range, buffer, n);
-}
-
 void HudDraw::distanceAndName()
 {
     if ((elements_ & kElementDistance) != 0)
@@ -429,7 +320,7 @@ void HudDraw::distanceAndName()
     }
     list_.text(head_.modeName.x, head_.modeName.y, modeName_, static_cast<int32_t>(data::kModeNameBytes));
 }
-} // namespace
+} // namespace hud
 
 void drawTape(OverlayList& list, const OverlayData& data, const data::HudPlace& place, const data::HudTapeRecord& tape,
               int32_t value)
@@ -499,7 +390,7 @@ void drawTape(OverlayList& list, const OverlayData& data, const data::HudPlace& 
 
 void drawHud(OverlayList& list, const OverlayData& data, const HudInputs& in, const core::fixed::TrigTables& trig)
 {
-    HudDraw(list, data, in, trig).draw();
+    hud::HudDraw(list, data, in, trig).draw();
 }
 
 bool hudInView(int16_t centreX, int16_t centreY, const OverlayClip& clip)

@@ -95,8 +95,7 @@ constexpr const char* kPictureVertex = "attribute vec2 position;\n"
                                        "void main()\n"
                                        "{\n"
                                        "    place = spot;\n" REBORN_OVERLAY_POSITION "}\n";
-constexpr const char* kPictureFragment =
-    REBORN_OVERLAY_PRECISION
+constexpr const char* kPictureFragment = REBORN_OVERLAY_PRECISION
     "uniform sampler2D picture;\n"
     "uniform sampler2D palette;\n"
     "uniform vec2 pictureSize;\n"
@@ -314,9 +313,8 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         vectorProgram_ == 0 ? 0 : makeProgram(f, kGlyphVertex, kGlyphFragment, kGlyphAttributes, 2, log, logSize);
     atlasProgram_ =
         glyphProgram_ == 0 ? 0 : makeProgram(f, kAtlasVertex, kAtlasFragment, kAtlasAttributes, 1, log, logSize);
-    pictureProgram_ = atlasProgram_ == 0
-                          ? 0
-                          : makeProgram(f, kPictureVertex, kPictureFragment, kPictureAttributes, 2, log, logSize);
+    pictureProgram_ =
+        atlasProgram_ == 0 ? 0 : makeProgram(f, kPictureVertex, kPictureFragment, kPictureAttributes, 2, log, logSize);
     keptProgram_ =
         pictureProgram_ == 0 ? 0 : makeProgram(f, kKeptVertex, kKeptFragment, kKeptAttributes, 2, log, logSize);
     if (keptProgram_ == 0)
@@ -466,6 +464,7 @@ void ModernOverlay::restoreTarget()
 void ModernOverlay::clearAtlas()
 {
     const Functions& f = *gl_;
+    ++atlasStarts_;
     cellCount_ = 0;
     shelfX_ = shelfY_ = shelfHeight_ = 0;
     f.bindFramebuffer(kFramebuffer, atlasFramebuffer_);
@@ -554,6 +553,10 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint16_t c
     c->oversample = kAtlasOversample;
     c->oversample = across < c->oversample ? across : c->oversample;
     c->oversample = down < c->oversample ? down : c->oversample;
+    while (c->oversample > 1 && (c->width + 2) * (c->height + 2) * c->oversample * c->oversample > kLargestCell)
+    {
+        c->oversample /= 2;
+    }
     if (c->oversample < 1)
     {
         ++report_.glyphsMissing;
@@ -878,7 +881,8 @@ void ModernOverlay::drawText(const scene::OverlayItem& item, float shiftX, float
             continue;
         }
         const float gx = x + static_cast<float>(i) * static_cast<float>(width);
-        quad(mapping_.partX(part, gx - 1.0f), mapping_.y(y - 1.0f), mapping_.partX(part, gx + static_cast<float>(c->width) + 1.0f),
+        quad(mapping_.partX(part, gx - 1.0f), mapping_.y(y - 1.0f),
+             mapping_.partX(part, gx + static_cast<float>(c->width) + 1.0f),
              mapping_.y(y + static_cast<float>(c->height) + 1.0f), *c);
     }
     flushGlyphs(item);
@@ -1029,8 +1033,8 @@ bool ModernOverlay::render(Kept& kept, float px, float py, const scene::OverlayC
     const float placeBottom = (static_cast<float>(bottom) - originY) / s;
     const float fw = static_cast<float>(rw);
     const float fh = static_cast<float>(rh);
-    const std::array<float, 16> quadVertices = {0.0f, 0.0f, placeLeft, placeTop,    fw,   0.0f, placeRight, placeTop,
-                                                0.0f, fh,   placeLeft, placeBottom, fw,   fh,   placeRight, placeBottom};
+    const std::array<float, 16> quadVertices = {0.0f, 0.0f, placeLeft, placeTop,    fw, 0.0f, placeRight, placeTop,
+                                                0.0f, fh,   placeLeft, placeBottom, fw, fh,   placeRight, placeBottom};
     f.useProgram(pictureProgram_);
     f.uniform2f(pictureTargetSize_, fw, fh);
     f.uniform2f(pictureSize_, static_cast<GLfloat>(w), static_cast<GLfloat>(h));
@@ -1119,8 +1123,8 @@ void ModernOverlay::drawKept(const Kept& kept)
     const float right = left + static_cast<float>(kept.width);
     const float bottom = top + static_cast<float>(kept.height);
     // Its texture's rows from the bottom: the region's top is its last row.
-    const std::array<float, 16> quadVertices = {left,  top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
-                                                left,  bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
+    const std::array<float, 16> quadVertices = {left, top,    0.0f, 1.0f, right, top,    1.0f, 1.0f,
+                                                left, bottom, 0.0f, 0.0f, right, bottom, 1.0f, 0.0f};
     f.disable(kScissorTest);
     f.enable(kBlend);
     f.blendFunc(kOne, kOneMinusSrcAlpha);
@@ -1274,13 +1278,25 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
             cell(item.symbol.data(), kSymbolCode, item.symbol);
         }
     };
-    for (size_t i = 0; i < list.count(); ++i)
+    const auto prepareAll = [&]
     {
-        prepare(list.item(i));
-    }
-    for (size_t i = 0; i < world_->count(); ++i)
+        for (size_t i = 0; i < list.count(); ++i)
+        {
+            prepare(list.item(i));
+        }
+        for (size_t i = 0; i < world_->count(); ++i)
+        {
+            prepare(world_->item(i));
+        }
+    };
+    const uint32_t startsBefore = atlasStarts_;
+    prepareAll();
+    if (atlasStarts_ != startsBefore)
     {
-        prepare(world_->item(i));
+        // The atlas started again on the way and lost this picture's first glyphs: this picture's alone, from an empty
+        // one (traced while drawing they would have no mipmaps yet).
+        clearAtlas();
+        prepareAll();
     }
     updateMipmaps();
     restoreTarget();

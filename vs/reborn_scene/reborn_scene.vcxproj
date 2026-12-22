@@ -135,6 +135,7 @@
   <ItemGroup>
     <ClInclude Include="..\..\src\scene\Views.h" />
     <ClCompile Include="..\..\src\scene\Views.cpp" />
+    <ClCompile Include="..\..\src\scene\Padlock.cpp" />
     <ClInclude Include="..\..\src\scene\FlightViews.h" />
     <ClCompile Include="..\..\src\scene\FlightViews.cpp" />
     <ClInclude Include="..\..\src\scene\ScreenPalette.h" />
@@ -151,7 +152,9 @@
     <ClCompile Include="..\..\src\scene\OverlayData.cpp" />
     <ClInclude Include="..\..\src\scene\HudInputs.h" />
     <ClInclude Include="..\..\src\scene\Hud.h" />
+    <ClInclude Include="..\..\src\scene\HudDraw.h" />
     <ClCompile Include="..\..\src\scene\Hud.cpp" />
+    <ClCompile Include="..\..\src\scene\HudModes.cpp" />
     <ClInclude Include="..\..\src\scene\Overlay2D.h" />
     <ClCompile Include="..\..\src\scene\Overlay2D.cpp" />
     <ClInclude Include="..\..\src\scene\ObjectModels.h" />
