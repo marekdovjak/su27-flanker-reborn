@@ -1,6 +1,7 @@
 #include "sim/Stations.h"
 
 #include "core/X86.h"
+#include "sim/World.h"
 
 namespace reborn::sim
 {
@@ -122,6 +123,75 @@ int32_t Stations::select(uint32_t weapon, size_t count, const data::SimTables& t
         }
     }
     return -1;
+}
+
+namespace
+{
+constexpr uint32_t kJammerPodKind = 0x1000; // a weapon type's kind: the jammer pod
+constexpr uint8_t kEcmChanged = 0xC0;       // both of the jamming's change bits
+constexpr int32_t kDroppedStoreSteps = 0x140;
+constexpr int32_t kDroppedStoreDrag = 0x23D;
+constexpr uint32_t kDroppedStoreClears = 0x10; // a flag of the pylon's kind the store does not keep
+} // namespace
+
+uint32_t Stations::jettison(World& world, Aircraft& aircraft, int16_t& rounds)
+{
+    namespace x86 = core::x86;
+    namespace fixed = core::fixed;
+    uint32_t dropped = 0;
+    rounds = 0;
+    int16_t limit = 3;
+    const data::StationLayout& layout = world.game.weapons.stationLayouts[aircraft.typeIndex];
+    for (int16_t n = 1; n < layout.count && static_cast<size_t>(n) < kCount; ++n)
+    {
+        Station& s = station[static_cast<size_t>(n)];
+        if (s.weapon < 0)
+        {
+            ++limit;
+            continue;
+        }
+        if (n >= limit)
+        {
+            break;
+        }
+        const data::WeaponTypeData& weapon = world.game.tables.weaponTypes[static_cast<size_t>(s.weapon)];
+        const int16_t pylonKind = static_cast<int16_t>(weapon.pylonKind);
+        if (weapon.kind == kJammerPodKind)
+        {
+            aircraft.ecm = static_cast<uint8_t>((aircraft.ecm & ~(kEcmPod | kEcmPodChanged)) | kEcmChanged);
+        }
+        rounds = static_cast<int16_t>(rounds + s.count);
+        s.count = 0;
+        dropped |= 1u << n;
+
+        const fixed::Vector3s offset = fixed::toOuter(aircraft.pose.axes, layout.places[static_cast<size_t>(n)]);
+        const fixed::Vector3i at{x86::add(aircraft.pose.position.x, int32_t{offset.x}),
+                                 x86::add(aircraft.pose.position.y, int32_t{offset.y}),
+                                 x86::add(aircraft.pose.position.z, int32_t{offset.z})};
+        const fixed::Axes& axes = aircraft.pose.axes;
+        const fixed::Vector3s moving{static_cast<int16_t>(aircraft.velocity.x - x86::sar(int32_t{axes.axis[1].x}, 10)),
+                                     static_cast<int16_t>(aircraft.velocity.y - x86::sar(int32_t{axes.axis[1].y}, 10)),
+                                     static_cast<int16_t>(aircraft.velocity.z - x86::sar(int32_t{axes.axis[1].z}, 10))};
+        if (Effect* store = world.newEffect(); store != nullptr)
+        {
+            store->makeMoving(world, static_cast<uint32_t>(int32_t{pylonKind}), at, moving, kDroppedStoreSteps,
+                              kDroppedStoreDrag, 0);
+            store->droppedStore = true;
+            store->flags = (store->flags & ~kDroppedStoreClears) | kObjectWeapon;
+            world.objects.add(*store);
+        }
+        if (&aircraft == &world.player)
+        {
+            world.player.releaseStore(weapon);
+        }
+        s.weapon = -1;
+        emptied = static_cast<uint16_t>(emptied | (1u << n));
+        if (n % 2 == 0)
+        {
+            break;
+        }
+    }
+    return dropped;
 }
 
 } // namespace reborn::sim

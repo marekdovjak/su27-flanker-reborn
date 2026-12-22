@@ -8,6 +8,7 @@
 #include "data/Mission.h"
 #include "sim/Aircraft.h"
 #include "sim/Controls.h"
+#include "sim/Effect.h"
 #include "sim/Engines.h"
 #include "sim/FlightGroup.h"
 #include "sim/Navigation.h"
@@ -71,6 +72,7 @@ enum Failure : uint32_t
     kFailRightEngine = 0x80,
     kFailEngines = 0xC0,
     kFailPitot = 0x100,         // the pressure the controls feel doubled
+    kFailDecoys = 0x200,        // the decoys' dispenser: none left, Q drops none
     kFailFlightControl = 0x800, // the stick moves alpha directly
     kFailJammer = 0x1000,
     kFailWithWarning = 0x76FF, // the failures that sound the master warning: all but the pitot's, 0x800 and 0x8000
@@ -228,6 +230,13 @@ public:
     void command(World& world, uint8_t key);
     // Ejected (Ctrl+E): the controls but the throttle cleared, the flight's end 4.
     void eject(World& world);
+    // The stores (Ctrl+W): on the ground at rest after a jettison or the gear's going down (kCockpitReload) the
+    // stations loaded again from the group's record, the mass and the stores' drag summed again (the drag onto the drag
+    // there: the original's slip) and the decoys filled; in the air, rolling and pulling little, the first loaded pair
+    // of stations jettisoned (sim/Stations.h) and kCockpitReload set.
+    void storesKey(World& world);
+    // A store released from a station (the original's ReleaseStore): its mass and drag off the flight model's.
+    void releaseStore(const data::WeaponTypeData& weapon);
     // Destroyed: the wreck rolls and falls.
     void startFalling();
     // The step's last part: the regime's own (the wheels, flight, the departure, the Cobra, destroyed); 2 when the
@@ -299,6 +308,7 @@ public:
     Controls controls;
     Navigation navigation; // the master mode НАВ's computer (avionics.md "The navigation")
     uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
+    PlayerDecoys decoys;     // the decoys left (Q)
 
     // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
     // forwarded, a hit, a launch at it, its destruction: M6b..d.)

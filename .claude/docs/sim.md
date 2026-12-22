@@ -20,7 +20,8 @@ original's key messages make them, kept in the trace as its scripted controls; t
 placed in their map cells with their sensors, fire channels and mounts, the target marks, the map's hits and craters
 (M6a step 3); a unit's sensor's search, the sides' contacts and the radar warning to the player (M6a step 4); the AI
 aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"); the
-trails and the T key's smoke (M6a step 8: "Trails"). Not yet: the padlock, the ground point and the other values the
+trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
+jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"). Not yet: the padlock, the ground point and the other values the
 picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b), the
 weapons and the avionics (M6c), the keys' effects on those.
 
@@ -70,6 +71,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Collision.h`, `src/sim/Collision.cpp` — a moving object's collision check ("The collision check").
 - `src/sim/Trail.h`, `src/sim/Trail.cpp` — a trail: made, begun, its step and its origin moved; the trails' store; the T
   key's smoke ("Trails").
+- `src/sim/Effect.h`, `src/sim/Effect.cpp` — an effect: its makings, step and moves; the effects' store; the drag chute
+  and the decoys dropped; the player's decoys (`weapons.md` "Effects", "Decoys").
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer of the master mode НАВ (`avionics.md` "The
   navigation"); `src/sim/PlayerStep.cpp` runs its buttons and step in the player's update.
@@ -105,6 +108,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   (every platform) and its routines against the original's (Windows x86).
 - `tests/unit/sim/TrailTests.cpp`, `tests/unit/fsimcode/TrailOriginalTests.cpp` — the trails and the T key's smoke
   (every platform) and their routines against the original's (Windows x86).
+- `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys, the
+  jettison (every platform) and the effect's routines against the original's (Windows x86) (`weapons.md` "Tests").
 - `tests/tracks/` — the step each reference flight agrees to (`verification.md` "The simulation's gate").
 
 ## The game's data
@@ -408,8 +413,8 @@ the events:
 2. **With Ctrl or Alt**: Q ends the flight (7, the modifiers cleared); T and C clear the trims (C also centres the
    joystick: the platform's input); M shows or hides the radio's messages (cockpit `0x800`); the trim keys `;` `.`
    `,` `/` Z X held and let go; F (flaps up) and B (air brake in) only while that switch is on; E ejects; V the
-   aircraft's command. W (the stores reloaded on the ground after a jettison, or jettisoned in the air) and I (the
-   radar's cursor): **planned** (M6c). A (the time accelerated), S (the sound key: a request to the sound, "The
+   aircraft's command; W, while the player may command, the stores reloaded on the ground at rest after a jettison or
+   jettisoned in the air (`weapons.md` "Stations and their release"). I (the radar's cursor): **planned** (M6c). A (the time accelerated), S (the sound key: a request to the sound, "The
    sound's requests"), J (the controls' indicator): not the simulation's. Any other key goes on to 4.
 3. **Without them, while the player may command**: Escape ends the flight (7); 1..6 the master modes (and the button
    `0x40`); 0, Backspace, Caps Lock the button "next" (2) while held; Tab the lock (`0x10`), `` ` `` the contact
@@ -475,7 +480,8 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 | K | the Cobra, in flight within its limits (`flight-model.md` "The regimes") |
 | E, I, O, C, V | the jammer, the radar's and the EOS's search, the gun mode, the ripple: the avionics' (M6c) |
 | Home, End, Insert, Delete, in the air | the player's flight told (**read**): Home its followers to rejoin (9), End the whole flight to break off and go free (`0x10`), Insert its followers to close or open the formation (`0xB`), Delete the whole flight back to the route (`0xA`) ("AI aircraft", "The flight's messages") |
-| Q, [, ] | the decoys (M6c), the flight's attack orders (M6b) |
+| Q, in the air | the decoys: a pair every `0x20` steps while any are left and the dispenser works, sound 12 after (`weapons.md` "Decoys") |
+| [, ] | the flight's attack orders (M6b) |
 
 The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the end code 4
 (the seat, the wingmen told: **planned**, M6).
@@ -491,8 +497,8 @@ effects (`flight-model.md` "The switches").
 
 **Read**. The original's steps ask the sound for two things, at the moment they happen: a sound queued by its number
 (the gear's 5 after its move, the flaps' 6, the air brake's 7 and the drag chute's 8 before theirs, "The aircraft's
-commands"; the touchdown's 9 when the wheels' regime starts from flight; the fire control's, the decoys' and the hits'
-with M6c and M6d, the hits' with a shift, quieter by the distance), and the sound key (Ctrl+S). The sound's own rules
+commands"; the touchdown's 9 when the wheels' regime starts from flight; the decoys' 12 after their drop; the fire
+control's and the hits' with M6c and M6d, the hits' with a shift, quieter by the distance), and the sound key (Ctrl+S). The sound's own rules
 (whether it is on, the queue's limits) decide what comes of them (`audio.md`). Here the steps only write them, in their
 order, into `World::sounds` (`SoundRequests`: the latest 64 kept and the count of all written); the sound reads those it
 has not read after each frame. Nothing of the steps reads them, so no trace depends on them.
@@ -587,7 +593,8 @@ field from step 0 on):
 - Below the height `0x140` it stands on the ground: the gear down (the switches reset with the gear's whole travel
   and the clock), waypoint 0, its height the type's. Else the switches up and the waypoint given (0: 1; 0 when it has a
   leader).
-- The pilot's controls cleared ("The pilot's controls"); in the air the throttle at `0xDE8`. The autopilot: nothing
+- The decoys filled (`0x20`, `weapons.md` "Decoys"). The pilot's controls cleared ("The pilot's controls"); in the air
+  the throttle at `0xDE8`. The autopilot: nothing
   running, the gains 3 (bank) and 6 (pitch), engage, release and the altitude hold allowed (`0x23`).
 - The stations loaded from the group's extra values (a weapon type above `0x45`: the original's fatal error 6): a
   station of count 0 keeps nothing of a missile and of categories 8 and `0x10`, of a bomb whose shot is its pylon's, of
@@ -840,7 +847,7 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   over the region, then the landing again with its wingman told to rejoin) and the busy flag; 12 the flare at the
   rotation alpha down to the type's ground height; 13 on it: braking at the type's brake acceleration, the chute out,
   level and upright, the rates 0, its wingman told the leader landed (`0xD`); 14 below the speed `0x28` the chute in (a
-  type with flag `0x80` drops it); 15 stopped, the parts in, `0x50` steps; 16 then it leaves its flight and is finished.
+  type with flag `0x80` drops it: an effect, `weapons.md` "Effects"); 15 stopped, the parts in, `0x50` steps; 16 then it leaves its flight and is finished.
 - **The final**: the offset from the touchdown (type flag `0x100`: on a lane beside the axis), level; its distance
   (`+0x280`, negative past the touchdown); the bank from the distance across the runway's line (half of it, at most
   16,000) and the drift across it (the speed `<< 4` times the nose across, the product's bits 12 and 13 cleared, `>>
@@ -852,7 +859,8 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   pursuit (sideslip decaying by a sixteenth) until within `0x4B` (600 m) of its slot, its nose and the leader's within
   `0x3DD1` and `0x3C23`. Phase 3, glued: its axes a quarter of the way to its leader's flight path's (the player's: its
   flight model's pose), alpha and sideslip an eighth, the leader's rates; every 16 steps the leader's switches taken
-  over (the leader's gear down: the third of the flight splits off to land on its own, the others close up); the step
+  over (the leader's gear down: the third of the flight splits off to land on its own, the others close up; its own
+  chute on and the leader's off: its chute dropped, an effect); the step
   to its slot (the open formation behind, aside and low, narrower with the gear down; the close one tighter, straight
   back toward it when far aside) and the velocity a quarter of the way to the leader's plus it (on the ground: the
   difference whole, never down); below its leader near the ground (`0xC80` over the 4 km region) it climbs, and on the
@@ -876,8 +884,8 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   `0x10` break off and go free, `0xA` back on the route (joined and not yet ordered: the formation's break).
 - **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
   they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
-  the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoys (M6c), the radio (M6b), the
-  drag chute dropped and the wreck's effects (M6d).
+  the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its
+  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b), the wreck's effects (M6d).
 
 ### The collision check
 
@@ -935,7 +943,7 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
   order (the second at the list's head, the ids in turn); else both let go and forgotten (they age). The original keeps the two as bare pointers: one
   finished while still held (its aircraft gone from the world for 240 steps) is let go again by the next T, as here.
 - **The other trails** (the same object, made by their makers; **read**): a missile's at its launch (by an aircraft's
-  stations or a unit's mount) and from its step, a decoy's (M6c); a burning engine's (at an offset) and a destroyed
+  stations or a unit's mount) and from its step (M6c), a decoy's (built: `weapons.md` "Decoys"); a burning engine's (at an offset) and a destroyed
   aircraft's (M6d); a network game's object (with it). No AI aircraft makes a smoke trail.
 - **The store** (`TrailStore`, beside the world: `LoadOptions::trailStore`): 256 slots; a slot is used again once its
   trail has left the world (removed: id 0, not alive) and is not the player's smoke. One past them, or any without a
@@ -974,8 +982,9 @@ above `FM12`; a slot holds a mount only once it engages: M6b); a cell's object a
 makes a passing ground object whose axes it turns twice below `FM15` (its finders are the collision's box test and
 the area damage, M6d, and an attack's nearest ground object, M6b; this code makes none yet); the AI's air combat,
 attacks, rockets, missile defence and evasion, its target's choice, launches and answers to attack orders, a free
-wingman's target (the top leader the player's, or without a target: M6b, M6c); the effects and the player's damage
-(M6d); the view keys (`FM10`, `scene.md`). The sides' contacts, a sensor's search, the early-warning radar, the
+wingman's target (the top leader the player's, or without a target: M6b, M6c); an effect made moving keeps its decoy
+flags only by chance from `FM11` (built with M6c step 6, the original's routine over the four versions agrees: x86,
+`weapons.md` "Decoys"); the player's damage (M6d); the view keys (`FM10`, `scene.md`). The sides' contacts, a sensor's search, the early-warning radar, the
 trails, the airfields' approach and claim and the collision check read no version: live flight differs there only by
 the moves above.
 
@@ -1077,8 +1086,9 @@ kind, side, flags, health, position, pose axes, velocity, speed and aircraft vel
 `unit.sensor.countdown`, `unit.channel.countdown`, `unit.channel.targets`, `unit.channel.target`, `unit.mount.rounds`,
 `unit.mount.countdown`, `unit.mount.target`, `unit.launch_delay`: a combat unit's first channel and mount, any other
 unit's own; 0 for a part its class has not and for every other object), a trail's (`trail.*`: its kind, offset,
-steps, age, width, the id of the object it follows, its newest place's index and the place; 0 for every other object)
-and each side's contacts (`contacts.<side>.count` and `.hash`, sides 0..7, as `trace.md` "The other objects' fields"
+steps, age, width, the id of the object it follows, its newest place's index and the place; 0 for every other object),
+an effect's (`effect.*`: its age, time, scale, drag and fine velocity, the last 0 for one that never moves; 0 for every
+other object), the player's decoys (`player.decoys.count`, `.next_clock`) and each side's contacts (`contacts.<side>.count` and `.hash`, sides 0..7, as `trace.md` "The other objects' fields"
 gives them).
 
 ## Tests

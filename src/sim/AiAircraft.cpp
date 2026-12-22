@@ -540,10 +540,15 @@ StepResult AiAircraft::step(World& world)
         setWaypoint(world, route[waypoint].kind);
     }
 
-    // (A tail gunner's target and gun, M6b; the decoys, M6c; a missile aimed at it evaded, M6b.)
+    // (A tail gunner's target and gun, M6b.) The decoys its missile defence asked for (M6b's), when their time comes.
+    // (A missile aimed at it evaded, M6b.)
     if (decoyIn != 0)
     {
         decoyIn = sub(decoyIn, 1);
+        if (decoyIn == 0)
+        {
+            dropDecoys(world, *this);
+        }
     }
 
     collision.countdown = static_cast<int16_t>(collision.countdown - 1);

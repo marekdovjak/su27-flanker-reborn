@@ -433,7 +433,7 @@ int32_t PlayerAircraft::update(World& world)
     }
     if ((switches.on & Switches::kChute) != 0 && (speed < kChuteSlowest || speed > kChuteFastest))
     {
-        // (The chute's drop as an effect: M6.)
+        dropDragChute(world, *this);
         switches.toggle(Switches::kChute, world.clock, world.game.tables.switchTravel);
     }
     // In НАВ the navigation's step; in another master mode the fire control's (M6c step 4).

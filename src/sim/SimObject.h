@@ -13,6 +13,7 @@ class World;
 class ObjectList;
 class GroundObject;
 class Trail;
+class Effect;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -97,6 +98,11 @@ public:
     }
     // A trail (sim/Trail.h), else null.
     virtual const Trail* trail() const
+    {
+        return nullptr;
+    }
+    // An effect (sim/Effect.h), else null.
+    virtual const Effect* effect() const
     {
         return nullptr;
     }

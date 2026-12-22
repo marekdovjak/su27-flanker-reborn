@@ -1,5 +1,6 @@
 // An aircraft's weapon stations as its flight group's extra values load them (.claude/docs/sim.md "The player's
-// aircraft"): what hangs on each and how many. Firing and dropping come with the weapons (M6c).
+// aircraft"): what hangs on each and how many; the stores jettisoned (.claude/docs/weapons.md "Stations and their
+// release"). Firing and dropping come with the weapons (M6c).
 #pragma once
 
 #include "data/SimTables.h"
@@ -8,6 +9,9 @@
 
 namespace reborn::sim
 {
+
+class World;
+class Aircraft;
 
 struct Station
 {
@@ -39,6 +43,14 @@ struct Stations
     int32_t storesDrag(size_t count, const data::SimTables& tables) const;
     // The mass of the same stores, << 10 per weapon's mass times its count, summed in 32 bits.
     int32_t storesMass(size_t count, const data::SimTables& tables) const;
+
+    // The stores jettisoned (Ctrl+W in the air): those of the first loaded pair of the aircraft's layout's stations
+    // (an odd station and the even one after it; the search stops at station 3, one further for each empty station
+    // passed). Each: a jammer pod's jamming off (to send); its count added to `rounds` and 0, its bit in the result; a
+    // store jettisoned at its place (an effect of the pylon's kind moving with the aircraft's velocity less its up axis
+    // >> 10, 0x140 steps, drag 0x23D, a weapon's: finished on the ground); one store's mass and drag off the player's
+    // (the original's: one whatever the count); the station empty.
+    uint32_t jettison(World& world, Aircraft& aircraft, int16_t& rounds);
 };
 
 } // namespace reborn::sim

@@ -233,7 +233,7 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 
 | Flight | File | Mode | Steps | What it holds (**verified** 2026-12-21, read from the traces) |
 |---|---|---|---|---|
-| `AIR6` | `AIR6.TRK` | `FM10` | 7,789 | an AI Su-27 of the player's side (task 0) made at step 1 in the air, its route (waypoints 1..4), from step 1,545 its landing, gone at step 7,707 (its flight's end); the two landings' dropped drag chutes (kind `0xAE`) at steps 7,250 and 7,530; the track quits itself |
+| `AIR6` | `AIR6.TRK` | `FM10` | 7,789 | an AI Su-27 of the player's side (task 0) made at step 1 in the air, its route (waypoints 1..4), from step 1,545 its landing, gone at step 7,707 (its flight's end); the two landings' dropped drag chutes (kind `0xAE`): the player's at step 7,250, the AI's at 7,530; the track quits itself |
 | `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player's group of four in the air: three AI wingmen in formation (mode 4) from step 0; at step 1,850 the fourth flies into the ground (mode 10, destroyed; its explosion's effects, M6d), the player's smoke at 5,446..5,854, the other two landing from steps 7,200 and 7,570 |
 | `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | aerobatics with a wingman in formation from the runway (mode 4), its landing from step 5,030 |
 | `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: two pairs take off at steps 1 and 481 (a leader's take-off, its wingman's formation), the solo AI flies two points and leaves at step 62, the wingmen let go (mode 11) at 6,259; the player's side's Shilka; its two runs the same: a reference |
@@ -253,8 +253,8 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   differed there and only there, at the steps the pictures fell on; a trail's offset (never set without its flag) and
   its newest point before its first step held what memory held.
 - **The first differences past M6a**: `SWEEP1` (recorded again with the new fields): the player's navigation at step
-  70 (M6c, "The simulation's gate"), decoys dropped at step 413 (their effects and trails; the player's, **guess**:
-  M6c), its enemy's air combat at 688 and its first target at 689 (M6b); `SHIP1` and `GATTACK4` as the table says;
+  70 (M6c, "The simulation's gate"), the player's decoys dropped at step 413 (Q: a puff, two decoys and their trails,
+  `player.decoys.count` 31; M6c step 6), its enemy's air combat at 688 and its first target at 689 (M6b); `SHIP1` and `GATTACK4` as the table says;
   `KVOTCHUR`'s wingman destroyed at step 1,850 (M6d's destroyed mode and its explosion).
 - **The frames** (as "The reference frames"): `AIR6` (at the normal speed), `AIR6_ROUTE` and `KVOTCHUR_TURNS`, every
   80th step, in the views they fly in and as `<flight>-outside` with F2 at step 0, twice each, the original as shipped
@@ -282,13 +282,15 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   `AIR6` to step 57 and `AEROS_D` to step 772, where the navigation lets the autopilot's bank and pitch holds in (M6c,
   as `SWEEP1` at step 70): these two tracks are whole only with M6c's navigation. The AI aircraft, with the fields
   their later steps own noised (`trace-diff`'s noise: the player, the effects' kinds, the autopilot's three fields):
-  `AEROS_D`'s wingman and `KVOTCHUR`'s three to the end, their joins, breaks and landings with them; `AIR6`'s to the
-  end but its drag chute's effect; `AIR6_ROUTE` whole, its smoke trails with it;
+  `AEROS_D`'s wingman and `KVOTCHUR`'s three to the end, their joins, breaks and landings with them (`KVOTCHUR`'s
+  wingman's drag chute at step 7,875 with M6c step 6); `AIR6`'s to the end, its drag chute at step 7,530 with M6c step
+  6 (the chute at 7,250 is the player's); `AIR6_ROUTE` whole, its smoke trails with it;
   `SHOW_96`'s to step 6,645. `AIR6`'s frames were drawn to step 1,920 only (its flight apart from there); with M6c
-  step 3's navigation (2026-12-22) `AIR6` agrees to step 7,250 (its drag chute, M6c step 6) and `frame-AIR6` and
-  `frame-AIR6-outside` compare its 97 frames: all the same but step 4,000's 108 pixels, the view F3 at 6,160 and the
-  outside view's camera after it (the views still to build), 6,880's top row and the drag chute from 7,280 (ratchets
-  207,915 and 208,732; the outside view 1,483 and 1,483, its frames of 7,120 to 7,280).
+  step 3's navigation and step 6's drag chutes (2026-12-22) `AIR6` agrees whole and `frame-AIR6` and
+  `frame-AIR6-outside` compare its 97 frames: all the same but step 4,000's 108 pixels, the view F3 at 6,160, 6,880's
+  top row and the outside view's camera after 6,160 (the views still to build; ratchets 207,915 and 208,732); in F2
+  only steps 7,120 and 7,200 (1,349 and 1,483 pixels: the player's chute open behind it, **guess** its flutter), 7,280,
+  the chute dropped on the runway, the same.
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
   `frame-replay-<flight>` for five of them (not `AIR6`'s cockpit view); the simulation's `sim-<flight>` ("The
   simulation's gate") and the pictures' `frame-<flight>` and `app-frame-<flight>` for the live flights and their
@@ -322,9 +324,8 @@ references" (lanes 2 at once):
 - **Their noise**: each step's `time.ms`; every other field the same at every step in both runs of each (**verified**
   2026-12-22). Each flight's noise list is `field time.ms`.
 - **The time**: 4 runs, 2 at once, 1,088 s: `AIR6_LANDING` 861 s a run, `SHIP1_LIVE` 198 s.
-- **This program today** (2026-12-22, after M6a steps 7 and 8): `AIR6_LANDING` agrees to step 13,648, its drag chute
-  (an effect, M6d); with that kind noised (`where kind=0xAE`) the whole flight agrees, the AI aircraft gone at the
-  same step. `SHIP1_LIVE` agrees to step 1,328 (M6b's targets), the leader's air combat mode entered at 1,327 with it.
+- **This program today** (2026-12-22, after M6c step 6): `AIR6_LANDING` whole, the AI's drag chute dropped at step
+  13,648 as it stops (an effect) with it, the AI aircraft gone at the same step. `SHIP1_LIVE` agrees to step 1,328 (M6b's targets), the leader's air combat mode entered at 1,327 with it.
 - **The tests**: `reference-<flight>` and the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); no frames.
 
@@ -676,13 +677,13 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
-| `SWEEP1` | `--play SWEEP1.TRK` | step 413 (**verified** 2026-12-22) | step 413: the player's decoy (Q) and its trail join the list (M6c step 6); the player's state agrees to step 859, where it is hit (M6d); the player's navigation from step 70 (M6c step 3); before it every object (the radar's search and its side's contacts, the ground-alert Su-27 made at the original's step and taking off: M6a steps 4 and 6); the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | step 689 (**verified** 2026-12-22) | step 689: its enemy's air combat (M6b); the player's decoys (Q) and their trails from step 413 (M6c step 6); the player's state agrees to step 859, where it is hit (M6d); the player's navigation from step 70 (M6c step 3); before it every object (the radar's search and its side's contacts, the ground-alert Su-27 made at the original's step and taking off: M6a steps 4 and 6); the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
 | `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_CLOCK` | the same with `T_FREEF.MIS` | the whole flight (3,200 steps) | none |
 | `T_FTOFF_PICTURES` | `T_FTOFF_CLOCK`'s and `--irregular-pictures 7` | the whole flight (3,200 steps) | none |
-| `AIR6` | `--play AIR6.TRK` | step 7,250 (**verified** 2026-12-22) | step 7,250: the player's drag chute dropped as it stops (an effect, M6c step 6); the step fields agree to the end; the player's navigation from step 57 (M6c step 3); the AI aircraft agrees to step 7,250, its landing's drag chute dropped (an effect, M6d), with that effect noised to the end; 7,802 steps against the original's 7,789 (its quit) |
+| `AIR6` | `--play AIR6.TRK` | step 7,789 (**verified** 2026-12-22) | the whole track: the player's navigation from step 57 (M6c step 3), its drag chute dropped at step 7,250 and the AI aircraft's at 7,530 (M6c step 6); 7,802 steps against the original's 7,789 (its quit) |
 | `KVOTCHUR` | `--play KVOTCHUR.TRK` | step 1,857 (**verified** 2026-12-22) | step 1,857: the destroyed wingman's wreck and explosion (M6d); with the effects' kinds and the autopilot's fields noised the whole flight, the two landings with it; the player's navigation from step 1,990 (M6c step 3) agrees to the end |
 | `AEROS_D` | `--play AEROS_D.TRK` | step 5,233 (**verified** 2026-12-22) | the whole track: the player's navigation from step 772 (M6c step 3), the wingman's take-off, formation, breaks and landing |
 | `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 4,993 (**verified** 2026-12-22) | step 4,993: the simulation's generator drawn by none of the AI aircraft (every 33 steps from there; not its only unit's, the Shilka's, whose search and track fall on other steps): the player's radar tracking its lock with the EOS on (M6c, `avionics.md` "The radar and the EOS"; **read** 2026-12-22); with it and the fire control's fields noised the player's state to the end, its navigation's next mode at 6,122 (M6c step 3) and the AI to step 6,645, where an aircraft's collision check tests the map cells' objects near it (the original's 6 steps to ours 1: **guess** the box test, M6d; its look at the ground's relief agrees) |
@@ -690,7 +691,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `GATTACK4` | `--play GATTACK4.TRK` | step 243 (**verified** 2026-12-22) | step 243: the track radar's first target (M6b) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
-| `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | step 13,648 (**verified** 2026-12-22) | step 13,648: the AI's drag chute dropped as it stops (an effect, M6d); with it noised the whole flight (14,000 steps), the AI's route, landing and roll-out at 128 Hz |
+| `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | the whole flight (14,000 steps; **verified** 2026-12-22) | none: the AI's route, landing and roll-out at 128 Hz, its drag chute dropped as it stops at step 13,648 (M6c step 6) |
 | `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,328 (**verified** 2026-12-22) | step 1,328: the first pair's wingman takes the player as its target (M6b); before it every object (the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, the leader's air combat mode) |
 | `CAS_1` | `--play CAS_1.TRK` | step 702 (**verified** 2026-12-22) | step 702: the first rockets leave their pods (the player's mass and drag, the rockets as objects: M6c) |
 | `CAS_2` | `--play CAS_2.TRK` | step 269 (**verified** 2026-12-22) | step 269: the first PB-250 released (M6c) |

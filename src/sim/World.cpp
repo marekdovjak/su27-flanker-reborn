@@ -106,6 +106,38 @@ Trail* World::newTrail()
     return nullptr;
 }
 
+Effect* World::newEffect()
+{
+    if (effectStore != nullptr)
+    {
+        for (size_t i = 0; i < effectStore->effects.size(); ++i)
+        {
+            Effect& effect = effectStore->effects[i];
+            if (effectStore->made[i] && (effect.id != 0 || (effect.flags & kObjectAlive) != 0))
+            {
+                continue;
+            }
+            // A trail in the world that follows it holds it (the original's counted reference keeps the object).
+            bool held = false;
+            if (effectStore->made[i] && trailStore != nullptr)
+            {
+                for (size_t t = 0; t < trailStore->trails.size() && !held; ++t)
+                {
+                    const Trail& trail = trailStore->trails[t];
+                    held = trailStore->made[t] && trail.followed == &effect && (trail.flags & kObjectAlive) != 0;
+                }
+            }
+            if (!held)
+            {
+                effectStore->made[i] = true;
+                return &effect;
+            }
+        }
+    }
+    ++effectsNotMade;
+    return nullptr;
+}
+
 const AiAircraft* World::asAiAircraft(const SimObject* object) const
 {
     return aiStore != nullptr ? aiStore->find(object) : nullptr;
@@ -228,6 +260,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     if (trailStore != nullptr)
     {
         trailStore->reset();
+    }
+    effectStore = options.effectStore;
+    if (effectStore != nullptr)
+    {
+        effectStore->reset();
     }
     playerSmoke = {};
     applyHeader(missionHead);

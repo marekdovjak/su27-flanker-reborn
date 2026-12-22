@@ -222,6 +222,7 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\KeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\TrailTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\EffectTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\FlightModelTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TraceKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\ProgramFilesTests.cpp" />
@@ -334,6 +335,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\TrailOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\EffectOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">
