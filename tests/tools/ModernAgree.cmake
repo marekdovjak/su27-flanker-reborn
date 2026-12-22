@@ -11,6 +11,7 @@
 #   average <percent>           the world's average share
 #   overlay <percent>           the overlay's lowest share (the cockpit, the HUD, the status line)
 #   overlay-average <percent>   the overlay's average share
+#   until <step>                only the pictures before that step (optional: the shares were measured on them)
 # all raised as M5's steps land, never lowered.
 # Without the game, the reference frames or a window with OpenGL the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
@@ -28,14 +29,13 @@ if(NOT DIR OR NOT EXISTS "${run1}")
   return()
 endif()
 
-frames_until("${FRAMES}/${FLIGHT}.txt" "${run1}" "${OUT}-until/${FLIGHT}" run1)
-
 # The flight's arguments (tests/frames/<flight>.txt) and the share (tests/modern/<flight>.txt).
 file(STRINGS "${FRAMES}/${FLIGHT}.txt" lines REGEX "^args ")
 list(GET lines 0 line)
 string(REGEX REPLACE "^args " "" line "${line}")
 separate_arguments(arguments UNIX_COMMAND "${line}")
 set(share_file "${MODERN}/${FLIGHT}.txt")
+frames_until("${FRAMES}/${FLIGHT}.txt" "${run1}" "${OUT}-until/${FLIGHT}" run1 "${share_file}")
 file(STRINGS "${share_file}" lines)
 set(agree "")
 set(least_average "")
@@ -52,8 +52,8 @@ foreach(line IN LISTS lines)
     set(overlay_agree "${CMAKE_MATCH_1}")
   elseif(line MATCHES "^overlay-average ([0-9]+(\\.[0-9][0-9]?)?)$")
     set(overlay_average "${CMAKE_MATCH_1}")
-  elseif(NOT line STREQUAL "")
-    message(FATAL_ERROR "${share_file}: '${line}' is not 'agree', 'average', 'overlay' or 'overlay-average <percent>'")
+  elseif(NOT line STREQUAL "" AND NOT line MATCHES "^until [0-9]+$")
+    message(FATAL_ERROR "${share_file}: '${line}' is not 'until <step>', 'agree', 'average', 'overlay' or 'overlay-average <percent>'")
   endif()
 endforeach()
 if(agree STREQUAL "" OR least_average STREQUAL "" OR overlay_agree STREQUAL "" OR overlay_average STREQUAL "")

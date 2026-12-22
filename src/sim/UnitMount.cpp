@@ -181,7 +181,12 @@ int32_t UnitMount::launch(World& world, GroundObject& owner, int32_t& launchDela
     const Vector3s offset{low16(muzzle.x + place.x), low16(muzzle.y + place.y), low16(muzzle.z + place.z)};
     countdown = add(add(int32_t{low16(weapon.meanSpeed() >> 5)}, owner.skillDelay), countdown);
     countdown = countdown < type.delay ? type.delay : countdown;
-    antenna.bits = static_cast<uint16_t>(antenna.bits ^ static_cast<uint16_t>(1u << (rounds & 0x1F)));
+    // The round's bit of the 16: a round counted from 16 (or below 0, taken 5 bits) has none. (Not one expression:
+    // MSVC's x86 build made the 16-bit xor of the 32-bit shift a 16-bit bit test, which counts the bit modulo 16.)
+    if (const uint32_t bit = static_cast<uint32_t>(rounds) & 0x1F; bit < 16)
+    {
+        antenna.bits = static_cast<uint16_t>(antenna.bits ^ (1u << bit));
+    }
     rounds = sub(rounds, 1);
     if (rounds < 1)
     {

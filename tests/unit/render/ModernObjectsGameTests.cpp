@@ -620,8 +620,8 @@ LevelResult runLevels(Game& game, const FlightLine& line, const std::filesystem:
     }
     // Only the frames of the steps the flight's simulation agrees to (FrameFlightLimit.h).
     result.agreedSteps = reborn::test::agreedSteps(line.name);
-    const std::string manifestText =
-        reborn::test::framesBefore(std::string(manifestBytes->begin(), manifestBytes->end()), result.agreedSteps);
+    const std::string manifestText = reborn::test::framesCompared(
+        std::string(manifestBytes->begin(), manifestBytes->end()), line.name, result.agreedSteps);
     if (manifestText.find("\nstep ") == std::string::npos && manifestText.rfind("step ", 0) != 0)
     {
         result.notYet = true;

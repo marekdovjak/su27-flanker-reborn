@@ -277,8 +277,7 @@ never moves) and fine velocity (`<< 14`).
   effect has left the world (removed: id 0, not alive) and no trail in the world follows it (the original's counted
   reference keeps an object while a trail holds it). One past them, or any without a store, is counted in
   `effectsNotMade` (the headless flight logs it: the flight is not the original's).
-- **Their other makers**: the explosions and the destructions ("Hits"), a crash's and a destroyed aircraft's. The picture: the effect's two state words (0 and its age) and its scale on the drawn axes, a
-  dropped store's three words of 0 (M6c step 9).
+- **Their other makers**: the explosions and the destructions ("Hits"), a crash's and a destroyed aircraft's. The picture: `scene.md` "The bodies' state words".
 
 ## The collision's box test
 
@@ -336,7 +335,8 @@ the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 fo
   the distance `>> 11` is halved until it is within twice the damage.
 - **A crater** when the point's height `>> 5` is below the warhead's radius and the source's kind has a wreck: an entry
   of that kind in the map's cell at the source (not at the point: kept), and one in the craters' list. The original
-  leaves its heading what its memory held; here 0. The entry is there for the same explosion's damage.
+  leaves its heading what its memory held (**verified** 2026-12-22: each recorded crater is the same turned so, a
+  heading of its own in every run, `verification.md` "The pictures' ratchet"); here 0. The entry is there for the same explosion's damage.
 - A source of another computer (`0x80000`) stops here.
 - **The object hit**, when not on the ground (`0x800`), takes the damage alone. Else the damage around the point, a
   hit kept for the map, and the damage to every aircraft (`0x10000`, health above 0) nearer than the radius + 10 m;
@@ -450,7 +450,8 @@ the effects of what hit the aircraft (made in the objects' steps) and before the
 - **The count of ejections** (`PlayerAircraft::ejections`, **read**): 0 at the player's placing, 1 after its ejection.
   The original's crash turns the view outside only at 0 (step 8), and its end dialog lets the dead fly on only after an
   ejection.
-- **Left out**: its state words for the drawing and the view that follows it (M6d step 8).
+- **The picture**: its state words (`scene.md` "The bodies' state words"), the view that goes on from it (`scene.md`
+  "After an ejection and a crash").
 
 ## The smoke plume
 

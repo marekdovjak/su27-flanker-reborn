@@ -10,6 +10,7 @@
 namespace reborn::sim
 {
 
+class SimObject;
 class World;
 
 // The key codes the handler names.
@@ -61,6 +62,8 @@ enum Key : uint8_t
     kKeyNumStar = 0x37,
     kKeyF1 = 0x3B,
     kKeyF2 = 0x3C,
+    kKeyF5 = 0x3F,
+    kKeyF7 = 0x41,
     kKeyF8 = 0x42,
     kKeyF9 = 0x43,
     kKeyF10 = 0x44,
@@ -136,6 +139,14 @@ public:
     virtual void viewKey(World& world, uint8_t key) = 0;
     // A numpad key straight to the current view's command (the player's step turns the cursor buttons into them).
     virtual void viewCommand(World& world, uint8_t key) = 0;
+
+    // What else the original tells its views in a step (no state of the simulation depends on any of them):
+    // a body released from an aircraft's station (a view that follows weapons takes it when it watches the shooter),
+    virtual void weaponReleased(World&, const SimObject& /*shooter*/, SimObject& /*weapon*/) {}
+    // an ejection seat or its parachute come from `from` (the views go on with it when they watched that one),
+    virtual void seatMade(World&, const SimObject& /*from*/, SimObject& /*seat*/) {}
+    // and the player's flight over: the outside view at once.
+    virtual void flightOver(World&) {}
 
 protected:
     ~ViewKeys() = default;

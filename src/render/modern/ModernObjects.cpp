@@ -240,7 +240,6 @@ float ModernObjects::groundUnder(int32_t x, int32_t z)
 
 void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion)
 {
-    buildSeed_ = seed_;
     drawCount_ = 0;
     markCount_ = 0;
     entryCount_ = 0;
@@ -248,6 +247,18 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     lastEntryCount_ = 0;
     levelCount_ = 0;
     report_ = ObjectsReport{};
+    const bool smoothed =
+        motion != nullptr && motion->report().smoothed && motion->objectCount() == snapshot.objectCount;
+    // The random shapes (an explosion's, a flutter) new every half step, about as often as the original draws a
+    // picture: at every refresh they would blur.
+    const uint64_t moment =
+        smoothed ? uint64_t{motion->momentSteps()} * 2 + (motion->momentFraction() >> 15) : UINT64_MAX;
+    if (moment == UINT64_MAX || moment != seedMoment_)
+    {
+        buildSeed_ = seed_;
+    }
+    seed_ = buildSeed_;
+    seedMoment_ = moment;
     if (models_ == nullptr || meshes_ == nullptr || tables_ == nullptr || !snapshot.viewDrawn)
     {
         return;
@@ -255,7 +266,6 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     snapshot_ = &snapshot;
     cameraAt_ = camera.position;
     camera_ = &camera;
-    const bool smoothed = motion != nullptr && motion->report().smoothed && motion->objectCount() == snapshot.objectCount;
     const sim::TimeOfDayState& t = smoothed ? motion->timeOfDay() : snapshot.timeOfDay;
     if (smoothed)
     {
@@ -295,9 +305,30 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     markSize_ = side(kFarGlyph);
 
     trailVertexCount_ = 0;
+    // The picture's moment from the snapshot's step (the smoke rises between the steps).
+    const float steps =
+        smoothed ? static_cast<float>(int64_t{motion->momentSteps()} - static_cast<int64_t>(snapshot.timeSteps)) +
+                       static_cast<float>(motion->momentFraction()) / 65536.0f
+                 : 0.0f;
+    for (size_t i = 0; i < snapshot.plumeCount; ++i)
+    {
+        const scene::DrawnPlume& smoke = snapshot.plumes[i];
+        const size_t at = static_cast<size_t>(smoke.followed);
+        if (smoothed && smoke.followed >= 0 && at < snapshot.objectCount)
+        {
+            const Vec3 source = camera.relativeSmoothed(motion->object(at).position);
+            plume(smoke, steps, &source, camera);
+            continue;
+        }
+        plume(smoke, steps, nullptr, camera);
+    }
     for (size_t i = 0; i < snapshot.objectCount; ++i)
     {
         const scene::DrawnObject& object = snapshot.objects[i];
+        if (object.plume >= 0)
+        {
+            continue;
+        }
         if (object.trail >= 0 && static_cast<size_t>(object.trail) < snapshot.trailCount)
         {
             const scene::DrawnTrail& ribbon = snapshot.trails[static_cast<size_t>(object.trail)];
@@ -437,7 +468,7 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     if (type.drawDistance < kNearKinds &&
         static_cast<float>(distance) > static_cast<float>(type.drawDistance >> 1) * sizeFactor_)
     {
-        if ((object.flags & sim::kObjectAircraft) == 0)
+        if (!object.farMark)
         {
             return;
         }
@@ -490,6 +521,15 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
         const Vec3 b1 = frame.axes[1];
         frame.axes[0] = Vec3{cp * b0.x + sp * b1.x, cp * b0.y + sp * b1.y, cp * b0.z + sp * b1.z};
         frame.axes[1] = Vec3{cp * b1.x - sp * b0.x, cp * b1.y - sp * b0.y, cp * b1.z - sp * b0.z};
+    }
+    if (object.modelScale != 0)
+    {
+        // An effect made with a scale.
+        const float scale = object.modelScale / kOne;
+        for (Vec3& axis : frame.axes)
+        {
+            axis = Vec3{axis.x * scale, axis.y * scale, axis.z * scale};
+        }
     }
     frame.origin = at;
     std::array<uint8_t, 2 * scene::kModelStateWords> bytes{};
@@ -692,6 +732,198 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, c
         trailVertexCount_ += 6;
     }
     ++report_.trails;
+}
+
+// A smoke plume in this renderer's own way (render-modern.md "The smoke plumes"): the original's column of puffs (its
+// places, sizes, colours and patterns; classic's WorldSmoke.cpp) in floats, the age going on between the steps, so it
+// rises evenly instead of by an eighth of a puff a step; a puff's opacity follows, and the last one comes gradually.
+void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* source, const ModernCamera& camera)
+{
+    constexpr float kDenseFirst = 14.0f;
+    constexpr float kThinFirst = 12.0f;
+    constexpr uint8_t kDarkColour = 0xE;
+    constexpr uint8_t kDarkUnder = 0xC;
+    constexpr uint8_t kThinColour = 0x8;
+    constexpr float kFullPattern = static_cast<float>(data::kFillPatterns - 1);
+    float age = static_cast<float>(p.age) + steps;
+    if (p.age < 0 || p.age > 0x7FFF)
+    {
+        return; // (the original's: an older one draws nothing)
+    }
+    age = age < 0.0f ? 0.0f : age;
+    float size = static_cast<float>(p.size);
+    Vec3 at = source != nullptr ? *source : camera.relative(p.position);
+    const float reach = size * 256.0f * static_cast<float>(settings_.distance == 0 ? 1u : settings_.distance);
+    if (dot(at, at) > reach * reach)
+    {
+        return;
+    }
+    // From a puff to the next, what that grows by, and the two ways the thin smoke sways.
+    const auto times = [](const Vec3& v, float by) { return Vec3{v.x * by, v.y * by, v.z * by}; };
+    const auto sum = [](const Vec3& a, const Vec3& b) { return Vec3{a.x + b.x, a.y + b.y, a.z + b.z}; };
+    Vec3 along{0.0f, size, 0.0f};
+    Vec3 growth{0.0f, size * 0.25f, size * 0.25f};
+    Vec3 sway{size * 0.25f, 0.0f, 0.0f};
+    Vec3 swayAcross{0.0f, 0.0f, size * 0.25f};
+    float grow = 1.0f / 8.0f;
+    float darkStep = 10.0f;
+    float darkLast = kDenseFirst;
+    if (p.rising)
+    {
+        const Vec3 way{-static_cast<float>(p.velocity.x), -static_cast<float>(p.velocity.y),
+                       -static_cast<float>(p.velocity.z)};
+        along = dot(way, way) > 0.0f ? times(unit(way), size) : Vec3{};
+        growth = times(along, 0.25f);
+        const auto axis = [&](size_t k)
+        {
+            const core::fixed::Vector3s& a = p.axes.axis[k];
+            return times(Vec3{a.x / kOne, a.y / kOne, a.z / kOne}, size * 0.5f);
+        };
+        sway = axis(1);
+        swayAcross = axis(2);
+        grow = 1.0f / 16.0f;
+        darkStep = 4.0f;
+        darkLast = 6.0f;
+    }
+    const int32_t whole = static_cast<int32_t>(age);
+    const float part = (static_cast<float>(whole & 7) + (age - static_cast<float>(whole))) / 8.0f;
+
+    struct Puff
+    {
+        Vec3 at;
+        float size = 0.0f;
+        float dense = 0.0f;
+        float share = 1.0f;
+        bool thin = false;
+    };
+    std::array<Puff, 24> puffs{};
+    size_t count = 0;
+    puffs[count++] = Puff{at, size, kDenseFirst, 1.0f, false};
+    at = sum(at, times(along, part));
+    size *= 1.0f + grow * part;
+    float dense = kDenseFirst;
+    bool thin = false;
+    for (int32_t left = (whole >> 3) - 1; left > 0 && dense > 0.0f && count < puffs.size(); --left)
+    {
+        const float step = thin ? 1.0f : darkStep;
+        Puff& puff = puffs[count++];
+        puff.at = at;
+        if (thin)
+        {
+            const int32_t turn = left & 3;
+            puff.at = sum(at, times(turn == 0 || turn == 3 ? sway : swayAcross, turn < 2 ? 1.0f : -1.0f));
+        }
+        puff.size = size;
+        puff.dense = dense - step * part;
+        puff.dense = puff.dense < 0.0f ? 0.0f : puff.dense;
+        puff.share = left == 1 ? part : 1.0f;
+        puff.thin = thin;
+        if (!thin && dense < darkLast)
+        {
+            thin = true;
+            dense = kThinFirst;
+        }
+        else
+        {
+            dense -= step;
+        }
+        at = sum(at, along);
+        along = sum(along, growth);
+        size *= 1.0f + grow;
+    }
+    // The farthest first (translucent, over each other).
+    std::array<uint8_t, 24> order{};
+    for (size_t i = 0; i < count; ++i)
+    {
+        size_t k = i;
+        const float depth = dot(camera.axes[2], puffs[i].at);
+        for (; k > 0 && dot(camera.axes[2], puffs[order[k - 1]].at) < depth; --k)
+        {
+            order[k] = order[k - 1];
+        }
+        order[k] = static_cast<uint8_t>(i);
+    }
+    for (size_t i = 0; i < count; ++i)
+    {
+        const Puff& s = puffs[order[i]];
+        const float place = s.dense + 1.0f > kFullPattern ? kFullPattern : s.dense + 1.0f;
+        const size_t lower = static_cast<size_t>(place);
+        const size_t upper = lower + 1 < data::kFillPatterns ? lower + 1 : lower;
+        const float share =
+            patternShare(lower) + (place - static_cast<float>(lower)) * (patternShare(upper) - patternShare(lower));
+        const float pattern = static_cast<float>((static_cast<int32_t>(s.dense) & 0xC) + 2); // the original's
+        if (s.thin)
+        {
+            puff(s.at, s.size, kThinColour, s.share * share, pattern, camera);
+        }
+        else
+        {
+            puff(s.at, s.size, kDarkUnder, s.share, kFullPattern, camera);
+            puff(s.at, s.size, kDarkColour, s.share * share, pattern, camera);
+        }
+    }
+}
+
+// One puff facing the eye: in the smooth look a soft disc, in the flat one the original's eight-cornered polygon in its
+// pattern. The original draws it as if it stood four of its sizes nearer, so the ground does not cut it: moved so far
+// along the line of sight, as large on the target as before.
+void ModernObjects::puff(const Vec3& at, float radius, uint8_t colour, float share, float pattern,
+                         const ModernCamera& camera)
+{
+    constexpr float kSoftEdge = 1.15f; // the soft disc's edge over the original's, whose fall-off begins inside it
+    constexpr float kFar = 59.0f / 64.0f;
+    constexpr float kNear = 17.0f / 64.0f;
+    constexpr float kBevelAcross = 24.0f / 64.0f;
+    constexpr float kBevelDown = 42.0f / 64.0f;
+    constexpr float kNearer = 4.0f;
+    constexpr float kLeastShare = 0.25f; // of its distance, at the nearest
+    float depth = 0.0f;
+    if (share <= 0.0f || !inView(camera, at, radius * kSoftEdge, depth) || depth <= kNearest)
+    {
+        return;
+    }
+    float nearer = 1.0f - kNearer * radius / depth;
+    nearer = nearer < kLeastShare ? kLeastShare : nearer;
+    const bool soft = look_ == Look::Smooth;
+    constexpr size_t kCorners = 8;
+    const std::array<std::array<float, 2>, kCorners> octagon = {{{kFar, kNear},
+                                                                 {kBevelAcross, kBevelDown},
+                                                                 {-kBevelAcross, kBevelDown},
+                                                                 {-kFar, kNear},
+                                                                 {-kFar, -kNear},
+                                                                 {-kBevelAcross, -kBevelDown},
+                                                                 {kBevelAcross, -kBevelDown},
+                                                                 {kFar, -kNear}}};
+    const std::array<std::array<float, 2>, 4> square = {{{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}}};
+    const size_t corners = soft ? square.size() : octagon.size();
+    if (trailVertexCount_ + 3 * (corners - 2) > trailVertices_.size())
+    {
+        ++report_.leftOut;
+        return;
+    }
+    const auto corner = [&](size_t i) -> TrailVertex
+    {
+        const std::array<float, 2>& c = soft ? square[i] : octagon[i];
+        const float across = radius * (soft ? kSoftEdge : 1.0f) * nearer;
+        const Vec3& right = camera.axes[0];
+        const Vec3& down = camera.axes[1];
+        const float x = c[0] * across;
+        const float y = c[1] * across;
+        return TrailVertex{Vec3{at.x * nearer + x * right.x + y * down.x, at.y * nearer + x * right.y + y * down.y,
+                                at.z * nearer + x * right.z + y * down.z},
+                           static_cast<float>(kEngineColourBase + colour),
+                           share,
+                           pattern,
+                           soft ? c[0] : 0.0f,
+                           soft ? c[1] : 0.0f};
+    };
+    for (size_t i = 1; i + 1 < corners; ++i)
+    {
+        trailVertices_[trailVertexCount_++] = corner(0);
+        trailVertices_[trailVertexCount_++] = corner(i);
+        trailVertices_[trailVertexCount_++] = corner(i + 1);
+    }
+    ++report_.puffs;
 }
 
 float ModernObjects::patternShare(size_t pattern) const

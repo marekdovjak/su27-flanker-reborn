@@ -70,7 +70,7 @@ enum Failure : uint32_t
     kFailRadar = 0x1,         // the radar: off, I does nothing
     kFailRadarWarning = 0x2,  // the radar warning: no more of its lamps
     kFailEos = 0x4,           // the EOS: off, O does nothing
-    kFailLaunchWarning = 0x8, // no more of the launch's warning
+    kFailLaunchWarning = 0x8, // the missile launch warning: silent
     kFailHydraulics = 0x10,   // no flaps, air brake or gear; the lift at most 0x340
     kFailAutopilot = 0x20,    // the pitch control's damping left out
     kFailLeftEngine = 0x40,
@@ -85,16 +85,24 @@ enum Failure : uint32_t
     kFailWithWarning = 0x76FF, // the failures that sound the master warning: all but the pitot's, 0x800 and 0x8000
 };
 
-// What a hit asks of the picture (the cockpit's shake: M6d's step 8): the picture counts it down itself, so the steps
-// only write it, as the sound's requests.
-struct HitShake
+// The cockpit's shake (flight-model.md "The cockpit's shake"): so many pictures more, counted down by the views at each
+// picture (sim.md "What the simulation reads from the picture": nothing but the next shake depends on it). A hit
+// always sets it; the loads of the flight and the Cobra's angle only while it does not shake, looked at every 32
+// steps and at each step after a shake they set.
+struct CockpitShake
 {
-    static constexpr int16_t kLight = 5; // pictures, by a damage under kStrongDamage
+    static constexpr int16_t kLight = 5; // a hit's pictures, by a damage under kStrongDamage
     static constexpr int16_t kStrong = 9;
     static constexpr int32_t kStrongDamage = 11;
+    static constexpr int16_t kLoads = 2;
+    static constexpr int16_t kCobra = 3;
+    static constexpr int16_t kTouchdown = 3;
+    static constexpr int32_t kLoadsEvery = 32; // steps
 
-    uint32_t asked = 0;   // the hits since the flight began
-    int16_t pictures = 0; // the last one's
+    int16_t pictures = 0;
+    int32_t loadsIn = 0;    // steps to the next look at the loads (its first at once)
+    uint32_t hits = 0;      // the hits since the flight began
+    bool strongHit = false; // one of kStrong since the last picture (the palette reddened in a view of the cockpit)
 };
 
 // The cockpit's flags (PlayerAircraft::cockpit) the flight model and the keys set or read.
@@ -341,7 +349,7 @@ public:
     uint32_t failures = 0; // the systems failed (Failure)
     uint16_t cockpit = 0;  // the cockpit's flags (CockpitFlag)
     int16_t ejections = 0; // of the flight (1 at most)
-    HitShake hitShake;
+    CockpitShake shake;
     Warnings warnings; // the warnings (their sounds: audio)
     RadarWarning radarWarning;
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held

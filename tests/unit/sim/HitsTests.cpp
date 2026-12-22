@@ -6,6 +6,7 @@
 #include "sim/AiAircraft.h"
 #include "sim/Collision.h"
 #include "sim/Hits.h"
+#include "sim/Sensors.h"
 #include "sim/Trail.h"
 #include "sim/World.h"
 
@@ -569,7 +570,7 @@ PlayerAircraft& hitPlayer(World& world, uint32_t seed)
     world.random.seed(seed);
     world.player.health = 80;
     world.player.failures = 0;
-    world.player.hitShake = {};
+    world.player.shake = {};
     world.player.id = 1;
     return world.player;
 }
@@ -596,8 +597,8 @@ TEST_CASE("hits: a hit on the player goes through its systems until one stands")
     CHECK(world.random.state() == random.state());
     CHECK(world.systemStrengths[drawn[0]] == 6);
     CHECK(player.failures == 0);
-    CHECK(player.hitShake.asked == 1);
-    CHECK(player.hitShake.pictures == 5);
+    CHECK(player.shake.hits == 1);
+    CHECK(player.shake.pictures == 5);
 
     // 22: the first two fail, the third keeps 8; the strong shake.
     hitPlayer(world, kSeed);
@@ -609,7 +610,8 @@ TEST_CASE("hits: a hit on the player goes through its systems until one stands")
     CHECK(world.systemStrengths[drawn[1]] == 0);
     CHECK(world.systemStrengths[drawn[2]] == 8);
     CHECK(player.failures == ((1u << drawn[0]) | (1u << drawn[1])));
-    CHECK(player.hitShake.pictures == 9);
+    CHECK(player.shake.pictures == 9);
+    CHECK(player.shake.strongHit);
 
     // 10 to the last: it has none left but works on, and a second system is drawn for nothing.
     hitPlayer(world, kSeed);
@@ -623,7 +625,7 @@ TEST_CASE("hits: a hit on the player goes through its systems until one stands")
     player.health = 0;
     player.receive(world, {0, 1, kMessageDamaged, 22});
     CHECK(world.random.state() == kSeed);
-    CHECK(player.hitShake.asked == 0);
+    CHECK(player.shake.hits == 0);
 }
 
 TEST_CASE("hits: the draws of a hit on the player end: 16 from FM15 on, before it with no strength left")
@@ -729,4 +731,17 @@ TEST_CASE("hits: a world without the hits' store counts what it does not keep")
     damageObject(world, jet, 1, 0);
     CHECK(world.destructionsNotMade == 2);
     CHECK(world.events.first() == nullptr);
+}
+
+TEST_CASE("hits: a missile launched at the player lights its warning, not with the warning system failed")
+{
+    World& world = freshWorld();
+    PlayerAircraft& player = hitPlayer(world, 1);
+    player.warnings = {};
+    player.receive(world, {0, 1, kMessageLaunched, 0});
+    CHECK((player.warnings.bits & Warnings::kLaunchBit) != 0);
+    player.warnings = {};
+    player.failures = kFailLaunchWarning;
+    player.receive(world, {0, 1, kMessageLaunched, 0});
+    CHECK((player.warnings.bits & Warnings::kLaunchBit) == 0);
 }

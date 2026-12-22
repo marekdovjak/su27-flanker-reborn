@@ -88,6 +88,7 @@ add_executable(reborn_unit_tests
   unit/scene/HudModesTests.cpp
   unit/scene/InstrumentsTests.cpp
   unit/scene/PadlockTests.cpp
+  unit/scene/WeaponViewsTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
@@ -110,24 +111,24 @@ endif()
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   enable_language(ASM_MASM)
   set_source_files_properties(unit/fsimcode/OriginalCall.asm PROPERTIES COMPILE_OPTIONS /safeseh)
+  # Its cases run in parts, a ctest each (below), so that they share the time: the original keeps its state at fixed
+  # addresses, one program can run one case at a time only. A new file goes into a part here, or it is not built;
+  # the parts take about the same time (100 to 130 s on a loaded notebook), the longest file alone.
+  set(fsimcode_parts ai ai-combat fire-control pipeline math rest)
+  set(fsimcode_ai Ai)
+  set(fsimcode_ai-combat AiCombat)
+  set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
+  set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
+  set(fsimcode_math FixedMath RandomPose Ground Trail)
+  set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
-    unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp
-    unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
-    unit/fsimcode/GroundOriginalTests.cpp unit/fsimcode/FlightModelOriginalTests.cpp
-    unit/fsimcode/TimeOfDayOriginalTests.cpp unit/fsimcode/SunOriginalTests.cpp
-    unit/fsimcode/CockpitViewOriginalTests.cpp unit/fsimcode/AiOriginalTests.cpp
-    unit/fsimcode/AiOriginalAircraft.h unit/fsimcode/AiCombatOriginalTests.cpp
-    unit/fsimcode/TrailOriginalTests.cpp
-    unit/fsimcode/EffectOriginalTests.cpp unit/fsimcode/WeaponsOriginalTests.cpp
-    unit/fsimcode/HitsOriginalTests.cpp
-    unit/fsimcode/RasteriserOriginalTests.cpp
-    unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/HudDrawOriginalTests.cpp unit/fsimcode/PadlockOriginalTests.cpp
-    unit/fsimcode/InstrumentsOriginalTests.cpp
-    unit/fsimcode/SoundOriginalTests.cpp
-    unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp
-    unit/fsimcode/FireControlOriginalTests.cpp)
+    unit/fsimcode/AiOriginalAircraft.h)
+  foreach(part IN LISTS fsimcode_parts)
+    foreach(file IN LISTS fsimcode_${part})
+      target_sources(reborn_unit_tests PRIVATE unit/fsimcode/${file}OriginalTests.cpp)
+    endforeach()
+  endforeach()
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -172,7 +173,33 @@ reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
 # needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.
 target_compile_options(reborn_unit_tests PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:$<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>>")
-add_test(NAME unit COMMAND reborn_unit_tests)
+# In parts at the same time, a ctest each, started before the short tests (COST): `unit-tracks-<n>`, the game's tracks
+# played to their end, a quarter each; on Windows x86 `unit-original-<part>`, the original's routines (the files' lists
+# above); `unit` all the rest. `unit-parts` checks that no case is left out.
+set(unit_track_parts 4) # unit/sim/WorldGameTests.cpp kTrackParts
+set(unit_rest "--test-case-exclude=*tracks played to their end*")
+if(fsimcode_parts)
+  list(APPEND unit_rest "--source-file-exclude=*fsimcode*")
+endif()
+add_test(NAME unit COMMAND reborn_unit_tests ${unit_rest})
+set(unit_parts unit)
+list(JOIN unit_rest "@" unit_filters)
+foreach(part RANGE 1 ${unit_track_parts})
+  set(filter "--test-case=*tracks played to their end*part ${part} of ${unit_track_parts}")
+  add_test(NAME unit-tracks-${part} COMMAND reborn_unit_tests ${filter})
+  list(APPEND unit_parts unit-tracks-${part})
+  string(APPEND unit_filters "|${filter}")
+endforeach()
+foreach(part IN LISTS fsimcode_parts)
+  list(TRANSFORM fsimcode_${part} REPLACE "^(.+)$" "*fsimcode?\\1OriginalTests.cpp" OUTPUT_VARIABLE files)
+  list(JOIN files "," files)
+  add_test(NAME unit-original-${part} COMMAND reborn_unit_tests "--source-file=${files}")
+  list(APPEND unit_parts unit-original-${part})
+  string(APPEND unit_filters "|--source-file=${files}")
+endforeach()
+set_tests_properties(${unit_parts} PROPERTIES COST 1000 TIMEOUT 900)
+add_test(NAME unit-parts COMMAND ${CMAKE_COMMAND} "-DTESTS=$<TARGET_FILE:reborn_unit_tests>"
+  "-DPARTS=${unit_filters}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/UnitParts.cmake)
 
 # tools/trace-diff on traces and noise lists written by reborn_trace_samples (the fixture), each case with its exit code
 # and the line it must print (tools/ExpectExit.cmake; .claude/docs/trace.md "trace-diff").
@@ -342,7 +369,7 @@ if(TARGET frame-diff)
     b-missing.txt)
   frame_diff_test(manifest-noise 0 "Note: not in A's pair.*2 frames compared, 0 differ" --manifest --pair pair.txt a.txt
     b-noisy.txt)
-  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view or file" --manifest bad.txt a.txt)
+  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view, file, random or refreshed" --manifest bad.txt a.txt)
   # --rgb: a frame against an RGB picture (the modern renderer's), the share of the pixels whose colours agree.
   frame_diff_test(rgb-same 0 "Colours .world.: 3072 pixels compared, 3072 agree .100.00%.; 0 left out.*The same: 100.00% agree, at least 100.00% wanted"
     --rgb a.bmp rgb-same.bmp)
@@ -503,8 +530,8 @@ endif()
 # builds"). Without the game or the reference frames each test is reported as skipped. M6a's live flights' frames
 # (AIR6_ROUTE, KVOTCHUR_TURNS and their outside views) have frame-* and app-frame-* from M6a step 1, their modern-* with
 # M6a step 9; AIR6's and its outside view's from M6c step 3, its player's navigation (verification.md "M6a's
-# references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9, up to their first weapon's
-# release (`until` in their files, tools/FramesUntil.cmake; verification.md "M6c's references").
+# references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9 (what their files
+# say, tools/FramesUntil.cmake; verification.md "M6c's references").
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside

@@ -1,7 +1,20 @@
-# PINPOINT-outside: PINPOINT.TRK played in the outside view F2 from step 0 (FM10), compared before step 722, where the
-# guided bomb leaves (the released weapons: M6c step 5; `until` rises with them). The pictures' ratchet
-# (verification.md "The pictures' ratchet"), never raised. 2026-12-22, M6c step 9: 9 frames in the outside view.
+# PINPOINT-outside: PINPOINT.TRK played in the outside view F2 from step 0 (FM10), the whole track, in the evening: the
+# guided bomb and the missile leaving, their explosions and smoke. The pictures' ratchet (verification.md "The
+# pictures' ratchet"), never raised. 2026-12-22, M6c step 9: the 22 frames the same. `refreshed`: the original refreshed
+# the time of day a step before step 1,120's picture, this program five (every 9th picture of its own count).
+# `random`, `craters`: what the original's run 1 had before its pictures and its frames do not record, found by
+# reborn-headless --find-random (scene.md "The drawing's random numbers"): the explosions' and the smoke's random
+# corners and the craters' headings then come out the same as in the recording, so its world is compared alone.
 args --play PINPOINT.TRK --view outside
-until 722
+refreshed 1120 1225120
+random 1120 25067
+random 1200 38471
+random 1280 48299
+random 1360 50405
+random 1520 52681
+random 1600 54571
+random 1680 85856
+craters 5888
+alone world
 allow 0
 allow-final 0

@@ -140,8 +140,8 @@ void WorldDraw::drawObjects(bool afterGround)
 }
 
 // SimObject_draw: nothing for a kind without a model, beyond its draw distance or out of view; a kind drawn nearer
-// than 20,000 is beyond half of it a dot (a pixel beyond three quarters, else a glyph), an aircraft only; else the
-// model in the drawn pose, with the object's state words.
+// than 20,000 is beyond half of it a dot (a pixel beyond three quarters, else a glyph), an aircraft or a guided body
+// only; else the model in the drawn pose, with the object's state words.
 void WorldDraw::drawObject(const scene::DrawnObject& object)
 {
     if (object.trail >= 0)
@@ -149,6 +149,14 @@ void WorldDraw::drawObject(const scene::DrawnObject& object)
         if (static_cast<size_t>(object.trail) < view_->trails.size())
         {
             drawTrail(view_->trails[static_cast<size_t>(object.trail)]);
+        }
+        return;
+    }
+    if (object.plume >= 0)
+    {
+        if (static_cast<size_t>(object.plume) < view_->plumes.size())
+        {
+            drawPlume(view_->plumes[static_cast<size_t>(object.plume)]);
         }
         return;
     }
@@ -175,7 +183,7 @@ void WorldDraw::drawObject(const scene::DrawnObject& object)
     }
     if (type.drawDistance < kNearKinds && x86::sar(int32_t{type.drawDistance}, 1) < distance)
     {
-        if ((object.flags & sim::kObjectAircraft) == 0)
+        if (!object.farMark)
         {
             return;
         }
@@ -226,6 +234,16 @@ void WorldDraw::drawObject(const scene::DrawnObject& object)
     {
         fixed::turnHeading(models_->trig->tables(), model.pose.axes, int32_t{object.turnHeading});
         fixed::turnPitch(models_->trig->tables(), model.pose.axes, int32_t{object.turnPitch});
+    }
+    // An effect made with a scale: the composed axes times it.
+    if (object.modelScale != 0)
+    {
+        for (Vector3s& axis : model.pose.axes.axis)
+        {
+            axis = {low16(fixed::mulShift14(int32_t{axis.x}, int32_t{object.modelScale})),
+                    low16(fixed::mulShift14(int32_t{axis.y}, int32_t{object.modelScale})),
+                    low16(fixed::mulShift14(int32_t{axis.z}, int32_t{object.modelScale}))};
+        }
     }
     model.stateCount = object.stateCount;
     for (size_t i = 0; i < object.states.size() && i < object.stateCount; ++i)

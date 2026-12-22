@@ -690,6 +690,18 @@ TEST_CASE("frame: the manifest")
     CHECK(manifest.parse("") == FrameManifestError::None);
     CHECK(manifest.count() == 0);
 
+    // What the original had before a picture and its frame does not record.
+    REQUIRE(manifest.parse("craters 224,65535,0 # by the flight's order\n"
+                           "step 80 random 5281 refreshed 1225120\n"
+                           "step 160\n") == FrameManifestError::None);
+    CHECK(manifest.entry(0).random == std::optional<uint32_t>(5281));
+    CHECK(manifest.entry(0).refreshed == std::optional<uint32_t>(1225120));
+    CHECK_FALSE(manifest.entry(1).random);
+    CHECK_FALSE(manifest.entry(1).refreshed);
+    REQUIRE(manifest.craterHeadings().size() == 3);
+    CHECK(manifest.craterHeadings()[0] == 224);
+    CHECK(manifest.craterHeadings()[1] == -1);
+
     const auto error = [&](std::string_view text)
     {
         const FrameManifestError result = manifest.parse(text);
@@ -704,6 +716,11 @@ TEST_CASE("frame: the manifest")
     CHECK(error("step 1 step 2") == FrameManifestError::Twice);
     CHECK(error("step 1 view a view b") == FrameManifestError::Twice);
     CHECK(error("step 1 file a file b") == FrameManifestError::Twice);
+    CHECK(error("step 1 random 1 random 2") == FrameManifestError::Twice);
+    CHECK(error("step 1 random x") == FrameManifestError::BadStep);
+    CHECK(error("step 1 refreshed -1") == FrameManifestError::BadStep);
+    CHECK(error("craters 65536\nstep 1") == FrameManifestError::BadHeadings);
+    CHECK(error("craters 1,x\nstep 1") == FrameManifestError::BadHeadings);
     CHECK(error("step 1 view a/b") == FrameManifestError::BadName);
     CHECK(error("step 1 file ../a.bmp") == FrameManifestError::BadName);
     CHECK(error("step 1 file c:a.bmp") == FrameManifestError::BadName);

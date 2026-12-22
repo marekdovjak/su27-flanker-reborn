@@ -262,6 +262,8 @@ void SmoothMotion::refresh(const scene::FrameSnapshot& latest, int64_t sinceFram
     report_.newStep = newStep;
     poseCount_ = newest.objectCount;
     timeOfDay_ = newest.timeOfDay;
+    lagOlder_ = lagNewer_ = 0;
+    lagShare_ = 1.0;
     if (way_ == SmoothWay::Interpolate)
     {
         interpolate(momentUs, stepUs);
@@ -324,6 +326,9 @@ void SmoothMotion::interpolate(double momentUs, double stepUs)
     const double newerUs = scene::stepTimeUs(newer);
     const double t = newerUs > olderUs ? clampTo((at - olderUs) / (newerUs - olderUs), 0.0, 1.0) : 1.0;
     report_.drawnUs = olderUs + t * (newerUs - olderUs);
+    lagOlder_ = back;
+    lagNewer_ = back - 1;
+    lagShare_ = t;
     if (t < 1.0)
     {
         timeOfDay_ = older.timeOfDay;
@@ -353,6 +358,12 @@ void SmoothMotion::predict(double momentUs, double stepUs, bool newStep)
     const bool haveBefore = kept_ >= 2;
     const scene::FrameSnapshot& before = frames_[entry(1)];
     const double stepsApart = haveBefore ? static_cast<double>(newest.stepClock - before.stepClock) : 0.0;
+    if (stepsApart > 0.0)
+    {
+        // A lagging camera a step behind: from the step before to the latest while its poses go on to the next.
+        lagOlder_ = 1;
+        lagShare_ = clampTo(ahead, 0.0, 1.0);
+    }
     // The moment the poses shown at the last refresh stood for, from the latest step (back to the step before it:
     // several steps can come between two refreshes).
     const double lastAhead = clampTo((lastDrawnUs_ - newestUs) / stepUs, -stepsApart, reachUs / stepUs);
@@ -400,6 +411,28 @@ void SmoothMotion::predict(double momentUs, double stepUs, bool newStep)
     }
 }
 
+void SmoothMotion::lagCamera(const scene::CameraSubject& subject, sm::Vec3d& offset, sm::Axes3d& look) const
+{
+    const auto subjectAt = [&](size_t back) -> const scene::CameraSubject*
+    {
+        const scene::CameraSubject& s = frames_[entry(back)].camera.subject;
+        return s.lags && s.id == subject.id ? &s : nullptr;
+    };
+    const scene::CameraSubject* from = subjectAt(lagOlder_);
+    const scene::CameraSubject* to = subjectAt(lagNewer_);
+    sm::Quat a;
+    sm::Quat b;
+    if (from == nullptr || to == nullptr || !sm::quatFromAxes(axesOf(from->look), a) ||
+        !sm::quatFromAxes(axesOf(to->look), b))
+    {
+        return;
+    }
+    const sm::Vec3d before = positionOf(from->offset);
+    const sm::Vec3d after = positionOf(to->offset);
+    offset = before + lagShare_ * (after - before);
+    look = sm::axesFromQuat(sm::slerp(a, b, lagShare_));
+}
+
 void SmoothMotion::composeCamera(const scene::FrameSnapshot& snapshot)
 {
     camera_ = snapshot.camera;
@@ -423,8 +456,12 @@ void SmoothMotion::composeCamera(const scene::FrameSnapshot& snapshot)
         return;
     }
     const sm::SmoothPose& s = poses_[index];
-    const sm::Vec3d offset = positionOf(subject.offset);
-    const sm::Axes3d look = axesOf(subject.look);
+    sm::Vec3d offset = positionOf(subject.offset);
+    sm::Axes3d look = axesOf(subject.look);
+    if (subject.lags)
+    {
+        lagCamera(subject, offset, look);
+    }
     if (subject.turnsWithIt)
     {
         // The eye and the look in the subject's axes.
@@ -456,7 +493,7 @@ void SmoothMotion::composeCamera(const scene::FrameSnapshot& snapshot)
 void SmoothMotion::turnToLook(const scene::FrameSnapshot& snapshot)
 {
     const scene::OutsidePlacement& placed = snapshot.camera.outside;
-    if (!snapshot.viewDrawn || snapshot.view != scene::ViewKind::Outside || !placed.placed)
+    if (!snapshot.viewDrawn || snapshot.view == scene::ViewKind::Cockpit || !placed.placed)
     {
         return;
     }

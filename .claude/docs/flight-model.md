@@ -211,8 +211,24 @@ the system's number):
 - **A wingman's hit**: in formation it passes its message to its top leader (`sim.md` "AI aircraft"). A hit names no
   sender, so a leading player takes it as its own and its own systems are damaged, its health not (the original's slip,
   **verified** by x86 for the message as it comes).
-- **The shake** is the picture's: 5 pictures for a damage under 11, else 9 (then the palette darkens too in a view of the
-  cockpit: **read**). The steps read nothing of it, so they only ask for it (`hitShake`); drawn with M6d step 8.
+- **The shake**: 5 pictures for a damage under 11, else 9 ("The cockpit's shake").
+
+## The cockpit's shake
+
+**Read**; a hit's pictures **verified** by x86 (`HitsOriginalTests.cpp`). The step sets how many pictures the cockpit still
+shakes (`PlayerAircraft::shake`), the views count them down, one a picture in any view, and draw it (`scene.md` "The
+cockpit's shake"):
+
+| Cause | Pictures | When |
+|---|---|---|
+| the loads | 2 | in flight, looked at every 32 steps and at each step after a shake they set: the pressure (`qScaled`) above 10,000; above `0x1194` with the flaps or the air brake out; alpha beyond ±`0x42D` with the pressure above `0x46` |
+| the Cobra | 3 | in its first phase, alpha above `0x42D` |
+| the touchdown | 3 | the first wheel down |
+| a hit | 5, or 9 from a damage of 11 | always; the others only while it does not shake |
+
+The start of a Cobra stops it. A hit of 11 and more also throws the palette to the red's end in the cockpit (the fade
+level `-0x200`, `scene.md` "The palette"), from where it comes back. Nothing of the step reads the pictures left but the
+loads' and the Cobra's next shake (`sim.md` "What the simulation reads from the picture").
 
 ## The player destroyed
 
@@ -223,7 +239,7 @@ and `0x800` off, the seat (`weapons.md` "The ejection seat"), the end code 4, it
 
 ## Not yet
 
-The alerts, the cockpit's shaking drawn (a hit's: M6d step 8), the radio.
+The radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.

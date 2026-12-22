@@ -60,9 +60,10 @@ struct WorldView
     // The objects of the object list in its order with their drawn poses and state words; the one whose cockpit is
     // shown is not drawn (its kind 0 while the cockpit's scene is drawn).
     std::span<const scene::DrawnObject> objects{};
-    // The trails the objects name (DrawnObject::trail), the cells the flight changed with their objects and the
-    // units' state words (FrameSnapshot's).
+    // The trails and the smoke plumes the objects name (DrawnObject::trail, ::plume), the cells the flight changed with
+    // their objects and the units' state words (FrameSnapshot's).
     std::span<const scene::DrawnTrail> trails{};
+    std::span<const scene::DrawnPlume> plumes{};
     std::span<const scene::DrawnCell> cells{};
     std::span<const scene::DrawnCellEntry> cellEntries{};
     std::span<const int16_t> unitWords{};
@@ -144,6 +145,12 @@ public:
         return tables_;
     }
 
+    // The drawing's random numbers from here on: those after the first `count` from FSIM.LBB's seed (they go on with
+    // every picture drawn otherwise).
+    void setRandomCount(uint32_t count);
+    // How many were drawn since that seed (walked: for a picture or two).
+    uint32_t randomCount() const;
+
     // The camera as the last picture prepared it (its scale and half sizes are the frames' inputs).
     const Camera& camera() const
     {
@@ -161,8 +168,9 @@ private:
         int16_t pattern = 0;
         int16_t symbol = -1; // a points item's dot symbol, -1: markers
         int16_t count = 0;   // points, or dots
-        int16_t x = 0;       // an image's, a glyph's or a pixel's place
+        int16_t x = 0;       // an image's, a glyph's or a pixel's place, a puff's centre
         int16_t y = 0;
+        int16_t size = 0;   // a puff's
         uint32_t first = 0; // its points (x, y) or dots (symbol, x, y) in the arena; a model's item
     };
 
@@ -212,6 +220,9 @@ private:
     bool changedInSubBlock(uint16_t z, uint16_t x) const;
     // Trail_draw (WorldTrails.cpp).
     void drawTrail(const scene::DrawnTrail& trail);
+    // SmokePlume_draw and its items' drawing (WorldSmoke.cpp).
+    void drawPlume(const scene::DrawnPlume& plume);
+    void drawPuff(const Item& item, Painter& painter);
     void drawModelItem(const ModelItem& item, Painter& painter);
     void drawModel(const data::ModelShape& shape, const ColourSlots* colours, int32_t lod);
     void drawParts(const data::ModelShape& shape, const data::ModelFace& part, ColourSlots colours);

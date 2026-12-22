@@ -22,6 +22,12 @@ constexpr int32_t kLeastPerMass = 0xF;  // the pressure per mass the regimes div
 constexpr int32_t kSlowPressure = 0xE1; // the scaled pressure below which the controls weaken
 constexpr int32_t kNearAirfield = 48000;
 constexpr int32_t kOneG = 0x80;
+// The loads that shake the cockpit: the scaled pressure above the first, above the second with the flaps or the
+// airbrake out, or the angle of attack above this one with some pressure.
+constexpr int32_t kShakeAboveQ = 10000;
+constexpr int32_t kShakePartsAboveQ = 0x1194;
+constexpr int32_t kShakeAboveAlpha = 0x42D;
+constexpr int32_t kShakeAlphaAboveQ = 0x46;
 
 int32_t divide(int32_t a, int32_t b)
 {
@@ -196,7 +202,18 @@ int32_t PlayerAircraft::flight(World& world)
     const TrigTables trig = world.game.trigTables();
     const int32_t absAlpha = magnitude16(alpha);
     const int32_t perMass4 = shl(pressurePerMass, 2);
-    // (The cockpit's load alert every 32 steps: with the cockpit, M6c.)
+    shake.loadsIn = sub(shake.loadsIn, 1);
+    if (shake.loadsIn <= 0 && shake.pictures == 0)
+    {
+        shake.loadsIn = CockpitShake::kLoadsEvery;
+        if (qScaled > kShakeAboveQ ||
+            (qScaled > kShakePartsAboveQ && (switches.on & (Switches::kFlaps | Switches::kAirbrake)) != 0) ||
+            (absAlpha > kShakeAboveAlpha && qScaled > kShakeAlphaAboveQ))
+        {
+            shake.pictures = CockpitShake::kLoads;
+            shake.loadsIn = 1;
+        }
+    }
     if (pressurePerMass < kLeastPerMass)
     {
         pressurePerMass = kLeastPerMass;
@@ -501,7 +518,7 @@ int32_t PlayerAircraft::flight(World& world)
             world.flightEnd = kFlightCrashed;
             return 2;
         }
-        // (The cockpit's touchdown alert: M6c.)
+        shake.pictures = CockpitShake::kTouchdown;
         path.axis[1] = {0, kOne14, 0};
         path.axis[2].y = 0;
         path.axis[0].y = 0;
@@ -673,7 +690,12 @@ int32_t PlayerAircraft::cobra(World& world)
     }
     if (cobraPhase == 0)
     {
-        // (The cockpit's alert above 0x42D: M6c.)
+        shake.loadsIn = sub(shake.loadsIn, 1);
+        if (shake.loadsIn <= 0 && shake.pictures == 0 && a > kShakeAboveAlpha)
+        {
+            shake.pictures = CockpitShake::kCobra;
+            shake.loadsIn = 1;
+        }
         if (alpha >= 0x1000)
         {
             cobraPhase = add(cobraPhase, 1);

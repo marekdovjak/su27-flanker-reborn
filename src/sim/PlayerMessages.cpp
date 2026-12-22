@@ -95,8 +95,9 @@ void PlayerAircraft::hitSystems(World& world, int32_t damage)
     {
         return;
     }
-    ++hitShake.asked;
-    hitShake.pictures = damage < HitShake::kStrongDamage ? HitShake::kLight : HitShake::kStrong;
+    ++shake.hits;
+    shake.pictures = damage < CockpitShake::kStrongDamage ? CockpitShake::kLight : CockpitShake::kStrong;
+    shake.strongHit = shake.strongHit || damage >= CockpitShake::kStrongDamage;
     uint32_t failed = 0;
     int32_t left = damage;
     for (int32_t draws = 1;; ++draws)

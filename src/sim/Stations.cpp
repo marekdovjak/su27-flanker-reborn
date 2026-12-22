@@ -15,6 +15,7 @@ bool Stations::load(const std::array<uint32_t, kCount>& extra, const data::SimTa
 {
     station = {};
     emptied = 0;
+    gunFired = 0;
     for (size_t n = 0; n < kCount; ++n)
     {
         const uint32_t index = extra[n] >> 16;
@@ -281,7 +282,8 @@ void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject* t
         }
         if (n == 0)
         {
-            emptied = static_cast<uint16_t>(emptied | 1u); // (the gun's firing bit of the picture: M6c step 9)
+            emptied = static_cast<uint16_t>(emptied | 1u);
+            gunFired = world.clock + 1u;
         }
         if (s.weapon >= 0)
         {
@@ -292,6 +294,10 @@ void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject* t
         if (DropBody* body = world.newDropBody(); body != nullptr)
         {
             body->make(world, aircraft, place, slot, target);
+            if (world.viewKeys != nullptr)
+            {
+                world.viewKeys->weaponReleased(world, aircraft, *body);
+            }
             world.objects.add(*body);
         }
         spend(world, aircraft, s.weapon);
@@ -330,6 +336,10 @@ void Stations::launch(World& world, Aircraft& aircraft, int32_t n, SimObject* ta
         const core::fixed::Vector3s& place =
             world.game.weapons.stationLayouts[aircraft.typeIndex].places[static_cast<size_t>(n)];
         body->make(world, aircraft, place, aircraft.pose.axes.axis[0], *target, slot, nullptr);
+        if (world.viewKeys != nullptr)
+        {
+            world.viewKeys->weaponReleased(world, aircraft, *body);
+        }
         world.objects.add(*body);
         if (Trail* trail = world.newTrail(); trail != nullptr)
         {

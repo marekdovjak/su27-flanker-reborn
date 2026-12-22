@@ -312,6 +312,7 @@ WorldView viewWith(int32_t ahead, uint32_t flags = reborn::sim::kObjectAircraft)
     o.id = 7;
     o.kind = kKind;
     o.flags = flags;
+    o.farMark = (flags & reborn::sim::kObjectAircraft) != 0;
     o.drawn.position = {v.pose.position.x, v.pose.position.y, v.pose.position.z + ahead};
     o.drawn.axes = fixed::identityAxes();
     v.objects = g_objects;
@@ -498,4 +499,54 @@ TEST_CASE("world objects: a part drawn moved, hidden by its slot's bit; the shad
     view.cameraFlags = 0;
     drawInto(shadow, view);
     CHECK(modelPolygons() == 1);
+}
+
+TEST_CASE("world objects: a smoke plume's puffs, dark at its source, thin above, none past its distance")
+{
+    Sample s;
+    WorldDraw& draw = freshDraw(s, 10000);
+    static reborn::scene::DrawnPlume plume;
+    plume = {};
+    plume.size = 20;
+    const auto drawnAt = [&](int32_t ahead, int32_t age)
+    {
+        WorldView v = viewWith(ahead);
+        reborn::scene::DrawnObject& o = g_objects[0];
+        plume.position = o.drawn.position;
+        plume.age = age;
+        o.kind = 0;
+        o.flags = 0;
+        o.farMark = false;
+        o.plume = 0;
+        v.plumes = {&plume, 1};
+        drawInto(draw, v);
+    };
+    const auto puffs = [](uint8_t colour, uint8_t fill)
+    {
+        size_t n = 0;
+        for (size_t i = 0; i < g_kept.count; ++i)
+        {
+            const Primitive& p = g_kept.all[i];
+            n += p.kind == PrimitiveKind::Polygon && p.colour == colour && p.fill == fill ? 1 : 0;
+        }
+        return n;
+    };
+    constexpr uint8_t kDark = kColourBase + 0xE;
+    constexpr uint8_t kThin = kColourBase + 0x8;
+    // Its source's puff alone until 8 steps are over; then one more every 8 steps.
+    drawnAt(4000, 7);
+    CHECK(puffs(kDark, 1) == 1);
+    CHECK(puffs(kThin, 2) == 0);
+    drawnAt(4000, 64);
+    CHECK(puffs(kDark, 1) == 3);
+    CHECK(puffs(kThin, 2) == 5);
+    // At most 3 dark ones and 12 thin ones, however old.
+    drawnAt(4000, 2000);
+    CHECK(puffs(kDark, 1) == 3);
+    CHECK(puffs(kThin, 2) == 12);
+    // Past 256 times its size, and before its first step: none.
+    drawnAt(12000, 64);
+    CHECK(puffs(kDark, 1) + puffs(kThin, 2) == 0);
+    drawnAt(4000, -1);
+    CHECK(puffs(kDark, 1) + puffs(kThin, 2) == 0);
 }

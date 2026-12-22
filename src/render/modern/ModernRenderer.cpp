@@ -302,6 +302,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     };
 
     // The objects of the picture, and the palette they are shaded through.
+    objects_.setLook(look_);
     objects_.build(snapshot, camera, &motion_);
     lap(report_.objectsUs);
     report_.objects = objects_.report();
