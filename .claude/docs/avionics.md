@@ -20,7 +20,7 @@ trigger's choice of a station, the keys' effects on them, the jammer's switch, w
 key handler (`sim.md` "The keys"), the autopilot's own step (`flight-model.md` "The controls and the autopilot"), the
 stations' loading (`sim.md` "The player's aircraft"), the weapons' objects and the hits (`weapons.md`), the sensors of
 the ground units and the sides' contacts (`sim.md` "A sensor's search"), the HUD's drawing (`scene.md` "The HUD"), the
-other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the AI's own weapons and targets (M6b).
+other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the AI's own weapons and targets (`ai.md`).
 
 ## Key Files
 
@@ -267,6 +267,7 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 | Aim mode 9 | yes | none before its first bomb | |
 | Aim mode 10 | yes, but its ground object | `PINPOINT`, `PINPOINT_LIVE` | |
 | The trigger up to the release | yes | the first shot of `CAS_1` to `CAS_3`, `GATTACK1` to `GATTACK3`, `PINPOINT`, `SHIP1`, `CAS_1_LIVE` and `PINPOINT_LIVE`: its step, the rounds, the shot's clock, the ready and selected stations the same; every shot of the attack demos | the neighbour, the ripple, the KAB alone, out of rounds |
+| The file's version in the lock and the track (`weapons.md` "Live flight's branches") | yes, over the four versions | `SHOW_96` (`FM10`), `PINPOINT_LIVE` (`FM15`) | |
 | Ctrl+W's selection, a reload's, the failures, the jammer's key, the joystick's buttons | no: **read** | `AEROS_D`'s button for C (step 4,933) | yes |
 
 **Open**: this program computes the ground radar's point at every picture in ЗЕМЛЯ with the ground radar searching; the

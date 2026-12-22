@@ -1,0 +1,5 @@
+# OUCH: the track OUCH.TRK of the CD's New missions played (FM11): a bomber and its escorts, the player and its wingman
+# against them (M6b step 3); its path in the game folder. The first difference, step 1: the bomber's attack mode, its
+# escort's air combat (M6b steps 5 and 7).
+args --play "New missions/MISSIONS/MISC/OUCH.TRK"
+until 1

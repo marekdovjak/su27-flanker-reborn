@@ -378,6 +378,12 @@ public:
     {
         return groundStore->mounts[index];
     }
+    // The mount's place in that list; a free slot for a reload (null when all wait: counted in the store).
+    size_t unitMountIndex(const UnitMount& mount) const
+    {
+        return static_cast<size_t>(&mount - groundStore->mounts.data());
+    }
+    MountReload* newMountReload();
     size_t groundObjectCount() const
     {
         return groundStore != nullptr ? groundStore->objectCount : 0;

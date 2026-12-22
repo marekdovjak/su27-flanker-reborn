@@ -171,8 +171,13 @@ _Last updated: 2026-12-19_
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 - **M6c step 7 — the hits on the ground**: ✅ Done (2026-12-22). The box test, the explosion, the damage,
   the destruction, the plume; called by step 5's weapons, the attack demos whole.
+- **M6c step 8 — M6c in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version was built, x86
+  the same; the three live flights whole. `weapons.md` "Live flight's branches".
 - **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
   sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
+- **M6b's steps written** (2026-12-22, below); its facts read, `ai.md`.
+- **M6b steps 1 and 2 — the ground units' targets and fire**: ✅ Done (2026-12-22) but their x86 tests, open: `GATTACK4`
+  whole (243 before); a combat unit only by tests on hand-worked values until a recorded one fires. `ai.md`.
 
 ## M0: the Symbian question
 
@@ -964,6 +969,81 @@ views (`frame-*` at 0) and `modern-agree-*` holds for them; every track of the g
 first cause (none left empty by a missing AI aircraft); the same on every platform; the worst step on the E7 fits the
 budget (M6a's gate).
 
+### M6b: the computer's opponents: what the units and the AI aircraft decide
+
+What is there: the ground units placed with their channels and mounts, their sensors' searches and the sides' contacts,
+the draw a contact gets (M6a); the AI aircraft flying their route modes, the pursuit's manoeuvres, the messages of a
+flight, its stations and its decoys' countdown (M6a, M6c); every weapon's object with its launch from a unit's mount or
+an aircraft's station (`GuidedBody::make`, `Shell::makeAimed`, `gunLead`: M6c); the hits, the crash, the ejection (M6d);
+the references' fields `ai.*`, `unit.channel.*`, `unit.mount.*`.
+
+What M6b needs from the original (**read** 2026-12-22; the facts in `ai.md`, planned):
+
+- **The ground units**: the fire channels' targets (slots), the contact offered to a channel, the track and its messages,
+  the mount or launcher chosen, the missile's launch zone and the gun's burst, the reload, a SAM site's hand-over between
+  radars and launchers.
+- **The AI aircraft**: the radar modes, the search for a target and the answer to an attacker, the lock, the missile, the
+  gun; the modes 3 (air combat), 5 and 6 (attacks), 7 (rockets), 8 (anti-radar), 9 (AWACS), 12 (missile defence); the
+  pursuit's load and its ground branch; the target handed through a flight; the threat, evasion and decoys; the claims
+  of ground targets; the tail gunner.
+- **The player's side of it**: the attack orders ([ and ]), the radio's calls, the F9 view's next target.
+
+**The boundary**: `ai.md` owns when and at what; the weapons once fired are `weapons.md`'s, the hits M6d's, the radar
+screen and `fc.point*` M6e's (`SHIP1` from 319 leaves them out until then). The drawing of the state words is here (step
+10), a weapon's own picture and sound M6c step 9's. Nothing here waits for a part not built.
+
+**The reference flights** (`verification.md` "M6b's references", recorded in step 3). Existing ones first: `GATTACK4` (a
+SAM site at the player, whole at 515), `SWEEP1` (one AI's air combat), `SHIP1` and `SHIP1_LIVE` (two pairs, the orders
+`0xE` and `0xF`, a ship's gun and missile), `T_A2A` (three AI destroyed, `FM11`), `SHOW_96`. The new ones:
+
+| Flight | Mode | What it is for |
+|---|---|---|
+| `ROCKETS`, `ROCKETS_LIVE` | `FM11`, `FM15` | a gun unit alone against the player: no AI |
+| `T_S300` | `FM10` | a SAM site for a whole track: no AI |
+| `SWEEP3` | `FM10` | two pairs of fighters: targets shared in a flight, decoys |
+| `SWEEP1_LIVE` | `FM15` | one fighter's air combat in a live file |
+| `SWEEP4_LIVE` | `FM15` | four against four: the attack orders, targets shared, the missile defence (12), an AWACS (9) |
+| `OUCH` | `FM11` | a bomber's attack (5), escorts |
+| `T_DSHIP` | `FM11` | the AWACS (9), ten aircraft's air combat (its ships never fire, no AI attacks them) |
+| `PGM_1` | `FM11` | every attack (5, 6, 7, 8), the wingmen let go, guns and missile units that fire |
+| `S_LEAD_LIVE` | `FM15` | everything at once in a live file: 19 AI aircraft, 59 units |
+
+The rockets' waypoint (6) and the tail gunners are in long tracks only (`URBACK`; `2IFBYSEA`), a reload's end in none
+recorded. `New missions` is the player's own folder: the tests skip without it.
+
+The steps (1 and 2 need nothing new; 3 can go beside any; 4 before 5; 6 needs 5; 7 needs 4; 8 needs 5; 9 needs all
+before it; 10 can begin after 2):
+
+1. **The ground units' targets** (`sim`: `UnitChannel`, `GroundUnitSteps`): the slots, the contact offered, the track, the
+   aim, the mount or launcher chosen, both classes' scans and steps. Checked: `GATTACK4` past 243, x86. Docs: `ai.md`, `sim.md`.
+   **Done** (2026-12-22), x86 open.
+2. **The mounts' fire** (`sim`: `UnitMount`, the reload's event): both aims, the launch, the burst, the reload, the
+   state words. Checked: `GATTACK4` whole, `SHIP1`'s ship as far as its aircraft agree; x86. Docs: `ai.md`, `scene.md`.
+   **Done** (2026-12-22), x86 open; the state words' aims with step 10; `SHIP1`'s ship first fires past its air combat.
+3. **The references of M6b recorded** (the harness): the table's flights. Docs: `verification.md`.
+   **Done** (2026-12-22): ten flights, `T_A2A` M6d's; `T_S300`, `ROCKETS` and `ROCKETS_LIVE` whole, the others to an AI's
+   first decision.
+4. **An AI's target and weapons** (`sim`: `AiWeapons`): the radar modes, the search, the answer, the lock, the missile,
+   the gun. Checked: x86; with step 5 `T_A2A` from step 1. Docs: `ai.md`.
+5. **Air combat** (`sim`: mode 3, the pursuit's load, the attack order in a formation, the messages 1, 6, 8, `0xE`, `0xF`,
+   `0x11`, `0x12`). Checked: `SWEEP1`, `SWEEP1_LIVE`, `T_A2A` whole, `SHIP1`, `SHIP1_LIVE`; x86. Docs: `ai.md`,
+   `sim.md`.
+6. **A missile evaded** (`sim`: `AiDefence`, mode 12, the message 7 and `0x13`, the decoys' countdown). Checked:
+   `SWEEP3` (its first difference, 486), `SHIP1_LIVE` whole; x86. Docs: `ai.md`.
+7. **The attacks on the ground** (`sim`: `AiAttack`, modes 5, 6, 7, 8, the claims and their event, the weapon chosen at a
+   waypoint, the pursuit's ground branch). Checked: `OUCH`, `PGM_1`; x86. Docs: `ai.md`.
+8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `SWEEP4_LIVE`, `T_DSHIP`; x86.
+   Docs: `ai.md`, `sim.md` "The keys".
+9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Checked: `S_LEAD_LIVE`. Docs:
+   `ai.md`.
+10. **The picture of it** (`scene`, both renderers, `audio`): the units' antennae, the gun's bit, the turrets, F9, the
+    radio's boxes, its sounds if any. Checked: `frame-*`, `modern-agree-*`; x86 for the words. Docs: `scene.md`, `render-*.md`.
+11. **Everywhere, and the phones' budget**: the new `sim-*` on every platform, the worst step of `T_DSHIP`. Docs:
+    `verification.md`.
+
+Done when: `GATTACK4`, `SWEEP1`, `T_A2A`, `SHIP1_LIVE` and step 3's flights agree whole with the original (`SHIP1` but
+the radar screen's point), every mode and unit class is checked by x86 or a flight, and no "M6b" is left in the code.
+
 ### M6c: avionics and weapons, with M6d's hits on the ground
 
 What is there from M6a: the world, its objects, events and messages, the step of both modes; the ground units and the
@@ -1051,6 +1131,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    destruction's stages, the smoke plume, the box test. Checked: the seven attack demos whole; x86. Docs: `weapons.md`.
 8. **M6c in live flight** (`sim`): its branches by the file's version and the weapons' 128 Hz moves, an audit as M6a
    step 7. Checked: `AIR6_NAV`, `CAS_1_LIVE`, `PINPOINT_LIVE` whole. Docs: `avionics.md`, `weapons.md`.
+   **Done** (2026-12-22): every branch was built, each checked by x86 but the view keys; `weapons.md` "Live flight's branches".
 9. **The picture and the sound of the weapons** (`scene`, both renderers, `audio`): the HUD's master modes, the
    helmet sight, the padlock, the weapons' and effects' state words, the sounds 10..16. Checked: the new `frame-*`,
    `modern-agree-*`, the independence tests. Docs: `scene.md`, `render-*.md`, `audio.md`.

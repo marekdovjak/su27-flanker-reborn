@@ -109,14 +109,15 @@ bool turnAntenna(const sim::World& world, const sim::Antenna& antenna, int16_t t
     return true;
 }
 
-// A mount's antenna (WeaponMount_drawState): with a target the aim of its gun or launcher (M6b: not yet, so it looks
-// where it searches) and on; without one heading 0, the search's pitch, off.
+// A mount's antenna (WeaponMount_drawState): with a target the aim of its gun or launcher (M6b step 10: not yet, so it
+// looks where it searches) and on; without one heading 0, the search's pitch, off.
 bool mountWords(const sim::World& world, const sim::UnitMount& mount, std::span<int16_t> states, size_t& count)
 {
-    return turnAntenna(world, mount.antenna, 0, kAntennaSearchPitch, mount.target != 0, states, count);
+    return turnAntenna(world, mount.antenna, 0, kAntennaSearchPitch, mount.target.get() != nullptr, states, count);
 }
 
-// A fire channel's antenna (FireChannel_drawState): to its targets' aim (M6b), without them where it searches; off.
+// A fire channel's antenna (FireChannel_drawState): to its targets' aim (M6b step 10), without them where it searches;
+// off.
 bool channelWords(const sim::World& world, const sim::UnitChannel& channel, std::span<int16_t> states, size_t& count)
 {
     return turnAntenna(world, channel.antenna, 0, kAntennaSearchPitch, false, states, count);

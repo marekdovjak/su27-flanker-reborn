@@ -789,7 +789,8 @@ A ground unit (`unitStateWords`; the original's units' `drawState`; **read** 202
 **verified** by the original's `Antenna_turn`): each antenna turned on a copy towards its aim by at most `0x100` a
 step since it last turned (at most `0x7F` steps; the heading the shortest way in 14 bits), its bit 0 set while it
 follows a target and cleared with the gun's `0x200` otherwise, its three words (bits, heading, pitch); without a
-target the aim is heading 0, pitch `0x1C7` (M6a: no unit has a target yet; the aims and the gun's bit come with M6b).
+target the aim is heading 0, pitch `0x1C7`. **Planned** (M6b step 10): the aims at a target; until then a mount with one
+keeps the search's aim with its bit 0 set.
 The side's word is the third of the side's kinds' tables (`data.md` "FSIM.LBB as data") at the unit's side.
 
 | Class | Words |
@@ -802,7 +803,7 @@ The side's word is the third of the side's kinds' tables (`data.md` "FSIM.LBB as
 | SAM site, plain object | none |
 
 The original's drawing writes the turned antennae back; the copies give the same words while the aim does not move
-(M6a). With M6b's aims the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
+(as today). With the aims at a target the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
 or the same stateless turn from the last picture's state.
 
 ## Tests

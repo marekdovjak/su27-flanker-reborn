@@ -23,15 +23,16 @@ aircraft made by their flight groups and flying their route at both modes of tim
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
 hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"). Not yet: the ground point and the other values the
-picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b)
-and the keys' effects on those.
+picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b,
+`ai.md`) and the keys' effects on those.
 
 ## Scope
 
 Owns: `src/sim/` (the ground's heights: `map.md`), what the simulation does with the game's data and a mission, the
 order of a step, which fields of the trace the simulation writes. Does not own: the files' formats (`mission.md`,
 `data.md`, `lbb.md`, `map.md`), the trace's format and `trace-diff` (`trace.md`), the reference flights and the gate
-(`verification.md`), the command line that runs a flight (`app.md`), the fixed-point math (`core.md`).
+(`verification.md`), the command line that runs a flight (`app.md`), the fixed-point math (`core.md`), what the ground
+units and the AI aircraft decide (`ai.md`).
 
 ## Key Files
 
@@ -655,7 +656,7 @@ handled as the load reads it, in the file's order (`readUnitRecord`):
   | Class | Its parts | Its step |
   |---|---|---|
   | SAM site (`0x10`) | its skill; no kind, health 0, its flags exactly `0x2000` (not on the ground: no cell) | below |
-  | 1 combat unit (the guns, the SAM vehicles, every ship) | a sensor, every mount, every fire channel, the launch delay 0; its skill 0 | with health: its sensor's search (a draw of its skill + 1 for each contact; the engage on 0, M6b), each channel's track, the launch delay counted down to -1 |
+  | 1 combat unit (the guns, the SAM vehicles, every ship) | a sensor, every mount, every fire channel, the launch delay 0; its skill 0 | with health: its sensor's search (a draw of its skill + 1 for each contact, on 0 offered to a channel), each channel's track, the launch delay counted down to -1, its targets and mounts (`ai.md` "A combat unit") |
   | 2 launcher | the first mount | none (its SAM site's) |
   | 3 launcher with a radar | the first fire channel and the first mount | none |
   | 4 search radar | a sensor | none (its SAM site searches with it) |
@@ -699,12 +700,12 @@ handled as the load reads it, in the file's order (`readUnitRecord`):
   and system with the target flag within 160,000 (the query's order): its launchers (at most 11) and radars (at most
   5). Each step: the launch delay counted down to -1; with launchers its search radar's search (without one, every 128 steps
   (the clock's low 7 bits 0), its side's contacts: the enemy aircraft whose reported place is within its sensor type's
-  track range `>> 1` and beyond its track minimum); for each contact a draw of its skill + 1, the engage on 0 (M6b); each radar's first channel's track; (the targets, M6b). When the clock's low
+  track range `>> 1` and beyond its track minimum); for each contact a draw of its skill + 1, on 0 it is offered to the radars; each radar's first channel's track; its targets and launchers (`ai.md` "A SAM site"). When the clock's low
   byte is 0: a search radar not in the world is let go; launchers all gone: none; radars all gone (or none linked): it
   lets everything go and is finished (out of the world).
 - **A sensor's search**: its countdown counted down; when it was not above 0 it searches ("A sensor's search") and
   waits its period again. **A channel's track**: its countdown counted down; at 0 or
-  less (the targets, M6b) it waits `0x20` again.
+  less it tracks its targets (`ai.md` "The targets of a fire channel") and waits `0x20` again.
 - **The picture**: a unit's state words (its sensor's antenna, its channels and mounts) for its model
   (`scene.md` "The model's state words", M6a step 9), its cell's objects taken from the flight's cells (not the map's
   file: a mission's units are only there); a ship's places for the outside view's numpad (`scene.md` "The
@@ -1016,7 +1017,7 @@ is and what checks it.
 
 Where the original asks the version or the player's flag in what M6a does not build (each with its step): a combat
 unit's and a SAM site's target slots (a slot's mount let go by any of them below `FM12` or `FM15`, by its own owner
-above `FM12`; a slot holds a mount only once it engages: M6b); a cell's object a query finds, which the original
+above `FM12`: built with M6b, `ai.md` "A ground unit's fire"); a cell's object a query finds, which the original
 makes a passing ground object whose axes it turns twice below `FM15` (built for the collision's box test and the area
 damage, `weapons.md` "The collision's box test", the original's over the four versions: x86, 2026-12-22; an attack's
 nearest ground object: M6b); the AI's air combat,

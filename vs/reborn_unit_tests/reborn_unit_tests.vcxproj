@@ -216,6 +216,7 @@
     <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\SensorsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\UnitFireTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\NavigationTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\FireControlTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldGameTests.cpp">

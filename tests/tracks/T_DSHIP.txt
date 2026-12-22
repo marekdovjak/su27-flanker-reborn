@@ -1,0 +1,6 @@
+# T_DSHIP: the track T_DSHIP.TRK of the CD's New missions played (FM11): the player and its wingman against two ships,
+# the other side's AWACS and four pairs of fighters (M6b step 3); its path in the game folder. The first difference,
+# step 1: the AWACS's mode (M6b step 8). The ground radar's point from 7,856 is the original's own noise, in the
+# flight's noise list.
+args --play "New missions/MISSIONS/ANTISHIP/T_DSHIP.TRK"
+until 1

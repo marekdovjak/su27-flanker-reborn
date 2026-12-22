@@ -1164,7 +1164,7 @@ FlightOutcome FlightRun::finish()
                      .view());
     }
     if (const uint32_t lost = world.hitsNotKept + world.destructionsNotMade + world.plumesNotMade + world.seatsNotMade +
-                              p.groundStore->passingNotMade;
+                              p.groundStore->passingNotMade + p.groundStore->reloadsNotMade;
         lost != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << lost

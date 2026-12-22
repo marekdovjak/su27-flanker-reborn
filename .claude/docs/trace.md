@@ -297,11 +297,11 @@ is 0. An object reference is written as the id of the object it holds, 0 for non
 | `ai.target_range`, `ai.range_rate`, `ai.target_cos`, `ai.aspect_cos` | `i32` | M6b's: its target's range (`>> 8`), the range's rate, the line of sight against its nose and against the target's |
 | `unit.skill` | `i32` | its skill as the load drew it (0 for a combat unit) |
 | `unit.sensor.countdown` | `i32` | its search's steps to the next scan (a combat unit, a search or early-warning radar, a search-and-track radar) |
-| `unit.channel.countdown`, `unit.channel.targets` | `i32` | M6b's: its fire channel's (a combat unit's first) steps to the next track and the targets it holds |
-| `unit.channel.target` | `u16` | M6b's: its channel's first target's id |
-| `unit.mount.rounds`, `unit.mount.countdown` | `i32` | M6b's: its weapon mount's (a combat unit's first) rounds left and steps to its next try |
-| `unit.mount.target` | `u16` | M6b's: its mount's target's id |
-| `unit.launch_delay` | `i32` | M6b's: a combat unit's or a SAM site's steps to its next launch |
+| `unit.channel.countdown`, `unit.channel.targets` | `i32` | its fire channel's (a combat unit's first) steps to the next track and the targets its radar type holds at once (not how many it has) |
+| `unit.channel.target` | `u16` | the id of the target in its channel's first slot (0 while that slot is free, whatever the others hold) |
+| `unit.mount.rounds`, `unit.mount.countdown` | `i32` | its weapon mount's (a combat unit's first) rounds left and steps to its next try |
+| `unit.mount.target` | `u16` | its mount's target's id |
+| `unit.launch_delay` | `i32` | a combat unit's or a SAM site's steps to its next launch |
 | `trail.flags`, `trail.width_shift`, `trail.colour` | `u8` | the trail's kind (1 follows a missile, 2 short, 4 at an offset), its width's shift and its colour |
 | `trail.offset.*` | `i16` | its place in its object's axes `>> 3`, with flag 4 (0 without: the original never sets it then) |
 | `trail.steps`, `trail.age` | `u32` | its steps (from `0xFFFE`; a point every 4th) and the steps since its object went (finished at `0xF0`) |
