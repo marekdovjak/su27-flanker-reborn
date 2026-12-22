@@ -143,6 +143,9 @@ _Last updated: 2026-12-19_
 - **M6a step 6 — the route modes**: ✅ Done (2026-12-22). Take-off, landing, formation, wingmen let go, the destroyed dive,
   the flight's messages (the player's Home, End, Insert, Delete too); `KVOTCHUR_TURNS` whole, `KVOTCHUR` 1,857 (M6d),
   `AEROS_D` 772 (M6c), `SHOW_96` 4,993 (a draw not the AI's; its AI to 6,645, the relief's line of sight); x86 agree.
+- **M6a step 8 — trails**: ✅ Done (2026-12-22). The trail object, its step and origin, its store; the T key's smoke;
+  `AIR6_ROUTE` whole; x86 agree. Missiles' and engines' trails with M6c, M6d; drawn in step 9. `sim.md` "Trails".
+  With step 4 merged `SHIP1` agrees to 694 and `SWEEP1` to 70, their AI aircraft included (M6c's first).
 
 ## M0: the Symbian question
 

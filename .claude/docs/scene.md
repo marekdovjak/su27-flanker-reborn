@@ -525,6 +525,12 @@ flags, the sun's height) as the picture drew with it, its refresh's step and cou
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
 items are the renderer's.
 
+A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0, which has no model, so nothing draws it yet.
+**Planned** (M6a step 9): the snapshot takes each trail's ring (its places, `head`, `tail`), its width, age, colour,
+width's shift, kind and its steps' low 2 bits for its drawing, which moves the trail's `tail` back in the world where
+it has faded (the simulation's ring then depends on the pictures, as the original's: `sim.md` "What the simulation
+reads from the picture").
+
 ### The model's state words
 
 **Read**; **verified** 2026-12-20 by the reference frames (the player's Su-27 drawn in every outside picture). An

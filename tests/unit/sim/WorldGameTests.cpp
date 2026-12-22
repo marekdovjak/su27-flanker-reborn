@@ -107,8 +107,9 @@ struct Game
     Folder folder;
     GameData data;
     GameDataResult result;
-    std::unique_ptr<GroundStore> store = std::make_unique<GroundStore>(); // every world's in turn
-    std::unique_ptr<AiStore> aiStore = std::make_unique<AiStore>();       // the same
+    std::unique_ptr<GroundStore> store = std::make_unique<GroundStore>();    // every world's in turn
+    std::unique_ptr<AiStore> aiStore = std::make_unique<AiStore>();          // the same
+    std::unique_ptr<TrailStore> trailStore = std::make_unique<TrailStore>(); // the same
 };
 
 Game& game()
@@ -174,6 +175,13 @@ TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
     CHECK(tables.gearContact.point.x == 32);
     CHECK(tables.gearContact.point.y == -129);
     CHECK(tables.cloudGenerator == 0x456789u);
+    // The T key's smoke trails: behind the nose and beside it, one each way.
+    CHECK(tables.smokeOffsets[0].x == -185);
+    CHECK(tables.smokeOffsets[0].y == 0);
+    CHECK(tables.smokeOffsets[0].z == -464);
+    CHECK(tables.smokeOffsets[1].x == -185);
+    CHECK(tables.smokeOffsets[1].y == 0);
+    CHECK(tables.smokeOffsets[1].z == 464);
     CHECK_FALSE(tables.weaponTypes[0].present);
     CHECK(tables.weaponTypes[1].present); // the gun
     CHECK(tables.weaponTypes[1].kind == 0x100u);
@@ -200,6 +208,7 @@ TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places
     LoadOptions options;
     options.groundStore = g.store.get();
     options.aiStore = g.aiStore.get();
+    options.trailStore = g.trailStore.get();
     const LoadResult result = world->load(mission, options);
     REQUIRE(result.error == LoadError::None);
     CHECK(result.flightGroups == 1);
@@ -282,6 +291,7 @@ TEST_CASE("world (game): AIR1.TRK played: its controls each step, the flaps' key
     options.track = &steps;
     options.groundStore = g.store.get();
     options.aiStore = g.aiStore.get();
+    options.trailStore = g.trailStore.get();
     REQUIRE(world->load(mission, options).error == LoadError::None);
     REQUIRE(world->track.playing());
 
@@ -341,6 +351,7 @@ TEST_CASE("world (game): every track played to its end with its records")
         options.track = &steps;
         options.groundStore = g.store.get();
         options.aiStore = g.aiStore.get();
+        options.trailStore = g.trailStore.get();
         const LoadResult loaded = world->load(mission, options);
         if (loaded.error != LoadError::None)
         {
@@ -408,6 +419,7 @@ TEST_CASE("world (game): every mission flown and every track played loads and st
             options.mapFiles = usesDemoMap(mission, start) ? &demoMap : &map;
             options.groundStore = g.store.get();
             options.aiStore = g.aiStore.get();
+            options.trailStore = g.trailStore.get();
             const LoadResult result = world->load(mission, options);
             CHECK_MESSAGE(result.error == LoadError::None, loadErrorText(result.error));
             if (result.error != LoadError::None)

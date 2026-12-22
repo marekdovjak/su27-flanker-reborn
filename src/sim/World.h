@@ -22,6 +22,7 @@
 #include "sim/SoundRequests.h"
 #include "sim/TimeOfDay.h"
 #include "sim/TrackPlayer.h"
+#include "sim/Trail.h"
 
 #include <array>
 #include <string_view>
@@ -69,6 +70,9 @@ struct LoadOptions
     // The AI aircraft's pool (reset by the load; the caller's, while the world is used). None: no AI aircraft is
     // made (each counted in World::aiAircraftNotMade).
     AiStore* aiStore = nullptr;
+    // The trails' slots (reset by the load; the caller's, while the world is used). None: no trail is made (each
+    // counted in World::trailsNotMade).
+    TrailStore* trailStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -248,6 +252,10 @@ public:
     GroundStore* groundStore = nullptr;
     // The AI aircraft: the load's LoadOptions::aiStore (none: no AI aircraft).
     AiStore* aiStore = nullptr;
+    // The trails: the load's LoadOptions::trailStore (none: no trail).
+    TrailStore* trailStore = nullptr;
+    // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
+    std::array<Trail*, 2> playerSmoke{};
     MessageQueue messages;
     EventList events;
     // The sides' contacts: a table per side, made as a unit or a flight group of the side is read.
@@ -272,8 +280,9 @@ public:
     bool drawnPrediction = true;
 
     // What the load and the steps could not do (this code's, not the original's): AI aircraft past AiStore's limit,
-    // or without a store.
+    // or without a store; the same of the trails.
     uint32_t aiAircraftNotMade = 0;
+    uint32_t trailsNotMade = 0; // trails past TrailStore's limit, or without a store
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -282,6 +291,9 @@ public:
     FailureEvent* newFailure();
     // Called by the flight groups: a new AI aircraft of the AI store's (null when it is full or there is no store).
     AiAircraft* newAiAircraft();
+    // A free slot of the trail store's (one whose trail has left the world and is not the player's smoke), null when
+    // all are used or there is no store (counted in trailsNotMade).
+    Trail* newTrail();
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no

@@ -12,6 +12,7 @@ namespace reborn::sim
 class World;
 class ObjectList;
 class GroundObject;
+class Trail;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -91,6 +92,11 @@ public:
         return nullptr;
     }
     virtual const GroundObject* groundObject() const
+    {
+        return nullptr;
+    }
+    // A trail (sim/Trail.h), else null.
+    virtual const Trail* trail() const
     {
         return nullptr;
     }

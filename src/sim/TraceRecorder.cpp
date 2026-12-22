@@ -187,7 +187,17 @@ enum ObjectField : size_t
     kUnitMountCountdown,
     kUnitMountTarget,
     kUnitLaunchDelay,
-    kObjectFieldCount,
+    kTrailFlags,
+    kTrailWidthShift,
+    kTrailColour,
+    kTrailOffset, // 3
+    kTrailSteps = kTrailOffset + 3,
+    kTrailAge,
+    kTrailWidth,
+    kTrailObject,
+    kTrailHead,
+    kTrailPoint, // 3
+    kObjectFieldCount = kTrailPoint + 3,
 };
 
 constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
@@ -309,12 +319,28 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"unit.mount.countdown", TraceType::I32},
     {"unit.mount.target", TraceType::U16},
     {"unit.launch_delay", TraceType::I32},
+    // A trail's (sim.md "Trails"; 0 for any other object). Its ring's end and its older places are left out: the
+    // drawing cuts them (trace.md "The other objects' fields").
+    {"trail.flags", TraceType::U8},
+    {"trail.width_shift", TraceType::U8},
+    {"trail.colour", TraceType::U8},
+    {"trail.offset.x", TraceType::I16},
+    {"trail.offset.y", TraceType::I16},
+    {"trail.offset.z", TraceType::I16},
+    {"trail.steps", TraceType::U32},
+    {"trail.age", TraceType::U32},
+    {"trail.width", TraceType::I32},
+    {"trail.object", TraceType::U16},
+    {"trail.head", TraceType::I16},
+    {"trail.point.x", TraceType::I16},
+    {"trail.point.y", TraceType::I16},
+    {"trail.point.z", TraceType::I16},
 }};
 
 // A ground unit's fields: its sensor's, its first fire channel's and weapon mount's, its launch delay.
 void setUnitValues(data::TraceRecordValues& o, const World& world, const SimObject& object)
 {
-    for (size_t i = kUnitSkill; i < kObjectFieldCount; ++i)
+    for (size_t i = kUnitSkill; i < kTrailFlags; ++i)
     {
         o.setInt(i, 0);
     }
@@ -556,6 +582,40 @@ void setVector(data::TraceRecordValues& values, size_t first, const core::fixed:
     values.setInt(first + 1, v.y);
     values.setInt(first + 2, v.z);
 }
+// A trail's fields: its kind, offset, steps, age, width, the object it follows, its newest place; 0 for any other
+// object.
+void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
+{
+    for (size_t i = kTrailFlags; i < kObjectFieldCount; ++i)
+    {
+        o.setInt(i, 0);
+    }
+    const Trail* trail = object.trail();
+    if (trail == nullptr)
+    {
+        return;
+    }
+    o.setInt(kTrailFlags, trail->kindFlags);
+    o.setInt(kTrailWidthShift, trail->widthShift);
+    o.setInt(kTrailColour, trail->colour);
+    o.setInt(kTrailOffset, trail->offset.x);
+    o.setInt(kTrailOffset + 1, trail->offset.y);
+    o.setInt(kTrailOffset + 2, trail->offset.z);
+    o.setInt(kTrailSteps, trail->steps);
+    o.setInt(kTrailAge, trail->age);
+    o.setInt(kTrailWidth, trail->width);
+    o.setInt(kTrailObject, trail->followed != nullptr ? trail->followed->id : 0);
+    o.setInt(kTrailHead, trail->head);
+    // The newest place: none written before the first step.
+    if (trail->steps != Trail::kFirstSteps)
+    {
+        const core::fixed::Vector3s& p = trail->points[static_cast<size_t>(trail->head)];
+        o.setInt(kTrailPoint, p.x);
+        o.setInt(kTrailPoint + 1, p.y);
+        o.setInt(kTrailPoint + 2, p.z);
+    }
+}
+
 // The AI aircraft's fields from kAi on, in kObjectFields' order; every one 0 for any other object.
 void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
 {
@@ -704,6 +764,7 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         setVector(o, kAircraftVelocity, object->aircraftVelocity);
         setAiValues(o, (object->flags & kObjectAircraft) != 0 ? world.asAiAircraft(object) : nullptr);
         setUnitValues(o, world, *object);
+        setTrailValues(o, *object);
         error = writer_.writeObject();
         if (error != data::TraceWriteError::None)
         {

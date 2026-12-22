@@ -408,6 +408,7 @@ struct FlightRun::Parts
     std::span<int64_t> stepTimes;
     Made<GroundStore> groundStore; // before the world: it outlives the world's objects in it
     Made<AiStore> aiStore;         // the same
+    Made<TrailStore> trailStore;   // the same
     Made<World> world;
     LoadResult result;
     Made<KeptMapFiles> mapFiles;
@@ -752,7 +753,8 @@ bool FlightRun::open()
     // ground objects into their cells).
     if (!p.mapFiles.make(host, usesDemoMap(*p.mission, load.start) ? p.game->demoMapLibrary : p.game->mapLibrary,
                          host) ||
-        !p.ground.make(host, *p.mapFiles) || !p.groundStore.make(host) || !p.aiStore.make(host))
+        !p.ground.make(host, *p.mapFiles) || !p.groundStore.make(host) || !p.aiStore.make(host) ||
+        !p.trailStore.make(host))
     {
         logNoMemory(host);
         p.failed();
@@ -762,6 +764,7 @@ bool FlightRun::open()
     load.ground = &*p.ground;
     load.groundStore = &*p.groundStore;
     load.aiStore = &*p.aiStore;
+    load.trailStore = &*p.trailStore;
     load.seed = setup.seed;
     load.split =
         !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
@@ -1120,6 +1123,12 @@ FlightOutcome FlightRun::finish()
     {
         host.log((Line() << std::string_view("Not made yet: ") << static_cast<uint32_t>(world.aiAircraftNotMade)
                          << std::string_view(" AI aircraft"))
+                     .view());
+    }
+    if (world.trailsNotMade != 0)
+    {
+        host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.trailsNotMade)
+                         << std::string_view(" trails (the trails' store full): the flight is not the original's"))
                      .view());
     }
     if (p.groundStore->cells.lost() != 0)

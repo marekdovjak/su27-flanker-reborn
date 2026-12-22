@@ -152,6 +152,11 @@ void makeFile()
     {
         put16(at(kSwitchTravelAddress) + 2 * i, 64 + i);
     }
+    put16(at(kSmokeOffsetsAddress), static_cast<uint32_t>(-185) & 0xFFFF);
+    put16(at(kSmokeOffsetsAddress) + 4, static_cast<uint32_t>(-464) & 0xFFFF);
+    put16(at(kSmokeOffsetsAddress) + 8, static_cast<uint32_t>(-185) & 0xFFFF);
+    put16(at(kSmokeOffsetsAddress) + 10, 7);
+    put16(at(kSmokeOffsetsAddress) + 12, 464);
     // The flight model's tables: each Mach row's first value its row's number, the engines' row the third.
     for (uint32_t i = 0; i < kThrustRows; ++i)
     {
@@ -246,6 +251,11 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(tables->gearContact.point.y == -129);
     CHECK(tables->switchTravel[0] == 64);
     CHECK(tables->switchTravel[6] == 70);
+    CHECK(tables->smokeOffsets[0].x == -185);
+    CHECK(tables->smokeOffsets[0].y == 0);
+    CHECK(tables->smokeOffsets[0].z == -464);
+    CHECK(tables->smokeOffsets[1].y == 7);
+    CHECK(tables->smokeOffsets[1].z == 464);
     CHECK(tables->cloudGenerator == 0x456789u);
     CHECK(tables->cloudKinds[7] == 0x157u);
     const FlightModelTables& flight = tables->flight;
