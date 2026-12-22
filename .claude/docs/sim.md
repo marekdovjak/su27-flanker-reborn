@@ -73,6 +73,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   key's smoke ("Trails").
 - `src/sim/Effect.h`, `src/sim/Effect.cpp` — an effect: its makings, step and moves; the effects' store; the drag chute
   and the decoys dropped; the player's decoys (`weapons.md` "Effects", "Decoys").
+- `src/sim/MovingObject.h`, `src/sim/MovingObject.cpp` — a moving object that is no aircraft: its construction and its
+  two moves, the effects' and the weapons' (`weapons.md`).
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer of the master mode НАВ (`avionics.md` "The
   navigation"); `src/sim/PlayerStep.cpp` runs its buttons and step in the player's update.

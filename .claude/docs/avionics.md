@@ -9,7 +9,7 @@ the contacts and the lock, the weapon chosen, the aim modes and the trigger), wi
 from `FSIM.LBB` (`data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the
 navigation, by the reference flights (`AIR6`, `AEROS_D`, `AIR6_NAV`) and its routines against the original's own; the
 fire control up to the choice of the station that fires: "What verifies the fire control" says by what, part by part.
-**Planned**: the store's release itself (M6c step 5), the padlock and what the HUD draws of the fire control (step 9),
+**Planned**: the bombs' and the missiles' own objects (M6c step 5), the padlock and what the HUD draws of the fire control (step 9),
 the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
 weapon does once it leaves its station, and the hits: `weapons.md`.
 
@@ -160,9 +160,11 @@ one the ready ones. The original's slips, kept: those bits are toggled, not clea
 past the last station.
 
 **The seam to the released weapons**: the trigger hands the station to `Stations::release` (the gun, rockets, bombs,
-with the aim point's object for a bomb) or `Stations::launch` (missiles, with their target). Both do nothing until M6c
-step 5; what the original does before and after them (the interval, the rounds, the neighbours, the sounds asked for, the
-selection) is the trigger's. So a station keeps its store here, and only the gun's count goes down.
+with the aim point's object for a bomb) or `Stations::launch` (missiles, with their target). A gun and
+rockets are released; a bomb is only counted off its station and a missile is not launched yet (`weapons.md` "Stations and
+their release"). What the original does before and after them (the interval, the rounds, the neighbours, the sounds asked for, the
+selection) is the trigger's. The gun's count goes down twice a shot, by the release and by the trigger, so an odd one
+passes 0 (the original's).
 
 **After Ctrl+W** the stations that went leave the selected and the ready ones and their rounds the selection's, when any
 of them was selected; the weapon chosen stays. **A reload** on the ground leaves the selection as it was: the stations

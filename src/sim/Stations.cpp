@@ -6,6 +6,11 @@
 namespace reborn::sim
 {
 
+namespace
+{
+constexpr int32_t kPylonOfOne = 0xCE; // guns and rockets on a pylon of this kind: the station empties with a shot
+} // namespace
+
 bool Stations::load(const std::array<uint32_t, kCount>& extra, const data::SimTables& tables)
 {
     station = {};
@@ -37,7 +42,7 @@ bool Stations::load(const std::array<uint32_t, kCount>& extra, const data::SimTa
         {
         case 0: // a gun
         case 2: // rockets
-            if (static_cast<int32_t>(weapon.shotKind) == weapon.pylonKind || weapon.pylonKind == 0xCE)
+            if (static_cast<int32_t>(weapon.shotKind) == weapon.pylonKind || weapon.pylonKind == kPylonOfOne)
             {
                 s.weapon = -1;
             }
@@ -195,8 +200,70 @@ uint32_t Stations::jettison(World& world, Aircraft& aircraft, int16_t& rounds)
     return dropped;
 }
 
-// (The released weapons: M6c step 5.)
-void Stations::release(World&, Aircraft&, int32_t, SimObject*) {}
+void Stations::spend(World& world, Aircraft& aircraft, int32_t weapon)
+{
+    if (&aircraft == &world.player)
+    {
+        world.player.releaseStore(world.game.tables.weaponTypes[static_cast<size_t>(weapon)]);
+    }
+}
+
+void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject*)
+{
+    if (static_cast<size_t>(n) >= kCount)
+    {
+        return; // (the original would read past its stations: its callers give one that is loaded)
+    }
+    Station& s = station[static_cast<size_t>(n)];
+    if (s.weapon < 0 || s.count == 0)
+    {
+        return;
+    }
+    s.count = static_cast<int16_t>(s.count - 1);
+    const uint8_t slot = static_cast<uint8_t>(s.weapon);
+    const data::WeaponType& weapon = world.game.weapons.types[slot];
+    const core::fixed::Vector3s& place =
+        world.game.weapons.stationLayouts[aircraft.typeIndex].places[static_cast<size_t>(n)];
+    switch (static_cast<data::WeaponCategory>(core::x86::sar(static_cast<int32_t>(weapon.kind), 8)))
+    {
+    case data::WeaponCategory::Gun:
+    case data::WeaponCategory::Rocket:
+        if (Shell* shell = world.newShell(); shell != nullptr)
+        {
+            shell->make(world, aircraft, place, slot);
+            world.objects.add(*shell);
+        }
+        spend(world, aircraft, s.weapon);
+        // Whatever the count left: a shot that is the store itself, or the pylon that shows nothing, empties it.
+        if (int32_t{weapon.shotKind} == weapon.pylonKind || weapon.pylonKind == kPylonOfOne)
+        {
+            s.weapon = -1;
+        }
+        if (n == 0)
+        {
+            emptied = static_cast<uint16_t>(emptied | 1u); // (the gun's firing bit of the picture: M6c step 9)
+        }
+        if (s.weapon >= 0)
+        {
+            return;
+        }
+        break;
+    case data::WeaponCategory::Bomb:
+        // (The bomb itself: M6c step 5's second piece.)
+        spend(world, aircraft, s.weapon);
+        if (s.count != 0 || weapon.pylonKind != weapon.shotKindWhole())
+        {
+            return;
+        }
+        s.weapon = -1;
+        break;
+    default:
+        return;
+    }
+    emptied = static_cast<uint16_t>(emptied | (1u << n));
+}
+
+// (The missiles: M6c step 5's third piece.)
 void Stations::launch(World&, Aircraft&, int32_t, SimObject*) {}
 
 } // namespace reborn::sim

@@ -24,6 +24,8 @@
 #include "sim/TimeOfDay.h"
 #include "sim/TrackPlayer.h"
 #include "sim/Trail.h"
+#include "sim/Weapon.h"
+#include "sim/WeaponStore.h"
 
 #include <array>
 #include <string_view>
@@ -77,6 +79,9 @@ struct LoadOptions
     // The effects' slots (reset by the load; the caller's, while the world is used). None: no effect is made (each
     // counted in World::effectsNotMade).
     EffectStore* effectStore = nullptr;
+    // The weapons' slots (reset by the load; the caller's, while the world is used). None: no weapon is made (each
+    // counted in World::weaponsNotMade).
+    WeaponStore* weaponStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -260,6 +265,9 @@ public:
     TrailStore* trailStore = nullptr;
     // The effects: the load's LoadOptions::effectStore (none: no effect).
     EffectStore* effectStore = nullptr;
+    // The weapons in the air: the load's LoadOptions::weaponStore (none: no weapon).
+    WeaponStore* weaponStore = nullptr;
+    WentOff wentOff; // the last weapon that went off (the tests': never read by the steps)
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
     std::array<Trail*, 2> playerSmoke{};
     MessageQueue messages;
@@ -290,6 +298,7 @@ public:
     uint32_t aiAircraftNotMade = 0;
     uint32_t trailsNotMade = 0;  // trails past TrailStore's limit, or without a store
     uint32_t effectsNotMade = 0; // effects past EffectStore's limit, or without a store
+    uint32_t weaponsNotMade = 0; // weapons past WeaponStore's limits, or without a store
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -305,6 +314,9 @@ public:
     // no counted reference holds),
     // null when all are used or there is no store (counted in effectsNotMade).
     Effect* newEffect();
+    // A free slot of the weapon store's, by the same rule as an effect's; null when all are used or there is no store
+    // (counted in weaponsNotMade).
+    Shell* newShell();
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no
@@ -338,6 +350,12 @@ public:
     }
 
 private:
+    // Whether an object made before may be made anew: out of the world, held by nothing and followed by no trail of
+    // the world (the original's counted reference keeps an object while a trail follows it).
+    bool isFree(const SimObject& object) const;
+    template <typename T, size_t kCount>
+    T* newWeapon(WeaponSlots<T, kCount> WeaponStore::*kindSlots);
+
     void applyHeader(const data::MissionHeadRecord& missionHead);
     void createCloudLayer(uint32_t seed);
     void flightModelSteps(int16_t& count);

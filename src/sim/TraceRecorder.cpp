@@ -279,7 +279,21 @@ enum ObjectField : size_t
     kTrailObject,
     kTrailHead,
     kTrailPoint, // 3
-    kEffectAge = kTrailPoint + 3,
+    kEcm = kTrailPoint + 3,
+    kStoresEmptied,
+    kStoresHash,
+    kWeaponType,
+    kWeaponShooter,
+    kWeaponCreated,
+    kWeaponAge,
+    kWeaponLifetime,
+    kWeaponFine, // 3
+    kWeaponCollisionCountdown = kWeaponFine + 3,
+    kWeaponCollisionFlags,
+    kWeaponCollisionGroundIn,
+    kWeaponCollisionTileObjectsIn,
+    kWeaponCollisionObjectsIn,
+    kEffectAge,
     kEffectLifetime,
     kEffectScale,
     kEffectDrag,
@@ -422,6 +436,24 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"trail.point.x", TraceType::I16},
     {"trail.point.y", TraceType::I16},
     {"trail.point.z", TraceType::I16},
+    // Every object's jamming; an aircraft's stations (weapons.md "Stations and their release"; 0 for any other).
+    {"ecm", TraceType::U8},
+    {"stores.emptied", TraceType::U16},
+    {"stores.hash", TraceType::U32},
+    // A weapon's in the air (weapons.md "Shells and rockets"; 0 for any other object, and for what its class has not).
+    {"weapon.type", TraceType::U8},
+    {"weapon.shooter", TraceType::U16},
+    {"weapon.created", TraceType::U32},
+    {"weapon.age", TraceType::I32},
+    {"weapon.lifetime", TraceType::I32},
+    {"weapon.fine.x", TraceType::I32},
+    {"weapon.fine.y", TraceType::I32},
+    {"weapon.fine.z", TraceType::I32},
+    {"weapon.collision.countdown", TraceType::I16},
+    {"weapon.collision.flags", TraceType::U8},
+    {"weapon.collision.ground_in", TraceType::U8},
+    {"weapon.collision.tile_objects_in", TraceType::U8},
+    {"weapon.collision.objects_in", TraceType::U8},
     // An effect's (weapons.md "Effects"; 0 for any other object).
     {"effect.age", TraceType::I32},
     {"effect.lifetime", TraceType::I32},
@@ -773,7 +805,7 @@ void setVector(data::TraceRecordValues& values, size_t first, const core::fixed:
 // object.
 void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
 {
-    for (size_t i = kTrailFlags; i < kEffectAge; ++i)
+    for (size_t i = kTrailFlags; i < kEcm; ++i)
     {
         o.setInt(i, 0);
     }
@@ -800,6 +832,55 @@ void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
         o.setInt(kTrailPoint, p.x);
         o.setInt(kTrailPoint + 1, p.y);
         o.setInt(kTrailPoint + 2, p.z);
+    }
+}
+
+// Every object's jamming, an aircraft's stations: its emptied bits, the hash of each station's count and weapon.
+void setStoresValues(data::TraceRecordValues& o, const SimObject& object)
+{
+    o.setInt(kEcm, object.ecm);
+    if ((object.flags & kObjectAircraft) == 0)
+    {
+        o.setInt(kStoresEmptied, 0);
+        o.setInt(kStoresHash, 0);
+        return;
+    }
+    const Stations& stations = static_cast<const Aircraft&>(object).stations;
+    ContactsHash hash;
+    for (const Station& s : stations.station)
+    {
+        hash.add(s.count);
+        hash.add(static_cast<uint8_t>(s.weapon < 0 ? 0 : s.weapon));
+    }
+    o.setInt(kStoresEmptied, stations.emptied);
+    o.setInt(kStoresHash, hash.value());
+}
+
+// A weapon's fields: its type, its shooter, the clock it was made at, its collision check, then its class's own; 0 for
+// any other object.
+void setWeaponValues(data::TraceRecordValues& o, const SimObject& object)
+{
+    for (size_t i = kWeaponType; i < kEffectAge; ++i)
+    {
+        o.setInt(i, 0);
+    }
+    const Weapon* weapon = object.weapon();
+    if (weapon == nullptr)
+    {
+        return;
+    }
+    o.setInt(kWeaponType, weapon->weaponType);
+    o.setInt(kWeaponShooter, weapon->shooterId);
+    o.setInt(kWeaponCreated, weapon->created);
+    o.setInt(kWeaponCollisionCountdown, weapon->collision.countdown);
+    o.setInt(kWeaponCollisionFlags, weapon->collision.flags);
+    o.setInt(kWeaponCollisionGroundIn, weapon->collision.groundIn);
+    o.setInt(kWeaponCollisionTileObjectsIn, weapon->collision.cellObjectsIn);
+    o.setInt(kWeaponCollisionObjectsIn, weapon->collision.objectsIn);
+    if (const Shell* shell = weapon->shell(); shell != nullptr)
+    {
+        o.setInt(kWeaponLifetime, shell->lifetime);
+        setVector(o, kWeaponFine, shell->velocityFine);
     }
 }
 
@@ -975,6 +1056,8 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         setAiValues(o, (object->flags & kObjectAircraft) != 0 ? world.asAiAircraft(object) : nullptr);
         setUnitValues(o, world, *object);
         setTrailValues(o, *object);
+        setStoresValues(o, *object);
+        setWeaponValues(o, *object);
         setEffectValues(o, *object);
         error = writer_.writeObject();
         if (error != data::TraceWriteError::None)

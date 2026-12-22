@@ -4,8 +4,9 @@
 // fall, the gun's lead, the ray to the ground, the seeker's pick), each over random states of the player's aircraft,
 // its stations, the fire control and a few objects (.claude/docs/avionics.md "The fire control"). What the original
 // calls outside of it is led into this test: the ground between two points is this program's own (compared elsewhere),
-// no ground object is near any point, the messages and the sounds are kept, the radar screen's picture and a store's
-// release (M6c step 5's) do nothing.
+// no ground object is near any point, the messages and the sounds are kept, the radar screen's picture does nothing; a
+// store's release runs on both sides with its count, mass and drag, the object it makes left as it is (its making is
+// compared in WeaponsOriginalTests.cpp).
 #include "core/Pose.h"
 #include "core/X86.h"
 #include "data/FsimTables.h"
@@ -73,7 +74,10 @@ constexpr uint32_t kLineOfSight = 0x4127A0;   // cdecl (from*, to*, hit*)
 constexpr uint32_t kFindNearest = 0x403A90;   // cdecl (reference* out, z, x, radius, flags, not flags)
 constexpr uint32_t kQueueMessage = 0x42E9E0;  // cdecl (from, to, kind, argument)
 constexpr uint32_t kQueueSound = 0x417E10;    // cdecl (sound, shift)
-constexpr uint32_t kRelease = 0x441E70;       // thiscall on the stations (aircraft*, station, target*)
+constexpr uint32_t kMakeShell = 0x450B90;     // thiscall on the object (shooter*, offset*, weapon type*)
+constexpr uint32_t kMakeBomb = 0x413AB0;      // thiscall on the object (shooter*, offset*, weapon type*, target*)
+constexpr uint32_t kNewObject = 0x434D40;     // cdecl (size)
+constexpr uint32_t kAddObject = 0x42E120;     // cdecl (object*)
 constexpr uint32_t kShowContacts = 0x43B632; // cdecl (): the radar screen draws the contacts
 constexpr uint32_t kLaunch = 0x441D10;        // thiscall on the stations (aircraft*, target*, station)
 
@@ -94,6 +98,7 @@ constexpr uint32_t kCouldFire = 0x4628B0;
 constexpr uint32_t kHeardRadars = 0x481C70; // 10 of 8 bytes: the object, until when
 constexpr uint32_t kHeardCount = 0x481CC0;
 constexpr uint32_t kKindHalfLength = 0x480330;
+constexpr uint32_t kStoresDrag = 0x463CE0;
 constexpr uint32_t kPlayer = 0x481D50;
 constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 0x35314D46}; // "FM10".."FM15"
 
@@ -121,6 +126,8 @@ constexpr uint32_t kPitch = 0x1B6;
 constexpr uint32_t kAirVelocity = 0x1F8;
 constexpr uint32_t kFmAxes = 0x21C;
 constexpr uint32_t kAccel = 0x2F4;
+constexpr uint32_t kMassFine = 0x324;
+constexpr uint32_t kMass = 0x328;
 } // namespace at
 constexpr size_t kObjectSize = 0x200;
 
@@ -247,7 +254,7 @@ struct Told
     World* world = nullptr;
     std::vector<Message> messages;
     std::vector<uint8_t> sounds;
-    std::vector<int32_t> released; // the stations, in turn
+    uint32_t released = 0; // the weapons released and launched
 };
 
 Told& told()
@@ -283,14 +290,29 @@ void __cdecl hookQueueSound(uint32_t sound, int32_t)
 
 void __cdecl hookShowContacts() {}
 
-void __fastcall hookRelease(void*, void*, void*, int32_t station, void*)
+void* __fastcall hookMakeShell(void* self, void*, void*, void*, void*)
 {
-    told().released.push_back(station);
+    ++told().released;
+    return self;
 }
 
-void __fastcall hookLaunch(void*, void*, void*, void*, int32_t station)
+void* __fastcall hookMakeBomb(void* self, void*, void*, void*, void*, void*)
 {
-    told().released.push_back(station);
+    ++told().released;
+    return self;
+}
+
+void* __cdecl hookNewObject(uint32_t)
+{
+    static std::array<uint8_t, 0x100> made{};
+    return made.data();
+}
+
+void __cdecl hookAddObject(void*) {}
+
+void __fastcall hookLaunch(void*, void*, void*, void*, int32_t)
+{
+    ++told().released;
 }
 
 // The game's FSIM.LBB mapped once, its tables, and the calls out of the fire control led here.
@@ -350,13 +372,15 @@ Original& original()
         }
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
+        const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
         const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
-        if (!trig || !weapons)
+        if (!trig || !tables || !weapons)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
         o->game.trig = *trig;
+        o->game.tables = *tables;
         o->game.weapons = *weapons;
         while (o->type < weapons->stationLayouts.size() && weapons->stationLayouts[o->type].count < 10)
         {
@@ -372,7 +396,10 @@ Original& original()
         o->lead(kQueueMessage, reinterpret_cast<const void*>(&hookQueueMessage));
         o->lead(kQueueSound, reinterpret_cast<const void*>(&hookQueueSound));
         o->lead(kShowContacts, reinterpret_cast<const void*>(&hookShowContacts));
-        o->lead(kRelease, reinterpret_cast<const void*>(&hookRelease));
+        o->lead(kMakeShell, reinterpret_cast<const void*>(&hookMakeShell));
+        o->lead(kMakeBomb, reinterpret_cast<const void*>(&hookMakeBomb));
+        o->lead(kNewObject, reinterpret_cast<const void*>(&hookNewObject));
+        o->lead(kAddObject, reinterpret_cast<const void*>(&hookAddObject));
         o->lead(kLaunch, reinterpret_cast<const void*>(&hookLaunch));
         // The kinds' lengths (the radar's reach asks for them): no program's start filled them.
         for (uint32_t k = 0; k < data::kObjectKinds; ++k)
@@ -640,7 +667,7 @@ public:
         PlayerAircraft& p = w.player;
         told().messages.clear();
         told().sounds.clear();
-        told().released.clear();
+        told().released = 0;
         sounds_ = w.sounds.written();
         while (!w.messages.empty())
         {
@@ -674,6 +701,9 @@ public:
         field(at::kAirVelocity, p.airVelocity);
         field(at::kFmAxes, p.fmPose.axes);
         field(at::kAccel, p.accel);
+        field(at::kMassFine, p.massFine);
+        field(at::kMass, p.mass);
+        o_.put(kStoresDrag, p.aero.storesDrag);
         uint32_t next = 0;
         for (size_t i = list_.size(); i-- > 0;)
         {
@@ -755,7 +785,13 @@ public:
         for (uint32_t n = 0; n < Stations::kCount; ++n)
         {
             c.same(p.stations.station[n].count, o_.get<int16_t>(kPlayer + at::kStations + 0xC + 6 * n), "a count", call);
+            c.same(o_.weapon(p.stations.station[n].weapon), o_.get<uint32_t>(kPlayer + at::kStations + 0xE + 6 * n),
+                   "a station's weapon", call);
         }
+        c.same(p.stations.emptied, o_.get<uint16_t>(kPlayer + at::kStations), "the emptied bits", call);
+        c.same(p.massFine, o_.get<int32_t>(kPlayer + at::kMassFine), "the fine mass", call);
+        c.same(p.mass, o_.get<int32_t>(kPlayer + at::kMass), "the mass", call);
+        c.same(p.aero.storesDrag, o_.get<int32_t>(kStoresDrag), "the stores' drag", call);
         // The messages (ours taken off from the last) and the sounds.
         const std::vector<Message>& messages = told().messages;
         size_t left = messages.size();
@@ -1298,5 +1334,5 @@ TEST_CASE("fire control (original): the whole step with the trigger")
         before = f.rounds;
     };
     compareRoutine("the step", kStep, 2000000, prepare, [](State& s) { s.fire().step(s.world()); },
-                   [](State& s) { return s.fire().rounds != before && !told().released.empty(); });
+                   [](State& s) { return s.fire().rounds != before && told().released != 0; });
 }

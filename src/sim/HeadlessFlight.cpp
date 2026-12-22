@@ -410,6 +410,7 @@ struct FlightRun::Parts
     Made<AiStore> aiStore;         // the same
     Made<TrailStore> trailStore;   // the same
     Made<EffectStore> effectStore; // the same
+    Made<WeaponStore> weaponStore; // the same
     Made<World> world;
     LoadResult result;
     Made<KeptMapFiles> mapFiles;
@@ -757,7 +758,7 @@ bool FlightRun::open()
     if (!p.mapFiles.make(host, usesDemoMap(*p.mission, load.start) ? p.game->demoMapLibrary : p.game->mapLibrary,
                          host) ||
         !p.ground.make(host, *p.mapFiles) || !p.groundStore.make(host) || !p.aiStore.make(host) ||
-        !p.trailStore.make(host) || !p.effectStore.make(host))
+        !p.trailStore.make(host) || !p.effectStore.make(host) || !p.weaponStore.make(host))
     {
         logNoMemory(host);
         p.failed();
@@ -769,6 +770,7 @@ bool FlightRun::open()
     load.aiStore = &*p.aiStore;
     load.trailStore = &*p.trailStore;
     load.effectStore = &*p.effectStore;
+    load.weaponStore = &*p.weaponStore;
     load.seed = setup.seed;
     load.split =
         !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
@@ -1139,6 +1141,12 @@ FlightOutcome FlightRun::finish()
     {
         host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.effectsNotMade)
                          << std::string_view(" effects (the effects' store full): the flight is not the original's"))
+                     .view());
+    }
+    if (world.weaponsNotMade != 0)
+    {
+        host.log((Line() << std::string_view("Not made: ") << static_cast<uint32_t>(world.weaponsNotMade)
+                         << std::string_view(" weapons (the weapons' store full): the flight is not the original's"))
                      .view());
     }
     if (p.groundStore->cells.lost() != 0)

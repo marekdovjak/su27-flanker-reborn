@@ -14,6 +14,7 @@ class ObjectList;
 class GroundObject;
 class Trail;
 class Effect;
+class Weapon;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -104,6 +105,11 @@ public:
     }
     // An effect (sim/Effect.h), else null.
     virtual const Effect* effect() const
+    {
+        return nullptr;
+    }
+    // A shell, a rocket, a bomb or a missile (sim/Weapon.h), else null.
+    virtual const Weapon* weapon() const
     {
         return nullptr;
     }

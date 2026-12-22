@@ -165,6 +165,8 @@ _Last updated: 2026-12-19_
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
 - **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` to 6,645; open: `SHIP1` stops at 319,
   the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
+- **M6c step 5 — the weapons released and flying**: in part (2026-12-22): shells and rockets done, `CAS_1` to 740,
+  `CAS_1_LIVE` to 74; open: the bombs, the missiles, the join to step 7's explosions. x86 the same. `weapons.md`.
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 

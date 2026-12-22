@@ -693,7 +693,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
 | `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | the whole flight (14,000 steps; **verified** 2026-12-22) | none: the AI's route, landing and roll-out at 128 Hz, its drag chute dropped as it stops at step 13,648 (M6c step 6) |
 | `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,328 (**verified** 2026-12-22) | step 1,328: the first pair's wingman takes the player as its target (M6b); before it every object (the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, the leader's air combat mode) |
-| `CAS_1` | `--play CAS_1.TRK` | step 702 (**verified** 2026-12-22) | step 702: the first rockets leave their pods (the player's mass and drag, the rockets as objects: M6c) |
+| `CAS_1` | `--play CAS_1.TRK` | step 740 (**verified** 2026-12-22) | step 740: the first rocket hits the ground (its explosion: M6c step 7); the rockets from step 702 the same |
 | `CAS_2` | `--play CAS_2.TRK` | step 269 (**verified** 2026-12-22) | step 269: the first PB-250 released (M6c) |
 | `CAS_3` | `--play CAS_3.TRK` | step 356 (**verified** 2026-12-22) | step 356: the first RBK-500 released (M6c) |
 | `GATTACK1` | `--play GATTACK1.TRK` | step 192 (**verified** 2026-12-22) | step 192: the first FAB-500 released (M6c) |
@@ -701,7 +701,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `GATTACK3` | `--play GATTACK3.TRK` | step 1,142 (**verified** 2026-12-22) | step 1,142: the first BRAB-25 released (M6c) |
 | `PINPOINT` | `--play PINPOINT.TRK` | step 722 (**verified** 2026-12-22) | step 722: the KAB-500 released (M6c) |
 | `AIR6_NAV` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 4900 --keys PageUp@16,...,Capital@640,A@660,Capital@2400` | step 4,900 (**verified** 2026-12-22) | the whole flight: the navigation's route, return and landing modes at 128 Hz (M6c step 3) |
-| `CAS_1_LIVE` | `--mission CAS_1.TRK --seed 1234 --split 0 --steps 3200 --keys D4@4,Space@16+2,...` | step 36 (**verified** 2026-12-22) | step 36: the first rockets fired (M6c) |
+| `CAS_1_LIVE` | `--mission CAS_1.TRK --seed 1234 --split 0 --steps 3200 --keys D4@4,Space@16+2,...` | step 74 (**verified** 2026-12-22) | step 74: the first rocket hits the ground (its explosion: M6c step 7); the rockets from step 36 the same |
 | `PINPOINT_LIVE` | `--mission PINPOINT.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,D4@20,...` | step 688 (**verified** 2026-12-22) | step 688: the KAB-500 released (M6c) |
 
 The `*_CLOCK` flights (**verified** 2026-12-19) are the original's live flights with the split its clock gave (the
