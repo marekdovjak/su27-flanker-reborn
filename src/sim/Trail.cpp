@@ -21,6 +21,8 @@ constexpr uint8_t kSmokeColourB = 9;
 constexpr uint8_t kSmokeWidthShift = 2;
 constexpr int32_t kSmokeWidth = 0;
 
+constexpr uint32_t kBodyTrailEnd = 0x70;
+
 int16_t low16(int32_t value)
 {
     return static_cast<int16_t>(value);
@@ -116,8 +118,24 @@ StepResult Trail::step(World& world)
         age += 1;
         return age >= kAgeEnd ? StepResult::Finished : StepResult::Going;
     }
-    // (A missile's trail, kTrailMissile: let go when the missile's motor has burnt out, or at its step 0x70; its
-    // origin moved before its first place: M6c. The flag is never kept yet.)
+    if ((kindFlags & kTrailMissile) != 0)
+    {
+        // A guided body's: while its motor does not burn yet it only goes along; burnt out (or at the trail's step
+        // 0x70, which it never reaches from its first) it is let go.
+        const GuidedBody* body = followed->weapon() != nullptr ? followed->weapon()->guidedBody() : nullptr;
+        const bool burns = body != nullptr && body->burning(world);
+        if (body != nullptr && !burns && steps == kFirstSteps)
+        {
+            moveOrigin();
+            return StepResult::Going;
+        }
+        if (body != nullptr && (!burns || steps == kBodyTrailEnd))
+        {
+            letGo();
+            steps += 1;
+            return StepResult::Going;
+        }
+    }
     steps += 1;
     if ((steps & 3) == 0)
     {

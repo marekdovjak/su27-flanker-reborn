@@ -161,6 +161,12 @@ void makeFile()
     put16(at(kEngineNozzlesAddress) + 4, static_cast<uint32_t>(-36) & 0xFFFF);
     put16(at(kEngineNozzlesAddress) + 6 + 2, 9);
     put16(at(kEngineNozzlesAddress) + 6 + 4, 36);
+    put32(at(kSeatMotionsAddress), 0x12345);
+    put32(at(kSeatMotionsAddress) + 4, 21);
+    put16(at(kSeatMotionsAddress) + 8, 0x77);
+    put32(at(kSeatMotionsAddress) + 0x10, static_cast<uint32_t>(-0x23456));
+    put32(at(kSeatMotionsAddress) + 0x14, 5);
+    put16(at(kSeatMotionsAddress) + 0x18, 0x888);
     put16(at(kCollisionPointsAddress), 226);
     put16(at(kCollisionPointsAddress) + 6 * 4 + 4, static_cast<uint32_t>(-217) & 0xFFFF);
     // The flight model's tables: each Mach row's first value its row's number, the engines' row the third.
@@ -266,6 +272,12 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(tables->engineNozzles[0].z == -36);
     CHECK(tables->engineNozzles[1].y == 9);
     CHECK(tables->engineNozzles[1].z == 36);
+    CHECK(tables->seatMotions[0].thrust == 0x12345);
+    CHECK(tables->seatMotions[0].rocketSteps == 21);
+    CHECK(tables->seatMotions[0].drag == 0x77);
+    CHECK(tables->seatMotions[1].thrust == -0x23456);
+    CHECK(tables->seatMotions[1].rocketSteps == 5);
+    CHECK(tables->seatMotions[1].drag == 0x888);
     CHECK(tables->collisionPoints[0].x == 226);
     CHECK(tables->collisionPoints[4].z == -217);
     CHECK(tables->cloudGenerator == 0x456789u);

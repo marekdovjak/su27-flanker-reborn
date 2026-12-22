@@ -6,7 +6,8 @@
 #   reference <path>                             optional: the original's recording, relative to the references'
 #                                                folder, in place of the manifest's line (a flight recorded once)
 #   skip <a line of a noise list>                optional: what this program does not compute as the original yet, left
-#                                                out beside the original's own noise (Marek's yes, decisions.md)
+#                                                out (or, with `within`, tolerated) beside the original's own noise
+#                                                (Marek's yes, decisions.md)
 # Without the game or the references the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DTRACKS=<tests/tracks> -DOUT=<folder> -P SimFlight.cmake

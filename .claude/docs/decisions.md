@@ -64,12 +64,10 @@ None.
 | 2026-12-22 | **Step 9's HUD before step 5** (Marek): the HUD's fighting modes, the helmet sight and the padlock need no released weapon, so they are built now; the radar screen is left out of it. Step 5 (the weapons released and flying) goes on in a session of its own that Marek starts. |
 | 2026-12-22 | **The T key's smoke** (confirmed by Marek): the modern picture begins it at the wing's tip as drawn, classic as the original, about 19 m ahead of it (`render-modern.md` "Where a trail begins"). |
 | 2026-12-22 | **While M6c step 5 waits, the parts that need no weapon go first** (taken by the orchestrator, not yet confirmed by Marek): M6d's crash, seat and damage, then M6e's cockpit instruments without the radar screen. The order of M6's parts stays otherwise as decided 2026-12-21. |
+| 2026-12-22 | **General names for the weapons' new objects** (Marek, who does not like the words): the code's new classes, files and functions get general names (`DropBody`, `GuidedBody`); the docs and each class's comment say what they are in the original. The trace's fields and the older names stay. |
+| 2026-12-22 | **`CAS_1_LIVE`'s crater tolerated by 1 unit** (Marek): its x and z within 1 of the original's (`within`, `trace.md` "The noise list"), the two hashes that hold its position left out from step 79; the whole flight is compared. |
+| 2026-12-22 | **The modern picture's overlay ratchets measured anew with the instruments** (Marek): the needles and glyphs both renderers now draw are antialiased in one and not in the other, so the overlay's share that agrees with classic's fell by 0.2 to 0.6 % in the seven flights with a cockpit's view; `tests/modern/` holds the new values, from here on raised, never lowered (`verification.md` "The modern picture against classic flat"). |
 
 ## Waiting for Marek
 
-- **The modern picture's overlay ratchets with the instruments** (M6e step 5, 2026-12-22): the shares of the overlay's
-  pixels that agree with classic's fell by 0.2 to 0.6 % in the seven flights with a cockpit's view, because the needles
-  and glyphs both renderers now draw are antialiased in one and not in the other (`verification.md` "The modern picture
-  against classic flat": the values). The rule is "raised, never lowered", so the ratchets were left and the seven
-  `modern-agree-*` fail. To decide: measure them anew with the instruments (`tests/modern/<flight>.txt`), or another
-  measure for the instruments' pixels.
+Nothing at the moment.

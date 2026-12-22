@@ -544,6 +544,134 @@ TEST_CASE("hits: an aircraft's destruction: the fire and the plume, the trail, t
     CHECK(world.destructionsNotMade == 0);
 }
 
+namespace
+{
+// The systems the generator draws from a state on.
+template <size_t kCount>
+std::array<size_t, kCount> systemsDrawn(uint32_t seed)
+{
+    core::random::SimRandom random(seed);
+    std::array<size_t, kCount> drawn{};
+    for (size_t& system : drawn)
+    {
+        system = static_cast<size_t>(random.draw(15));
+    }
+    return drawn;
+}
+
+// A player in the air with its systems' strengths of the first damage level.
+PlayerAircraft& hitPlayer(World& world, uint32_t seed)
+{
+    for (size_t i = 0; i < World::kSystems; ++i)
+    {
+        world.systemStrengths[i] = i < 13 ? 10 : 30;
+    }
+    world.random.seed(seed);
+    world.player.health = 80;
+    world.player.failures = 0;
+    world.player.hitShake = {};
+    world.player.id = 1;
+    return world.player;
+}
+} // namespace
+
+TEST_CASE("hits: a hit on the player goes through its systems until one stands")
+{
+    // Three different systems of 10 drawn first.
+    constexpr uint32_t kSeed = 0x1234;
+    const std::array<size_t, 3> drawn = systemsDrawn<3>(kSeed);
+    REQUIRE(drawn[0] < 13);
+    REQUIRE(drawn[1] < 13);
+    REQUIRE(drawn[2] < 13);
+    REQUIRE(drawn[0] != drawn[1]);
+    REQUIRE(drawn[0] != drawn[2]);
+    REQUIRE(drawn[1] != drawn[2]);
+    core::random::SimRandom random(kSeed);
+
+    // 4 of the first's 10: one draw, nothing failed, the light shake.
+    World& world = freshWorld();
+    PlayerAircraft& player = hitPlayer(world, kSeed);
+    player.receive(world, {0, 1, kMessageDamaged, 4});
+    random.draw(15);
+    CHECK(world.random.state() == random.state());
+    CHECK(world.systemStrengths[drawn[0]] == 6);
+    CHECK(player.failures == 0);
+    CHECK(player.hitShake.asked == 1);
+    CHECK(player.hitShake.pictures == 5);
+
+    // 22: the first two fail, the third keeps 8; the strong shake.
+    hitPlayer(world, kSeed);
+    player.receive(world, {0, 1, kMessageDamaged, 22});
+    random.draw(15);
+    random.draw(15);
+    CHECK(world.random.state() == random.state());
+    CHECK(world.systemStrengths[drawn[0]] == 0);
+    CHECK(world.systemStrengths[drawn[1]] == 0);
+    CHECK(world.systemStrengths[drawn[2]] == 8);
+    CHECK(player.failures == ((1u << drawn[0]) | (1u << drawn[1])));
+    CHECK(player.hitShake.pictures == 9);
+
+    // 10 to the last: it has none left but works on, and a second system is drawn for nothing.
+    hitPlayer(world, kSeed);
+    player.receive(world, {0, 1, kMessageDamaged, 10});
+    CHECK(world.systemStrengths[drawn[0]] == 0);
+    CHECK(world.systemStrengths[drawn[1]] == 10);
+    CHECK(player.failures == 0);
+
+    // Without health nothing.
+    hitPlayer(world, kSeed);
+    player.health = 0;
+    player.receive(world, {0, 1, kMessageDamaged, 22});
+    CHECK(world.random.state() == kSeed);
+    CHECK(player.hitShake.asked == 0);
+}
+
+TEST_CASE("hits: the draws of a hit on the player end: 16 from FM15 on, before it with no strength left")
+{
+    World& world = freshWorld();
+    PlayerAircraft& player = hitPlayer(world, 0x1234);
+    world.systemStrengths = {};
+    player.receive(world, {0, 1, kMessageDamaged, 5});
+    core::random::SimRandom random(0x1234);
+    for (int n = 0; n < 16; ++n)
+    {
+        random.draw(15);
+    }
+    CHECK(world.random.state() == random.state());
+
+    World& older = freshWorld(data::MissionVersion::FM10);
+    hitPlayer(older, 0x1234);
+    older.systemStrengths = {};
+    older.player.receive(older, {0, 1, kMessageDamaged, 5});
+    CHECK(older.player.failures == 1u << systemsDrawn<1>(0x1234)[0]);
+}
+
+TEST_CASE("hits: a wingman's hit in formation goes to its leader's systems, an FM10 file's others draw")
+{
+    World& world = freshWorld(data::MissionVersion::FM10);
+    PlayerAircraft& player = hitPlayer(world, 0x1234);
+    player.id = 0;
+    player.flags = kObjectAircraft | kObjectMovingParts;
+    world.objects.add(player);
+    AiAircraft* wingman = world.newAiAircraft();
+    REQUIRE(wingman != nullptr);
+    wingman->flags = kObjectAircraft | kObjectMovingParts;
+    wingman->pose.position.y = 10000;
+    wingman->leader = &player;
+    wingman->flightFlags = kFlightJoined;
+    world.objects.add(*wingman);
+    wingman->receive(world, {0, wingman->id, kMessageDamaged, 4});
+    CHECK(world.systemStrengths[systemsDrawn<1>(0x1234)[0]] == 6);
+
+    // Alone it only draws its answer's chance.
+    wingman->leader = nullptr;
+    wingman->flightFlags = 0;
+    core::random::SimRandom random(world.random.state());
+    random.draw(1);
+    wingman->receive(world, {0, wingman->id, kMessageDamaged, 4});
+    CHECK(world.random.state() == random.state());
+}
+
 TEST_CASE("hits: a runway hit is busy for a while")
 {
     for (const data::MissionVersion version : {data::MissionVersion::FM10, data::MissionVersion::FM15})

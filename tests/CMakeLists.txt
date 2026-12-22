@@ -55,6 +55,8 @@ add_executable(reborn_unit_tests
   unit/sim/KeysTests.cpp
   unit/sim/TrailTests.cpp
   unit/sim/EffectTests.cpp
+  unit/sim/WeaponsTests.cpp
+  unit/sim/EjectionSeatTests.cpp
   unit/sim/HitsTests.cpp
   unit/sim/HitsGameTests.cpp
   unit/sim/FlightModelTests.cpp
@@ -113,7 +115,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/TimeOfDayOriginalTests.cpp unit/fsimcode/SunOriginalTests.cpp
     unit/fsimcode/CockpitViewOriginalTests.cpp unit/fsimcode/AiOriginalTests.cpp
     unit/fsimcode/TrailOriginalTests.cpp
-    unit/fsimcode/EffectOriginalTests.cpp
+    unit/fsimcode/EffectOriginalTests.cpp unit/fsimcode/WeaponsOriginalTests.cpp
     unit/fsimcode/HitsOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
@@ -223,7 +225,7 @@ if(TARGET trace-diff)
     field.trace)
   trace_diff_test(noise-order 0 "The same: 10 steps.*12 objects" --noise noise-order.txt a.trace order.trace)
   trace_diff_test(noise-not-enough 1 "First difference: step 4" --noise noise-field.txt a.trace order.trace)
-  trace_diff_test(noise-bad 3 "noise-bad.txt:1: a word that is not field, where or steps" --noise noise-bad.txt a.trace
+  trace_diff_test(noise-bad 3 "noise-bad.txt:1: a word that is not field, where, steps or within" --noise noise-bad.txt a.trace
     field.trace)
   trace_diff_test(noise-unknown 3 "noise-unknown.txt:2: no field positon.y in either trace" --noise noise-unknown.txt
     a.trace field.trace)

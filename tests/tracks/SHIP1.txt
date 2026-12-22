@@ -1,5 +1,5 @@
 # SHIP1: the demo track SHIP1.TRK played (FM10): two ships, an early-warning radar, still objects, two ground-alert
-# pairs (M6a's units; their targets M6b). 694: the player's first missile flies (M6c); up to there every object agrees,
+# pairs (M6a's units; their targets M6b). 821: the ground-alert pair's air combat (M6b); up to there every object agrees,
 # the units placed, their searches, the sides' contacts and the ground-alert pairs made and taking off (M6a steps 3..6).
 args --play SHIP1.TRK
 # Open: the ground radar's point, which the original computes only at the pictures that draw the radar screen and this
@@ -10,4 +10,4 @@ skip field fc.point.y steps 319-
 skip field fc.point.z steps 319-
 skip field fc.point_angles.azimuth steps 319-
 skip field fc.point_angles.elevation steps 319-
-until 694
+until 821

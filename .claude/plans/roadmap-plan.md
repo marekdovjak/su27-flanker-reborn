@@ -165,12 +165,14 @@ _Last updated: 2026-12-19_
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
 - **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` whole with step 7's box test; open: in `SHIP1` from 319
   (left out of its test), the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
+- **M6c step 5 — the weapons released and flying**: ✅ Done (2026-12-22). The attack demos and `PINPOINT_LIVE` whole,
+  `SHIP1` to 821 (M6b), `CAS_1_LIVE` whole (one crater within 1 unit). `weapons.md`.
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
-- **M6c step 7 — the hits on the ground**: the first half done (2026-12-22): the box test, the explosion, the damage,
-  the destruction, the plume, checked by themselves. Waits for step 5: its weapons calling it, the attack demos whole.
+- **M6c step 7 — the hits on the ground**: ✅ Done (2026-12-22). The box test, the explosion, the damage,
+  the destruction, the plume; called by step 5's weapons, the attack demos whole.
 - **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
-  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Waits for step 5: the weapons' pictures, sounds.
+  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
 
 ## M0: the Symbian question
 
@@ -1109,8 +1111,10 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 4. **The ejection seat** (`sim`): the player's by its command and by the destruction, the AI's, with its parachute as an
    object, the count of ejections. Checked: `CAS_3`'s,
    `SHIP1`'s recorded ends; x86. Docs: `weapons.md`, `flight-model.md`.
+   **Done** (2026-12-22): the four recorded seats and their parachutes whole, at 128 Hz too.
 5. **The player's damage by parts and systems** (`sim`): what a hit fails (draws of the simulation's generator), the
    engines' fire, the warnings, a hit's shake. Checked: `SWEEP1`'s recorded hits; x86. Docs: `flight-model.md`.
+   **Done** (2026-12-22): the five recorded hits by this program's own draws; the shake only asked for (drawn: step 8).
 6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at
    128 Hz (`FM15`); `CAS_3`, `SHIP1`, `SWEEP1`, `GATTACK4` past their hits, up to M6b's. Docs: `verification.md`.
 7. **The debriefing** (`sim`, `data`): the events, targets, units and losses kept in flight, `debrf.tmp`. Checked: byte
@@ -1155,8 +1159,7 @@ The steps:
 5. **The modern picture of 2 to 4** (`render/modern`): the lines as vectors, the glyphs traced, the ball's tape smoothed,
    the lamps on the smoothed panel, the instruments of the side pictures in a wide window. Checked: `modern-agree-*`'s
    `overlay` raised; captures at 4:3 and 16:9. Docs: `render-modern.md`.
-   **Built** (2026-12-22); the `overlay` shares fell instead, seven `modern-agree-*` fail: `decisions.md` "Waiting for
-   Marek".
+   **Done** (2026-12-22); the needles' antialiased edges lower the `overlay` shares, measured anew (`decisions.md`).
 6. **The radar screen** (`scene`, both renderers) with the fire control's points it draws (`fc.point*`). Checked: as 2;
    then a cockpit view's `allow-final` is 0. Docs: `scene.md`, `avionics.md`.
 7. **The views F3 to F8** (`scene`): the tower (F3), the ground units (F4), the chase (F6), the ships (F8); the

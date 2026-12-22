@@ -2,6 +2,6 @@
 # records not read): H, the ground mode (4), the cursor's buttons, the lock (Tab) at 508, the trigger through the
 # KAB-500's window (released at 688), the next weapon twice, a dive, the lock and the trigger (the Kh-29 at 907), the
 # pull-up: two hits on the ground (M6c, the hits M6d).
-# 688: the KAB-500 released (M6c).
+# The whole flight.
 args --mission PINPOINT.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,D4@20,0x34@179+35,0x35@408+9,Tab@508,Space@686+2,Space@692+2,Space@698+2,Space@704+2,Space@710+2,Space@716+2,Space@722+2,D0@740,D0@746,H@760,Up@770+4,Down@800+4,Tab@900,Space@906+2,Down@912+10,Up@950+6,H@1000
-until 688
+until 3200

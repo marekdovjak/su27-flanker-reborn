@@ -579,6 +579,10 @@ int compare(const Options& options)
         std::printf("; the noise left out %" PRIu64 " values, %u steps and %" PRIu64 " objects", result.leftOut,
                     static_cast<unsigned>(result.stepsLeftOut), result.objectsTakenOut);
     }
+    if (result.tolerated != 0)
+    {
+        std::printf("; %" PRIu64 " differ within what the noise tolerates", result.tolerated);
+    }
     if (options.until != UINT32_MAX)
     {
         std::printf("; the steps from %u on not compared", static_cast<unsigned>(options.until));

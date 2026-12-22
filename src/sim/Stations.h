@@ -1,6 +1,6 @@
 // An aircraft's weapon stations as its flight group's extra values load them (.claude/docs/sim.md "The player's
 // aircraft"): what hangs on each and how many; the stores jettisoned (.claude/docs/weapons.md "Stations and their
-// release"). Firing and dropping come with the released weapons (M6c step 5).
+// release") and those fired, dropped and launched.
 #pragma once
 
 #include "data/SimTables.h"
@@ -57,11 +57,16 @@ struct Stations
     // (the original's: one whatever the count); the station empty.
     uint32_t jettison(World& world, Aircraft& aircraft, int16_t& rounds);
 
-    // The trigger's last act (weapons.md "Stations and their release"), M6c step 5's: a gun's shells, a rocket or a
-    // bomb released from station `n`, at `target` (the guided bomb's aim point; null: none); a missile launched from it
-    // at `target`. Until then both leave the station and the world as they are.
+    // The trigger's last act (weapons.md "Stations and their release"), for any aircraft: a gun's shell, a rocket or a
+    // bomb released from station `n`, at `target` (a bomb's aim point; null: none); a missile launched from it at
+    // `target`. The count less one, the weapon made at the station's place and added to the world, one store's mass
+    // and drag off the player's; the station emptied when its weapon says so. Nothing from an empty station.
     void release(World& world, Aircraft& aircraft, int32_t n, SimObject* target);
     void launch(World& world, Aircraft& aircraft, int32_t n, SimObject* target);
+
+private:
+    // One store of the weapon type off the player's mass and drag (another aircraft's: nothing).
+    static void spend(World& world, Aircraft& aircraft, int32_t weapon);
 };
 
 } // namespace reborn::sim

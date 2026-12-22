@@ -8,9 +8,9 @@ ground (the explosion, the damage, the destruction of a ground object), an aircr
 and M6d (`.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
 `data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
 jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the hits on the ground built (M6c
-step 7's first half: "The collision's box test", "Hits", "The smoke plume"), waiting for the weapons that make them
-(step 5); an aircraft's crash and its destruction built (M6d steps 1 and 2: "An aircraft's crash", "An aircraft's
-destruction"); of the shells, bombs and missiles the routines they share with the fire control's aims built and **verified**
+step 7's first half: "The collision's box test", "Hits", "The smoke plume"), made by the weapons in the air, built
+and released by the player's aircraft (M6c step 5: "Shells and rockets", "Bombs", "Missiles"); an aircraft's crash, its destruction and the ejection seat built (M6d steps 1, 2 and 4: "An aircraft's
+crash", "An aircraft's destruction", "The ejection seat"); of the shells, bombs and missiles the routines they share with the fire control's aims built and **verified**
 (M6c step 4: the gun's lead, the bombs' fall, the seeker's pick, the ray to the ground); the rest **planned**, **read**
 2026-12-22 from the analysis of the program.
 
@@ -18,11 +18,12 @@ destruction"); of the shells, bombs and missiles the routines they share with th
 
 Owns: the weapon types as the simulation uses them, an aircraft's stations' release and jettison, the objects of the
 shells and rockets, bombs, missiles, effects and smoke plumes, their steps and collisions (the box test included), the
-explosion, the damage to one object and around a point, a ground object's and an aircraft's destruction, the crash. Does not own: the fire control
-that fires the player's (`avionics.md`), the AI's and the units' choice to fire (M6b), the stations' loading
+explosion, the damage to one object and around a point, a ground object's and an aircraft's destruction, the crash, the
+ejection seat. Does not own: the fire control that fires the player's (`avionics.md`), the AI's and the units' choice to fire (M6b), the stations' loading
 (`sim.md` "The player's aircraft"), the trail object (`sim.md` "Trails"), the collision check's three looks (`sim.md`
 "The collision check"), what a system failed does and the player's flight once destroyed (`flight-model.md`), an AI's
-destroyed mode (`sim.md` "AI aircraft"), the player's damage by parts, the ejection seat and the debriefing (M6d),
+destroyed mode (`sim.md` "AI aircraft"), what a hit does to the player's systems (`flight-model.md` "A hit on the
+player"), the debriefing (M6d),
 the tables' places in `FSIM.LBB` (`data.md`).
 
 ## Key Files
@@ -37,10 +38,21 @@ the tables' places in `FSIM.LBB` (`data.md`).
   the damage to one object and around a point, a ground object's destruction, an aircraft's ("An aircraft's
   destruction"), the lists of the map's hits and craters and their store ("Hits").
 - `src/sim/SmokePlume.h`, `src/sim/SmokePlume.cpp` — the smoke plume and its slots ("The smoke plume").
+- `src/sim/EjectionSeat.h`, `src/sim/EjectionSeat.cpp` — the ejection seat, its parachute and their slots ("The
+  ejection seat").
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
   `sim.md` "The player's aircraft").
-  The seam of the release: `Stations::release` and `Stations::launch`, called by the trigger (`avionics.md` "The fire
-  control") and empty until M6c step 5.
+  `Stations::release` and `Stations::launch`, called by the trigger (`avionics.md` "The fire control").
+- `src/sim/MovingObject.h`, `src/sim/MovingObject.cpp` — what the effects and the weapons are made from, and their moves.
+- `src/sim/Weapon.h`, `src/sim/Weapon.cpp` — what the weapons in the air share, and the one place they go off at
+  (`weaponGoesOff`: noted in `World::wentOff`, then `explode`).
+- `src/sim/Shell.h`, `src/sim/Shell.cpp` — a shell or a rocket ("Shells and rockets").
+- `src/sim/DropBody.h`, `src/sim/DropBody.cpp` — `DropBody`, this code's name for the original's bomb ("Bombs").
+- `src/sim/GuidedBody.h`, `src/sim/GuidedBody.cpp` — `GuidedBody`, this code's name for the original's missile
+  ("Missiles"). The code uses these two general names; the trace's fields keep `bomb.*` and `missile.*`.
+- `src/sim/TerrainAhead.h`, `src/sim/TerrainAhead.cpp` — the look at the terrain ahead, the AI aircraft's (`sim.md` "AI
+  aircraft") and a cruising missile's.
+- `src/sim/WeaponStore.h`, `src/sim/WeaponStore.cpp` — the flight's slots for the weapons in the air.
 - `src/sim/GunLead.h`, `src/sim/GunLead.cpp` — the gun's lead ("Shells and rockets").
 - `src/sim/GroundRay.h`, `src/sim/GroundRay.cpp` — a ray to the ground, a shot's time to it and its drop.
 - `src/sim/BombFall.h`, `src/sim/BombFall.cpp` — where and when a bomb lands ("Bombs").
@@ -50,11 +62,16 @@ the tables' places in `FSIM.LBB` (`data.md`).
   reloaded), a store's mass and drag off the player's (`releaseStore`).
 - `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys and the
   jettison (every platform) and the effect's routines against the original's (Windows x86) ("Tests").
+- `tests/unit/sim/WeaponsTests.cpp`, `tests/unit/fsimcode/WeaponsOriginalTests.cpp` — the release, the shells and the
+  rockets, the same two ways ("Tests").
 - `tests/unit/sim/HitsTests.cpp`, `tests/unit/fsimcode/HitsOriginalTests.cpp`, `tests/unit/sim/HitsGameTests.cpp` —
   the box test, the hits and the plume (every platform), against the original's own routines (Windows x86) and against
   the recorded attack demos (the desktop) ("Tests").
 
-Planned in `src/sim/` (the stations' release, the weapons' objects) with their tests in `tests/unit/sim/`
+- `tests/unit/sim/EjectionSeatTests.cpp` — the ejection seat (every platform; against the original's own and the
+  recordings in the two files above).
+
+Planned in `src/sim/` (M6e) with their tests in `tests/unit/sim/`
 and `tests/unit/fsimcode/`.
 
 ## Units
@@ -99,12 +116,15 @@ An aircraft's 12 stations (station 0 the gun), the selected weapon and station, 
 the aircraft, `FSIM.LBB`'s by the aircraft type). **The release** (a shell, a rocket or a bomb, at a target for a
 bomb) and **the launch** (a missile, with its trail: colour `0xF`, shift 0, width 0, kind 3): the count less one, the
 store's mass and drag off the aircraft (the player's flight model's mass and stores' drag), the object made at the
-station's place and added to the world; the station emptied (its bit) with its last when its kind says so (**planned**).
+station's place and added to the world. A gun's or a rocket's station is emptied (its bit) by any shot, whatever its
+count, when the shot's kind is the pylon's or the pylon is `0xCE`; the gun's own (station 0) sets its bit at every shot.
+A missile's and a bomb's station is emptied with its last one. An empty station gives nothing. Built and **verified**
+2026-12-22 ("Tests").
 A weapon fired by the object a view follows becomes the view's weapon (the picture's, M6e). A store's release takes
 its mass `<< 10` off the player's flight model's mass and its drag off the stores' drag (another aircraft's nothing).
 
 **The jettison** (Ctrl+W, the player's: `PlayerAircraft::storesKey`; **read**, built, tested on hand-worked values;
-`CAS_1_LIVE`'s at step 701 waits for its gate): in the air while the roll rate's and the angle of attack's magnitudes
+the same in `CAS_1_LIVE` at step 701, **verified** 2026-12-22): in the air while the roll rate's and the angle of attack's magnitudes
 (each in 32 bits from 16, compared as 16) are below `0xCC` and `0x38E`, the first loaded pair of the aircraft's
 layout's stations (`Stations::jettison`): from station 1 on, an empty station moves the search's end (station 3) one
 further, a loaded one at or past the end stops it; each loaded one: a jammer pod's (kind `0x1000`) jamming off and to
@@ -122,17 +142,27 @@ restored.
 
 ## Shells and rockets
 
-Made with the shooter's pose moved to the station and its velocity plus the muzzle speed along the nose; their time
-`0x90` steps (9 s); collision flags `0xE` (the player's `0xF`), countdown 2. A ground unit's aimed shell (M6b's
+**Read**; built (`Shell`, M6c step 5); **verified** 2026-12-22: the two makings, the step and the moves against the
+original's ("Tests"); `CAS_1` whole.
+
+Made with the shooter's pose moved to the station and its velocity plus the muzzle speed along the nose; their side
+stays 0; their time `0x90` steps (9 s; `0x50` for a type without the kind bits `0x300`); collision flags `0xE` (the player's `0xF`), countdown 2. A ground unit's aimed shell (M6b's
 launch): flags 4, countdown 1, the terrain (1) too from `FM11`, the nose along the aim. **The step**: the velocity's y
 from the fine one before this step's gravity, gravity, the speed, the collision check (a hit: the explosion with the
-object hit), at the end of its time the explosion where it is; then finished.
+object hit), at the end of its time the explosion where it is; then finished. The object is named only when the check
+met a moving one. The moves are every moving object's ("Effects").
+
+**The store** (`WeaponStore`, beside the world: `LoadOptions::weaponStore`): 2,048 slots, one free again by the effects'
+rule; a weapon past them, or without a store, is counted in `weaponsNotMade` (the headless flight logs it).
 
 **The gun's lead** (the player's gun, the AI's, the units'): the time of flight from the distance over the closing
 speed (the muzzle speed plus the relative velocity along the line, at least 200; the sum wraps in 16 bits, kept), the
 drop `0x4E7A × t >> 19`, for an aircraft shooter a correction by its turn; its result the time `>> 4`.
 
 ## Bombs
+
+**Read**; built (`DropBody`, M6c step 5); **verified** 2026-12-22 against the original's own ("Tests") and by `CAS_2`,
+`CAS_3` and `GATTACK1` to `GATTACK3` whole. 256 slots in the `WeaponStore`.
 
 Not a free fall: a curve. The direction level (the nose without its y), the horizontal speed slowing by a deceleration
 until it stops (then straight down), the vertical fine speed toward a terminal one (-100; -70 under a parachute) by
@@ -145,6 +175,12 @@ velocity by `0x33` (`0x66` under a parachute); others go off at their burst heig
 original's slip, kept: the kind is read as 32 bits from the shot kind, its high half kept in the object's kind.
 
 ## Missiles
+
+**Read**; built (`GuidedBody`, M6c step 5); **verified** 2026-12-22 against the original's own ("Tests") and by
+`PINPOINT` and `PINPOINT_LIVE` whole (a KAB-500 and a Kh-29). 256 slots in the `WeaponStore`. The two types with the
+later motor table take it by the flight's version (`GuidedBody.cpp`), where the original writes it into its types at
+the first missile made after `FM12` and keeps it for the program's life. A combat unit and a unit with a tracking radar
+answer that they guide whether they track or not.
 
 Made from an aircraft (flag `0x1000`) with its pose and velocity, pushed ahead or dropped (guidance 2); from the ground
 at the launcher, along its aim at speed 10 or straight up at `0x3C` (guidance 4). Collision flags the type's.
@@ -268,14 +304,14 @@ its id). The player's own check (flags 7) ends the flight at a hit (`sim.md` "Th
 
 ## Hits
 
-**Built** 2026-12-22 (M6c step 7's first half), called by nothing of a flight yet: the weapons come with step 5.
+**Built** 2026-12-22 (M6c step 7's first half), called by the weapons in the air (`weaponGoesOff`).
 **Verified** 2026-12-22 in two ways ("Tests"): 5,000 scenes of explosions, damage and destructions to the wrecks give the
 same as the original's own routines (every warhead kind), and the recorded attack demos' weapons, given to `explode`
 where they ended, make the recorded effects, plumes, hits and craters.
 
 **The entry**: `explode(world, source, at, warhead, hit)`: the source the weapon's object, `at` the point (changed: a
 blast of kind 5 at 100 m (`0xC80`) or lower is put on height 0; usually the source's own position, which then moves with
-it), its type's warhead, the object hit or null. How each weapon calls it (**read**; step 5): a shell or a rocket at its
+it), its type's warhead, the object hit or null. How each weapon calls it (**verified** 2026-12-22): a shell or a rocket at its
 own place, `hit` the moving object its check met, else null, null too at its lifetime's end; a bomb always with null, at
 its check's hit or at its burst height or lower; a missile with null at its check's hit, and at the target's position
 with the target when it passes it.
@@ -341,7 +377,7 @@ events, the destroyed units' records).
 ## An aircraft's crash
 
 **Built** 2026-12-22 (M6d step 1). **Verified** 2026-12-22: the AI's by `KVOTCHUR` (step 1,857; the whole track
-agrees), the player's by `SWEEP1` (step 1,061, with its hits' failures given to it: "Tests").
+agrees), the player's by `SWEEP1` (step 1,061, with its two hits' damage given to it: "Tests").
 
 - **An AI aircraft** whose collision check meets anything (the ground, an object on it, another aircraft): `explode`
   with the crash's warhead (`data.md`; SCE 1.5: kind 10, damage 100, radius 25 m) at its own position, where the check
@@ -371,13 +407,49 @@ is done. It flies on through the stages, the AI in its destroyed mode, the playe
 **What it does when told** (the message 5; its flags' lowest four bits off: no mission's target any more):
 
 - **An AI** (**read**): no decoys to drop, its target let go, its waypoint the destroyed mode's (`sim.md` "AI aircraft"),
-  it leaves its flight. A type with flag `0x10` marks the pilot out (flight flag `0x8000`).
+  it leaves its flight. The pilot of a type with flag `0x10` ejects first: flight flag `0x8000`, the seat ("The
+  ejection seat").
 - **The player** (**verified** by the same three recordings: its regime, rates, targets and flags): the radio's messages
   off, the destroyed regime (`flight-model.md`), the ejection as by its command, its wingman told to lead (twice: the
   ejection's too).
 
-**Left out**: the ejection seat of both (M6d step 4; it takes an object's id and lives as an object, so a whole flight
-past an aircraft shot down is not the original's until then), the radio's call (M6b).
+**Left out**: the radio's call (M6b).
+
+## The ejection seat
+
+**Built** 2026-12-22 (M6d step 4, `EjectionSeat`). **Verified** 2026-12-22: made, stepped and moved with its parachute
+as the original's own over 1,500 random scenes to their ends (x86); the recordings' four seats and two parachutes at every step to
+their end or the recording's (`SHIP1` from 3,308, the parachute from 3,524; `GATTACK4` from 442 to the ground after 489;
+`CAS_3` from 1,164; `SHIP1_LIVE`, at 128 Hz, from 2,304, the parachute from 2,467) ("Tests"). An AI's seat: x86 only, no
+recording has one.
+
+A pilot that leaves is an object of the world: the seat (kind `0xA`), and later its parachute
+(kind `0x11`), a second object of the same class. Made by the player's ejection, by its command or its destruction, and
+by the destruction of an AI aircraft whose type ejects. It is added at the message (or the key), so its id comes after
+the effects of what hit the aircraft (made in the objects' steps) and before the burning's (the event 2 steps later).
+
+- **Made** at the aircraft's pose moved by the pilot's eye (`scene.md` "The views"; the player's x and y for every
+  type, z 0), with its side, velocity and speed, the axes pitched up by `0x305` (17 degrees). The parachute is made at
+  the seat, pitched down by `0x800` (45 degrees), with its velocity of the step before.
+- **The flags `0x30`** are the player's seat's; the parachute takes them over from it. The original gives them to what
+  comes from the player's aircraft or from a seat its outside view follows, and turns the view to the new object: its
+  view follows a seat only this way, so here it is a property of the player's (`playersOwn`), without the picture.
+- **Its step** ends it below the height `0xC0`, or past the age `0x3C0` (60 s) without the flag `0x10`. Gravity
+  (`0x4E7A` a step on the velocity `<< 14`) in all phases but the last:
+
+| Phase | What | Until |
+|---|---|---|
+| 1 the rocket | the thrust along its up axis | the age reaches the motion's steps |
+| 2 over the top | gravity alone; the age stands | the step after its velocity points down |
+| 3 the drag | the motion's drag; the up axis turned against its way by `0x133` of `0x4000` a step (on it at once within `0xCD`), the axes made square again | straight against its way (`0x3FEA`): the seat makes its parachute once under 96,000 units (3 km); without one to come, on to 4 when its way is straight down |
+| 4 steady | nothing: the velocity stays | the ground |
+
+- **The motions** (`data.md`): the seat's rocket `0x18862` for 17 steps and drag `0x6F`; the parachute's opening
+  `0x310C4` for 4 steps and drag `0x9CF`.
+- **The count of ejections** (`PlayerAircraft::ejections`, **read**): 0 at the player's placing, 1 after its ejection.
+  The original's crash turns the view outside only at 0 (step 8), and its end dialog lets the dead fly on only after an
+  ejection.
+- **Left out**: its state words for the drawing and the view that follows it (M6d step 8).
 
 ## The smoke plume
 
@@ -388,16 +460,15 @@ finished when its object has left the world, or without one at the age `0x12C0` 
 
 ## What M6d adds
 
-An aircraft hit: the player's damage by parts and systems (its failures; what each does: `flight-model.md` "The systems
-that fail"), the ejection seat, the debriefing (`debrf.tmp` byte for byte).
+The debriefing (`debrf.tmp` byte for byte).
 
 ## The trace
 
 The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): every weapon's,
 effect's and plume's state and every object's ECM byte as object fields, an aircraft's stations, the player's decoys,
 the still objects (their health) and the hits and craters the explosions keep on the map; this program's simulation
-writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6, `still.*`, `map.*` and `plume.*` from
-step 7's first half.
+writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6, `ecm`, `stores.*` and `weapon.*` with
+step 5's shells and rockets, `bomb.*` and `missile.*` with its other two objects; `still.*`, `map.*` and `plume.*` from step 7's first half.
 
 ## Tests
 
@@ -410,20 +481,41 @@ step 7's first half.
 - `tests/unit/fsimcode/EffectOriginalTests.cpp` (Windows x86, with the game): the three makings into a zeroed object
   (the four versions, the generator, random kinds and arguments, vertical and zero directions), the step and the two
   moves against the original's own, 200,000 random states each.
+- `tests/unit/sim/WeaponsTests.cpp` (every platform): the gun's shell at its station, the rounds and the mass, a pod
+  kept and a large rocket's station emptied, an empty station, gravity and the end on the sea, the time's end, an aimed
+  shell's time, the store's slots; a falling body's curve to its burst height, over a target, under its parachute; a
+  guided body launched with its trail, flying to its target and told that it is lost.
+- `tests/unit/fsimcode/WeaponsOriginalTests.cpp` (Windows x86, with the game): a shell fired and aimed (100,000 random
+  states each), its step (150,000), its moves and a station's release (50,000 each); a falling body let go (100,000
+  with a target, 100,000 without) and its step (200,000); a guided body's making (200,000), step (350,000), the word
+  that its target is lost (50,000) and a station's launch (50,000), against the original's own. The collision check, the
+  seeker's pick and the look at the terrain are this program's on both sides (compared elsewhere).
 - `tests/unit/sim/HitsTests.cpp` (every platform): on hand-worked values the way through a box, the box test by the
   player's points and another's place, the damage and what the object is told, a bomb's and a missile's explosion (the
   effect, the sound's shift, the crater, the hit, the aircraft near), a building's and a map's house's destruction by
   their stages, the runway held, an AI aircraft's crash into the sea, an aircraft's destruction by its stages, the
-  plume's ends, a world without the store.
+  plume's ends, a world without the store, a hit on the player's systems (the draws, the strengths, the failures, where
+  the draws end), a wingman's passed on, an `FM10` aircraft's draw.
 - `tests/unit/fsimcode/HitsOriginalTests.cpp` (Windows x86, with the game), against the original's own routines over
   random states: the way through a box (2,000,000), the box test (75,000), the collision check over cells' and moving
   objects (36,000), 5,000 scenes of explosions and damage of every warhead kind with their destructions to the wrecks
-  and the aircraft's to their pieces (the effects, trails, plumes, sounds, messages, cells, records, hits, craters, airfields, the generator), the plume (200,000).
-- `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says so):
-  the recorded attack demos' weapons given to `explode` where their recorded flight ends, the effects, plumes, hits and
-  craters compared with the recording at each step (`verification.md` "M6c's references"). `SWEEP1` flown by its track
-  with the failures of its two hits (steps 859 and 983) given to the player: its flight, its engine's fire and trail and
-  its crash at 1,061 are the recording's, its kept state to the recording's end. `SHIP1`, `GATTACK4` and `CAS_3` from the
-  step the player is destroyed in, its place and velocity the recording's: what the message does, the fire, the plume
-  and the trail at each step.
-- Planned: the other objects' steps the same way; the reference flights (`verification.md` "M6c's references").
+  and the aircraft's to their pieces (the effects, trails, plumes, sounds, messages, cells, records, hits, craters,
+  airfields, the generator), the plume (200,000), 1,500 ejections from the making to the ground or the age's end with
+  the parachutes, some thrown into random states, 500,000 hits told to the player (the strengths, the failures, the
+  generator, the shake; what a failed system does is replaced on the original's side).
+- `tests/unit/sim/EjectionSeatTests.cpp` (every platform): the player's seat made once at its eye, the rocket and the top
+  on hand-worked values, the drag, the parachute under its height, both steady, the ends, the two moves, an AI's by its
+  type, a world without the store.
+- `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says
+  so): the recorded attack demos' weapons given to `explode` where their recorded flight ends, the effects, plumes,
+  hits and craters compared with the recording at each step (`verification.md` "M6c's references"). `SWEEP1` flown by
+  its track with the damage of its two hits (steps 859 and 983) given to the player, the generator set to the
+  recording's before each: the systems that fail are this program's own draws, and its flight, its engine's fire and
+  trail and its crash at 1,061 are the recording's, its kept state to the recording's end. The five recorded hits that
+  leave the player flying (`SWEEP1`, `SHIP1`, `SHIP1_LIVE`): the damage is the health lost, the generator the step
+  before's after the explosion's 12 draws (its four pieces', three each); each ends at the recorded generator with the
+  recorded failures. `SHIP1`, `GATTACK4` and `CAS_3` from the step the player is destroyed in, its place and velocity
+  the recording's: what the message does, the seat, the fire, the plume and the trail at each step, their ids as they
+  are made. The four recorded seats and their parachutes from this program's own ejection alone, every step to their
+  end.
+- The reference flights (`verification.md` "M6c's references").
