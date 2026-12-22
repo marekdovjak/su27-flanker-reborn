@@ -204,7 +204,12 @@ M6c), then the next; one gone from the list gives the next at once.
 The cockpit view's look following an aircraft, an airfield or a point of the ground (`src/scene/Padlock.cpp`,
 `Views::padlock`, the bits 1, 2 and 4 of the cockpit's state). **Verified** 2026-12-22 against the original's own
 routines, every part below ("Tests"). A flight nobody draws has it too (`FlightViews`), as it writes the fire control's
-look, so a flight does not depend on the display.
+look. The hold is the one part that counts pictures ("Each picture"), so the flight depends on how many the clock makes,
+as the original's does, but not on what draws them: **verified** 2026-12-22 with `1V1TWIST.MIS`, the aircraft turned
+away from: the window's traces the same at 60, 144 and 240 Hz, in both renderers and with F12; headless (a picture a
+step) the hold's end comes 40 steps later than in the window (32 pictures a second), and `fc.look.*` differ in those
+steps, nothing else. While the padlock is not lost to sight, headless and the window agree whole. The independence
+tests' flight has no aircraft to padlock.
 
 **What numpad * chooses** (the fire control presses it too: the contact button in the radar's close combat,
 `avionics.md`), distances from the view's subject as drawn; no bit takes another's away:
