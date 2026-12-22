@@ -47,6 +47,16 @@ constexpr uint32_t kClimbTo = 0x4443C0; // (height, pitch)
 constexpr uint32_t kTurnTo = 0x444750;  // (Vec3i* point)
 constexpr uint32_t kFlyTo = 0x444C70;   // (Vec3i* point)
 constexpr uint32_t kModeRoute = 0x4430F0;
+constexpr uint32_t kPursue = 0x436860;        // (object*)
+constexpr uint32_t kMeasureAspect = 0x436990; // (object*)
+constexpr uint32_t kEngage = 0x436BE0;        // (object*)
+constexpr uint32_t kFlyManoeuvre = 0x437320;  // (object*)
+constexpr uint32_t kLowPullUp = 0x437B30;     // (ground)
+constexpr uint32_t kClimbOut = 0x437C20;
+constexpr uint32_t kModeTakeOff = 0x443200;
+constexpr uint32_t kModeDestroyed = 0x443F80;
+constexpr uint32_t kModeWingmenOff = 0x444010;
+constexpr uint32_t kModeFormation = 0x451430;
 
 // The globals.
 constexpr uint32_t kAiAircraftVtable = 0x45E710;
@@ -64,6 +74,7 @@ constexpr uint32_t kVtable = 0x0;
 constexpr uint32_t kRefCount = 0x4;
 constexpr uint32_t kPose = 0x13; // axes, then the position at +0x12
 constexpr uint32_t kPoseFine = 0x4F;
+constexpr uint32_t kFlags = 0x87;
 constexpr uint32_t kSpeed = 0x91;
 constexpr uint32_t kVelocity = 0x95;
 constexpr uint32_t kAircraftVelocity = 0x9B;
@@ -77,6 +88,9 @@ constexpr uint32_t kWaypoint = 0xFF;
 constexpr uint32_t kWaypointCount = 0x101;
 constexpr uint32_t kRoute = 0x103; // a pointer
 constexpr uint32_t kSwitchesOn = 0x107;
+constexpr uint32_t kLeader = 0x171; // a pointer
+constexpr uint32_t kJoinId = 0x175;
+constexpr uint32_t kTailId = 0x177;
 constexpr uint32_t kFlightFlags = 0x17B;
 constexpr uint32_t kCollision = 0x182; // countdown, then flags, ground, cell objects, objects (bytes)
 constexpr uint32_t kSkillShift = 0x188;
@@ -87,6 +101,10 @@ constexpr uint32_t kManoeuvreTime = 0x198;
 constexpr uint32_t kFuel = 0x19C;
 constexpr uint32_t kTerrainIn = 0x1A0;
 constexpr uint32_t kWantedHeight = 0x1A4;
+constexpr uint32_t kTargetRange = 0x1AC;
+constexpr uint32_t kRangeRate = 0x1B0;
+constexpr uint32_t kTargetCos = 0x1B4;
+constexpr uint32_t kAspectCos = 0x1B8;
 constexpr uint32_t kToPoint = 0x1BC;
 constexpr uint32_t kWantedUp = 0x1C2;
 constexpr uint32_t kWantedSpeed = 0x1C8;
@@ -107,6 +125,10 @@ constexpr uint32_t kStartHeight = 0x202;
 constexpr uint32_t kAimPoint = 0x206;
 constexpr uint32_t kFinalDistance = 0x212;
 constexpr uint32_t kAiFlags = 0x216;
+constexpr uint32_t kSearchIn = 0x21E;
+constexpr uint32_t kRadarIn = 0x226;
+constexpr uint32_t kLockTime = 0x22A;
+constexpr uint32_t kMissileTime = 0x22E;
 constexpr uint32_t kMode = 0x242;
 } // namespace at
 
@@ -345,6 +367,7 @@ std::vector<Field> fieldsOf(const AiAircraft& a)
     }
     addVector(f, "pose.position", at::kPose + 0x12, a.pose.position);
     addVector(f, "fine.position", at::kPoseFine + 0x24, a.poseFine.position);
+    f.push_back({"flags", at::kFlags, 4, static_cast<int32_t>(a.flags)});
     f.push_back({"speed", at::kSpeed, 4, a.speed});
     addVector(f, "velocity", at::kVelocity, a.velocity);
     addVector(f, "aircraftVelocity", at::kAircraftVelocity, a.aircraftVelocity);
@@ -356,6 +379,8 @@ std::vector<Field> fieldsOf(const AiAircraft& a)
     f.push_back({"waypoint", at::kWaypoint, 2, a.waypoint});
     f.push_back({"waypointCount", at::kWaypointCount, 2, a.waypointCount});
     f.push_back({"switches.on", at::kSwitchesOn, 2, a.switches.on});
+    f.push_back({"joinId", at::kJoinId, 2, a.joinId});
+    f.push_back({"tailId", at::kTailId, 2, a.tailId});
     f.push_back({"flightFlags", at::kFlightFlags, 2, a.flightFlags});
     f.push_back({"collision.countdown", at::kCollision, 2, a.collision.countdown});
     f.push_back({"collision.flags", at::kCollision + 2, 1, a.collision.flags});
@@ -370,6 +395,10 @@ std::vector<Field> fieldsOf(const AiAircraft& a)
     f.push_back({"fuel", at::kFuel, 4, a.fuel});
     f.push_back({"terrainIn", at::kTerrainIn, 4, a.terrainIn});
     f.push_back({"wantedHeight", at::kWantedHeight, 4, a.wantedHeight});
+    f.push_back({"targetRange", at::kTargetRange, 4, a.targetRange});
+    f.push_back({"rangeRate", at::kRangeRate, 4, a.rangeRate});
+    f.push_back({"targetCos", at::kTargetCos, 4, a.targetCos});
+    f.push_back({"aspectCos", at::kAspectCos, 4, a.aspectCos});
     addVector(f, "toPoint", at::kToPoint, a.toPoint);
     addVector(f, "wantedUp", at::kWantedUp, a.wantedUp);
     f.push_back({"wantedSpeed", at::kWantedSpeed, 4, a.wantedSpeed});
@@ -390,6 +419,10 @@ std::vector<Field> fieldsOf(const AiAircraft& a)
     addVector(f, "aimPoint", at::kAimPoint, a.aimPoint);
     f.push_back({"finalDistance", at::kFinalDistance, 4, a.finalDistance});
     f.push_back({"aiFlags", at::kAiFlags, 4, static_cast<int32_t>(a.aiFlags)});
+    f.push_back({"searchIn", at::kSearchIn, 4, a.searchIn});
+    f.push_back({"radarIn", at::kRadarIn, 4, a.radarIn});
+    f.push_back({"lockTime", at::kLockTime, 4, a.lockTime});
+    f.push_back({"missileTime", at::kMissileTime, 4, a.missileTime});
     f.push_back({"mode", at::kMode, 4, a.mode});
     return f;
 }
@@ -628,6 +661,172 @@ uint32_t pointArgument(const AiAircraft&, const Vector3i& point, std::array<uint
     stack[0] = address(&point);
     return 1;
 }
+
+// The fields the modes and the pursuit read beside randomState's: the switches from rest (the clock 0 in both), the
+// mode, the flight's fields, the timers and the target's measures.
+void randomModeState(Random& random, AiAircraft& a)
+{
+    a.switches = Switches{};
+    a.switches.on = static_cast<uint16_t>(random.range(0, 0x7F));
+    // (Not the landing: the original's measure reads its approach then.)
+    a.mode = random.chance(50) ? kAiFormation : (random.chance(50) ? kAiAirCombat : kAiRoute);
+    a.modeStep = random.range(1, 5);
+    a.phase = random.range(1, 5);
+    a.turnStep = random.range(1, 4);
+    a.manoeuvre = random.chance(20) ? 0 : random.range(1, 0x15);
+    a.manoeuvreTime = random.chance(30) ? 0 : random.range(-3, 0x80);
+    a.reaimIn = random.chance(50) ? 0 : random.range(1, 20);
+    a.reactionTime = random.range(0x10, 0x80);
+    a.skillShift = random.range(0, 3);
+    a.maxSpeed = random.range(300, 1500);
+    a.minSpeed = random.range(100, 400);
+    a.wantedSpeed = random.range(0, 1200);
+    a.joinId = 0;
+    a.tailId = static_cast<uint16_t>(random.chance(50) ? 0 : random.range(1, 100));
+    a.flightFlags = static_cast<uint16_t>(random.range(0, 0x7F) & ~(kFlightCanLead | kFlightOrderRoute));
+    // An aircraft in the world; now and then one that does not move.
+    a.flags = kObjectMovingParts | kObjectAlive | kObjectAircraft;
+    if (random.chance(10))
+    {
+        a.flags &= ~kObjectMoving;
+    }
+    a.targetRange = random.range(1, 0x1000);
+    a.rangeRate = random.range(-400, 400);
+    a.targetCos = random.range(-0x4000, 0x4000);
+    a.aspectCos = random.range(-0x4000, 0x4000);
+    a.searchIn = random.range(-2, 0x90);
+    a.radarIn = random.range(0, 20);
+    a.lockTime = random.range(0, 20);
+    a.missileTime = random.chance(50) ? 0 : random.range(1, 20);
+    a.waypointCount = 2;
+    a.leader = nullptr;
+}
+
+// The map's region is not in the original's image here (its call faults past the guard): the states keep away from
+// it. The engagement's break under a target out of air combat asks it only within 0x3E00 in height: the other one
+// farther above or below.
+void awayFromTheGroundInEngage(Random& random, AiAircraft& a, AiAircraft& b)
+{
+    if (a.mode != kAiFormation)
+    {
+        const int32_t apart = random.range(0x3E00, 0xC000);
+        b.pose.position.y = random.chance(50) ? x86::add(a.pose.position.y, apart) : x86::sub(a.pose.position.y, apart);
+        b.poseFine.position = positionToFine(b.pose.position);
+    }
+}
+
+// The manoeuvre's climb from the ground asks it below the type's ceiling: above it; the climb-out's step 3 asks it:
+// its other steps.
+void aboveTheCeiling(Random& random, AiAircraft& a, AiAircraft& b)
+{
+    if (a.turnStep == 3)
+    {
+        a.turnStep = 4;
+    }
+    const int32_t ceiling = original().game.tables.aircraftTypes[a.typeIndex].ai.ceiling;
+    a.pose.position.y = x86::add(x86::mul(ceiling, int32_t{0xC0}), random.range(0, 20000));
+    a.poseFine.position = positionToFine(a.pose.position);
+    awayFromTheGroundInEngage(random, a, b);
+}
+
+// The manoeuvre flown: the climb-out and the level-off are the pursuit's own, never flown by it.
+void flownManoeuvre(Random& random, AiAircraft& a, AiAircraft& b)
+{
+    if (a.manoeuvre == kManoeuvreClimbOut || a.manoeuvre == kManoeuvreLevelOff)
+    {
+        a.manoeuvre = kManoeuvrePursuit;
+    }
+    aboveTheCeiling(random, a, b);
+}
+
+// The formation's glued phase asks it every step: the other phases; in formation, no attack ordered (M6b's).
+void notGlued(Random& random, AiAircraft& a, AiAircraft& b)
+{
+    if (a.phase == 3)
+    {
+        a.phase = random.chance(50) ? 2 : 5;
+    }
+    a.mode = kAiFormation;
+    a.flightFlags = static_cast<uint16_t>(a.flightFlags & ~kFlightOrderAttack);
+    aboveTheCeiling(random, a, b);
+}
+
+// Runs one routine that takes another aircraft (or none) over random states: the other one random too, in
+// formation this one's leader.
+template <typename Ours>
+void compareWithOther(const char* name, uint32_t routine, Ours ours, bool passOther, bool compareResult,
+                      void (*prepare)(Random&, AiAircraft&, AiAircraft&) = nullptr)
+{
+    if (!available())
+    {
+        return;
+    }
+    FpuAsTheGame fpu;
+    Original& o = original();
+    World& world = *o.world;
+    world.clock = 0;
+    Random random;
+    Comparison comparison(name);
+    auto aircraft = std::make_unique<AiAircraft>();
+    auto other = std::make_unique<AiAircraft>();
+    OriginalAircraft theirs;
+    OriginalAircraft theirOther;
+    std::array<Waypoint, 2> route{};
+    std::array<OriginalWaypoint, 2> theirRoute{};
+    for (uint64_t call = 0; call < kCalls; ++call)
+    {
+        AiAircraft& b = *other;
+        const State os = randomState(random, b);
+        randomModeState(random, b);
+        AiAircraft& a = *aircraft;
+        const State s = randomState(random, a);
+        randomModeState(random, a);
+        // The other one near, now and then very near.
+        const int32_t reach = random.chance(50) ? 0x1000 : 0x40000;
+        b.pose.position = {a.pose.position.x + random.range(-reach, reach),
+                           a.pose.position.y + random.range(-reach >> 2, reach >> 2),
+                           a.pose.position.z + random.range(-reach, reach)};
+        b.poseFine.position = positionToFine(b.pose.position);
+        for (size_t i = 0; i < route.size(); ++i)
+        {
+            route[i].position = randomPoint(random, a);
+            route[i].kind = static_cast<int16_t>(random.range(0, 0xF));
+            theirRoute[i] = {route[i].position.x, route[i].position.y, route[i].position.z, 0, route[i].kind, 0};
+        }
+        a.route = route.data();
+        a.waypoint = static_cast<int16_t>(random.range(0, 1));
+        b.route = route.data();
+        if (prepare != nullptr)
+        {
+            prepare(random, a, b);
+        }
+        theirOther.from(b, os.type, theirRoute.data());
+        theirs.from(a, s.type, theirRoute.data());
+        if (a.mode == kAiFormation || !passOther)
+        {
+            a.leader = &b;
+            const uint32_t leaderAt = theirOther.self();
+            std::memcpy(theirs.bytes.data() + at::kLeader, &leaderAt, 4);
+        }
+        std::array<uint32_t, 1> stack{theirOther.self()};
+        comparison.call();
+        const OriginalResult result =
+            o.image.callThis(routine, theirs.self(), passOther ? stack.data() : nullptr, passOther ? 1u : 0u);
+        const int32_t ourResult = ours(world, a, b);
+        if (result.exception != 0)
+        {
+            comparison.skip();
+            continue;
+        }
+        if (compareResult)
+        {
+            comparison.same(ourResult, static_cast<int32_t>(result.eax), "the result", call);
+        }
+        theirs.compare(a, comparison, call);
+        theirOther.compare(b, comparison, call);
+    }
+    comparison.check();
+}
 } // namespace
 
 TEST_CASE("original: the AI aircraft's older move")
@@ -696,4 +895,80 @@ TEST_CASE("original: the AI aircraft's route")
     compareRoutine(
         "modeRoute", kModeRoute, [](World& world, AiAircraft& a, const Vector3i&) { return a.modeRoute(world); },
         noArguments);
+}
+
+TEST_CASE("original: the AI aircraft measures another and chooses its manoeuvre")
+{
+    compareWithOther(
+        "measureAspect", kMeasureAspect,
+        [](World&, AiAircraft& a, const AiAircraft& other) { return a.measureAspect(other); }, true, true);
+    compareWithOther(
+        "engage", kEngage,
+        [](World& world, AiAircraft& a, const AiAircraft& other)
+        {
+            a.engage(world, other);
+            return 0;
+        },
+        true, false, awayFromTheGroundInEngage);
+}
+
+TEST_CASE("original: the AI aircraft flies its manoeuvre and pursues")
+{
+    compareWithOther(
+        "flyManoeuvre", kFlyManoeuvre,
+        [](World& world, AiAircraft& a, const AiAircraft& other)
+        {
+            a.flyManoeuvre(world, other);
+            return 0;
+        },
+        true, false, flownManoeuvre);
+    compareWithOther(
+        "pursue", kPursue, [](World& world, AiAircraft& a, const AiAircraft& other) { return a.pursue(world, other); },
+        true, true, aboveTheCeiling);
+}
+
+TEST_CASE("original: the AI aircraft pulls out near the ground and climbs out")
+{
+    static int32_t ground = 0;
+    static Random choice;
+    compareRoutine(
+        "lowPullUp", kLowPullUp,
+        [](World& world, AiAircraft& a, const Vector3i&) { return a.lowPullUp(world, ground); },
+        [](const AiAircraft& a, const Vector3i&, std::array<uint32_t, 2>& stack)
+        {
+            ground = a.pose.position.y - choice.range(0, 0x8000);
+            stack[0] = static_cast<uint32_t>(ground);
+            return 1u;
+        });
+    // The climb-out's step 3 asks the map's region (none here): steps 1, 2 and 4.
+    compareWithOther(
+        "climbOut", kClimbOut, [](World& world, AiAircraft& a, const AiAircraft&) { return a.climbOut(world); }, false,
+        true,
+        [](Random&, AiAircraft& a, AiAircraft&)
+        {
+            if (a.turnStep == 3)
+            {
+                a.turnStep = 4;
+            }
+        });
+}
+
+TEST_CASE("original: the AI aircraft's take-off, destroyed dive and wingmen let go")
+{
+    compareWithOther(
+        "modeTakeOff", kModeTakeOff,
+        [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeTakeOff(world); }, false, true);
+    compareWithOther(
+        "modeDestroyed", kModeDestroyed,
+        [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeDestroyed(world); }, false, true);
+    compareWithOther(
+        "modeWingmenOff", kModeWingmenOff,
+        [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeWingmenOff(world); }, false, true);
+}
+
+TEST_CASE("original: the AI aircraft's formation")
+{
+    compareWithOther(
+        "modeFormation", kModeFormation,
+        [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeFormation(world); }, false, true, notGlued);
 }

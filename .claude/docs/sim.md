@@ -959,11 +959,18 @@ reference has and does not compare them: the trails' and the sides' contacts' (M
   against the original's `GroundQuery_init` and `GroundQuery_next` run from `FSIM.LBB` (the entries found, their
   order and distances).
 - `tests/unit/sim/AiAircraftTests.cpp` (every platform): a flight's links (the top leader, the tail, each one's
-  wingman, the tail leaving, one before it telling its wingman, the top leader detached) and the AI's two moves on
+  wingman, the tail leaving, one before it telling its wingman, the top leader detached, a split, the places), the
+  followers and the flight told, an AI's answers to close formation, rejoin and break off, and the AI's two moves on
   hand-worked values.
 - `tests/unit/fsimcode/AiOriginalTests.cpp` (Windows x86, with the game): the AI's older and 128 Hz moves, `levelOff`,
-  `rollToWantedUp`, `climbTo`, `turnTo`, `flyTo` and the route against the original's own, 200,000 random states each
-  (the four versions, the 14 types; a division fault of the original's skipped).
+  `rollToWantedUp`, `climbTo`, `turnTo`, `flyTo`, the route, the aspect measured, `engage`, `flyManoeuvre`, `pursue`,
+  `lowPullUp`, `climbOut`, the take-off, the destroyed dive, the wingmen let go and the formation against the
+  original's own, 200,000 random states each (the four versions, the 14 types; a division fault of the original's
+  skipped), the routines that take another aircraft with a second one (in formation its leader). The map is not in
+  the original's image there, so the states keep away from the ground's region (the glued formation, the climb-out's
+  step 3, a manoeuvre below the type's ceiling, the engagement's break under a target): those, the final approach and
+  the landing are checked by the flights (`verification.md` "M6a's references"); the landing's measure and an attack
+  ordered (M6b's) are left out.
 - `tests/unit/sim/FlightModelTests.cpp`, `tests/unit/fsimcode/FlightModelOriginalTests.cpp`: the flight model
   (`flight-model.md` "Tests").
 - The reference flights run and compared: `sim-<flight>` by `reborn-headless` (every desktop build with the game and

@@ -67,12 +67,12 @@ enum FlightFlag : uint16_t
 enum AircraftMessage : int16_t
 {
     kMessageDestroyed = 0x5,
-    kMessageRejoin = 0x9,       // the leader's order: rejoin the formation
-    kMessageOrderRoute = 0xA,   // the leader's order: break off, then back on the route
+    kMessageRejoin = 0x9,         // the leader's order: rejoin the formation
+    kMessageOrderRoute = 0xA,     // the leader's order: break off, then back on the route
     kMessageCloseFormation = 0xB, // the close formation toggled
-    kMessageTakeTheLead = 0xC,  // the flight's member that leaves tells its wingman to lead
-    kMessageLeaderLanded = 0xD, // the leader stands on the runway
-    kMessageOrderBugout = 0x10, // as kMessageOrderRoute, the wingman let go
+    kMessageTakeTheLead = 0xC,    // the flight's member that leaves tells its wingman to lead
+    kMessageLeaderLanded = 0xD,   // the leader stands on the runway
+    kMessageOrderBugout = 0x10,   // as kMessageOrderRoute, the wingman let go
 };
 
 class Aircraft : public SimObject
@@ -103,12 +103,13 @@ public:
     bool tellFlight(World& world, int16_t message, int16_t arg);
     // Its place in its flight: itself and its leaders counted (1: the top leader).
     int32_t flightPosition() const;
-    // It leaves its flight: one that is not the flight's tail tells its wingman to lead, the tail detaches itself. one that is not the flight's tail tells its wingman to lead, the tail detaches itself.
+    // It leaves its flight: one that is not the flight's tail tells its wingman to lead, the tail detaches itself.
     void leaveFlight(World& world);
     // An aircraft that can lead takes `target` (0: it leaves its flight; its wingman leads or follows its leader).
     void detach(World& world, uint16_t target);
     // An aircraft that can lead splits its flight: with `target` 0 it and its followers leave (it leads them, or alone
-    // can lead no more); with a target its wingman (not the tail) takes its place behind its leader, it the tail's.
+    // can lead no more); with a target (its wingman not the tail) it goes behind the flight's tail, the tail behind the
+    // top leader, and its wingman becomes the flight's tail.
     void split(World& world, uint16_t target);
 
     // The pose another aircraft keeps its place by and measures it from: the pose; the player's flight path.
