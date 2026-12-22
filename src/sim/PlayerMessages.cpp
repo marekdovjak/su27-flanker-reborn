@@ -22,6 +22,7 @@ constexpr int32_t kFirstSector = 2;
 constexpr int32_t kLastSector = 0xB;
 constexpr int32_t kKindLamps = 10; // a radar's kind n lights lamp 10 + n (11..15)
 constexpr int32_t kLockedSteps = 0x30;
+constexpr int32_t kLaunchSteps = 0x50;
 // A burning engine's smoke: its trail's colour, width's shift and width.
 constexpr uint8_t kFireSmokeColour = 8;
 constexpr uint8_t kFireSmokeWidthShift = 1;
@@ -93,8 +94,9 @@ void PlayerAircraft::hitSystems(World& world, int32_t damage)
     {
         return;
     }
-    ++hitShake.asked;
-    hitShake.pictures = damage < HitShake::kStrongDamage ? HitShake::kLight : HitShake::kStrong;
+    ++shake.hits;
+    shake.pictures = damage < CockpitShake::kStrongDamage ? CockpitShake::kLight : CockpitShake::kStrong;
+    shake.strongHit = shake.strongHit || damage >= CockpitShake::kStrongDamage;
     uint32_t failed = 0;
     int32_t left = damage;
     for (int32_t draws = 1;; ++draws)
@@ -152,8 +154,14 @@ void PlayerAircraft::receive(World& world, const Message& message)
     case kMessageDamaged:
         hitSystems(world, message.arg);
         return;
+    case kMessageLaunched:
+        if ((failures & kFailLaunchWarning) == 0)
+        {
+            warnings.set(Warnings::kLaunch, kLaunchSteps);
+        }
+        return;
     default:
-        // (A launch at it, a wingman free again: M6b.)
+        // (A wingman free again: M6b.)
         return;
     }
     if (sender == nullptr)

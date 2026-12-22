@@ -1495,7 +1495,7 @@ TEST_CASE("original: a hit on the player's systems")
         }
         player.health = r.chance(95) ? r.range(1, 640) : r.range(-5, 0);
         player.failures = r.next() & r.next() & 0x7FFF;
-        player.hitShake = {};
+        player.shake = {};
         write<int32_t>(o.place(kPlayer) + at::kHealth, player.health);
         o.put<uint32_t>(kFailures, player.failures);
         o.put<int16_t>(kShakePictures, 0);
@@ -1518,8 +1518,8 @@ TEST_CASE("original: a hit on the player's systems")
                    "a system's strength");
         }
         c.same(player.failures, theirFailed(), "the failures");
-        c.same(player.hitShake.pictures, o.get<int16_t>(kShakePictures), "the shake");
-        c.same(player.hitShake.asked != 0 ? 1 : 0, o.get<uint8_t>(kCockpitViewFlags), "the view's flag");
+        c.same(player.shake.pictures, o.get<int16_t>(kShakePictures), "the shake");
+        c.same(player.shake.hits != 0 ? 1 : 0, o.get<uint8_t>(kCockpitViewFlags), "the view's flag");
         failed += player.failures != had ? 1 : 0;
         int64_t draws = 0;
         for (core::random::SimRandom random(before); random.state() != w.random.state() && draws < 1000; ++draws)

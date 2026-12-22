@@ -61,7 +61,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     failures = 0;
     cockpit = 0;
     ejections = 0;
-    hitShake = {};
+    shake = {};
     leadingEdge = 0;
     leadingEdgeTarget = 0;
     leastLoad = 0x80;
@@ -191,7 +191,8 @@ void PlayerAircraft::startCobra()
         cobraRate = rate;
         regime = kRegimeCobra;
         alphaRate = rate;
-        // (The cockpit's alert: M6c.)
+        shake.loadsIn = 0;
+        shake.pictures = 0;
     }
 }
 
