@@ -182,6 +182,8 @@ _Last updated: 2026-12-19_
   `SWEEP1`, `SWEEP1_LIVE`, `T_A2A`, `SHIP1`, `SHIP1_LIVE`, `SWEEP3` whole, `PGM_1` to 1,090; x86 the same. `ai.md`.
 - **M6b step 7 — the attacks on the ground**: ✅ Done (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order,
   step 8), `S_LEAD_LIVE` all but its AWACS; x86 the same. `ai.md`.
+- **M6e step 7 — the views F3, F4, F6 and F8**: ✅ Done (2026-12-22): `AIR6`'s, `CAS_1`'s and `GATTACK1`'s left-out
+  frames the original's again; `GATTACK4` and `SHIP1_LIVE-ship` recorded, every camera exact (the units' aim: M6b step 10). `scene.md`.
 
 ## M0: the Symbian question
 
@@ -1262,6 +1264,9 @@ The steps:
 7. **The views F3 to F8** (`scene`): the tower (F3), the ground units (F4), the chase (F6), the ships (F8); the
    two that follow a weapon (F5, F7) with M6c step 5. Checked: `frame-*` of `AIR6`'s step 6,160 (F3) and of
    new recordings, a view each; what of a view the simulation reads by the trace. Docs: `scene.md`.
+   **Done** (2026-12-22): `AIR6`'s, `CAS_1`'s and `GATTACK1`'s left-out frames compared again, the original's pixel for
+   pixel; `GATTACK4` (F4, F3) and `SHIP1_LIVE-ship` (F8) recorded, every camera exact, the world apart where the
+   units' antennas and guns aim (M6b step 10: ratchets 1,457 and 11,988).
 8. **The map (F10) and the clock (F11)** (`scene`): their fixed palette, the object picked on the map that the views
    follow, the clock's faster time. Checked: as 7, the palette of each frame. Docs: `scene.md`, `app.md`.
 9. **Whole frames compared** (`tests`): every `allow-final` 0 or its reason named; the attack flights past their first

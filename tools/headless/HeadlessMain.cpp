@@ -516,10 +516,12 @@ int main(int argc, char** argv)
     setup.file = bytes;
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
-    // --view outside: the outside view's key at the first step, before the script's own keys.
-    const std::string keys = arguments.outsideView
-                                 ? (arguments.keys.empty() ? std::string("F2@0") : "F2@0," + std::string(arguments.keys))
-                                 : std::string(arguments.keys);
+    // --view <view>: the view's key at the first step, before the script's own keys.
+    const std::string keys =
+        arguments.viewKeys.empty()
+            ? std::string(arguments.keys)
+            : (arguments.keys.empty() ? std::string(arguments.viewKeys)
+                                      : std::string(arguments.viewKeys) + "," + std::string(arguments.keys));
     setup.keys = keys;
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;

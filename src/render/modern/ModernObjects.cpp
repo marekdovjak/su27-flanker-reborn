@@ -1097,9 +1097,19 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
         {
             const int64_t centreZ = (int64_t{bz} << 17) + 0x10000;
             const int64_t centreX = (int64_t{bx} << 17) + 0x10000;
-            const int32_t tile = fixed::approxLength3(static_cast<int32_t>((centreX - c.x) >> 8),
-                                                      static_cast<int32_t>((0 - int64_t{c.y}) >> 8),
-                                                      static_cast<int32_t>((centreZ - c.z) >> 8));
+            // The original measures the cell's tile from the eye in the camera's axes (approxLength3 is not the same
+            // turned), its centre lowered by the tree's levels 0 and 2 (render-classic.md "The tiles' tree").
+            const double wx = static_cast<double>(centreX - c.x);
+            const double wy = static_cast<double>(int64_t{-kTileLowered} - c.y);
+            const double wz = static_cast<double>(centreZ - c.z);
+            const auto along = [&](const Vec3& axis)
+            {
+                const double v = (wx * axis.x + wy * axis.y + wz * axis.z) / 256.0;
+                const auto whole = static_cast<int64_t>(v);
+                return static_cast<int32_t>(static_cast<double>(whole) > v ? whole - 1 : whole);
+            };
+            const int32_t tile =
+                fixed::approxLength3(along(camera.axes[0]), along(camera.axes[1]), along(camera.axes[2]));
             if (tile > reach256)
             {
                 continue;
@@ -1192,7 +1202,9 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     const core::fixed::Vector3i& p = object.at;
     const int32_t distance =
         x86::sar(fixed::approxLength3(x86::sub(c.x, p.x), x86::sub(c.y, p.y), x86::sub(c.z, p.z)), 5);
-    if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier)
+    // The original measures it from the eye's place in the cell's frame, which its 16-bit transforms round by a unit or
+    // two of 8: an object at the draw distance may come out 1 farther here (render-modern.md "The objects", which objects).
+    if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier + kCellDistanceSlack)
     {
         return;
     }

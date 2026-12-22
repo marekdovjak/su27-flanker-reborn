@@ -69,7 +69,8 @@ None.
 | 2026-12-22 | **The modern picture's overlay ratchets measured anew with the instruments** (Marek): the needles and glyphs both renderers now draw are antialiased in one and not in the other, so the overlay's share that agrees with classic's fell by 0.2 to 0.6 % in the seven flights with a cockpit's view; `tests/modern/` holds the new values, from here on raised, never lowered (`verification.md` "The modern picture against classic flat"). |
 | 2026-12-22 | **`AIR6`'s frames 6,160 and 7,280 left out of the pictures' comparison until M6e builds the view F3** (Marek): the original shows F3 in them, this program another view; the other 95 frames are held to 4,287 pixels instead of 207,915 (`verification.md`). |
 | 2026-12-22 | **The views F3, F4, F6 and F8 (M6e step 7) are the next step taken**, before the rest of M6b (Marek): they need only what is built, and with them the frames left out of `AIR6`, `CAS_1` and `GATTACK1` are compared again. The order of M6's other parts stays. Before them the x86 `unit` test is split into parts run at the same time (Marek, the same day; `roadmap-plan.md` "M6"). |
+| 2026-12-22 | **The first ratchets of the views' new recordings** (taken by the orchestrator at night, not yet confirmed by Marek): `GATTACK4`'s frames (F4, F3) at most 1,457 pixels and `SHIP1_LIVE-ship`'s (F8) 11,988, the final pictures the same: every camera is the original's, the difference is the units' antennas and guns, which the original aims and this program keeps at rest until M6b step 10, which lowers them; no frame left out (`verification.md` "M6e's references"). |
 
 ## Waiting for Marek
 
-Nothing at the moment.
+- To confirm: the first ratchets of `GATTACK4` and `SHIP1_LIVE-ship`'s frames (2026-12-22, above).

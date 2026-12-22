@@ -1077,9 +1077,10 @@ before), and a window's keys read before step N end a flight of N steps either w
 `reborn`'s with its rules (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission
 <file>` (with `--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` or `--keys`, `--clock-from`,
 `--irregular-pictures` as `reborn` takes them; `--time`; `--headless` taken and ignored; `--pictures <folder>` with
-`--picture-steps <manifest>` and `--view outside` (only `outside`), which the program itself acts on: its pictures
-by `render/classic`'s `FlightPictures` (`render-classic.md` "A flight's pictures"; with `--time` their drawing timed)
-and the outside view's key `F2@0` put before the script's keys. The flight's file is found as
+`--picture-steps <manifest>` and `--view <view>` (`outside`, `tower`, `ground`, `chase`, `ship`), which the program
+itself acts on: its pictures by `render/classic`'s `FlightPictures` (`render-classic.md` "A flight's pictures"; with
+`--time` their drawing timed) and the view's key at step 0 (`startViewKeys`: `F2@0` .. `F8@0`) put before the script's
+keys. The flight's file is found as
 `reborn` finds it (the path, the game folder, its `MISSION` folder). `reborn-headless` writes the trace as it goes
 (`Wrote <file>: <n> steps`), its log to the error stream, its trace's writer `reborn-headless <version>`; its exit codes
 are `reborn`'s (0, 1, 2).

@@ -86,9 +86,10 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
         return false;
     }
     files.writer = std::string("reborn ") + REBORN_VERSION;
-    // --view outside: the outside view's key at the first step, before the script's own keys.
-    files.keys =
-        options.outsideView ? (options.keys.empty() ? std::string("F2@0") : "F2@0," + options.keys) : options.keys;
+    // --view <view>: the view's key at the first step, before the script's own keys.
+    files.keys = options.viewKeys.empty()
+                     ? options.keys
+                     : (options.keys.empty() ? options.viewKeys : options.viewKeys + "," + options.keys);
     setup.play = playing;
     setup.path = files.path;
     setup.file = files.bytes;

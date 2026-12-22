@@ -223,7 +223,7 @@ their values, each word at most once:
 | Word | Value |
 |---|---|
 | `step` | the flight's step (required) |
-| `view` | a name: the view the frame was drawn in (`outside`, ...); none: the view the flight flies in |
+| `view` | a name: the view the frame was drawn in (`outside`, `ship`, ...: the flight's `--view`); none: the view the flight flies in |
 | `file` | the frame's file in the manifest's folder; none: `frameFileName`'s, the step in five digits or more and the view after a dash (`00080.bmp`, `00080-outside.bmp`) |
 | `random` | for a writer: how many of the drawing's random numbers were drawn before this picture (`scene.md` "The drawing's random numbers"); a frame does not record it |
 | `refreshed` | for a writer: the time (in steps) the time of day was last refreshed at before this picture, where the original's refresh fell on another step |

@@ -1,11 +1,10 @@
 # AIR6: the demo track AIR6.TRK played in its own views (FM10), the AI Su-27's route and landing, the player's
 # navigation (M6c step 3). The pictures' ratchet (verification.md "The pictures' ratchet"), lowered as M6's steps land,
-# never raised. 2026-12-22, M6c step 9: without the two frames in the view F3 (6,160 and 7,280: M6e; Marek,
-# decisions.md), of the other 95 the same but five in the outside view: 7,120 and 7,200 (4,287 pixels at most) and 7,360
-# to 7,520 (1,428 at most); before a track's keys in F3 were kept from it, up to 73,431 in twelve.
+# never raised. 2026-12-22, M6c step 9: of the 97 frames the same but five in the outside view: 7,120 and 7,200 (4,287
+# pixels at most) and 7,360 to 7,520 (1,428 at most); before a track's keys in F3 were kept from it, up to 73,431 in
+# twelve. The two in the view F3 (6,160 and 7,280), left out until M6e step 7 built it, the same since.
 # The final pictures of the cockpit lack its radar screen (M6e step 6); the original draws about two pictures a step,
 # so its slip balls stand a little further on in some frames (64 pixels at most).
 args --play AIR6.TRK
-without 6160 7280
 allow 4287
 allow-final 17223

@@ -20,6 +20,7 @@ inline constexpr uint32_t kViewNamesAddress = 0x464068;        // 12 addresses: 
 inline constexpr uint32_t kSideTextsAddress = 0x4640D8;        // "Me", "Friend", "Enemy": 3 texts 8 bytes apart
 inline constexpr uint32_t kNoSideTextAddress = 0x4659C0;       // the side and the name of no object
 inline constexpr uint32_t kNoNameTextAddress = 0x4659C4;
+inline constexpr uint32_t kBlankNameAddress = 0x4621D0; // the name of an object of no class with a name of its own
 inline constexpr uint32_t kHudFormatsAddress = 0x462978;      // the HUD's formats, 4 bytes apart (kHudFormat*)
 inline constexpr uint32_t kMasterModeNamesAddress = 0x4628F0; // 6 addresses: the master modes' names
 inline constexpr uint32_t kNavModeNamesAddress = 0x462908;    // 4 addresses: the navigation's modes' names
@@ -84,6 +85,7 @@ struct OverlayTables
     std::array<OverlayText, 3> sideTexts{};          // me, a friend, an enemy
     OverlayText noSide;
     OverlayText noName;
+    OverlayText blankName; // a still ground object's (the objects' own name)
     std::array<OverlayText, kHudFormats> hudFormats{};
     std::array<std::array<char, kModeNameBytes>, kMasterModes> masterModeNames{};
     std::array<std::array<char, kModeNameBytes>, kNavModes> navModeNames{};

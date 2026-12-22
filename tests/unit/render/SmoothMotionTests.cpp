@@ -4,11 +4,13 @@
 // axes, the outside view's offset in the world's); prediction ahead of the latest step, a constant motion exactly, its
 // correction eased when a step comes with each refresh's jump bounded (by refreshes and by a step's time), an
 // object's first step taken at once; an object new, a jump of the clock and a
-// snapshot not handed over drawn as they are; the step's length the snapshots' (1/16 s and 1/128 s).
+// snapshot not handed over drawn as they are; the step's length the snapshots' (1/16 s and 1/128 s); the chase
+// camera between its places, the tower's from its place looking at the subject.
 #include "render/modern/SmoothMotion.h"
 #include "scene/FrameSnapshot.h"
 #include "unit/Test.h"
 
+#include <cmath>
 #include <cstdint>
 
 namespace modern = reborn::render::modern;
@@ -467,4 +469,70 @@ TEST_CASE("smooth motion: a lagging camera moves between its places of the two s
     // At the latest step: its place exactly.
     f.motion->refresh(*f.b, since(*f.b, reach));
     CHECK(closeTo(f.motion->cameraPose().position.x, 801.0 * 64.0 - 160.0));
+}
+
+TEST_CASE("smooth motion: the tower's camera at its place looks at the subject between the steps, the classic's at a step")
+{
+    Fixture f;
+    f.motion->setWay(modern::SmoothWay::Interpolate);
+    atStep(*f.a, 800, 64);
+    atStep(*f.b, 801, 64);
+    const Vector3i place{50000, 300, 4000};
+    for (scene::FrameSnapshot* s : {f.a, f.b})
+    {
+        // The tower's camera as the views place it (TowerView.cpp): from its place along the way to the subject.
+        s->view = scene::ViewKind::Tower;
+        const Vector3i to = s->objects[0].drawn.position;
+        Vector3s direction{};
+        reborn::core::fixed::scaleTo14(reborn::core::fixed::sub(to, place), direction);
+        s->camera.pose.axes = reborn::core::fixed::lookAlong(direction, Vector3s{0, -0x4000, 0}, 0xFF, Vector3s{});
+        s->camera.pose.position = place;
+        s->camera.subject.offset = reborn::core::fixed::sub(place, to);
+        s->camera.subject.look = s->camera.pose.axes;
+        s->camera.subject.watches = true;
+        s->camera.subject.place = place;
+    }
+    f.motion->takeFrame(*f.a);
+    f.motion->takeFrame(*f.b);
+    const double reach = reachOf(*f.a, *f.b);
+    // Half a step before the latest: the eye at the place, looking at the subject's smoothed position.
+    f.motion->refresh(*f.b, since(*f.b, reach - scene::stepLengthUs(*f.b) / 2));
+    REQUIRE(f.motion->report().smoothed);
+    const scene::smooth::SmoothPose half = f.motion->cameraPose();
+    CHECK(closeTo(f.motion->object(0).position.x, 800.5 * 64.0));
+    CHECK(closeTo(half.position.x, 50000.0));
+    CHECK(closeTo(half.position.y, 300.0));
+    CHECK(closeTo(half.position.z, 4000.0));
+    const double ax = 800.5 * 64.0 - 50000.0;
+    const double ay = 5000.0 - 300.0;
+    const double az = 0.0 - 4000.0;
+    const double length = std::sqrt(ax * ax + ay * ay + az * az);
+    CHECK(closeTo(half.axes[2].x, ax / length, 1e-5));
+    CHECK(closeTo(half.axes[2].y, ay / length, 1e-5));
+    CHECK(closeTo(half.axes[2].z, az / length, 1e-5));
+    // At the latest step: the classic camera, its axes within the 1.14 axes' rounding.
+    f.motion->refresh(*f.b, since(*f.b, reach));
+    const scene::smooth::SmoothPose at = f.motion->cameraPose();
+    CHECK(closeTo(at.position.x, 50000.0));
+    for (size_t k = 0; k < 3; ++k)
+    {
+        const Vector3s& classic = f.b->camera.pose.axes.axis[k];
+        CHECK(closeTo(at.axes[k].x, classic.x / 16384.0, 0.002));
+        CHECK(closeTo(at.axes[k].y, classic.y / 16384.0, 0.002));
+        CHECK(closeTo(at.axes[k].z, classic.z / 16384.0, 0.002));
+    }
+    // With the zoom's halvings the eye goes along the way: one halving, half way to the subject.
+    Fixture g;
+    g.motion->setWay(modern::SmoothWay::Interpolate);
+    *g.a = *f.a;
+    *g.b = *f.b;
+    for (scene::FrameSnapshot* s : {g.a, g.b})
+    {
+        s->camera.subject.nearer = 1;
+    }
+    g.motion->takeFrame(*g.a);
+    g.motion->takeFrame(*g.b);
+    g.motion->refresh(*g.b, since(*g.b, reach - scene::stepLengthUs(*g.b) / 2));
+    CHECK(closeTo(g.motion->cameraPose().position.x, (50000.0 + 800.5 * 64.0) / 2.0));
+    CHECK(closeTo(g.motion->cameraPose().position.y, (300.0 + 5000.0) / 2.0));
 }
