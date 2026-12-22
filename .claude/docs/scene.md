@@ -13,8 +13,9 @@ pictures mapped by the time of day's light; the frame snapshot and the reference
 view turned and zoomed by the mouse and by touch, the picture's own look over the original's camera (after M5). The
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
-and pixels with every frame's (**verified** 2026-12-20, "Tests"). Not yet: the other views F3..F11 (M6e), the padlock
-and the targets (M6b, M6c), the cockpit's instruments (M6e), the radio's messages, the drawing itself (`render-classic.md`).
+and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
+padlock is built ("The padlock"). Not yet: the other views F3..F11 (M6e), the cockpit's instruments (M6e), the
+radio's messages, the drawing itself (`render-classic.md`).
 
 ## Scope
 
@@ -37,6 +38,8 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/Views.h`, `src/scene/Views.cpp` — the views: the subject, the wanted and current view, the cockpit view's
   pan and the outside view's object, their commands, the peek, the camera of each picture; the outside camera placed
   with the mouse's look (`placeOutside`).
+- `src/scene/Padlock.cpp` — the cockpit view's padlock (members of `Views`): numpad *'s choice, the look turned to it
+  at each picture ("The padlock").
 - `src/scene/OutsideLook.h`, `src/scene/OutsideLook.cpp` — the outside view by the mouse and touch: the look, its
   target moved by the gestures and the look shown eased, the fingers' drag and pinch, the placed camera turned to the
   look shown (`turnOutsideCamera`).
@@ -103,6 +106,8 @@ layout"), the frames' file (`frames.md`).
   references' player against `sim`'s ground (the desktop, with the game and the traces).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
   view's command and the original's once-a-picture sun and palette against the original's own routines (Windows x86).
+- `tests/unit/scene/PadlockTests.cpp`, `tests/unit/fsimcode/PadlockOriginalTests.cpp` — the padlock by hand and
+  against the original's own.
 - `tests/unit/fsimcode/HudDrawOriginalTests.cpp` — the whole HUD and the helmet's sight against the original's own
   drawing (Windows x86).
 - `tests/unit/fsimcode/HudOriginalTests.cpp` — the symbol's turn, the tape's label and the texts against the
@@ -154,7 +159,7 @@ The flight's first picture places the view before the first step's picture; the 
 the height `10000 × height / width` scaled by the screen's aspect (`100 / 100`), at the distance `0x43A8`; then its
 command 0. Left: the rectangle's bottom `0x1CD` (the status line's top). Its commands (`cockpitLookKey`): 4/6 the pan
 across by `0x140`, 8/2 up and down by `0xA0` (with a padlock on: the padlock let go and the pan `0, ±0xA0`), 7 9 1 3
-both, 5 ahead, 0 `(0, -0x190)`, . `(0, -0xF0)`, / the padlock let go, * the padlock (**planned**, M6c), 0 and 1 (the
+both, 5 ahead, 0 `(0, -0x190)`, . `(0, -0xF0)`, / the padlock let go, * the padlock ("The padlock"), 0 and 1 (the
 let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`):
 
 - across within `-0x500..0x500`, up within `-0xF0..0x30C`; across evened to its column (`/ 0x140 × 0x140`), the view's
@@ -166,7 +171,8 @@ let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`
 - The look's heading `across × 0x1555 / 0x500`, its pitch `(up - (0xF0 - 0xB0)) × 0xE8F / 0x30C` (32-bit products;
   `0xB0` the HUD's centre); the fire control's look the same, none ahead while up is at most `0x74` within a column of
   ahead, `0xCC` higher up to `0xE8`; the flag "look away" (8) when the pan is far enough off the front.
-- (With a padlock on the pan is evened finer and kept above its floor: **planned**, M6c.)
+- With a padlock on: across evened to 4, up to 2, and up raised to the padlock's floor instead ("The padlock"); the
+  fire control's look is then not written here.
 
 Its camera each picture: the subject's drawn pose with its axes reordered (axis 0 the aircraft's axis 2, axis 1 its
 axis 1 reversed, axis 2 its axis 0), the pilot's eye (`561, 74, 0`, through the player's drawn axes) added unless
@@ -192,6 +198,43 @@ looks along the direction with up `(0, -0x4000, 0)` (`core::fixed::lookAlong`, f
 its subject: the object's id, the eye less the object's drawn position (in the world's axes) and the camera's own
 axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a lead-guided missile `0x30`: with the weapons,
 M6c), then the next; one gone from the list gives the next at once.
+
+## The padlock
+
+The cockpit view's look following an aircraft, an airfield or a point of the ground (`src/scene/Padlock.cpp`,
+`Views::padlock`, the bits 1, 2 and 4 of the cockpit's state). **Verified** 2026-12-22 against the original's own
+routines, every part below ("Tests"). A flight nobody draws has it too (`FlightViews`), as it writes the fire control's
+look, so a flight does not depend on the display.
+
+**What numpad * chooses** (the fire control presses it too: the contact button in the radar's close combat,
+`avionics.md`), distances from the view's subject as drawn; no bit takes another's away:
+
+- in НАВ, returning or landing: the nearest airfield, nearer than 480,000 (15 km); else nothing;
+- in ЗЕМЛЯ with the aim of the gun and rockets, of the bombs, or none: the point where the aim mark's direction from
+  the player's drawn pose meets the ground, nearer than `0x46500` (9 km). The original's slip kept: a point too far is
+  not chosen but written, so a padlock already on the ground's point moves to it;
+- otherwise the next aircraft of the object list after the one held (from the list's start without one), round the list
+  once: flags aircraft and target, within 9 km (12 km for a kind longer than `0x460` from its middle), within about
+  30 degrees of the camera's middle (the cosine above `0x376C`). None: what was held stays.
+
+**What ends it**: / and the view's let-go (command 1) drop the padlock and the aircraft held; 5, 0, `.` and 8 or 2
+only the padlock, so the next * goes on from that aircraft.
+
+**Each picture**, before the camera, with a padlock on or an aircraft held: the target's place (the aircraft while
+alive, else the airfield's or the ground's point; none of them: let go), its direction in the player's drawn axes.
+
+- In sight: within 120 degrees across (`0x1555`), not lower than 20 degrees (`-0x38E`), within 9 km. The hold is then
+  `0x50` pictures, `0x960` for the ground's point: pictures, not steps, as the original counts.
+- Out of sight, tracks before `FM12`: the look stays (the ground's point: straight ahead) and the hold counts down;
+  from `FM12` on the look follows, the hold counting only beyond 150 degrees (`0x1AAA`). At 0 all is let go and the look
+  goes ahead (command 5).
+- Following: the fire control's look is the direction's angles (from `FM12` on cut to 120 degrees across and 20 down);
+  the pan `azimuth × 0x500 / 0x1555`, `elevation × 0x30C / 0xE8F`, within the pan's limits, evened to 4 and 2, then the
+  command 0 when it changed. The original compares it without its sign, so a pan to the left or down is set again at
+  every picture (nothing else comes of it).
+
+**The floor**: the lowest pan up by the pan across, `FSIM.LBB`'s five points at `0x4631C8` with straight lines between
+(`ViewTables::padlockFloor`), so the look does not go into the panel.
 
 ## The outside view by the mouse and touch
 
@@ -669,10 +712,17 @@ or the same stateless turn from the last picture's state.
   across with the angles, the bottom, the fire control's look, the far right and the panel ejected; the fade by its
   level and the blend; the glare straight ahead, without the sun, below the clouds; the time of day's day time, the
   cockpit's light, the refresh every 9th picture; the drawn poses' shift; the view keys.
+- `tests/unit/scene/PadlockTests.cpp` (every platform), a world without the game: the next aircraft at each press, the
+  look at 45 degrees, what the keys let go of; who is not chosen; the hold's 80 pictures before and from `FM12` on; an
+  aircraft gone; the airfield, the ground's point; the pan's floor.
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp` (Windows x86, with the game): 2,000,000 calls of the original's
-  `CockpitView_command` (random pans, states, keys but the padlock's, the ejection, the HUD's height): the pan, its
-  angles, the picture's offset, the state, the view's bottom and the fire control's look the same (**verified**
-  2026-12-20).
+  `CockpitView_command` (random pans, states with and without a padlock, keys but numpad *, the ejection, the HUD's
+  height): the pan, its angles, the picture's offset, the state, the view's bottom and the fire control's look the same
+  (**verified** 2026-12-20, with a padlock on 2026-12-22).
+- `tests/unit/fsimcode/PadlockOriginalTests.cpp` (Windows x86, with the game): 12,000 runs of 120 pictures and keys
+  (numpad * a tenth) by the original's own cockpit view over random aircraft, airfields, modes, versions and subjects,
+  the state carried on: the look, the pan, the view's bottom, the fire control's look, the target, its point, the hold
+  and the camera the same after each (**verified** 2026-12-22: 1,269,035 pictures, 170,965 keys).
 - `tests/unit/scene/OutsideLookTests.cpp` (every platform): a drag's turn by the window's height and its inversions,
   the pitch held, the heading wrapped; the wheel's notches (and a half notch) and the pinch zooming within the
   settings' limits, the views' limits taken back; e^-x, the angles wrapped; the look shown eased by its time constant

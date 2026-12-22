@@ -35,6 +35,7 @@ std::optional<ViewTables> readViewTables(std::span<const uint8_t> fsim)
     if (!shortsAt(*image, kCockpitViewRectAddress, tables.cockpitViewRect) ||
         !shortsAt(*image, kScreenAspectAddress, tables.screenAspect) ||
         !shortsAt(*image, kCockpitBottomsAddress, tables.cockpitBottoms) ||
+        !shortsAt(*image, kPadlockFloorAddress, tables.padlockFloor) ||
         !shortsAt(*image, kPilotEyeAddress, tables.pilotEye))
     {
         return std::nullopt;

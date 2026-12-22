@@ -13,6 +13,7 @@
 #include "data/ViewTables.h"
 #include "scene/OutsideLook.h"
 #include "sim/Keys.h"
+#include "sim/ObjectHold.h"
 
 namespace reborn::sim
 {
@@ -87,10 +88,13 @@ inline constexpr uint8_t kCommandSubject = 3; // the outside view takes the subj
 // The cockpit's state flags (the original's cockpit state byte) this code sets.
 enum CockpitStateFlag : uint8_t
 {
-    kCockpitPadlockAny = 0x7,    // a padlock on (planned with the fire control, M6c)
-    kCockpitLookAway = 0x8,      // the look far off the front: the readouts drawn
-    kCockpitChooseItems = 0x10,  // the shown cockpit items to be chosen again
-    kCockpitChooseItems2 = 0x20, // the same, never set
+    kCockpitPadlockAircraft = 0x1, // the padlock: on an aircraft
+    kCockpitPadlockAirfield = 0x2, // on an airfield
+    kCockpitPadlockGround = 0x4,   // on a point of the ground
+    kCockpitPadlockAny = 0x7,      // any of them (none takes another's bit away)
+    kCockpitLookAway = 0x8,        // the look far off the front: the readouts drawn
+    kCockpitChooseItems = 0x10,    // the shown cockpit items to be chosen again
+    kCockpitChooseItems2 = 0x20,   // the same, never set
 };
 
 // The HUD's centre's height on the cockpit's picture (the original's code sets it: 176); the look's pitch is counted
@@ -118,6 +122,19 @@ struct CockpitViewState
     int16_t pictureX = 0; // the cockpit picture's offset (-lookX, lookY)
     int16_t pictureY = 0;
     uint8_t state = 0; // CockpitStateFlag
+};
+
+// The cockpit view's padlock (scene.md "The padlock"): what the look follows; whether it does is the cockpit's state
+// (kCockpitPadlock*).
+struct CockpitPadlock
+{
+    static constexpr int32_t kGroundPoint = -1;
+
+    sim::ObjectHold target; // the aircraft last chosen: kept when a key of the pan ends the padlock
+    // The point otherwise: an airfield's place by its slot, or the ground's.
+    int32_t airfield = kGroundPoint;
+    core::fixed::Vector3i ground{};
+    int32_t hold = 0; // the pictures it lasts out of sight
 };
 
 // The views of a flight: the keys they take (sim::ViewKeys) and the camera of each picture.
@@ -151,6 +168,7 @@ public:
     bool drawn = false; // the last frame placed the camera
 
     CockpitViewState cockpit{};
+    CockpitPadlock padlock{};
     OutsideViewState outside{};
     // The outside view's camera (the original's globals): the direction from the object, the distance, the offset,
     // the shift of ground units' and ships' cameras, the clock until a dead object is left.
@@ -191,6 +209,14 @@ private:
     void cockpitCommand(sim::World& world, uint8_t key);
     void cockpitDraw(sim::World& world);
 
+    // Padlock.cpp: the padlock's key (numpad *), and each picture before the camera.
+    void padlockKey(sim::World& world);
+    void padlockAirfield(const sim::World& world, const sim::SimObject& subject);
+    void padlockGround(const sim::World& world);
+    void padlockNextAircraft(sim::World& world, const sim::SimObject& subject);
+    void padlockPicture(sim::World& world, const sim::SimObject& subject);
+    void padlockLetGo(sim::World& world);
+
     void outsideEnter(sim::World& world);
     void outsideNext(sim::World& world);
     void outsideCommand(sim::World& world, uint8_t key);
@@ -224,8 +250,8 @@ OutsideGeometry placeOutside(const core::fixed::TrigTables& trig, OutsideViewSta
                              int16_t radius, int16_t least);
 
 // The cockpit view's command (the original's): the numpad's look around (4/6 across by 0x140, 8/2 up and down by 0xA0,
-// 7/9/1/3 both, 5 ahead, 0 down at the panel's foot, . at the panel, the padlock's keys); false for a key it does not
-// take (the pan is not set again then).
+// 7/9/1/3 both, 5 ahead, 0 down at the panel's foot, . at the panel, the padlock's keys: what they choose or let go is
+// the views'); false for a key it does not take (the pan is not set again then).
 bool cockpitLookKey(CockpitViewState& cockpit, uint8_t key);
 
 // What the pan gives the fire control: its look, unless a padlock holds it.
@@ -237,11 +263,10 @@ struct CockpitLookOut
 };
 
 // The pan after a command (the original's): clamped, evened to its steps (across 0x140, up 0xA0; down only to the
-// panel), the cockpit picture's offset, the view's bottom by the pan's column (the whole screen when ejected), the
-// look's heading and pitch from it, the fire control's look (none ahead below 0x75, 0xCC more up to 0xE8) and the
-// "look away" flag.
-CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect,
-                               const std::array<int16_t, data::kCockpitPanColumns>& bottoms, bool ejected,
+// panel) or with a padlock on to 4 and 2 pixels and kept above the padlock's floor, the cockpit picture's offset, the
+// view's bottom by the pan's column (the whole screen when ejected), the look's heading and pitch from it, the fire
+// control's look (none ahead below 0x75, 0xCC more up to 0xE8) and the "look away" flag.
+CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect, const data::ViewTables& tables, bool ejected,
                                int16_t hudY);
 
 // The cockpit view's corners for its view rectangle (the original's enter): +-10,000 across, the height's by the

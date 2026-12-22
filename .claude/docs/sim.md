@@ -23,7 +23,7 @@ aircraft made by their flight groups and flying their route at both modes of tim
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
 hits on the ground and the smoke plumes (M6c step 7's first half: `weapons.md` "Hits"; the weapons that make them come
-with step 5). Not yet: the padlock, the ground point and the other values the
+with step 5). Not yet: the ground point and the other values the
 picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b), the
 weapons and the avionics (M6c), the keys' effects on those.
 

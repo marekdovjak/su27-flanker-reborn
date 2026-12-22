@@ -80,6 +80,7 @@ add_executable(reborn_unit_tests
   unit/scene/GlyphTraceGameTests.cpp
   unit/scene/HudWorldTests.cpp
   unit/scene/HudModesTests.cpp
+  unit/scene/PadlockTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
@@ -114,7 +115,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/HitsOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/HudDrawOriginalTests.cpp
+    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/HudDrawOriginalTests.cpp unit/fsimcode/PadlockOriginalTests.cpp
     unit/fsimcode/SoundOriginalTests.cpp
     unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp
     unit/fsimcode/FireControlOriginalTests.cpp)
