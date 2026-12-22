@@ -182,6 +182,12 @@ TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
     CHECK(tables.smokeOffsets[1].x == -185);
     CHECK(tables.smokeOffsets[1].y == 0);
     CHECK(tables.smokeOffsets[1].z == 464);
+    CHECK(tables.engineNozzles[0].x == -371);
+    CHECK(tables.engineNozzles[0].y == -32);
+    CHECK(tables.engineNozzles[0].z == -74);
+    CHECK(tables.engineNozzles[1].x == -371);
+    CHECK(tables.engineNozzles[1].y == -32);
+    CHECK(tables.engineNozzles[1].z == 74);
     CHECK_FALSE(tables.weaponTypes[0].present);
     CHECK(tables.weaponTypes[1].present); // the gun
     CHECK(tables.weaponTypes[1].kind == 0x100u);

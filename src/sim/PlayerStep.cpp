@@ -7,6 +7,7 @@
 #include "sim/Ground.h"
 #include "sim/Hits.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/Trail.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -312,8 +313,7 @@ StepResult PlayerAircraft::step(World& world)
     engineInputs.throttle = controls.throttle;
     engineInputs.clock = world.clock;
     engineInputs.approachDistance = roughDistance(pose.position, navigation.approach.entry);
-    engines.step(0, engineInputs, lamps);
-    engines.step(1, engineInputs, lamps);
+    stepEngines(world, engineInputs);
     if (engines.fuelLampLit)
     {
         engines.fuelLampLit = false;
@@ -373,6 +373,21 @@ StepResult PlayerAircraft::step(World& world)
         }
     }
     return result == 2 ? StepResult::FlightOver : result == 1 ? StepResult::Finished : StepResult::Going;
+}
+
+void PlayerAircraft::stepEngines(World& world, const Engines::Inputs& inputs)
+{
+    for (size_t engine = 0; engine < 2; ++engine)
+    {
+        const bool burning = engines.state[engine] == EngineState::Burning;
+        engines.step(engine, inputs, lamps);
+        Trail*& trail = world.engineTrails[engine];
+        if (burning && engines.state[engine] == EngineState::Stopped && trail != nullptr)
+        {
+            trail->letGo();
+            trail = nullptr;
+        }
+    }
 }
 
 void PlayerAircraft::masterModeButton(World& world)

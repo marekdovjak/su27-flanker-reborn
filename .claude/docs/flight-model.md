@@ -84,6 +84,11 @@ by height bands, the wind high up, blended down to the low wind, and scaled down
 The thrust table's row follows the Mach number; the thrust lapses as `1 - (h / 20000)²` and is scaled by the
 weather's; the fuel burnt by each engine's thrust (with the afterburner its own rate). Out of fuel no thrust.
 
+**A failure sets it on fire** (**verified** 2026-12-22 by `SWEEP1`'s left engine from step 983 to its crash; the burning
+out **read**): unless it has stopped it burns, and with no trail of its own yet it gets one at its nozzle (`data.md`;
+`World::engineTrails`): at an offset, colour 8, width 9, width's shift 1 (`sim.md` "Trails"). Burnt out, the trail is let
+go. One the speed has cut (below 10, above `0x294`) stays the engine's: no second one.
+
 **The throttle's detents** (**read**; **verified** 2026-12-19 by `T_FTOFF_CLIMB`, two Page Up from idle to military
 power): Page Up sets the throttle to the next of `0x333` (idle), `0xDE8` (military power), `0xEA6` (the afterburner's
 start) and `0x1000` above it, Page Down to the one below (`0` under idle); the numpad's + and - move it by `0x20` a step
@@ -162,9 +167,34 @@ The caution also puts out the chute switch's lamp and the gear's warning lights 
 warnings are not in the trace (the original's references do not record them; nothing of the flight reads them but
 the sound and the lamps).
 
+## The systems that fail
+
+A failure (`PlayerAircraft::fail`: the mission's, `sim.md` "The events"; a hit's, M6d) sets the systems' bits
+(`player.failures`); each one not had yet does at once (**read**; the marked ones **verified** 2026-12-22 by `SWEEP1`'s
+hits at steps 859 and 983):
+
+| Bit | System | At once |
+|---|---|---|
+| `0x1`, `0x4` | the radar, the EOS | off (`avionics.md`) |
+| `0x2` | the radar warning | its lamps out |
+| `0x10` | the hydraulics | the air brake in when it is out |
+| `0x20` | the autopilot | its bank and pitch gains × 4 (**verified**) |
+| `0x40`, `0x80` | the left and the right engine | on fire ("The engines"; the left **verified**) |
+| `0x200` | the decoys | none left (**verified**) |
+| `0x1000` | the jammer | the key's and the pod's jamming off |
+
+and the master warning for any of `0x76FF` ("The warnings"). What a failed system does later is in its own part.
+
+## The player destroyed
+
+**Verified** 2026-12-22 (`SHIP1` 3,308, `GATTACK4` 442, `CAS_3` 1,164: the state of that step): told that it is destroyed
+(`weapons.md` "An aircraft's destruction") the player goes into the regime 6 (`startFalling`: a roll rate of `0xCC`, no
+acceleration, alpha's and beta's targets 0) and is ejected: the controls but the throttle cleared, cockpit `0x8000` on
+and `0x800` off, the end code 4, its flight told. The regime flies it to the ground, where it crashes as any other.
+
 ## Not yet
 
-The crash after a collision (M6d; the check itself: `sim.md` "The collision check"), the alerts, the cockpit's shaking
+The player's damage by parts (M6d), the ejection seat (M6d), the alerts, the cockpit's shaking
 and the g-meter (M6c), the warnings' lamps (M6e), the radar warning's lamps drawn (M6e; its messages and lamps:
 `sim.md` "The radar warning"), the radio.
 

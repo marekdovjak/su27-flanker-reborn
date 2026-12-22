@@ -255,7 +255,7 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 - **The first differences past M6a**: `SWEEP1` (recorded again with the new fields): the player's navigation at step
   70 (M6c, "The simulation's gate"), the player's decoys dropped at step 413 (Q: a puff, two decoys and their trails,
   `player.decoys.count` 31; M6c step 6), its enemy's air combat at 688 and its first target at 689 (M6b); `SHIP1` and `GATTACK4` as the table says;
-  `KVOTCHUR`'s wingman destroyed at step 1,850 (M6d's destroyed mode and its explosion).
+  `KVOTCHUR`'s wingman destroyed at step 1,850 and its explosion at 1,857 (M6d step 1).
 - **The frames** (as "The reference frames"): `AIR6` (at the normal speed), `AIR6_ROUTE` and `KVOTCHUR_TURNS`, every
   80th step, in the views they fly in and as `<flight>-outside` with F2 at step 0, twice each, the original as shipped
   (**verified** 2026-12-21): 97 frames a run of `AIR6`, 39 of each live flight; every run's trace equals its flight's
@@ -356,7 +356,7 @@ the split 0.
   flown yet, so the test takes each recorded weapon as its last step holds it, lets the collision check meet it and
   gives it to `explode`; the effects, the plumes, the hits and the craters agree with the recording at every step:
   `GATTACK1`, `GATTACK2`, `GATTACK3`, `CAS_1`, `CAS_2` to their ends, `CAS_3` to step 1,166 (the player, destroyed by
-  its own bombs, burns: M6d), `PINPOINT` to 1,595 (its missile: step 5).
+  its own bombs, burns: compared from there by its own case, `weapons.md` "Tests"), `PINPOINT` to 1,595 (its missile: step 5).
 - **The keys of the live flights** (their file: the harness's list, `flights.txt`): found by trial at 8 times the
   speed (19 runs), so that the weapons leave and hit and the aircraft does not meet the ground.
   - `AIR6_NAV`: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,Capital@640,A@660,Capital@2400`.
@@ -684,7 +684,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
-| `SWEEP1` | `--play SWEEP1.TRK` | step 689 (**verified** 2026-12-22) | step 689: its enemy's air combat (M6b); the player's decoys (Q) and their trails from step 413 (M6c step 6); the player's state agrees to step 859, where it is hit (M6d); the player's navigation from step 70 (M6c step 3); before it every object (the radar's search and its side's contacts, the ground-alert Su-27 made at the original's step and taking off: M6a steps 4 and 6); the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | step 689 (**verified** 2026-12-22) | step 689: its enemy's air combat (M6b); the player's decoys (Q) and their trails from step 413 (M6c step 6); the player's state agrees to step 859, where it is hit (with its two hits' failures given to it, to its crash at 1,061 and the track's end: `weapons.md` "Tests"); the player's navigation from step 70 (M6c step 3); before it every object (the radar's search and its side's contacts, the ground-alert Su-27 made at the original's step and taking off: M6a steps 4 and 6); the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
 | `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |

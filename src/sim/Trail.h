@@ -1,7 +1,7 @@
 // A trail (.claude/docs/sim.md "Trails"): an object that follows another and keeps its last places, a new one every
 // 4th step, in a ring relative to itself; let go (its object gone, or the T key's smoke cut), it ages and is finished.
-// The T key's two smoke trails on the player's aircraft are made here; a missile's (M6c) and a burning engine's (M6d)
-// trails are the same object, made by those.
+// The T key's two smoke trails on the player's aircraft are made here; a missile's (M6c), a burning engine's
+// (PlayerMessages.cpp) and an aircraft's destruction's (Hits.cpp) are the same object, made by those.
 #pragma once
 
 #include "core/Pose.h"

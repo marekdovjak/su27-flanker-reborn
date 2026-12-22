@@ -1100,10 +1100,11 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 2. **An aircraft's destruction** (`sim`): its event's four stages (fire and plume, a trail, the explosion, the pieces),
    the AI's answer to it (its destroyed mode), a burning engine's trail. Checked: x86 over random scenes; the recorded
    hits of `SHIP1`, `GATTACK4`, `CAS_3`, `SWEEP1`. Docs: `weapons.md`, `sim.md`, `flight-model.md`.
+   **Done** (2026-12-22), with the player's answer to it and what a failed system does at once; no seat (step 4).
 3. **The flight's end after a crash** (`sim`): what still runs, what ends the program's loop. Checked: units, the
    tracks that end so. Docs: `sim.md`.
-4. **The player destroyed and ejected** (`sim`): its answer to the destruction (falling, the wingman told), the ejection
-   by its command and by the destruction, the seat and its parachute as an object, the AI's seat. Checked: `CAS_3`'s,
+4. **The ejection seat** (`sim`): the player's by its command and by the destruction, the AI's, with its parachute as an
+   object, the count of ejections. Checked: `CAS_3`'s,
    `SHIP1`'s recorded ends; x86. Docs: `weapons.md`, `flight-model.md`.
 5. **The player's damage by parts and systems** (`sim`): what a hit fails (draws of the simulation's generator), the
    engines' fire, the warnings, a hit's shake. Checked: `SWEEP1`'s recorded hits; x86. Docs: `flight-model.md`.

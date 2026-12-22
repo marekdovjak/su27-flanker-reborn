@@ -3,6 +3,7 @@
 #include "core/X86.h"
 #include "sim/PlayerAircraft.h"
 #include "sim/Sensors.h"
+#include "sim/Trail.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -21,7 +22,69 @@ constexpr int32_t kFirstSector = 2;
 constexpr int32_t kLastSector = 0xB;
 constexpr int32_t kKindLamps = 10; // a radar's kind n lights lamp 10 + n (11..15)
 constexpr int32_t kLockedSteps = 0x30;
+// A burning engine's smoke: its trail's colour, width's shift and width.
+constexpr uint8_t kFireSmokeColour = 8;
+constexpr uint8_t kFireSmokeWidthShift = 1;
+constexpr int32_t kFireSmokeWidth = 9;
 } // namespace
+
+void PlayerAircraft::fail(World& world, uint32_t systems)
+{
+    const uint32_t added = systems & ~failures;
+    failures |= systems;
+    if ((added & kFailAutopilot) != 0)
+    {
+        autopilot.bankGain = static_cast<int16_t>(x86::shl(int32_t{autopilot.bankGain}, 2));
+        autopilot.pitchGain = static_cast<int16_t>(x86::shl(int32_t{autopilot.pitchGain}, 2));
+    }
+    if ((added & kFailHydraulics) != 0 && (switches.on & Switches::kAirbrake) != 0)
+    {
+        switches.toggle(Switches::kAirbrake, world.clock, world.game.tables.switchTravel);
+    }
+    for (size_t engine = 0; engine < 2; ++engine)
+    {
+        if ((added & (engine == 0 ? kFailLeftEngine : kFailRightEngine)) == 0 || !engines.fail(engine) ||
+            world.engineTrails[engine] != nullptr)
+        {
+            continue;
+        }
+        // On fire: smoke from its nozzle until it burns out.
+        if (Trail* trail = world.newTrail())
+        {
+            trail->makeAt(world, this, world.game.tables.engineNozzles[engine], kFireSmokeColour, kFireSmokeWidthShift,
+                          kFireSmokeWidth, 0);
+            world.engineTrails[engine] = trail;
+            world.objects.add(*trail);
+        }
+    }
+    if ((added & kFailRadar) != 0)
+    {
+        fireControl.radarOff(world);
+        fireControl.flags = static_cast<uint16_t>(fireControl.flags & ~FireControl::kRadarSearching);
+    }
+    if ((added & kFailEos) != 0)
+    {
+        fireControl.eosOff(world);
+        fireControl.flags = static_cast<uint16_t>(fireControl.flags & ~FireControl::kEosSearching);
+    }
+    if ((added & kFailRadarWarning) != 0)
+    {
+        radarWarning.lamps = 0;
+    }
+    if ((added & kFailJammer) != 0)
+    {
+        ecm = static_cast<uint8_t>((ecm & kEcmLevel & ~(kEcmKey | kEcmPod)) | kEcmPodChanged | kEcmKeyChanged);
+    }
+    if ((added & kFailDecoys) != 0)
+    {
+        decoys.count = 0;
+    }
+    // Any but the pitot's and the flight control system's sounds the master warning.
+    if ((added & kFailWithWarning) != 0)
+    {
+        warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
+    }
+}
 
 void PlayerAircraft::receive(World& world, const Message& message)
 {
@@ -37,8 +100,15 @@ void PlayerAircraft::receive(World& world, const Message& message)
     case kMessageSearched:
     case kMessageEmission:
         break;
+    case kMessageDestroyed:
+        flags &= ~kDestroyedClears;
+        cockpit = static_cast<uint16_t>(cockpit & ~kCockpitMessages);
+        startFalling();
+        eject(world);
+        tellWingman(world, kMessageTakeTheLead, 0); // again: ejecting has told it already (the original's)
+        return;
     default:
-        // (Destroyed, a hit, a launch at it, a wingman free again: M6b..d.)
+        // (A hit on its systems: M6d; a launch at it, a wingman free again: M6b.)
         return;
     }
     if (sender == nullptr)

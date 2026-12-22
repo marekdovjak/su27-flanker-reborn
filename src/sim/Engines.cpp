@@ -77,14 +77,14 @@ void Engines::step(size_t engine, const Inputs& inputs, uint32_t& lamps)
     }
 }
 
-void Engines::fail(size_t engine)
+bool Engines::fail(size_t engine)
 {
     if (state[engine] == EngineState::Stopped)
     {
-        return;
+        return false;
     }
     state[engine] = EngineState::Burning;
-    // (Its smoke trail: with the effects, M6.)
+    return true;
 }
 
 void Engines::run(size_t engine, const Inputs& inputs, uint32_t& lamps)
