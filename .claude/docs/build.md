@@ -271,8 +271,8 @@ with M8.
 
 ## The local check
 
-`tools/check.sh`, from Git Bash in the repository, before every commit that changes code (`verification.md` "Local
-checks"; there is no CI). The game folder is `REBORN_GAME_DIR`, else the one `build/windows-msvc-x64` was configured
+`tools/check.sh`, from Git Bash in the repository, after a larger whole or when asked for; after a single step only
+Windows x64 Release and its `ctest` (`verification.md` "Local checks"; there is no CI). The game folder is `REBORN_GAME_DIR`, else the one `build/windows-msvc-x64` was configured
 with; the reference traces `.claude/local/traces/reference/` when its `manifest.txt` exists (in a worktree, the main
 checkout's). With both, each part also flies the reference flights (the `sim-*` tests, or `run-flights.sh` on
 Symbian: M3's and M6a's, and the budget's); without them those are skipped. Run from a worktree, the shared build folders (WSL's `~/reborn-build`, the

@@ -779,8 +779,13 @@ between two contexts on one machine ("The modern picture in OpenGL ES 2.0"); bet
 
 ## Local checks
 
-No CI for now (`decisions.md`, 2026-12-18): the development machine runs every check before a commit that changes
-code.
+No CI for now (`decisions.md`, 2026-12-18): the development machine runs the checks (`decisions.md`, 2026-12-22):
+
+- **After a step**: Windows only, x64 Release built and its `ctest` (the reference flights, the frames, the window);
+  x86 Release too when the step has routines compared with the original's. Run once: by who builds the step, again
+  after a merge only when it joined two branches' code.
+- **After a larger whole** (a milestone, a group of steps) or when Marek asks: the whole `tools/check.sh`, the Mac and
+  the phones with it when they are reachable.
 
 - **`tools/check.sh`** (Git Bash on Windows; `build.md` "The local check"): the builds and the unit tests on
   Windows (MSVC x64, Debug and Release), Linux in WSL (GCC and Clang, x64) and Symbian B in EKA2L1; with `--vm` also
