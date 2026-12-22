@@ -62,6 +62,8 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     cockpit = 0;
     leadingEdge = 0;
     leadingEdgeTarget = 0;
+    leastLoad = 0x80;
+    mostLoad = 0x80;
     groupExtra = flightGroup.extra;
 
     // Aircraft_init.
@@ -159,7 +161,11 @@ void PlayerAircraft::updateSwitches(const World& world)
     const std::array<int16_t, 7>& whole = world.game.tables.switchTravel;
     switches.advance(world.clock, whole);
     switches.moving = static_cast<uint16_t>(switches.moving & (Switches::kParts | Switches::kChanged));
-    // (The switches' lamps, the moving ones blinking: with the cockpit, M6c.)
+    switchLamps = switches.on;
+    if ((world.clock & 2) != 0)
+    {
+        switchLamps ^= uint32_t{switches.moving} & Switches::kParts;
+    }
     switchEffects.drag = 0;
     switchEffects.lift = 0;
     switchEffects.pitchMoment = 0;
