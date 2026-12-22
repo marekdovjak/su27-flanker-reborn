@@ -16,6 +16,7 @@ enum class EventType : int16_t
     Failure = 0x8,
     TargetMark = 0xC,
     SideContacts = 0x17,
+    TargetClaim = 0x18,
     MountReload = 0x19,
     AircraftDestruction = 0x1B,
     Destruction = 0x1C,

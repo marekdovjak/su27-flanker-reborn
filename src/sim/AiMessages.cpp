@@ -1,6 +1,6 @@
 // The messages an AI aircraft answers (.claude/docs/sim.md "AI aircraft", ai.md "An AI aircraft's modes that fight"):
-// its flight's orders, a lock, a sight or a hit answered by itself or handed to its flight, an attack ordered, a member
-// of its flight free again.
+// its flight's orders, a lock, a sight or a hit answered by itself or handed to its flight (in the air or on the
+// ground), an attack ordered, a member of its flight free again, a radar's beam on an anti-radar route.
 #include "core/X86.h"
 #include "sim/AiAircraft.h"
 #include "sim/EjectionSeat.h"
@@ -207,7 +207,7 @@ void AiAircraft::answerForFlight(World& world, const Message& message, SimObject
     const Aircraft* const other = memberTargeting(world, attacker.id);
     if ((attacker.flags & kObjectMoving) == 0)
     {
-        // (One on the ground, to the first member with a guided body at radars: with the attacks, M6b step 7.)
+        answerOnGround(world, message, attacker, *first, other != nullptr);
         return;
     }
     const SimObject* const found = first->findTarget(world, &attacker, message.kind);
@@ -249,6 +249,46 @@ void AiAircraft::answerForFlight(World& world, const Message& message, SimObject
     }
 }
 
+void AiAircraft::answerOnGround(World& world, const Message& message, SimObject& attacker, AiAircraft& first,
+                                bool taken)
+{
+    if (taken)
+    {
+        return;
+    }
+    // Down the wingmen, then up the leaders (one handed on: on from where the first way ended, which is none): the
+    // first free to attack the ground with a guided body at radars takes it (the tail of a flight's chain is ordered
+    // to), each before it without one attacks the ground no more.
+    AiAircraft* member = &first;
+    for (int32_t way = 0; way < 2; ++way)
+    {
+        for (; member != nullptr; member = aiAircraft(world, way == 0 ? member->wingman(world) : member->leader))
+        {
+            if ((member->aiFlags & kAiOffRoute) != 0 || (member->aiFlags & kAiCanAttackGround) == 0)
+            {
+                continue;
+            }
+            if (member->chooseGuided(world, Stations::kFamilyAtRadars))
+            {
+                if (member->tailId == 0)
+                {
+                    world.messages.send({id, member->id, kMessageAttack, static_cast<int16_t>(attacker.id)});
+                }
+                else
+                {
+                    member->attackGround(world, attacker);
+                }
+                return;
+            }
+            member->aiFlags &= ~kAiCanAttackGround;
+        }
+        if (message.kind != kMessageHandedOn)
+        {
+            member = &first;
+        }
+    }
+}
+
 void AiAircraft::answerAttack(World& world, SimObject& attacker, int32_t why)
 {
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
@@ -258,7 +298,20 @@ void AiAircraft::answerAttack(World& world, SimObject& attacker, int32_t why)
     }
     if ((attacker.flags & kObjectMoving) == 0)
     {
-        // (One on the ground attacked, or handed on: with the attacks, M6b step 7.)
+        // One on the ground attacked when it can, else a leader hands it to its wingman.
+        if ((aiFlags & kAiCanAttackGround) != 0)
+        {
+            attackGround(world, attacker);
+            return;
+        }
+        if ((flightFlags & kFlightCanLead) == 0 || leader != nullptr || memberTargeting(world, attacker.id) != nullptr)
+        {
+            return;
+        }
+        if (const Aircraft* const follower = wingman(world); follower != nullptr)
+        {
+            world.messages.send({attacker.id, follower->id, kMessageHandedOn, 0});
+        }
         return;
     }
     // It takes a new target when it has none, or another computer's aircraft of a lower class than this one's and no
@@ -300,7 +353,10 @@ void AiAircraft::answerAttack(World& world, SimObject& attacker, int32_t why)
         return;
     }
     target.set(found);
-    // (On the route its shots are kept in the route's point: with the attacks, M6b step 7.)
+    if ((aiFlags & kAiOffRoute) == 0)
+    {
+        keepShots();
+    }
     resetMode(world);
     phase = kCombatBegin;
     mode = kAiAirCombat;
@@ -442,9 +498,17 @@ void AiAircraft::receive(World& world, const Message& message)
         aiFlags &= ~kAiOffRoute;
         return;
     }
+    case kMessageEmission:
+        // On an anti-radar route, a radar of the other side on the ground that lights it is attacked.
+        if (mode == kAiAntiRadar && sender != nullptr && (aiFlags & kAiCanAttackGround) != 0 &&
+            (sender->flags & kObjectOnGround) != 0 && sender->side != side)
+        {
+            attackGround(world, *sender);
+        }
+        return;
     case kMessageDestroyed:
         // It falls: no target of the mission any more, no decoys, its last point the destroyed mode's, the flight on
-        // without it. The pilot of a type that ejects leaves. (The radio's call; a ground target's claim let go: M6b.)
+        // without it, its target's claim let go. The pilot of a type that ejects leaves. (The radio's call: M6b.)
         flags &= ~kDestroyedClears;
         if ((type.flags & kTypeEjects) != 0)
         {
@@ -452,7 +516,7 @@ void AiAircraft::receive(World& world, const Message& message)
             ejectSeat(world, *this);
         }
         decoyIn = 0;
-        target.set(nullptr);
+        dropTarget(world, 0);
         setWaypoint(world, kAiPointDestroyed);
         leaveFlight(world);
         return;

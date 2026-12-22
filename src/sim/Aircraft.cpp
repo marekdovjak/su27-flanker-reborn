@@ -103,7 +103,7 @@ void Switches::toggle(uint16_t bits, uint32_t now, const std::array<int16_t, 7>&
 }
 
 bool Aircraft::initAircraft(World& world, const Vector3i& position, uint16_t heading, size_t type,
-                            const FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader)
+                            FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader)
 {
     const GameData& game = world.game;
     const TrigTables trig = game.trigTables();
@@ -158,8 +158,8 @@ bool Aircraft::initAircraft(World& world, const Vector3i& position, uint16_t hea
     {
         return false;
     }
-    // A jammer pod carried jams (its level 2; sim.md "A sensor's search"). The search leaves the station it finds chosen,
-    // as the original's does (the player's until a master mode chooses).
+    // A jammer pod carried jams (its level 2; sim.md "A sensor's search"). The search leaves the station it finds
+    // chosen, as the original's does (the player's until a master mode chooses).
     const int32_t pod = stations.select(kJammerPod, aircraftType.stationCount, game.tables);
     stations.selectedWeapon = -1;
     if (pod >= 0)
@@ -222,6 +222,12 @@ bool Aircraft::chooseGuided(World& world, uint32_t family)
 {
     return stations.chooseBest(family, static_cast<size_t>(world.game.tables.aircraftTypes[typeIndex].stationCount),
                                world.game.tables);
+}
+
+bool Aircraft::chooseWeapon(World& world, int32_t weapon)
+{
+    return stations.choose(weapon, static_cast<size_t>(world.game.tables.aircraftTypes[typeIndex].stationCount),
+                           world.game.tables);
 }
 
 bool Aircraft::tellWingman(World& world, int16_t message, int16_t arg)

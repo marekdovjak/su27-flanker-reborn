@@ -23,8 +23,8 @@ aircraft made by their flight groups and flying their route at both modes of tim
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
 hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"). Not yet: the ground point and the other values the
-picture writes ("What the simulation reads from the picture"), of the AI's decisions the attacks on the ground, the
-AWACS, the tail gunner and the player's orders (M6b, `ai.md`).
+picture writes ("What the simulation reads from the picture"), of the AI's decisions the AWACS, the tail gunner and the
+player's orders (M6b, `ai.md`).
 
 ## Scope
 
@@ -687,7 +687,8 @@ handled as the load reads it, in the file's order (`readUnitRecord`):
   131,072 entries (the map: 525 and 83,459, which a flight low over it reads all of: "The collision check"; a game's
   file at its load and first 32 steps at most 96 and 9,452); more is logged and ends the run. The units' lists (`GroundStore`): at most 2,048 ground objects, 1,024 fire channels and
   2,048 weapon mounts (the game's files: 843, 216, 366); more fails the load. The passing ground objects: `weapons.md`
-  "The collision's box test".
+  "The collision's box test". The claims on attack targets and their events (`TargetClaim`, at most 1,024 at once; more
+  stay claimed, counted and logged at the flight's end): `ai.md` "A ground target's claim".
 - **The query** (`GroundQuery`): the cells of the square of the radius around a point, x outer, z inner, each list in
   its order; an entry of a kind with every flag asked (the flags sign-extended against the kind's), whose distance
   (`ApproxLength3` of the z and x differences and the point's height, each `>> 3`) is below the radius `>> 3`; the
@@ -798,7 +799,8 @@ end of its flight, their landings with it, `SHOW_96`'s AI to its end, with the f
 (`AiOriginalTests.cpp`). Their type's numbers are read by `data` with the aircraft types (`data.md` "The aircraft types'
 AI numbers"). Built: made, the route, the take-off, the landing, the formation, the wingmen let go, the destroyed dive,
 the flight's messages, their live flight's branches ("Live flight's branches"); their target and weapons, the air combat,
-a missile evaded, the attack ordered (M6b steps 4 to 6): `ai.md`.
+a missile evaded, the attack ordered (M6b steps 4 to 6), the attacks on the ground, anti-radar and the claims of their
+targets (M6b step 7): `ai.md`.
 
 - **Made** by their flight group's spawn ("Flight groups") in the AI store's pool of 256 (`AiStore`, beside the world as
   the ground store: `LoadOptions::aiStore`; one past them, or any without a store, is counted in `aiAircraftNotMade`):
@@ -899,7 +901,9 @@ a missile evaded, the attack ordered (M6b steps 4 to 6): `ai.md`.
   range `>> 8` + 1, the cosines of its nose and of the other's to the offset, the closing speed; a wingman's offset to its slot 128 m back, 32
   m low, 64 m aside); every manoeuvre's time a new manoeuvre chosen with the speed wanted, the combat flaps, the
   afterburner and the air brake; flown with its aim and the roll to it; diving within 3.5 km of the ground the pull-out
-  checked (the turn's radius and the roll's loss against the height), a climb-out at the corner speed.
+  checked (the turn's radius and the roll's loss against the height), a climb-out at the corner speed. At an object on
+  the ground (the rockets' attack) only the range (`>> 8`, no + 1), its cosine and the closing speed are measured, and
+  every `0x20` steps the manoeuvre is chosen at the corner speed + the height `>> 12`: `ai.md` "At the ground".
 - **The flight's messages** (`Aircraft.h`): to the followers (each one's wingman, on) or to the whole flight from its
   tail (the joined ones). An AI answers: 9 rejoin (in the air, not joined, not in close formation, not busy with a
   target: the formation, joined), `0xB` close formation on or off, `0xC` take the lead (its leader detached; alone in
@@ -911,8 +915,7 @@ a missile evaded, the attack ordered (M6b steps 4 to 6): `ai.md`.
   by the flights of `ai.md`). The answer (an attack on the one that locked it, or on a target it looks for once hit):
   `ai.md` "An AI aircraft's modes that fight". What a
   passed hit does to a leading player: `flight-model.md` "A hit on the player".
-- **Not yet** (M6b steps 7 and 8, each where its step comes): the attacks, anti-radar and the AWACS (they fly on as they
-  are), a ground target's pursuit, the weapon chosen at a waypoint, a tail gunner, the radio.
+- **Not yet** (M6b step 8): the AWACS (it flies on as it is), a tail gunner, the radio.
 - **Told it is destroyed** (message 5) it falls: `weapons.md` "An aircraft's destruction".
 
 ### The collision check
@@ -1019,9 +1022,9 @@ unit's and a SAM site's target slots (a slot's mount let go by any of them below
 above `FM12`: built with M6b, `ai.md` "A ground unit's fire"); a cell's object a query finds, which the original
 makes a passing ground object whose axes it turns twice below `FM15` (built for the collision's box test and the area
 damage, `weapons.md` "The collision's box test", the original's over the four versions: x86, 2026-12-22; an attack's
-nearest ground object: M6b); the AI's air combat, missile defence and evasion, its target's choice, launches and
-answers, a free wingman's target (the top leader the player's, or without a target), built with M6b, and its attacks and
-rockets (M6b step 7): `ai.md` "By the file's version"; an effect made moving keeps its decoy
+nearest ground object: built with M6b step 7); the AI's air combat, missile defence and evasion, its target's choice,
+launches and answers, a free wingman's target (the top leader the player's, or without a target), its attacks and
+rockets, built with M6b: `ai.md` "By the file's version"; an effect made moving keeps its decoy
 flags only by chance from `FM11` (built with M6c step 6, the original's routine over the four versions agrees: x86,
 `weapons.md` "Decoys"); the draws of a hit on the player end at 16 only from `FM15` on (`flight-model.md` "A hit on the
 player"); the view keys (`FM10`, `scene.md`). The sides' contacts, a sensor's search, the early-warning radar, the

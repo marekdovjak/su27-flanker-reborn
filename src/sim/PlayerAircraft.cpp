@@ -40,7 +40,7 @@ int32_t altitudeOfHeight(int32_t y)
 }
 
 bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t startHeading, size_t type,
-                           const FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader)
+                           FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader)
 {
     const GameData& game = world.game;
     const data::FlightModelTables& tables = game.tables.flight;

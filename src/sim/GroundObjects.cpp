@@ -213,6 +213,13 @@ void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int
         reload.going = false;
     }
     reloadsNotMade = 0;
+    for (TargetClaim& claim : claims)
+    {
+        // (Without letting go: the objects held are the stores', made anew with them.)
+        claim.~TargetClaim();
+        new (&claim) TargetClaim();
+    }
+    claimsNotMade = 0;
     full = false;
 }
 
@@ -557,6 +564,57 @@ bool readUnitRecord(World& world, const data::UnitRecord& in)
     unit->flags |= kObjectSteps;
     addGroundObject(world, *unit);
     return true;
+}
+
+void GroundObject::claim(World& world, SimObject& attacker)
+{
+    if (claimEnd != 0)
+    {
+        return;
+    }
+    claimEnd = -1;
+    TargetClaim* const event = world.newTargetClaim();
+    if (event == nullptr)
+    {
+        return;
+    }
+    event->attacker.set(&attacker);
+    event->target.set(this);
+    world.events.schedule(*event, TargetClaim::kPeriod, world.clock);
+}
+
+void GroundObject::releaseClaim(World& world, int16_t hold)
+{
+    if (claimEnd != -1)
+    {
+        return;
+    }
+    const int16_t end = static_cast<int16_t>(hold + static_cast<int16_t>(world.clock));
+    claimEnd = end == -1 || end == 0 ? int16_t{1} : end;
+}
+
+uint32_t TargetClaim::run(World& world)
+{
+    GroundObject& object = *target.get()->groundObject();
+    if ((object.flags & kObjectTarget) != 0 && (attacker.get()->flags & kObjectAlive) != 0)
+    {
+        if (object.claimEnd == -1)
+        {
+            return kPeriod;
+        }
+        // (The end's 16 bits against the whole clock: past 0xFFFF steps every end is past, the original's.)
+        const int32_t left =
+            static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint16_t>(object.claimEnd)) - world.clock);
+        if (left > 0)
+        {
+            return static_cast<uint32_t>(left);
+        }
+    }
+    object.claimEnd = 0;
+    attacker.set(nullptr);
+    target.set(nullptr);
+    going = false;
+    return 0;
 }
 
 uint32_t TargetMark::run(World& world)

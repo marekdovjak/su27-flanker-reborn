@@ -72,12 +72,6 @@ void AiAircraft::drawDecoys(World& world, int32_t more)
     }
 }
 
-void AiAircraft::dropTarget()
-{
-    // (The attacks look for their object on the ground again, and its claim is let go: M6b step 7.)
-    target.set(nullptr);
-}
-
 void AiAircraft::evade(World& world, SimObject& body)
 {
     if (leader != nullptr)
@@ -124,14 +118,17 @@ void AiAircraft::evade(World& world, SimObject& body)
             }
             return;
         }
-        dropTarget();
+        dropTarget(world, 0);
     }
     world.messages.send({id, id, kMessageDefend, static_cast<int16_t>(body.id)});
 }
 
 void AiAircraft::defendAgainst(World& world, SimObject* body)
 {
-    // (On the route its shots are kept in the route's point: with the attacks, M6b step 7.)
+    if ((aiFlags & kAiOffRoute) == 0 && waypoint != 0)
+    {
+        keepShots();
+    }
     resetMode(world);
     mode = kAiMissileDefence;
     aiFlags |= kAiOffRoute | kAiBusy;

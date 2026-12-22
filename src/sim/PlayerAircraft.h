@@ -231,7 +231,7 @@ public:
     // the mass; kind 0xFF when the mission head asks and it carries no stores' drag. False when its stations hold a
     // weapon type past the table (the original's fatal error 6).
     bool place(World& world, const core::fixed::Vector3i& position, uint16_t heading, size_t typeIndex,
-               const FlightGroup& group, int16_t firstWaypoint, Aircraft* leader);
+               FlightGroup& group, int16_t firstWaypoint, Aircraft* leader);
 
     // The 1/16 s step: the controls, the air data, every 16th step the atmosphere, the tables by Mach, the fuel and
     // the wind, then the path's step, the engines, the ground effect and the regime's step.
