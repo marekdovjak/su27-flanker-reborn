@@ -2,6 +2,6 @@
 # mode (key 4) at step 38, 30 S-13 rockets at the map's own objects (M6c). The whole track.
 args --play CAS_1.TRK
 until 2760
-# frames 38: the unit cases compare its frames before the ground mode (the HUD's ground symbols: M6c steps 4
-# and 9), tests/unit/FrameFlightLimit.h.
-frames 38
+# frames 800: the unit cases compare its frames before the view of a fired rocket (M6c step 9),
+# tests/unit/FrameFlightLimit.h.
+frames 800
