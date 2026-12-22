@@ -1,5 +1,5 @@
 # SWEEP1_LIVE: the track's file SWEEP1.TRK flown live as a mission (FM15, the split forced 0, seed 1234, its step
-# records not read), H at step 8: one ground-alert fighter against the player, who does not fire (M6b step 3). The
-# first difference, step 1,184: its air combat (M6b step 5).
+# records not read), H at step 8: one ground-alert fighter against the player, who does not fire (M6b step 3). Whole:
+# its air combat from step 1,184 (M6b steps 4 and 5).
 args --mission SWEEP1.TRK --seed 1234 --split 0 --steps 3200 --keys H@8
-until 1184
+until 3200

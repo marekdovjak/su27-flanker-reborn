@@ -47,6 +47,8 @@ constexpr int32_t kFuelMost = 0x8CA000;
 constexpr int32_t kRollStep = 0x200;     // a larger roll rate is turned in steps of it
 constexpr int32_t kSpeedOfGForce = 0x9C; // the speed's change per acceleration unit
 constexpr int32_t kTurnPerG = 0x4E7A;    // the turn rate per g: this / the speed
+constexpr uint32_t kSightClock = 0x7F;   // the clock's bits 0: the enemies near see the player
+constexpr int32_t kSightReach = 160000;
 
 int32_t divide(int32_t a, int32_t b)
 {
@@ -609,7 +611,22 @@ int32_t PlayerAircraft::update(World& world)
         warningLamps |= kWarningLampLaunch;
     }
     warnings.countDown();
-    // (The enemies told every 128 steps: M6.)
+    if ((world.clock & kSightClock) == 0)
+    {
+        // The enemy aircraft within 5 km see it.
+        for (const SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+        {
+            if ((object->flags & kObjectMoving) == 0 || !isEnemyInTheAir(*object))
+            {
+                continue;
+            }
+            const Vector3i offset = core::fixed::sub(object->pose.position, pose.position);
+            if (approxLength3(offset.x, offset.y, offset.z) < kSightReach)
+            {
+                world.messages.send({id, object->id, kMessageSighted, 0});
+            }
+        }
+    }
     return 0;
 }
 

@@ -1,13 +1,15 @@
 // A computer's aircraft (.claude/docs/sim.md "AI aircraft"): made by its flight group's spawn, flown by its own flight
 // model (the speed held between its limits by the indicated speed, the pitch's limit by the corner speed, the rates
-// eased toward the wanted ones) and its two moves, by its mode (the route; the other modes come with M6a's later steps
-// and M6b), with its collision check.
+// eased toward the wanted ones) and its two moves, by its mode, with its collision check; its target, its radar's lock
+// and its weapons in the air, a missile evaded (.claude/docs/ai.md). (The attacks on the ground, the AWACS, the tail
+// gunner: M6b's later steps.)
 #pragma once
 
 #include "core/FixedMath.h"
 #include "sim/Aircraft.h"
 #include "sim/Airfields.h"
 #include "sim/Collision.h"
+#include "sim/ObjectHold.h"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +36,25 @@ enum AiMode : int32_t
     kAiWingmenOff = 11,
     kAiMissileDefence = 12,
 };
+
+// The phases of the formation and of the air combat (AiAircraft::phase); of the rockets' mode the one an order begins.
+enum AiFormationPhase : int32_t
+{
+    kFormationMeasure = 1,
+    kFormationJoin = 2,
+    kFormationGlued = 3,
+    kFormationBreak = 4,
+    kFormationOrder = 5,
+};
+enum AiCombatPhase : int32_t
+{
+    kCombatRoute = 1,
+    kCombatBegin = 2,
+    kCombatFight = 3,
+    kCombatEnd = 4,
+    kCombatOver = 5,
+};
+inline constexpr int32_t kRocketsWeapon = 3;
 
 // The AI's flags (AiAircraft::aiFlags).
 enum AiFlag : uint32_t
@@ -151,11 +172,40 @@ public:
     void flyManoeuvre(World& world, const SimObject& other);
     int32_t lowPullUp(World& world, int32_t ground);
     int32_t climbOut(World& world);
-    int32_t pursue(World& world, const SimObject& other);
+    // (Without an object only a climb-out or a level-off is flown.)
+    int32_t pursue(World& world, const SimObject* other);
     // Its waypoint its top leader's (one on when let go under an AI top leader), within 1 .. the last.
     void followTopLeader(World& world);
-    // The messages of its flight: rejoin, the close formation, the leader left or landed, the orders to break off.
+    // The air combat (AiCombat.cpp): the route with a search, the target taken or given to its flight, the fight, its
+    // end (-1).
+    int32_t modeAirCombat(World& world);
+    // The altitude unlocked: its height its own again, no collision with the ground looked for.
+    void unlockAltitude();
+
+    // Its target and weapons (AiWeapons.cpp; ai.md "An AI aircraft's target and weapons"). The target for `why` (a
+    // message's kind, 0 for its own search): the nearest enemy, or `attacker` when it is near enough to answer; its
+    // radar's mode for it. Null for none (a tail gunner's: its countdown to the next look too).
+    SimObject* findTarget(World& world, SimObject* attacker, int32_t why);
+    // At its radar's countdown: the target painted, locked, warned or lost; a lock old enough launches the guided body
+    // that reaches it. (With a target and a weapon chosen.)
+    void lockAndLaunch(World& world);
+    // The gun at its target: the lock's message, every 4th step a shell along the lead. (With a target.)
+    void fireGun(World& world);
+
+    // A missile aimed at it (AiDefence.cpp; ai.md "A missile evaded"). Told of one: its near leader's to answer, or the
+    // defence ordered to itself, or its target fought on (from FM15 on the missile kept in mind).
+    void evade(World& world, SimObject& body);
+    // The defence begun: off its route, its target dropped.
+    void defendAgainst(World& world, SimObject* body);
+    // The missile defence: across the missile's line, its flight parted, then the nearest enemy fought or its end (-1);
+    // a large aircraft only turns away.
+    int32_t modeDefence(World& world);
+
+    // The messages (AiMessages.cpp): those of its flight (rejoin, the close formation, the leader left or landed, the
+    // orders to break off, to attack, a member free again), a lock, a sight, a hit answered, a launch at it.
     void receive(World& world, const Message& message) override;
+    // An attack of `attacker` answered by itself: a new target taken, or handed to its wingman.
+    void answerAttack(World& world, SimObject& attacker, int32_t why);
 
     // Its target while its radar's lock on it lasts.
     SimObject* radarTarget(World& world) override;
@@ -203,10 +253,11 @@ public:
     uint32_t taskMask = 0;
     int32_t mode = kAiRoute;
     int32_t holdSteps = 0; // steps it only flies on
-    // The objects it refers to (M6b): its target, the missile it defends against, the missile aimed at it.
-    uint16_t target = 0;
-    uint16_t target2 = 0;
-    uint16_t threat = 0;
+    size_t radarMode = 0;  // SimTables::aiRadarModes
+    // The objects it refers to: its target, the missile it defends against, the missile aimed at it.
+    ObjectHold target;
+    ObjectHold target2;
+    ObjectHold threat;
     int32_t approachSlot = -1; // the airfield whose approach it lands on (held to the end of its flight), -1 none
 
 private:
@@ -216,6 +267,26 @@ private:
     Approach approachPoint(const World& world) const;
     int32_t runMode(World& world);
     void slowPart(World& world);
+    // The nearest enemy in the air within the reach `why` gives, that no member of its flight has as its target; its
+    // distance (none: the reach).
+    SimObject* nearestTarget(World& world, int32_t why, int32_t& distance);
+    // The time to its decoys drawn, unless it runs.
+    void drawDecoys(World& world, int32_t more);
+    void dropTarget();
+    // The missile kept in mind, every step: evaded as soon as it can be, its decoys meanwhile.
+    void watchThreat(World& world);
+    // The defence's manoeuvre chosen, its flight split, its next enemy.
+    void beginDefence(World& world);
+    void partFlight(World& world);
+    void defendNext(World& world);
+    // The air combat's search, its fight's step, its target shared with a wingman.
+    void lookForTarget(World& world);
+    void fight(World& world);
+    void shareTarget(World& world);
+    // An attack on a member of its flight, or one handed on, answered by the members that can fight it.
+    void answerForFlight(World& world, const Message& message, SimObject& attacker);
+    // An attacker handed on to its wingman (a top leader's that can lead): false when it cannot.
+    bool handToWingman(World& world, uint16_t attacker);
 };
 
 // The AI aircraft of one flight: this code's pool, apart from the world (from the host's memory: LoadOptions::aiStore;

@@ -4,8 +4,10 @@
 
 What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a ground unit's targets, fire channels, mounts
 and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
-flight. State: the ground units' fire is built (2026-12-22); the AI aircraft's part is **planned**, **read** 2026-12-22 from
-the analysis of the program, the places of the M6a code each part joins marked M6b there.
+flight. State (2026-12-22): built are the ground units' fire and, of an AI aircraft, its target and weapons in the air, the
+air combat, the messages and orders of its flight and a missile evaded; **planned**, **read** 2026-12-22 from the analysis
+of the program: the attacks on the ground, the AWACS, the tail gunner, the player's orders and the radio, their places in
+the code marked M6b there.
 
 ## Scope
 
@@ -27,6 +29,13 @@ the units' and the turret's state words (`scene.md` "The model's state words").
   game).
 - `src/sim/AiAircraft.h`, `src/sim/AiAircraft.cpp`, `src/sim/AiModes.cpp`, `src/sim/AiPursuit.cpp`,
   `src/sim/AiFlight.cpp` — the AI aircraft, its modes, the pursuit, the blocks of its flying.
+- `src/sim/AiWeapons.cpp` (the search, the answer's reach, the lock, the launch, the gun), `src/sim/AiCombat.cpp` (mode
+  3), `src/sim/AiMessages.cpp` (what it answers, a member free again), `src/sim/AiDefence.cpp` (a missile evaded, mode
+  12); `src/sim/Stations.h` — `choose`, `chooseBest`; `src/sim/PlayerMessages.cpp`, `src/sim/PlayerStep.cpp` — what the
+  player tells and is told.
+- `tests/unit/sim/AiCombatTests.cpp` — the AI aircraft's part on hand-worked values (every platform);
+  `tests/unit/fsimcode/AiCombatOriginalTests.cpp`, `tests/unit/fsimcode/AiOriginalAircraft.h` — against the original's
+  own routines (Windows x86, with the game).
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
 
 Units: 32 world units are a metre, a step 1/16 s, a cosine 2.14, a range `>> 8` 8 m.
@@ -168,9 +177,30 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   clock (**planned**, M6b step 10: today they stay at rest); a missile leaving switches its round's bit (of 16: a round from 16 on, or below 0, has none), a gun firing
   sets bit `0x200` (`scene.md`), which the original's drawing puts out and here the unit's next step.
 
+## What verifies the AI aircraft's part
+
+**Verified** 2026-12-22, all of "An AI aircraft's target and weapons" but its last point, "Air combat", "A missile
+evaded", "An attack answered" by one in the air, "Free again" and "An attack order in a formation" at one in the air:
+
+- **by flights that agree whole with the original's** (`verification.md` "The simulation's gate"), every field of every
+  object and the generator at each step: `SWEEP1`, `SWEEP3`, `SHIP1` (`FM10`), `T_A2A` (`FM11`), `SWEEP1_LIVE`,
+  `SHIP1_LIVE` (`FM15`). None of them holds a launch evaded above `FM11`, the missile defence (mode 12) or a launch by an
+  AI aircraft in a live file: those are verified by the next point alone (`S_LEAD_LIVE` has the mode from step 267,
+  `SWEEP4_LIVE` from 2,726, behind the planned modes);
+- **by the original's own routines over random skies** (x86, `AiCombatOriginalTests.cpp`: five AI aircraft of random
+  flights, the player, two missiles, the four versions, SCE 1.5's types and weapons; every field of the five, the
+  messages, what is launched and the generator after each call, no difference): the search and the answer 40,000 calls,
+  the lock and the launch 120,000, the gun 40,000, `chooseBest`, `choose` and the member with a target 40,000 each, a
+  member free again 120,000, `evade` 120,000, the messages 1, 6, 7, 8, `0xE`, `0xF`, `0x11`, `0x12`, `0x13` 200,000,
+  the air combat's step 120,000, the missile defence's 200,000. Replaced on both sides: the line of sight (a drawn
+  answer), the ground (flat at 0), the radio.
+
+Only **read**, built or not: what touches an object on the ground (the claims, the shots kept in a waypoint, an attacker on
+the ground answered) — it comes with the attacks; a tail gunner's step.
+
 ## An AI aircraft's target and weapons
 
-**Planned**, **read** 2026-12-22.
+Built and **verified** 2026-12-22 (above); the last point **planned**, **read**.
 
 - **The radar modes**: six, a table of `FSIM.LBB` at `0x47BB00` (`0x10` bytes each: the steps between two checks, the
   search's and the track's cone, the search's and the track's range `>> 8`): 0 the MiG-31's radar (`0x2001`), 1 the
@@ -180,7 +210,8 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   member of its flight has as its target: within 100 km for the tasks intercept and ground alert when its side has
   contacts (70 km without), 25 km for any other task; for one just hit 25 km with contacts, 10 km without. Without
   contacts one more than about 50° off the nose only within 15 km (above `FM11` with a radar: within the mode's search
-  range taken as world units, so hardly ever: the original's slip); a tail gunner looks all round.
+  range taken as world units, so hardly ever: the original's slip); a tail gunner looks all round. A side's contacts are
+  read without a check: in the original every side with an AI aircraft has its table.
 - **An answer** (with an attacker): its distance and up to 16 km more (none dead astern, all of it ahead) must be at most
   12 km (14 km handed on, 4 km for a track; 5 km more for the player from `FM15`); a target ordered always.
 - **The lock and an air-to-air missile**, at the radar mode's checks: a target in the search's range and cone, alive,
@@ -189,14 +220,18 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   track's range, its cone, below 400 m or out of sight. A lock older than `0x20` steps with no missile of its own in
   flight launches the missile that reaches, `(range / 4) x (3 - aspect) - range rate`, of the shortest range; never
   station 0 (the original's slip). It then waits its time of flight, `0x70` to `0x3C0` steps.
-- **The gun**: within 800 m, every 4th step a shell along the lead from the gun's place, every 32nd the lock's message.
+- **The gun**: within 800 m, every 4th step a shell along the lead from the gun's place, every 32nd the lock's message
+  (with a radar). Its rounds are never counted, and the missile's time creeps to 2, so that the fight begins anew after
+  it (the original's).
 - **At the ground**: a missile in its range and cone with the wings level after its delay; rockets nearly ahead between
   their two ranges, a pair of stations in turn, the nose turned onto the lead for the shot alone. The weapon `0x489`
   drops decoys with it.
 
 ## An AI aircraft's modes that fight
 
-**Planned**, **read** 2026-12-22. Every one ends its waypoint as the others do (`sim.md` "AI aircraft").
+**Read** 2026-12-22. Built and **verified** the same day (above): air combat, a missile evaded, the messages between
+aircraft in the air, the attack order; **planned**: the modes 5 to 9 and the claims. Every one ends its waypoint as the
+others do (`sim.md` "AI aircraft").
 
 - **Air combat** (3): phase 1 the route with a search every `0xA0` steps; a target found is taken with an air-to-air
   missile, in a flight offered from its tail up to each member without one (`0xE`, attack). 2 the altitude unlocked, the
@@ -221,7 +256,9 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   (the original's slip).
 - **A missile evaded**: message 7 (launched), and each step while its threat lives. A leader within 500 m is told in its
   place. It keeps fighting an aircraft while its own missile flies or within 5 km, and a ground unit without a missile of
-  its own in flight (above `FM12` not in mode 7, or once locked), then only drops its decoys; else the **missile
+  its own in flight (above `FM12` not in mode 7, or once locked), then only drops its decoys; above `FM12` one on an errand
+  (its flag busy, out of formation) or attacking keeps the missile in mind and asks again each step, one fighting an
+  aircraft does not; else the **missile
   defence** (12): the types below class 4 turn straight away; the others split by their place in the flight into turns
   across the missile's way, level or climbing, two to each side (alone a drawn one), then drag and beam in turn, `0x140`
   steps each, with decoys after a drawn delay; the missile gone, the nearest enemy within 10 km is fought (mode 3).
@@ -232,10 +269,15 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   moving one fought (mode 3, phase 2) when it has no target, or an AI of a lower class with no missile of its own
   flying at it, and a missile or the attacker within 4 km; else a top leader hands it to its wingman (`0x11`).
 - **Free again** (`0xF`): the top leader sends the wingman (`0xE`) at the nearest enemy aircraft within 10 km when it has
-  a missile or is within 4 km of it (in `FM10` files under an AI leader at the leader's own target), else back (`0x9`).
+  a missile or is within 4 km of it, above `FM10` first at one no member has as its target (in `FM10` files under an AI
+  leader at the leader's own target), else back (`0x9`).
   The original asks (`FM10`) and changes the leader's stations in place of the wingman's (its slip).
 - **An attack order in a formation** (its flight flag `0x10`): the formation broken off for `0x60` steps, then its target
   fought (mode 3, phase 2) or attacked (mode 7, phase 3); without one the route.
+- **The player's part**: every 128 steps it tells each enemy aircraft within 5 km that it is seen (`0x12`; one of the
+  task `0xD` does not answer); a launch at it, or at a wingman within 400 m of it, sets the launch's warning for `0x50`
+  steps unless that has failed (failure `8`); a member of its flight free again is answered as by an AI leader; its
+  touchdown at an airfield tells its wingman to land (`0xD`, **read**).
 
 ## The player's orders, the radio and the tail gunner
 
@@ -256,7 +298,8 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
 
 ## By the file's version
 
-**Read** 2026-12-22, each **planned** with its part (what M6a and M6c ask: `sim.md` "Live flight's branches"):
+**Read** 2026-12-22; each is built and verified with its part, those of the planned parts (the attacks, the errands at
+the ground) **planned** (what M6a and M6c ask: `sim.md` "Live flight's branches"):
 
 | Where | What changes |
 |---|---|

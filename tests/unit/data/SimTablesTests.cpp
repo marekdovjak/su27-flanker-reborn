@@ -167,6 +167,14 @@ void makeFile()
     put32(at(kSeatMotionsAddress) + 0x10, static_cast<uint32_t>(-0x23456));
     put32(at(kSeatMotionsAddress) + 0x14, 5);
     put16(at(kSeatMotionsAddress) + 0x18, 0x888);
+    for (uint32_t i = 0; i < kAiRadarModes; ++i)
+    {
+        put32(at(kAiRadarModesAddress) + 0x10 * i, 24 + i);
+        put16(at(kAiRadarModesAddress) + 0x10 * i + 4, 0x2000 + i);
+        put16(at(kAiRadarModesAddress) + 0x10 * i + 6, static_cast<uint32_t>(-0x1000) & 0xFFFF);
+        put16(at(kAiRadarModesAddress) + 0x10 * i + 8, 3000 + i);
+        put16(at(kAiRadarModesAddress) + 0x10 * i + 10, 2000 + i);
+    }
     put16(at(kCollisionPointsAddress), 226);
     put16(at(kCollisionPointsAddress) + 6 * 4 + 4, static_cast<uint32_t>(-217) & 0xFFFF);
     // The flight model's tables: each Mach row's first value its row's number, the engines' row the third.
@@ -278,6 +286,11 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(tables->seatMotions[1].thrust == -0x23456);
     CHECK(tables->seatMotions[1].rocketSteps == 5);
     CHECK(tables->seatMotions[1].drag == 0x888);
+    CHECK(tables->aiRadarModes[5].period == 29);
+    CHECK(tables->aiRadarModes[5].searchCosine == 0x2005);
+    CHECK(tables->aiRadarModes[5].trackCosine == -0x1000);
+    CHECK(tables->aiRadarModes[5].searchRange == 3005);
+    CHECK(tables->aiRadarModes[5].trackRange == 2005);
     CHECK(tables->collisionPoints[0].x == 226);
     CHECK(tables->collisionPoints[4].z == -217);
     CHECK(tables->cloudGenerator == 0x456789u);

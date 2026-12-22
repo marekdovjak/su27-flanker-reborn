@@ -26,6 +26,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/data/ObjectKindsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/WorldTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/AiAircraftTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/sim/AiCombatTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/GroundObjectsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/SensorsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/UnitFireTests.cpp

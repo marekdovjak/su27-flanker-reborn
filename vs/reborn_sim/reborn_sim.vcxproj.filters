@@ -114,13 +114,25 @@
     <ClCompile Include="..\..\src\sim\AiAircraft.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiCombat.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiDefence.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\sim\AiFlight.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiMessages.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\sim\AiModes.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\sim\AiPursuit.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiWeapons.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\sim\Trail.h">

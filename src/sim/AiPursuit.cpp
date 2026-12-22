@@ -1,6 +1,6 @@
 // The AI aircraft's pursuit of another aircraft (.claude/docs/sim.md "AI aircraft"): the manoeuvre chosen (engage),
 // flown (flyManoeuvre), the pull-out near the ground (lowPullUp, climbOut) and their step (pursue). A formation's
-// wingman joins its leader by it (M6a); air combat flies it at its target (M6b).
+// wingman joins its leader by it (M6a); air combat flies it at its target (AiCombat.cpp).
 #include "core/Pose.h"
 #include "core/X86.h"
 #include "sim/AiAircraft.h"
@@ -592,7 +592,7 @@ int32_t AiAircraft::climbOut(World& world)
     return 0;
 }
 
-int32_t AiAircraft::pursue(World& world, const SimObject& other)
+int32_t AiAircraft::pursue(World& world, const SimObject* other)
 {
     aiFlags |= kAiPursuing;
     if (manoeuvre != 0)
@@ -615,7 +615,12 @@ int32_t AiAircraft::pursue(World& world, const SimObject& other)
         }
         else
         {
-            flyManoeuvre(world, other);
+            // (Only the climb-out and the level-off are flown without an object.)
+            if (other == nullptr)
+            {
+                return manoeuvreTime == 0 ? 1 : 0;
+            }
+            flyManoeuvre(world, *other);
             if ((aiFlags & kAiClosingIn) == 0 && (world.clock & 1) != 0 && pose.axes.axis[0].y < 0)
             {
                 // Diving near the ground (within 3.5 km over it): the pull-out checked.

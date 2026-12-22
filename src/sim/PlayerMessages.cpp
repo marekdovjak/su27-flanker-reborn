@@ -22,7 +22,8 @@ constexpr int32_t kFirstSector = 2;
 constexpr int32_t kLastSector = 0xB;
 constexpr int32_t kKindLamps = 10; // a radar's kind n lights lamp 10 + n (11..15)
 constexpr int32_t kLockedSteps = 0x30;
-constexpr int32_t kLaunchSteps = 0x50;
+constexpr int32_t kLaunchSteps = 0x50;  // the launch's warning
+constexpr int32_t kLaunchNear = 0x3200; // a launch at a wingman nearer than this warns the player
 // A burning engine's smoke: its trail's colour, width's shift and width.
 constexpr uint8_t kFireSmokeColour = 8;
 constexpr uint8_t kFireSmokeWidthShift = 1;
@@ -133,10 +134,19 @@ void PlayerAircraft::receive(World& world, const Message& message)
     const SimObject* sender = world.objects.find(message.from);
     if (id != message.to && sender != nullptr)
     {
-        // A wingman's message forwarded to the player (the radio's calls, a launch near it): M6b. (A hit names no
-        // sender: a wingman's in formation with the player goes on below and damages the player's own systems, the
-        // original's slip.)
-        return;
+        // A wingman's message forwarded to the player (the radio's calls: M6b step 8); a launch at a wingman near by
+        // warns the player too. (A hit names no sender: a wingman's in formation with the player goes on below and
+        // damages the player's own systems, the original's slip.)
+        const SimObject* const receiver = world.objects.find(message.to);
+        if (message.kind != kMessageLaunched || receiver == nullptr)
+        {
+            return;
+        }
+        const Vector3i apart = sub(receiver->pose.position, pose.position);
+        if (approxLength3(apart.x, apart.y, apart.z) >= kLaunchNear)
+        {
+            return;
+        }
     }
     switch (message.kind)
     {
@@ -160,8 +170,10 @@ void PlayerAircraft::receive(World& world, const Message& message)
             warnings.set(Warnings::kLaunch, kLaunchSteps);
         }
         return;
+    case kMessageFree:
+        freeWingman(world, static_cast<uint16_t>(message.arg));
+        return;
     default:
-        // (A wingman free again: M6b.)
         return;
     }
     if (sender == nullptr)

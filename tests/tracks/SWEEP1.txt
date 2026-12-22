@@ -1,7 +1,6 @@
 # SWEEP1: the demo track SWEEP1.TRK played (FM10), the player in the air beside ground objects, an early warning radar
-# and an AI group. 689: its enemy's air combat (M6b); before it every object agrees, the radar's search, its side's
-# contacts, the ground-alert Su-27 made and taking off (M6a steps 3..6), the player's navigation from step 70 (M6c
-# step 3), its decoys (Q) and their trails from 413 (M6c step 6); the player's state agrees to step 859, where it is
-# hit (M6b's missile; from there its own case: HitsGameTests.cpp).
+# and an AI group. Whole: the radar's search, its side's contacts, the ground-alert Su-27 made and taking off (M6a steps
+# 3..6), the player's navigation from step 70 (M6c step 3), its decoys (Q) from 413 (M6c step 6), its enemy's air combat
+# from 689 (M6b steps 4 and 5), whose missiles hit it at 859 and 983, its crash at 1061 (M6d).
 args --play SWEEP1.TRK
-until 689
+until 1488

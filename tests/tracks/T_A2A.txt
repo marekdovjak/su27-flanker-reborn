@@ -1,4 +1,5 @@
 # T_A2A: the track T_A2A.TRK of the CD's New missions played (FM11): a dogfight with three AI aircraft; its path in the
-# game folder. The first difference, step 1: their leader's air combat hands its target through its flight (M6b step 5).
+# game folder. Whole: from step 1 their leader's air combat hands its target through its flight (M6b steps 4 and 5); all
+# three are destroyed by the player's missiles (M6d).
 args --play "New missions/MISSIONS/DOGFIGHT/T_A2A.TRK"
-until 1
+until 765

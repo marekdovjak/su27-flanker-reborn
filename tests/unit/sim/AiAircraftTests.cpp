@@ -216,11 +216,12 @@ TEST_CASE("AI aircraft: told it is destroyed: it falls, its wingman is told to l
     f.third->route = route.data();
     f.second->flags |= 0xFF;
     f.second->decoyIn = 7;
-    f.second->target = 9;
+    f.second->target.set(f.first);
     f.second->receive(world, {0, f.second->id, kMessageDestroyed, 0});
     CHECK((f.second->flags & 0xFF) == 0xF0);
     CHECK(f.second->decoyIn == 0);
-    CHECK(f.second->target == 0);
+    CHECK(f.second->target.get() == nullptr);
+    CHECK(f.first->holds == 0);
     CHECK(f.second->mode == kAiDestroyed);
     CHECK((f.second->flightFlags & kFlightPilotOut) == 0);
     REQUIRE(!world.messages.empty());

@@ -294,6 +294,17 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         { return static_cast<int32_t>(byte(n) | byte(n + 1) << 8 | byte(n + 2) << 16 | byte(n + 3) << 24); };
         tables.seatMotions[i] = {wide(0), wide(4), static_cast<int16_t>(byte(8) | byte(9) << 8)};
     }
+    for (size_t i = 0; i < tables.aiRadarModes.size(); ++i)
+    {
+        const std::optional<AiRadarModeRecord> mode = recordAt<AiRadarModeRecord>(
+            *image, kAiRadarModesAddress + static_cast<uint32_t>(i * sizeof(AiRadarModeRecord)));
+        if (!mode)
+        {
+            return std::nullopt;
+        }
+        tables.aiRadarModes[i] = {mode->period, mode->searchCosine, mode->trackCosine, mode->searchRange,
+                                  mode->trackRange};
+    }
     for (size_t i = 0; i < tables.collisionPoints.size(); ++i)
     {
         const std::optional<std::span<const uint8_t>> bytes =

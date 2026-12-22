@@ -157,8 +157,8 @@ its lamp (`warningLamps`: the cockpit's round lamp blinking on the clock's 8 for
 |---|---|---|
 | 1, the master warning | a failure not had yet, of any system but the pitot's, `0x800` and `0x8000` (`0x76FF`), when its event comes (`sim.md`); the fuel lamp lit by an engine's step while it was out ("The engines": short of the way home, not when the fuel runs out) | until M |
 | 2, the caution | each step the gear down above the pressure `0x708`; every 8th step near the ground (the cockpit's near-ground flag); each departure step; a radar's search seen (`sim.md` "The radar warning") | 16 steps |
-| 3, a radar locked on | a radar's lock or its emission (their messages: `sim.md` "The radar warning"; the locks themselves M6b) or a missile's seeker on us (M6c) | 48 steps |
-| 4, a missile launched at us | its message, unless the warning system failed (M6c) | 80 steps |
+| 3, a radar locked on | a radar's lock or its emission (their messages: `sim.md` "The radar warning") or a missile's seeker on us | 48 steps |
+| 4, a missile launched at us | its message, or a launch at a wingman within 400 m, unless the warning system failed (failure `8`) | 80 steps |
 
 A warning set again sets its steps again. At the end of the step's cockpit part (after the cockpit's flags) the
 steps of 2, 3 and 4 are counted down while set, each warning cleared when its count reaches 0; the master warning has

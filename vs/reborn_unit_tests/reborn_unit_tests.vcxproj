@@ -216,6 +216,7 @@
     <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\SensorsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\AiCombatTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\UnitFireTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\NavigationTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\FireControlTests.cpp" />
@@ -319,7 +320,11 @@
       <UseSafeExceptionHandlers Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</UseSafeExceptionHandlers>
       <UseSafeExceptionHandlers Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</UseSafeExceptionHandlers>
     </MASM>
+    <ClInclude Include="..\..\tests\unit\fsimcode\AiOriginalAircraft.h" />
     <ClCompile Include="..\..\tests\unit\fsimcode\AiOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\AiCombatOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\FireControlOriginalTests.cpp">

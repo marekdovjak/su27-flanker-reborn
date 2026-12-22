@@ -6,7 +6,9 @@ reborn_add_library(sim
     UnitFire.h UnitChannel.cpp UnitMount.cpp GroundUnitSteps.cpp
     Airfields.h Airfields.cpp Stations.h Stations.cpp FlightGroup.h FlightGroup.cpp
     Atmosphere.h Atmosphere.cpp Engines.h Engines.cpp Controls.h Controls.cpp
-    Aircraft.h Aircraft.cpp Collision.h Collision.cpp AiAircraft.h AiAircraft.cpp AiFlight.cpp AiModes.cpp AiPursuit.cpp
+    Aircraft.h Aircraft.cpp Collision.h Collision.cpp
+    AiAircraft.h AiAircraft.cpp AiCombat.cpp AiDefence.cpp AiFlight.cpp AiMessages.cpp AiModes.cpp AiPursuit.cpp
+    AiWeapons.cpp
     Trail.h Trail.cpp MovingObject.h MovingObject.cpp Effect.h Effect.cpp
     DebriefingLog.h DebriefingLog.cpp SmokePlume.h SmokePlume.cpp EjectionSeat.h EjectionSeat.cpp Hits.h Hits.cpp
     Weapon.h Weapon.cpp Shell.h Shell.cpp DropBody.h DropBody.cpp GuidedBody.h GuidedBody.cpp

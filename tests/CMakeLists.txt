@@ -50,6 +50,7 @@ add_executable(reborn_unit_tests
   unit/sim/AiAircraftTests.cpp
   unit/sim/GroundObjectsTests.cpp
   unit/sim/SensorsTests.cpp
+  unit/sim/AiCombatTests.cpp
   unit/sim/UnitFireTests.cpp
   unit/sim/NavigationTests.cpp unit/sim/FireControlTests.cpp
   unit/sim/WorldGameTests.cpp
@@ -113,14 +114,16 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   # Its cases run in parts, a ctest each (below), so that they share the time: the original keeps its state at fixed
   # addresses, one program can run one case at a time only. A new file goes into a part here, or it is not built;
   # the parts take about the same time (100 to 130 s on a loaded notebook), the longest file alone.
-  set(fsimcode_parts ai fire-control pipeline math rest)
+  set(fsimcode_parts ai ai-combat fire-control pipeline math rest)
   set(fsimcode_ai Ai)
+  set(fsimcode_ai-combat AiCombat)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
   set(fsimcode_math FixedMath RandomPose Ground Trail)
   set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
-    unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm)
+    unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
+    unit/fsimcode/AiOriginalAircraft.h)
   foreach(part IN LISTS fsimcode_parts)
     foreach(file IN LISTS fsimcode_${part})
       target_sources(reborn_unit_tests PRIVATE unit/fsimcode/${file}OriginalTests.cpp)
@@ -500,23 +503,19 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   endforeach()
 endif()
 
-# The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte; the ones
-# the gate does not hold to their end, the events before its step (debriefing.md "Tests"). Skipped without the files.
+# The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte
+# (debriefing.md "Tests"; a flight the gate did not hold to its end would take -DPART=1: the events before its step).
+# Skipped without the files.
 if(TARGET reborn-headless)
   add_executable(reborn_debriefing_check tools/DebriefingCheck.cpp)
   target_link_libraries(reborn_debriefing_check PRIVATE reborn::data)
   reborn_compile_options(reborn_debriefing_check)
-  set(whole AIR1 AIR6 KVOTCHUR AEROS_D SHOW_96 CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT
+  foreach(flight AIR1 AIR6 KVOTCHUR AEROS_D SHOW_96 CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT
       T_FTOFF_CLIMB T_FREEF_TURNS T_FREEF_CLOCK T_FTOFF_CLOCK AIR6_ROUTE KVOTCHUR_TURNS AIR6_LANDING AIR6_NAV
-      CAS_1_LIVE PINPOINT_LIVE)
-  foreach(flight ${whole} SWEEP1 SHIP1 GATTACK4 SHIP1_LIVE)
-    set(part 0)
-    if(NOT flight IN_LIST whole)
-      set(part 1)
-    endif()
+      CAS_1_LIVE PINPOINT_LIVE SWEEP1 SHIP1 GATTACK4 SHIP1_LIVE T_A2A)
     add_test(NAME debriefing-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DCHECK=$<TARGET_FILE:reborn_debriefing_check>
-        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight} -DPART=${part}
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/debriefing
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/DebriefingFlight.cmake)
     set_tests_properties(debriefing-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Debriefing skipped:")

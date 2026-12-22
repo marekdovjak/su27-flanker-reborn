@@ -33,6 +33,7 @@ inline constexpr uint32_t kCollisionPointsAddress = 0x4638D8; // the player's fi
 
 // The ejection seat's motion, then (+0x10) its parachute's.
 inline constexpr uint32_t kSeatMotionsAddress = 0x465718;
+inline constexpr uint32_t kAiRadarModesAddress = 0x47BB00; // the AI aircraft's 6 radar modes, 0x10 bytes each
 
 // The player's flight model's tables and its state before any flight (.claude/docs/flight-model.md).
 inline constexpr uint32_t kSwitchEffectsAddress = 0x463868;  // 4 parts' {drag, lift, pitch moment} at full travel
@@ -58,6 +59,7 @@ inline constexpr size_t kThrustRows = 8;    // the rows up to the next table; th
 inline constexpr size_t kDragRows = 15;
 inline constexpr size_t kLimitRows = 9;
 inline constexpr size_t kFrameLevels = 18;
+inline constexpr size_t kAiRadarModes = 6;
 
 #pragma pack(push, 1)
 
@@ -172,8 +174,20 @@ struct REBORN_PACKED FlightDataRecord
     std::array<int32_t, 10> aero; // the values the flight model computes (0 before a flight)
 };
 
+// A mode of an AI aircraft's radar.
+struct REBORN_PACKED AiRadarModeRecord
+{
+    int32_t period;
+    int16_t searchCosine;
+    int16_t trackCosine;
+    int16_t searchRange;
+    int16_t trackRange;
+    int32_t unusedC;
+};
+
 #pragma pack(pop)
 
+static_assert(sizeof(AiRadarModeRecord) == 0x10);
 static_assert(sizeof(AircraftTypeRecord) == 0x63);
 static_assert(offsetof(AircraftTypeRecord, kind) == 0x00);
 static_assert(offsetof(AircraftTypeRecord, flags) == 0x04);
@@ -390,6 +404,17 @@ struct FrameLevel
     int32_t times = 0;
 };
 
+// A mode of an AI aircraft's radar (or, without one, of its pilot's eyes): how often it looks, and how wide (the cosine
+// off its nose, 2.14) and far (the distance >> 8) it finds a target and then keeps it locked.
+struct AiRadarMode
+{
+    int32_t period = 0; // the steps from one look to the next while nothing is locked
+    int16_t searchCosine = 0;
+    int16_t trackCosine = 0;
+    int16_t searchRange = 0;
+    int16_t trackRange = 0;
+};
+
 // How an ejection seat (or its parachute) moves: its rocket's push and steps, then its drag.
 struct SeatMotion
 {
@@ -419,6 +444,7 @@ struct SimTables
     // The points of the player's aircraft the collision check moves against the other objects' boxes, in its axes.
     std::array<core::fixed::Vector3s, 5> collisionPoints{};
     std::array<SeatMotion, 2> seatMotions{}; // the ejection seat's, its parachute's
+    std::array<AiRadarMode, kAiRadarModes> aiRadarModes{};
     FlightModelTables flight{};
     WeatherRecord atmosphere{}; // the atmosphere of a flight without a weather record
     std::array<FrameLevel, kFrameLevels> frameLevels{};

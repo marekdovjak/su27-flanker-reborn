@@ -218,7 +218,7 @@ flag within ±`0x5780` of the wanted distance in its cone; among equals the last
 ## Decoys
 
 **Read**; built (M6c step 6); **verified** 2026-12-22: `SWEEP1`'s player's pair at step 413 (its puff, decoys and
-trails at every step to 689, with M6c step 3's navigation, which brings the flight there), and the effect's routines
+trails at every step, with M6c step 3's navigation, which brings the flight there), and the effect's routines
 against the original's ("Tests").
 
 - **The player's** (`PlayerDecoys`): a count `0x20` filled at its placing and at the stores' reload, the clock of the
@@ -236,8 +236,8 @@ against the original's ("Tests").
   the radar's: the puff); from `FM11` one made moving without a scale keeps flag 2 only on a draw of 3 not 0, else flag 1
   only on a draw of 2 not 0 (the simulation's generator: `random.sim`); `FM10` keeps them. Flag 1 goes at the age
   `0x50`, flag 2 at `0x60`; the seekers' picks see them (M6c step 5).
-- **The AI's**: when its decoy countdown (`ai.decoy_in`) set by its missile defence (M6b) runs down to 0 in its step,
-  the same drop (built, waiting for M6b to set the countdown).
+- **The AI's**: when its decoy countdown (`ai.decoy_in`), drawn when a missile goes for it (`ai.md` "A missile evaded"),
+  runs down to 0 in its step, the same drop (**verified** 2026-12-22: `SWEEP3`, `T_A2A`).
 
 ## Effects
 
@@ -414,7 +414,7 @@ is done. It flies on through the stages, the AI in its destroyed mode, the playe
   off, the destroyed regime (`flight-model.md`), the ejection as by its command, its wingman told to lead (twice: the
   ejection's too).
 
-**Left out**: the radio's call (M6b).
+**Left out**: the radio's call (M6b step 8).
 
 ## The ejection seat
 
@@ -532,19 +532,10 @@ step 5's shells and rockets, `bomb.*` and `missile.*` with its other two objects
   on hand-worked values, the drag, the parachute under its height, both steady, the ends, the two moves, an AI's by its
   type, a world without the store.
 - `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says
-  so): the seven ground attack demos flown whole with this program's own weapons, every object of the list with what its
-  class keeps and the map's hits and craters compared with the recording at each step; in `CAS_3` the player is
-  destroyed by its own bombs and burns. Where a flight does not reach the hit yet (M6b's air combat) the recording gives
-  it: `SWEEP1` flown by
-  its track with the damage of its two hits (steps 859 and 983) given to the player, the generator set to the
-  recording's before each: the systems that fail are this program's own draws, and its flight, its engine's fire and
-  trail and its crash at 1,061 are the recording's, its kept state to the recording's end. The five recorded hits that
-  leave the player flying (`SWEEP1`, `SHIP1`, `SHIP1_LIVE`): the damage is the health lost, the generator the step
-  before's after the explosion's 12 draws (its four pieces', three each); each ends at the recorded generator with the
-  recorded failures. `SHIP1` and `GATTACK4` from the step the player is destroyed in, its place and velocity
-  the recording's: what the message does, the seat, the fire, the plume and the trail at each step, their ids as they
-  are made. The same to the explosion in the air, the four pieces and their trails, every object and id to the
-  recording's end: two AI aircraft of `T_A2A` and `SHIP1_LIVE`'s player at 128 Hz (`verification.md` "The destructions
-  in the air"). The four recorded seats and their parachutes from this program's own ejection alone, every step to their
-  end.
+  so): twelve flights flown whole with this program's own weapons and opponents, every object of the list with what its
+  class keeps, the map's hits and craters, the generator and the player's failures compared with the recording at each
+  step: the seven ground attack demos (in `CAS_3` the player is destroyed by its own bombs and burns); `SWEEP1` (its two
+  hits at 859 and 983, the engine's fire, the crash at 1,061), `SHIP1` (hit twice, destroyed at 3,308), `GATTACK4`
+  (destroyed at 442), `T_A2A` (three AI aircraft destroyed, two to their explosion and pieces) and, at 128 Hz,
+  `SHIP1_LIVE_HIT` (hit once, destroyed at 2,304, its pieces at 2,502), with the pilots' seats and parachutes.
 - The reference flights (`verification.md` "M6c's references").

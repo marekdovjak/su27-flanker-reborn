@@ -208,6 +208,22 @@ Aircraft* Aircraft::wingman(World& world)
     return nullptr;
 }
 
+Aircraft* Aircraft::memberTargeting(World& world, uint16_t object)
+{
+    Aircraft* member = flightTail(world);
+    while (member != nullptr && member->targetId != object)
+    {
+        member = member->leader;
+    }
+    return member;
+}
+
+bool Aircraft::chooseGuided(World& world, uint32_t family)
+{
+    return stations.chooseBest(family, static_cast<size_t>(world.game.tables.aircraftTypes[typeIndex].stationCount),
+                               world.game.tables);
+}
+
 bool Aircraft::tellWingman(World& world, int16_t message, int16_t arg)
 {
     const Aircraft* follower = wingman(world);
