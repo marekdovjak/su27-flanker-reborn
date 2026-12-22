@@ -5,6 +5,7 @@
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "data/Trace.h"
 #include "scene/FlightViews.h"
+#include "sim/AiAircraft.h"
 #include "sim/Effect.h"
 #include "sim/EjectionSeat.h"
 #include "sim/Ground.h"
@@ -223,7 +224,9 @@ bool samePlace(const Vector3i& a, const Vector3i& b)
     return a.x == b.x && a.y == b.y && a.z == b.z;
 }
 
-// A track's world with stores of its own, beside its recording.
+constexpr uint32_t kReferenceSeed = 1234; // the live reference flights'
+
+// A track's or a live mission's world with stores of its own, beside its recording.
 struct Recorded
 {
     std::optional<std::vector<uint8_t>> traceBytes;
@@ -240,26 +243,28 @@ struct Recorded
     std::unique_ptr<HitStore> hitStore = std::make_unique<HitStore>();
     std::unique_ptr<World> world;
 
-    // `folder`: the track's, in the game's.
-    bool load(const std::string& name, const char* folder = "MISSION")
+    // `folder`: the track's, in the game's. `live`: the mission's file there, flown live with the references' seed.
+    bool load(const std::string& name, const char* folder = "MISSION", const char* live = nullptr)
     {
         Game& g = game();
+        const data::MissionStart start = live != nullptr ? data::MissionStart::Fly : data::MissionStart::Play;
         traceBytes = readFile(std::filesystem::path(kTracesDir) / (name + "-a.trace"));
-        bytes = readFile(std::filesystem::path(kGameDir) / folder / (name + ".TRK"));
+        bytes = readFile(std::filesystem::path(kGameDir) / folder / (live != nullptr ? live : name + ".TRK"));
         if (g.result.error != GameDataError::None || !traceBytes || !bytes ||
             reader.open(*traceBytes) != data::TraceError::None ||
-            mission.open(*bytes, data::MissionStart::Play) != data::MissionError::None ||
-            track.open(*bytes, mission.stepsOffset()) != data::TrackError::None)
+            mission.open(*bytes, start) != data::MissionError::None ||
+            (live == nullptr && track.open(*bytes, mission.stepsOffset()) != data::TrackError::None))
         {
             return false;
         }
-        blocks = std::make_unique<LibraryBlocks>(usesDemoMap(mission, data::MissionStart::Play) ? g.data.demoMapLibrary
-                                                                                                : g.data.mapLibrary);
+        blocks =
+            std::make_unique<LibraryBlocks>(usesDemoMap(mission, start) ? g.data.demoMapLibrary : g.data.mapLibrary);
         ground = std::make_unique<Ground>(*blocks);
         world = std::make_unique<World>(g.data);
         LoadOptions options;
-        options.start = data::MissionStart::Play;
-        options.track = &track;
+        options.start = start;
+        options.track = live == nullptr ? &track : nullptr;
+        options.seed = kReferenceSeed;
         options.mapFiles = blocks.get();
         options.ground = ground.get();
         options.groundStore = groundStore.get();
@@ -900,6 +905,214 @@ TEST_CASE("hits (game): a recorded aircraft's destruction: what it is told, its 
                 seats, " times a seat");
         CHECK(compared > 0);
         CHECK(seats > 0);
+    }
+}
+
+// The recordings of aircraft destroyed in the air that live to the last two stages, the explosion and the pieces: two
+// AI aircraft below FM15 and the player at 128 Hz (this program's flights do not reach them: their air combat, M6b).
+// Each alone in the world, its own place, axes and velocity the recording's at every step: what the message does to it,
+// and everything its destruction makes from the seat and the fire to the pieces and their trails, each with the
+// recording's id, at every step to the recording's end.
+TEST_CASE("hits (game): recorded aircraft destroyed in the air to their pieces")
+{
+    if (kGameDir == nullptr || kTracesDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR or REBORN_TRACES_DIR not given: the recorded destructions are not compared");
+        return;
+    }
+    struct Destroyed
+    {
+        const char* name;
+        const char* folder;
+        const char* live;  // the mission's file flown live
+        uint16_t aircraft; // its id
+        uint32_t from;     // the step its health goes in
+        uint32_t explodes; // the step of the explosion in the air
+    };
+    const char* const dogfights = "New missions/MISSIONS/DOGFIGHT";
+    for (const Destroyed& d :
+         {Destroyed{"T_A2A", dogfights, nullptr, 2, 425, 619}, Destroyed{"T_A2A", dogfights, nullptr, 3, 551, 665},
+          Destroyed{"SHIP1_LIVE_HIT", "MISSION", "SHIP1.MIS", 15, 2304, 2482}})
+    {
+        INFO(std::string(d.name), ", the aircraft ", d.aircraft);
+        Recorded flight;
+        if (!flight.load(d.name, d.folder, d.live))
+        {
+            MESSAGE(std::string(d.name), ": no recording");
+            continue;
+        }
+        World& world = *flight.world;
+        const bool fine = world.version >= data::MissionVersion::FM15;
+        // Flown until its flight group has made it.
+        world.beginFrame();
+        for (int n = 0; n < 32 && world.objects.find(d.aircraft) == nullptr; ++n)
+        {
+            REQUIRE(world.step());
+            world.endFrame();
+        }
+        Aircraft* const aircraft = asAircraft(world.objects.find(d.aircraft));
+        REQUIRE(aircraft != nullptr);
+        AiAircraft* const ai = aircraft != &world.player ? static_cast<AiAircraft*>(aircraft) : nullptr;
+        while (SimObject* object = world.objects.first() != aircraft ? world.objects.first() : aircraft->next())
+        {
+            object->flags &= ~kObjectNotRemovable;
+            world.objects.remove(*object);
+        }
+        world.events.clear();
+        const Fields steps(flight.reader.stepFields());
+        const Fields objects(flight.reader.objectFields());
+        const auto place = [&](std::span<const uint8_t> own)
+        {
+            for (size_t a = 0; a < 3; ++a)
+            {
+                aircraft->pose.axes.axis[a] = objects.vectorShort(own, "pose.axis" + std::to_string(a));
+            }
+            aircraft->pose.position = objects.vector(own, "position");
+        };
+        data::TraceCursor cursor = flight.reader.steps();
+        data::TraceStep step;
+        uint32_t random = 0;
+        int32_t lastId = 0; // the last id given in the recording before the step
+        size_t compared = 0;
+        size_t made = 0;
+        bool alive = true;
+        while (cursor.next(step))
+        {
+            INFO("step ", step.number);
+            std::span<const uint8_t> own;
+            int32_t newest = lastId;
+            int32_t before = 0; // the objects made in the step before the seat: what hit it, exploding
+            for (uint32_t i = 0; i < step.objectCount; ++i)
+            {
+                const std::span<const uint8_t> record = step.object(i);
+                const int32_t id = objects.number(record, "id");
+                newest = std::max(newest, id);
+                before += id > lastId && !isSeat(objects, record) ? 1 : 0;
+                if (id == d.aircraft)
+                {
+                    own = record;
+                }
+            }
+            if (step.number >= d.from)
+            {
+                // The events come first in a step, so what they make takes the first new ids; the seat is made last.
+                giveIdsUpTo(world, step.number == d.from ? lastId + before : lastId);
+                world.clock = static_cast<uint32_t>(steps.number(step.values, "clock")) - 1;
+                world.random.seed(random);
+                world.events.runDue(world);
+                CHECK((world.hitStore->mapHitCount == 1) == (step.number >= d.explodes));
+            }
+            alive = alive && (aircraft->flags & kObjectAlive) != 0;
+            CHECK((step.number < d.from || alive == !own.empty()));
+            const bool flies = alive && !own.empty();
+            if (flies && fine)
+            {
+                // The 128 Hz moves come before the objects' steps.
+                place(own);
+                aircraft->velocity = objects.vectorShort(own, "velocity");
+            }
+            if (step.number >= d.from)
+            {
+                for (int n = 0; fine && n < 8; ++n)
+                {
+                    for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+                    {
+                        if (object != aircraft)
+                        {
+                            object->flightModelStep(world);
+                        }
+                    }
+                }
+                // Those of the step's begin, then what they made (a parachute) steps too.
+                SimObject* const first = world.objects.first();
+                for (SimObject* object = first; object != nullptr; object = object->next())
+                {
+                    if (object != aircraft && object->step(world) == StepResult::Finished)
+                    {
+                        object->flags &= ~uint32_t{kObjectAlive};
+                    }
+                }
+                for (SimObject* object = world.objects.first(); object != first; object = object->next())
+                {
+                    CHECK(object->step(world) == StepResult::Going);
+                }
+            }
+            lastId = newest;
+            random = static_cast<uint32_t>(steps.value(step.values, "random.sim"));
+            if (flies)
+            {
+                aircraft->velocity = objects.vectorShort(own, "velocity");
+                aircraft->speed = objects.number(own, "speed");
+                const int32_t health = objects.number(own, "health");
+                if (step.number == d.from)
+                {
+                    damageObject(world, *aircraft, aircraft->health - health, 0);
+                    REQUIRE(!world.messages.empty());
+                    aircraft->receive(world, world.messages.take());
+                    CHECK(aircraft->flags == static_cast<uint32_t>(objects.value(own, "flags")));
+                    if (ai != nullptr)
+                    {
+                        CHECK(ai->mode == objects.number(own, "ai.mode"));
+                        CHECK(ai->modeStep == objects.number(own, "ai.mode_step"));
+                        CHECK(ai->aiFlags == static_cast<uint32_t>(objects.value(own, "ai.flags")));
+                        CHECK(ai->targetId == objects.number(own, "ai.target_id"));
+                        // (That it can lead no more comes from its wingman, which is not in this world.)
+                        CHECK((ai->flightFlags & kFlightPilotOut) ==
+                              (objects.number(own, "ai.flight_flags") & kFlightPilotOut));
+                    }
+                }
+                else if (step.number < d.from && ai != nullptr)
+                {
+                    ai->aiFlags = static_cast<uint32_t>(objects.value(own, "ai.flags"));
+                    ai->targetId = static_cast<uint16_t>(objects.number(own, "ai.target_id"));
+                    ai->flightFlags = static_cast<uint16_t>(objects.number(own, "ai.flight_flags"));
+                }
+                aircraft->health = health;
+            }
+            for (SimObject* object = world.objects.first(); object != nullptr;)
+            {
+                SimObject* const next = object->next();
+                if ((object->flags & kObjectAlive) == 0)
+                {
+                    world.objects.remove(*object);
+                }
+                else if (!fine && object != aircraft && step.number >= d.from)
+                {
+                    object->oldStep(world);
+                }
+                object = next;
+            }
+            if (flies)
+            {
+                place(own);
+            }
+            if (step.number < d.from)
+            {
+                continue;
+            }
+            // Ours in their order, each by its id in the recording.
+            uint32_t i = 0;
+            for (const SimObject* ours = world.objects.first(); ours != nullptr; ours = ours->next())
+            {
+                if (ours == aircraft)
+                {
+                    continue;
+                }
+                while (i < step.objectCount && objects.number(step.object(i), "id") != ours->id)
+                {
+                    ++i;
+                }
+                INFO("the object ", ours->id);
+                REQUIRE(i < step.objectCount);
+                compareObject(objects, step.object(i), *ours);
+                ++compared;
+            }
+            made = std::max(made, world.objects.count());
+        }
+        MESSAGE(std::string(d.name), ": the aircraft ", d.aircraft, ": ", compared, " objects compared from step ",
+                d.from, " to ", step.number, ", at most ", made, " at once");
+        CHECK(!alive);
+        CHECK(made >= 8);
     }
 }
 

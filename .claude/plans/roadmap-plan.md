@@ -1093,8 +1093,8 @@ The boundary with M6b and M6c is M6c's above: when an aircraft is fired at is M6
 
 **The reference flights**: `KVOTCHUR` (a wingman into the ground at 1,850), `SWEEP1` (the player hit at 859 and 983, an
 engine on fire, its crash at 1,061), `SHIP1` (destroyed at 3,308, the crash at 3,500), `GATTACK4` (destroyed at
-442), `CAS_3` (destroyed by its own bombs at 1,164): each the player's. None reaches the destruction's last two stages (the explosion and
-the pieces): step 6 records one that does.
+442), `CAS_3` (destroyed by its own bombs at 1,164): each the player's. The destruction's last two stages (the explosion
+and the pieces) are in `SHIP1_LIVE` (128 Hz) and in `T_A2A` (`verification.md` "The destructions in the air").
 
 The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 
@@ -1117,6 +1117,8 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    **Done** (2026-12-22): the five recorded hits by this program's own draws; the shake only asked for (drawn: step 8).
 6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at
    128 Hz (`FM15`); `CAS_3`, `SHIP1`, `SWEEP1`, `GATTACK4` past their hits, up to M6b's. Docs: `verification.md`.
+   **Done** (2026-12-22): `CAS_3` whole; the other three stop at an AI's decision before their hits (M6b), no gate moved.
+   The last two stages the original's in `T_A2A` and, at 128 Hz, `SHIP1_LIVE`.
 7. **The debriefing** (`sim`, `data`): the events kept in flight, `debrf.tmp`. Checked: byte for byte with the
    original's after the same track. Docs: `debriefing.md`.
    **Done** (2026-12-22): the original's file for every whole flight; the targets, units and map's hits kept are not its (M9).

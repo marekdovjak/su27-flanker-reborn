@@ -353,11 +353,9 @@ the split 0.
 | `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | in the air at its start: the ground mode, eight trigger presses (the rockets from step 36, 6 hits at 74..79), the pull-up, H, the gun (C) and its trigger (8 hits from 414), two decoys (Q), the ECM (E), the stores jettisoned (Ctrl+W) |
 | `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | H, the ground mode, the cursor's buttons, the lock (Tab) at 508, the trigger through the KAB-500's window (released at 688), the next weapon twice, a dive, the lock and the trigger (the Kh-29 at 907), the pull-up: hits at 1,016 and 1,044 |
 
-- **Their hits without their weapons** (2026-12-22, M6c step 7's first half; `HitsGameTests.cpp`): the weapons are not
-  flown yet, so the test takes each recorded weapon as its last step holds it, lets the collision check meet it and
-  gives it to `explode`; the effects, the plumes, the hits and the craters agree with the recording at every step:
-  `GATTACK1`, `GATTACK2`, `GATTACK3`, `CAS_1`, `CAS_2` to their ends, `CAS_3` to step 1,166 (the player, destroyed by
-  its own bombs, burns: compared from there by its own case, `weapons.md` "Tests"), `PINPOINT` to 1,595.
+- **Object by object** (**verified** 2026-12-22, `HitsGameTests.cpp`): the seven attack demos flown whole with this
+  program's own weapons, the effects, the plumes, the hits and the craters the recording's at every step, `CAS_3`'s
+  player destroyed by its own bombs at step 1,164 and burning to the end among them (`weapons.md` "Tests").
 - **The keys of the live flights** (their file: the harness's list, `flights.txt`): found by trial at 8 times the
   speed (19 runs), so that the weapons leave and hit and the aircraft does not meet the ground.
   - `AIR6_NAV`: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,Capital@640,A@660,Capital@2400`.
@@ -423,6 +421,26 @@ the split 0.
   `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) up
   to the first release (`until` in `tests/tracks/`, "The simulation's gate"): 8, 2 and 9 steps' frames, the ground
   mode's HUD in them the same as the original's (**verified** 2026-12-22).
+
+### The destructions in the air
+
+Recordings of an aircraft destroyed in the air that lives to its destruction's last two stages, the explosion and the
+pieces (`weapons.md` "An aircraft's destruction"), found 2026-12-22 (M6d step 6): not gate flights (this program's own
+flight leaves them earlier, in the AI's air combat: M6b), the material of `HitsGameTests.cpp`.
+
+| Recording | File | Mode | Steps | What it holds (**verified** 2026-12-22, read from the traces) |
+|---|---|---|---|---|
+| `T_A2A` | `New missions/MISSIONS/DOGFIGHT/T_A2A.TRK` | `FM11` | 765 | the player's missiles destroy three AI aircraft: one at step 292 strikes the ground at 423; one at 425 burns, explodes at 619 and leaves its pieces at 639; one at 551 explodes at 665, its pieces at 685; the pilots' seats, two parachutes (449, 641) |
+| `SHIP1_LIVE_HIT` | `SHIP1.MIS` flown live | `FM15` | 3,200 | `SHIP1_LIVE` again with M6c's fields: the player hit at 2,304 burns, explodes at 2,482, its pieces at 2,502, its parachute from 2,467 |
+
+- **Where they are**: none of the game's 22 demo tracks has one: every aircraft destroyed there strikes the ground
+  first (`SWEEP2`'s and `SWEEP3`'s AI aircraft about 80 to 100 steps after, `SHIP1`'s player 192). Of 12 `FM11` tracks of
+  `New missions/MISSIONS/DOGFIGHT` flown once each, seven have one by the time from the hit to the explosion
+  (`1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `MISSILEB`, `NOECM`, `T_A2A`); all but `T_A2A`'s explode 290 steps after
+  the hit, the longest wait. `T_A2A` is the shortest and its two waits differ.
+- **Their noise**: each step's `time.ms` alone, in both runs of each.
+- **Checked** (**verified** 2026-12-22): each aircraft alone in this program's world, its place, axes and velocity the
+  recording's: everything its destruction makes, with its id, the same at every step to the recording's end.
 
 ### The modern picture against classic flat
 

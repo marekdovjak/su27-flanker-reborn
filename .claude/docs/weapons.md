@@ -390,8 +390,9 @@ agrees), the player's by `SWEEP1` (step 1,061, with its two hits' damage given t
 ## An aircraft's destruction
 
 **Built** 2026-12-22 (M6d step 2, `AircraftDestructionEvent`). **Verified** 2026-12-22: every stage against the
-original's own over 5,000 random scenes (x86), the first two by the recordings of `SHIP1`, `GATTACK4` and `CAS_3`
-(the player's; no recording of an AI's, none that lives to the last two) ("Tests").
+original's own over 5,000 random scenes (x86), the first two by `CAS_3` flown whole and the recordings of `SHIP1` and
+`GATTACK4` (the player's), all four by the recordings of two AI aircraft of `T_A2A` (`FM11`) and of `SHIP1_LIVE`'s player
+at 128 Hz ("Tests").
 
 An aircraft whose health is gone is told (the message 5) and its event (type `0x1B`) comes 2 steps later. The event
 holds the aircraft's id and a stage; each run looks the aircraft up and, when it has left the world (it met the ground),
@@ -406,7 +407,7 @@ is done. It flies on through the stages, the AI in its destroyed mode, the playe
 
 **What it does when told** (the message 5; its flags' lowest four bits off: no mission's target any more):
 
-- **An AI** (**read**): no decoys to drop, its target let go, its waypoint the destroyed mode's (`sim.md` "AI aircraft"),
+- **An AI** (**verified** by `T_A2A`'s two: the mode, the flags, the pilot out): no decoys to drop, its target let go, its waypoint the destroyed mode's (`sim.md` "AI aircraft"),
   it leaves its flight. The pilot of a type with flag `0x10` ejects first: flight flag `0x8000`, the seat ("The
   ejection seat").
 - **The player** (**verified** by the same three recordings: its regime, rates, targets and flags): the radio's messages
@@ -420,8 +421,8 @@ is done. It flies on through the stages, the AI in its destroyed mode, the playe
 **Built** 2026-12-22 (M6d step 4, `EjectionSeat`). **Verified** 2026-12-22: made, stepped and moved with its parachute
 as the original's own over 1,500 random scenes to their ends (x86); the recordings' four seats and two parachutes at every step to
 their end or the recording's (`SHIP1` from 3,308, the parachute from 3,524; `GATTACK4` from 442 to the ground after 489;
-`CAS_3` from 1,164; `SHIP1_LIVE`, at 128 Hz, from 2,304, the parachute from 2,467) ("Tests"). An AI's seat: x86 only, no
-recording has one.
+`CAS_3` from 1,164; `SHIP1_LIVE`, at 128 Hz, from 2,304, the parachute from 2,467) ("Tests"). An AI's: `T_A2A`'s
+two with their parachutes.
 
 A pilot that leaves is an object of the world: the seat (kind `0xA`), and later its parachute
 (kind `0x11`), a second object of the same class. Made by the player's ejection, by its command or its destruction, and
@@ -514,6 +515,8 @@ step 5's shells and rockets, `bomb.*` and `missile.*` with its other two objects
   before's after the explosion's 12 draws (its four pieces', three each); each ends at the recorded generator with the
   recorded failures. `SHIP1` and `GATTACK4` from the step the player is destroyed in, its place and velocity
   the recording's: what the message does, the seat, the fire, the plume and the trail at each step, their ids as they
-  are made. The four recorded seats and their parachutes from this program's own ejection alone, every step to their
+  are made. The same to the explosion in the air, the four pieces and their trails, every object and id to the
+  recording's end: two AI aircraft of `T_A2A` and `SHIP1_LIVE`'s player at 128 Hz (`verification.md` "The destructions
+  in the air"). The four recorded seats and their parachutes from this program's own ejection alone, every step to their
   end.
 - The reference flights (`verification.md` "M6c's references").
