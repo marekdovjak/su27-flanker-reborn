@@ -2,18 +2,20 @@
 // given to CMake as REBORN_GAME_DIR; without it the cases say so and pass): the way through a box, the box test of two
 // objects, the whole collision check over the map cells' objects and the moving ones, the smoke plume, and whole scenes
 // of explosions: every warhead's effects, the sound asked for, the crater, the hits kept, the damage to an object, to
-// the ground's objects around and to the aircraft near, and the destructions run by the events to their wrecks
-// (.claude/docs/weapons.md "Tests"). A scene is made twice from the same numbers, in the original's layouts (its
-// objects by its own construction) and in this code's world, and compared whole after every step. The original's
-// allocation, its sound's queue and its ground's height are led to the tests' own.
+// the ground's objects around and to the aircraft near, and the destructions run by the events: a ground object's to
+// its wreck, an aircraft's to its pieces (.claude/docs/weapons.md "Tests"). A scene is made twice from the same
+// numbers, in the original's layouts (its objects by its own construction) and in this code's world, and compared whole
+// after every step. The original's allocation, its sound's queue and its ground's height are led to the tests' own.
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/SimTables.h"
+#include "data/WeaponTables.h"
 #include "sim/Collision.h"
 #include "sim/Effect.h"
 #include "sim/GameData.h"
 #include "sim/GroundObjects.h"
 #include "sim/Hits.h"
+#include "sim/Trail.h"
 #include "sim/World.h"
 #include "unit/fsimcode/OriginalImage.h"
 
@@ -74,6 +76,7 @@ constexpr uint32_t kDestroyedUnits = 0x464450;
 constexpr uint32_t kObjectsAdded = 0x4645DC;
 constexpr uint32_t kObjectIdStep = 0x4645E0;
 constexpr uint32_t kLastObjectId = 0x4645E4;
+constexpr uint32_t kFinishedCount = 0x4645F8;
 constexpr uint32_t kOwnIdBase = 0x4645E8;
 constexpr uint32_t kMessages = 0x4645F0;
 constexpr uint32_t kEvents = 0x47E270;
@@ -91,6 +94,7 @@ constexpr uint32_t kProjectileVtable = 0x45EBB0;
 constexpr uint32_t kEffectVtable = 0x45E670;
 constexpr uint32_t kPlumeVtable = 0x45EC58;
 constexpr uint32_t kDestructionVtable = 0x45E610;
+constexpr uint32_t kTrailVtable = 0x45E000;
 
 // An object's fields.
 namespace at
@@ -118,6 +122,18 @@ constexpr uint32_t kEffectFine = 0xB6;
 constexpr uint32_t kPlumeObject = 0xA2;
 constexpr uint32_t kPlumeSize = 0xA6;
 constexpr uint32_t kPlumeAge = 0xA8;
+constexpr uint32_t kTrailFlags = 0xA2;
+constexpr uint32_t kTrailWidthShift = 0xA3;
+constexpr uint32_t kTrailColour = 0xA4;
+constexpr uint32_t kTrailOffsetAt = 0xA5;
+constexpr uint32_t kTrailSteps = 0xAB;
+constexpr uint32_t kTrailAge = 0xAF;
+constexpr uint32_t kTrailWidth = 0xB3;
+constexpr uint32_t kTrailObject = 0xB7;
+constexpr uint32_t kTrailHead = 0xBB;
+constexpr uint32_t kTrailTail = 0xBD;
+constexpr uint32_t kAircraftType = 0xFB; // an aircraft's: its type's record
+constexpr uint32_t kTypePieces = 0x5F;   // a type's: its four pieces' kinds
 } // namespace at
 constexpr uint32_t kUnitRecordSize = 0x15;
 constexpr size_t kObjectBytes = 0x400; // room enough for the tests' own objects
@@ -312,6 +328,7 @@ struct Original
     std::unique_ptr<GroundStore> ground = std::make_unique<GroundStore>();
     std::unique_ptr<EffectStore> effects = std::make_unique<EffectStore>();
     std::unique_ptr<HitStore> hits = std::make_unique<HitStore>();
+    std::unique_ptr<TrailStore> trails = std::make_unique<TrailStore>();
     std::string error;
 
     uint32_t place(uint32_t global)
@@ -352,17 +369,20 @@ Original& original()
         const std::optional<std::vector<uint8_t>> bytes = readWhole(path);
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
-        if (!trig || !tables)
+        const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
+        if (!trig || !tables || !weapons)
         {
             o->error = path + ": the tables cannot be read";
             return o;
         }
         o->game.trig = *trig;
         o->game.tables = *tables;
+        o->game.weapons = *weapons;
         o->world = std::make_unique<World>(o->game);
         o->world->groundStore = o->ground.get();
         o->world->effectStore = o->effects.get();
         o->world->hitStore = o->hits.get();
+        o->world->trailStore = o->trails.get();
         redirect(o->image, kOperatorNew, hitsTestNew);
         redirect(o->image, kMallocOrFail, hitsTestNew);
         redirect(o->image, kOperatorDelete, hitsTestDelete);
@@ -472,7 +492,7 @@ void readObject(SimObject& object, uint32_t place)
     object.poseFine.position = readInts(place + at::kPoseFine + 0x24);
 }
 
-class Mover final : public SimObject
+class Mover final : public Aircraft
 {
 public:
     bool isMissile() const override
@@ -571,28 +591,10 @@ public:
         o_.put<uint32_t>(kSimClock, w_.clock);
     }
 
-    // The original's aircraft destructions taken off its events: how many (the seam of this code's M6d).
-    int32_t takeAircraftDestructions()
-    {
-        int32_t count = 0;
-        uint32_t link = o_.place(kEvents);
-        while (read<uint32_t>(link) != 0)
-        {
-            const uint32_t event = read<uint32_t>(link);
-            if (read<uint32_t>(event) == o_.place(kDestructionVtable))
-            {
-                link = event + 4;
-                continue;
-            }
-            write<uint32_t>(link, read<uint32_t>(event + 4));
-            ++count;
-        }
-        return count;
-    }
-
     void compare(Comparison& c)
     {
         c.same(w_.random.state(), o_.get<uint32_t>(kSimRandom), "the generator");
+        c.same(w_.finishedCount, o_.get<uint32_t>(kFinishedCount), "the finished objects");
         compareObjects(c);
         compareStill(c);
         compareDestroyed(c);
@@ -653,12 +655,15 @@ private:
         o_.ground->reset(nullptr, &o_.game.kinds, 3);
         o_.effects->reset();
         o_.hits->reset();
+        o_.trails->reset();
+        w_.finishedCount = 0;
         w_.clock = r_.chance(90) ? static_cast<uint32_t>(r_.range(0, 100000)) : r_.next() & 0x7FFFFFFF;
         w_.version = static_cast<data::MissionVersion>(r_.range(0, 3));
         w_.random.seed(r_.next());
         soundsRead_ = w_.sounds.written();
-        for (const uint32_t global : {kObjectListHead, kStillObjects, kDestroyedUnits, kObjectsAdded, kLastObjectId,
-                                      kOwnIdBase, kMessages, kEvents, kMapHits, kCraters, kCollisionHit})
+        for (const uint32_t global :
+             {kObjectListHead, kStillObjects, kDestroyedUnits, kObjectsAdded, kLastObjectId, kOwnIdBase, kMessages,
+              kEvents, kMapHits, kCraters, kCollisionHit, kFinishedCount})
         {
             o_.put<uint32_t>(global, 0);
         }
@@ -804,6 +809,7 @@ private:
         w_.player.id = 0;
         randomMover(w_.player);
         writeObject(theirPlayer(), w_.player, o_.place(kPlayerVtable));
+        makeType(w_.player, theirPlayer(), 0);
         addBoth(w_.player, theirPlayer());
         for (size_t i = 0; i < kMovers; ++i)
         {
@@ -815,8 +821,25 @@ private:
                         o_.place(m.missile       ? kMissileVtable
                                  : r_.chance(50) ? kProjectileVtable
                                                  : kObjectVtable));
+            makeType(m, theirMover(i), i + 1);
             addBoth(m, theirMover(i));
         }
+    }
+
+    // An aircraft type of the mover's own: only its pieces' kinds are read.
+    void makeType(Aircraft& ours, uint32_t theirs, size_t type)
+    {
+        const uint32_t record = address(hitsTestNew(0x80));
+        const uint32_t pieces = address(hitsTestNew(2 * data::kAircraftPieces));
+        for (size_t i = 0; i < data::kAircraftPieces; ++i)
+        {
+            const int16_t kind = static_cast<int16_t>(r_.range(1, kUsedKinds));
+            o_.game.tables.aircraftTypes[type].ai.pieceKinds[i] = kind;
+            write<int16_t>(pieces + 2 * static_cast<uint32_t>(i), kind);
+        }
+        ours.typeIndex = type;
+        write<uint32_t>(record + at::kTypePieces, pieces);
+        write<uint32_t>(theirs + at::kAircraftType, record);
     }
 
     void addBoth(SimObject& ours, uint32_t theirs)
@@ -870,10 +893,35 @@ private:
         if (const SmokePlume* plume = object.plume())
         {
             c.same(o_.place(kPlumeVtable), read<uint32_t>(theirs), "a plume's class");
-            c.same(0, read<uint32_t>(theirs + at::kPlumeObject), "a plume's object");
+            c.same(followedId(plume->followed), theirFollowedId(theirs + at::kPlumeObject), "a plume's object");
             c.same(plume->size, read<int16_t>(theirs + at::kPlumeSize), "a plume's size");
             c.same(plume->age, read<int32_t>(theirs + at::kPlumeAge), "a plume's age");
         }
+        if (const Trail* trail = object.trail())
+        {
+            c.same(o_.place(kTrailVtable), read<uint32_t>(theirs), "a trail's class");
+            c.same(trail->kindFlags, read<uint8_t>(theirs + at::kTrailFlags), "a trail's flags");
+            c.same(trail->widthShift, read<uint8_t>(theirs + at::kTrailWidthShift), "a trail's width's shift");
+            c.same(trail->colour, read<uint8_t>(theirs + at::kTrailColour), "a trail's colour");
+            sameVector(c, trail->offset, theirs + at::kTrailOffsetAt, "a trail's offset");
+            c.same(trail->steps, read<uint32_t>(theirs + at::kTrailSteps), "a trail's steps");
+            c.same(trail->age, read<uint32_t>(theirs + at::kTrailAge), "a trail's age");
+            c.same(trail->width, read<int32_t>(theirs + at::kTrailWidth), "a trail's width");
+            c.same(followedId(trail->followed), theirFollowedId(theirs + at::kTrailObject), "a trail's object");
+            c.same(trail->head, read<int16_t>(theirs + at::kTrailHead), "a trail's head");
+            c.same(trail->tail, read<int16_t>(theirs + at::kTrailTail), "a trail's tail");
+        }
+    }
+
+    static int64_t followedId(const SimObject* object)
+    {
+        return object != nullptr ? object->id : 0;
+    }
+
+    static int64_t theirFollowedId(uint32_t reference)
+    {
+        const uint32_t object = read<uint32_t>(reference);
+        return object != 0 ? read<uint16_t>(object + at::kId) : 0;
     }
 
     void compareObjects(Comparison& c)
@@ -932,8 +980,21 @@ private:
         const Event* ours = w_.events.first();
         for (; ours != nullptr && theirs != 0; ours = EventList::next(*ours))
         {
+            c.same(ours->due(), read<uint32_t>(theirs + 8), "a destruction's time");
+            const bool ground = ours->type() == EventType::Destruction;
+            if (!c.same(ground, read<uint32_t>(theirs) == o_.place(kDestructionVtable), "a destruction's class"))
+            {
+                return;
+            }
+            if (!ground)
+            {
+                const AircraftDestructionEvent& own = static_cast<const AircraftDestructionEvent&>(*ours);
+                c.same(own.aircraft, read<uint16_t>(theirs + 0xC), "a destruction's aircraft");
+                c.same(own.stage, read<uint8_t>(theirs + 0xE), "an aircraft's destruction's stage");
+                theirs = read<uint32_t>(theirs + 4);
+                continue;
+            }
             const DestructionEvent& event = static_cast<const DestructionEvent&>(*ours);
-            c.same(event.due(), read<uint32_t>(theirs + 8), "a destruction's time");
             c.same(event.stage, read<uint8_t>(theirs + 0x10), "a destruction's stage");
             const uint32_t object = read<uint32_t>(theirs + 0xC);
             c.same(event.object->kind, read<uint32_t>(object + at::kKind), "a destruction's object's kind");
@@ -1159,6 +1220,7 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
     Comparison c("scenes of explosions");
     int64_t destructions = 0;
     int64_t aircraftDestroyed = 0;
+    std::array<int64_t, 4> aircraftStages{};
     for (int s = 0; s < 5000; ++s)
     {
         Scene scene(o, r);
@@ -1222,13 +1284,11 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
                 const OriginalResult result = o.image.callStack(kExplode, args.data(), 4);
                 c.same(0, result.exception, "an exception");
                 explode(w, source, ownPlace ? source.pose.position : point, warhead, hit);
-                int32_t dead = 0;
                 for (size_t i = 0; i < before.size(); ++i)
                 {
-                    dead += before[i] > 0 && mover(i).health <= 0 && (mover(i).flags & kObjectAircraft) != 0 ? 1 : 0;
+                    const bool dead = before[i] > 0 && mover(i).health <= 0;
+                    aircraftDestroyed += dead && (mover(i).flags & kObjectAircraft) != 0 ? 1 : 0;
                 }
-                aircraftDestroyed += dead;
-                c.same(dead, scene.takeAircraftDestructions(), "the aircraft destroyed");
                 sameVector(c, point, address(&theirPoint), "the point");
                 scene.compareMessages(c);
                 scene.compareSounds(c);
@@ -1239,6 +1299,10 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
             c.same(0, ran.exception, "an exception of the events");
             const Event* first = w.events.first();
             const bool due = first != nullptr && first->due() <= w.clock;
+            if (due && first->type() == EventType::AircraftDestruction)
+            {
+                ++aircraftStages[static_cast<const AircraftDestructionEvent&>(*first).stage];
+            }
             destructions += due ? 1 : 0;
             w.events.runDue(w);
             scene.compareMessages(c);
@@ -1253,10 +1317,15 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
     c.check();
     CHECK(destructions > 1000);
     CHECK(aircraftDestroyed > 100);
+    for (const int64_t stage : aircraftStages)
+    {
+        CHECK(stage > 100);
+    }
     CHECK(o.world->hitsNotKept == 0);
     CHECK(o.world->destructionsNotMade == 0);
     CHECK(o.world->plumesNotMade == 0);
     CHECK(o.world->effectsNotMade == 0);
+    CHECK(o.world->trailsNotMade == 0);
     CHECK(o.ground->passingNotMade == 0);
 }
 

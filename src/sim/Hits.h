@@ -1,6 +1,7 @@
 // The hits (.claude/docs/weapons.md "Hits"): a warhead going off at a point with its effects, its sound's request and
 // its crater, the damage to one object and to the ground's objects around, the destruction of a ground object in its
-// stages (a wait, a fire, a plume, an explosion, the wreck), and the lists of the hits and the craters the map keeps.
+// stages (a wait, a fire, a plume, an explosion, the wreck) and of an aircraft (a fire and a plume, a trail, an
+// explosion, the pieces), and the lists of the hits and the craters the map keeps.
 #pragma once
 
 #include "core/Pose.h"
@@ -34,7 +35,7 @@ enum WarheadKind : int16_t
 };
 
 // A weapon of `source` (its own type's warhead) goes off at `at`: the one entry of the shells, the rockets, the bombs
-// and the missiles (M6c step 5) and of an aircraft that crashes (M6d). Nothing with a warhead without damage. Else its
+// and the missiles (M6c step 5) and of an aircraft that crashes. Nothing with a warhead without damage. Else its
 // effects by the warhead's kind, its sound as far off as the player hears it, a crater when the point is lower than the
 // warhead's radius and the source's kind has one, and then (not for another computer's source) either the damage to
 // `hit`, when that is no object of the ground, or the damage to the ground's objects around, a hit kept for the map
@@ -44,7 +45,7 @@ enum WarheadKind : int16_t
 void explode(World& world, SimObject& source, core::fixed::Vector3i& at, const data::Warhead& warhead, SimObject* hit);
 
 // The damage taken off one object's health (nothing once it has none): told to it with the damage while it has some
-// left, else that it is destroyed; an aircraft's destruction begins 2 steps later (M6d: aircraftDestroyed).
+// left, else that it is destroyed; an aircraft's destruction (AircraftDestructionEvent) begins 2 steps later.
 void damageObject(World& world, SimObject& object, int32_t damage);
 
 // The damage of a warhead off every object of the ground whose distance across (not up) from the point is below its
@@ -84,6 +85,33 @@ private:
     uint32_t runStage(World& world);
 };
 
+// The destruction of an aircraft without health, found again by its id at every run (none any more: the end): each run
+// is a stage, the steps to the next its result. It flies on until its pieces, unless it meets the ground first.
+class AircraftDestructionEvent final : public Event
+{
+public:
+    enum Stage : uint8_t
+    {
+        kFire = 0,      // a fire moving with it and a smoke plume that follows it, 48 steps
+        kSmoke = 1,     // a trail, 32 to 240 steps: the longer the draw of its lost health is smaller
+        kExplosion = 2, // the crash's explosion in the air and a larger fire, 20 steps
+        kPieces = 3,    // its type's four pieces, each with a trail; the aircraft leaves the world
+    };
+
+    uint32_t run(World& world) override;
+    EventType type() const override
+    {
+        return EventType::AircraftDestruction;
+    }
+
+    uint16_t aircraft = 0; // its id
+    uint8_t stage = kFire;
+    bool going = false; // false: the slot is free
+
+private:
+    uint32_t runStage(World& world, SimObject& object);
+};
+
 // A hit the map keeps: where, the warhead's damage and radius, the clock.
 struct MapHit
 {
@@ -110,6 +138,7 @@ struct HitStore
     static constexpr size_t kMaxMapHits = 4096;
     static constexpr size_t kMaxCraters = 4096;
     static constexpr size_t kMaxDestructions = 1024;
+    static constexpr size_t kMaxAircraftDestructions = 257; // every aircraft of a flight: each is destroyed once
 
     // A new flight: nothing kept, every slot free.
     void reset();
@@ -119,6 +148,7 @@ struct HitStore
     std::array<Crater, kMaxCraters> craters{};
     size_t craterCount = 0;
     std::array<DestructionEvent, kMaxDestructions> destructions{};
+    std::array<AircraftDestructionEvent, kMaxAircraftDestructions> aircraftDestructions{};
     PlumeStore plumes;
 };
 

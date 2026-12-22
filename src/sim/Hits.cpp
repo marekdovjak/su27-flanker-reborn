@@ -1,9 +1,11 @@
 #include "sim/Hits.h"
 
 #include "core/X86.h"
+#include "sim/Aircraft.h"
 #include "sim/Effect.h"
 #include "sim/GroundObjects.h"
 #include "sim/MapCells.h"
+#include "sim/Trail.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -38,6 +40,15 @@ constexpr int32_t kFullBombletRadius = 100;       // a bomblet's: its radius of 
 constexpr int32_t kSmallPenetrator = 100;         // the damage up to which a runway bomb's flash is small
 constexpr int32_t kLongestScaledAircraft = 0x780; // the half length up to which an aircraft's fire is scaled by it
 constexpr int32_t kOwnCrashDamage = 1000;         // the player hit by its own aircraft's explosion
+
+// An aircraft's destruction: its smoke trail's and its pieces' trails' colour, width's shift and width.
+constexpr uint8_t kSmokeColour = 8;
+constexpr uint8_t kSmokeWidthShift = 1;
+constexpr int32_t kSmokeWidth = 4;
+constexpr uint8_t kPieceColour = 7;
+constexpr uint8_t kPieceWidthShift = 4;
+constexpr int32_t kPieceWidth = 0x10;
+constexpr int32_t kPieceSteps = 0x1E0;
 
 constexpr uint32_t kRunwayKind = 0x148;
 constexpr int32_t kRunwayHeldDemo = 0xF00; // the steps a runway hit is busy: in the FM10 files, and after them
@@ -208,9 +219,19 @@ void queueSound(World& world, const Vector3i& at, int32_t damage, uint8_t sound)
     world.sounds.queue(sound, halvings);
 }
 
-// An aircraft's health is gone: its destruction begins 2 steps later (event AircraftDestruction: M6d, the one place it
-// starts from).
-void aircraftDestroyed(World&, SimObject&) {}
+// An aircraft's health is gone: its destruction begins 2 steps later (the one place it starts from).
+void aircraftDestroyed(World& world, const SimObject& object)
+{
+    AircraftDestructionEvent* event = world.newAircraftDestruction();
+    if (event == nullptr)
+    {
+        return; // no store: counted
+    }
+    event->going = true;
+    event->aircraft = object.id;
+    event->stage = AircraftDestructionEvent::kFire;
+    world.events.schedule(*event, kDestructionDelay, world.clock);
+}
 
 // The stage a ground object's destruction starts at: the incendiary's waits, a kind that burns starts with the fire.
 uint8_t firstStage(const World& world, const SimObject& object, int16_t warheadKind)
@@ -244,6 +265,10 @@ void HitStore::reset()
     for (DestructionEvent& event : destructions)
     {
         event.object = nullptr;
+    }
+    for (AircraftDestructionEvent& event : aircraftDestructions)
+    {
+        event.going = false;
     }
     plumes.reset();
 }
@@ -366,6 +391,97 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
         }
         // (The debriefing's event: M6d.)
         releaseGroundObject(*object);
+    }
+}
+
+uint32_t AircraftDestructionEvent::run(World& world)
+{
+    SimObject* object = world.objects.find(aircraft);
+    const uint32_t delay = object != nullptr ? runStage(world, *object) : 0;
+    going = delay != 0;
+    return delay;
+}
+
+uint32_t AircraftDestructionEvent::runStage(World& world, SimObject& object)
+{
+    const int16_t halfLength = kindOf(world, object.kind).halfLength;
+    Vector3i& at = object.pose.position;
+    switch (stage++)
+    {
+    case kFire:
+        addMoving(world, kBurning, at, object.velocity, 0x18, 0, x86::mul(int32_t{halfLength}, 2));
+        if (SmokePlume* plume = world.newPlume())
+        {
+            plume->makeFollowing(world, &object, halfLength);
+            world.objects.add(*plume);
+        }
+        return 0x30;
+
+    case kSmoke:
+    {
+        // The more health it lost below 0, the sooner it explodes (by chance).
+        const int32_t drawn = world.random.draw(x86::sub(1, object.health)) & 0xFFFF;
+        int32_t wait = 15 - drawn;
+        if (wait < 3)
+        {
+            wait = 2;
+        }
+        if (Trail* trail = world.newTrail())
+        {
+            // (The original asks for a missile's trail too: dropped at once, an aircraft is none.)
+            trail->make(world, &object, kSmokeColour, kSmokeWidthShift, kSmokeWidth, kTrailMissile | kTrailShort);
+            world.objects.add(*trail);
+        }
+        return static_cast<uint32_t>(wait) << 4;
+    }
+
+    case kExplosion:
+        explode(world, object, at, world.game.weapons.crashWarhead, nullptr);
+        addMoving(world, kBurning, at, object.velocity, 0x18, kNeverMoves,
+                  halfLength > kLongestScaledAircraft ? 0 : x86::mul(int32_t{halfLength}, 8));
+        return 0x14;
+
+    case kPieces:
+    {
+        // Its four pieces fly off along its right, its nose, its left and its tail, by 1/256 of each axis.
+        const Aircraft* own = asAircraft(&object);
+        if (own == nullptr)
+        {
+            return 0; // (only an aircraft has this event)
+        }
+        const std::array<int16_t, data::kAircraftPieces>& kinds =
+            world.game.tables.aircraftTypes[own->typeIndex].ai.pieceKinds;
+        const Axes& axes = object.pose.axes;
+        const Vector3s velocity = object.velocity;
+        for (size_t i = 0; i < kinds.size(); ++i)
+        {
+            const Vector3s& axis = axes.axis[(i & 1) != 0 ? 0 : 2];
+            const auto part = [i](int16_t from, int16_t axisPart)
+            {
+                const int16_t way = i < 2 ? axisPart : static_cast<int16_t>(-axisPart);
+                return static_cast<int16_t>(from + x86::sar(int32_t{way}, 8));
+            };
+            Effect* piece = world.newEffect();
+            if (piece != nullptr)
+            {
+                piece->makeMoving(world, static_cast<uint32_t>(int32_t{kinds[i]}), at,
+                                  {part(velocity.x, axis.x), part(velocity.y, axis.y), part(velocity.z, axis.z)},
+                                  kPieceSteps, kPieceDrag, 0);
+                world.objects.add(*piece);
+            }
+            if (Trail* trail = world.newTrail())
+            {
+                trail->makeAt(world, piece, {0, 0, 0}, kPieceColour, kPieceWidthShift, kPieceWidth, kTrailShort);
+                world.objects.add(*trail);
+            }
+        }
+        // It leaves the world at this step's end.
+        ++world.finishedCount;
+        object.flags &= ~uint32_t{kObjectAlive};
+        return 0;
+    }
+    default:
+        return 0;
     }
 }
 

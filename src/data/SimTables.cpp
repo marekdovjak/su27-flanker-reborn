@@ -270,6 +270,17 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         const auto word = [&bytes](size_t at) { return static_cast<int16_t>((*bytes)[at] | (*bytes)[at + 1] << 8); };
         tables.smokeOffsets[i] = {word(0), word(2), word(4)};
     }
+    for (size_t i = 0; i < tables.engineNozzles.size(); ++i)
+    {
+        const std::optional<std::span<const uint8_t>> bytes =
+            image->bytesAt(kEngineNozzlesAddress + static_cast<uint32_t>(6 * i), 6);
+        if (!bytes)
+        {
+            return std::nullopt;
+        }
+        const auto word = [&bytes](size_t at) { return static_cast<int16_t>((*bytes)[at] | (*bytes)[at + 1] << 8); };
+        tables.engineNozzles[i] = {word(0), word(2), word(4)};
+    }
     for (size_t i = 0; i < tables.collisionPoints.size(); ++i)
     {
         const std::optional<std::span<const uint8_t>> bytes =

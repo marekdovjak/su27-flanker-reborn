@@ -8,6 +8,7 @@
 
 #include "unit/Test.h"
 
+#include <array>
 #include <cstdint>
 #include <new>
 
@@ -203,6 +204,38 @@ TEST_CASE("AI aircraft: the flight's messages: close formation, rejoin, break of
     a.phase = 2;
     a.receive(world, Message{f.first->id, a.id, kMessageOrderRoute, 0});
     CHECK(a.phase == 2);
+}
+
+TEST_CASE("AI aircraft: told it is destroyed: it falls, its wingman is told to lead")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    data::AircraftTypeData& type = emptyGame().tables.aircraftTypes[0];
+    std::array<Waypoint, 1> route{};
+    f.second->route = route.data();
+    f.third->route = route.data();
+    f.second->flags |= 0xFF;
+    f.second->decoyIn = 7;
+    f.second->target = 9;
+    f.second->receive(world, {0, f.second->id, kMessageDestroyed, 0});
+    CHECK((f.second->flags & 0xFF) == 0xF0);
+    CHECK(f.second->decoyIn == 0);
+    CHECK(f.second->target == 0);
+    CHECK(f.second->mode == kAiDestroyed);
+    CHECK((f.second->flightFlags & kFlightPilotOut) == 0);
+    REQUIRE(!world.messages.empty());
+    const Message told = world.messages.take();
+    CHECK(told.to == f.third->id);
+    CHECK(told.kind == kMessageTakeTheLead);
+    CHECK(world.messages.empty());
+
+    // A type whose pilot ejects; the tail leaves its flight at once.
+    type.flags = 0x10;
+    f.third->receive(world, {0, f.third->id, kMessageDestroyed, 0});
+    type.flags = 0;
+    CHECK((f.third->flightFlags & kFlightPilotOut) != 0);
+    CHECK(f.third->leader == nullptr);
+    CHECK(f.third->mode == kAiDestroyed);
 }
 
 TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rates eased, the nose pitched")

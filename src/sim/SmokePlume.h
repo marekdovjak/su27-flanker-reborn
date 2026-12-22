@@ -1,5 +1,5 @@
 // A smoke plume (.claude/docs/weapons.md "The smoke plume"): the smoke that rises from a destroyed ground object, at
-// its place for five minutes, or from a burning aircraft as long as it is in the world (M6d makes that one).
+// its place for five minutes, or from a burning aircraft as long as it is in the world.
 #pragma once
 
 #include "core/Pose.h"

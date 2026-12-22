@@ -5,7 +5,9 @@
 #include "sim/Atmosphere.h"
 #include "sim/GameData.h"
 #include "sim/Ground.h"
+#include "sim/Hits.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/Trail.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -311,8 +313,7 @@ StepResult PlayerAircraft::step(World& world)
     engineInputs.throttle = controls.throttle;
     engineInputs.clock = world.clock;
     engineInputs.approachDistance = roughDistance(pose.position, navigation.approach.entry);
-    engines.step(0, engineInputs, lamps);
-    engines.step(1, engineInputs, lamps);
+    stepEngines(world, engineInputs);
     if (engines.fuelLampLit)
     {
         engines.fuelLampLit = false;
@@ -361,8 +362,32 @@ StepResult PlayerAircraft::step(World& world)
             result = regimeStep(world);
         }
     }
-    // (A flight ended: the outside view, the wreck's explosion: with the picture and the effects.)
+    if (result == 2)
+    {
+        // The flight is over: its wingmen go on without it, and a crash explodes. (The outside view: the picture's.)
+        leaveFlight(world);
+        if (world.flightEnd == kFlightCrashed || world.flightEnd == kFlightCollided ||
+            world.flightEnd == kFlightMidAir || world.flightEnd == kFlightEnd9)
+        {
+            explode(world, *this, pose.position, world.game.weapons.crashWarhead, nullptr);
+        }
+    }
     return result == 2 ? StepResult::FlightOver : result == 1 ? StepResult::Finished : StepResult::Going;
+}
+
+void PlayerAircraft::stepEngines(World& world, const Engines::Inputs& inputs)
+{
+    for (size_t engine = 0; engine < 2; ++engine)
+    {
+        const bool burning = engines.state[engine] == EngineState::Burning;
+        engines.step(engine, inputs, lamps);
+        Trail*& trail = world.engineTrails[engine];
+        if (burning && engines.state[engine] == EngineState::Stopped && trail != nullptr)
+        {
+            trail->letGo();
+            trail = nullptr;
+        }
+    }
 }
 
 void PlayerAircraft::masterModeButton(World& world)
@@ -405,7 +430,7 @@ void PlayerAircraft::masterModeButton(World& world)
 int32_t PlayerAircraft::update(World& world)
 {
     // The collision check at its countdown: a moving object met (it is looked for no more), or the ground or an object
-    // on it; the flight is over. (The crash's explosion: M6d.)
+    // on it; the flight is over (its step makes the crash's explosion).
     collision.countdown = static_cast<int16_t>(collision.countdown - 1);
     if (collision.countdown <= 0)
     {

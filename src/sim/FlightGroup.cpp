@@ -417,40 +417,7 @@ uint32_t FailureEvent::run(World& world)
 {
     if (delay <= kLongWait)
     {
-        // A failure not had yet sounds the master warning (any but the pitot's and the flight control system's).
-        // (What else a failure does at once, the lamps among it: with the systems, M6.)
-        PlayerAircraft& player = world.player;
-        const uint32_t added = failures & ~player.failures;
-        player.failures |= failures;
-        if ((added & kFailWithWarning) != 0)
-        {
-            player.warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
-        }
-        if ((added & kFailRadar) != 0)
-        {
-            player.fireControl.radarOff(world);
-            player.fireControl.flags =
-                static_cast<uint16_t>(player.fireControl.flags & ~FireControl::kRadarSearching);
-        }
-        if ((added & kFailEos) != 0)
-        {
-            player.fireControl.eosOff(world);
-            player.fireControl.flags =
-                static_cast<uint16_t>(player.fireControl.flags & ~FireControl::kEosSearching);
-        }
-        if ((added & kFailRadarWarning) != 0)
-        {
-            player.radarWarning.lamps = 0;
-        }
-        if ((added & kFailJammer) != 0)
-        {
-            player.ecm = static_cast<uint8_t>((player.ecm & kEcmLevel & ~(kEcmKey | kEcmPod)) | kEcmPodChanged |
-                                              kEcmKeyChanged);
-        }
-        if ((added & kFailDecoys) != 0)
-        {
-            player.decoys.count = 0;
-        }
+        world.player.fail(world, failures);
         return 0;
     }
     delay -= kLongWait;

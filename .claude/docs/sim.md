@@ -382,6 +382,11 @@ end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end 
 and the flight goes on, the view outside after a crash. (A network game keeps 7 and 10 for its session: with the
 network.) Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
 
+**After a crash** (2, 3, 6, 9) the player has left the world at that step's end: its state stays as its last step left
+it (the failures, the lamps, the switches), the track's records, the controls and the keys are read on, the other
+objects fly on, to the quit, the track's end or an empty world (8) (**verified** 2026-12-22: `SWEEP1`'s 427 steps after
+its crash at 1,061).
+
 ## A track played
 
 **Read**, and **verified** 2026-12-19 against `AIR1`'s and `SWEEP1`'s references (their counts of steps, their ends,
@@ -494,7 +499,7 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 | [, ] | the flight's attack orders (M6b) |
 
 The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the end code 4
-(the seat, the wingmen told: **planned**, M6).
+and its wingman told to lead (the seat: **planned**, M6d).
 
 **The switches' moves**: a part's switch set, cleared or turned the other way first moves the moving parts by the
 clock's ticks since they last moved (none moving: the clock only taken; the clock gone back, or more than `0x50`
@@ -531,7 +536,7 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   |---|---|
   | 1, a flight group | read and scheduled ("Flight groups") |
   | 2, a unit | a ground object or unit, a wreck or nothing ("Ground objects and units") |
-  | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail; what fails now for the first time goes off at once (the radar, the EOS, the jammer: `avionics.md`; the radar warning's lamps; the decoys) |
+  | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail; what fails now for the first time goes off at once (`flight-model.md` "The systems that fail") |
   | 10, the weather | the atmosphere and its copy; the cloud layer made once when the record has clouds (1): its height held to 64,000..`0x1F400` and written back, the clouds' generator seeded with the stamp and stepped 21 times for the 7 clouds' kinds and places |
   | `0xC`, `0x15`, `0x16` | a target mark's event, a map hit applied, a crater placed ("The mission's targets, hits and craters") |
   | `0x1E` | the callsign: counted (the debriefing's, M6d) |
@@ -823,7 +828,8 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   step), the wanted yaw and pitch rates held to `±0x1E` (the pitch's top the pitch limit). A mode's -1 ends its
   waypoint: the next (a loop's end with fuel back to its beginning; above `FM11` one flown off the route kept once),
   past the last the aircraft leaves its flight and is finished. The collision check when its countdown runs out ("The
-  collision check"): a hit leaves the flight and finishes it (its explosion: M6d). The aircraft velocity along the nose.
+  collision check"): a hit explodes with the crash's
+  warhead where it is (`weapons.md` "An aircraft's crash"), leaves the flight and finishes it. The aircraft velocity along the nose.
 - **The moves** (both **verified** against the original's): the older modes once a step after the objects, live flight
   (`FM15`) eight times a step: the position on by the velocity (live: the fine one, the pose's from it); the roll rate
   the wanted, the yaw and pitch rates halfway to the wanted (a half of 0 or -1 lands on it); the up axis rolled about
@@ -900,7 +906,8 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
 - **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
   they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
   the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its
-  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b), the wreck's effects (M6d).
+  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b), its pilot's ejection seat (M6d).
+- **Told it is destroyed** (message 5) it falls: `weapons.md` "An aircraft's destruction".
 
 ### The collision check
 
@@ -927,8 +934,8 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
   met and hit; not met, the count stays.
 - A look's counter at its end: 2 or less is 1, else 2 less.
 - **The player's** (**read**; the flags 7, the first check in its first step): a moving object met ends the flight as a
-  mid-air collision and is looked for no more; the ground or an object on it ends it as a collision. The crash's
-  explosion: M6d. A flight low over the map so reads its cells wherever it goes (`MapCells`'s limits hold the whole map).
+  mid-air collision and is looked for no more; the ground or an object on it ends it as a collision; its
+  step then makes the crash's explosion (`weapons.md` "An aircraft's crash"). A flight low over the map so reads its cells wherever it goes (`MapCells`'s limits hold the whole map).
 
 ## Trails
 
@@ -966,17 +973,19 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
   order (the second at the list's head, the ids in turn); else both let go and forgotten (they age). The original keeps the two as bare pointers: one
   finished while still held (its aircraft gone from the world for 240 steps) is let go again by the next T, as here.
 - **The other trails** (the same object, made by their makers; **read**): a missile's at its launch (by an aircraft's
-  stations or a unit's mount) and from its step (M6c), a decoy's (built: `weapons.md` "Decoys"); a burning engine's (at an offset) and a destroyed
-  aircraft's (M6d); a network game's object (with it). No AI aircraft makes a smoke trail.
+  stations or a unit's mount) and from its step (M6c), a decoy's (built: `weapons.md` "Decoys"); a burning engine's (at an offset; built:
+  `flight-model.md` "The engines") and a destroyed aircraft's and its pieces' (built: `weapons.md` "An aircraft's
+  destruction"); a network game's object (with it). No AI aircraft makes a smoke trail.
 - **The store** (`TrailStore`, beside the world: `LoadOptions::trailStore`): 256 slots; a slot is used again once its
-  trail has left the world (removed: id 0, not alive) and is not the player's smoke. One past them, or any without a
+  trail has left the world (removed: id 0, not alive) and is not the player's smoke or a burning engine's. One past them, or any without a
   store, is counted in `trailsNotMade` (the headless flight logs it: the flight is not the original's).
 - **The picture** (M6a step 9): drawn by the original from the ring (its width growing with the age and the place),
   which also moves `tail` up to where it has faded ("What the simulation reads from the picture"). The snapshot takes
   the ring read-only (`scene.md` "The frame snapshot") and the renderers draw it (`render-classic.md` "The trails");
   the `tail` is not written back: while the trail is let go the next drawings find the same end, and the step's shift
   of the ring (which leaves the oldest out) only runs while it is followed, when a trail as narrow as the T key's smoke
-  has not faded anywhere (a wider one, M6c's missiles' and M6d's effects', will need it).
+  has not faded anywhere (a wider one, M6c's missiles', a destroyed aircraft's and its pieces', needs it: open, M6d
+  step 8).
 
 ## Live flight's branches
 
