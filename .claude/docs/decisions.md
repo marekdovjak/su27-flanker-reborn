@@ -59,4 +59,11 @@ None.
 
 ## Waiting for Marek
 
-Nothing at the moment.
+Low in consequence: the orchestrator goes on with the recommended answer unless Marek says otherwise.
+
+| Since | Question | Recommended |
+|---|---|---|
+| 2026-12-22 | **M6c and M6d as one block?** No attack demo goes past its first hit without M6d's explosion, effects, damage and a ground object's destruction. | Yes, as planned in `roadmap-plan.md` M6c: M6d's hits on the ground are M6c's steps 6 and 7 and the attack demos whole are one gate; the rest of M6d (an aircraft hit, the AI's destruction, the crash, the ejection seat, the debriefing) gets its own section when M6c's step 7 lands and comes right after M6c, before M6b. |
+| 2026-12-22 | **M6c's live references**: `AIR6_NAV` (the navigation's route, return and landing approach at 128 Hz), `CAS_1_LIVE` (rockets, the gun, decoys, the jammer, the jettison) and `PINPOINT_LIVE` (the ground radar, a KAB and a Kh-29), their keys found by trial at 8 times the speed. | Yes (`verification.md` "M6c's references"). |
+| 2026-12-22 | **The speed of M6c's track references**: the radar screen's ground point and the sun are written by the picture. | Each track twice at 8 times and once at the normal speed; where they differ, both runs at the normal speed are the reference. |
+| 2026-12-22 | **When M6c starts**: another agent builds M6a step 9. | M6c's steps 1 (the recordings) and 2 (`data`'s tables) beside M6a's last steps; its `sim` steps after M6a step 10. |

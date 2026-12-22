@@ -150,6 +150,8 @@ _Last updated: 2026-12-19_
 - **M6a step 8 — trails**: ✅ Done (2026-12-22). The trail object, its step and origin, its store; the T key's smoke;
   `AIR6_ROUTE` whole; x86 agree. Missiles' and engines' trails with M6c, M6d; drawn in step 9. `sim.md` "Trails".
   With step 4 merged `SHIP1` agrees to 694 and `SWEEP1` to 70, their AI aircraft included (M6c's first).
+- **M6c's steps written** (2026-12-22, below): with M6d's hits on the ground in its steps 6 and 7, so the attack demos
+  go whole; the rest of M6d after it (`decisions.md` "Waiting for Marek").
 
 ## M0: the Symbian question
 
@@ -940,6 +942,104 @@ and the live flights stay whole; the frames of the new flights have the original
 views (`frame-*` at 0) and `modern-agree-*` holds for them; every track of the game plays to its end or to such a
 first cause (none left empty by a missing AI aircraft); the same on every platform; the worst step on the E7 fits the
 budget (M6a's gate).
+
+### M6c: avionics and weapons, with M6d's hits on the ground
+
+What is there from M6a: the world, its objects, events and messages, the step of both modes; the ground units and the
+still objects in their map cells, the query and the nearest ground object; the sensors' search, the sides' contacts,
+the radar warning's messages and lamps; the AI aircraft flying their route modes (their weapons M6b's); the trails (a
+missile's branch left, `sim.md` "Trails"); the collision check's three looks (its box test left); the player's
+stations loaded from its group (counts, mass, drag, `Stations::select`); the keys the fire control reads kept in
+`KeyState` (the master mode, the buttons, the radar's zoom, the cursor), the look angles the cockpit view writes; the
+warnings 3 and 4 and the sound's requests 10..16 waiting for their senders; the HUD in the navigation mode with the
+fire control's inputs 0 (`scene.md` "The HUD"); of the weapon types their category, mass, drag, pylon and shot kinds
+(`data.md`). The tracks the order puts first (`decisions.md` 2026-12-21: `CAS_1..3`, `GATTACK1..3`, `PINPOINT`) have
+the player alone over 8 still objects of the other side (`PINPOINT` also an early-warning radar): no AI at all.
+
+What M6c needs from the original (**read** 2026-12-22; the facts in `avionics.md` and `weapons.md`, planned):
+
+- **The navigation** (the master mode НАВ): its four submodes (none, the route, the return home, the landing with
+  its three phases), the next-mode key, the director, the autopilot's functions and targets it sets. Every M6a track
+  whose player presses the next-mode key stops there today: `AIR6` 57, `SWEEP1` 70, `AEROS_D` 772, `KVOTCHUR` 1,990,
+  `SHOW_96` 6,122.
+- **The fire control**: the six master modes, the radar's seven modes (search, close combat, track, the ground radar's
+  three), the EOS, the contacts and the lock, the weapon chosen per master mode, the eleven aim modes (each weapon's
+  launch zone, the gun's lead, the bombs' fall, the seekers of the TV missiles and the guided bombs), the trigger and
+  the stations' release, the jammer, the ripple, the gun mode; its messages to its targets (searched, locked, tracked).
+  `SHOW_96` 4,993 is its radar's track with the EOS on (a draw every 33 steps).
+- **The weapons** as objects: shells and rockets, bombs (a curve to the target, a parachute, the BetAB's rocket),
+  missiles (the motor, the guidance word, four seekers, the sun, decoys, the lead, the loft, cruise and terrain, lost,
+  the warning to the target), their trails and collisions; the decoys; the stores jettisoned.
+- **With them M6d's hits on the ground**: the explosion by the warhead's kind (its effects, sound, crater), the damage
+  to one object and to the map cells' objects around, the destruction's stages (fire, smoke plume, explosion, the
+  wreck), the effects (smoke, fire, debris, the drag chute, dropped stores), the collision's box test. Without them
+  every attack demo stops at its first hit: weapons and hits are planned together (`decisions.md` "Waiting").
+
+**The boundary with M6b and M6d**: M6c owns the player's avionics, the weapons' objects whoever fired them, and their
+launch from any aircraft's stations; M6b when and at what an AI aircraft or a unit fires (`ai.*`'s targets, a unit's
+channels and mounts, the AI's missile defence); M6d an aircraft hit (the player's damage by parts and systems, the AI's
+destruction, the pieces, the crash, the ejection seat) and the debriefing. A track's first difference in M6c's systems
+is a `fc.*` or `nav.*` field, a weapon's or an effect's.
+
+**The reference flights** (`verification.md` "M6c's references", planned). New recordings by the developer's harness
+("Recording a reference") with the fields of `trace.md` "The avionics' and the weapons' fields" (planned), each twice;
+the tracks at 8 times the speed and once more at the normal speed (the ground point the radar screen writes and the
+sun are the picture's: the normal speed's run is the reference where 8 times differs), the live flights at the normal
+speed with the seed 1234 and the split 0:
+
+| Flight | File | Mode | Steps | What it checks |
+|---|---|---|---|---|
+| `CAS_1` | `CAS_1.TRK` | `FM10` | about 2,760 | ЗЕМЛЯ: S-13 rockets and the gun at still targets (aim mode 7) |
+| `CAS_2` | `CAS_2.TRK` | `FM10` | about 1,170 | PB-250 parachute bombs, the ripple (Ctrl+V), the contact button; quits itself |
+| `CAS_3` | `CAS_3.TRK` | `FM10` | about 1,195 | RBK-500 cluster bombs (aim mode 8) |
+| `GATTACK1` | `GATTACK1.TRK` | `FM10` | about 2,170 | FAB-500 bombs |
+| `GATTACK2` | `GATTACK2.TRK` | `FM10` | about 1,330 | ZAB-500 incendiaries (the destruction's stage 0), the lock |
+| `GATTACK3` | `GATTACK3.TRK` | `FM10` | about 5,310 | BRAB-25 in tens, then НАВ, the next-mode key and a landing |
+| `PINPOINT` | `PINPOINT.TRK` | `FM10` | about 1,790 | the ground radar's cursor and lock, KAB-500 and Kh-29 (aim modes 10, 3), jammer pods, an early-warning radar; quits itself |
+| `AIR6_NAV` | `AIR6.MIS` flown live | `FM15` | about 8,000 | `AIR6_ROUTE`'s take-off without the T, then the next-mode key and A: the route, the return and the landing flown by the navigation at 128 Hz |
+| `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | 4, the trigger at the targets (rockets, the gun), Q, E, then Ctrl+W: the weapons' 128 Hz moves |
+| `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | 4, the cursor, Tab, the next weapon, the trigger: the ground radar, a KAB and a Kh-29 at 128 Hz |
+
+M6a's seven tracks (`AIR6`, `AEROS_D`, `KVOTCHUR`, `SHOW_96`, `SWEEP1`, `SHIP1`, `GATTACK4`) and `AIR6_LANDING` again
+with the new fields (every old field the same); the live flights' keys found by trial at 8 times first (as
+`AIR6_ROUTE`'s); the frames (every 80th step, the views flown and F2) of `CAS_1`, `GATTACK1` and `PINPOINT` at the
+normal speed.
+
+The steps (1 and 2 do not depend on each other and can go beside M6a's last steps; 3, 4 and 6 need 2 and can go at
+once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 needs 3 to 7 and 1's live flights; 9 needs
+4 to 7 and 1's frames; 10 needs 8 and 9):
+
+1. **The references for M6c recorded** (the harness): the recorder writes the avionics', the stations', the weapons',
+   the effects' fields and the still objects; the table's flights. Docs: `verification.md`, `trace.md`.
+2. **The weapons' and the avionics' tables** (`data`): the weapon types whole, warheads, motor tables, the stations'
+   layouts, the radar's numbers, the approach speeds, the explosions' effects. Docs: `data.md`.
+3. **The navigation** (`sim`): НАВ's submodes, the next-mode key, the director, the autopilot's targets. Checked:
+   `AIR6`, `AEROS_D` whole, `SWEEP1`, `SHOW_96`, `KVOTCHUR` past their keys; x86. Docs: `avionics.md`.
+4. **The fire control and its sensors** (`sim`, the ground point's part of `scene`): the master modes, radar, EOS,
+   contacts, the keys, the weapon chosen, the aim modes. Checked: `SHOW_96` past 4,993; x86. Docs: `avionics.md`.
+5. **The weapons released and flying** (`sim`): the trigger, the stations' release, shells, rockets, bombs, missiles,
+   their trails and collisions. Checked: each attack demo to its first hit, `SWEEP1`'s missile; x86. Docs: `weapons.md`.
+6. **The effects and the decoys** (`sim`, M6d's object): the effect's three makings and its step, the decoys (Q), the
+   drag chute, the stores jettisoned. Checked: `AIR6`, `AIR6_LANDING` whole, `SWEEP1`'s decoys; x86. Docs: `weapons.md`.
+7. **The hits on the ground** (`sim`, M6d's part): the explosion, the damage to an object and around, the
+   destruction's stages, the smoke plume, the box test. Checked: the seven attack demos whole; x86. Docs: `weapons.md`.
+8. **M6c in live flight** (`sim`): its branches by the file's version and the weapons' 128 Hz moves, an audit as M6a
+   step 7. Checked: `AIR6_NAV`, `CAS_1_LIVE`, `PINPOINT_LIVE` whole. Docs: `avionics.md`, `weapons.md`.
+9. **The picture and the sound of the weapons** (`scene`, both renderers, `audio`): the HUD's master modes, the
+   helmet sight, the padlock, the weapons' and effects' state words, the sounds 10..16. Checked: the new `frame-*`,
+   `modern-agree-*`, the independence tests. Docs: `scene.md`, `render-*.md`, `audio.md`.
+10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
+    the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
+
+Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests, a change in `scene` or the
+renderers the `frame-*`, `modern-agree-*` and independence tests, before it lands.
+
+Done when the seven attack demos, `AIR6_NAV`, `CAS_1_LIVE` and `PINPOINT_LIVE` give their references' state at every
+step and field (`trace-diff` exit 0, no noise); `AIR6`, `AEROS_D`, `AIR6_LANDING` and `SHOW_96` too; `SWEEP1`, `SHIP1`,
+`GATTACK4` and `KVOTCHUR` agree up to a first difference in M6b's or M6d's systems (`verification.md`'s table); every
+flight that was whole stays whole; the new frames have the original's 3D world pixel for pixel (`frame-*` at 0) and
+the HUD's weapon modes in the final picture; the same on every platform; the worst step on the E7 fits the budget
+(M6c's gate).
 
 ## Later, each with its own plan
 

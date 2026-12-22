@@ -164,7 +164,7 @@ the sound and the lamps).
 ## Not yet
 
 The collision check (M6), the alerts, the cockpit's shaking and the g-meter (M6c), the warnings' lamps (M6e), the
-navigation's modes other than none, which set the autopilot's modes and targets (M6c), the fire control, the radar
+navigation's modes other than none, which set the autopilot's modes and targets (M6c, `avionics.md`), the fire control, the radar
 warning's lamps drawn (M6e; its messages and lamps: `sim.md` "The radar warning"), the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a

@@ -317,6 +317,47 @@ references" (lanes 2 at once):
 - **The tests**: `reference-<flight>` and the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); no frames.
 
+### M6c's references
+
+**Planned** (M6c step 1, `.claude/plans/roadmap-plan.md` M6c): the flights where the player's avionics and weapons
+work with no AI, so a whole flight checks M6c's systems and M6d's hits on the ground (`avionics.md`, `weapons.md`).
+Chosen 2026-12-22 from the game's files (their records and step records read): the demos where the player attacks
+still targets alone have 8 still objects of the other side and no flight group but the player's (`PINPOINT` also an
+early-warning radar). Recorded by the developer's harness with the fields of `trace.md` "The avionics' and the weapons'
+fields", each twice; the tracks at 8 times the speed and once more at the normal speed, the live flights at the
+normal speed with the seed 1234 and the split 0.
+
+| Flight | File | Mode | Steps | What the player does (its keys and buttons, read from the track) |
+|---|---|---|---|---|
+| `CAS_1` | `CAS_1.TRK` | `FM10` | about 2,760 | ЗЕМЛЯ (4) at step 38; S-13 rocket pods and the gun: the trigger 19 times from 227 |
+| `CAS_2` | `CAS_2.TRK` | `FM10` | about 1,170 | ЗЕМЛЯ at 64; PB-250 parachute bombs, the ripple (Ctrl+V) at 633, the trigger at 269 and 945, the contact button at 1,149; Ctrl+Q at 1,168 |
+| `CAS_3` | `CAS_3.TRK` | `FM10` | about 1,195 | ЗЕМЛЯ at 42; RBK-500 cluster bombs, the trigger at 356, 1,128, 1,146 |
+| `GATTACK1` | `GATTACK1.TRK` | `FM10` | about 2,170 | ЗЕМЛЯ at 36; FAB-500 bombs, the trigger at 192, 890, 1,936 |
+| `GATTACK2` | `GATTACK2.TRK` | `FM10` | about 1,330 | ЗЕМЛЯ at 28; ZAB-500 incendiaries, the trigger at 220, 608, 1,168, the lock at 744 |
+| `GATTACK3` | `GATTACK3.TRK` | `FM10` | about 5,310 | ЗЕМЛЯ at 25; BRAB-25 in tens (the trigger at 1,142, 1,681), НАВ at 2,658, the next mode at 2,678 and 2,724, a landing (W held from 5,052) |
+| `PINPOINT` | `PINPOINT.TRK` | `FM10` | about 1,790 | ЗЕМЛЯ at 87; the cursor's buttons from 179, the lock at 508, 899, 1,489, the next weapon at 756, 947, the trigger at 722, 910, 1,496: KAB-500 and Kh-29; two Sorb pods; Ctrl+Q at 1,788 |
+| `AIR6_NAV` | `AIR6.MIS` flown live | `FM15` | about 8,000 | `AIR6_ROUTE`'s take-off without H and T, then the next mode (Caps Lock) and A: the route, the return and the landing approach flown by the navigation |
+| `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | in the air at its start: 4, the trigger at the targets (rockets and the gun), Q, E, then Ctrl+W |
+| `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | 4, the cursor's buttons, Tab, the next weapon, the trigger: the ground radar, a KAB-500 and a Kh-29 |
+
+- **The keys of the live flights**: found by trial at 8 times the speed first (as `AIR6_ROUTE`'s), so that the
+  weapons hit the targets and the landing approach is flown; written here when recorded.
+- **Again with the new fields**: M6a's seven tracks (`AIR6`, `AEROS_D`, `KVOTCHUR`, `SHOW_96`, `SWEEP1`, `SHIP1`,
+  `GATTACK4`) and `AIR6_LANDING`; every field of the recording before the same in both. What they hold of M6c
+  (read from their tracks): the next-mode key at `AIR6` 57, `SWEEP1` 70, `AEROS_D` 772, `KVOTCHUR` 1,990, `SHOW_96`
+  6,122; `SWEEP1`'s radar search (I) at 186, its lock at 217, its trigger at 383, its decoys (Q) at 413 and 420;
+  `SHOW_96`'s БВБ, ДВБ, I and the lock from 4,887; `SHIP1`'s ЗЕМЛЯ, I, the cursor, the lock and its Kh-35 from 645;
+  `GATTACK4`'s next weapon at 121, lock at 275, first weapon at 288 and decoys at 398.
+- **The speed**: the ground radar's point is written by the radar screen's drawing and an infrared missile reads the
+  sun (`sim.md` "What the simulation reads from the picture"): a track whose two runs at 8 times differ from its run
+  at the normal speed is recorded at the normal speed (both runs), as the frames are.
+- **The frames** (as "The reference frames"): `CAS_1`, `GATTACK1` and `PINPOINT` every 80th step in the views they
+  fly in and as `<flight>-outside` with F2 at step 0, twice each, at the normal speed: the weapons and the effects in
+  the world, the HUD's ЗЕМЛЯ in the cockpit's. Frames of views M6e has not drawn (F3..F11) wait for it.
+- **The time** (estimated from M6a's): the 14 tracks at 8 times, 28 runs, 4 at once: about 10 min; the seven new
+  ones once at the normal speed, 4 at once: about 5 min; the live flights (`AIR6_LANDING` again among them), 8 runs, 2
+  at once: about 30 min; the frames, 12 runs, 4 at once: about 10 min.
+
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
@@ -589,7 +630,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `AIR6` | `--play AIR6.TRK` | step 57 (**verified** 2026-12-22) | step 57: the player's navigation (M6c); the AI aircraft agrees to step 7,250, its landing's drag chute dropped (an effect, M6d), with that effect noised to the end; 7,802 steps against the original's 7,789 (its quit) |
 | `KVOTCHUR` | `--play KVOTCHUR.TRK` | step 1,857 (**verified** 2026-12-22) | step 1,857: the destroyed wingman's wreck and explosion (M6d); with the effects' kinds and the autopilot's fields noised the whole flight, the two landings with it |
 | `AEROS_D` | `--play AEROS_D.TRK` | step 772 (**verified** 2026-12-22) | step 772: the player's navigation (M6c); with the autopilot's three fields noised the whole flight (the wingman's take-off, formation, breaks and landing) |
-| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 4,993 (**verified** 2026-12-22) | step 4,993: the simulation's generator drawn by none of the AI aircraft (every 33 steps from there; not its only unit's, the Shilka's, whose search and track fall on other steps: **read** 2026-12-22); with it noised the player's navigation at 6,122 (M6c) and the AI to step 6,645, where an aircraft's collision check tests the map cells' objects near it (the original's 6 steps to ours 1: **guess** the box test, M6d; its look at the ground's relief agrees) |
+| `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | step 4,993 (**verified** 2026-12-22) | step 4,993: the simulation's generator drawn by none of the AI aircraft (every 33 steps from there; not its only unit's, the Shilka's, whose search and track fall on other steps): the player's radar tracking its lock with the EOS on (M6c, `avionics.md` "The radar and the EOS"; **read** 2026-12-22); with it noised the player's navigation at 6,122 (M6c) and the AI to step 6,645, where an aircraft's collision check tests the map cells' objects near it (the original's 6 steps to ours 1: **guess** the box test, M6d; its look at the ground's relief agrees) |
 | `SHIP1` | `--play SHIP1.TRK` | step 694 (**verified** 2026-12-22) | step 694: the player's first missile flies (M6c); before it every object (the units, their searches, the sides' contacts, `random.sim`, the two ground-alert pairs made and taking off: M6a steps 3, 4 and 6) |
 | `GATTACK4` | `--play GATTACK4.TRK` | step 243 (**verified** 2026-12-22) | step 243: the track radar's first target (M6b) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
