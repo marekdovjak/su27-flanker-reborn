@@ -68,6 +68,10 @@ struct DrawnTrail
     int16_t head = 0;
     int16_t tail = 0;
     std::array<core::fixed::Vector3s, kPoints> points{};
+    // The object it follows, its place in FrameSnapshot::objects (-1: let go, its object gone or left out), and its
+    // offset in that object's axes (>> 3; none without sim::kTrailOffset): where the modern picture begins it.
+    int16_t followed = -1;
+    core::fixed::Vector3s offset{};
 };
 
 // A map cell's objects as the flight changed them (the mission's ground objects added, hits, craters): the picture

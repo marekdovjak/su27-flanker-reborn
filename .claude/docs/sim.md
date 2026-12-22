@@ -937,9 +937,15 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
   steps later, then one every 4th step: 40 places, 160 steps. The place at `head` is its object's position less the
   trail's `>> 3` (16 bits); at an offset, plus the object's velocity `>> 3` and the offset turned by its axes (`>> 14`),
   and the object's speed below 10 or above `0x294` lets the object go (and the player's smoke that it is).
+- **The newest place at an offset is a step ahead** above `FM12` with the split 0: the 128 Hz steps have moved the
+  object already when the trail adds its velocity. **Verified** 2026-12-22 in the original's trace of `AIR6_ROUTE`
+  (steps 1,201 to 1,999): 19.3 m ahead of the offset's place on the aircraft on average (16.5 to 20.2) at 19.8 m a step,
+  the same in all four phases of the ring's 4 steps, and about 0.5 m low (the parts rounded down). An older place is so
+  where the offset's place was a step after it was last written. Below `FM15` the older step moves the object after the
+  trail's (**read**: the place is then the object's own at the step's end).
 - **The T key** (`toggleSmoke`, "The keys" 4, with or without the player's aircraft placed): while the player has no
   smoke trail, two trails at `FSIM.LBB`'s two offsets (`data.md`; SCE 1.5: (-185, 0, -464) and (-185, 0, 464):
-  185 back, 464 to either side), colours `0xC` and 9, width's shift 2, width 0, made in that order and added in that
+  185 back, 464 to either side, 5.8 m and 14.5 m: the wingtips of the model as drawn), colours `0xC` and 9, width's shift 2, width 0, made in that order and added in that
   order (the second at the list's head, the ids in turn); else both let go and forgotten (they age). The original keeps the two as bare pointers: one
   finished while still held (its aircraft gone from the world for 240 steps) is let go again by the next T, as here.
 - **The other trails** (the same object, made by their makers; **read**): a missile's at its launch (by an aircraft's
@@ -1137,7 +1143,8 @@ gives them).
   hand-worked values.
 - `tests/unit/sim/TrailTests.cpp` (every platform): the T key's two trails (their order, ids, kind, offsets, colours,
   origin), let go and aged to their end; the places a step, every 4th, the ring come round and its origin moved; a
-  smoke trail cut by the speed, a trail whose object left the world; the store's slots used again, none without one.
+  smoke trail cut by the speed, a trail whose object left the world; the store's slots used again, none without one; the object
+  and the offset the picture's snapshot takes.
 - `tests/unit/fsimcode/TrailOriginalTests.cpp` (Windows x86, with the game): a trail begun, its origin moved and its
   step against the original's own, 200,000 random states each (the player's smoke globals among them; a missile's
   trail left out: M6c).

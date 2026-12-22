@@ -534,7 +534,8 @@ items are the renderer's.
 A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its
 `DrawnTrail` (at most 64 a picture; more counted in `trailsLeftOut`): its position, kind, width's shift, colour, its
 steps, age and width, `head`, `tail` and its 40 places, copied as they are at the picture (`render-classic.md` "The
-trails"). The original's drawing writes the trail's `tail` back where it has faded; the snapshot keeps it read-only and
+trails"), and for the modern picture the object it follows (its place in the snapshot's objects; -1 once let go or its
+object is out of the world) and its offset (`render-modern.md` "The objects"). The original's drawing writes the trail's `tail` back where it has faded; the snapshot keeps it read-only and
 the renderers find the same cut again (**read** 2026-12-22: the measure at a place only grows, so the latest picture's
 cut is the one found again; `sim.md` "What the simulation reads from the picture").
 

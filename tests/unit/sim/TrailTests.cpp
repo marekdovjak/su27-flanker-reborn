@@ -1,7 +1,11 @@
 // sim's trails without the game: the T key's two smoke trails made and let go, a trail's places in its ring, its origin
-// moved, its age and end, the store's slots used again; every platform (.claude/docs/sim.md "Trails", "Tests").
+// moved, its age and end, the store's slots used again, what the picture's snapshot takes of a trail's object; every
+// platform (.claude/docs/sim.md "Trails", "Tests").
 #include "sim/Trail.h"
 #include "sim/World.h"
+
+#include "scene/FrameSnapshot.h"
+#include "scene/Views.h"
 
 #include "unit/Test.h"
 
@@ -215,6 +219,37 @@ TEST_CASE("trails: a smoke trail is cut below the speed 10 and above 0x294; a tr
     CHECK(again.playerSmoke[1] == &b); // still the player's smoke: T lets it go
     again.handleKey(kKeyT);
     CHECK(again.playerSmoke[1] == nullptr);
+}
+
+TEST_CASE("trails: the picture's snapshot has a trail's object and offset while it follows it")
+{
+    World& world = freshWorld();
+    world.objects.add(world.player);
+    world.handleKey(kKeyT);
+    stepTrails(world);
+    const scene::Views& views = *new scene::Views();
+    scene::FrameSnapshot& snapshot = *new scene::FrameSnapshot();
+    scene::takeSnapshot(world, views, 0, 1, 1, snapshot);
+    REQUIRE(snapshot.objectCount == 3);
+    REQUIRE(snapshot.trailCount == 2);
+    // The trails stand before the player in the list.
+    CHECK(snapshot.trails[0].followed == 2);
+    CHECK(snapshot.trails[1].followed == 2);
+    CHECK(snapshot.trails[0].offset.x == -24);
+    CHECK(snapshot.trails[0].offset.z == 58);
+    CHECK(snapshot.trails[1].offset.z == -58);
+    // Its object out of the world, or the trail let go: none.
+    world.player.flags &= ~kObjectAlive;
+    scene::takeSnapshot(world, views, 0, 2, 2, snapshot);
+    CHECK(snapshot.trails[0].followed == -1);
+    world.player.flags |= kObjectAlive;
+    world.handleKey(kKeyT);
+    scene::takeSnapshot(world, views, 0, 3, 3, snapshot);
+    REQUIRE(snapshot.trailCount == 2);
+    CHECK(snapshot.trails[0].followed == -1);
+    CHECK(snapshot.trails[1].followed == -1);
+    delete &snapshot;
+    delete &views;
 }
 
 TEST_CASE("trails: a slot is used again once its trail has left the world; none without a store")
