@@ -240,6 +240,12 @@ std::vector<FlightLine> readFlights(const std::filesystem::path& path)
         std::string word;
         while (words >> word)
         {
+            if (word == "fly")
+            {
+                // A track's file flown live as a mission, its step records not read.
+                flight.play = false;
+                continue;
+            }
             const size_t equals = word.find('=');
             const std::string key = word.substr(0, equals);
             const std::string value = equals == std::string::npos ? std::string() : word.substr(equals + 1);

@@ -240,6 +240,9 @@ private:
     void forgetCells();
     float reachOf(const data::ObjectKind& type, int32_t mesh) const;
     bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
+    // The original's own test of an object's sphere (classic's sphereInView): in its camera's scaled space, in front
+    // by the radius and within three radii of the view's wider sides.
+    static bool inOriginalView(const ModernCamera& camera, const Vec3& centre, float radius);
     void mark(const Vec3& at, float pixels, const ModernCamera& camera);
     void model(int32_t mesh, const Frame& frame, const scene::ColourWords* colours, bool nested, const Item& item,
                int depth);

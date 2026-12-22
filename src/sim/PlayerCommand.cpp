@@ -94,6 +94,23 @@ void PlayerAircraft::command(World& world, uint8_t key)
     {
         return;
     }
+    switch (key)
+    {
+    case kKeyHome: // the flight's orders: rejoin (to every follower)
+        tellFollowers(world, kMessageRejoin, 0);
+        return;
+    case kKeyEnd: // the wingmen let go (to the first that answers)
+        tellFlight(world, kMessageOrderBugout, 0);
+        return;
+    case kKeyInsert: // the close formation toggled (to every follower)
+        tellFollowers(world, kMessageCloseFormation, 0);
+        return;
+    case kKeyDelete: // break off, then back on the route (to the first that answers)
+        tellFlight(world, kMessageOrderRoute, 0);
+        return;
+    default:
+        break;
+    }
     if (key == kKeyG)
     {
         if ((switches.on & Switches::kGear) != 0)
@@ -118,8 +135,7 @@ void PlayerAircraft::command(World& world, uint8_t key)
             world.keys.masterMode = kMasterNavigation;
         }
     }
-    // In the air also: Q the decoys (the weapons, M6c), [ and ] the flight told to attack, Home, End, Insert and Delete
-    // the flight's orders (the AI, M6b).
+    // In the air also: Q the decoys (the weapons, M6c), [ and ] the flight told to attack (the AI's targets, M6b).
 }
 
 void PlayerAircraft::eject(World& world)

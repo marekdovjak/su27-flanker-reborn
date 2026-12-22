@@ -231,7 +231,11 @@ here is how they are drawn and the multipliers.
   the cells hold them; the cockpit's subject not in the cockpit view) within their kind's draw distance times the
   objects' multiplier; the map's cells' objects within the original's cells' reach (the tiles' tree at level 4, by
   the altitude) times the multiplier (capped, `kMaxCellReach`), kept by the objects' detail (`object-detail`, the game's
-  `su27.ini` by default) as classic's; each outside the view's frustum (its sphere, widened by half) left out.
+  `su27.ini` by default) as classic's; each outside the view's frustum (its sphere, widened by half) left out, but an
+  object of the list that the original's own test keeps (`inOriginalView`: in the camera's space scaled so that the
+  wider half tangent is 1, in front by its kind's radius and within three radii past the depth across and up; wider
+  near the view's sides, **verified** 2026-12-22 by `KVOTCHUR_TURNS-outside`'s leader at the view's side, which classic
+  draws).
 - **The cells' cache** (`ModernObjects`): a cell's kept objects (place, model, heading, reach) are read from the map
   once and kept from picture to picture in a ring of 64 x 64 cells' slots (wider than the widest reach) over a pool
   of objects, emptied when full (a cell that alone does not fit is read from the map each picture) and when the
