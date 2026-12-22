@@ -1,0 +1,6 @@
+# T_S300: the track T_S300.TRK of the CD's New missions played (FM10): the player's anti-radar missiles at an S-300 site
+# (M6b step 3); its path in the game folder. The whole track: from step 324 the site takes the player and its missiles
+# as targets, its launcher fires its four missiles at them (352 to 1,248) and is empty (M6b steps 1 and 2). The ground
+# radar's point from 5,441 is the original's own noise, in the flight's noise list (verification.md "M6b's references").
+args --play "New missions/MISSIONS/Antiradar/T_S300.TRK"
+until 9833

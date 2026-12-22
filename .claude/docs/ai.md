@@ -34,12 +34,17 @@ Units: 32 world units are a metre, a step 1/16 s, a cosine 2.14, a range `>> 8` 
 A combat unit directs its own mounts by its own fire channels; a SAM site directs the launchers of its system by the
 first fire channel of each of its radars.
 
-**Read** 2026-12-22, built the same day. **Verified** by `GATTACK4` whole (`FM10`: a SAM site's scan and step, its track
-radar's channel, its launchers chosen, their launches, each step's `unit.*`, the missiles and `random.sim`).
-Only **read**, with tests on hand-worked values (`UnitFireTests.cpp`): a combat unit (its guns, its launchers, the choice
-of a mount), the reload, the cones and the sides, the branches above `FM10`. No test runs the original's own routines
-of this section (x86): open. The first recorded combat unit that fires is `SHIP1`'s ship at step 2,405, past the air
-combat that stops the flight today; M6b's step 3 records others.
+**Read** 2026-12-22, built the same day. **Verified** 2026-12-22 by flights that agree whole with the original's
+(`verification.md` "M6b's references"), each step's `unit.*`, the shells, the missiles and `random.sim`:
+
+- a SAM site: `GATTACK4` (`FM10`, five launchers) and `T_S300` (`FM10`, 9,833 steps: the player and its missiles taken as
+  targets, several slots at once, freed and taken again, four launches, the launcher empty to the end);
+- a combat unit with a gun: `ROCKETS` (`FM11`: its scan, its channel, its mount and its aim, two bursts with their
+  pauses, the target let go) and `ROCKETS_LIVE` (`FM15`: two units' targets taken and let go, no shot).
+
+Only **read**, with tests on hand-worked values (`UnitFireTests.cpp`): a combat unit's launchers, the choice among several
+mounts, the reload, the cones and the sides, a slot of another unit's mount. No test runs the original's own routines of
+this section (x86): open.
 
 ### The targets of a fire channel
 

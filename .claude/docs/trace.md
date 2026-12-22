@@ -298,7 +298,7 @@ is 0. An object reference is written as the id of the object it holds, 0 for non
 | `unit.skill` | `i32` | its skill as the load drew it (0 for a combat unit) |
 | `unit.sensor.countdown` | `i32` | its search's steps to the next scan (a combat unit, a search or early-warning radar, a search-and-track radar) |
 | `unit.channel.countdown`, `unit.channel.targets` | `i32` | its fire channel's (a combat unit's first) steps to the next track and the targets its radar type holds at once (not how many it has) |
-| `unit.channel.target` | `u16` | its channel's first target's id |
+| `unit.channel.target` | `u16` | the id of the target in its channel's first slot (0 while that slot is free, whatever the others hold) |
 | `unit.mount.rounds`, `unit.mount.countdown` | `i32` | its weapon mount's (a combat unit's first) rounds left and steps to its next try |
 | `unit.mount.target` | `u16` | its mount's target's id |
 | `unit.launch_delay` | `i32` | a combat unit's or a SAM site's steps to its next launch |

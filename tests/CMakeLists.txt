@@ -239,13 +239,15 @@ if(TARGET trace-diff)
   trace_diff_test(dump-cut 0 "Steps: .*7 steps .0..6., cut short: the game ended the flight" --dump cut.trace)
 
   # M2's gate: the reference flights, each recorded twice by the original, the same under trace-diff and the flight's
-  # noise list (verification.md "The reference flights"); M6a's and M6c's references the same way ("M6a's references",
-  # "M6c's references"). Local material in REBORN_TRACES_DIR, never committed; without the folder each test is reported
-  # as skipped.
+  # noise list (verification.md "The reference flights"); M6a's, M6c's and M6b's references the same way ("M6a's
+  # references", "M6c's references", "M6b's references"). Local material in REBORN_TRACES_DIR, never committed; without
+  # the folder each test is reported as skipped.
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS
       AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
       AIR6_LANDING SHIP1_LIVE
-      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE)
+      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE
+      ROCKETS ROCKETS_LIVE T_S300 SWEEP3 OUCH T_DSHIP PGM_1 T_A2A SWEEP1_LIVE
+      S_LEAD_LIVE SWEEP4_LIVE)
     add_test(NAME reference-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferencePair.cmake)
@@ -452,7 +454,9 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES
       AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
       AIR6_LANDING SHIP1_LIVE
-      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE)
+      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE
+      ROCKETS ROCKETS_LIVE T_S300 SWEEP3 OUCH T_DSHIP PGM_1 T_A2A SWEEP1_LIVE
+      S_LEAD_LIVE SWEEP4_LIVE)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}

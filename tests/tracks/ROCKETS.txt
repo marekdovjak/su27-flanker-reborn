@@ -1,0 +1,7 @@
+# ROCKETS: the track ROCKETS.TRK of the CD's New missions played (FM11): the player's rockets at still objects, two
+# enemy Shilkas (M6b step 3); its path in the game folder. The whole track: one Shilka takes the player at step 462,
+# fires two bursts of 16 shells at it (to 517 and 615) and lets it go at 704 (M6b steps 1 and 2). The places of two
+# impacts (objects 49 and 58) are the original's own noise, in the flight's noise list (verification.md "M6b's
+# references").
+args --play "New missions/MISSIONS/CAS/ROCKETS.TRK"
+until 1061

@@ -1,0 +1,5 @@
+# ROCKETS_LIVE: the track's file ROCKETS.TRK flown live as a mission (FM15, the split forced 0, seed 1234, its step
+# records not read), H at step 8 (M6b step 3). The whole flight: both Shilkas take the player (steps 541 and 560) and
+# let it go (640 and 672) without a shot, in a live file.
+args --mission "New missions/MISSIONS/CAS/ROCKETS.TRK" --seed 1234 --split 0 --steps 3200 --keys H@8
+until 3200

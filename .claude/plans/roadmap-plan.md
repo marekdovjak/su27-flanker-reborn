@@ -992,23 +992,24 @@ What M6b needs from the original (**read** 2026-12-22; the facts in `ai.md`, pla
 screen and `fc.point*` M6e's (`SHIP1` from 319 leaves them out until then). The drawing of the state words is here (step
 10), a weapon's own picture and sound M6c step 9's. Nothing here waits for a part not built.
 
-**The reference flights**. Existing ones first: `GATTACK4` (a SAM site at the player, whole at 515), `SWEEP1` (one AI's
-air combat), `SHIP1` and `SHIP1_LIVE` (two pairs, the orders `0xE` and `0xF`, a ship's gun and missile), `T_A2A` (three
-AI destroyed, `FM11`), `SHOW_96`. None enters the modes 5 to 9 or 12, and none has a tail gunner or an attack order. New ones,
-the shortest files that have it, twice each, the tracks at 8 times (step 3):
+**The reference flights** (`verification.md` "M6b's references", recorded in step 3). Existing ones first: `GATTACK4` (a
+SAM site at the player, whole at 515), `SWEEP1` (one AI's air combat), `SHIP1` and `SHIP1_LIVE` (two pairs, the orders
+`0xE` and `0xF`, a ship's gun and missile), `T_A2A` (three AI destroyed, `FM11`), `SHOW_96`. The new ones:
 
-| Flight | File | Mode | What it is for |
-|---|---|---|---|
-| `SWEEP3` | `SWEEP3.TRK` | `FM10` | two pairs of fighters: targets shared in a flight |
-| `T_S300` | `Antiradar/T_S300.TRK` | `FM10` | a SAM site for a whole flight: reloads, several launchers (long: to a step chosen) |
-| `OUCH` | `MISC/OUCH.TRK` | `FM11` | bombers' attack (5), their escorts |
-| `T_DSHIP` | `ANTISHIP/T_DSHIP.TRK` | `FM11` | an attack on ships (5), the ships' defence, the AWACS (9) |
-| `PGM_1` | `PINPOINT/PGM_1.TRK` | `FM11` | the missile attack (6), anti-radar (8, 7), the wingmen let go |
-| `S_LEAD_LIVE` | `S_LEAD_1.MIS` flown live | `FM15` | the player's flight: [ and ], the radio |
-| `SWEEP1_LIVE` | `SWEEP1.TRK` flown live | `FM15` | the player's missile at an AI: the missile defence (12), the claims and slots of a live file |
+| Flight | Mode | What it is for |
+|---|---|---|
+| `ROCKETS`, `ROCKETS_LIVE` | `FM11`, `FM15` | a gun unit alone against the player: no AI |
+| `T_S300` | `FM10` | a SAM site for a whole track: no AI |
+| `SWEEP3` | `FM10` | two pairs of fighters: targets shared in a flight, decoys |
+| `SWEEP1_LIVE` | `FM15` | one fighter's air combat in a live file |
+| `SWEEP4_LIVE` | `FM15` | four against four: the attack orders, targets shared, the missile defence (12), an AWACS (9) |
+| `OUCH` | `FM11` | a bomber's attack (5), escorts |
+| `T_DSHIP` | `FM11` | the AWACS (9), ten aircraft's air combat (its ships never fire, no AI attacks them) |
+| `PGM_1` | `FM11` | every attack (5, 6, 7, 8), the wingmen let go, guns and missile units that fire |
+| `S_LEAD_LIVE` | `FM15` | everything at once in a live file: 19 AI aircraft, 59 units |
 
-The rockets' waypoint (6) and the tail gunners are in long tracks only (`URBACK`; `2IFBYSEA`): checked by x86, recorded
-only if a short mission of the game proves to have them. `New missions` is the player's own folder: the tests skip without it.
+The rockets' waypoint (6) and the tail gunners are in long tracks only (`URBACK`; `2IFBYSEA`), a reload's end in none
+recorded. `New missions` is the player's own folder: the tests skip without it.
 
 The steps (1 and 2 need nothing new; 3 can go beside any; 4 before 5; 6 needs 5; 7 needs 4; 8 needs 5; 9 needs all
 before it; 10 can begin after 2):
@@ -1020,17 +1021,21 @@ before it; 10 can begin after 2):
    state words. Checked: `GATTACK4` whole, `SHIP1`'s ship as far as its aircraft agree; x86. Docs: `ai.md`, `scene.md`.
    **Done** (2026-12-22), x86 open; the state words' aims with step 10; `SHIP1`'s ship first fires past its air combat.
 3. **The references of M6b recorded** (the harness): the table's flights. Docs: `verification.md`.
+   **Done** (2026-12-22): ten flights, `T_A2A` M6d's; `T_S300`, `ROCKETS` and `ROCKETS_LIVE` whole, the others to an AI's
+   first decision.
 4. **An AI's target and weapons** (`sim`: `AiWeapons`): the radar modes, the search, the answer, the lock, the missile,
-   the gun. Checked: x86. Docs: `ai.md`.
+   the gun. Checked: x86; with step 5 `T_A2A` from step 1. Docs: `ai.md`.
 5. **Air combat** (`sim`: mode 3, the pursuit's load, the attack order in a formation, the messages 1, 6, 8, `0xE`, `0xF`,
-   `0x11`, `0x12`). Checked: `SWEEP1`, `T_A2A` whole, `SHIP1`, `SHIP1_LIVE`; x86. Docs: `ai.md`, `sim.md`.
+   `0x11`, `0x12`). Checked: `SWEEP1`, `SWEEP1_LIVE`, `T_A2A` whole, `SHIP1`, `SHIP1_LIVE`; x86. Docs: `ai.md`,
+   `sim.md`.
 6. **A missile evaded** (`sim`: `AiDefence`, mode 12, the message 7 and `0x13`, the decoys' countdown). Checked:
-   `SWEEP1_LIVE`, `SHIP1_LIVE` whole; x86. Docs: `ai.md`.
+   `SWEEP3` (its first difference, 486), `SHIP1_LIVE` whole; x86. Docs: `ai.md`.
 7. **The attacks on the ground** (`sim`: `AiAttack`, modes 5, 6, 7, 8, the claims and their event, the weapon chosen at a
-   waypoint, the pursuit's ground branch). Checked: `OUCH`, `T_DSHIP`, `PGM_1`; x86. Docs: `ai.md`.
-8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `S_LEAD_LIVE`, `T_DSHIP`; x86.
+   waypoint, the pursuit's ground branch). Checked: `OUCH`, `PGM_1`; x86. Docs: `ai.md`.
+8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `SWEEP4_LIVE`, `T_DSHIP`; x86.
    Docs: `ai.md`, `sim.md` "The keys".
-9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Docs: `ai.md`.
+9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Checked: `S_LEAD_LIVE`. Docs:
+   `ai.md`.
 10. **The picture of it** (`scene`, both renderers, `audio`): the units' antennae, the gun's bit, the turrets, F9, the
     radio's boxes, its sounds if any. Checked: `frame-*`, `modern-agree-*`; x86 for the words. Docs: `scene.md`, `render-*.md`.
 11. **Everywhere, and the phones' budget**: the new `sim-*` on every platform, the worst step of `T_DSHIP`. Docs:

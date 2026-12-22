@@ -1,0 +1,6 @@
+# SWEEP4_LIVE: the mission 4X4SWEEP.MIS of the CD's New missions flown live (FM15, the split forced 0, seed 1234), H
+# at step 8, the attack orders [ at 2,440 and 2,520 and ] at 2,960 and 3,040: the player's four against four, its
+# side's AWACS (M6b step 3); its path in the game folder. Nothing is compared yet but the head: the first difference
+# is at step 0, the AWACS's contacts and the enemy leader's air combat (M6b steps 5 and 8).
+args --mission "New missions/MISSIONS/SWEEP/4X4SWEEP.MIS" --seed 1234 --split 0 --steps 3600 --keys H@8,0x1A@2440,0x1A@2520,0x1B@2960,0x1B@3040
+until 0
