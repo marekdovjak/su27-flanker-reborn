@@ -240,7 +240,7 @@ and `0x800` off, the seat (`weapons.md` "The ejection seat"), the end code 4, it
 
 ## Not yet
 
-The radio.
+Nothing: the wingmen's radio, counted down in step 1, is `ai.md`'s.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.

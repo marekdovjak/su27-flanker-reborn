@@ -230,8 +230,13 @@ here is how they are drawn and the multipliers.
 - **Which objects** (as classic's, `render-classic.md` "The objects"): the object list's (not those on the ground,
   the cells hold them; the cockpit's subject not in the cockpit view) within their kind's draw distance times the
   objects' multiplier; the map's cells' objects within the original's cells' reach (the tiles' tree at level 4, by
-  the altitude) times the multiplier (capped, `kMaxCellReach`), kept by the objects' detail (`object-detail`, the game's
-  `su27.ini` by default) as classic's; each outside the view's frustum (its sphere, widened by half) left out, but an
+  the altitude; the cell's centre lowered `0x280` as the tree lowers it and measured in the camera's axes, as the
+  original's `approxLength3` is not the same turned: **verified** 2026-12-22 by `GATTACK4`'s tower and
+  `SHIP1_LIVE-ship`'s ship views, whose cells at the reach's edge a world-axes measure left out) times the multiplier
+  (capped, `kMaxCellReach`), each within its kind's draw distance and 1 more (the original's eye in the cell's frame
+  rounds by a unit or two of 8: an object of `GATTACK4`'s step 480 at its draw distance came out 1 farther here),
+  kept by the objects' detail (`object-detail`, the game's `su27.ini` by default) as classic's; each outside the view's
+  frustum (its sphere, widened by half) left out, but an
   object of the list that the original's own test keeps (`inOriginalView`: in the camera's space scaled so that the
   wider half tangent is 1, in front by its kind's radius and within three radii past the depth across and up; wider
   near the view's sides, **verified** 2026-12-22 by `KVOTCHUR_TURNS-outside`'s leader at the view's side, which classic
@@ -385,6 +390,9 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   step: they go between the two steps the poses are drawn between (`lagCamera`: the place straight, the look the
   shortest turn); with prediction, from the step before to the latest while the poses go on. A camera placed from
   a subject is never taken in the cockpit view.
+- **The tower's camera** (`CameraSubject::watches`, `scene.md` "The tower view"): its eye at the tower's place, or with
+  its zoom the way to the subject's smoothed position shortened by the zoom's halvings, its look along the line to that
+  position with the world's down as the camera's (squared to it), so the subject stays in the middle between the steps.
 - **The moment's other uses**: `momentSteps` and `momentFraction` give the scene's turning and blinking slots at the
   poses' moment (`scene`'s `SceneSlots::set` with a fraction, `models.md` "The scene's slots"); `timeOfDay` is the
   time of day of the step the moment lies in (the palette stays the latest frame's).

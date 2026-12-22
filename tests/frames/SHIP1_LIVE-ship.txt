@@ -1,0 +1,11 @@
+# SHIP1_LIVE-ship: the mission SHIP1.MIS flown live as SHIP1_LIVE (FM15, the split forced 0, seed 1234, H at step 8)
+# in the ships' view F8 from step 0 (M6e step 7): the camera's place on the ship moved forward and up by numpad 7 and 9,
+# the next ship at 1,000, back and down by 3 and 1, all three reset by 5, numpad * nearer four times from 2,000. The
+# pictures' ratchet (verification.md "The pictures' ratchet"), never raised. 2026-12-22, M6e step 7: every camera the
+# original's (every input of the 39 frames), the status line too; the world apart where the ships' antennas and guns turn
+# to their targets in the original and stay at rest here until M6b step 10: up to 58 pixels to step 2,000, 357 to 451 at
+# 2,080 to 2,240, 11,988 at 2,320 (the gun turret beside the camera); the rest a polygon's point by 1 beyond the two
+# recordings' own noise (1 to 4 pixels).
+args --mission SHIP1.MIS --steps 3200 --seed 1234 --split 0 --keys H@8,NumPad7@400,NumPad7@480,NumPad7@560,NumPad9@640,NumPad9@720,F8@1000,NumPad3@1200,NumPad1@1300,NumPad5@1800,Multiply@2000,Multiply@2010,Multiply@2020,Multiply@2030 --view ship
+allow 11988
+allow-final 11988

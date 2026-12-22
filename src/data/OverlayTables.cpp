@@ -102,7 +102,8 @@ std::optional<OverlayTables> readOverlayTables(std::span<const uint8_t> fsim)
     {
         ok = textAt(*image, kSideTextsAddress + static_cast<uint32_t>(8 * i), t.sideTexts[i]);
     }
-    ok = ok && textAt(*image, kNoSideTextAddress, t.noSide) && textAt(*image, kNoNameTextAddress, t.noName);
+    ok = ok && textAt(*image, kNoSideTextAddress, t.noSide) && textAt(*image, kNoNameTextAddress, t.noName) &&
+         textAt(*image, kBlankNameAddress, t.blankName);
     for (size_t i = 0; ok && i < kHudFormats; ++i)
     {
         ok = textAt(*image, kHudFormatsAddress + static_cast<uint32_t>(4 * i), t.hudFormats[i]);

@@ -18,6 +18,9 @@
     <ClCompile Include="..\..\src\scene\ChaseView.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\scene\TowerView.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\scene\Padlock.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>

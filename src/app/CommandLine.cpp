@@ -403,15 +403,15 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
     }
     if (flight && options.view)
     {
-        // With a flight --view names the view flown in: only the outside view for now.
-        if (options.viewFile != "outside")
+        // With a flight --view names the view flown in, chosen at the first step.
+        options.viewKeys = std::string(sim::startViewKeys(options.viewFile));
+        if (options.viewKeys.empty())
         {
-            error = "--view with a flight takes outside: --view outside";
+            error = "--view with a flight takes outside, tower, ground, chase or ship: --view outside";
             return false;
         }
         options.view = false;
         options.viewFile.clear();
-        options.outsideView = true;
     }
     if (!options.play.empty() && !options.mission.empty())
     {
@@ -536,9 +536,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--pictures needs a flight";
         return false;
     }
-    if (options.outsideView && !options.controlsFrom.empty())
+    if (!options.viewKeys.empty() && !options.controlsFrom.empty())
     {
-        error = "--view outside and --controls-from: the view's key and the trace's controls, one script at a time";
+        error = "--view <view> and --controls-from: the view's key and the trace's controls, one script at a time";
         return false;
     }
     if (!options.mission.empty() && (options.headless || options.modernPictures) && options.steps < 0 &&
@@ -558,7 +558,7 @@ const char* usage()
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
            "              [--debriefing <file>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
-           "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
+           "              [--view <view>] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
            "              [--smooth off|interpolate|predict] [--frame-times <file>]\n"
            "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
@@ -569,7 +569,7 @@ const char* usage()
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
-           "       (both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside])\n"
+           "       (both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view <view>])\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) --pictures <folder> --picture-steps\n"
            "              <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [the headless options]\n"
            "              (the modern pictures beside the classic frames, drawn in a hidden window)\n"
@@ -616,7 +616,8 @@ const char* usage()
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
-           "  --view outside    with a flight: the outside view chosen at the first step (the key F2)\n"
+           "  --view <view>     with a flight: the view chosen at the first step: outside (the key F2), tower (F3),\n"
+           "                    ground (F4), chase (F6), ship (F8)\n"
            "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"

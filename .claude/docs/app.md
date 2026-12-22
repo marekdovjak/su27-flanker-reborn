@@ -65,7 +65,7 @@ reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] 
        [--size <w>x<h>]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--debriefing <file>]
-       [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
+       [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
        [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
@@ -75,7 +75,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
-both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]
+both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
                                                      (the modern pictures beside the classic frames)
@@ -160,8 +160,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   With `--renderer modern` and without `--headless` the flight runs as headless and the modern picture of each frame's
   snapshot is written beside it ("The modern pictures"); `--press`, `--display-clock`, `--irregular-refreshes`,
   `--frame-times`, `--capture` and `--fullscreen` are refused with it (exit 2).
-- `--view outside` (with a flight): the outside view chosen at the first step (the key `F2` at step 0, before the
-  script's keys; not with `--controls-from`). Any other view with a flight: exit 2.
+- `--view <view>` (with a flight): the view chosen at the first step, its key at step 0 before the script's keys
+  (`sim::startViewKeys`): `outside` `F2`, `tower` `F3`, `ground` `F4`, `chase` `F6`, `ship` `F8`; not with
+  `--controls-from`. Any other word with a flight: exit 2. `reborn-headless` and the Symbian program take the same.
 - `--renderer modern|classic` (a flight in the window): the picture at the start, above the settings' `renderer`;
   anything else: exit 2.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the

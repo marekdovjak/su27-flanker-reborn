@@ -4,6 +4,7 @@
 #include "scene/Instruments.h"
 #include "scene/Scene.h"
 #include "scene/TextFormat.h"
+#include "sim/GroundObjects.h"
 #include "sim/World.h"
 
 namespace reborn::scene
@@ -240,12 +241,19 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     else
     {
         // The player's aircraft is named by its callsign: none set (the references' runs show none); another
-        // aircraft by its type's name (an aircraft's own name: none set), a weapon by its name; a ground object:
-        // planned (M6e, its views).
+        // aircraft by its type's name (an aircraft's own name: none set), a weapon by its name; a ground unit by its
+        // type's name, a still ground object by the objects' own name.
         std::string_view name = t.noName.view();
         if (const sim::Weapon* weapon = looked->weapon())
         {
             name = weapon->type(world).nameText();
+        }
+        else if (const sim::GroundObject* ground = looked->groundObject())
+        {
+            const auto& types = world.game.groundUnits.types;
+            name = !ground->isUnit()     ? t.blankName.view()
+                   : ground->type < types.size() ? types[ground->type].nameText()
+                                                 : t.blankName.view();
         }
         else if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
         {
@@ -301,14 +309,27 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     case ViewKind::Cockpit:
         cockpit(list, data, pictures, views, shown, world);
         break;
+    case ViewKind::Tower:
+        // The tower's line names the subject it looks at.
+        drawStatusLine(list, data, views.current, world, views.subject.get(), world.game.trigTables());
+        break;
     case ViewKind::Outside:
         drawStatusLine(list, data, views.current, world, views.outside.object.get(), world.game.trigTables());
+        break;
+    case ViewKind::Ground:
+        drawStatusLine(list, data, views.current, world, views.ground.object.get(), world.game.trigTables());
         break;
     case ViewKind::OutsidePlus:
         drawStatusLine(list, data, views.current, world, views.outsidePlus.object.get(), world.game.trigTables());
         break;
+    case ViewKind::Chase:
+        drawStatusLine(list, data, views.current, world, views.chase.object.get(), world.game.trigTables());
+        break;
     case ViewKind::ChasePlus:
         drawStatusLine(list, data, views.current, world, views.chasePlus.object.get(), world.game.trigTables());
+        break;
+    case ViewKind::Ship:
+        drawStatusLine(list, data, views.current, world, views.ship.object.get(), world.game.trigTables());
         break;
     case ViewKind::None:
         break;

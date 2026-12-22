@@ -89,6 +89,7 @@ add_executable(reborn_unit_tests
   unit/scene/InstrumentsTests.cpp
   unit/scene/PadlockTests.cpp
   unit/scene/WeaponViewsTests.cpp
+  unit/scene/OtherViewsTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
@@ -414,11 +415,12 @@ if(TARGET frame-diff)
   frame_diff_test(within-without-rgb-both 2 "--within needs --rgb-both" --rgb --within 2 a.bmp rgb-same.bmp)
 
   # M4's reference frames, each flight recorded twice by the original: the two runs the same in what they agree on
-  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"); M6a's and M6c's the same way.
+  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"); M6a's, M6c's and M6e's the same
+  # way.
   # Local material, never committed; without it each test is reported as skipped.
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6 AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside
-      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside)
+      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship)
     add_test(NAME reference-frames-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferenceFrames.cmake)
@@ -531,11 +533,12 @@ endif()
 # (AIR6_ROUTE, KVOTCHUR_TURNS and their outside views) have frame-* and app-frame-* from M6a step 1, their modern-* with
 # M6a step 9; AIR6's and its outside view's from M6c step 3, its player's navigation (verification.md "M6a's
 # references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9 (what their files
-# say, tools/FramesUntil.cmake; verification.md "M6c's references").
+# say, tools/FramesUntil.cmake; verification.md "M6c's references"). M6e step 7's views (GATTACK4 in its own views,
+# SHIP1_LIVE-ship in F8) from their recording.
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside
-      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside)
+      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>
