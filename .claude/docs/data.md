@@ -117,6 +117,13 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
 | the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
 
+**Planned** (M6c step 2, `avionics.md`, `weapons.md`; **read** 2026-12-22): the weapon types whole (the head and the
+tails by category: the guns' and rockets' muzzle speed and ranges, the bombs' burst height, the missiles' ranges,
+speeds, flight time, turn limit, seeker, guidance word, collision flags and motor table; the warheads), the stations'
+layouts (the aircraft type's `+0x5B`), the player's radar's numbers (`0x4638F8`..`0x463922`), the approach speeds
+(`0x462B58`), the master modes' preferred weapons, the explosions'
+effects by the warhead's kind, the crash's warhead (`0x4663C8`), the R-27s' later motor table (`0x466AB0`).
+
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
 original's own routines read them and give the same results as `core` given what `readTrigTables` read).
 

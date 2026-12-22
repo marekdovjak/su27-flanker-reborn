@@ -333,6 +333,53 @@ original's eight places; the sides above 4 never have a table):
 The still objects (`sim.md` "Ground objects and units") stay out of the trace: the ids of the objects after them and
 the frames check them.
 
+### The avionics' and the weapons' fields
+
+**Planned** (M6c step 1, `roadmap-plan.md`): the recorder writes them, this program's simulation as M6c's steps land,
+named so that `trace-diff` names the player's first wrong avionics value or a weapon's (`avionics.md`, `weapons.md`).
+The types are the widths the original keeps; an object reference is the id it holds (0 none); a field of another
+class's object is 0.
+
+Step fields, after the contacts:
+
+| Name | Type | What |
+|---|---|---|
+| `fc.master_mode`, `nav.mode` | `i32` | the master mode (0 НАВ .. 5 ШЛЕМ) and НАВ's submode |
+| `fc.flags`, `fc.radar_mode`, `fc.aim_mode` | `u16`, `u8`, `u8` | the radar's and the EOS's bits, the gun mode, the ripple; the two modes |
+| `fc.contact_count`, `fc.current_contact`, `fc.contacts.hash` | `i16`, `i16`, `u32` | the contacts in use, the current one, FNV-1a (as the sides' contacts) over each contact's id and blip |
+| `fc.target`, `fc.ground_target` | `u16` | the lock's and the aim point's object |
+| `fc.scan_clock`, `fc.last_shot_clock` | `u32` | the next scan's and the last shot's clock |
+| `fc.direction.*`, `fc.distance`, `fc.closing_speed`, `fc.crossing_rate`, `fc.aspect`, `fc.off_nose` | `i16`, `i32`, `i16` | to the target or the aim point |
+| `fc.min_range`, `fc.max_range`, `fc.flight_time`, `fc.can_fire` | `i16`, `i16`, `i32`, `i16` | the weapon's zone, the time of flight, may fire |
+| `fc.azimuth`, `fc.elevation`, `fc.zone.*`, `fc.mark.*`, `fc.aim_mark.*`, `fc.look.*` | `i16` | the target's body angles, its place in the zone, the HUD's marks, the look angles |
+| `fc.target_filter`, `fc.ground_step`, `fc.point_seen`, `fc.point.*`, `fc.cursor.*`, `fc.point_angles.*` | `i16`, `i32` | the seeker's kinds; the ground radar |
+| `fc.line_of_sight`, `fc.seeker_limit`, `fc.seeker_axis.*`, `fc.aim_point.*` | `i16`, `i32` | the seeker |
+| `fc.rounds`, `fc.ready_stations`, `fc.selected_stations`, `fc.hud_symbols` | `i16`, `u16`, `u16`, `u32` | the selection; what the HUD is asked to show |
+| `nav.landing_phase`, `nav.airfield`, `nav.leg_course`, `nav.director.bank`, `.pitch` | `i32`, `i16` | the landing's phase, the home airfield, the HSI's leg, the director |
+| `nav.wanted.speed`, `.altitude`, `.course`, `nav.altitude_error`, `nav.distance`, `nav.course_error`, `nav.localizer`, `nav.glide_path`, `nav.lateral`, `nav.flare_timer` | `i16`, `i32` | what it steers to and how far off |
+| `player.stations.selected`, `player.stations.selected_station` | `i16` | the selected weapon's type (0 none) and station |
+| `player.decoys.count`, `player.decoys.next_clock` | `i32` | the decoys left and when the next may go |
+| `player.ecm` | `u8` | the player's ECM byte (the key, the pod, the level) |
+| `still.count`, `still.hash` | `i32`, `u32` | the still objects in the world and FNV-1a over each one's id, kind, flags and health in their list's order: a still object damaged or destroyed |
+
+Object fields, after the trails':
+
+| Name | Type | What |
+|---|---|---|
+| `ecm` | `u8` | the object's ECM byte (every object) |
+| `stores.emptied`, `stores.hash` | `u16`, `u32` | an aircraft's stations emptied and FNV-1a over the 12 counts and weapon types |
+| `weapon.type`, `weapon.shooter`, `weapon.age`, `weapon.lifetime` | `u8`, `u16`, `i32` | a shell's, rocket's, bomb's or missile's type, shooter, age and time left |
+| `weapon.fine.*` | `i32` | a shell's or rocket's fine velocity; a bomb's vertical one in `.y` |
+| `weapon.collision.countdown`, `.flags`, `.ground_in`, `.tile_objects_in`, `.objects_in` | `i16`, `u8` | its collision check |
+| `bomb.state`, `bomb.direction.*`, `bomb.terminal_vy`, `bomb.pitch_rate`, `bomb.deceleration`, `bomb.horizontal_speed`, `bomb.slow_steps`, `bomb.release.*` | `i16`, `i32` | a bomb's curve |
+| `missile.state`, `missile.target`, `missile.owner`, `missile.target_distance`, `missile.hold_height`, `missile.terrain_in`, `missile.motor` | `u16`, `i32` | a missile's guidance; `missile.motor` its motor table's entry index |
+| `effect.age`, `effect.lifetime`, `effect.scale`, `effect.drag`, `effect.fine.*` | `i32` | an effect's (decoys, the drag chute, dropped stores, the hits' effects) |
+| `plume.object`, `plume.size`, `plume.age` | `u16`, `i16`, `i16` | a smoke plume's |
+
+What the drawing writes stays out (the projectile's and the effects' state words are the picture's). The tracks are
+recorded at 8 times the speed and once at the normal speed too: the ground point and the sun are the picture's
+(`avionics.md` "What the picture writes").
+
 ## Versions and how the format grows
 
 The version in the file's head is the only one a reader reads (`kTraceVersion`); a trace of another version is

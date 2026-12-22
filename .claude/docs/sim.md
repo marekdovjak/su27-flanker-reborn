@@ -976,6 +976,19 @@ wingman's target (the top leader the player's, or without a target: M6b, M6c); t
 trails, the airfields' approach and claim and the collision check read no version: live flight differs there only by
 the moves above.
 
+## The avionics and the weapons
+
+**Planned** (M6c, `.claude/plans/roadmap-plan.md`; **read** 2026-12-22). The player's update runs the master-mode
+and "next" buttons, then the navigation's step in НАВ or the fire control's in the other master modes, before the
+controls with the autopilot (`avionics.md` "Where it runs"); the fire control's trigger releases the stations' stores
+as objects of the list. The shells, rockets, bombs, missiles, effects and smoke plumes are objects that step as any
+(their 1/16 s step, a missile's and a shell's moves at both modes of time), add their trails and effects, and go off
+through the explosion, whose damage to the map cells' objects schedules their destruction as events (`weapons.md`).
+They send the messages 1 (locked), 3 (searched), 7 (a missile on its way) and 8 (tracked) to their targets, the
+sound's requests 10..16 ("The sound's requests"), and read from the picture the look angles, the padlock, the
+ground point and the sun ("What the simulation reads from the picture"). Their fields in the trace: `trace.md` "The
+avionics' and the weapons' fields".
+
 ## A flight run headless
 
 `runFlight` (`src/sim/HeadlessFlight.h`) is a flight without a window, the same in every program that runs one:
