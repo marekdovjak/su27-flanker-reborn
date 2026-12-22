@@ -360,7 +360,7 @@ int32_t AiAircraft::modeLanding(World& world)
     {
         aiFlags |= kAiFollowsTerrain;
     }
-    trimAlpha = sar(sub(800, int32_t{indicatedSpeed}), 2);
+    trimAlpha = sar(sub(int32_t{800}, int32_t{indicatedSpeed}), 2);
     switch (modeStep)
     {
     case kLandingApproach:

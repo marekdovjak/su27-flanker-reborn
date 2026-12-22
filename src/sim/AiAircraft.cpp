@@ -240,7 +240,7 @@ int32_t AiAircraft::runMode(World& world)
 void AiAircraft::slowPart(World& world)
 {
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
-    reactionTime = shl(0x10, skillShift & 0x1F);
+    reactionTime = shl(int32_t{0x10}, skillShift & 0x1F);
     if (fuel < 10 && fuel != 0)
     {
         // Short of fuel (the radio's call: M6b): to the route's last point.
@@ -281,7 +281,7 @@ void AiAircraft::slowPart(World& world)
     const int32_t base = sar(mul(type.ai.pitchRate, root), 12);
     pitchLimitBase = base;
     pitchLimit = base;
-    const int32_t corner = add(type.ai.cornerSpeed, shl(0xC, skillShift & 0x1F));
+    const int32_t corner = add(type.ai.cornerSpeed, shl(int32_t{0xC}, skillShift & 0x1F));
     pitchLimit = corner > speed ? quotient(mul(speed, base), corner) : quotient(mul(corner, base), speed);
     int32_t limit = pitchLimit;
     if (limit <= kLeastPitchLimit)
@@ -697,7 +697,7 @@ int32_t AiAircraft::terrainAhead(World& world, int32_t steepest, int32_t& height
         else if (steepestRate < steepest && steepestIndex != 0)
         {
             result = sar(mul(quotient(shl(int32_t{static_cast<int16_t>(steepestIndex * 4 + 2)}, 14), speed),
-                             sub(0x4000, quotient(shl(int32_t{steepestRate}, 14), steepest))),
+                             sub(int32_t{0x4000}, quotient(shl(int32_t{steepestRate}, 14), steepest))),
                          14);
             if (result > 0x9F)
             {
