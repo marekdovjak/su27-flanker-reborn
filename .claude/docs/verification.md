@@ -764,7 +764,7 @@ M6a's reference flights too (M6a step 10): every flight of `tests/tracks/` with 
 three; `AIR6`, `KVOTCHUR`, `AEROS_D`, `SHOW_96`, `SHIP1`, `GATTACK4`, `SWEEP1`, `AIR6_ROUTE`, `KVOTCHUR_TURNS`,
 `AIR6_LANDING`, `SHIP1_LIVE`), each to its gate step, and the frames of `AIR6_ROUTE` and `KVOTCHUR_TURNS` in both
 views. **Verified** 2026-12-22: all fourteen flights equal their references up to their gate steps (`trace-diff` exit 0,
-no noise; on Symbian the tracks flown with `--steps` at their gate step) and all 348 frames of the ten flights of
+no noise; on Symbian the tracks flown with `--steps` one past their gate step, so a whole track ends by itself) and all 348 frames of the ten flights of
 pictures are the same byte for byte as Windows x64 Release's, with MSVC x64 Release and Debug, GCC and Clang on Linux,
 A and B in EKA2L1 and on the 808. Not yet run: the E7 (it did not answer on the network that night) and the Mac (off
 the network): the next `tools/check.sh` with `--phone` for the E7 and `--mac`. And every build plays the seven

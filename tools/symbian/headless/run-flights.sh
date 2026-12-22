@@ -4,7 +4,7 @@
 # traces brought back and compared here with the references (tests/tools/SimFlight.cmake, the steps tests/tracks/
 # names), the slowest step of each flight reported (verification.md "Performance"). The flights: every one of
 # tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
-# them, are left out), a track flown only to its gate step (its `until`: the trace stays small). Then the flights of
+# them, are left out), a track flown only one step past its gate (its `until`: the trace stays small). Then the flights of
 # pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\)
 # and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
 # verification.md "Determinism across builds"), the world's and the overlay's drawing timed. Then the budget's flights:
@@ -112,7 +112,8 @@ for flight in "${flights[@]}"; do
     [ -n "$reference" ] || { echo "$flight: not in the manifest" >&2; exit 2; }
     args=$(tr -d '\r' < "$repo/tests/tracks/$flight.txt" | sed -n 's/^args //p')
     until=$(tr -d '\r' < "$repo/tests/tracks/$flight.txt" | sed -n 's/^until //p')
-    line=$(symbian_line "$args" "$until") || exit 2
+    # One step past the gate: a track whose gate is its whole length (AEROS_D) then ends by itself, as its reference.
+    line=$(symbian_line "$args" "${until:+$((until + 1))}") || exit 2
     if [ "${line/@reference/}" != "$line" ]; then
         # The reference's head (its blocks before the first step): the scripted controls, without the recorded steps.
         "$py" -I - "$traces/$reference" "$base/Test/Controls/$flight.trace" <<'PYTHON'
