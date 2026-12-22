@@ -387,14 +387,16 @@ through). With MSVC on x64 the build enables MASM and adds the tests that compar
 on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures, fonts and
 time windows, `sim`'s ground and flight model and `render/classic`'s rasteriser and 3D pipeline (`render-classic.md`
 "Tests") with the original's routines (`OriginalCall.asm` assembled with
-`/safeseh`, which x86 links need; `core.md` "Tests"). **On x86 the program runs in six parts at the same time**, a
-`ctest` each: `unit` (the cases without the original's routines) and `unit-original-ai`, `-fire-control`, `-pipeline`,
-`-math` and `-rest` by source file. The original keeps its state at fixed addresses, so one program runs one case at a
-time only; a program each has its own. The parts' lists in `tests/CMakeLists.txt` are the build's source lists too: a
-new file of `tests/unit/fsimcode/` goes into a part (the shortest one), or it is not built, and `unit-parts`
-(`tests/tools/UnitParts.cmake`) checks that the parts' cases add up to all of the program's. Measured 2026-12-22 on
-the developer's notebook beside another build: the parts 84 to 116 s each, 628 s one after another; the whole x86
-`ctest -j 4` with them 201 s. By hand the same filters:
+`/safeseh`, which x86 links need; `core.md` "Tests"). **The program runs in parts at the same time**, a
+`ctest` each (`tests/CMakeLists.txt`): `unit-tracks-1` to `-4`, every track of the game folder played to its end
+(`WorldGameTests.cpp`, a quarter each, dealt out by the files' size); on x86 also `unit-original-ai`, `-fire-control`,
+`-pipeline`, `-math` and `-rest`, the cases with the original's routines by source file; `unit`, all the rest. The
+original keeps its state at fixed addresses, so one program runs one of its cases at a time only; a program each has
+its own. The x86 parts' lists are the build's source lists too: a new file of `tests/unit/fsimcode/` goes into a part
+(the shortest one), or it is not built, and `unit-parts` (`tests/tools/UnitParts.cmake`) checks that the parts' cases
+add up to all of the program's. Measured 2026-12-22 on the developer's notebook beside other work: on x86 the
+original's parts 84 to 124 s each and the tracks' 16 to 37 s (104 s as one case), the whole `ctest -j 4` 201 s before
+the tracks were dealt out, against 628 s of the unit cases alone one after another. By hand the same filters:
 `reborn_unit_tests --source-file=*fsimcode?AiOriginalTests.cpp`. `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by

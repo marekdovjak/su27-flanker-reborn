@@ -170,24 +170,33 @@ reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
 # needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.
 target_compile_options(reborn_unit_tests PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:$<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>>")
-# One ctest, `unit`; on Windows x86 in parts: `unit` without the original's routines, `unit-original-<part>` with them
-# (the files' lists above), started before the short tests (COST); `unit-parts` checks that no case is left out.
+# In parts at the same time, a ctest each, started before the short tests (COST): `unit-tracks-<n>`, the game's tracks
+# played to their end, a quarter each; on Windows x86 `unit-original-<part>`, the original's routines (the files' lists
+# above); `unit` all the rest. `unit-parts` checks that no case is left out.
+set(unit_track_parts 4) # unit/sim/WorldGameTests.cpp kTrackParts
+set(unit_rest "--test-case-exclude=*tracks played to their end*")
 if(fsimcode_parts)
-  set(unit_filters "--source-file-exclude=*fsimcode*")
-  add_test(NAME unit COMMAND reborn_unit_tests ${unit_filters})
-  set_tests_properties(unit PROPERTIES COST 1000 TIMEOUT 900)
-  foreach(part IN LISTS fsimcode_parts)
-    list(TRANSFORM fsimcode_${part} REPLACE "^(.+)$" "*fsimcode?\\1OriginalTests.cpp" OUTPUT_VARIABLE files)
-    list(JOIN files "," files)
-    add_test(NAME unit-original-${part} COMMAND reborn_unit_tests "--source-file=${files}")
-    set_tests_properties(unit-original-${part} PROPERTIES COST 1000 TIMEOUT 900)
-    string(APPEND unit_filters "|--source-file=${files}")
-  endforeach()
-  add_test(NAME unit-parts COMMAND ${CMAKE_COMMAND} "-DTESTS=$<TARGET_FILE:reborn_unit_tests>"
-    "-DPARTS=${unit_filters}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/UnitParts.cmake)
-else()
-  add_test(NAME unit COMMAND reborn_unit_tests)
+  list(APPEND unit_rest "--source-file-exclude=*fsimcode*")
 endif()
+add_test(NAME unit COMMAND reborn_unit_tests ${unit_rest})
+set(unit_parts unit)
+list(JOIN unit_rest "@" unit_filters)
+foreach(part RANGE 1 ${unit_track_parts})
+  set(filter "--test-case=*tracks played to their end*part ${part} of ${unit_track_parts}")
+  add_test(NAME unit-tracks-${part} COMMAND reborn_unit_tests ${filter})
+  list(APPEND unit_parts unit-tracks-${part})
+  string(APPEND unit_filters "|${filter}")
+endforeach()
+foreach(part IN LISTS fsimcode_parts)
+  list(TRANSFORM fsimcode_${part} REPLACE "^(.+)$" "*fsimcode?\\1OriginalTests.cpp" OUTPUT_VARIABLE files)
+  list(JOIN files "," files)
+  add_test(NAME unit-original-${part} COMMAND reborn_unit_tests "--source-file=${files}")
+  list(APPEND unit_parts unit-original-${part})
+  string(APPEND unit_filters "|--source-file=${files}")
+endforeach()
+set_tests_properties(${unit_parts} PROPERTIES COST 1000 TIMEOUT 900)
+add_test(NAME unit-parts COMMAND ${CMAKE_COMMAND} "-DTESTS=$<TARGET_FILE:reborn_unit_tests>"
+  "-DPARTS=${unit_filters}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/UnitParts.cmake)
 
 # tools/trace-diff on traces and noise lists written by reborn_trace_samples (the fixture), each case with its exit code
 # and the line it must print (tools/ExpectExit.cmake; .claude/docs/trace.md "trace-diff").

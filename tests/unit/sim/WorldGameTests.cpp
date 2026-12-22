@@ -374,7 +374,13 @@ TEST_CASE("world (game): the instruments' lamps and the g-meter's marks by the s
     CHECK(player.mostLoad >= 0x80);
 }
 
-TEST_CASE("world (game): every track played to its end with its records")
+namespace
+{
+// Every track of the game folder played to its end with its records, a quarter of them: the largest first, dealt out in
+// turn, so that the quarters take about the same time. A ctest each (tests/CMakeLists.txt, unit-tracks-<n>), together
+// every track.
+constexpr size_t kTrackParts = 4;
+void playTracksOfPart(size_t part)
 {
     if (kGameDir == nullptr)
     {
@@ -383,11 +389,18 @@ TEST_CASE("world (game): every track played to its end with its records")
     }
     Game& g = game();
     REQUIRE(g.result.error == GameDataError::None);
+    std::vector<std::filesystem::path> files = gameFiles(".TRK");
+    std::sort(files.begin(), files.end(), [](const std::filesystem::path& a, const std::filesystem::path& b) {
+        const auto sizeA = std::filesystem::file_size(a);
+        const auto sizeB = std::filesystem::file_size(b);
+        return sizeA != sizeB ? sizeA > sizeB : a < b;
+    });
     size_t played = 0;
     size_t quit = 0;
     size_t passedBy = 0;
-    for (const std::filesystem::path& path : gameFiles(".TRK"))
+    for (size_t i = part; i < files.size(); i += kTrackParts)
     {
+        const std::filesystem::path& path = files[i];
         INFO(path.string());
         const std::optional<std::vector<uint8_t>> bytes = readFile(path);
         REQUIRE(bytes.has_value());
@@ -432,7 +445,29 @@ TEST_CASE("world (game): every track played to its end with its records")
     }
     MESSAGE(played, " tracks played to their end, ", quit, " of them by their own quit; ", passedBy,
             " passed by the clock in a world left empty (AI aircraft past its pool)");
-    CHECK(played >= 22);
+    // The game's own 22 tracks at least, this part's share of them.
+    CHECK(played >= (22 + kTrackParts - 1 - part) / kTrackParts);
+}
+} // namespace
+
+TEST_CASE("world (game): tracks played to their end with their records, part 1 of 4")
+{
+    playTracksOfPart(0);
+}
+
+TEST_CASE("world (game): tracks played to their end with their records, part 2 of 4")
+{
+    playTracksOfPart(1);
+}
+
+TEST_CASE("world (game): tracks played to their end with their records, part 3 of 4")
+{
+    playTracksOfPart(2);
+}
+
+TEST_CASE("world (game): tracks played to their end with their records, part 4 of 4")
+{
+    playTracksOfPart(3);
 }
 
 TEST_CASE("world (game): every mission flown and every track played loads and steps")
