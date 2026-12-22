@@ -56,7 +56,7 @@ public:
     int16_t lastFade = 0;
     int16_t lastGlare = 0;
     bool fixedPalette = false;
-    uint32_t updates = 0; // the palette set again
+    uint32_t updates = 0; // the palette set again from the game's colours (not the fixed palette)
     // The map's and the clock's colours (FSIM.LBB's, data::MapTables), set by the scene.
     std::array<data::Rgb, data::GamePalette::kColours> fixedColours{};
 

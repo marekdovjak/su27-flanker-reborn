@@ -124,8 +124,8 @@ void ScreenPalette::update(const sim::TimeOfDayState& timeOfDay, bool coloursCha
         if (!fixedPalette)
         {
             fixedPalette = true;
+            // Its own routine's, not counted with the game's colours' (`updates`).
             colours = fixedColours;
-            ++updates;
         }
         return;
     }
