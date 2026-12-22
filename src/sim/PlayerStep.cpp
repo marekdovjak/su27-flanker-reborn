@@ -514,7 +514,7 @@ int32_t PlayerAircraft::update(World& world)
         fireControl.step(world);
     }
     controls.update(*this, world.input, world.game.trigTables());
-    // (The wingmen's radio: M6b.)
+    world.radio.tick();
     radarWarningStep(world);
     if ((world.clock & 3) == 0)
     {

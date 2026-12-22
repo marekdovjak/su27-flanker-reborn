@@ -70,6 +70,7 @@ constexpr int32_t kShortestFlight = 0x70;
 constexpr int32_t kLongestFlight = 0x3C0;
 
 constexpr int32_t kShellSteps = 0x50;
+constexpr int32_t kTurretBehind = -0x2924; // a target nearer the nose than this cosine: the turret straight back
 
 int16_t lowWord(int32_t value)
 {
@@ -341,7 +342,36 @@ void AiAircraft::lockAndLaunch(World& world)
     }
     missileTime = flight;
     stations.launch(world, *this, from, target.get());
-    // (The radio's call: with the radio, M6b step 8.)
+    radioSay(world, *this, kCallGuidedAway);
+}
+
+bool AiAircraft::turretAim(const World& world, int16_t& azimuth, int16_t& elevation) const
+{
+    const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
+    const Station& gun = stations.station[0];
+    if ((type.flags & kTypeTailGunner) == 0 || static_cast<uint16_t>(gun.count) == 0)
+    {
+        return false;
+    }
+    azimuth = 0;
+    elevation = 0;
+    const SimObject* const at = target.get();
+    // (No weapon at the station: the original reads through none, never so.)
+    if (at == nullptr || at == this || targetCos > kTurretBehind || gun.weapon < 0)
+    {
+        return true;
+    }
+    // The lead from the gun's place, in its own axes.
+    const Vector3s place = toOuter(pose.axes, world.game.weapons.stationLayouts[typeIndex].places[0]);
+    const Vector3i muzzle = core::fixed::add(pose.position, Vector3i{place.x, place.y, place.z});
+    Vector3s along{};
+    gunLead(along, muzzle, world.game.weapons.types[static_cast<size_t>(gun.weapon)].muzzleSpeed(), *at, *this);
+    const Vector3s inner = toInner(pose.axes, along);
+    const TrigTables& trig = world.game.trigTables();
+    azimuth = static_cast<int16_t>(arctangent(trig, inner.z, -int32_t{inner.x}));
+    elevation =
+        static_cast<int16_t>(arctangent(trig, -int32_t{inner.y}, static_cast<int32_t>(length2(inner.x, inner.z))));
+    return true;
 }
 
 void AiAircraft::fireGun(World& world)
@@ -366,7 +396,8 @@ void AiAircraft::fireGun(World& world)
     const Vector3i muzzle = core::fixed::add(pose.position, Vector3i{place.x, place.y, place.z});
     Vector3s along{};
     gunLead(along, muzzle, world.game.weapons.types[slot].muzzleSpeed(), at, *this);
-    // (The radio's call: with the radio, M6b step 8. The rounds are never counted: the original's.)
+    radioSay(world, *this, kCallGun);
+    // (The rounds are never counted: the original's.)
     if (Shell* shell = world.newShell(); shell != nullptr)
     {
         shell->makeAimed(world, along, muzzle, slot, this, kShellSteps);

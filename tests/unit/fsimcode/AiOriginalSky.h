@@ -1,7 +1,8 @@
-// The small sky of AiCombatOriginalTests.cpp and AiAttackOriginalTests.cpp (Windows x86, with REBORN_GAME_DIR;
-// .claude/docs/ai.md "What verifies the AI aircraft's part"): five AI aircraft in flights of both sides, the player,
-// two missiles and, for the attacks, ground objects, the same in the original's layout and in this code's, the
-// original's routines it calls led here, and the comparison of one routine over many random skies.
+// The small sky of AiCombatOriginalTests.cpp, AiAttackOriginalTests.cpp and AiOrdersOriginalTests.cpp (Windows x86,
+// with REBORN_GAME_DIR; .claude/docs/ai.md "What verifies the AI aircraft's part"): five AI aircraft in flights of both
+// sides, the player, two missiles and, for the attacks, ground objects, the wingmen's radio, the same in the original's
+// layout and in this code's, the original's routines it calls led here, and the comparison of one routine over many
+// random skies.
 #pragma once
 
 #include "core/Pose.h"
@@ -55,11 +56,11 @@ constexpr uint32_t kReceive = 0x439250;        // (message*)
 constexpr uint32_t kAirCombat = 0x40F5B0;      // ()
 constexpr uint32_t kEvade = 0x424190;          // (missile*)
 constexpr uint32_t kMissileDefence = 0x423B30; // ()
+constexpr uint32_t kPlayerReceive = 0x453CE0;  // the player's (message*): a wingman's message passed on to it
 // The routines led here.
 constexpr uint32_t kFindObject = 0x42E490;   // cdecl (id)
 constexpr uint32_t kLineOfSight = 0x4127A0;  // cdecl (from*, to*, hit*)
 constexpr uint32_t kQueueMessage = 0x42E9E0; // cdecl (from, to, kind, argument)
-constexpr uint32_t kRadio = 0x439210;        // cdecl (aircraft*, call)
 constexpr uint32_t kGroundRegion = 0x412BF0; // cdecl (position*, detail)
 constexpr uint32_t kLaunch = 0x441D10;       // the stations', thiscall (aircraft*, target*, station)
 constexpr uint32_t kNewObject = 0x434D40;    // cdecl (size)
@@ -86,6 +87,7 @@ constexpr uint32_t kRandomSeed = 0x465768;
 constexpr uint32_t kObjectListHead = 0x482450;
 constexpr uint32_t kPlayer = 0x481D50;
 constexpr uint32_t kSideTables = 0x468FD0; // 8 addresses; a table's count at +1
+constexpr uint32_t kRadioState = 0x481C58; // the wingmen's radio: its timer (32 bits), 3 places of 6 bytes
 constexpr uint32_t kFtolImport = 0x51C488;
 constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 0x35314D46}; // "FM10".."FM15"
 constexpr uint32_t kRadarModeSize = 0x10;
@@ -148,6 +150,7 @@ struct Told
     std::vector<Released> released;
     std::vector<Scheduled> scheduled;
     uint32_t playerTold = 0;
+    uint32_t playerReceiveAt = 0; // the original's routine, where the image has it
     std::array<uint32_t, 0x40> made{};
     // The memory the original's events take (OperatorNew), and how much of it is taken.
     std::array<std::array<uint32_t, 8>, 16> news{};
@@ -189,8 +192,6 @@ inline void __cdecl hookQueueMessage(uint32_t from, uint32_t to, int32_t kind, u
     told().messages.push_back({static_cast<uint16_t>(from), static_cast<uint16_t>(to), static_cast<int16_t>(kind),
                                static_cast<int16_t>(arg)});
 }
-
-inline void __cdecl hookRadio(const void*, int32_t) {}
 
 // No map here: the ground at 0 on both sides.
 inline int32_t __cdecl hookGroundRegion(const void*, int32_t)
@@ -307,9 +308,13 @@ inline uint32_t __fastcall playerClass(void*, void*)
     return 0x3005;
 }
 
-inline void __fastcall playerReceive(void*, void*, const void*)
+// A wingman's message passed on to the player: the original's own (the radio's call, the launch's warning).
+inline void __fastcall playerReceive(void* self, void*, const void* message)
 {
     ++told().playerTold;
+    using Receive = void(__fastcall*)(void*, void*, const void*);
+    const Receive receive = reinterpret_cast<Receive>(static_cast<uintptr_t>(told().playerReceiveAt));
+    receive(self, nullptr, message);
 }
 
 // The axes the player is measured by: its flight path's.
@@ -415,7 +420,6 @@ inline Original& original()
         o->lead(kFindObject, reinterpret_cast<const void*>(&hookFindObject));
         o->lead(kLineOfSight, reinterpret_cast<const void*>(&hookLineOfSight));
         o->lead(kQueueMessage, reinterpret_cast<const void*>(&hookQueueMessage));
-        o->lead(kRadio, reinterpret_cast<const void*>(&hookRadio));
         o->lead(kGroundRegion, reinterpret_cast<const void*>(&hookGroundRegion));
         o->lead(kLaunch, reinterpret_cast<const void*>(&hookLaunch));
         o->lead(kNewObject, reinterpret_cast<const void*>(&hookNewObject));
@@ -432,6 +436,7 @@ inline Original& original()
         o->world->groundStore = o->ground.get();
         told().world = o->world.get();
         told().store = o->ground.get();
+        told().playerReceiveAt = o->mapped(kPlayerReceive);
         return o;
     }();
     return *loaded;
@@ -505,6 +510,7 @@ public:
         {
             randomAi(r, *ai[i]);
         }
+        randomRadio(r);
         w.player.typeIndex = 0;
         w.player.fmPose.axes = ai[0]->pose.axes; // (its flight path, not its nose)
         if (r.chance(60) && w.version == data::MissionVersion::FM15)
@@ -641,6 +647,7 @@ public:
             write(bytes, at::kNext, theirsOf(a.next()));
             write(bytes, at::kId, a.id);
             write(bytes, at::kSide, a.side);
+            write(bytes, at::kNumber, a.number);
             write(bytes, at::kHealth, a.health);
             write(bytes, at::kReportedTo, a.reportedTo);
             write(bytes, at::kLeader, theirsOf(a.leader));
@@ -702,6 +709,7 @@ public:
             t.grounds.emplace_back(grounds[i], bytes);
         }
         o.put(kObjectListHead, theirsOf(w.objects.first()));
+        putRadio(w.radio);
         for (size_t side = 0; side < sides.size(); ++side)
         {
             uint32_t table = 0;
@@ -782,6 +790,45 @@ public:
             ++launched;
         }
         compareGround(c, call);
+        compareRadio(c, call);
+    }
+
+    // The wingmen's radio in the original's layout.
+    void putRadio(const WingmenRadio& radio)
+    {
+        o.put(kRadioState, radio.timer);
+        for (size_t i = 0; i < WingmenRadio::kPlaces; ++i)
+        {
+            const uint32_t place = kRadioState + 4 + 6 * static_cast<uint32_t>(i);
+            o.put(place, radio.places[i].member);
+            o.put(place + 1, radio.places[i].call);
+            o.put(place + 2, radio.places[i].timer);
+        }
+    }
+    void compareRadio(Comparison& c, uint64_t call)
+    {
+        const WingmenRadio& radio = w.radio;
+        c.same(radio.timer, o.get<int32_t>(kRadioState), "the radio's time", call);
+        for (size_t i = 0; i < WingmenRadio::kPlaces; ++i)
+        {
+            const uint32_t place = kRadioState + 4 + 6 * static_cast<uint32_t>(i);
+            c.same(radio.places[i].member, o.get<uint8_t>(place), "a radio place's member", call);
+            c.same(radio.places[i].call, o.get<uint8_t>(place + 1), "a radio place's call", call);
+            c.same(radio.places[i].timer, o.get<int32_t>(place + 2), "a radio place's time", call);
+            calls += radio.places[i].timer == WingmenRadio::kShown ? 1u : 0u;
+        }
+    }
+    // Some places taken by the sky's members (their numbers + 1), some calls still shown (none just said).
+    void randomRadio(Random& r)
+    {
+        WingmenRadio& radio = w.radio;
+        radio.timer = r.chance(40) ? 0 : r.range(1, WingmenRadio::kShown - 1);
+        for (WingmenRadio::Place& place : radio.places)
+        {
+            place.member = r.chance(30) ? uint8_t{0} : static_cast<uint8_t>(r.range(1, 5));
+            place.call = static_cast<uint8_t>(r.range(0, static_cast<int32_t>(kRadioCalls) - 1));
+            place.timer = r.chance(50) ? 0 : r.range(1, WingmenRadio::kShown - 1);
+        }
     }
 
     Aircraft& aircraft(size_t i)
@@ -933,6 +980,7 @@ public:
     uint32_t claimsMade = 0;
     uint32_t releases = 0;
     uint32_t drops = 0;
+    uint32_t calls = 0; // the radio's places that say a call anew after a call
 
 private:
     template <typename T>
@@ -1005,6 +1053,7 @@ private:
         a.velocity = {static_cast<int16_t>(r.range(-500, 500)), static_cast<int16_t>(r.range(-100, 100)),
                       static_cast<int16_t>(r.range(-500, 500))};
         a.typeIndex = static_cast<size_t>(r.range(0, 13));
+        a.number = static_cast<uint8_t>(r.range(0, 3));
         a.flightFlags = static_cast<uint16_t>(r.range(0, 0x7F));
         a.stations = Stations{};
         const int32_t stationCount = w.game.tables.aircraftTypes[a.typeIndex].stationCount;
@@ -1195,7 +1244,7 @@ void compareSkies(const char* name, uint32_t routine, Prepare prepare, Args args
     }
     MESSAGE(std::string(name) << ": the messages compared by kind:" << kinds << "; launches: " << sky->launched
                               << "; claims made: " << sky->claimsMade << "; weapons released: " << sky->releases << " ("
-                              << sky->drops << " drop bodies)");
+                              << sky->drops << " drop bodies); radio calls: " << sky->calls);
 }
 
 inline void nothingAfter(Sky&, Comparison&, uint64_t) {}

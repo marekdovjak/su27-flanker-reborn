@@ -362,8 +362,9 @@ public:
     PlayerDecoys decoys;     // the decoys left (Q)
 
     // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning), a launch at it or at a
-    // wingman near it (the launch's warning), a wingman free again (freeWingman). (The radio's calls: M6b step 8.) A
-    // hit: its systems' damage (hitSystems). Destroyed: it falls, its pilot ejects, its wingman is told to lead.
+    // wingman near it (the launch's warning), a wingman free again (freeWingman); a wingman's lock, hit, launch or
+    // sight forwarded to it said on the radio. A hit: its systems' damage (hitSystems). Destroyed: it falls, the radio
+    // closed, its pilot ejects, its wingman is told to lead.
     void receive(World& world, const Message& message) override;
     // The fire control's lock.
     SimObject* radarTarget(World&) override
@@ -382,6 +383,9 @@ private:
     int32_t update(World& world);
     // The master-mode button (1..6) taken: НАВ again, or another master mode entered.
     void masterModeButton(World& world);
+    // [ and ] in the air with a flight: the sensors' contact to the flight, or the nearest enemy aircraft ahead ([) or
+    // behind (]) to the nearest member that can fight it; none: its first member says no.
+    void orderAttack(World& world, uint8_t key);
     int32_t ground(World& world);
     int32_t flight(World& world);
     int32_t departure(World& world);

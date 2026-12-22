@@ -1,9 +1,11 @@
 // The AI aircraft's modes beside the route (.claude/docs/sim.md "AI aircraft"): the take-off, the landing to the end
-// of its flight with its final approach, the formation on a leader, the wingmen let go, the destroyed aircraft's dive.
+// of its flight with its final approach, the formation on a leader, the wingmen let go, the destroyed aircraft's dive;
+// the AWACS's reports to its side's contacts (.claude/docs/ai.md "An AI aircraft's modes that fight").
 #include "core/Pose.h"
 #include "core/X86.h"
 #include "sim/AiAircraft.h"
 #include "sim/GameData.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -44,6 +46,17 @@ constexpr int32_t kStoppedWait = 0x50;
 constexpr int32_t kChuteBelowSpeed = 0x28;
 constexpr int32_t kOnTrack = 0x3CA7;
 constexpr int32_t kWingmenOffWait = 0x80;
+
+// The AWACS's search: every 128 steps, the moving objects between its nearest and its radar's reach (by the target's
+// size and aspect), neither too slow nor too fast; one below it flying across the line to it is not seen.
+constexpr uint32_t kAwacsPeriod = 0x7F;
+constexpr int32_t kAwacsRange = 12800000; // 400 km
+constexpr int32_t kAwacsNearest = 320000; // 10 km
+constexpr int32_t kAwacsSlowest = 0x1E;
+constexpr int32_t kAwacsFastest = 0x7D0;
+constexpr int16_t kAwacsAcross = 0xB1C;     // a target below it whose nose is this near across the line is not seen
+constexpr int32_t kAwacsSameApart = 0x3200; // one this near the last reported, in its direction, is the same
+constexpr int32_t kAwacsSameDirection = 0x3FFC;
 
 enum TakeOffStep : int32_t
 {
@@ -219,7 +232,16 @@ int32_t AiAircraft::modeTakeOff(World& world)
         }
         top->flightFlags = static_cast<uint16_t>(top->flightFlags | kFlightCanLead);
         leader = joined;
-        // (Both into the wingmen's radio: with the radio, M6b.)
+        // It and the flight's tail on the radio (no tail: the original reads through none, never so).
+        radioJoin(world, *this);
+        if (id != top->tailId)
+        {
+            Aircraft* const tail = asAircraft(world.objects.find(top->tailId));
+            if (tail != nullptr)
+            {
+                radioJoin(world, *tail);
+            }
+        }
         setWaypoint(world, kWaypointWingmenOn);
         return 0;
     }
@@ -914,6 +936,62 @@ int32_t AiAircraft::modeWingmenOff(World& world)
     }
     aiFlags &= ~kAiFollowsTerrain;
     return -1;
+}
+
+int32_t AiAircraft::modeAwacs(World& world)
+{
+    if ((world.clock & kAwacsPeriod) == 0)
+    {
+        // (A side with an AI aircraft always has its table in the original, which reads it without a check.)
+        SideContacts* const table = world.contacts.peek(side);
+        Vector3s last{0, 0, 0};
+        int32_t lastDistance = 0;
+        for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+        {
+            if ((object->flags & kObjectMoving) == 0 || (object->flags & kObjectTarget) == 0)
+            {
+                continue;
+            }
+            // The direction to it is kept in toPoint whatever the answer.
+            const int32_t distance = directionTo(toPoint, object->pose.position, pose.position);
+            if (distance > radarReach(world, *object, kAwacsRange, toPoint, false) || distance < kAwacsNearest ||
+                object->speed > kAwacsFastest || object->speed < kAwacsSlowest)
+            {
+                continue;
+            }
+            if (pose.position.y > object->pose.position.y)
+            {
+                // Its nose along the line, in 16 bits (|-0x8000| stays below 0: the original's).
+                const int16_t along = lowWord(dot14(toPoint, object->pose.axes.axis[0]));
+                const int16_t sign = static_cast<int16_t>(along >> 15);
+                if (static_cast<int16_t>((along ^ sign) - sign) <= kAwacsAcross)
+                {
+                    continue;
+                }
+            }
+            if (!lineOfSight(world, pose.position, object->pose.position))
+            {
+                continue;
+            }
+            const int32_t apart = sub(distance, lastDistance);
+            if (apart > -kAwacsSameApart && apart < kAwacsSameApart && dot14(last, toPoint) > kAwacsSameDirection)
+            {
+                continue;
+            }
+            uint16_t marks = 0;
+            if (distance < SideContacts::kNearAircraft && (object->flags & kObjectAircraft) != 0)
+            {
+                marks = object->side == side ? uint16_t{kContactOwnSide} : uint16_t{kContactOtherSide};
+            }
+            if (table != nullptr)
+            {
+                table->report(world, *object, static_cast<uint16_t>(marks | kContactHeading));
+            }
+            lastDistance = distance;
+            last = toPoint;
+        }
+    }
+    return modeRoute(world);
 }
 
 int32_t AiAircraft::modeDestroyed(World& world)

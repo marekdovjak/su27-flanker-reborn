@@ -291,6 +291,12 @@
     <ClCompile Include="..\..\src\sim\Sensors.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\Radio.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Radio.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\Input.h">
       <Filter>src\sim</Filter>
     </ClInclude>

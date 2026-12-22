@@ -134,18 +134,44 @@ void PlayerAircraft::receive(World& world, const Message& message)
     const SimObject* sender = world.objects.find(message.from);
     if (id != message.to && sender != nullptr)
     {
-        // A wingman's message forwarded to the player (the radio's calls: M6b step 8); a launch at a wingman near by
-        // warns the player too. (A hit names no sender: a wingman's in formation with the player goes on below and
-        // damages the player's own systems, the original's slip.)
-        const SimObject* const receiver = world.objects.find(message.to);
-        if (message.kind != kMessageLaunched || receiver == nullptr)
+        // A wingman's message forwarded to the player: the radio says it with the wingman's number; a launch at a
+        // wingman near by warns the player too. Any other kind goes on as the player's own. (A hit names no sender: a
+        // wingman's in formation with the player goes on below and damages the player's own systems, the original's
+        // slip.)
+        SimObject* const receiver = world.objects.find(message.to);
+        if (receiver == nullptr)
         {
             return;
         }
-        const Vector3i apart = sub(receiver->pose.position, pose.position);
-        if (approxLength3(apart.x, apart.y, apart.z) >= kLaunchNear)
+        // (Only an aircraft forwards: the original reads the number of whatever object the message names.)
+        const Aircraft* const wingman = asAircraft(receiver);
+        const uint32_t member = uint32_t{wingman != nullptr ? wingman->number : uint8_t{0}} + 1;
+        switch (message.kind)
         {
+        case kMessageLocked:
+            world.radio.say(member, (sender->flags & kObjectMoving) != 0 ? kCallLockedByAir : kCallLockedByGround);
             return;
+        case kMessageDamaged:
+            world.radio.say(member, kCallHit);
+            return;
+        case kMessageLaunched:
+        {
+            world.radio.say(member, kCallLaunchSeen);
+            const Vector3i apart = sub(receiver->pose.position, pose.position);
+            if (approxLength3(apart.x, apart.y, apart.z) >= kLaunchNear)
+            {
+                return;
+            }
+            break;
+        }
+        case kMessageTracked:
+            if (sender->side != side)
+            {
+                world.radio.say(member, kCallSighted);
+            }
+            return;
+        default:
+            break;
         }
     }
     switch (message.kind)
@@ -156,6 +182,7 @@ void PlayerAircraft::receive(World& world, const Message& message)
         break;
     case kMessageDestroyed:
         flags &= ~kDestroyedClears;
+        world.radio.timer = 0;
         cockpit = static_cast<uint16_t>(cockpit & ~kCockpitMessages);
         startFalling();
         eject(world);

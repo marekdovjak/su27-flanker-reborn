@@ -61,8 +61,8 @@ other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the A
 4. The drag chute dropped below the speed `0x32` or above 200 (`weapons.md` "Effects").
 5. In НАВ the navigation's step (a flight ended by it returns 2); else the fire control's step, whose first act
    clears the HUD's symbols (**verified** by `SWEEP1` at step 159).
-6. The controls with the autopilot (`flight-model.md`), the wingmen's radio's tick (M6b), the radar warning's check
-   (`sim.md` "The radar warning").
+6. The controls with the autopilot (`flight-model.md`), the wingmen's radio's time (`ai.md` "The player's orders, the
+   radio and the tail gunner"), the radar warning's check (`sim.md` "The radar warning").
 
 The aircraft's commands that reach them (`sim.md` "The aircraft's commands"): E the jammer, I the radar's search, O the
 EOS's search, C the gun mode (also the joystick's button `0x100`), Ctrl+V the ripple, Ctrl+I the cursor in the middle

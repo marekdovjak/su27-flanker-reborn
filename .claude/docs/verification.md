@@ -498,10 +498,10 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
     program a fourth. **Guess** as at `CAS_1_LIVE`: the ground read as the drawing paged it.
 - **This program today** (2026-12-22): "The simulation's gate". `T_S300`, `ROCKETS` and `ROCKETS_LIVE` agree whole: a SAM
   site and a gun unit; `T_A2A`, `SWEEP3` and `SWEEP1_LIVE` since M6b steps 4 to 6: the air combat; `PGM_1` since M6b
-  step 7: every attack on the ground. `OUCH` stops at the player's attack order (step 3,600), `T_DSHIP`, `S_LEAD_LIVE`
-  and `SWEEP4_LIVE` at the AWACS (M6b step 8); `S_LEAD_LIVE` agrees in all else over its 3,200 steps (`ai.md` "What
-  verifies the attacks on the ground"); the attack orders and the units' launchers in `SWEEP4_LIVE` wait behind it.
-- **Not recorded**: a reload to its end, a tail gunner, the rockets' waypoint (6).
+  step 7: every attack on the ground; `OUCH`, `S_LEAD_LIVE` and `SWEEP4_LIVE` since M6b step 8: the AWACS, the attack
+  orders and the radio. `T_DSHIP` agrees to step 7,155, where the ground radar's point the picture writes differs (M6e).
+- **Not recorded**: a reload to its end, a tail gunner's target and gun (`OUCH`'s bomber is a tail gunner's type, but
+  nothing comes within 1 km of it), the rockets' waypoint (6).
 - **The time**: the tracks at 8 times, 14 runs, 4 at once, and `ROCKETS_LIVE`: 922 s; the other live flights, 6 runs: 434 s.
 
 ### M6e's references
@@ -834,9 +834,9 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `SWEEP1_LIVE` | `--mission SWEEP1.TRK --seed 1234 --split 0 --steps 3200 --keys H@8` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: one fighter's air combat from 1,184 at 128 Hz (M6b steps 4 and 5) |
 | `T_A2A` | `--play "New missions/MISSIONS/DOGFIGHT/T_A2A.TRK"` | the whole track, 765 steps (**verified** 2026-12-22) | none: a target handed through a flight of three from step 1 (M6b steps 4 and 5), all three destroyed |
 | `PGM_1` | `--play` with its path ("M6b's references") | the whole track, 22,168 steps (**verified** 2026-12-22), an impact's place from 4,887 the original's own noise | none: every attack on the ground (modes 5 to 8), the claims, a radar's beam answered (M6b step 7) |
-| `OUCH` | `--play` with its path ("M6b's references") | step 3,600 (**verified** 2026-12-22) | step 3,600: the player's attack order ([) to its wingman (M6b step 8); before it a bomber's run (mode 5, M6b step 7) |
-| `T_DSHIP` | `--play` with its path ("M6b's references") | step 1 (**verified** 2026-12-22): step 0 alone | step 1: the AWACS (mode 9, M6b step 8) |
-| `S_LEAD_LIVE`, `SWEEP4_LIVE` | `--mission` with each one's file and keys ("M6b's references") | step 0: nothing but the head | step 0: the AWACS and its side's contacts (M6b step 8); `S_LEAD_LIVE` agrees in all else to its end |
+| `OUCH` | `--play` with its path ("M6b's references") | the whole track, 19,901 steps (**verified** 2026-12-22) | none: a bomber's run (mode 5, M6b step 7), the player's attack order ([) to its wingman at 3,600 (M6b step 8) |
+| `T_DSHIP` | `--play` with its path ("M6b's references") | step 7,155 (**verified** 2026-12-22) | step 7,155, `fc.point_seen`: the ground radar's point, as `SHIP1`'s (the picture writes it, M6e); before it the AWACS (mode 9) and the air combat from 6,550 (M6b step 8); with the six `fc.point*` fields left out the whole track agrees (26,206 steps), not left out without Marek's word |
+| `S_LEAD_LIVE`, `SWEEP4_LIVE` | `--mission` with each one's file and keys ("M6b's references") | the whole flights, 3,200 and 3,600 steps (**verified** 2026-12-22) | none: the AWACS and its side's contacts, the attacks on the ground, the attack orders ([ and ]) and the missile defence (M6b steps 4 to 8) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
 | `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | the whole flight (14,000 steps; **verified** 2026-12-22) | none: the AI's route, landing and roll-out at 128 Hz, its drag chute dropped as it stops at step 13,648 (M6c step 6) |

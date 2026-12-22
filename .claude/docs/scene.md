@@ -17,7 +17,7 @@ views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
 padlock is built ("The padlock"). Not yet: the views F10 and F11 (M6e), the cockpit's radar screen (M6e), the
-radio's messages, the drawing itself (`render-classic.md`).
+radio's messages ("The radio's boxes", planned), the drawing itself (`render-classic.md`).
 
 ## Scope
 
@@ -70,7 +70,8 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
 - `src/scene/Instruments.h`, `src/scene/Instruments.cpp` — the cockpit's instruments: which show, their drawing, what
   they read of the world; `src/scene/InstrumentInputs.h` — what they read and keep.
-- `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`.
+- `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`, the
+  radio's texts ("The radio's boxes").
 - `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the instruments' tables in `FSIM.LBB`, a needle's
   curve, the HSI's file `hkurs.dat`.
 - `src/scene/ObjectModels.h`, `src/scene/ObjectModels.cpp` — every object kind's numbers and model loaded as the
@@ -694,6 +695,14 @@ still ground object the objects' own name, `FSIM.LBB`'s text at `0x4621D0`, **re
 `(-atan2(-v.z, v.x)) & 0x3FFF` × 45 / 2048; its altitude `y / 0x140 × 10`; its climb `v.y >> 1`; the time of day from
 the steps' clock (`steps >> 4` seconds) as `hh:mm:ss`. No object, or one not alive: no name, no side, zeros.
 
+### The radio's boxes
+
+**Planned** (M6b step 10; **read** 2026-12-22): the wingmen's radio's three places (`sim::WingmenRadio`, `World::radio`,
+`ai.md` "The player's orders, the radio and the tail gunner") drawn in three boxes 213 pixels wide at the picture's top
+while the radio's time lasts and the cockpit's flag `0x800` (M with a modifier) is on: in each a place's member and the
+text of its call shown (`WingmenRadio::shown`, -1 none), the texts read from `FSIM.LBB` (`OverlayTables::radioTexts`, by
+the call).
+
 ### The texts
 
 `formatText` formats as the original's C library does for the conversions its formats use: `%d`, `%i`, `%s`, `%%`
@@ -900,7 +909,7 @@ original's drawing leaves), then the player's words 0, 4, 5, 6, 9 to 12 and 18..
 | 15 | the angle of attack |
 | 16 | the part 4 `<< 14 / whole` |
 | 17 | the Mach number |
-| 26, 27 | a tail gunner's turret (its type's flag `0x40`, rounds at station 0): 0, 0 without a target (its aim at a target in M6b) |
+| 26, 27 | a tail gunner's turret (its type's flag `0x40`, rounds at station 0): 0, 0 for now; its aim at a target behind it is the simulation's `AiAircraft::turretAim` (`ai.md`, verified by x86), written here with M6b step 10 |
 
 Both aircraft's word 0 has `0x20` in the first picture that draws them after their gun fired (`Stations::gunFired`; the
 original's drawing takes the bit back; **read**).

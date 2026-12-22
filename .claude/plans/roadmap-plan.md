@@ -182,6 +182,8 @@ _Last updated: 2026-12-19_
   `SWEEP1`, `SWEEP1_LIVE`, `T_A2A`, `SHIP1`, `SHIP1_LIVE`, `SWEEP3` whole, `PGM_1` to 1,090; x86 the same. `ai.md`.
 - **M6b step 7 — the attacks on the ground**: ✅ Done (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order,
   step 8), `S_LEAD_LIVE` all but its AWACS; x86 the same. `ai.md`.
+- **M6b step 8 — the AWACS, the tail gunner, the orders, the radio**: ✅ Done (2026-12-22): `SWEEP4_LIVE`, `OUCH`,
+  `S_LEAD_LIVE` whole, `T_DSHIP` to 7,155 (`fc.point*`, M6e); x86 the same. `ai.md`.
 - **M6e step 7 — the views F3, F4, F6 and F8**: ✅ Done (2026-12-22): `AIR6`'s, `CAS_1`'s and `GATTACK1`'s left-out
   frames the original's again; `GATTACK4` and `SHIP1_LIVE-ship` recorded, every camera exact (the units' aim: M6b step 10). `scene.md`.
 
@@ -1047,6 +1049,8 @@ before it; 10 can begin after 2):
    **Done** (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order, step 8); x86 the same.
 8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `SWEEP4_LIVE`, `T_DSHIP`; x86.
    Docs: `ai.md`, `sim.md` "The keys".
+   **Done** (2026-12-22): `SWEEP4_LIVE`, `OUCH`, `S_LEAD_LIVE` whole, `T_DSHIP` to 7,155 (the ground radar's point, M6e;
+   whole without it); x86 the same, the radio's texts too. The turret's words and the radio's boxes drawn: step 10.
 9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Checked: `S_LEAD_LIVE`. Docs:
    `ai.md`.
 10. **The picture of it** (`scene`, both renderers, `audio`): the units' antennae, the gun's bit, the turrets, F9, the

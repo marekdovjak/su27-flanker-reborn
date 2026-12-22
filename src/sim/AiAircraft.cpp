@@ -41,6 +41,13 @@ constexpr uint32_t kWeaponTarget = 0x100;
 constexpr int32_t kFighterClass = 6;
 constexpr int32_t kGlued = 3;              // the formation's phase glued to its leader
 constexpr int32_t kLedSearchDelay = 0x100; // a wingman's first look for the target of a guided body's point
+constexpr uint32_t kTypeTailGunner = 0x40;
+// The tail gunner: its gun within 800 m (a range >> 8) at a target behind it; beyond 1.4 km, or after it has waited, a
+// new search.
+constexpr int32_t kTailGunReach = 100;
+constexpr int32_t kTailGunBehind = -0x376C;
+constexpr int32_t kTailGunLetGo = 0xB0;
+constexpr int32_t kTailGunWait = 0xA0;
 
 // The weapons the attacks' points choose: slots of the weapon types' table (SCE 1.5's FAB-250, Kh-29, Kh-31A, S-13).
 constexpr int32_t kPointDropWeapon = 0x11;
@@ -266,8 +273,9 @@ int32_t AiAircraft::runMode(World& world)
         return modeWingmenOff(world);
     case kAiDestroyed:
         return modeDestroyed(world);
+    case kAiAwacs:
+        return modeAwacs(world);
     default:
-        // The AWACS (M6b step 8): not flown yet; the aircraft flies on as it is.
         return 0;
     }
 }
@@ -278,7 +286,8 @@ void AiAircraft::slowPart(World& world)
     reactionTime = shl(int32_t{0x10}, skillShift & 0x1F);
     if (fuel < 10 && fuel != 0)
     {
-        // Short of fuel (the radio's call: M6b): to the route's last point.
+        // Short of fuel: to the route's last point.
+        radioSay(world, *this, kCallLowFuel);
         const int16_t count = waypointCount;
         fuel = 0;
         if (count - 1 > waypoint)
@@ -574,7 +583,11 @@ StepResult AiAircraft::step(World& world)
         setWaypoint(world, route[waypoint].kind);
     }
 
-    // (A tail gunner's target and gun, M6b.) The decoys its missile defence asked for, when their time comes.
+    if ((type.flags & kTypeTailGunner) != 0)
+    {
+        tailGunnerStep(world);
+    }
+    // The decoys its missile defence asked for, when their time comes.
     if (decoyIn != 0)
     {
         decoyIn = sub(decoyIn, 1);
@@ -600,6 +613,51 @@ StepResult AiAircraft::step(World& world)
         return StepResult::Finished;
     }
     return result == 2 ? StepResult::FlightOver : StepResult::Going;
+}
+
+void AiAircraft::tailGunnerStep(World& world)
+{
+    SimObject* const followed = target.get();
+    if (followed == nullptr)
+    {
+        // Its search at the countdown's end.
+        radarIn = sub(radarIn, 1);
+        if (radarIn >= 0)
+        {
+            return;
+        }
+    }
+    else
+    {
+        if ((followed->flags & kObjectMoving) == 0)
+        {
+            return;
+        }
+        if ((followed->flags & kObjectTarget) == 0)
+        {
+            target.set(nullptr);
+            return;
+        }
+        measure(*followed);
+        if (targetRange < kTailGunReach)
+        {
+            if (targetCos < kTailGunBehind && mode != kAiDestroyed)
+            {
+                fireGun(world);
+            }
+            return;
+        }
+        if (targetRange < kTailGunLetGo)
+        {
+            const int32_t waited = radarIn;
+            radarIn = add(waited, 1);
+            if (waited <= kTailGunWait)
+            {
+                return;
+            }
+        }
+    }
+    target.set(findTarget(world, nullptr, 0));
 }
 
 void AiAircraft::oldStep(World&)

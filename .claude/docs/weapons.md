@@ -414,7 +414,8 @@ is done. It flies on through the stages, the AI in its destroyed mode, the playe
   off, the destroyed regime (`flight-model.md`), the ejection as by its command, its wingman told to lead (twice: the
   ejection's too).
 
-**Left out**: the radio's call (M6b step 8).
+The radio (`ai.md` "The player's orders, the radio and the tail gunner"): an AI of the player's flight calls its
+ejection; the player's destruction ends the radio's time.
 
 ## The ejection seat
 
