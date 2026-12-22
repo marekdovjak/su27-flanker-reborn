@@ -97,4 +97,31 @@ int32_t Stations::storesMass(size_t count, const data::SimTables& tables) const
     return mass;
 }
 
+int32_t Stations::select(uint32_t weapon, size_t count, const data::SimTables& tables) const
+{
+    constexpr uint32_t kFamily = 0x7F0; // a weapon kind's category and guidance
+    if (weapon >= tables.weaponTypes.size() || !tables.weaponTypes[weapon].present)
+    {
+        return -1;
+    }
+    const size_t last = count < kCount ? count : kCount;
+    const auto loaded = [&](size_t n) { return station[n].weapon >= 0 && static_cast<uint16_t>(station[n].count) != 0; };
+    for (size_t n = 0; n < last; ++n)
+    {
+        if (loaded(n) && static_cast<uint32_t>(station[n].weapon) == weapon)
+        {
+            return static_cast<int32_t>(n);
+        }
+    }
+    const uint32_t family = tables.weaponTypes[weapon].kind & kFamily;
+    for (size_t n = 0; n < last; ++n)
+    {
+        if (loaded(n) && (tables.weaponTypes[static_cast<size_t>(station[n].weapon)].kind & kFamily) == family)
+        {
+            return static_cast<int32_t>(n);
+        }
+    }
+    return -1;
+}
+
 } // namespace reborn::sim

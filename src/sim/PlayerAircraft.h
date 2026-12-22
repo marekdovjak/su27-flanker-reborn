@@ -63,6 +63,7 @@ private:
 // The systems that fail (PlayerAircraft::failures) the flight model and the keys look at.
 enum Failure : uint32_t
 {
+    kFailRadarWarning = 0x2, // the radar warning: no more of its lamps
     kFailHydraulics = 0x10, // no flaps, air brake or gear; the lift at most 0x340
     kFailAutopilot = 0x20,  // the pitch control's damping left out
     kFailLeftEngine = 0x40,
@@ -121,6 +122,22 @@ struct Warnings
 
     uint16_t bits = 0;
     std::array<int32_t, 3> steps{}; // the caution's, the lock's, the launch's
+};
+
+// The radar warning (.claude/docs/sim.md "The radar warning"): its lamps (bit 0 a lock, 1..10 the directions around,
+// 11..15 the radar's kind), each lit until its clock, looked at again at `checkAt`; and the radars that locked on to
+// us or whose beam we are in, each for 0x60 steps.
+struct RadarWarning
+{
+    static constexpr size_t kLamps = 16;
+    static constexpr size_t kRadars = 10;
+
+    uint32_t lamps = 0;
+    std::array<int32_t, kLamps> lampUntil{};
+    int32_t checkAt = 0;
+    std::array<uint16_t, kRadars> radar{}; // their ids
+    std::array<int32_t, kRadars> radarUntil{};
+    int32_t radarCount = 0;
 };
 
 // The flight model's aerodynamic values: the tables' rows at the Mach number, the constants, what the step computes.
@@ -283,10 +300,18 @@ public:
     uint32_t failures = 0;  // the systems failed (Failure)
     uint16_t cockpit = 0;   // the cockpit's flags (CockpitFlag)
     Warnings warnings;      // the warnings (their sounds: audio)
+    RadarWarning radarWarning;
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
     Autopilot autopilot;
     Controls controls;
     Navigation navigation;
+
+    // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
+    // forwarded, a hit, a launch at it, its destruction: M6b..d.)
+    void receive(World& world, const Message& message) override;
+    // The radar warning's lamps put out and its radars forgotten when their time is up (looked at every 0x30 steps or
+    // sooner; the player's step calls it).
+    void radarWarningStep(const World& world);
 
 private:
     int32_t update(World& world);

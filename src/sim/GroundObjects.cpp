@@ -2,6 +2,7 @@
 
 #include "core/Pose.h"
 #include "core/X86.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 #include <new>
@@ -398,7 +399,7 @@ bool readUnitRecord(World& world, const data::UnitRecord& in)
     {
         record.skill = world.head.maxSkill;
     }
-    // (Its side's contacts made here: M6a step 4.)
+    world.contacts.forSide(world, record.side);
     const data::GroundUnitTypeData& type = world.game.groundUnits.types[record.type];
     if ((type.classFlags & data::kGroundUnitSamSite) != 0)
     {
@@ -428,21 +429,6 @@ bool readUnitRecord(World& world, const data::UnitRecord& in)
     return true;
 }
 
-bool sensorSearch(World& world, UnitSensor& sensor)
-{
-    const int32_t left = sensor.countdown;
-    sensor.countdown = x86::sub(left, 1);
-    if (left > 0)
-    {
-        return false;
-    }
-    // The search itself (what it sees, its side's contacts, the radar's message): M6a step 4. Nothing is found yet.
-    sensor.countdown = sensor.type < world.game.groundUnits.radarTypes.size()
-                           ? world.game.groundUnits.radarTypes[sensor.type].searchPeriod
-                           : 0;
-    return true;
-}
-
 StepResult GroundObject::step(World& world)
 {
     switch (unitClass)
@@ -450,8 +436,13 @@ StepResult GroundObject::step(World& world)
     case GroundClass::Combat:
         return combatStep(world);
     case GroundClass::EarlyWarningRadar:
-        sensorSearch(world, sensor);
+    {
+        // Its search whatever its health; an early-warning type's contacts go to its side's table (the 76N6's type has
+        // not the flag: its contacts go nowhere).
+        SensorContacts contacts;
+        sensorScan(world, sensor, *this, contacts);
         return StepResult::Going;
+    }
     case GroundClass::SamSite:
         return samSiteStep(world);
     default:
@@ -466,8 +457,7 @@ StepResult GroundObject::combatStep(World& world)
     {
         return StepResult::Going;
     }
-    // The search's contacts to the channels (M6a step 4, M6b): none found yet.
-    sensorSearch(world, sensor);
+    combatScan(world);
     for (size_t i = 0; i < channelCount; ++i)
     {
         channelTrack(world.unitChannel(firstChannel + i));
@@ -478,6 +468,94 @@ StepResult GroundObject::combatStep(World& world)
     }
     // (Its channels' targets: the mounts chosen, the launches: M6b.)
     return StepResult::Going;
+}
+
+void GroundObject::combatScan(World& world)
+{
+    SensorContacts contacts;
+    if (!sensorScan(world, sensor, *this, contacts) || contacts.count == 0)
+    {
+        return;
+    }
+    // (Each slot of its channels whose time ran out freed, a slot's target struck from the contacts: M6b; no slot has a
+    // target before M6b engages one.) Each contact is taken with a chance of 1 in its skill + 1 (a combat unit's skill
+    // is 0: always) by a channel with a free slot that reaches it (the engage: M6b).
+    const int32_t chance = x86::add(skill, 1);
+    for (int32_t i = 0; i < contacts.count; ++i)
+    {
+        if (contacts.contact[static_cast<size_t>(i)].object == nullptr ||
+            static_cast<int16_t>(world.random.draw(chance)) != 0)
+        {
+            continue;
+        }
+        // (The channel chosen and its engage: M6b.)
+    }
+}
+
+void GroundObject::samSiteScan(World& world)
+{
+    SensorContacts contacts;
+    if (searchRadar == nullptr)
+    {
+        // Without a search radar its side's contacts every 128 steps: the enemy aircraft still in the world whose
+        // reported place is within half its sensor's track range and beyond its nearest.
+        const SideContacts* table = world.contacts.peek(side);
+        const uint8_t sensorType = world.game.groundUnits.types[type].sensor;
+        if ((world.clock & 0x7F) != 0 || table == nullptr ||
+            sensorType >= world.game.groundUnits.radarTypes.size())
+        {
+            return;
+        }
+        const data::RadarTypeData& radar = world.game.groundUnits.radarTypes[sensorType];
+        const int32_t range = x86::sar(radar.trackRange, 1);
+        int32_t left = table->count;
+        for (size_t i = 0; i < SideContacts::kEntries && left != 0; ++i)
+        {
+            const SideContact& entry = table->entries[i];
+            if (entry.id == 0)
+            {
+                continue;
+            }
+            --left;
+            SimObject* object = world.objects.find(entry.id);
+            if (object == nullptr || object->side == side || (object->flags & kObjectAircraft) == 0)
+            {
+                continue;
+            }
+            const core::fixed::Vector3i to = core::fixed::sub(entry.position, pose.position);
+            const int32_t distance = core::fixed::approxLength3(to.x, to.y, to.z);
+            if (distance < range && radar.trackMinimum < distance)
+            {
+                contacts.contact[static_cast<size_t>(contacts.count++)] = {object, x86::sar(distance, 8),
+                                                                           x86::sar(object->pose.position.y, 8)};
+            }
+            if (contacts.count >= static_cast<int32_t>(SensorContacts::kMost))
+            {
+                break;
+            }
+        }
+    }
+    else
+    {
+        sensorScan(world, searchRadar->sensor, *searchRadar, contacts);
+    }
+    if (contacts.count == 0)
+    {
+        return;
+    }
+    // (Each slot of its radars whose time ran out freed, a slot's target struck from the contacts: M6b.) Each contact
+    // is taken with a chance of 1 in its skill + 1 by the first radar whose channel has a free slot and engages it
+    // (M6b).
+    const int32_t chance = x86::add(skill, 1);
+    for (int32_t i = 0; i < contacts.count; ++i)
+    {
+        if (contacts.contact[static_cast<size_t>(i)].object == nullptr ||
+            static_cast<int16_t>(world.random.draw(chance)) != 0)
+        {
+            continue;
+        }
+        // (The radars' free slots and their engage: M6b.)
+    }
 }
 
 void GroundObject::link(World& world)
@@ -542,12 +620,7 @@ StepResult GroundObject::samSiteStep(World& world)
     }
     if (launcherCount != 0)
     {
-        if (searchRadar != nullptr)
-        {
-            sensorSearch(world, searchRadar->sensor);
-        }
-        // Without a search radar its side's contacts every 128 steps (M6a step 4); the contacts to the radars' channels
-        // (M6b): none found yet.
+        samSiteScan(world);
     }
     for (int32_t i = 0; i < radarCount; ++i)
     {

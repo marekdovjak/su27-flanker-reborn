@@ -172,6 +172,11 @@
     <ClCompile Include="..\..\src\sim\PlayerStep.cpp" />
     <ClCompile Include="..\..\src\sim\PlayerRegimes.cpp" />
     <ClCompile Include="..\..\src\sim\PlayerCommand.cpp" />
+    <ClCompile Include="..\..\src\sim\PlayerMessages.cpp" />
+    <ClInclude Include="..\..\src\sim\SideContacts.h" />
+    <ClCompile Include="..\..\src\sim\SideContacts.cpp" />
+    <ClInclude Include="..\..\src\sim\Sensors.h" />
+    <ClCompile Include="..\..\src\sim\Sensors.cpp" />
     <ClInclude Include="..\..\src\sim\Input.h" />
     <ClCompile Include="..\..\src\sim\Input.cpp" />
     <ClInclude Include="..\..\src\sim\Keys.h" />

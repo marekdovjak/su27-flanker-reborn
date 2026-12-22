@@ -398,7 +398,8 @@ int32_t PlayerAircraft::update(World& world)
         autopilot.targetBank = 0;
     }
     controls.update(*this, world.input, world.game.trigTables());
-    // (The wingmen's radio, the radar warning: M6.)
+    // (The wingmen's radio: M6b.)
+    radarWarningStep(world);
     if ((world.clock & 3) == 0)
     {
         // (The g-meter's marks: with the cockpit, M6c.)

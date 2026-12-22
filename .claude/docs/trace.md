@@ -11,7 +11,8 @@ comparison in `data`; `tools/trace-diff` with its ctest cases (M2 step 5). The r
 names of the generators, of the keys and the fields' types as the original keeps them are the ones below, the player's
 own state (`player.*`, M3 step 2) and the other objects' and the sides' contacts (`ai.*`, `unit.*`, `trail.*`,
 `contacts.*`, M6a step 1) included. This program's simulation writes it (M3 step 4, `sim.md` "The trace"):
-the fields it computes so far, the rest joining as M3's steps land.
+the fields it computes so far, the rest joining as the steps land (the units' M6a step 3, the sides' contacts step 4,
+the AI's step 5).
 
 ## Scope
 

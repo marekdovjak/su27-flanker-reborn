@@ -234,11 +234,25 @@ CollisionHit Collision::check(World& world, SimObject& object)
                 }
             }
         }
-        else
+        else if (world.ground != nullptr)
         {
-            // The ground's relief along kTerrainSteps steps of the velocity: with the ground's segment test
-            // (the AI's locked altitude, sim.md "The collision check"); taken as clear.
-            (void)kTerrainSteps;
+            // The ground's relief along kTerrainSteps steps of the velocity (the AI's locked altitude): met within a
+            // step's share (0x4000 / 32 = 0x200), the object is put on its point and hit.
+            const Vector3i ahead{x86::add(x86::mul(int32_t{object.velocity.x}, kTerrainSteps), at.x),
+                                 x86::add(x86::mul(int32_t{object.velocity.y}, kTerrainSteps), at.y),
+                                 x86::add(x86::mul(int32_t{object.velocity.z}, kTerrainSteps), at.z)};
+            Vector3i point{};
+            const int16_t fraction = world.ground->segmentHit(at, ahead, point);
+            if (fraction >= 0)
+            {
+                groundIn = static_cast<uint8_t>(fraction >> 9);
+                if (groundIn == 0)
+                {
+                    object.pose.position = point;
+                    object.poseFine.position = positionToFine(object.pose.position);
+                    return CollisionHit::Ground;
+                }
+            }
         }
         lookAgain(groundIn);
     }

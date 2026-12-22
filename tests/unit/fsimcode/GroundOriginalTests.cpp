@@ -29,6 +29,7 @@
 
 using namespace reborn::data;
 using namespace reborn::sim;
+using reborn::core::fixed::Vector3i;
 using reborn::core::x86::DivisionFault;
 using reborn::test::MapBytes;
 using reborn::test::OriginalImage;
@@ -52,6 +53,10 @@ constexpr uint32_t kPolygonClassId = 0x4139B0;
 constexpr uint32_t kPointsClassId = 0x413900;
 constexpr uint32_t kGroundQueryInit = 0x4030E0; // this (query 0x28 bytes, filter at +0x1A null; centre*, radius, flags)
 constexpr uint32_t kGroundQueryNext = 0x403150; // this (query): the entry's object, or 0; the distance at +0x24
+constexpr uint32_t kLineOfSight = 0x4127A0;    // cdecl (from {x, y, z}*, to*, hit* or null): 1 free, 0 met
+constexpr uint32_t kSegmentHit = 0x412CE0;     // cdecl (from {x, y, z}*, to*, hit*): the fraction, or -1
+constexpr uint32_t kMeshHitSegment = 0x401E50; // this (mesh; from (z, x, y)*, to*, limit, hit* or null)
+constexpr uint32_t kSegmentHitsBox = 0x416DE0; // cdecl (min (z, x, y)*, max*, from*, to*, hit* or null)
 constexpr uint32_t kOriginalKinds = 0x47E9A8;   // the kinds: 0x12 bytes each, their flags at +0xA
 
 class Random
@@ -927,4 +932,253 @@ TEST_CASE("original: the ground's query of the cells' objects, in its order and 
     MESSAGE("ground query: " << found << " entries found");
     CHECK(found > 1000);
     compare.check();
+}
+
+namespace
+{
+int16_t originalBoxHit(const TerrainPoint& min, const TerrainPoint& max, const TerrainPoint& from,
+                       const TerrainPoint& to)
+{
+    const uint32_t args[5] = {address(min.data()), address(max.data()), address(from.data()), address(to.data()), 0};
+    const OriginalResult r = original().image.callStack(kSegmentHitsBox, args, 5);
+    return r.exception != 0 ? int16_t{0x5A5A} : static_cast<int16_t>(r.eax);
+}
+
+int16_t originalMeshHit(uint8_t* mesh, const TerrainPoint& from, const TerrainPoint& to, int16_t limit)
+{
+    const uint32_t args[4] = {address(from.data()), address(to.data()), static_cast<uint32_t>(static_cast<uint16_t>(limit)),
+                              0};
+    const OriginalResult r = original().image.callThis(kMeshHitSegment, address(mesh), args, 4);
+    return r.exception != 0 ? int16_t{0x5A5A} : static_cast<int16_t>(r.eax);
+}
+
+int16_t randomShort(Random& random)
+{
+    const uint32_t pick = random.next() % 8;
+    return pick == 0 ? int16_t{0} : (pick == 1 ? int16_t{-32768} : static_cast<int16_t>(random.next()));
+}
+
+// A point near the mesh: by its vertices or in its box with a margin, at a height around its box's.
+TerrainPoint segmentEnd(Random& random, const TerrainMesh& mesh)
+{
+    int16_t z = 0;
+    int16_t x = 0;
+    pointNear(random, mesh, z, x);
+    const TerrainMeshRecord& head = mesh.head();
+    const int32_t y = random.range(head.boxMin[2] - 200, head.boxMax[2] + 200);
+    return {z, x, static_cast<int16_t>(std::clamp(y, -32768, 32767))};
+}
+} // namespace
+
+TEST_CASE("original: a segment against boxes made here")
+{
+    if (!available())
+    {
+        return;
+    }
+    Comparison compare("segment hits box");
+    Random random;
+    size_t hits = 0;
+    for (int n = 0; n < 2000000; ++n)
+    {
+        TerrainPoint min{};
+        TerrainPoint max{};
+        TerrainPoint from{};
+        TerrainPoint to{};
+        const int32_t spread = n % 3 == 0 ? 100 : (n % 3 == 1 ? 5000 : 32767);
+        for (size_t i = 0; i < 3; ++i)
+        {
+            const int32_t a = random.range(-spread, spread);
+            const int32_t b = random.range(-spread, spread);
+            min[i] = static_cast<int16_t>(std::min(a, b));
+            max[i] = static_cast<int16_t>(n % 50 == 0 ? std::min(a, b) - 1 : std::max(a, b));
+            from[i] = n % 20 == 0 ? randomShort(random) : static_cast<int16_t>(random.range(-spread, spread));
+            to[i] = n % 20 == 1 ? randomShort(random) : static_cast<int16_t>(random.range(-spread, spread));
+        }
+        const int16_t theirs = originalBoxHit(min, max, from, to);
+        const int16_t ours = segmentHitsBox(min, max, from, to);
+        hits += ours > 0 ? 1 : 0;
+        compare.same(theirs == ours, theirs == ours ? "" : describe("box", from[0], to[0], theirs, ours).c_str());
+    }
+    MESSAGE(hits << " entered past their start");
+    CHECK(hits > 100000);
+    compare.check();
+}
+
+TEST_CASE("original: every mesh of both maps against segments near it, and meshes made here")
+{
+    if (!available())
+    {
+        return;
+    }
+    Comparison compare("mesh hit segment");
+    Random random;
+    size_t met = 0;
+    const auto compareMesh = [&](const TerrainMesh& mesh, uint8_t* kept, int count, const char* name)
+    {
+        for (int n = 0; n < count; ++n)
+        {
+            const TerrainPoint from = segmentEnd(random, mesh);
+            const TerrainPoint to = segmentEnd(random, mesh);
+            const int16_t limit = n % 4 == 0 ? static_cast<int16_t>(random.range(0, 0x7FFF)) : int16_t{0x7FFF};
+            const int16_t theirs = originalMeshHit(kept, from, to, limit);
+            const int16_t ours = meshHitSegment(mesh, from, to, limit);
+            met += ours < limit ? 1 : 0;
+            compare.same(theirs == ours, theirs == ours ? "" : describe(name, from[0], from[1], theirs, ours).c_str());
+        }
+    };
+    for (const std::string_view libraryName : {kMapLibraryName, kDemoMapLibraryName})
+    {
+        OriginalMap memory(original().image);
+        TestMapFiles files;
+        REQUIRE(files.open(reborn::test::gameFolder() + "/" + std::string(libraryName)));
+        const Library& library = files.library();
+        for (uint16_t i = 0; i < library.count(); ++i)
+        {
+            const std::string name(library.entry(i).nameView());
+            if (name.size() != 11)
+            {
+                continue;
+            }
+            MapSubBlock block;
+            REQUIRE(block.open(files.mapFile(name)) == MapError::None);
+            TerrainItemCursor items = block.tile().items();
+            TerrainItem item;
+            while (items.next(item))
+            {
+                if (item.classId == MapClass::Mesh)
+                {
+                    compareMesh(item.mesh(), memory.mesh(item.bytes), 1000, name.c_str());
+                }
+            }
+        }
+    }
+    // Meshes of any values (the faces' normals, the face radius and the vertices anywhere).
+    OriginalMap memory(original().image);
+    static MapBytes bytes;
+    for (int m = 0; m < 3000; ++m)
+    {
+        SampleMesh sample;
+        const int32_t spread = m % 3 == 0 ? 40 : (m % 3 == 1 ? 3000 : 32767);
+        const int32_t centreZ = random.range(-32768 + spread, 32767 - spread);
+        const int32_t centreX = random.range(-32768 + spread, 32767 - spread);
+        sample.vertexCount = 0;
+        const size_t vertices = static_cast<size_t>(random.range(3, 12));
+        for (size_t v = 0; v < vertices; ++v)
+        {
+            sample.vertex(static_cast<int16_t>(centreZ + random.range(-spread, spread)),
+                          static_cast<int16_t>(centreX + random.range(-spread, spread)),
+                          static_cast<int16_t>(random.range(-spread, spread)));
+        }
+        const size_t faces = static_cast<size_t>(random.range(1, 12));
+        for (size_t f = 0; f < faces; ++f)
+        {
+            SampleFace face;
+            for (int16_t& n : face.normal)
+            {
+                n = m % 2 == 0 ? randomShort(random) : static_cast<int16_t>(random.range(-0x4000, 0x4000));
+            }
+            face.count = static_cast<uint8_t>(random.range(3, 8));
+            const int16_t first = f > 0 && random.next() % 2 == 0
+                                      ? sample.faces[f - 1].corners[0]
+                                      : static_cast<int16_t>(random.range(0, static_cast<int32_t>(vertices) - 1));
+            face.corners[0] = first;
+            for (uint8_t k = 1; k < face.count; ++k)
+            {
+                face.corners[k] = static_cast<int16_t>(random.range(0, static_cast<int32_t>(vertices) - 1));
+            }
+            sample.faces[sample.faceCount++] = face;
+        }
+        sample.faceEndFar = static_cast<int16_t>(random.range(0, static_cast<int32_t>(faces) - 1));
+        sample.faceEndLow = sample.faceEndFar;
+        sample.faceRadius = random.next() % 4 == 0 ? static_cast<int16_t>(random.next())
+                                                   : static_cast<int16_t>(random.range(0, std::min(spread * 2, 32767)));
+        bytes.clear();
+        bytes.mesh(sample);
+        const std::span<const uint8_t> item = bytes.bytes().subspan(2);
+        TerrainMesh mesh;
+        REQUIRE(mesh.open(item) == MapError::None);
+        compareMesh(mesh, memory.mesh(item), 300, "made");
+    }
+    MESSAGE(met << " met");
+    CHECK(met > 100000);
+    compare.check();
+}
+
+TEST_CASE("original: the line of sight over both maps")
+{
+    if (!available())
+    {
+        return;
+    }
+    Comparison compare("line of sight");
+    Comparison hits("segment hit");
+    Random random;
+    size_t blocked = 0;
+    for (const std::string_view libraryName : {kMapLibraryName, kDemoMapLibraryName})
+    {
+        OriginalMap memory(original().image);
+        auto map = std::make_unique<LoadedMap>();
+        REQUIRE(loadMap(libraryName, *map, memory));
+        auto ground = std::make_unique<Ground>(map->files);
+        int32_t lowZ = 0x7FFFFFFF, highZ = -0x7FFFFFFF - 1, lowX = 0x7FFFFFFF, highX = -0x7FFFFFFF - 1;
+        for (const auto& [z, x] : map->regions)
+        {
+            lowZ = std::min(lowZ, static_cast<int32_t>(static_cast<int16_t>(z)));
+            highZ = std::max(highZ, static_cast<int32_t>(static_cast<int16_t>(z)));
+            lowX = std::min(lowX, static_cast<int32_t>(static_cast<int16_t>(x)));
+            highX = std::max(highX, static_cast<int32_t>(static_cast<int16_t>(x)));
+        }
+        // The ends within the blocks put into the original's cache (the regions and one around them).
+        const int32_t minZ = (lowZ - 16) * 0x20000;
+        const int32_t maxZ = (highZ + 32) * 0x20000 - 1;
+        const int32_t minX = (lowX - 16) * 0x20000;
+        const int32_t maxX = (highX + 32) * 0x20000 - 1;
+        for (int n = 0; n < 300000; ++n)
+        {
+            // Short (within a sub-block), a few kilometres, or across the map; the heights near the ground's.
+            const int32_t reach = n % 3 == 0 ? 0x40000 : (n % 3 == 1 ? 0x400000 : 0x4000000);
+            // The start in one of the map's regions (most of the map's square is the sea), the end anywhere near.
+            const auto& [regionZ, regionX] = map->regions[random.next() % map->regions.size()];
+            const int32_t fromZ = static_cast<int16_t>(regionZ) * 0x20000 + random.range(0, 16 * 0x20000 - 1);
+            const int32_t fromX = static_cast<int16_t>(regionX) * 0x20000 + random.range(0, 16 * 0x20000 - 1);
+            const int32_t toZ = std::clamp(fromZ + random.range(-reach, reach), minZ, maxZ);
+            const int32_t toX = std::clamp(fromX + random.range(-reach, reach), minX, maxX);
+            const int32_t fromY = ground->height(fromZ, fromX).height + random.range(-20 * 32, 300 * 32);
+            const int32_t toY = n % 5 == 0 ? random.range(0, 300000)
+                                           : ground->height(toZ, toX).height + random.range(-20 * 32, 300 * 32);
+            const int32_t from[3] = {fromX, fromY, fromZ};
+            const int32_t to[3] = {toX, toY, toZ};
+            int32_t theirHit[3] = {0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const uint32_t args[3] = {address(from), address(to), address(theirHit)};
+            const OriginalResult r = original().image.callStack(kLineOfSight, args, 3);
+            Vector3i ourHit{0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const bool ours = ground->lineOfSight(fromX, fromY, fromZ, toX, toY, toZ, &ourHit);
+            const bool same = r.exception == 0 && ((r.eax & 0xFFFF) != 0) == ours &&
+                              (ours || (theirHit[0] == ourHit.x && theirHit[1] == ourHit.y && theirHit[2] == ourHit.z));
+            // The segment's hit: the relief's point or the sea level's.
+            int32_t theirPoint[3] = {0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const uint32_t hitArgs[3] = {address(from), address(to), address(theirPoint)};
+            const OriginalResult h = original().image.callStack(kSegmentHit, hitArgs, 3);
+            Vector3i ourPoint{0x5A5A5A5A, 0x5A5A5A5A, 0x5A5A5A5A};
+            const int16_t fraction = ground->segmentHit({fromX, fromY, fromZ}, {toX, toY, toZ}, ourPoint);
+            const bool sameHit = h.exception == 0 && static_cast<int16_t>(h.eax) == fraction &&
+                                 theirPoint[0] == ourPoint.x && theirPoint[1] == ourPoint.y &&
+                                 theirPoint[2] == ourPoint.z;
+            hits.same(sameHit, sameHit ? ""
+                                       : describe("segment hit", fromZ, fromX,
+                                                  h.exception != 0 ? -2 : static_cast<int16_t>(h.eax), fraction)
+                                             .c_str());
+            blocked += ours ? 0 : 1;
+            compare.same(same, same ? ""
+                                    : describe(std::string(libraryName).c_str(), fromZ, fromX,
+                                               r.exception != 0 ? -1 : static_cast<int64_t>(r.eax & 0xFFFF), ours)
+                                          .c_str());
+        }
+        CHECK(ground->error() == MapError::None);
+    }
+    MESSAGE(blocked << " met by the ground");
+    CHECK(blocked > 15000);
+    compare.check();
+    hits.check();
 }

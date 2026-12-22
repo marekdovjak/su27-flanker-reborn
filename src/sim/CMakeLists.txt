@@ -6,7 +6,8 @@ reborn_add_library(sim
     Airfields.h Airfields.cpp Stations.h Stations.cpp FlightGroup.h FlightGroup.cpp
     Atmosphere.h Atmosphere.cpp Engines.h Engines.cpp Controls.h Controls.cpp
     Aircraft.h Aircraft.cpp Collision.h Collision.cpp AiAircraft.h AiAircraft.cpp AiFlight.cpp AiModes.cpp AiPursuit.cpp
-    PlayerAircraft.h PlayerAircraft.cpp PlayerStep.cpp PlayerRegimes.cpp PlayerCommand.cpp
+    PlayerAircraft.h PlayerAircraft.cpp PlayerStep.cpp PlayerRegimes.cpp PlayerCommand.cpp PlayerMessages.cpp
+    SideContacts.h SideContacts.cpp Sensors.h Sensors.cpp
     Input.h Input.cpp Keys.h Keys.cpp TrackPlayer.h TrackPlayer.cpp Rates.h SoundRequests.h FrameClock.h FrameClock.cpp TimeOfDay.h TimeOfDay.cpp World.h World.cpp
     TraceRecorder.h TraceRecorder.cpp HeadlessFlight.h HeadlessFlight.cpp
 )

@@ -149,8 +149,8 @@ its lamp (the cockpit's round lamp blinking for 1 to 3, the launch lamp for 4: M
 | Warning | Set by | Lasts |
 |---|---|---|
 | 1, the master warning | a failure not had yet, of any system but the pitot's, `0x800` and `0x8000` (`0x76FF`), when its event comes (`sim.md`); the fuel lamp lit by an engine's step while it was out ("The engines": short of the way home, not when the fuel runs out) | until M |
-| 2, the caution | each step the gear down above the pressure `0x708`; every 8th step near the ground (the cockpit's near-ground flag); each departure step; a radar's search seen (M6b) | 16 steps |
-| 3, a radar locked on | a radar's lock or a missile's seeker on us (M6b, M6c) | 48 steps |
+| 2, the caution | each step the gear down above the pressure `0x708`; every 8th step near the ground (the cockpit's near-ground flag); each departure step; a radar's search seen (`sim.md` "The radar warning") | 16 steps |
+| 3, a radar locked on | a radar's lock or its emission (their messages: `sim.md` "The radar warning"; the locks themselves M6b) or a missile's seeker on us (M6c) | 48 steps |
 | 4, a missile launched at us | its message, unless the warning system failed (M6c) | 80 steps |
 
 A warning set again sets its steps again. At the end of the step's cockpit part (after the cockpit's flags) the
@@ -165,7 +165,7 @@ the sound and the lamps).
 
 The collision check (M6), the alerts, the cockpit's shaking and the g-meter (M6c), the warnings' lamps (M6e), the
 navigation's modes other than none, which set the autopilot's modes and targets (M6c), the fire control, the radar
-warning, the radio.
+warning's lamps drawn (M6e; its messages and lamps: `sim.md` "The radar warning"), the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.

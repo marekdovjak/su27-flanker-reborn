@@ -56,7 +56,8 @@ void FlightGroup::read(World& world, const data::MissionFlightGroup& group)
         route[i] = {{w.x, w.y, w.z}, w.speed, w.kind, w.count};
     }
     waypoint = world.version < data::MissionVersion::FM15 ? int16_t{1} : static_cast<int16_t>(group.startWaypoint);
-    // (A side's contacts list made for the group's side: with the AI.)
+    // The side's contacts made (a network client's own: with the network game).
+    world.contacts.forSide(world, record.side);
 
     left = record.countMinus1 + 1;
     if (hasTaskGai() && left >= 2)
@@ -205,8 +206,36 @@ uint32_t FlightGroup::run(World& world)
     {
         if (hasTaskGai())
         {
-            // The nearest enemy aircraft among the side's contacts (the contacts come with the AI: none yet), else the
-            // first enemy aircraft near the point.
+            // The nearest enemy aircraft among the side's contacts (by its reported place), else the first enemy
+            // aircraft near the point.
+            if (const SideContacts* table = world.contacts.peek(record.side))
+            {
+                int32_t nearest = kNearestContact;
+                int32_t entriesLeft = table->count;
+                for (size_t i = 0; i < SideContacts::kEntries && entriesLeft != 0; ++i)
+                {
+                    const SideContact& entry = table->entries[i];
+                    if (entry.id == 0)
+                    {
+                        continue;
+                    }
+                    --entriesLeft;
+                    const SimObject* object = world.objects.find(entry.id);
+                    if (object == nullptr || record.side == object->side || (object->flags & kObjectAircraft) == 0)
+                    {
+                        continue;
+                    }
+                    const int32_t distance = approxLength3(x86::sub(entry.position.x, route[0].position.x),
+                                                           x86::sub(entry.position.y, route[0].position.y),
+                                                           x86::sub(entry.position.z, route[0].position.z));
+                    if (distance < nearest)
+                    {
+                        targetId = entry.id;
+                        nearest = distance;
+                        targetPosition = entry.position;
+                    }
+                }
+            }
             for (const SimObject* object = world.objects.first(); object != nullptr && targetId == 0;
                  object = object->next())
             {
@@ -222,7 +251,6 @@ uint32_t FlightGroup::run(World& world)
                     targetPosition = object->pose.position;
                 }
             }
-            (void)kNearestContact;
             if (targetId == 0)
             {
                 return kNoEnemyAgain;
@@ -396,6 +424,10 @@ uint32_t FailureEvent::run(World& world)
         if ((added & kFailWithWarning) != 0)
         {
             world.player.warnings.set(Warnings::kMaster, Warnings::kMasterSteps);
+        }
+        if ((added & kFailRadarWarning) != 0)
+        {
+            world.player.radarWarning.lamps = 0;
         }
         return 0;
     }

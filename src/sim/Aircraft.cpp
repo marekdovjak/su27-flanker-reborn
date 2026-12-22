@@ -14,6 +14,7 @@ using namespace core::fixed;
 namespace
 {
 constexpr int32_t kOnGroundBelow = 0x140; // a place lower than this stands on the ground
+constexpr uint32_t kJammerPod = 0x28;     // the weapon type of the jammer pod (Sorb)
 } // namespace
 
 void Switches::reset(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
@@ -153,8 +154,16 @@ bool Aircraft::initAircraft(World& world, const Vector3i& position, uint16_t hea
     poseFine.position = positionToFine(pose.position);
     poseFine.axes = toFine(pose.axes);
     drawn = pose;
-    // (The jammer pod's ECM: with the weapons, M6c.)
-    return stations.load(flightGroup.extra, game.tables);
+    if (!stations.load(flightGroup.extra, game.tables))
+    {
+        return false;
+    }
+    // A jammer pod carried jams (its level 2; sim.md "A sensor's search").
+    if (stations.select(kJammerPod, aircraftType.stationCount, game.tables) >= 0)
+    {
+        ecm = static_cast<uint8_t>(ecm | kEcmPod | kEcmPodChanged);
+    }
+    return true;
 }
 
 Aircraft* asAircraft(SimObject* object)
