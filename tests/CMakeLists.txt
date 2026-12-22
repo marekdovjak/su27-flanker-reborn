@@ -116,14 +116,14 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   # the parts take about the same time (100 to 130 s on a loaded notebook), the longest file alone.
   set(fsimcode_parts ai ai-combat fire-control pipeline math rest)
   set(fsimcode_ai Ai)
-  set(fsimcode_ai-combat AiCombat)
+  set(fsimcode_ai-combat AiCombat AiAttack)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
   set(fsimcode_math FixedMath RandomPose Ground Trail)
   set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
-    unit/fsimcode/AiOriginalAircraft.h)
+    unit/fsimcode/AiOriginalAircraft.h unit/fsimcode/AiOriginalSky.h)
   foreach(part IN LISTS fsimcode_parts)
     foreach(file IN LISTS fsimcode_${part})
       target_sources(reborn_unit_tests PRIVATE unit/fsimcode/${file}OriginalTests.cpp)

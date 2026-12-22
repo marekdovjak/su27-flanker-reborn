@@ -215,7 +215,7 @@ void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int
     reloadsNotMade = 0;
     for (TargetClaim& claim : claims)
     {
-        // (Without letting go: the objects held are the stores', made anew with them.)
+        // (Without letting go: a load makes every object of the world anew.)
         claim.~TargetClaim();
         new (&claim) TargetClaim();
     }

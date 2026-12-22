@@ -180,8 +180,8 @@ _Last updated: 2026-12-19_
   before); a combat unit's launchers, the reload, the cones by the original's own routines. `ai.md`.
 - **M6b steps 4 to 6 — an AI aircraft's target and weapons, air combat, a missile evaded**: ✅ Done (2026-12-22):
   `SWEEP1`, `SWEEP1_LIVE`, `T_A2A`, `SHIP1`, `SHIP1_LIVE`, `SWEEP3` whole, `PGM_1` to 1,090; x86 the same. `ai.md`.
-- **M6b step 7 — the attacks on the ground**: built (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order,
-  step 8), `S_LEAD_LIVE` all but its AWACS; x86 next. `ai.md`.
+- **M6b step 7 — the attacks on the ground**: ✅ Done (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order,
+  step 8), `S_LEAD_LIVE` all but its AWACS; x86 the same. `ai.md`.
 
 ## M0: the Symbian question
 
@@ -1042,7 +1042,7 @@ before it; 10 can begin after 2):
    **Done** (2026-12-22): both whole; mode 12 itself by x86 alone until `S_LEAD_LIVE` and `SWEEP4_LIVE` reach it.
 7. **The attacks on the ground** (`sim`: `AiAttack`, modes 5, 6, 7, 8, the claims and their event, the weapon chosen at a
    waypoint, the pursuit's ground branch). Checked: `OUCH`, `PGM_1`; x86. Docs: `ai.md`.
-   **Built** (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order, step 8); x86 next.
+   **Done** (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order, step 8); x86 the same.
 8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `SWEEP4_LIVE`, `T_DSHIP`; x86.
    Docs: `ai.md`, `sim.md` "The keys".
 9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Checked: `S_LEAD_LIVE`. Docs:

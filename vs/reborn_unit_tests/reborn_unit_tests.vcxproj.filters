@@ -315,10 +315,16 @@
     <ClInclude Include="..\..\tests\unit\fsimcode\AiOriginalAircraft.h">
       <Filter>tests\unit\fsimcode</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\tests\unit\fsimcode\AiOriginalSky.h">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClInclude>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiCombatOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\AiAttackOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\FireControlOriginalTests.cpp">

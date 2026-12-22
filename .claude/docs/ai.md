@@ -36,8 +36,9 @@ the units' and the turret's state words (`scene.md` "The model's state words").
   `src/sim/Stations.h` — `choose`, `chooseBest`; `src/sim/PlayerMessages.cpp`, `src/sim/PlayerStep.cpp` — what the
   player tells and is told.
 - `tests/unit/sim/AiCombatTests.cpp` — the AI aircraft's part on hand-worked values (every platform);
-  `tests/unit/fsimcode/AiCombatOriginalTests.cpp`, `tests/unit/fsimcode/AiOriginalAircraft.h` — against the original's
-  own routines (Windows x86, with the game).
+  `tests/unit/fsimcode/AiCombatOriginalTests.cpp`, `tests/unit/fsimcode/AiAttackOriginalTests.cpp` (the attacks on the
+  ground), `tests/unit/fsimcode/AiOriginalSky.h` (their random sky, its ground objects and the hooks),
+  `tests/unit/fsimcode/AiOriginalAircraft.h` — against the original's own routines (Windows x86, with the game).
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
 
 Units: 32 world units are a metre, a step 1/16 s, a cosine 2.14, a range `>> 8` 8 m.
@@ -211,6 +212,20 @@ Only **read**, built or not: a tail gunner's step (M6b step 8).
   (`FM15`, 3,200 steps) agrees in everything but its AWACS (mode 9, from step 0) and its side's contacts that the AWACS
   fills: the runs of modes 5 and 6 to their releases (phase 8) and ends, the rockets; not in the gate, behind the AWACS
   (M6b step 8);
+- **by the original's own routines over random skies** (x86, `AiAttackOriginalTests.cpp` on the sky of
+  `AiCombatOriginalTests.cpp`, with up to 8 ground objects of random kinds, flags and claims near the first aircraft's
+  waypoint and aim, its weapon one of SCE 1.5's for the ground on a random station; besides the fields of the five, the
+  messages, the launches and the generator: every object's claim, the claims' events made with their delays, the
+  weapons released with their shooter, type and place, a drop body's target, deceleration and position, no difference):
+  the claim, its end and its event 20,000 calls each, the weapon at a waypoint 20,000, the run (modes 5 and 6, phases 1
+  to 9) 80,000, the rockets (mode 7) 80,000, `launchAtGround` and `fireRockets` 40,000 each, `attackGround` and
+  `dropTarget` 20,000 each, the pursuit at a ground object 40,000, the messages 1, 4, 5, 6, 8, `0x11`, `0x12`, `0x13` from
+  the ground 80,000, a missile evaded in an attack 40,000. Replaced on both sides as for the air combat, and: the search
+  for the nearest ground object (this code's, over the sky's objects, by the original's claims at the call), the highest
+  ground along a line (0), the events' memory and their schedule (recorded), the weapons' making (recorded, then made by
+  this code and compared). Left out: a weapon not chosen past an attack's choice (phase 5 or 8 of a run, phase 4 of the
+  rockets): the original reads through no weapon there and faults; this program does nothing (not reached in a flight:
+  without a weapon a run gives up at its search, phase 2, and the rockets end at their choice, phase 3).
 
 ## An AI aircraft's target and weapons
 

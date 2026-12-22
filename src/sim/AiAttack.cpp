@@ -232,6 +232,10 @@ void AiAircraft::attackGround(World& world, SimObject& object)
 
 void AiAircraft::launchAtGround(World& world)
 {
+    if (stations.selectedWeapon < 0)
+    {
+        return; // (the original reads through its weapon: its callers have chosen one)
+    }
     const data::WeaponType& weapon = world.game.weapons.types[static_cast<size_t>(stations.selectedWeapon)];
     int16_t reach = weapon.range();
     if ((weapon.guidance & kReachKept) == 0)
@@ -297,6 +301,10 @@ void AiAircraft::launchAtGround(World& world)
 void AiAircraft::fireRockets(World& world)
 {
     const int32_t slot = stations.selectedWeapon;
+    if (slot < 0)
+    {
+        return; // (as launchAtGround)
+    }
     const data::WeaponType& weapon = world.game.weapons.types[static_cast<size_t>(slot)];
     if (weapon.farRange() <= targetRange || targetCos <= kRocketsCosine || weapon.nearRange() >= targetRange ||
         magnitude16(rates.x) >= kWingsLevel)
@@ -527,6 +535,10 @@ int32_t AiAircraft::modeAttack(World& world)
         manoeuvreTime = 0;
         const int32_t was = phase;
         phase = kAttackRunIn;
+        if (stations.selectedWeapon < 0)
+        {
+            break; // (the original reads through its weapon: phase 2 chose one)
+        }
         const data::WeaponType& weapon = weapons[static_cast<size_t>(stations.selectedWeapon)];
         if ((weapon.kind & kDropBit) != 0)
         {
@@ -630,6 +642,10 @@ int32_t AiAircraft::modeAttack(World& world)
         poseFine.axes.axis[1] = {0, 0x20000, 0};
         renormalize(world, *this);
         // The steps to the release: a drop body's where its fall meets the aim, a guided body's at its range.
+        if (stations.selectedWeapon < 0)
+        {
+            break; // (as in phase 5)
+        }
         int32_t distance = 0;
         const data::WeaponType& weapon = weapons[static_cast<size_t>(stations.selectedWeapon)];
         if ((weapon.kind & kDropBit) != 0)
@@ -834,7 +850,9 @@ int32_t AiAircraft::modeRockets(World& world)
             break;
         }
         engage(world, *object);
-        if ((world.game.weapons.types[static_cast<size_t>(stations.selectedWeapon)].kind & kGuidedBit) != 0)
+        // (Phase 3 chose its weapon.)
+        if (stations.selectedWeapon >= 0 &&
+            (world.game.weapons.types[static_cast<size_t>(stations.selectedWeapon)].kind & kGuidedBit) != 0)
         {
             launchAtGround(world);
         }
