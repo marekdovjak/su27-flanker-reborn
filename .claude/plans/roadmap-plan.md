@@ -171,8 +171,8 @@ _Last updated: 2026-12-19_
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 - **M6c step 7 — the hits on the ground**: ✅ Done (2026-12-22). The box test, the explosion, the damage,
   the destruction, the plume; called by step 5's weapons, the attack demos whole.
-- **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
-  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
+- **M6c step 9 — the picture of the weapons**: ✅ Done (2026-12-22). The HUD, the helmet's sight, the padlock; the bodies,
+  plumes, F5 and F7, the sounds; the attack demos' frames whole but F3's and F6's (M6e). `scene.md`, `render-classic.md`.
 
 ## M0: the Symbian question
 
@@ -1122,6 +1122,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 8. **The picture and the sound** (`scene`, both renderers, `audio`): the outside view after a crash, the seat, the
    pieces' and effects' state words, the wide trails' fading, the shake, the sounds 14 to 16. Checked: `frame-*`,
    `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.
+   **Done** (2026-12-22), with M6c step 9; the shake and the views after a crash only read (no recorded frame has one).
 9. **Everywhere, and the phones' budget**, as M6c step 10.
 
 Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the

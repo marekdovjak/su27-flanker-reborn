@@ -269,8 +269,9 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   noise (`manifest-noise.txt`, `--allow`). This program's rasteriser draws them all again from their primitives
   (`frame-replay`) but three of `AIR6`'s cockpit frames, looked at in M6a step 9 (2026-12-22) and left: steps 4,000
   and 6,880 have pixels no recorded primitive draws (108 from 2,0 in a world as large as the frame; 640, the view's
-  top row), **guess**: what the original's earlier picture left where its world does not cover the view, which no
-  replay of one frame's primitives can draw; step 4,400's 28 pixels are the cockpit's picture (item 96) in one colour
+  top row): what the original's earlier picture left where its world does not cover the view, which no
+  replay of one frame's primitives can draw (**verified** 2026-12-22 on `PINPOINT`'s step 1,440, where this program
+  drawing the 16 steps before it too gives the original's row); step 4,400's 28 pixels are the cockpit's picture (item 96) in one colour
   mapped 225 where the replay maps 228, **guess**: the cockpit light's remap of another time of day's refresh, as the
   frames' own noise. All three lie past `AIR6`'s gate (57) and its frames drawn by the flight (to step 1,920).
 - **The time**: the eight tracks (`AIR1` and `SWEEP1` among them), 16 runs, 4 at once: 197 s; the four live flights
@@ -290,8 +291,8 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   step 3's navigation and step 6's drag chutes (2026-12-22) `AIR6` agrees whole and `frame-AIR6` and
   `frame-AIR6-outside` compare its 97 frames: all the same but step 4,000's 108 pixels, the view F3 at 6,160, 6,880's
   top row and the outside view's camera after 6,160 (the views still to build; ratchets 207,915 and 208,732); in F2
-  only steps 7,120 and 7,200 (1,349 and 1,483 pixels: the player's chute open behind it, **guess** its flutter), 7,280,
-  the chute dropped on the runway, the same.
+  all the same since M6c step 9 (ratchet 0, 1,483 before): the player's open chute at steps 7,120 and 7,200 flutters by
+  the drawing's random numbers (**verified** 2026-12-22: with the count found for each, every pixel).
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
   `frame-replay-<flight>` for five of them (not `AIR6`'s cockpit view); the simulation's `sim-<flight>` ("The
   simulation's gate") and the pictures' `frame-<flight>` and `app-frame-<flight>` for the live flights and their
@@ -306,8 +307,11 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   `until`, an outside view its flight's; `tests/unit/FrameFlightLimit.h`), all of a flight without one. M4's flights
   are whole, and `KVOTCHUR_TURNS` and `AIR6_ROUTE`; a gate file's line `frames <step>` stops them earlier, where a
   flight's frames show what is still to build: `AIR6`'s at 4,800 (a palette's colour by 1 at the time of day's refresh,
-  the pair's own noise that this program's refresh meets at another step; at 5,440 the outside view's status line
-  filled with a pattern no recorded polygon of its world set; at 6,160 the view F3). Each frame comes in as its flight's gate is raised. A flight line's word `fly` flies a track's file live as
+  the pair's own noise that this program's refresh meets at another step, at 5,440 the outside view's status line
+  filled with a pattern no recorded polygon of its world set) until M6c step 9, 6,160 since (the view F3): the palette
+  is now compared at the run's own refresh and fade, the pattern taken from the overlay's own first polygon. The line
+  `frames-without <step> ...` leaves out single frames of the flight itself (not its outside view): `CAS_1`'s and
+  `GATTACK1`'s in views still to build (M6e). Each frame comes in as its flight's gate is raised. A flight line's word `fly` flies a track's file live as
   a mission (its step records not read), as `KVOTCHUR_TURNS`'s.
 
 ### M6a's live flights
@@ -410,31 +414,42 @@ the split 0.
   original, every frame of both runs (`GATTACK1`'s faulting frame too); `CAS_1`'s cockpit differs in one frame (step
   1,200: 13 pixels of the cockpit's picture at 290, 425, colour 225 for 228) and `PINPOINT`'s in 42 of 44 (a picture
   of 309,251 bytes this program does not find among the game's). This program's own pictures of them (`frame-*`)
-  differ from the first release on (no weapons yet; `CAS_1`'s player, its stores kept, meets the ground at step 986
-  and its pictures end there). Since M6c step 9 (2026-12-22) they are in the pictures' ratchet up to that release: a
-  flight's file in `tests/frames/` may say `until <step>`, and only the frames before it are drawn and compared
-  (`tests/tools/FramesUntil.cmake`, a copy of the recording's manifest cut there with its frames). **Verified**
-  2026-12-22, the world's pictures of all 38 frames of the six the same pixel for pixel but 3 pixels of one
-  (`CAS_1-outside`, step 560, at the aircraft: the drawing's random numbers, below); the final pictures of the outside views the same (but those 3),
-  of the cockpit views 17,159 pixels apart: the radar screen (M6e).
+  are in the pictures' ratchet whole since M6c step 9 (2026-12-22; before, up to the first release): 34 frames of
+  `CAS_1-outside`, 27 of `GATTACK1-outside`, 22 of `PINPOINT` and of `PINPOINT-outside`, 26 of `CAS_1` and 12 of
+  `GATTACK1`; these two without the frames in the views F3 and F6 (M6e) and `GATTACK1`'s three in F2 that follow them (the
+  outside view's pitch differs: **guess**, the keys pressed in F6, which turn this program's F2). **Verified**
+  2026-12-22: the world's picture of all 143 the same pixel for pixel, the final pictures of the outside views too, of
+  the cockpit views 17,159 pixels apart: the radar screen (M6e).
+- **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
+  `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
+  of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
+  memory gave the craters, `refreshed <step> <time>`, the time of day's refresh where it fell on another step;
+  `without <step> ...` leaves frames out, `until <step>` the rest of a flight. The counts and headings are found by
+  `reborn-headless --find-random <most>` beside the recorded frames: it draws the step's world with each count within
+  `most` of the expected one and keeps the one whose polygons are the recording's, the craters turned until their
+  corners fit (a quarter turn looks the same). They hold for run 1 only, so with `alone world` the world is compared
+  with run 1 alone. The counts are no measure of this program: the views F3 and F6 draw other amounts, so in the
+  cockpit flights they lie up to 100,000 from the expected. Every other pixel of these frames has to come out by
+  itself.
 - **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
-  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) up
-  to the first release (`until` in `tests/tracks/`, "The simulation's gate"): 8, 2 and 9 steps' frames, the ground
-  mode's HUD in them the same as the original's (**verified** 2026-12-22).
+  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) on
+  the same frames ("The simulation's gate"), the
+  ground mode's HUD in them the same as the original's (**verified** 2026-12-22).
 - **`CAS_1-outside`'s 3 pixels**: at the steps 480 and 560 the Su-27 has parts turned by the drawing's random numbers
   (8 a picture; `scene.md` "The drawing's random numbers"), whose generator goes on with every picture drawn; the
   original drew about two a step (870 to step 480, 1,032 to 560), this program's headless run only the frames asked for.
   Eight polygons differ by some pixels at both steps, hidden behind others at 480. **Verified** 2026-12-22: with the
   generator 3,784 numbers further on at step 480 and 5,080 at 560 (162 pictures of 8 numbers between them) every
-  primitive and pixel of both worlds is the original's. The count of the original's pictures is the recording
+  primitive and pixel of both worlds is the original's; the flight's file says the counts, its ratchet 0 (3 before). The count of the original's pictures is the recording
   machine's, so no program can meet it by the flight alone; the two runs drew equally many, so it is not in their noise.
 
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
 size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights,
-later M6a's live ones and M6c's attacks up to their first release (`tests/tools/ModernAgree.cmake`): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
+later M6a's live ones and M6c's attacks up to their first release (`tests/tools/ModernAgree.cmake`; `until <step>` in
+`tests/modern/<flight>.txt`: the shares were measured on the pictures before it): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
 and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
 hidden window at 640 x 480 in the flat look with the original's field of view and reach (the user's folder's settings
 with `ground-distance`, `object-distance` and `detail` at 1 and `object-detail` the game's; `app.md` "The flight's
@@ -710,8 +725,8 @@ list) in place of the manifest's. A line `skip <a line of a noise list>` leaves 
 the original yet, beside the original's own noise; the test prints what it left out. Only with Marek's yes
 (`decisions.md`), only from its first difference on, and gone once the part is built (today `SHIP1`'s alone). A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
 inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) compare only the frames before it
-where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 4,800
-alone); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
+where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 6,160
+alone), `frames-without <step> ...` all but these; without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 

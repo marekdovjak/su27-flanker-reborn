@@ -5,6 +5,15 @@
 # tests/frames/ gives:
 #   args <reborn's arguments for the flight>   (the game folder, --headless and the pictures' options are added)
 #   until <step>                                 only the frames before that step (optional: FramesUntil.cmake)
+#   without <step> ...                           not the frames of these steps, which show a view this program does not
+#                                                have yet (optional: FramesUntil.cmake)
+#   random <step> <count>                        the drawing's random numbers drawn before that step's picture in the
+#                                                recording's run 1 (optional, a line a step: FramesUntil.cmake)
+#   refreshed <step> <time>                      the steps' time of the time of day's last refresh before that step's
+#                                                picture in run 1 (optional, the same)
+#   craters <heading>,...                        the craters' headings in the recording's run 1 (optional, the same)
+#   alone world                                  the world's pictures compared with run 1 alone, no pair's noise left
+#                                                out (optional: a flight whose random shapes the lines above give)
 #   allow <n>                                    the most differing pixels a world's picture may have inside the view
 #   allow-final <n>                              the most differing pixels a final picture may have
 # Both are lowered as M4's steps land, never raised.
@@ -30,6 +39,7 @@ file(STRINGS "${flight_file}" lines)
 set(arguments "")
 set(allow "")
 set(allow_final "")
+set(alone_world FALSE)
 foreach(line IN LISTS lines)
   string(REGEX REPLACE "#.*$" "" line "${line}")
   string(STRIP "${line}" line)
@@ -39,8 +49,10 @@ foreach(line IN LISTS lines)
     set(allow "${CMAKE_MATCH_1}")
   elseif(line MATCHES "^allow-final ([0-9]+)$")
     set(allow_final "${CMAKE_MATCH_1}")
-  elseif(NOT line STREQUAL "" AND NOT line MATCHES "^until [0-9]+$")
-    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'allow <n>' or 'allow-final <n>'")
+  elseif(line STREQUAL "alone world")
+    set(alone_world TRUE)
+  elseif(NOT line STREQUAL "" AND NOT line MATCHES "^(until [0-9]+|random [0-9]+ [0-9]+|refreshed [0-9]+ [0-9]+|without [0-9 ]+|craters [0-9,]+)$")
+    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'without <step> ...', 'random <step> <count>', 'refreshed <step> <time>', 'craters <heading>,...', 'alone world', 'allow <n>' or 'allow-final <n>'")
   endif()
 endforeach()
 if(arguments STREQUAL "" OR allow STREQUAL "" OR allow_final STREQUAL "")
@@ -65,11 +77,14 @@ list(LENGTH wanted wanted)
 
 # compare(<frame-diff's parts> <the line's name> <allowed> <the output's picture word>): one comparison of the flight.
 function(compare parts name allowed word)
-  set(extra "")
-  if(parts STREQUAL "world")
-    set(extra --view)
+  set(extra --pair "${run2}")
+  if(parts STREQUAL "world" AND alone_world)
+    set(extra "")
   endif()
-  execute_process(COMMAND "${DIFF}" --manifest --pair "${run2}" --only ${parts} ${extra} --allow ${allowed} "${run1}"
+  if(parts STREQUAL "world")
+    list(APPEND extra --view)
+  endif()
+  execute_process(COMMAND "${DIFF}" --manifest --only ${parts} ${extra} --allow ${allowed} "${run1}"
       "${folder}/manifest.txt"
     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
   # The most differing pixels of a picture: what the ratchet can be lowered to.

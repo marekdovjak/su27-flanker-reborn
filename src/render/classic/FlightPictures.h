@@ -45,6 +45,7 @@ namespace reborn::render::classic
 
 class WorldDraw;
 class Rasteriser;
+struct Primitive;
 
 // Where the frames go: a whole file by its name in the program's folder of pictures.
 class PictureFiles
@@ -54,6 +55,23 @@ public:
 
 protected:
     ~PictureFiles() = default;
+};
+
+class FlightPictures;
+
+// Asked before each picture the manifest names is drawn (FlightPictures::setRandomSearch): how many of the drawing's
+// random numbers were drawn before it, found by drawing its 3D world with one count after another (worldWith).
+class RandomSearch
+{
+public:
+    // Every picture of the flight: how many numbers its world draws.
+    virtual void drawn(uint32_t numbers) = 0;
+    // The count of the step's picture; `known`: the manifest's, when it has one, to begin at.
+    virtual uint32_t find(FlightPictures& pictures, const sim::World& world, uint32_t step, std::string_view view,
+                          std::optional<uint32_t> known) = 0;
+
+protected:
+    ~RandomSearch() = default;
 };
 
 // The drawing's times over the pictures written (FlightPictures::timePictures), in the host's ticks.
@@ -152,6 +170,18 @@ public:
         timing_ = true;
     }
 
+    // The drawing's random numbers of the pictures written searched for (null: none, the manifest's or its own).
+    void setRandomSearch(RandomSearch* search)
+    {
+        randomSearch_ = search;
+    }
+    // The heading of a crater of the flight (its place in the hits' store) in the picture being made. The original's is
+    // what its memory held (weapons.md "The explosion"), the simulation's 0.
+    void turnCrater(const sim::World& world, size_t crater, int16_t heading);
+    // The 3D world of the picture being made drawn with the random numbers after the first `count`: its primitives in
+    // their order (until the next call). Only from RandomSearch::find.
+    std::span<const Primitive> worldWith(const sim::World& world, uint32_t count);
+
     void firstPicture(sim::World& world) override;
     void picture(sim::World& world) override;
     void pictureEnd(sim::World& world, bool coloursChanged) override;
@@ -215,6 +245,7 @@ private:
     PictureFiles* output_ = nullptr;
     data::FrameManifest* manifest_ = nullptr;
     std::span<bool> done_;
+    RandomSearch* randomSearch_ = nullptr;
 
     // Each made in the host's memory and destroyed with this.
     scene::Scene* scene_ = nullptr;

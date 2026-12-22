@@ -337,7 +337,7 @@ if(TARGET frame-diff)
     b-missing.txt)
   frame_diff_test(manifest-noise 0 "Note: not in A's pair.*2 frames compared, 0 differ" --manifest --pair pair.txt a.txt
     b-noisy.txt)
-  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view or file" --manifest bad.txt a.txt)
+  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view, file, random or refreshed" --manifest bad.txt a.txt)
   # --rgb: a frame against an RGB picture (the modern renderer's), the share of the pixels whose colours agree.
   frame_diff_test(rgb-same 0 "Colours .world.: 3072 pixels compared, 3072 agree .100.00%.; 0 left out.*The same: 100.00% agree, at least 100.00% wanted"
     --rgb a.bmp rgb-same.bmp)
@@ -477,8 +477,8 @@ endif()
 # builds"). Without the game or the reference frames each test is reported as skipped. M6a's live flights' frames
 # (AIR6_ROUTE, KVOTCHUR_TURNS and their outside views) have frame-* and app-frame-* from M6a step 1, their modern-* with
 # M6a step 9; AIR6's and its outside view's from M6c step 3, its player's navigation (verification.md "M6a's
-# references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9, up to their first weapon's
-# release (`until` in their files, tools/FramesUntil.cmake; verification.md "M6c's references").
+# references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9 (what their files
+# say, tools/FramesUntil.cmake; verification.md "M6c's references").
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside

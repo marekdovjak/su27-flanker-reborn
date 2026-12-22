@@ -3,6 +3,3 @@
 # track.
 args --play PINPOINT.TRK
 until 1789
-# frames 800: the unit cases compare its frames before the views of a falling body (M6c step 9),
-# tests/unit/FrameFlightLimit.h.
-frames 800

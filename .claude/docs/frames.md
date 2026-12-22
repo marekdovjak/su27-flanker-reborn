@@ -226,6 +226,12 @@ their values, each word at most once:
 | `step` | the flight's step (required) |
 | `view` | a name: the view the frame was drawn in (`outside`, ...); none: the view the flight flies in |
 | `file` | the frame's file in the manifest's folder; none: `frameFileName`'s, the step in five digits or more and the view after a dash (`00080.bmp`, `00080-outside.bmp`) |
+| `random` | for a writer: how many of the drawing's random numbers were drawn before this picture (`scene.md` "The drawing's random numbers"); a frame does not record it |
+| `refreshed` | for a writer: the time (in steps) the time of day was last refreshed at before this picture, where the original's refresh fell on another step |
+
+A line of its own, `craters <heading>,...`, gives a writer the flight's craters' headings in the order they are made
+(the original leaves what its memory held). The three come from the flight's file in `tests/frames/`
+(`verification.md` "The pictures' ratchet"), found by `reborn-headless --find-random`.
 
 A step and view twice is refused, as a file name with a folder. The same text asks a writer for its frames (the
 steps, `reborn --picture-steps`, M4 step 7) and names the frames written. This code's limit: 512 frames.

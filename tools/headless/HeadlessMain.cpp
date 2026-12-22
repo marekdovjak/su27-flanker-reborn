@@ -2,17 +2,26 @@
 // headless"). The same runner as reborn --headless; the files through the standard library, the log to stderr.
 //   reborn-headless --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>]
 //                   [--split <n>] [--controls-from <trace>] [--time] [--headless]
+//                   [--find-random <most>] (with --pictures: the drawing's random numbers of the recorded frames beside
+//                   the manifest searched for, scene.md "The drawing's random numbers")
+#include "data/Frame.h"
+#include "data/FrameManifest.h"
 #include "render/classic/FlightPictures.h"
+#include "render/classic/Primitives.h"
 #include "scene/FlightViews.h"
 #include "sim/HeadlessFlight.h"
+#include "sim/Hits.h"
+#include "sim/World.h"
 
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -57,6 +66,270 @@ void logLine(std::string_view line)
 {
     std::fprintf(stderr, "%.*s\n", static_cast<int>(line.size()), line.data());
 }
+
+// --find-random: the count of the drawing's random numbers drawn before each recorded frame beside the manifest, so
+// that every polygon of the 3D world is the recording's. Each picture's numbers are counted here and the
+// original's pictures between two frames known (its inputs `picture`), so the search goes outward from the count
+// expected, at most `most` to each side; a count found that no other in the reach matches is what the next expects
+// from.
+class RecordedRandom final : public render::classic::RandomSearch
+{
+public:
+    RecordedRandom(std::string_view manifest, uint32_t most) : most_(most)
+    {
+        const size_t slash = manifest.find_last_of("/\\");
+        folder_ = slash == std::string_view::npos ? std::string(".") : std::string(manifest.substr(0, slash));
+    }
+
+    void drawn(uint32_t numbers) override
+    {
+        numbers_ += numbers;
+        ++pictures_;
+    }
+
+    uint32_t find(render::classic::FlightPictures& pictures, const sim::World& world, uint32_t step,
+                  std::string_view view, std::optional<uint32_t> known) override
+    {
+        std::array<char, 64> name{};
+        const size_t length = data::frameFileName(step, view, name);
+        std::vector<uint8_t> bytes;
+        data::FrameReader frame;
+        if (!readFile(pathIn(folder_, std::string_view(name.data(), length)), bytes) ||
+            frame.open(bytes) != data::FrameError::None || !polygonsOf(frame))
+        {
+            logLine("step " + std::to_string(step) + ": no recorded frame with its world's primitives");
+            return at_;
+        }
+        const std::optional<data::FrameInput> picture = frame.input("picture");
+        const uint32_t recorded = picture ? static_cast<uint32_t>(picture->value.asInt()) : 0;
+        const uint32_t between = recorded - recordedBefore_;
+        recordedBefore_ = recorded;
+        const uint64_t onward = pictures_ == 0 ? 0 : numbers_ * between / pictures_;
+        numbers_ = 0;
+        pictures_ = 0;
+        const uint32_t expected = known ? *known : at_ + static_cast<uint32_t>(onward);
+
+        turnCraters(pictures, world, expected, 8);
+        uint32_t best = expected;
+        uint32_t fewest = UINT32_MAX;
+        uint32_t same = 0;
+        for (uint32_t i = 0; i <= 2 * most_ && same < (known ? 1u : 2u); ++i)
+        {
+            const uint32_t away = (i + 1) / 2;
+            if ((i & 1) != 0 && away > expected)
+            {
+                continue;
+            }
+            const uint32_t count = (i & 1) != 0 ? expected - away : expected + away;
+            const uint32_t differ = differing(pictures.worldWith(world, count), fewest);
+            if (differ < fewest)
+            {
+                fewest = differ;
+                best = count;
+            }
+            same += differ == 0 ? 1u : 0u;
+        }
+        if (same == 0 && world.hitStore != nullptr && world.hitStore->craterCount != 0)
+        {
+            turnCraters(pictures, world, best, 1); // near ones show a heading finer
+            fewest = differing(pictures.worldWith(world, best), UINT32_MAX - 1);
+            same = fewest == 0 ? 1u : 0u;
+        }
+        std::string line = "craters ";
+        for (const std::vector<int16_t>& headings : headings_)
+        {
+            line += (line.size() > 8 ? "," : "") +
+                    (headings.empty() ? "0" : std::to_string(static_cast<uint16_t>(headings[headings.size() / 2])));
+        }
+        logLine(line + " # to step " + std::to_string(step));
+        logLine("random " + std::to_string(step) + " " + std::to_string(best) + " # " + std::to_string(fewest) +
+                " polygons differ, " +
+                (same == 1   ? "the only count"
+                 : same == 0 ? "none the same"
+                             : "not the only count") +
+                ", expected " + std::to_string(expected));
+        at_ = same == 1 || known ? best : expected;
+        return best;
+    }
+
+private:
+    using Corners = std::vector<int16_t>;
+
+    // The recorded world's polygons: each one's corners (x, y).
+    bool polygonsOf(const data::FrameReader& frame)
+    {
+        wanted_.clear();
+        const std::optional<data::FrameInput> items = frame.input("world.items");
+        if (!items || !frame.hasItems())
+        {
+            return false;
+        }
+        const uint32_t count = static_cast<uint32_t>(items->value.asInt());
+        data::FrameItemCursor cursor = frame.items();
+        data::FrameItem item;
+        while (cursor.next(item) && item.index < count)
+        {
+            if (frame.kind(item.kind).name != "polygon")
+            {
+                continue;
+            }
+            Corners corners;
+            for (uint16_t i = 0; i < item.pointCount; ++i)
+            {
+                const std::span<const uint8_t> point = item.point(i);
+                corners.push_back(static_cast<int16_t>(point[0] | point[1] << 8));
+                corners.push_back(static_cast<int16_t>(point[2] | point[3] << 8));
+            }
+            wanted_.push_back(std::move(corners));
+        }
+        return true;
+    }
+
+    // The headings of the flight's craters, which the original takes from what its memory held: for each crater those
+    // that draw its polygons nearest to the recorded ones, of those that did so in the frames before (from far a crater
+    // looks the same at many).
+    void turnCraters(render::classic::FlightPictures& pictures, const sim::World& world, uint32_t count, int32_t fine)
+    {
+        constexpr int32_t kCoarse = 0x40;
+        constexpr size_t kMostKept = 256;
+        const size_t craters = world.hitStore != nullptr ? world.hitStore->craterCount : 0;
+        if (craters == 0)
+        {
+            return;
+        }
+        headings_.resize(craters > headings_.size() ? craters : headings_.size());
+        const auto turnToKnown = [&](size_t i)
+        { pictures.turnCrater(world, i, headings_[i].empty() ? int16_t{0} : headings_[i][headings_[i].size() / 2]); };
+        for (size_t i = 0; i < craters; ++i)
+        {
+            turnToKnown(i);
+        }
+        for (size_t i = 0; i < craters; ++i)
+        {
+            uint64_t nearest = UINT64_MAX;
+            uint64_t farthest = 0;
+            std::vector<int16_t> best;
+            const auto look = [&](int32_t heading)
+            {
+                pictures.turnCrater(world, i, static_cast<int16_t>(heading));
+                const uint64_t away = distance(pictures.worldWith(world, count));
+                farthest = away > farthest ? away : farthest;
+                if (away < nearest)
+                {
+                    nearest = away;
+                    best.clear();
+                }
+                if (away == nearest)
+                {
+                    best.push_back(static_cast<int16_t>(heading));
+                }
+                return away;
+            };
+            std::vector<int32_t> around = {headings_[i].begin(), headings_[i].end()};
+            int32_t reach = 8;
+            if (around.empty())
+            {
+                std::vector<std::pair<int32_t, uint64_t>> looks;
+                for (int32_t h = INT16_MIN; h <= INT16_MAX; h += kCoarse)
+                {
+                    looks.emplace_back(h, look(h));
+                }
+                for (const auto& [heading, away] : looks)
+                {
+                    if (away - nearest <= (farthest - nearest) / 8)
+                    {
+                        around.push_back(heading);
+                    }
+                }
+                reach = kCoarse - fine;
+            }
+            if (nearest != farthest || !headings_[i].empty()) // (else it is not seen)
+            {
+                best.clear();
+                nearest = UINT64_MAX;
+                int32_t from = INT32_MIN;
+                for (const int32_t heading : around) // in rising order, each looked at once
+                {
+                    for (int32_t h = heading - reach; h <= heading + reach; h += fine)
+                    {
+                        if (h >= from)
+                        {
+                            look(h);
+                            from = h + fine;
+                        }
+                    }
+                }
+                if (best.size() > kMostKept)
+                {
+                    best.resize(kMostKept);
+                }
+                headings_[i] = best;
+            }
+            turnToKnown(i);
+        }
+    }
+
+    // How far the corners of the polygons drawn are from the recorded ones', in all (those of another number of corners
+    // left out).
+    uint64_t distance(std::span<const render::classic::Primitive> drawn) const
+    {
+        uint64_t away = 0;
+        size_t at = 0;
+        for (const render::classic::Primitive& primitive : drawn)
+        {
+            if (primitive.kind != render::classic::PrimitiveKind::Polygon || at == wanted_.size())
+            {
+                continue;
+            }
+            const Corners& corners = wanted_[at++];
+            for (size_t i = 0; corners.size() == 2 * primitive.points.size() && i < primitive.points.size(); ++i)
+            {
+                away += static_cast<uint64_t>(std::abs(corners[2 * i] - primitive.points[i].x)) +
+                        static_cast<uint64_t>(std::abs(corners[2 * i + 1] - primitive.points[i].y));
+            }
+        }
+        return away;
+    }
+
+    // How many of the polygons drawn are not the recorded ones (all when their number is not); at most `most` + 1.
+    uint32_t differing(std::span<const render::classic::Primitive> drawn, uint32_t most) const
+    {
+        size_t at = 0;
+        uint32_t differ = 0;
+        for (const render::classic::Primitive& primitive : drawn)
+        {
+            if (primitive.kind != render::classic::PrimitiveKind::Polygon)
+            {
+                continue;
+            }
+            if (at == wanted_.size())
+            {
+                return UINT32_MAX;
+            }
+            const Corners& corners = wanted_[at++];
+            bool same = corners.size() == 2 * primitive.points.size();
+            for (size_t i = 0; same && i < primitive.points.size(); ++i)
+            {
+                same = corners[2 * i] == primitive.points[i].x && corners[2 * i + 1] == primitive.points[i].y;
+            }
+            differ += same ? 0u : 1u;
+            if (differ > most)
+            {
+                return differ;
+            }
+        }
+        return at == wanted_.size() ? differ : UINT32_MAX;
+    }
+
+    std::vector<Corners> wanted_;
+    std::vector<std::vector<int16_t>> headings_; // each crater's still possible ones; empty: not seen
+    std::string folder_;
+    uint32_t most_;
+    uint32_t at_ = 0;
+    uint32_t recordedBefore_ = 0;
+    uint64_t numbers_ = 0;
+    uint32_t pictures_ = 0;
+};
 
 class FolderFiles final : public sim::GameFiles
 {
@@ -149,6 +422,7 @@ private:
 int main(int argc, char** argv)
 {
     std::vector<std::string_view> words;
+    uint32_t findRandom = 0;
     for (int i = 1; i < argc; ++i)
     {
         const std::string_view word = argv[i];
@@ -157,6 +431,12 @@ int main(int argc, char** argv)
             const std::string_view usage = sim::flightArgumentsUsage();
             std::printf("Usage: reborn-headless %.*s", static_cast<int>(usage.size()), usage.data());
             return 0;
+        }
+        // (A developer's aid of this program alone; the flight's arguments are the headless flight's.)
+        if (word == "--find-random" && i + 1 < argc)
+        {
+            findRandom = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
+            continue;
         }
         words.push_back(word);
     }
@@ -246,6 +526,7 @@ int main(int argc, char** argv)
     std::unique_ptr<render::classic::FlightPictures> pictures;
     PictureFolder folder(arguments.pictures);
     std::vector<uint8_t> manifest;
+    std::unique_ptr<RecordedRandom> random;
     if (!arguments.pictures.empty())
     {
         if (!readFile(std::string(arguments.pictureSteps), manifest))
@@ -266,6 +547,11 @@ int main(int argc, char** argv)
         {
             logLine(std::string(arguments.pictureSteps) + ": " + std::string(pictures->error()));
             return 1;
+        }
+        if (findRandom != 0)
+        {
+            random = std::make_unique<RecordedRandom>(arguments.pictureSteps, findRandom);
+            pictures->setRandomSearch(random.get());
         }
         setup.pictures = pictures.get();
         setup.drawnPrediction = false;
