@@ -257,8 +257,9 @@ The AI aircraft's, the ground units' and the trails' own state (M6a step 1): obj
 every object has them and those that hold nothing for it are 0 (an object of another class: all of a group 0), named
 so that `trace-diff` names an AI aircraft's or a unit's first wrong inner value (`sim.md` "AI aircraft", "Ground
 objects and units", "Trails"). The recorder writes them from M6a step 1 (**verified** 2026-12-21: the old fields of
-every flight the same as before), this program's simulation as M6a's steps land: the `ai.*` fields from M6a step 5
-(`TraceRecorder`; 0 for any object not an AI aircraft), `unit.*` and `trail.*` not yet (`trace-diff` notes them).
+every flight the same as before), this program's simulation as M6a's steps land (`TraceRecorder`; 0 for any object
+of another class): the `unit.*` fields from M6a step 3, the `ai.*` from step 5, the `trail.*` from step 8; the sides'
+contacts not yet (`trace-diff` notes them).
 The types are the widths the original keeps; the meanings **read** unless marked. A field of a part the class has not (a launcher has no sensor)
 is 0. An object reference is written as the id of the object it holds, 0 for none.
 
@@ -305,7 +306,7 @@ is 0. An object reference is written as the id of the object it holds, 0 for non
 | `trail.steps`, `trail.age` | `u32` | its steps (from `0xFFFE`; a point every 4th) and the steps since its object went (finished at `0xF0`) |
 | `trail.width` | `i32` | its width |
 | `trail.object` | `u16` | the id of the object it follows (0 once let go) |
-| `trail.head` | `i16` | its newest point's place in its ring of 40 (from 39 down) |
+| `trail.head` | `i16` | its newest point's place in its ring of 40 (from 39 down); the ring's other end (`tail`) and its older points are left out: the drawing moves the end (below) |
 | `trail.point.*` | `i16` | its newest point, relative to the trail's position `>> 3`; 0 while `trail.steps` is still `0xFFFE` (no point written yet) |
 
 **What the drawing writes is not recorded** (as the drawn poses): the drawing of an AI aircraft moves its switches'

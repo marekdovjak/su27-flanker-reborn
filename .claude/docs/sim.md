@@ -19,9 +19,9 @@ angles back; a flight in reborn's window (M4 step 10): its frames by the wall cl
 original's key messages make them, kept in the trace as its scripted controls; the mission's ground objects and units
 placed in their map cells with their sensors, fire channels and mounts, the target marks, the map's hits and craters
 (M6a step 3); the AI aircraft made by their flight groups and flying their route at both modes of time (M6a step 5:
-"AI aircraft"). Not yet: the padlock, the ground point and the other values the picture writes ("What the simulation
-reads from the picture"), a unit's search and the sides' contacts, the AI's modes beyond the route and the trails
-(**planned**, M6a: their sections below), the AI's and the air defence's decisions (M6b), the weapons and the avionics
+"AI aircraft"); the trails and the T key's smoke (M6a step 8: "Trails"). Not yet: the padlock, the ground point and the
+other values the picture writes ("What the simulation reads from the picture"), a unit's search and the sides' contacts
+(**planned**, M6a: its section below), the AI's and the air defence's decisions (M6b), the weapons and the avionics
 (M6c), the keys' effects on those.
 
 ## Scope
@@ -59,6 +59,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/AiPursuit.cpp` — the pursuit of another aircraft: the aspect measured, the manoeuvre chosen and flown, the
   pull-out near the ground ("AI aircraft").
 - `src/sim/Collision.h`, `src/sim/Collision.cpp` — a moving object's collision check ("The collision check").
+- `src/sim/Trail.h`, `src/sim/Trail.cpp` — a trail: made, begun, its step and its origin moved; the trails' store; the T
+  key's smoke ("Trails").
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
   the keys held, the keyboard's controls each step.
@@ -87,6 +89,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   the warnings, without the game (every platform).
 - `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
   (every platform) and its routines against the original's (Windows x86).
+- `tests/unit/sim/TrailTests.cpp`, `tests/unit/fsimcode/TrailOriginalTests.cpp` — the trails and the T key's smoke
+  (every platform) and their routines against the original's (Windows x86).
 - `tests/tracks/` — the step each reference flight agrees to (`verification.md` "The simulation's gate").
 
 ## The game's data
@@ -254,7 +258,7 @@ a picture after each step: the original at the normal speed, where every step is
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others (1,200 slots) | a block evicted loses its cells' changes (the hits, the craters, the units' entries); a block asked for is read again from the map whether the picture had it or not | long flights over much ground; this code keeps every sub-block it read for the flight: not followed yet |
-| a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on) |
+| a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on); nothing here moves it yet (the trails drawn: M6a step 9) |
 
 The drawing also writes state the steps never read (**read** 2026-12-21; **verified** 2026-12-21 that two runs at 8
 times differ there and nowhere else, `trace.md` "The other objects' fields"): an AI aircraft's drawing moves its
@@ -399,7 +403,7 @@ the events:
    `0x1000`; down to 0); F (with a Shift only while the flaps are up), B (with a Shift only while the air brake is in)
    and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
    warnings (`flight-model.md` "The warnings").
-4. **Always**: T the two smoke trails (**planned**, M6a: "Trails"), S the pause (the clock's speed: 0,
+4. **Always**: T the player's two smoke trails on or off ("Trails"), S the pause (the clock's speed: 0,
    or 1 from any other; "The time loop"), the views (F1..F8, F10, F11 only while the mission allows the view keys;
    the numpad, numpad * and /, NumLock, F9, numpad 0 pressed and let go: handed to the views, `ViewKeys`, `scene.md`
    "The views"). Ctrl+A (2.) accelerates
@@ -834,11 +838,43 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
 
 ## Trails
 
-**Planned** (M6a); **read** 2026-12-21. A trail is an object that follows another and keeps its last 40 places, a new
-one every 4th step, relative to itself; with its object gone it ages and is finished after 240 steps. The T key makes
-the player's two smoke trails (let go below a speed of 10 or above `0x294`); missiles (M6c) and burning engines (M6d)
-make theirs. Drawn by the picture from its places; the drawing also marks the point where it has faded as the ring's
-oldest ("What the simulation reads from the picture").
+**Read** 2026-12-21; **verified** 2026-12-22: `AIR6_ROUTE` whole (its smoke on at step 1,200, let go at 2,000, aged
+and gone), the routines against the original's over random states ("Tests"). `Trail` (`src/sim/Trail.h`).
+
+- **The object**: of kind 0 as the original's construction makes any object (its kind's health, side 0, no
+  velocity), its flags only `0xA000` (in the world, the 1/16 s step: no 128 Hz step, no drawn prediction); its kind
+  (`kindFlags`: 1 follows a missile, 2 drawn short, 4 at an offset), its colour, its width's shift and its width, the
+  object it follows (the original's counted reference: the object stays while a trail holds it; here the stores keep
+  their slots for the flight), a ring of 40 places relative to the trail's position `>> 3` (the original's object has
+  room for 80), its newest place (`head`, from 39 down) and the ring's end past its oldest (`tail`).
+- **Made** (`make`, `makeAt`): the kind without its offset flag, or with it and the offset (in its object's axes) `>> 3`;
+  then begun: `head` and `tail` 39, the flags `0xA000`, `steps` `0xFFFE`, the age 0, the missile flag dropped when its
+  object is no missile (none is yet: M6c), the pose the identity at 0, the origin moved.
+- **The origin moved** (`moveOrigin`): to its object's position plus its nose axis × 8 (32-bit sums); the places from
+  `head` up to `tail` shifted by the old origin less the new `>> 3` (each 16-bit) while `head` is below `tail` (when
+  it is not, nothing: the step moves the origin only with `head` at 0); the fine position and the drawn pose from it.
+- **The step**: its object none or out of the world (`0x8000`): the age + 1, finished at `0xF0` (240 steps). Else
+  (a missile's trail first: let go when its missile's motor has burnt out or at its step `0x70`, its origin moved
+  before its first place, M6c) `steps` + 1, and when a multiple of 4: `head` less 1 (at 0 the origin moved and `head`
+  39), and `tail` less 1 (below 0: 39) when `head` came onto it. So the first place is written at once, the second 2
+  steps later, then one every 4th step: 40 places, 160 steps. The place at `head` is its object's position less the
+  trail's `>> 3` (16 bits); at an offset, plus the object's velocity `>> 3` and the offset turned by its axes (`>> 14`),
+  and the object's speed below 10 or above `0x294` lets the object go (and the player's smoke that it is).
+- **The T key** (`toggleSmoke`, "The keys" 4, with or without the player's aircraft placed): while the player has no
+  smoke trail, two trails at `FSIM.LBB`'s two offsets (`data.md`; SCE 1.5: (-185, 0, -464) and (-185, 0, 464):
+  185 back, 464 to either side), colours `0xC` and 9, width's shift 2, width 0, made in that order and added in that
+  order (the second at the list's head, the ids in turn); else both let go and forgotten (they age). The original keeps the two as bare pointers: one
+  finished while still held (its aircraft gone from the world for 240 steps) is let go again by the next T, as here.
+- **The other trails** (the same object, made by their makers; **read**): a missile's at its launch (by an aircraft's
+  stations or a unit's mount) and from its step, a decoy's (M6c); a burning engine's (at an offset) and a destroyed
+  aircraft's (M6d); a network game's object (with it). No AI aircraft makes a smoke trail.
+- **The store** (`TrailStore`, beside the world: `LoadOptions::trailStore`): 256 slots; a slot is used again once its
+  trail has left the world (removed: id 0, not alive) and is not the player's smoke. One past them, or any without a
+  store, is counted in `trailsNotMade` (the headless flight logs it: the flight is not the original's).
+- **The picture** (M6a step 9): drawn by the original from the ring (its width growing with the age and the place),
+  which also moves `tail` up to where it has faded ("What the simulation reads from the picture"): the snapshot will
+  need a trail's places, `head`, `tail`, its width, age, colour, width's shift, kind and `steps`' low 2 bits. Until
+  then a trail is in the snapshot as an object of kind 0, which has no model: nothing is drawn.
 
 ## A flight run headless
 
@@ -920,11 +956,13 @@ It writes every field the reference recorder writes (`trace.md` "The player's fi
 `random.sim`, `random.clouds` and the player's fields (the flight model's, the controls as given and as read, the
 autopilot, the switches, the lamps, the cockpit, the ground below, the positions and both paths); each object's id,
 kind, side, flags, health, position, pose axes, velocity, speed and aircraft velocity, an AI aircraft's `ai.*` fields
-(0 for any other object; `trace.md` "The other objects' fields") and a ground unit's fields (`unit.skill`,
+(0 for any other object; `trace.md` "The other objects' fields"), a ground unit's fields (`unit.skill`,
 `unit.sensor.countdown`, `unit.channel.countdown`, `unit.channel.targets`, `unit.channel.target`, `unit.mount.rounds`,
 `unit.mount.countdown`, `unit.mount.target`, `unit.launch_delay`: a combat unit's first channel and mount, any other
-unit's own; 0 for a part its class has not and for every other object). `trace-diff` notes the fields only the
-reference has and does not compare them: the trails' and the sides' contacts' (M6a steps 4, 8).
+unit's own; 0 for a part its class has not and for every other object) and a trail's (`trail.*`: its kind, offset,
+steps, age, width, the id of the object it follows, its newest place's index and the place; 0 for every other
+object). `trace-diff` notes the fields only the reference has and does not compare them: the sides' contacts' (M6a
+step 4).
 
 ## Tests
 
@@ -962,6 +1000,12 @@ reference has and does not compare them: the trails' and the sides' contacts' (M
   wingman, the tail leaving, one before it telling its wingman, the top leader detached, a split, the places), the
   followers and the flight told, an AI's answers to close formation, rejoin and break off, and the AI's two moves on
   hand-worked values.
+- `tests/unit/sim/TrailTests.cpp` (every platform): the T key's two trails (their order, ids, kind, offsets, colours,
+  origin), let go and aged to their end; the places a step, every 4th, the ring come round and its origin moved; a
+  smoke trail cut by the speed, a trail whose object left the world; the store's slots used again, none without one.
+- `tests/unit/fsimcode/TrailOriginalTests.cpp` (Windows x86, with the game): a trail begun, its origin moved and its
+  step against the original's own, 200,000 random states each (the player's smoke globals among them; a missile's
+  trail left out: M6c).
 - `tests/unit/fsimcode/AiOriginalTests.cpp` (Windows x86, with the game): the AI's older and 128 Hz moves, `levelOff`,
   `rollToWantedUp`, `climbTo`, `turnTo`, `flyTo`, the route, the aspect measured, `engage`, `flyManoeuvre`, `pursue`,
   `lowPullUp`, `climbOut`, the take-off, the destroyed dive, the wingmen let go and the formation against the

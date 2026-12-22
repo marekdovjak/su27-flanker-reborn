@@ -156,7 +156,7 @@ bool isTrackViewKey(uint8_t key);
 
 // A key through the key handler, as the original's HandleKey: the view modifiers; with Ctrl or Alt the game's
 // commands; without them, while the player may command, the cockpit's keys and the aircraft's commands; then the keys
-// that always act (the smoke trails: planned with the effects; the pause and the views: the clock's and the picture's).
+// that always act (the smoke trails, sim/Trail.h; the pause and the views: the clock's and the picture's).
 void handleKey(World& world, uint8_t key);
 
 // The window's key messages as the original turns them into its key queue's codes (sim.md "The window's keys"). A key

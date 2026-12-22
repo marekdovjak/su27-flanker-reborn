@@ -86,6 +86,26 @@ AiAircraft* World::newAiAircraft()
     return aiStore != nullptr ? aiStore->newAircraft() : nullptr;
 }
 
+Trail* World::newTrail()
+{
+    if (trailStore != nullptr)
+    {
+        for (size_t i = 0; i < trailStore->trails.size(); ++i)
+        {
+            Trail& trail = trailStore->trails[i];
+            const bool free = !trailStore->made[i] || (trail.id == 0 && (trail.flags & kObjectAlive) == 0 &&
+                                                       &trail != playerSmoke[0] && &trail != playerSmoke[1]);
+            if (free)
+            {
+                trailStore->made[i] = true;
+                return &trail;
+            }
+        }
+    }
+    ++trailsNotMade;
+    return nullptr;
+}
+
 const AiAircraft* World::asAiAircraft(const SimObject* object) const
 {
     return aiStore != nullptr ? aiStore->find(object) : nullptr;
@@ -204,6 +224,12 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         aiStore->reset();
     }
+    trailStore = options.trailStore;
+    if (trailStore != nullptr)
+    {
+        trailStore->reset();
+    }
+    playerSmoke = {};
     applyHeader(missionHead);
 
     data::MissionRecordCursor cursor = mission.records();

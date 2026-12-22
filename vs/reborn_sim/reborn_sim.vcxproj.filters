@@ -111,6 +111,12 @@
     <ClCompile Include="..\..\src\sim\AiPursuit.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\Trail.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Trail.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\PlayerAircraft.h">
       <Filter>src\sim</Filter>
     </ClInclude>

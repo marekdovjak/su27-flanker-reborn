@@ -450,8 +450,12 @@ void handleKey(World& world, uint8_t key)
     {
         cockpitKey(world, key);
     }
-    // 4. The keys that always act: the smoke trails (T: objects of the effects, M6), the pause (S: the clock's speed,
-    // stopped or the normal speed again; only its advances change), the views (the picture's).
+    // 4. The keys that always act: the smoke trails (T: the player's two, on or off, sim.md "Trails"), the pause (S:
+    // the clock's speed, stopped or the normal speed again; only its advances change), the views (the picture's).
+    if (key == kKeyT)
+    {
+        toggleSmoke(world);
+    }
     if (key == kKeyS)
     {
         world.frameClock.togglePause();
