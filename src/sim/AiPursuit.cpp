@@ -1,10 +1,12 @@
-// The AI aircraft's pursuit of another aircraft (.claude/docs/sim.md "AI aircraft"): the manoeuvre chosen (engage),
-// flown (flyManoeuvre), the pull-out near the ground (lowPullUp, climbOut) and their step (pursue). A formation's
-// wingman joins its leader by it (M6a); air combat flies it at its target (AiCombat.cpp).
+// The AI aircraft's pursuit of another aircraft or of an object on the ground (.claude/docs/sim.md "AI aircraft"): the
+// manoeuvre chosen (engage), flown (flyManoeuvre), the pull-out near the ground (lowPullUp, climbOut) and their step
+// (pursue). A formation's wingman joins its leader by it (M6a); air combat flies it at its target (AiCombat.cpp), the
+// rockets' attack at theirs (AiAttack.cpp).
 #include "core/Pose.h"
 #include "core/X86.h"
 #include "sim/AiAircraft.h"
 #include "sim/GameData.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -23,6 +25,8 @@ namespace
 constexpr int16_t kUp = 0x4000;
 constexpr uint32_t kTypeAfterburner = 0x20;
 constexpr uint16_t kCombatFlaps = Switches::kFlaps | Switches::kPart4;
+constexpr uint32_t kUnguidedBits = 0x300; // a weapon type's kind: guns, bombs, rockets
+constexpr int32_t kGroundCosine = 0x2D41; // 45 degrees
 
 int16_t lowWord(int32_t value)
 {
@@ -83,7 +87,11 @@ int32_t AiAircraft::measureAspect(const SimObject& other)
 
 void AiAircraft::engage(World& world, const SimObject& other)
 {
-    // (A target on the ground, the attacks' (M6b): not yet.)
+    if ((other.flags & kObjectOnGround) != 0)
+    {
+        engageGround(world, other);
+        return;
+    }
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     const uint32_t now = world.clock;
     const std::array<int16_t, 7>& travel = world.game.tables.switchTravel;
@@ -273,6 +281,59 @@ void AiAircraft::engage(World& world, const SimObject& other)
             radarIn = 0;
             manoeuvreTime = add(reactionTime, 0x20);
         }
+    }
+}
+
+void AiAircraft::engageGround(World& world, const SimObject& other)
+{
+    measure(other);
+    if (manoeuvreTime > 0)
+    {
+        return;
+    }
+    const int32_t height = pose.position.y;
+    manoeuvreTime = 0x20;
+    reaimIn = 0;
+    manoeuvre = 0;
+    wantedSpeed = add(world.game.tables.aircraftTypes[typeIndex].ai.cornerSpeed, int32_t{lowWord(sar(height, 12))});
+    aiFlags &= ~kAiNoGroundCheck;
+    // Seen from the target: the pursuit low over the ground.
+    const auto seen = [this, &world, &other] { return lineOfSight(world, other.pose.position, pose.position); };
+    const int32_t slot = stations.selectedWeapon;
+    if (slot >= 0 && (world.game.weapons.types[static_cast<size_t>(slot)].kind & kUnguidedBits) != 0 &&
+        add(groundRegion(world), 8000) > height)
+    {
+        // An unguided weapon's dive only from above 150 m with the target ahead in sight; below 250 m over the
+        // ground, else the climb out.
+        if (targetCos > kGroundCosine && pose.position.y > 0x12C0 && seen())
+        {
+            manoeuvre = kManoeuvrePursuit;
+            aiFlags |= kAiNoGroundCheck;
+        }
+        else
+        {
+            manoeuvre = kManoeuvreClimbOut;
+        }
+        return;
+    }
+    if (targetCos < kGroundCosine)
+    {
+        // More than 45 degrees off: the level pursuit when far, else the wings levelled.
+        if (targetRange > 1000)
+        {
+            manoeuvre = kManoeuvrePursuitLevel;
+        }
+        else if (pose.axes.axis[1].y != kUp)
+        {
+            manoeuvre = kManoeuvreLevelOff;
+        }
+        return;
+    }
+    manoeuvre = kManoeuvrePursuit;
+    // (Over the land, the region's height not 0: the original's test of it as a flag.)
+    if (groundRegion(world) != 0 && seen())
+    {
+        aiFlags |= kAiNoGroundCheck;
     }
 }
 

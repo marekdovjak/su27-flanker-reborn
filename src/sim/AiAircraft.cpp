@@ -39,7 +39,14 @@ constexpr uint32_t kModeFlags = 0x2FE; // the AI's flags a new mode clears
 constexpr uint32_t kShipTarget = 0x200;
 constexpr uint32_t kWeaponTarget = 0x100;
 constexpr int32_t kFighterClass = 6;
-constexpr int32_t kGlued = 3; // the formation's phase glued to its leader
+constexpr int32_t kGlued = 3;              // the formation's phase glued to its leader
+constexpr int32_t kLedSearchDelay = 0x100; // a wingman's first look for the target of a guided body's point
+
+// The weapons the attacks' points choose: slots of the weapon types' table (SCE 1.5's FAB-250, Kh-29, Kh-31A, S-13).
+constexpr int32_t kPointDropWeapon = 0x11;
+constexpr int32_t kPointGroundGuided = 0xA;
+constexpr int32_t kPointShipGuided = 0xC;
+constexpr int32_t kPointRockets = 0x16;
 
 int32_t quotient(int32_t a, int32_t b)
 {
@@ -63,8 +70,8 @@ Vector3s alongNose(const Axes& axes, int32_t speed)
 }
 } // namespace
 
-bool AiAircraft::make(World& world, const Vector3i& position, uint16_t heading, size_t type,
-                      const FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader)
+bool AiAircraft::make(World& world, const Vector3i& position, uint16_t heading, size_t type, FlightGroup& flightGroup,
+                      int16_t firstWaypoint, Aircraft* flightLeader)
 {
     const data::AircraftTypeData& aircraftType = world.game.tables.aircraftTypes[type];
     const data::ObjectKind& objectKind = world.game.kinds[aircraftType.kind & 0x1FF];
@@ -117,7 +124,6 @@ void AiAircraft::setWaypoint(World& world, int32_t pointKind)
     target.set(nullptr);
     target2.set(nullptr);
     stations.selectedWeapon = -1;
-    // (The weapon of an attack's point: with the attacks, M6b.)
     targetFlags = 0;
     const Waypoint& point = route[waypoint];
     shots = 1;
@@ -173,15 +179,31 @@ void AiAircraft::setWaypoint(World& world, int32_t pointKind)
         mode = kAiLanding;
         break;
     case kAiPointBombing:
-        // (Its bombs selected and their count its shots: M6b.)
+    {
+        // Its drop bodies chosen, their count on the station and on the next one with the same its shots.
         mode = kAiAttack;
+        if (!chooseWeapon(world, kPointDropWeapon))
+        {
+            shots = 0;
+            break;
+        }
+        const auto n = static_cast<size_t>(stations.selectedStation);
+        const int32_t count = static_cast<uint16_t>(stations.station[n].count);
+        shots = count;
+        // (Past the last station the original reads on into the aircraft: nothing there is a weapon.)
+        if (n + 1 < Stations::kCount && stations.station[n + 1].weapon == stations.selectedWeapon)
+        {
+            shots = static_cast<uint16_t>(stations.station[n + 1].count) + count;
+        }
         break;
+    }
     case kAiPointMissileGround:
         if (leader != nullptr)
         {
-            searchIn = 0x100;
+            searchIn = kLedSearchDelay;
         }
         mode = kAiAttackMissile;
+        chooseWeapon(world, kPointGroundGuided);
         if ((taskMask & kTaskAntiRadar) != 0)
         {
             targetFlags = kWeaponTarget;
@@ -189,10 +211,12 @@ void AiAircraft::setWaypoint(World& world, int32_t pointKind)
         break;
     case kAiPointMissileShip:
         mode = kAiAttack;
+        chooseWeapon(world, kPointShipGuided);
         targetFlags = kShipTarget;
         break;
     case kAiPointRockets:
         mode = kAiRockets;
+        chooseWeapon(world, kPointRockets);
         break;
     case kAiPointWingmenOff:
         mode = kAiWingmenOff;
@@ -221,7 +245,7 @@ int32_t AiAircraft::runMode(World& world)
     {
     case kAiRoute:
     case kAiAntiRadar:
-        // (The anti-radar route's attacks on the radars that light it: M6b.)
+        // (The anti-radar route's attack on a radar that lights it: its message, AiMessages.cpp.)
         return modeRoute(world);
     case kAiTakeOff:
         return modeTakeOff(world);
@@ -233,12 +257,17 @@ int32_t AiAircraft::runMode(World& world)
         return modeFormation(world);
     case kAiMissileDefence:
         return modeDefence(world);
+    case kAiAttack:
+    case kAiAttackMissile:
+        return modeAttack(world);
+    case kAiRockets:
+        return modeRockets(world);
     case kAiWingmenOff:
         return modeWingmenOff(world);
     case kAiDestroyed:
         return modeDestroyed(world);
     default:
-        // The attacks, the rockets, the AWACS (M6b): not flown yet; the aircraft flies on as it is.
+        // The AWACS (M6b step 8): not flown yet; the aircraft flies on as it is.
         return 0;
     }
 }

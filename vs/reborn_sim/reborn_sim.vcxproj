@@ -168,6 +168,7 @@
     <ClCompile Include="..\..\src\sim\Collision.cpp" />
     <ClInclude Include="..\..\src\sim\AiAircraft.h" />
     <ClCompile Include="..\..\src\sim\AiAircraft.cpp" />
+    <ClCompile Include="..\..\src\sim\AiAttack.cpp" />
     <ClCompile Include="..\..\src\sim\AiCombat.cpp" />
     <ClCompile Include="..\..\src\sim\AiDefence.cpp" />
     <ClCompile Include="..\..\src\sim\AiFlight.cpp" />
