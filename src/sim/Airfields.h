@@ -12,6 +12,17 @@ namespace reborn::sim
 
 class World;
 
+// An airfield's approach as the AI lands on it (sim.md "AI aircraft"): its points along the runway's heading from the
+// reference point, the runway's axis and the direction across it.
+struct Approach
+{
+    core::fixed::Vector3i entry{};     // 640,000 out along the heading: the approach's first point (20 km)
+    core::fixed::Vector3i threshold{}; // the length less 0x2580 out: the runway's threshold
+    core::fixed::Vector3i touchdown{}; // the length out: where its aircraft touch down and take off
+    core::fixed::Vector3s along{};     // (cos, 0, sin) of the heading
+    core::fixed::Vector3s across{};    // (-sin, 0, cos)
+};
+
 class Airfields
 {
 public:
@@ -36,6 +47,14 @@ public:
     // Where its runway's aircraft touch down and take off from: the reference point less the length along the
     // runway's heading (x and z; the reference point's height).
     core::fixed::Vector3i touchdown(size_t slot, const core::fixed::TrigTables& trig) const;
+
+    // The approach of the slot's airfield.
+    Approach approach(size_t slot, const core::fixed::TrigTables& trig) const;
+    // The slot's runway claimed for `steps` steps when its time has come and no moving object is within kRunwayClear
+    // of its touchdown below kRunwayClearHeight; false while it is busy.
+    bool claimRunway(World& world, size_t slot, int32_t steps);
+    // The slot of the airfield nearest to the point when the point is nearer to it than kNearEnough, else -1.
+    int32_t nearestWithin(const core::fixed::Vector3i& point) const;
 
     // A group of `count` aircraft placed on the runway of the airfield nearest to `position` when the runway is free
     // (its time come, no moving object near its touchdown): the runway then busy for kRunwayClaim steps, `position`

@@ -53,18 +53,29 @@ Vector3i Airfields::touchdown(size_t slot, const TrigTables& trig) const
             x86::sub(airfield.position.z, mulShift14Wide(airfield.length, sin))};
 }
 
-bool Airfields::place(World& world, Vector3i& position, int16_t& heading, int32_t count, Vector3s& step)
+Approach Airfields::approach(size_t slot, const TrigTables& trig) const
 {
-    const int32_t found = nearest(position);
-    if (found < 0)
+    const data::AirfieldData& airfield = slots_[slot];
+    const int16_t sin = static_cast<int16_t>(sine(trig, airfield.heading));
+    const int16_t cos = static_cast<int16_t>(cosine(trig, airfield.heading));
+    const auto out = [&airfield, sin, cos](int32_t distance)
     {
-        return false;
-    }
-    data::AirfieldData& airfield = slots_[static_cast<size_t>(found)];
-    const TrigTables trig = world.game.trigTables();
-    const Vector3i down = touchdown(static_cast<size_t>(found), trig);
+        return Vector3i{x86::sub(airfield.position.x, mulShift14Wide(distance, cos)), airfield.position.y,
+                        x86::sub(airfield.position.z, mulShift14Wide(distance, sin))};
+    };
+    Approach approach;
+    approach.touchdown = out(airfield.length);
+    approach.threshold = out(x86::sub(airfield.length, 0x2580));
+    approach.entry = out(640000);
+    approach.along = {cos, 0, sin};
+    approach.across = {x86::neg(sin), 0, cos};
+    return approach;
+}
 
-    // The runway is claimed when its time has come and no moving object is near its touchdown.
+bool Airfields::claimRunway(World& world, size_t slot, int32_t steps)
+{
+    data::AirfieldData& airfield = slots_[slot];
+    const Vector3i down = touchdown(slot, world.game.trigTables());
     const int32_t clock = static_cast<int32_t>(world.clock);
     if (x86::sub(clock, airfield.busyUntil) < 0)
     {
@@ -78,8 +89,35 @@ bool Airfields::place(World& world, Vector3i& position, int16_t& heading, int32_
             return false;
         }
     }
-    airfield.busyUntil = x86::add(clock, kRunwayClaim);
+    airfield.busyUntil = x86::add(clock, steps);
     // (A network game tells the others: planned with the network game.)
+    return true;
+}
+
+int32_t Airfields::nearestWithin(const Vector3i& point) const
+{
+    const int32_t found = nearest(point);
+    if (found < 0 || roughDistance(slots_[static_cast<size_t>(found)].position, point) >= kNearEnough)
+    {
+        return -1;
+    }
+    return found;
+}
+
+bool Airfields::place(World& world, Vector3i& position, int16_t& heading, int32_t count, Vector3s& step)
+{
+    const int32_t found = nearest(position);
+    if (found < 0)
+    {
+        return false;
+    }
+    const TrigTables trig = world.game.trigTables();
+    const Vector3i down = touchdown(static_cast<size_t>(found), trig);
+    if (!claimRunway(world, static_cast<size_t>(found), kRunwayClaim))
+    {
+        return false;
+    }
+    const data::AirfieldData& airfield = slots_[static_cast<size_t>(found)];
 
     heading = x86::neg(airfield.heading);
     position = down;

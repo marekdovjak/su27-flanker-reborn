@@ -1,4 +1,5 @@
-# AEROS_D: the demo track AEROS_D.TRK played (FM10): the player's aerobatics with a wingman in formation (M6a). 0:
-# the wingman (M6a) is in the object list from step 0; only the heads agree.
+# AEROS_D: the demo track AEROS_D.TRK played (FM10): the player's aerobatics with a wingman in formation (M6a). 772:
+# the player's navigation lets the autopilot's holds in (M6c); with the autopilot's three fields left out the whole
+# track agrees, the wingman's formation, its breaks and its landing included.
 args --play AEROS_D.TRK
-until 0
+until 772
