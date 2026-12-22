@@ -296,6 +296,16 @@ here is how they are drawn and the multipliers.
   pattern's set bits over 16, varying along the ribbon as classic's pattern steps), the flat look classic's 4 x 4
   pattern by the target's pixels; a short trail ends where its pattern runs out. Drawn after the marks with depth
   tested, none written (`ObjectPainter`'s trail program), at most 64 trails' vertices a picture.
+- **The smoke plumes** (M6c step 9; `render-classic.md` "The smoke plume"): the same puffs at the same places, each
+  facing the eye: in the smooth look a soft disc, in the flat one classic's polygon of eight corners in its 4 x 4
+  pattern. Between the original's 8 steps the column rises smoothly, its farthest puff coming in; a dark puff is its under
+  colour and its pattern's share over it. The farthest first, after the marks, depth tested, none written, each drawn
+  4 of its sizes nearer (as classic's order); a plume that rises from an object from where the smooth motion has it.
+- **The bodies in the air** (M6c step 9) are objects as any other, with their state words (`scene.md` "The bodies'
+  state words"), an effect's model times its scale, a guided missile's mark far away. The random shapes (an
+  explosion, a canopy's flutter) are drawn new every half step, about as often as the original's machine drew: at every
+  refresh of the window they would blur. An explosion's translucent smoke near an aircraft lies before or behind it by
+  the depth of each pixel, where classic puts the whole model before or behind.
 - **Where a trail begins**: the original's ring has the T key's smoke begin a step's way ahead of the wingtips
   (`sim.md` "Trails"), and classic draws it so. Here, while a trail follows its object (`DrawnTrail::followed`), its
   first point is its offset's place on the object as drawn (`trailStart`: the smooth motion's pose, every way), and the
@@ -371,6 +381,10 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   with every way of the smooth motion; the look shown equal to the placed one changes nothing (the classic modes'
   camera, the modern pictures' and the reference comparisons' as before). A camera so made (`cameraMade`) is refined
   as a smoothed one.
+- **The chase camera** (`CameraSubject::lags`, `scene.md` "The chase view") has a place and a look of its own at each
+  step: they go between the two steps the poses are drawn between (`lagCamera`: the place straight, the look the
+  shortest turn); with prediction, from the step before to the latest while the poses go on. A camera placed from
+  a subject is never taken in the cockpit view.
 - **The moment's other uses**: `momentSteps` and `momentFraction` give the scene's turning and blinking slots at the
   poses' moment (`scene`'s `SceneSlots::set` with a fraction, `models.md` "The scene's slots"); `timeOfDay` is the
   time of day of the step the moment lies in (the palette stays the latest frame's).
@@ -513,7 +527,8 @@ colour entries, part, shadow and planar flag; its vertices' decal layer, back co
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
 farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
 cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four
-phases, at the smooth motion's pose, without an offset, let go and on an object standing still. Every colour word (16 brightnesses, 32 ramps) flat
+phases, at the smooth motion's pose, without an offset, let go and on an object standing still; a smoke plume's puffs by
+its age and distance. Every colour word (16 brightnesses, 32 ramps) flat
 and lit at lights from none to past the brightest: the flat look's shade classic's index (`render/classic`'s
 `flatColour` and its lit arithmetic; lit within 1, the floats' rounding), the smooth look's within the ramp and within
 half a shade of classic's, both at the ramp's top at the brightest light. `tests/unit/render/ModernObjectsGameTests.cpp` with the

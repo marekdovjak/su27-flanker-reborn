@@ -179,6 +179,8 @@ private:
     void interpolate(double momentUs, double stepUs);
     void predict(double momentUs, double stepUs, bool newStep);
     void composeCamera(const scene::FrameSnapshot& snapshot);
+    void lagCamera(const scene::CameraSubject& subject, scene::smooth::Vec3d& offset,
+                   scene::smooth::Axes3d& look) const;
     void turnToLook(const scene::FrameSnapshot& snapshot);
 
     SmoothWay way_ = SmoothWay::Off;
@@ -218,6 +220,11 @@ private:
     scene::smooth::SmoothPose cameraPose_{};
     scene::OutsideLook outsideLook_{};
     bool lookTurned_ = false;
+    // The two steps kept (back from the latest) a lagging camera is drawn between, and where between them (the chase
+    // view's; no step: the latest's as it is).
+    size_t lagOlder_ = 0;
+    size_t lagNewer_ = 0;
+    double lagShare_ = 1.0;
     uint32_t momentSteps_ = 0;
     uint16_t momentFraction_ = 0;
     sim::TimeOfDayState timeOfDay_{};

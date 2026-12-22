@@ -10,6 +10,7 @@
 #include "data/PictureTables.h"
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
+#include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
 #include "scene/ModelColours.h"
 #include "scene/TerrainBlocks.h"
@@ -26,6 +27,7 @@ namespace reborn::scene
 struct FrameSnapshot;
 struct DrawnObject;
 struct DrawnTrail;
+struct DrawnPlume;
 struct DrawnCell;
 struct ObjectModels;
 } // namespace reborn::scene
@@ -116,6 +118,10 @@ struct TrailVertex
     float colour = 0.0f;
     float share = 0.0f;
     float pattern = 0.0f;
+    // Of a smoke puff in the smooth look: the corner from the puff's middle (1 its edge), its opacity falling off
+    // towards the edge; 0 of a ribbon and of a puff in the flat look (its shape its corners').
+    float acrossX = 0.0f;
+    float acrossY = 0.0f;
 };
 
 struct ObjectsReport
@@ -129,6 +135,7 @@ struct ObjectsReport
     uint32_t cellsOut = 0; // of them, skipped whole: their objects' sphere out of the view
     uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
     uint32_t trails = 0;  // trails drawn
+    uint32_t puffs = 0;   // the smoke plumes' puffs drawn
     uint32_t leftOut = 0; // past the tables' room
 };
 
@@ -139,7 +146,7 @@ public:
     static constexpr size_t kMaxMarks = 16384;
     static constexpr size_t kMaxEntries = 131072;
     static constexpr size_t kMaxLevelChoices = 4096;
-    static constexpr size_t kMaxTrailVertices = 6 * 40 * 64; // every piece of 64 trails
+    static constexpr size_t kMaxTrailVertices = 6 * 40 * 64 * 2; // every piece of 64 trails, and as many of smoke
     // A trail is drawn within this of the camera (world units: the original's, about 16 km) times the multiplier.
     static constexpr float kTrailReach = 524288.0f;
     // The cells' objects are looked for at most this far (world units: 64 km), the map's blocks a renderer keeps.
@@ -165,6 +172,11 @@ public:
             forgetCells();
         }
         settings_ = settings;
+    }
+    // The look the picture is drawn in (a smoke puff's shape).
+    void setLook(Look look)
+    {
+        look_ = look;
     }
     // The level choices recorded while building (the tests), at most kMaxLevelChoices; null: none.
     void recordLevels(bool on)
@@ -194,7 +206,7 @@ public:
     {
         return {entries_.data(), entryCount_};
     }
-    // The trails' ribbons: triangles, three corners each.
+    // The smoke plumes' puffs, then the trails' ribbons: triangles, three corners each.
     std::span<const TrailVertex> trailVertices() const
     {
         return {trailVertices_.data(), trailVertexCount_};
@@ -247,6 +259,10 @@ private:
     static TrailStart trailStart(const scene::DrawnTrail& t, const scene::DrawnObject& object,
                                  const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
     void trail(const scene::DrawnTrail& trail, const TrailStart* start, const ModernCamera& camera);
+    // A smoke plume's puffs; `steps` the picture's moment from the snapshot's step, `source` where it rises from on the
+    // object it follows as the picture draws it.
+    void plume(const scene::DrawnPlume& plume, float steps, const Vec3* source, const ModernCamera& camera);
+    void puff(const Vec3& at, float radius, uint8_t colour, float share, float pattern, const ModernCamera& camera);
     float patternShare(size_t pattern) const;
     void cellObjects(const ModernCamera& camera);
     struct CellObject
@@ -324,6 +340,8 @@ private:
     scene::SceneSlots slots_{};
     uint32_t seed_ = 0;
     uint32_t buildSeed_ = 0; // seed_ when the last build began
+    uint64_t seedMoment_ = UINT64_MAX; // the half step of the smooth motion the last build drew
+    Look look_ = Look::Smooth;
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{};
     bool recordLevels_ = false;
 
