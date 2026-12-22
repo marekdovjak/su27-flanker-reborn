@@ -195,6 +195,17 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
     REQUIRE(list.count() == 6);
     CHECK(list.item(5).x1 == 1);
     CHECK(list.item(5).x2 == 3);
+    // The first of its lines has the whole's width and its middle, the others none (a line alone 1).
+    CHECK(list.item(0).thick == 1);
+    CHECK(list.item(1).thick == 3);
+    CHECK(list.item(1).fy1 == 0.0f);
+    CHECK(list.item(2).thick == 0);
+    CHECK(list.item(3).thick == 0);
+    CHECK(list.item(4).thick == 2);
+    CHECK(list.item(4).fx1 == 0.5f);
+    CHECK(list.item(4).fx2 == 2.5f);
+    CHECK(list.item(4).fy2 == 10.0f);
+    CHECK(list.item(5).thick == 0);
 
     // A text keeps its count and its characters.
     const char mode[5] = {'\x8D', '\x80', '\x82', ' ', 0};

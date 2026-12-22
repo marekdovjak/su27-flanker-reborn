@@ -41,6 +41,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/data/FrameCompareTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/ModelTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/PictureDataTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/InstrumentTablesTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/RasteriserTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/CameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ClipperTests.cpp
@@ -57,6 +58,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/GlyphTraceTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/HudWorldTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/HudModesTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/scene/InstrumentsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/PadlockTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/SmoothingTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernCameraTests.cpp

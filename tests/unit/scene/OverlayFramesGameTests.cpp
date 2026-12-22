@@ -1,11 +1,12 @@
 // The 2D overlay against the reference frames (the desktop, with REBORN_GAME_DIR and REBORN_TRACES_DIR holding frames/;
 // without them the case says so and passes): each flight of frames/flights.txt flown headless with the scene and its
 // overlay (a picture after each step), and at each step its run1 manifest names (.claude/docs/scene.md "Tests"):
-// - the primitives: ours item by item and field by field against the recorded ones after `world.items` (in the
-//   cockpit view the first ones: the instruments the original draws after the HUD come with M6e and are counted);
+// - the primitives: ours item by item and field by field against the recorded ones after `world.items`, all of them (in
+//   the cockpit view without the radar screen's, which are counted: it is not built yet, M6e step 6); the slip balls,
+//   which move on with each picture, moved by as many pictures as the original drew (about two a step);
 // - the pixels: our overlay drawn by the rasteriser over the frame's own 3D world, against the frame's final picture,
-//   wherever the two runs agree: the outside view's whole frame, the cockpit view's wherever no instrument's
-//   primitive lies (each instrument line and polygon drawn into a mask, each symbol's, text's and picture's box).
+//   wherever the two runs agree: the outside view's whole frame, the cockpit view's wherever no primitive of the radar
+//   screen lies (each of its lines and polygons drawn into a mask, each symbol's, text's and picture's box).
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "data/Font.h"
 #include "data/Frame.h"
@@ -13,6 +14,7 @@
 #include "data/Trace.h"
 #include "render/classic/OverlayDraw.h"
 #include "render/classic/Rasteriser.h"
+#include "scene/Instruments.h"
 #include "scene/Scene.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
@@ -348,14 +350,14 @@ struct FlightResult
 {
     std::string name;
     std::string error;
-    uint32_t frames = 0;          // frames of the two runs compared
-    uint32_t itemsCompared = 0;   // our items against theirs
-    uint32_t itemsDiffer = 0;     // items with a field that differs
-    uint32_t instrumentItems = 0; // theirs after ours (the cockpit's instruments, M6e)
-    uint32_t countDiffer = 0;     // the outside view: a count of items that differs
+    uint32_t frames = 0;        // frames of the two runs compared
+    uint32_t itemsCompared = 0; // our items against theirs
+    uint32_t itemsDiffer = 0;   // items with a field that differs
+    uint32_t screenItems = 0;   // theirs of the radar screen (not compared)
+    uint32_t countDiffer = 0;   // a count of items that differs
     uint64_t pixelsCompared = 0;
     uint64_t pixelsDiffer = 0;
-    uint64_t pixelsLeftOut = 0;            // the instruments' and the runs' noise
+    uint64_t pixelsLeftOut = 0;            // the radar screen's and the runs' noise
     uint32_t agreedSteps = 0;              // the frames compared are those before it (FrameFlightLimit.h)
     bool notYet = false;                   // no frame before it
     std::string first;                     // the first difference
@@ -392,6 +394,7 @@ public:
         // The step whose state the picture draws (the scene's snapshot's): its frames read first, so that the overlay
         // starts from the state run 1's 3D world left.
         const uint32_t step = static_cast<uint32_t>(world.clock - loadClock_ - 1u);
+        moveSlipBalls(world, step);
         std::optional<data::FrameManifestEntry> entry;
         for (size_t i = 0; i < manifest_.count(); ++i)
         {
@@ -422,6 +425,49 @@ public:
     }
 
 private:
+    // How many pictures the original had drawn by a step: straight between the frames recorded (their input `picture`).
+    int64_t picturesBy(int64_t step) const
+    {
+        std::pair<int64_t, int64_t> before(0, 0);
+        for (const std::pair<int64_t, int64_t>& at : recordedPictures_)
+        {
+            if (step <= at.first)
+            {
+                return before.second + (at.second - before.second) * (step - before.first) / (at.first - before.first);
+            }
+            before = at;
+        }
+        return before.second + step - before.first;
+    }
+
+    // The slip balls moved on by the pictures the original drew in the step beside the one drawn here.
+    void moveSlipBalls(const sim::World& world, int64_t step)
+    {
+        if (recordedPictures_.empty())
+        {
+            for (size_t i = 0; i < manifest_.count(); ++i)
+            {
+                if (manifest_.entry(i).step > 0 && read(manifest_.entry(i)))
+                {
+                    recordedPictures_.emplace_back(manifest_.entry(i).step, frames_[0].input("picture")->value.asInt());
+                }
+            }
+        }
+        scene::InstrumentState& kept = scene_.cockpitShown.instruments;
+        const int32_t slip = world.player.slip;
+        for (int64_t extra = picturesBy(step) - picturesBy(step - 1); extra > 1; --extra)
+        {
+            if (kept.shown[static_cast<size_t>(scene::Instrument::Climb)])
+            {
+                kept.climbSlip = scene::nextClimbSlip(kept.climbSlip, slip);
+            }
+            if (kept.shown[static_cast<size_t>(scene::Instrument::Attitude)])
+            {
+                kept.attitudeSlip = scene::nextAttitudeSlip(kept.attitudeSlip, slip);
+            }
+        }
+    }
+
     void differ(const std::string& what)
     {
         if (result_.first.empty())
@@ -492,15 +538,27 @@ private:
         const uint32_t worldItems = static_cast<uint32_t>(theirs.input("world.items")->value.asInt());
         const bool cockpit = theirs.input("view")->value.asInt() == 1;
 
+        // The radar screen's primitives apart: those with the view centre at its middle.
         std::vector<data::FrameItem> items;
+        std::vector<data::FrameItem> screen;
+        std::optional<std::pair<int64_t, int64_t>> offset; // the cockpit picture's
         data::FrameItemCursor cursor = theirs.items();
         data::FrameItem item;
         while (cursor.next(item))
         {
-            if (item.index >= worldItems)
+            if (item.index < worldItems)
             {
-                items.push_back(item);
+                continue;
             }
+            const std::pair<int64_t, int64_t> centre(fields.get(item, "centre.x").value_or(0),
+                                                     fields.get(item, "centre.y").value_or(0));
+            if (!offset)
+            {
+                offset = centre;
+            }
+            const bool onScreen =
+                cockpit && centre.first == offset->first + 0x223 && centre.second == offset->second + 0x193;
+            (onScreen ? screen : items).push_back(item);
         }
         const scene::OverlayList& ours = *overlay_;
 
@@ -509,30 +567,40 @@ private:
         {
             result_.kinds[kindName(ours.item(i).kind)]++;
         }
-        if (!cockpit && ours.count() != items.size())
+        if (ours.count() != items.size())
         {
             ++result_.countDiffer;
             differ(where + ": " + std::to_string(items.size()) + " items recorded, " + std::to_string(ours.count()) +
                    " ours");
         }
         const size_t compared = ours.count() < items.size() ? ours.count() : items.size();
-        if (cockpit)
-        {
-            result_.instrumentItems += static_cast<uint32_t>(items.size() - compared);
-        }
+        result_.screenItems += static_cast<uint32_t>(screen.size());
         for (size_t i = 0; i < compared; ++i)
         {
             ++result_.itemsCompared;
             const data::FrameItem& t = items[i];
             const scene::OverlayItem& o = ours.item(i);
             std::string problem;
+            // The pattern the radar screen left stays for the polygons after it (none of them is drawn in it).
+            std::optional<int64_t> screenPattern;
+            for (const data::FrameItem& s : screen)
+            {
+                if (s.index < t.index && fields.kind(s) == "polygon")
+                {
+                    screenPattern = static_cast<int64_t>(fields.bits(s, "pattern"));
+                }
+            }
             if (fields.kind(t) != kindName(o.kind))
             {
                 problem = "kind " + fields.kind(t) + " ours " + kindName(o.kind);
             }
             else
             {
-                const std::map<std::string, int64_t> mine = ourFields(o, *data_);
+                std::map<std::string, int64_t> mine = ourFields(o, *data_);
+                if (screenPattern && mine.count("pattern") != 0)
+                {
+                    mine["pattern"] = *screenPattern;
+                }
                 for (const auto& [field, value] : mine)
                 {
                     const std::optional<int64_t> recorded =
@@ -594,7 +662,7 @@ private:
         raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), static_cast<uint16_t>(width)});
         render::classic::drawOverlay(raster, ours);
 
-        // The instruments' pixels left out: their lines and polygons drawn into a mask, the boxes of the rest.
+        // The radar screen's pixels left out: its lines and polygons drawn into a mask, the boxes of the rest.
         std::vector<uint8_t> mask(target.size(), 0);
         if (cockpit)
         {
@@ -603,9 +671,8 @@ private:
             masker.setColour(1);
             masker.setColour2(1);
             masker.setFillMode(0);
-            for (size_t i = compared; i < items.size(); ++i)
+            for (const data::FrameItem& t : screen)
             {
-                const data::FrameItem& t = items[i];
                 const auto get = [&](const char* name) { return fields.get(t, name).value_or(0); };
                 const int16_t cx = static_cast<int16_t>(get("centre.x"));
                 const int16_t cy = static_cast<int16_t>(get("centre.y"));
@@ -696,6 +763,7 @@ private:
     std::unique_ptr<scene::OverlayList> overlay_;
     std::unique_ptr<scene::OverlayData> data_;
     uint32_t loadClock_ = 0;
+    std::vector<std::pair<int64_t, int64_t>> recordedPictures_; // run 1's: a step, the pictures drawn by it
     data::FrameReader frames_[2];
     std::vector<uint8_t> bytes_[2];
     std::string fileName_;
@@ -793,9 +861,8 @@ TEST_CASE("reference frames: the 2D overlay's primitives and pixels against the 
         {
             report << kind << " " << count << " ";
         }
-        report << "ours), " << r.instrumentItems << " instruments' items after them; pixels "
-               << (r.pixelsCompared - r.pixelsDiffer) << "/" << r.pixelsCompared << " the same, " << r.pixelsLeftOut
-               << " left out";
+        report << "ours), " << r.screenItems << " of the radar screen; pixels " << (r.pixelsCompared - r.pixelsDiffer)
+               << "/" << r.pixelsCompared << " the same, " << r.pixelsLeftOut << " left out";
         if (!r.first.empty())
         {
             report << "\n  first: " << r.first;

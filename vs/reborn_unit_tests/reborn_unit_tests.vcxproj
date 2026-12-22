@@ -238,6 +238,7 @@
     <ClCompile Include="..\..\tests\unit\data\PictureDataTests.cpp">
       <ObjectFileName>$(IntDir)tests_unit_data\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\InstrumentTablesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\PictureDataGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -263,6 +264,7 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\HudWorldTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\HudModesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\InstrumentsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\PadlockTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
@@ -367,6 +369,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\PadlockOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\InstrumentsOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">

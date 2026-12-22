@@ -194,6 +194,8 @@
     <ClCompile Include="..\..\src\data\ViewTables.cpp" />
     <ClInclude Include="..\..\src\data\OverlayTables.h" />
     <ClCompile Include="..\..\src\data\OverlayTables.cpp" />
+    <ClInclude Include="..\..\src\data\InstrumentTables.h" />
+    <ClCompile Include="..\..\src\data\InstrumentTables.cpp" />
     <ClInclude Include="..\..\src\data\Settings.h" />
     <ClCompile Include="..\..\src\data\Settings.cpp" />
     <ClInclude Include="..\..\src\data\ProgramSettings.h" />

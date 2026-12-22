@@ -174,6 +174,9 @@
     <ClCompile Include="..\..\tests\unit\data\PictureDataTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\InstrumentTablesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\PictureDataGameTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
@@ -220,6 +223,9 @@
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\HudModesTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\InstrumentsTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\PadlockTests.cpp">
@@ -343,6 +349,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\PadlockOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\InstrumentsOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">

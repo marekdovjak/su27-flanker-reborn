@@ -23,6 +23,21 @@ public:
         lookup_.setSlot(data::FileLookup::kFsSlot, &game.fsLibrary);
     }
 
+    // A copy of a glyph FSIM.LBB holds itself; empty when it is damaged or the host has no memory.
+    std::span<uint8_t> copyGlyph(std::span<const uint8_t> glyph)
+    {
+        const std::span<uint8_t> into = host_.memory(glyph.size());
+        if (into.size() != glyph.size())
+        {
+            return {};
+        }
+        for (size_t i = 0; i < glyph.size(); ++i)
+        {
+            into[i] = glyph[i];
+        }
+        return into;
+    }
+
     std::span<uint8_t> copy(std::string_view name)
     {
         const data::FileLookup::Found found = lookup_.find(name);
@@ -125,6 +140,8 @@ std::string_view overlayDataErrorText(OverlayDataError error)
         return "a file of the 2D overlay cannot be had";
     case OverlayDataError::HudLayout:
         return "the HUD's layout is damaged";
+    case OverlayDataError::Instruments:
+        return "an instrument's glyphs are damaged";
     case OverlayDataError::Font:
         return "a font is damaged";
     case OverlayDataError::Picture:
@@ -146,6 +163,12 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
         return OverlayDataError::Tables;
     }
     tables = *read;
+    const std::optional<data::InstrumentTables> instrumentTables = data::readInstrumentTables(files.file(kFsimName));
+    if (!instrumentTables)
+    {
+        return OverlayDataError::Tables;
+    }
+    instruments = *instrumentTables;
     screenAspect = game.views.screenAspect;
     Fetcher fetcher(files, game, host);
 
@@ -183,6 +206,42 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
     if (helmetGlyph.empty())
     {
         return OverlayDataError::HudLayout;
+    }
+
+    // The instruments' glyphs: FSIM.LBB's own, then the files'.
+    file_ = kFsimName;
+    slipBall = symbolIn(fetcher.copyGlyph(instruments.slipBall), 0);
+    attitudeSlipBall = symbolIn(fetcher.copyGlyph(instruments.attitudeSlipBall), 0);
+    attitudeScale = symbolIn(fetcher.copyGlyph(instruments.attitudeScale), 0);
+    if (slipBall.empty() || attitudeSlipBall.empty() || attitudeScale.empty())
+    {
+        return OverlayDataError::Instruments;
+    }
+    const std::pair<const data::OverlayText*, std::span<uint8_t>*> glyphs[] = {
+        {&instruments.compassGlyphName, &compassGlyph}, {&instruments.readoutsGlyphName, &readoutsGlyph}};
+    for (const auto& [name, out] : glyphs)
+    {
+        file_ = name->view();
+        const std::span<uint8_t> bytes = fetcher.copy(name->view());
+        if (bytes.empty())
+        {
+            return OverlayDataError::NoFile;
+        }
+        *out = symbolIn(bytes, 0);
+        if (out->empty())
+        {
+            return OverlayDataError::Instruments;
+        }
+    }
+    file_ = instruments.hsiName.view();
+    hsiBytes = fetcher.copy(instruments.hsiName.view());
+    if (hsiBytes.empty())
+    {
+        return OverlayDataError::NoFile;
+    }
+    if (!hsi.open(hsiBytes))
+    {
+        return OverlayDataError::Instruments;
     }
 
     const std::pair<const data::OverlayText*, std::span<const uint8_t>*> fonts[] = {
@@ -229,6 +288,18 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
             }
         }
     }
+    // The attitude ball's tape, in the same light with its own kept colour.
+    file_ = instruments.attitudeTapeName.view();
+    const std::span<uint8_t> tape = fetcher.copy(instruments.attitudeTapeName.view());
+    if (tape.empty())
+    {
+        return OverlayDataError::NoFile;
+    }
+    attitudeTape = pictures.count();
+    if (pictures.add(game.palette, tape, true) != data::PictureError::None)
+    {
+        return OverlayDataError::Picture;
+    }
     file_ = {};
     loaded = true;
     return OverlayDataError::None;
@@ -237,6 +308,11 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
 std::span<uint8_t> OverlayData::glyph(uint16_t offset) const
 {
     return offset < data::kHudOffsetBase ? std::span<uint8_t>() : symbolIn(hudBytes, offset - data::kHudOffsetBase);
+}
+
+std::span<uint8_t> OverlayData::hsiGlyph(uint16_t offset) const
+{
+    return offset < data::kHsiOffsetBase ? std::span<uint8_t>() : symbolIn(hsiBytes, offset - data::kHsiOffsetBase);
 }
 
 std::span<uint8_t> OverlayData::rangeRing(size_t index) const

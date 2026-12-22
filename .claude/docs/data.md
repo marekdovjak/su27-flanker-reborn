@@ -59,6 +59,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
   `src/data/PictureTables.cpp`, `src/data/TimeOfDay.h`, `src/data/TimeOfDay.cpp`, `src/data/HudLayout.h`,
   `src/data/HudLayout.cpp` — the picture's data (`models.md`).
 - `src/data/ViewTables.h`, `src/data/ViewTables.cpp` — the views' tables of `FSIM.LBB` (`scene.md` "The views").
+- `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the cockpit's instruments' tables of `FSIM.LBB` and
+  the HSI's file (`scene.md` "The instruments").
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the 2D overlay's texts, formats, names and values of
   `FSIM.LBB` (`scene.md` "The 2D overlay").
 - `src/data/Settings.h`, `src/data/Settings.cpp` — the player's settings file `su27.ini` ("The settings").

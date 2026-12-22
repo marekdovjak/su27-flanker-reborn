@@ -1,6 +1,7 @@
 #include "scene/Overlay2D.h"
 
 #include "core/X86.h"
+#include "scene/Instruments.h"
 #include "scene/Scene.h"
 #include "scene/TextFormat.h"
 #include "sim/World.h"
@@ -57,7 +58,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     }
     if ((views.cockpit.state & (kCockpitChooseItems | kCockpitChooseItems2)) != 0)
     {
-        // The pictures that show are drawn as they are chosen; then the HUD's box; the instruments M6e.
+        // The pictures that show are drawn as they are chosen; then the HUD's box and the instruments'.
         for (size_t i = 0; i < kCockpitPictureCount; ++i)
         {
             const size_t index = data.cockpitPicture[i];
@@ -68,6 +69,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
             }
         }
         shown.hud = hudInView(state.centreX, state.centreY, state.clip);
+        chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
         views.cockpit.state = static_cast<uint8_t>(views.cockpit.state & ~(kCockpitChooseItems | kCockpitChooseItems2));
     }
     for (size_t i = 0; i < kCockpitPictureCount; ++i)
@@ -84,6 +86,24 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
         drawHud(list, data, inputs, world.game.trigTables());
         list.hud().subjectId = views.subjectId;
     }
+    const InstrumentInputs instruments = instrumentInputs(world);
+    const bool lookAway = (views.cockpit.state & kCockpitLookAway) != 0;
+    const std::span<const uint8_t> tape = pictures.bytes(data.attitudeTape);
+    shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);
+    shown.sideAttitudeSlip = nextAttitudeSlip(shown.sideAttitudeSlip, instruments.slip);
+    record.instrumentsStart = static_cast<uint16_t>(list.count());
+    record.instrumentsState = state;
+    record.inputs = instruments;
+    record.attitudeTape = tape;
+    record.padlock = (views.cockpit.state & kCockpitPadlockAny) != 0;
+    record.lookAway = lookAway;
+    record.trig.emplace(world.game.trigTables());
+    drawInstruments(list, data, tape, instruments, lookAway, world.game.trigTables(), SlipBalls::Move,
+                    shown.instruments);
+    record.instruments = shown.instruments;
+    record.instruments.climbSlip = shown.sideClimbSlip;
+    record.instruments.attitudeSlip = shown.sideAttitudeSlip;
+    record.instrumentsEnd = static_cast<uint16_t>(list.count());
     drawHelmetSight(list, data, inputs);
     list.setCentre(0, 0);
 }

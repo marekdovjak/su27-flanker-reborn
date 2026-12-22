@@ -5,10 +5,13 @@
 // rasteriser; the reference frames' primitives are the same calls (frames.md "KIND and ITEM").
 #pragma once
 
+#include "core/FixedMath.h"
 #include "core/Types.h"
 #include "scene/HudInputs.h"
+#include "scene/InstrumentInputs.h"
 
 #include <array>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -36,8 +39,8 @@ enum class OverlayFont : uint8_t
 
 // What an item is part of, for the modern renderer (.claude/docs/render-modern.md "The overlay"): the cockpit's
 // pictures, the HUD's parts fixed on the cockpit, the HUD's parts that lie on the world (made again at each of the
-// display's refreshes from the attitude, the item's own place left), the status line (across the window's width).
-// The classic renderer draws every item alike.
+// display's refreshes from the attitude, the item's own place left), the status line (across the window's width), the
+// cockpit's instruments and its lamps. The classic renderer draws every item alike.
 enum class OverlayPart : uint8_t
 {
     None = 0,
@@ -48,8 +51,10 @@ enum class OverlayPart : uint8_t
     HudAircraft, // the aircraft symbol turned by the bank
     HudPitch,    // the pitch line and its number
     StatusLine,  // the outside views' status line
+    Instrument,  // an instrument of the cockpit: its needles, glyphs, texts, bars
+    Lamp,        // a lamp of the cockpit: its box's pixels of the colour colour2 recoloured
 };
-inline constexpr size_t kOverlayParts = 8;
+inline constexpr size_t kOverlayParts = 10;
 
 // Whether a part lies on the world (its place made from the attitude at each refresh).
 constexpr bool worldBound(OverlayPart part)
@@ -114,21 +119,34 @@ struct OverlayItem
     float fx2 = 0.0f;
     float fy2 = 0.0f;
     float width = 1.0f;
+    // Of a thick line's lines the first has the whole's width here and the whole's middle in its fine places, the
+    // others 0 (a renderer that draws the whole at once skips them); 1 for a line alone.
+    uint8_t thick = 1;
 };
 
 // The cockpit's pictures the cockpit view draws (the original's five: the front and its pans), each with its place.
 inline constexpr size_t kCockpitPictureCount = 5;
 
 // The cockpit as its list drew it, for the modern renderer to fill a window wider than 4:3 with the pictures beside
-// the panel (.claude/docs/render-modern.md "The cockpit's sides"): every one of the five pictures (mapped in the
-// cockpit's light, chosen or not), the item the cockpit's pictures begin at and the drawing state then (the cockpit
-// picture's offset as the centre, the clip).
+// the panel and their instruments (.claude/docs/render-modern.md "The cockpit's sides"): every one of the five pictures
+// (mapped in the cockpit's light, chosen or not), the item the cockpit's pictures begin at and the drawing state then
+// (the cockpit picture's offset as the centre, the clip); the items of the instruments (first to end), what they read
+// and keep (the slip balls where every picture moved them, shown or not), whether a padlock hides the panel's.
 struct CockpitRecord
 {
     bool drawn = false;
     uint16_t start = 0;
     OverlayState state{};
     std::array<std::span<const uint8_t>, kCockpitPictureCount> pictures{};
+    uint16_t instrumentsStart = 0;
+    uint16_t instrumentsEnd = 0;
+    OverlayState instrumentsState{};
+    InstrumentInputs inputs{};
+    InstrumentState instruments{};
+    std::span<const uint8_t> attitudeTape; // the attitude ball's picture in the cockpit's light
+    bool padlock = false;
+    bool lookAway = false;
+    std::optional<core::fixed::TrigTables> trig;
 };
 
 // The HUD as its list drew it (drawHud), for the modern renderer to draw its world-bound parts again from another
@@ -149,7 +167,7 @@ struct HudRecord
 class OverlayList
 {
 public:
-    static constexpr size_t kMaxItems = 192;
+    static constexpr size_t kMaxItems = 384;
 
     // Empty, the state set: the state the 3D world's drawing left (its colours, fill mode and pattern stay), the
     // view centre (0, 0) and the whole frame's clip.
@@ -206,6 +224,8 @@ public:
     }
     // An engine's colour: the frame index is the colour + the game colours' base.
     void setColour(uint8_t engineColour);
+    // The second colour, as the first (a recoloured polygon's: the colour it takes).
+    void setColour2(uint8_t engineColour);
     void setFillMode(uint8_t mode)
     {
         state_.fill = mode;
@@ -238,12 +258,16 @@ public:
     void textAt(float x, float y, std::span<const char> characters, int32_t count);
     // A line and beside it one more (width 2) or two (3 and up) a pixel down, or right when steeper than 45 degrees.
     void thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width);
+    // The same with its ends' places before they were rounded down (the modern renderer's).
+    void thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width, const std::array<float, 4>& ends);
     // The polygon of the rectangle's four corners (x1, y1), (x2, y1), (x2, y2), (x1, y2), each cut to 16 bits.
     void rectangle(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
     void symbol(std::span<uint8_t> bytes, int32_t x, int32_t y);
     // `count` characters; the item keeps the first kMaxText of them.
     void text(int32_t x, int32_t y, std::span<const char> characters, int32_t count);
     void picture(std::span<const uint8_t> bytes, int32_t x, int32_t y);
+    // The same with its place before it was rounded (the modern renderer's).
+    void pictureAt(std::span<const uint8_t> bytes, int32_t x, int32_t y, float fineX, float fineY);
 
 private:
     OverlayItem* add(OverlayKind kind);

@@ -9,20 +9,21 @@ frame snapshot a renderer draws from, the 2D overlay drawn over the 3D world, an
 read ("The picture's shared data", M5 step 1). State (M4 step 9): the cockpit view
 F1 and the outside view F2 with their cameras, keys and commands, the peek; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
-2D overlay: the cockpit's pictures, the HUD in every master mode, the helmet's sight and the outside views' status line; the outside
+2D overlay: the cockpit's pictures, the HUD in every master mode, the instruments but the radar screen, the helmet's
+sight and the outside views' status line; the outside
 view turned and zoomed by the mouse and by touch, the picture's own look over the original's camera (after M5). The
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
-padlock is built ("The padlock"). Not yet: the other views F3..F11 (M6e), the cockpit's instruments (M6e), the
+padlock is built ("The padlock"). Not yet: the other views F3..F11 (M6e), the cockpit's radar screen (M6e), the
 radio's messages, the drawing itself (`render-classic.md`).
 
 ## Scope
 
 Owns: `src/scene/`; the views and their cameras' poses, rectangles and corners; the palette's fade and glare; when
 the cockpit's pictures are mapped again; the frame snapshot; the frames' inputs as this code writes them; the 2D
-overlay's list, the HUD, the status line and the texts' formatting, the overlay's tables read from `FSIM.LBB`
-(`src/data/OverlayTables.*`); the picture's shared data (the objects' models loaded, the map's blocks a renderer
+overlay's list, the HUD, the instruments, the status line and the texts' formatting, the overlay's tables read from
+`FSIM.LBB` (`src/data/OverlayTables.*`, `src/data/InstrumentTables.*`) and the HSI's file; the picture's shared data (the objects' models loaded, the map's blocks a renderer
 keeps, the scene's slots, a colour word's resolution and shade, a part's commands decoded, the bands and the styles);
 the smooth motion's math on poses ("The smooth motion's math"; the steps kept and the ways are the modern renderer's,
 `render-modern.md` "Smooth motion").
@@ -64,7 +65,11 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/OverlayData.h`, `src/scene/OverlayData.cpp` — what the overlay draws with, loaded once: the tables, the
   HUD's layout, the gun's range rings, the helmet's glyph, the fonts, the cockpit's pictures.
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
+- `src/scene/Instruments.h`, `src/scene/Instruments.cpp` — the cockpit's instruments: which show, their drawing, what
+  they read of the world; `src/scene/InstrumentInputs.h` — what they read and keep.
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`.
+- `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the instruments' tables in `FSIM.LBB`, a needle's
+  curve, the HSI's file `hkurs.dat`.
 - `src/scene/ObjectModels.h`, `src/scene/ObjectModels.cpp` — every object kind's numbers and model loaded as the
   original's start loads them (`loadObjectModels`).
 - `src/scene/TerrainBlocks.h`, `src/scene/TerrainBlocks.cpp` — the map's blocks a renderer keeps, its own cache.
@@ -337,7 +342,8 @@ For the modern renderer (`render-modern.md` "The overlay") the list also keeps:
 
 - **Each item's part** (`OverlayPart`, set by `setPart` while it is drawn): `Cockpit` (the pictures), `Hud`, the HUD's
   world-bound parts `HudWaypoint` (the waypoint's circle), `HudTape` (the heading tape's frame, ticks and labels),
-  `HudAircraft` (the aircraft symbol), `HudPitch` (the pitch line and its number), `StatusLine`; `None` for the rest.
+  `HudAircraft` (the aircraft symbol), `HudPitch` (the pitch line and its number), `StatusLine`, `Instrument`, `Lamp`;
+  `None` for the rest.
   The classic renderer does not read it.
 - **Sub-pixel places** (`fx1` .. `fy2`) and a line's width: the integers' values for the original's calls.
 - **The HUD's record** (`hud()`): whether it was drawn, its inputs, the cockpit's subject (its id), the HUD's centre,
@@ -356,7 +362,7 @@ with its number. At the step's own attitude each part lies within a pixel of the
 
 | View | The overlay |
 |---|---|
-| F1 the cockpit | the panel ejected: nothing; else the cockpit's pictures and the HUD, then the instruments (M6e) |
+| F1 the cockpit | the panel ejected: nothing; else the cockpit's pictures and the HUD, then the instruments |
 | F2 the outside view | the status line |
 | F3..F11 | the status line too (**planned**, with those views: not the map's and the clock's) |
 
@@ -476,6 +482,94 @@ other way by the same angles, so it stays in the middle of the screen. The glyph
 of 8 steps not drawn). With a target held by the radar or the EOS a cross round it: four arms from `0x1C` to `0x48`
 pixels, two pixels wide, blinking with the symbol `0x1000`. In the modern picture it is no part of the HUD (the nose's
 anchor does not move it). **Verified** 2026-12-22 by the original's own drawing ("Tests").
+
+### The instruments
+
+`drawInstruments` (`Instruments.h`) draws the cockpit's instruments after the HUD and before the helmet's sight, each at
+its place from the cockpit picture's offset, in the original's order. What they read is in `InstrumentInputs`
+(`instrumentInputs` from the world), what they keep from picture to picture in `InstrumentState`; their colours, lamps,
+curves, small glyphs and formats are read from `FSIM.LBB` (`src/data/InstrumentTables.*`, an address each), the places,
+boxes and lengths are named constants. **Verified** 2026-12-22 (whether each shows, and every drawing call: by the
+original's own items over 120,000 random pictures; the pictures: by every recorded frame of the cockpit, "Tests").
+
+**Which show** (`chooseInstruments`), chosen again with the cockpit's pictures: an instrument whose box meets the clip;
+the readouts and the lamps always (the clip cuts them); with a padlock only the readouts and the compass. A counter
+chosen again forgets its old text's length (the Mach number's does not).
+
+In order, the place its middle from the offset; a needle's angle comes from its curve (`curveAngle`: straight between
+the points, cut towards 0; the ends' angle beyond them), 0 to the right, a quarter down:
+
+| Instrument | Place | What it draws |
+|---|---|---|
+| the readouts | beside the front | only while the look is far off the front (the cockpit's state `8`, "The views"): "The readouts" |
+| the compass | `(0x23F, 0x44)` | its window black, the card `heye.dat` slid by the heading (120 columns a turn, its own offset `0x44`) |
+| alpha and the load | `(0x47, 0x1AB)` | alpha's needle; the marks of the least and the most load; the load's needle |
+| the radar altimeter | `(0x47, 0x210)` | the height above the ground's needle |
+| the warning panel's lamps, the selected and the ready stations' | on the panel | "The lamps" |
+| the attitude ball | `(0x106, 0x1A4)` | "The attitude ball" |
+| the variometer | `(0x15D, 0x1A2)` | the slip ball, the turn needle (the rates along the path's up axis), the climb's needle |
+| the decoys left | `(0x22D, 0x1F1)` | a counter |
+| the airspeed | `(0xA5, 0x1AB)` | the Mach number (`d.dd`, cut) and the indicated airspeed's needle |
+| the engines' rpm | `(0x1AC, 0x1B6)` | the left engine's needle, the right's |
+| the altimeter | `(0xA5, 0x20F)` | the metres' needle (1,000 a turn), the kilometres' (30 a turn), from the smoothed altitude; 0 up |
+| the HSI | `(0x111, 0x21D)` | "The HSI" |
+| the gas temperatures | `(0x178, 0x212)`, `(0x1BC, 0x212)` | an engine each: a needle by the curve, a small one of 100 degrees a turn |
+| the switches', the right flap's, the radar warning's lamps | on the panel | "The lamps" |
+| the fuel's two bars | `(0x206, 0x265)`, `(0x20D, 0x255)` | up: 0 to 5,800 kg in 82 rows, 5,000 to 9,600 kg in 66 |
+| the leading edge's flap | `(-1, 0x217)` | a bar down, 35 rows for `0x222` |
+| the range left | `(0x1FC, 0x204)` | a counter: a kilometre for 2 kg of fuel, 999 at most |
+| the flags' lamps, the ground's right lamp | on the panel | by the cockpit's flags |
+
+The clock's face on the panel is its picture's; the clock itself is a view (F11, **planned**). Between the compass and
+the first dial the original has three mirrors, shown only with its option for them (**read**; not built), and the
+radar screen (**planned**, M6e step 6: its place keeps the cockpit's picture).
+
+**A needle** is a thick line (1 or 2 wide) from its start to its length along the angle, the height by the screen's
+aspect, each end `>> 14`. **A counter** clears its old text's cells with its background when that is not its own colour,
+then writes in the 8×8 font.
+
+**The lamps** are not drawn but recoloured: a lamp is a box and two colours, and while its bit is set the box's pixels
+of the unlit colour take the lit one (a rectangle in fill mode 3); so the panel's picture holds the lamp's shape. The
+unlit colours are among those the cockpit's light keeps. A lamp whose two colours are the same is none. The words, bit
+0 the table's first lamp:
+
+| Lamps | Address | Word |
+|---|---|---|
+| the switches' 4, the right flap's 2 | `0x462DC0`, `0x462DE8` | the parts that are out, a moving one blinking (2 of 4 steps) |
+| the warning panel's 15 | `0x462E00` | the systems failed (bits 0..5; bit 5 the flight control's failure too), the autopilot's and the engines' status lamps, bit 13 a missile's launch (4 of 8 steps), bit 14 the round lamp (8 of 16 steps: the master warning, the caution, a radar locked on) |
+| the radar warning's 16 | `0x462E98` | its own (`sim.md` "The radar warning") |
+| the selected and the ready stations' 11 each | `0x462F38`, `0x462FA8` | the fire control's (`avionics.md`) |
+| the flags' 4, the ground's right 1 | `0x463018`, `0x463040` | the cockpit's flags |
+
+The blinking is the step's (`flight-model.md` "The warnings"), so it goes by the simulation's clock.
+
+**The attitude ball**: in its window of 28 × 56 the tape `htan.img` (in the cockpit's light) moved by the pitch, 180
+rows a quarter; the pitch director's bar; the fixed scale; the bank's symbol, ten points turned by the bank and joined
+by eight lines; the bank director's pointer from the foot (twice the bank wanted less the bank, within `0x555`); the
+course's mark at the top (the course error within `0xE3`, 14 pixels) and the altitude's at the left (within 200 m of
+the altitude held, else of the route's in the navigation mode: 16 pixels). Without a navigation mode the course and
+the bank stand in the middle and the pitch's bar at the foot. Last its slip ball.
+
+**The slip balls** (the ball's column by the slip, its row by a table) move a sixteenth of the way to the slip (within
+`0x222`) **at every picture**, so their place depends on how many pictures the original drew: about two a step in the
+recordings (161 in 80 steps), one here. The attitude ball's goes the last sixteenth at once from above and never from
+below (the original's slip, kept); the variometer's stays up to 15 below.
+
+**The HSI** from `hkurs.dat` (64 words, then glyphs, shapes and two tables of bytes by offsets counted from 4 bytes
+before the file): the card turned in steps of 2.5 degrees (`0x71`), one of six glyphs of ticks and four numbers a
+quarter apart; the leg's course, the wanted course (in the mark's colour), the drift, each a shape turned; the
+localizer's and the glide path's bars, on the approach (the navigation mode, the landing's phase 2) by the deviation
+within `0x111`, else a pixel off the middle, each as long as its table gives for its place; the distance in km (999 at
+most).
+
+**The readouts**: their middle at `(0x140 + 0xD0 × x / 0x500, 0xF0 + 0x82 × y / 0x30C)` for the offset `(x, y)`: the
+frame's glyph `hminihud.dat`, a small aircraft turned by the bank, the pitch's line and number, the speed (km/h, less
+its last digit), the height above the ground below 600 m (less the wheels') or the altitude (less its last digit), both
+engines' rpm in per cent; all in the HUD's colour.
+
+For the modern renderer the list keeps each needle's ends unrounded, the whole width on a thick line's first line (0 on
+its others: `thick`), the tape's row unrounded, the parts `Instrument` and `Lamp`, and in the cockpit's record what the
+instruments read and kept, so a wider window draws them again (`render-modern.md` "The cockpit's sides").
 
 ### The status line
 
@@ -821,8 +915,19 @@ or the same stateless turn from the last picture's state.
 - `tests/unit/scene/OverlayFramesGameTests.cpp` (the desktop, with the game and `frames/`; skipped without): each
   flight flown headless with the scene and its overlay; at each frame of the manifest, the overlay started from the
   state the frame's 3D world left, then against both runs: the primitives after `world.items` item by item and field
-  by field (the symbols', fonts' and pictures' hashes as the recorder makes them; in F1 the items before the
-  instruments, which are counted), then our overlay drawn by the rasteriser over the frame's own 3D world against
-  its final picture, wherever the runs agree and no instrument's primitive lies. **Verified** 2026-12-20 on the six
-  flights: every item the same (AIR1 298 in 36 frames of F1 and 108 in 36 of F2; T_FTOFF_CLIMB and T_FREEF_TURNS
-  1404 in 78 of F1 and 234 in 78 of F2) and every compared pixel the same.
+  by field (the symbols', fonts' and pictures' hashes as the recorder makes them; in F1 the radar screen's items,
+  at its own centre, are put apart and counted), then our overlay drawn by the rasteriser over the frame's own 3D world
+  against its final picture, wherever the runs agree and no primitive of the radar screen lies. The slip balls are
+  moved by the recording's own number of pictures. **Verified** 2026-12-22 on all 18 flights: every item the same (of
+  the cockpit's AIR1 1,012, T_FTOFF_CLIMB 4,456, AIR6 5,410, CAS_1 1,208, PINPOINT 1,152) and every compared pixel the
+  same.
+- `tests/unit/fsimcode/InstrumentsOriginalTests.cpp` (Windows x86, with the game): the original's own instruments, made
+  by its start's routines, asked whether they show and drawn over 60,000 random pans and padlocks, two random states
+  each (7.0 million calls of its driver): the same, none skipped (**verified** 2026-12-22). `instrumentInputs`' reading
+  of the world is not covered here (the frames cover it, but no recorded frame of the cockpit has a lamp of a
+  failure, a warning or the radar warning lit, or more than 4,700 kg of fuel).
+- `tests/unit/scene/InstrumentsTests.cpp` (every platform): on tables and an HSI's file made by the test, which
+  instruments show by the pan and the padlock, and each kind's drawing at values worked by hand.
+- `tests/unit/data/InstrumentTablesTests.cpp` (every platform): the tables from a PE file made by the test, a needle's
+  curve, the HSI's file; damaged ones refused. The lamps' words and the g-meter's marks by the state:
+  `tests/unit/sim/WorldGameTests.cpp`.
