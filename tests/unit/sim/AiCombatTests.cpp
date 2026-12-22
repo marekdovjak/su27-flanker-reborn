@@ -493,6 +493,26 @@ TEST_CASE("AI combat: a target gone: the fight's end, below FM12 a waypoint back
     }
 }
 
+TEST_CASE("AI combat: no target at all (a tail gunner let it go): the fight's end, where the original faults")
+{
+    for (const int32_t begin : {kCombatBegin, kCombatFight})
+    {
+        Sky sky(MissionVersion::FM15);
+        World& world = sky.world();
+        AiAircraft& a = sky.add(1, 0);
+        a.mode = kAiAirCombat;
+        a.phase = begin;
+        a.manoeuvre = kManoeuvreLevelOff;
+        a.target.set(nullptr);
+        CHECK(a.modeAirCombat(world) == 0);
+        CHECK(a.phase == kCombatEnd);
+        CHECK(a.targetId == 0);
+        a.modeAirCombat(world);
+        CHECK(a.phase == kCombatOver);
+        CHECK(heard(world, a, kMessageFree).count == 1);
+    }
+}
+
 TEST_CASE("AI combat: an order to attack: the formation broken off for it, one at a time")
 {
     Sky sky;

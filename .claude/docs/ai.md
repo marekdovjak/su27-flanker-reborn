@@ -200,7 +200,8 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
   messages, what is launched and the generator after each call, no difference): the search and the answer 40,000 calls,
   the lock and the launch 120,000, the gun 40,000, `chooseBest`, `choose` and the member with a target 40,000 each, a
   member free again 120,000, `evade` 120,000, the messages 1, 6, 7, 8, `0xE`, `0xF`, `0x11`, `0x12`, `0x13` 200,000,
-  the air combat's step 120,000, the missile defence's 200,000. Replaced on both sides: the line of sight (a drawn
+  the air combat's step 120,000 (its target an aircraft, a guided body or none: the 1,276 calls without one skipped,
+  where the original faults), the missile defence's 200,000. Replaced on both sides: the line of sight (a drawn
   answer), the ground (flat at 0). Since M6b step 8 the wingmen's radio is compared too after each call (its places,
   calls and times, the player one of the sky; a message passed on to the player goes to the original's own routine).
 
@@ -244,9 +245,10 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
 - **by the original's own routines over random skies** (x86, `AiOrdersOriginalTests.cpp` on the sky of
   `AiCombatOriginalTests.cpp`, its radio compared after every call, no difference): the AWACS's reports 40,000 calls
   with its side's whole table in the original's layout (every entry, the count, each object's sides it is known to;
-  35,379 entries reported anew); a tail gunner's whole step 80,000 (the route or destroyed, its target dropped, kept or
-  sought anew, 33,276 times changed; its gun 4,069 shots compared by their lead); its turret's words 40,000 (12,428
-  aimed); [ and ] 80,000 through the player's whole command (6,298 orders sent, 6,554 noes on the radio); a wingman's
+  35,379 entries reported anew); a tail gunner's whole step 80,000 (the route, the air combat at any target or none,
+  or destroyed; its target dropped, kept or sought anew, 36,447 times changed; its gun 3,445 shots compared by their
+  lead; the 1,769 calls of a fight without a target skipped, where the original faults); its turret's words 40,000
+  (12,428 aimed); [ and ] 80,000 through the player's whole command (6,298 orders sent, 6,554 noes on the radio); a wingman's
   message passed on to the player 40,000 (the four kinds the radio says, from moving objects and not); the radio's own
   routines (a place taken, a call said, the time counted down, a call's text, an aircraft placed, a member's call) 80,000,
   the texts this program reads from the file against the original's for 3,988 calls shown. The calls said by the other
@@ -295,7 +297,13 @@ aircraft").
   missile; its missile's time of flight over, 2 again; every 128 steps a flight's top leader hands a target within 10 km
   to the nearest joined wingman with a missile or within 4 km of it. The target gone, beyond 4.5 km without a missile
   or below 7 m: 4 the lock and the target dropped, level off, `0xF` (free) to its top leader; before `FM12` a waypoint
-  back. 5 done as the manoeuvre ends.
+  back. 5 done as the manoeuvre ends. The target may be any object (the player's [ gives its flight the contact its
+  radar or EOS holds), fought as an aircraft is but for the aircraft's own turn.
+  **No target in phases 2 and 3** (the original's slip): a tail gunner's search lets a target beyond 1.4 km go (it looks
+  only within 1 km, "The tail gunner" below), and the next step the original reads through no target and faults. A
+  flight reaches it: a wingman of a heavy type sent at an enemy within 1 km (`0xE`, its own search's reach) fights it
+  after its break, and the enemy draws off beyond 1.4 km with no other enemy within 1 km. This program ends the fight
+  there as for a target gone (phase 4).
 - **A bombing or anti-ship attack** (5) **and a guided body's attack** (6), **rockets** (7), **anti-radar** (8) and
   **a ground target's claim**: "The attacks on the ground" below.
 - **The AWACS** (9, `modeAwacs`): every 128 steps (the clock's low 7 bits 0), in the object list's order, each moving
