@@ -8,6 +8,8 @@
     <!-- The local folders of the tests: empty here, set in the git-ignored vs/local.props (local.props.example). -->
     <RebornGameDir></RebornGameDir>
     <RebornTracesDir></RebornTracesDir>
+    <!-- A track reborn run from Visual Studio plays (its name in the game folder, e.g. GATTACK1.TRK): local.props. -->
+    <RebornPlay></RebornPlay>
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)local.props" Condition="Exists('$(MSBuildThisFileDirectory)local.props')" />
   <PropertyGroup>
@@ -19,9 +21,10 @@
     <OutDir>$(RebornRoot)build\vs\$(Platform)\$(Configuration)\</OutDir>
     <IntDir>$(RebornRoot)build\vs\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
-  <!-- The program run from Visual Studio plays the game in the folder local.props names. -->
+  <!-- The program run from Visual Studio plays the game in the folder local.props names, and the track it names. -->
   <PropertyGroup Condition="'$(ProjectName)'=='reborn'">
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <LocalDebuggerCommandArguments Condition="'$(RebornGameDir)'!=''">--game "$(RebornGameDir)"</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments Condition="'$(RebornGameDir)'!='' and '$(RebornPlay)'!=''">$(LocalDebuggerCommandArguments) --play "$(RebornPlay)"</LocalDebuggerCommandArguments>
   </PropertyGroup>
 </Project>
