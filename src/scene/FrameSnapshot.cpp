@@ -1,7 +1,13 @@
 #include "scene/FrameSnapshot.h"
 
 #include "sim/AiAircraft.h"
+#include "sim/DropBody.h"
+#include "sim/Effect.h"
+#include "sim/EjectionSeat.h"
 #include "sim/GroundObjects.h"
+#include "sim/GuidedBody.h"
+#include "sim/Shell.h"
+#include "sim/SmokePlume.h"
 #include "sim/Trail.h"
 #include "sim/World.h"
 
@@ -17,11 +23,14 @@ constexpr uint16_t kLampChute = 0x4;
 constexpr uint16_t kLampIntact = 0x1;
 constexpr uint16_t kLampMoving = 0x10;
 constexpr uint16_t kLampDown = 0x102; // destroyed, or the pilot ejected
+constexpr uint16_t kLampGun = 0x20;   // the gun fired since the last picture that drew the aircraft
 // An AI aircraft's angle of attack shows (word 14) above this speed.
 constexpr int32_t kAiAlphaSpeed = 0x5A;
 // The afterburner's word: 4000 + 500 x its part's share of its travel.
 constexpr int32_t kAfterburnerWordBase = 4000;
 constexpr int32_t kAfterburnerWordRange = 500;
+// The seat's heading of its way is kept in a full turn's 14 bits.
+constexpr int32_t kSeatHeadingMask = 0x3FFF;
 // An aircraft type with a tail gunner (its turret's words 26 and 27).
 constexpr uint32_t kTypeTailGunner = 0x40;
 
@@ -201,9 +210,62 @@ void takeCells(const sim::World& world, FrameSnapshot& snapshot)
 }
 } // namespace
 
+bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnObject& object)
+{
+    if (const sim::Weapon* weapon = body.weapon())
+    {
+        if (const sim::DropBody* drop = weapon->dropBody())
+        {
+            object.states[0] = drop->state;
+            object.stateCount = 1;
+        }
+        else if (const sim::GuidedBody* guided = weapon->guidedBody())
+        {
+            object.states[1] = static_cast<int16_t>(guided->age);
+            object.stateCount = 2;
+        }
+        else
+        {
+            object.states[0] = -1;
+            object.states[1] = static_cast<int16_t>(x86::sub(world.clock, weapon->created));
+            object.stateCount = 2;
+        }
+        return true;
+    }
+    if (const sim::Effect* effect = body.effect())
+    {
+        if (effect->droppedStore)
+        {
+            object.stateCount = 3;
+            return true;
+        }
+        object.states[1] = static_cast<int16_t>(effect->age);
+        object.stateCount = 2;
+        object.modelScale = static_cast<int16_t>(effect->scale);
+        return true;
+    }
+    if (const sim::EjectionSeat* seat = body.ejectionSeat())
+    {
+        const core::fixed::TrigTables trig = world.game.trigTables();
+        const core::fixed::Vector3s way = core::fixed::toInner(seat->pose.axes, seat->velocity);
+        object.states[0] = seat->parachuteToCome ? int16_t{1} : int16_t{0};
+        object.states[1] =
+            static_cast<int16_t>(core::fixed::arctangent(trig, -int32_t{way.y}, -int32_t{way.x}) & kSeatHeadingMask);
+        const int32_t across = static_cast<int32_t>(core::fixed::length2(int32_t{way.x}, int32_t{way.y}));
+        object.states[2] = static_cast<int16_t>(core::fixed::arctangent(trig, int32_t{way.z}, across));
+        object.states[3] = static_cast<int16_t>(seat->age);
+        object.stateCount = 4;
+        return true;
+    }
+    return false;
+}
+
 void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
                   FrameSnapshot& snapshot)
 {
+    // What was fired since the picture before shows: since its clock (the player's: since the last that drew it).
+    const uint32_t clockBefore = snapshot.stepClock;
+    const uint32_t playerClockBefore = snapshot.playerShownClock;
     snapshot.step = step;
     snapshot.picture = picture;
     snapshot.timeMs = world.frameClock.timeMs;
@@ -226,7 +288,14 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
     snapshot.objectsLeftOut = 0;
     snapshot.trailCount = 0;
     snapshot.trailsLeftOut = 0;
+    snapshot.plumeCount = 0;
+    snapshot.plumesLeftOut = 0;
+    if (views.current != ViewKind::Cockpit || views.subject.get() != &world.player)
+    {
+        snapshot.playerShownClock = world.clock;
+    }
     std::array<const sim::SimObject*, FrameSnapshot::kMaxTrails> followed{};
+    std::array<const sim::SimObject*, FrameSnapshot::kMaxPlumes> plumeFollowed{};
     for (const sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if (snapshot.objectCount == FrameSnapshot::kMaxObjects)
@@ -251,14 +320,51 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
         out.modelTurned = false;
         out.turnHeading = 0;
         out.turnPitch = 0;
+        out.modelScale = 0;
         out.trail = -1;
+        out.plume = -1;
+        out.farMark = (object->flags & sim::kObjectAircraft) != 0 || object->isMissile();
         if (object == &world.player)
         {
             out.stateCount = playerStateWords(world, out.states);
+            if (world.player.stations.gunFired > playerClockBefore)
+            {
+                out.states[0] = static_cast<int16_t>(out.states[0] | kLampGun);
+            }
         }
         else if (const sim::AiAircraft* aircraft = world.asAiAircraft(object))
         {
             aiStateWords(world, *aircraft, out);
+            if (aircraft->stations.gunFired > clockBefore)
+            {
+                out.states[0] = static_cast<int16_t>(out.states[0] | kLampGun);
+            }
+        }
+        else if (bodyStateWords(world, *object, out))
+        {
+            // An effect is drawn after the ground, but for a store let go.
+            out.afterGround = object->effect() != nullptr && !object->effect()->droppedStore;
+        }
+        else if (const sim::SmokePlume* plume = object->plume())
+        {
+            out.afterGround = true;
+            if (snapshot.plumeCount == FrameSnapshot::kMaxPlumes)
+            {
+                ++snapshot.plumesLeftOut;
+                continue;
+            }
+            DrawnPlume& p = snapshot.plumes[snapshot.plumeCount];
+            out.plume = static_cast<int16_t>(snapshot.plumeCount++);
+            const sim::SimObject* source = plume->followed;
+            p.position = source != nullptr ? source->pose.position : plume->pose.position;
+            p.age = plume->age;
+            p.size = plume->size;
+            p.rising = source != nullptr;
+            p.velocity = source != nullptr ? source->velocity : core::fixed::Vector3s{};
+            p.axes = source != nullptr ? source->pose.axes : core::fixed::identityAxes();
+            p.followed = -1;
+            const bool follows = source != nullptr && (source->flags & sim::kObjectAlive) != 0;
+            plumeFollowed[static_cast<size_t>(out.plume)] = follows ? source : nullptr;
         }
         else if (const sim::Trail* trail = object->trail())
         {
@@ -288,8 +394,8 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
             followed[static_cast<size_t>(out.trail)] = follows ? trail->followed : nullptr;
         }
     }
-    // The followed objects' places in the snapshot (a trail may stand before its object in the list).
-    if (snapshot.trailCount > 0)
+    // The followed objects' places in the snapshot (a trail or a plume may stand before its object in the list).
+    if (snapshot.trailCount + snapshot.plumeCount > 0)
     {
         size_t at = 0;
         for (const sim::SimObject* object = world.objects.first(); object != nullptr && at < snapshot.objectCount;
@@ -300,6 +406,13 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
                 if (followed[i] == object)
                 {
                     snapshot.trails[i].followed = static_cast<int16_t>(at);
+                }
+            }
+            for (size_t i = 0; i < snapshot.plumeCount; ++i)
+            {
+                if (plumeFollowed[i] == object)
+                {
+                    snapshot.plumes[i].followed = static_cast<int16_t>(at);
                 }
             }
         }

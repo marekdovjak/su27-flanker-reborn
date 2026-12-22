@@ -173,8 +173,8 @@ _Last updated: 2026-12-19_
   the destruction, the plume; called by step 5's weapons, the attack demos whole.
 - **M6c step 8 — M6c in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version was built, x86
   the same; the three live flights whole. `weapons.md` "Live flight's branches".
-- **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
-  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
+- **M6c step 9 — the picture of the weapons**: ✅ Done (2026-12-22). The HUD, the helmet's sight, the padlock; the bodies,
+  plumes, F5 and F7, the sounds; the attack demos' frames whole but F3's and F6's (M6e). `scene.md`, `render-classic.md`.
 - **M6b's steps written** (2026-12-22, below); its facts read, `ai.md`.
 - **M6b steps 1 and 2 — the ground units' targets and fire**: ✅ Done (2026-12-22), x86 too: `GATTACK4` whole (243
   before); a combat unit's launchers, the reload, the cones by the original's own routines. `ai.md`.
@@ -858,7 +858,14 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 
 The order (Marek, 2026-12-21, `decisions.md`): M6a, then M6c and M6d on the demos where the player attacks still targets alone
 (`CAS_*`, `GATTACK1..3`, `PINPOINT`: weapons and hits without AI), then M6b on the demos with AI (`SWEEP*`, `SHIP*`),
-then M6e, M6f, M6g; M6h judged after.
+then M6e, M6f, M6g; M6h judged after. Since 2026-12-22 M6e's step 7 (F3, F4, F6, F8) goes before the rest of M6b (Marek).
+
+**Before that step 7, the next one taken (Marek, 2026-12-22): the x86 `unit` test in parts** (`tests`). Its cases that
+call the original's routines (`tests/unit/fsimcode/`) run one after another in one program, 6 to 9 minutes; the
+original keeps its state at fixed addresses, so they can share the time only as programs of their own. Four to six
+`ctest` tests by source file, evenly long as measured, the other cases one more; none left out: a check that the parts'
+cases add up to `--count`, so that a new file cannot be missed. Checked: the time before and after, the same cases
+passed. Docs: `build.md`, `verification.md`.
 
 ### M6a: the world, its objects and events, the AI aircraft flying their routes
 
@@ -1138,6 +1145,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    Its first half before step 5 (`decisions.md`), done (2026-12-22): the HUD's master modes, the helmet sight, the padlock.
    The T key's smoke ahead of the wings: done (2026-12-22): the original's own (its newest place a step ahead); classic
    keeps it, the modern picture begins a trail at its object as drawn (`render-modern.md` "Where a trail begins").
+   **Done** (2026-12-22): the rest. Open: the modern shares after a flight's first release, not measured (`until`).
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
 
@@ -1206,6 +1214,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 8. **The picture and the sound** (`scene`, both renderers, `audio`): the outside view after a crash, the seat, the
    pieces' and effects' state words, the wide trails' fading, the shake, the sounds 14 to 16. Checked: `frame-*`,
    `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.
+   **Done** (2026-12-22), with M6c step 9; the shake and the views after a crash only read (no recorded frame has one).
 9. **Everywhere, and the phones' budget**, as M6c step 10.
 
 Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the

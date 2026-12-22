@@ -9,9 +9,9 @@ depends on it. Two styles (`decisions.md` 2026-12-20 "Two styles"): the **origin
 stream (11,025 samples a second, 8 bits, one channel, its mixer's arithmetic bit for bit); the **modern** style (the
 default) plays the same sounds smoothly at the device's rate. State (the small step after M5, 2026-12-21): the
 engine's sound by the engines' rpm, the four warnings' sounds, the aircraft's own sounds (the gear, the flaps, the air
-brake, the drag chute, the touchdown), the sound key's cycle, in a flight in the window on the desktop (SDL3). Not yet:
-the weapons' and the decoys' sounds (M6c), the hits' and the explosions' (M6d), the wingmen's radio (M6f), Symbian's
-output (M8).
+brake, the drag chute, the touchdown), the sound key's cycle, in a flight in the window on the desktop (SDL3); since M6c
+and M6d the weapons', the decoys', the explosions' and the crash's. Not yet: the wingmen's radio (M6f), Symbian's output
+(M8).
 
 ## Scope
 
@@ -54,9 +54,16 @@ from 128 KB on); a refused or missing sound is never played, as the original nev
 | 1 .. 4 | the warnings, looped while set: the master warning, the caution, a radar locked on, a missile launched |
 | 5, 6, 7, 8 | the gear, the flaps, the air brake, the drag chute moved (queued by the commands) |
 | 9 | the touchdown |
-| 10, 11 | the fire control's (M6c) |
-| 12 | a decoy dropped (M6c) |
-| 13 .. 16 | the hits' and the explosions', quieter by the distance (M6d) |
+| 10 | the gun |
+| 11 | a rocket or a missile launched (a bomb falls without a sound) |
+| 12 | a decoy dropped |
+| 13 | nothing in the original asks for it |
+| 14 | a shell's hit, a fragmentation warhead, an aircraft's end (its explosion, its crash) |
+| 15 | a missile's hit in the air |
+| 16 | every other warhead: the bombs, the rockets, the missiles at the ground |
+
+14 to 16 are heard up to a distance by the damage, halved with every halving of the distance (a shift of the samples:
+`weapons.md` "Hits").
 
 **The engine's tables** (**read**): two tables of 16-bit pairs (rpm, value) in `FSIM.LBB`, the pitch by the higher
 engine's rpm (6 pairs at `0x462B10`) and the volume by the engines' mean rpm (5 pairs at `0x462B28`), each value in

@@ -554,13 +554,14 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     REQUIRE(!objects.draws().empty());
     CHECK(objects.draws()[0].pointSize == 1.0f);
 
-    // Beyond half its draw distance (a kind drawn nearer than 20,000): an aircraft a mark, else nothing.
+    // Beyond half its draw distance (a kind drawn nearer than 20,000): an aircraft or a guided body a mark, else
+    // nothing.
     place(g.snapshot, 1600 * 32, 1);
-    g.snapshot.objects[0].flags = reborn::sim::kObjectAircraft;
+    g.snapshot.objects[0].farMark = true;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(objects.draws().empty());
     CHECK(objects.marks().size() == 1);
-    g.snapshot.objects[0].flags = 0;
+    g.snapshot.objects[0].farMark = false;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(objects.marks().empty());
     // With the detail twice the original's the model is drawn there.
@@ -571,7 +572,7 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     // Past the draw distance: nothing; times the distance's multiplier 2 the mark again.
     objects.setSettings(modern::ObjectSettings{1, 1, 3});
     place(g.snapshot, 3100 * 32, 1);
-    g.snapshot.objects[0].flags = reborn::sim::kObjectAircraft;
+    g.snapshot.objects[0].farMark = true;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK(objects.marks().empty());
     objects.setSettings(modern::ObjectSettings{2, 1, 3});
@@ -869,4 +870,41 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
     CHECK(topChecked > 0);
     CHECK(topMissed == 0);
     delete tables;
+}
+
+TEST_CASE("modern objects: a smoke plume's puffs, as many as the original's, larger the older, none past its distance")
+{
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    const auto puffs = [&](int32_t distance, int32_t age, uint32_t reach)
+    {
+        place(g.snapshot, distance, 3);
+        g.snapshot.objectCount = 0;
+        g.snapshot.trailCount = 0;
+        g.snapshot.plumeCount = 1;
+        g.snapshot.plumes[0] = scene::DrawnPlume{};
+        g.snapshot.plumes[0].size = 20;
+        g.snapshot.plumes[0].age = age;
+        objects.setSettings(modern::ObjectSettings{reach, 1, 3});
+        objects.build(g.snapshot, camera640(g.snapshot));
+        return objects.report().puffs;
+    };
+    const auto patterns = g.tables.fillPatterns;
+    for (auto& pattern : g.tables.fillPatterns)
+    {
+        pattern.fill(0xF);
+    }
+    // A dark puff is two: its under colour whole, its pattern's over it. The farthest comes in by its part of 8 steps.
+    CHECK(puffs(4000, 7, 1) == 2);
+    CHECK(puffs(4000, 68, 1) == 3 * 2 + 5);
+    CHECK(puffs(4000, 2000, 1) == 3 * 2 + 12);
+    CHECK(puffs(4000, -1, 1) == 0);
+    CHECK(puffs(6000, 68, 1) == 0);
+    CHECK(puffs(6000, 68, 2) == 3 * 2 + 5);
+    g.tables.fillPatterns = patterns;
+    g.snapshot.plumeCount = 0;
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
 }

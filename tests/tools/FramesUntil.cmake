@@ -1,9 +1,42 @@
-# frames_until(<flight's file> <a run's manifest> <folder> <variable>): the manifest a pictures' test compares with.
+# frames_until(<flight's file> <a run's manifest> <folder> <variable> [<file>]): the manifest a pictures' test compares
+# with.
 # The flight's file (tests/frames/<flight>.txt) may say `until <step>`: only the frames before that step, for a flight
-# this program does not fly as the original from there on. <variable> is then a copy of the manifest cut there, in
-# <folder> with its frames (a manifest's frames lie beside it); without `until` the manifest itself.
+# this program does not fly or show as the original from there on; `without <step> ...`: not the frames of these
+# steps, which show a view this program does not have yet (the file says which); `random <step> <count>`: how many of the
+# drawing's random numbers the original's run 1 had drawn before that step's picture, which its frame does not record
+# (scene.md "The drawing's random numbers"; found by reborn-headless --find-random), so that step's line of the copy
+# asks for it; `refreshed <step> <time>`: the steps' time of the last refresh of the time of day before that step's
+# picture in run 1 (its recorded sun and ambient's), the same; and `craters <heading>,...`: the headings the flight's
+# craters had in run 1 (found as the numbers are), the copy's line. The second file, when given, may say `until <step>`
+# too: the lower one holds. <variable> is then a copy of the manifest, in <folder> with its frames (a manifest's frames
+# lie beside it); without these the manifest itself.
 function(frames_until flight_file manifest folder variable)
   file(STRINGS "${flight_file}" lines REGEX "^until ")
+  if(ARGC GREATER 4)
+    file(STRINGS "${ARGV4}" second REGEX "^until ")
+    string(REGEX MATCH "[0-9]+" first_until "${lines}")
+    string(REGEX MATCH "[0-9]+" second_until "${second}")
+    if(NOT second STREQUAL "" AND (lines STREQUAL "" OR second_until LESS first_until))
+      set(lines "${second}")
+    endif()
+  endif()
+  file(STRINGS "${flight_file}" random_lines REGEX "^random ")
+  file(STRINGS "${flight_file}" refreshed_lines REGEX "^refreshed ")
+  file(STRINGS "${flight_file}" craters REGEX "^craters ")
+  file(STRINGS "${flight_file}" without REGEX "^without ")
+  string(REGEX MATCHALL "[0-9]+" without "${without}")
+  set(random_steps "")
+  set(random_counts "")
+  foreach(line IN LISTS random_lines)
+    if(NOT line MATCHES "^random ([0-9]+) ([0-9]+)$")
+      message(FATAL_ERROR "${flight_file}: '${line}' is not 'random <step> <count>'")
+    endif()
+    list(APPEND random_steps "${CMAKE_MATCH_1}")
+    list(APPEND random_counts "${CMAKE_MATCH_2}")
+  endforeach()
+  if(lines STREQUAL "" AND NOT "${random_steps}${refreshed_lines}${craters}${without}" STREQUAL "")
+    set(lines "until 4294967295")
+  endif()
   if(lines STREQUAL "")
     set(${variable} "${manifest}" PARENT_SCOPE)
     return()
@@ -16,6 +49,9 @@ function(frames_until flight_file manifest folder variable)
   file(REMOVE_RECURSE "${folder}")
   file(MAKE_DIRECTORY "${folder}")
   set(text "# ${manifest} before step ${until}\n")
+  if(NOT craters STREQUAL "")
+    string(APPEND text "${craters}\n")
+  endif()
   set(count 0)
   file(STRINGS "${manifest}" frames REGEX "^step ")
   foreach(frame IN LISTS frames)
@@ -24,7 +60,8 @@ function(frames_until flight_file manifest folder variable)
     endif()
     set(step "${CMAKE_MATCH_1}")
     set(view "${CMAKE_MATCH_3}")
-    if(step LESS until)
+    list(FIND without "${step}" left_out)
+    if(step LESS until AND left_out LESS 0)
       # The frame's default name: five digits or more, the view after a dash.
       set(name "${step}")
       string(LENGTH "${name}" length)
@@ -36,6 +73,16 @@ function(frames_until flight_file manifest folder variable)
         string(APPEND name "-${view}")
       endif()
       file(COPY "${source}/${name}.bmp" DESTINATION "${folder}")
+      list(FIND random_steps "${step}" at)
+      if(at GREATER_EQUAL 0)
+        list(GET random_counts ${at} count_before)
+        string(APPEND frame " random ${count_before}")
+      endif()
+      foreach(line IN LISTS refreshed_lines)
+        if(line MATCHES "^refreshed ${step} ([0-9]+)$")
+          string(APPEND frame " refreshed ${CMAKE_MATCH_1}")
+        endif()
+      endforeach()
       string(APPEND text "${frame}\n")
       math(EXPR count "${count} + 1")
     endif()

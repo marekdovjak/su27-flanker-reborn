@@ -1,10 +1,19 @@
-# CAS_1: CAS_1.TRK played (FM10), compared before step 702, where the rockets leave (the released weapons: M6c step 5;
-# `until` rises with them). The pictures' ratchet (verification.md "The pictures' ratchet"), never raised. 2026-12-22,
-# M6c step 9: 8 frames, the ground mode with the rockets in the cockpit. The cockpit's primitives but
-# the radar screen's are the original's.
+# CAS_1: CAS_1.TRK played (FM10), the whole track: the ground mode, the rockets leaving, their explosions, smoke and
+# craters seen from the cockpit. Without the frames in the views F3 and F6 (M6e). The pictures' ratchet (verification.md
+# "The pictures' ratchet"), never raised. 2026-12-22, M6c step 9: the 26 frames' world the same.
+# `random`, `craters`: what the original's run 1 had before its pictures and its frames do not record, found by
+# reborn-headless --find-random (scene.md "The drawing's random numbers"): the explosions' and the smoke's random
+# corners and the craters' headings then come out the same as in the recording, so its world is compared alone.
 # The final picture lacks the cockpit's radar screen (M6e step 6): its box's 17,157 pixels; and the 2 at the panel's
 # left edge ((0, 368), (1, 368)) that no picture covers, where the original keeps an older picture's.
 args --play CAS_1.TRK
-until 702
+without 800 880 960 1040 1120 1440 2560 2640
+random 720 318
+random 1360 242914
+random 1520 356475
+random 1920 380454
+random 2000 389191
+craters 214,228,7678,1286,32774,232,208,8200,192,3304,12776,1264,8440,4832,1528,12024,4048,4614
+alone world
 allow 0
 allow-final 17159

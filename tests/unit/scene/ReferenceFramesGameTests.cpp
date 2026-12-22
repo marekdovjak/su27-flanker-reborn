@@ -199,6 +199,7 @@ struct FlightResult
     uint32_t framesAfterRefresh = 0; // the time of day refreshed at the picture's end: what it drew with not known
     InputTally palette;              // the palette made from the frame's own time of day, fade and glare
     InputTally ourPalette;           // the palette of our own flight
+    uint32_t paletteAtRefresh = 0;   // of those lit as at the run's refresh and fade, whose cadence is the wall clock's
     std::map<std::string, InputTally> inputs;    // ours against the run's, the inputs that do not follow the wall clock
     std::map<std::string, InputTally> atRefresh; // the time of day refreshed at the run's own refresh step
     std::map<std::string, InputTally> cadence;   // the inputs that follow the wall clock: how often ours agree
@@ -404,6 +405,23 @@ private:
                     differ += c.r != made.r || c.g != made.g || c.b != made.b ? 1 : 0;
                     ourDiffer += c.r != own.r || c.g != own.g || c.b != own.b ? 1 : 0;
                 }
+                if (ourDiffer != 0 &&
+                    (*refreshStep != ourValue("camera.flags.step") || *level != ourValue("sun.fade.level")))
+                {
+                    // The pictures' cadence is the wall clock's: the refresh came at another step than ours, or the
+                    // fade, a part of the way to its target (compared exactly) at each picture, is at another place:
+                    // ours with the day's colours and the level of theirs.
+                    ++result_.paletteAtRefresh;
+                    std::array<data::Rgb, data::GamePalette::kColours> own = scene_.palette.withDayColours(t);
+                    scene::ScreenPalette::blend(own, scene::ScreenPalette::fadeOf(static_cast<int32_t>(*level)),
+                                                snapshot_->glare);
+                    ourDiffer = 0;
+                    for (size_t i = 0; i < own.size(); ++i)
+                    {
+                        const data::Rgb c = theirs.colour(static_cast<uint8_t>(data::kGameColourBase + i));
+                        ourDiffer += c.r != own[i].r || c.g != own[i].g || c.b != own[i].b ? 1 : 0;
+                    }
+                }
                 tally(result_.palette, run, entry.step, 0, differ);
                 tally(result_.ourPalette, run, entry.step, 0, ourDiffer);
             }
@@ -430,8 +448,8 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
     }
     // Only the frames of the steps the flight's simulation agrees to (FrameFlightLimit.h).
     result.agreedSteps = reborn::test::agreedSteps(line.name);
-    const std::string manifestText =
-        reborn::test::framesBefore(std::string(manifestBytes->begin(), manifestBytes->end()), result.agreedSteps);
+    const std::string manifestText = reborn::test::framesCompared(
+        std::string(manifestBytes->begin(), manifestBytes->end()), line.name, result.agreedSteps);
     if (manifestText.find("\nstep ") == std::string::npos && manifestText.rfind("step ", 0) != 0)
     {
         result.notYet = true;
@@ -522,6 +540,7 @@ TEST_CASE("reference frames: the views' cameras, the time of day and the palette
         report << "\n";
         line("palette from the frame's inputs", r.palette);
         line("palette of our flight", r.ourPalette);
+        report << "  of those lit as at the run's own refresh and fade: " << r.paletteAtRefresh << "\n";
         for (const auto& [name, t] : r.inputs)
         {
             if (t.differ != 0)

@@ -5,6 +5,11 @@
 namespace reborn::scene
 {
 
+namespace
+{
+constexpr int32_t kStrongHitFade = -0x200;
+} // namespace
+
 data::PictureError CockpitPictures::add(const data::GamePalette& palette, std::span<uint8_t> bytes, bool adiTape)
 {
     if (count_ == kMax)
@@ -50,6 +55,11 @@ void Scene::attach(sim::World& world, FrameSnapshot* snapshot)
     snapshot_ = snapshot;
     world.viewKeys = &views;
     loadClock_ = world.clock;
+    if (snapshot != nullptr)
+    {
+        snapshot->stepClock = world.clock;
+        snapshot->playerShownClock = world.clock;
+    }
     palette.start(world.game.palette);
     // The load's refresh of the time of day (the flight's first picture places the sun first).
     palette.update(world.timeOfDay.state, true, 0, glare);
@@ -63,6 +73,15 @@ void Scene::firstPicture(sim::World& world)
 
 void Scene::picture(sim::World& world)
 {
+    if (world.player.shake.strongHit)
+    {
+        // A strong hit in the cockpit: the palette far toward the red at once, from where it fades back.
+        if (views.current == ViewKind::Cockpit)
+        {
+            palette.fadeLevel = kStrongHitFade;
+        }
+        world.player.shake.strongHit = false;
+    }
     const bool drawn = views.frame(world);
     if (drawn)
     {

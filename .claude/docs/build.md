@@ -149,8 +149,10 @@ it is relative; nothing of a machine is in it.
   machine's game folder and reference traces. They become the game tests' `REBORN_GAME_DIR_STRING` and
   `REBORN_TRACES_DIR_STRING` (with forward slashes), as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR` do in CMake; left
   empty, those defines are left out and the tests pass with a message. `reborn` started from Visual Studio gets
-  `--game "$(RebornGameDir)"`. The configure itself uses placeholders that the generator replaces with these
-  properties.
+  `--game "$(RebornGameDir)"`, and with `RebornPlay` set (a track, e.g. `GATTACK1.TRK`) also `--play
+  "$(RebornPlay)"`: the track played in the window. Arguments set by hand in VS's Debugging page are kept in the
+  git-ignored `vs/reborn/reborn.vcxproj.user`, which MSBuild reads after these and which wins over them. The
+  configure itself uses placeholders that the generator replaces with these properties.
 - **Start-up project**: `reborn`, first in the solution with `DefaultStartup="true"` (the `.slnx` attribute of VS
   2026; Visual Studio keeps a start-up project chosen by hand in its own `.vs/` folder).
 - **Third party**: the first project, `third_party` (a utility project every other one references), downloads each

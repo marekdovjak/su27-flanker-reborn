@@ -55,6 +55,7 @@ window (`platform.md`), the views that place the camera and the time of day that
   flight's), a model's item drawn (its model, its parts' poses from scene's decoded commands, the shading of its
   colours).
 - `src/render/classic/WorldTrails.cpp` — a trail drawn ("The trails").
+- `src/render/classic/WorldSmoke.cpp` — a smoke plume and its puffs drawn ("The smoke plume").
 - `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
   a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
@@ -222,7 +223,11 @@ at each picture a frames' manifest names (or every picture, in a window while cl
 `drawEveryPicture`) the world drawn (the objects from the snapshot, the cells' objects by `su27.ini`'s object detail,
 else FSIM.LBB's) and the overlay over it, one rasteriser for both (the overlay goes on from the state the world left).
 The scene and the overlay's list are made at every picture, drawn or not (the overlay's list then from an empty
-start). `drawLatest` draws the latest picture late when it was not drawn (classic flat shown again by F12 between two
+start). The 3D world's rectangle is not cleared before it, as the original does not: where its world draws nothing (part
+of the view's top row at some angles) the picture before stays, so before a picture that is written the 16 steps
+before it are drawn too (`kLead`; **verified** 2026-12-22 by `PINPOINT`'s step 1,440). Below the rectangle it is
+cleared. The manifest's words `random`, `refreshed` and `craters` (`frames.md` "The manifest") give a picture what the
+original had there; `findRandom` looks for the first and the last of them against recorded frames. `drawLatest` draws the latest picture late when it was not drawn (classic flat shown again by F12 between two
 frames): the world from the latest snapshot, the overlay's list as that picture made it (from the empty start, so
 its items that inherit what the world leaves may differ from the original's for that one picture; the next frame's
 is the original's again). `writeLatestFrame` writes the latest picture (drawn late as `drawLatest` when it was not)
@@ -520,11 +525,11 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
 - **An object of the list** (`drawObject`): its kind without a model: nothing. Its distance from the camera (the
   camera's units) beyond the kind's draw distance: nothing. Its place in camera space (64-bit, times the camera's
   scale `>> 14`) and the kind's sphere (radius `<< 5`) out of view: nothing. A trail: "The trails". A kind drawn nearer than 20,000 is, beyond
-  half its draw distance, a dot, for an aircraft (`0x10000`) only: beyond three quarters a pixel, else the far glyph
+  half its draw distance, a dot, for an aircraft (`0x10000`) or a guided missile only: beyond three quarters a pixel, else the far glyph
   (the dots' fifth symbol), both in colour 8, at the place `half × x / z` (each `>> 5`). Else a model's item: the kind,
   the sphere test's result, the level of detail's distance (`distance - distance / 4`, 16 bits, `<<` the models'
   distance shift), its pose (the camera's composed with the drawn pose; an AI aircraft's then turned by its sideslip's
-  heading and its angle of attack's pitch, as its drawing turns the item), its state words (`scene.md` "The model's
+  heading and its angle of attack's pitch, as its drawing turns the item; an effect's times its scale), its state words (`scene.md` "The model's
   state words"). The item's depth is the distance. The pool asks 0x12A bytes for a model, 0xD for a glyph, 9 for a
   pixel.
 - **A cell's objects** (`drawCellObjects`, the ground's transform at level 4): the kept entries (`map.md` "The cells'
@@ -576,7 +581,8 @@ frame snapshot") is drawn after the ground with the effects, in the object list'
   places are world units `>> 3`); drawn only while its unit is below 5. No steps or an empty ring: nothing.
 - Its colour: the trail's colour as a flat shade (`0xF` and 7 → `0xF0F`, `0xC` → `0xE04`, 9 → `0xE01`, 8 → `0xB0F`,
   else the colour itself; `scene`'s `trailShade`) at the ambient, as a frame index less the colour base.
-- Across the line of sight: `half` = (the end's place − the newest's) `>> 1` (16 bits); the way from the eye =
+- Across the line of sight: `half` = (the end's place − the newest's) `>> 1` (16 bits), the end where the drawing a
+  step before found it faded; the way from the eye =
   (position − camera) `>> 3` + `half`, scaled to 14 bits; across = that × `half`, normalised.
 - From the newest place along the ring (40 places, wrapping): each place two vertices, ± across × (measure `>>` the
   width's shift) `>> 14`; the measure starts at width + age and grows by the steps' low 2 bits + 1 after the newest,
@@ -592,9 +598,27 @@ thin patterned line there, as the first piece has almost no width; from the outs
 drawn (thinner than a pixel). Seen 2026-12-22 in this renderer's picture with the outside view brought nearer by the
 numpad; the original's own picture from there was not recorded.
 
-Not followed: the end written back (nothing reads it but the next drawings, which find the same end while the trail is
-not followed; a trail wide enough to fade while its object still moves it, M6c's missiles, a destroyed
-aircraft's and its pieces' (made since M6d step 2), needs it (open: M6d step 8), as the simulation's shift of the ring leaves the end out: `sim.md` "Trails").
+The original writes the end it found faded back into the ring, and its next drawing takes `half` to it. Here the
+snapshot stays as the simulation has it, and the drawing works out the end the picture a step before found
+(`fadedEnd`: the measure at the age less 1). **Verified** 2026-12-22: the missiles', rockets' and decoys' trails in the
+frames of `CAS_1`, `GATTACK1`, `PINPOINT` and `AIR6` are the same pixel for pixel. Only a trail let go fades: one still
+followed is too narrow for its 40 places to reach the measure (**read**), so the ring's shift never meets a faded end.
+
+### The smoke plume
+
+`drawPlume`, `drawPuff` (`WorldSmoke.cpp`; the object's data: `weapons.md` "The smoke plume"). A standing plume
+**verified** 2026-12-22 by the frames of `CAS_1`, `GATTACK1` and `PINPOINT` that show the fires after the hits, pixel
+for pixel; one that rises from an object (a burning aircraft) **read**, looked at only.
+
+- A column of puffs from its source on, seen within 256 times its size, its sphere (its size `<< 5`) in view.
+- The first puff stands at the source; then the column goes on by the age's part of 8 steps, and an eighth of the age
+  is left as puffs, each farther along, larger (an eighth more, rising a sixteenth) and thinner.
+- Dark smoke first (colours `0xE` over `0xC`, fill 1), the count-down 14 less 10 a puff (rising: 4); then thin grey smoke
+  (colour 8, fill 2), 12 less 1 a puff, each puff aside by a quarter of the size, the four ways in turn. The pattern:
+  the count-down's `& 0xC` + 2.
+- Standing: upward, leaning by a quarter of the size a puff; rising: against its object's velocity.
+- A puff: a polygon of eight corners about its place, at most 540 pixels; its depth its own less 4 sizes.
+- The original's slip, kept: the count is the age's low 16 bits, so a plume older than `0x7FFF` steps draws nothing.
 
 ### The primitives recorded
 

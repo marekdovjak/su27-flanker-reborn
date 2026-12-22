@@ -1,12 +1,13 @@
 // The reference frames a frame flight's unit cases compare: those of the steps its simulation agrees to, the step of
 // its gate (`tests/tracks/<flight>.txt`'s `until`, or its `frames` where the picture's own parts still to build come
-// earlier; a flight's outside view `<flight>-outside` its flight's), so that a flight whose simulation or picture stops
-// agreeing (the parts M6 has still to build) is compared as far as it agrees and the comparison grows as the gate's
-// step is raised (.claude/docs/verification.md "M6a's references", "M6c's references"). A flight without a gate's file
-// is compared whole (and so is every flight when the folder is not found: nothing is hidden). Desktop only (the game's
-// tests).
+// earlier; a flight's outside view `<flight>-outside` its flight's; without those of its `frames-without`), so that a
+// flight whose simulation or picture stops agreeing (the parts M6 has still to build) is compared as far as it agrees
+// and the comparison grows as the gate's step is raised (.claude/docs/verification.md "M6a's references", "M6c's
+// references"). A flight without a gate's file is compared whole (and so is every flight when the folder is not found:
+// nothing is hidden). Desktop only (the game's tests).
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +15,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace reborn::test
 {
@@ -26,30 +28,43 @@ inline std::filesystem::path tracksFolder()
 
 inline constexpr uint32_t kWholeFlight = std::numeric_limits<uint32_t>::max();
 
-// The step before which the frame flight's simulation agrees with its reference; kWholeFlight without a gate's file.
-inline uint32_t agreedSteps(const std::string& frameFlight)
+// A frame flight's gate file as text and whether the flight is its flight's outside view; empty without a file.
+struct FrameFlightGate
 {
+    std::string text;
+    bool outside = false;
+};
+
+inline FrameFlightGate frameFlightGate(const std::string& frameFlight)
+{
+    FrameFlightGate gate;
     std::string flight = frameFlight;
     const std::string outside = "-outside";
     if (flight.size() > outside.size() && flight.compare(flight.size() - outside.size(), outside.size(), outside) == 0)
     {
         flight.resize(flight.size() - outside.size());
+        gate.outside = true;
     }
     const std::filesystem::path path = tracksFolder() / (flight + ".txt");
     std::FILE* file = std::fopen(path.string().c_str(), "rb");
     if (file == nullptr)
     {
-        return kWholeFlight;
+        return gate;
     }
-    std::string text;
     char buffer[4096];
     size_t got = 0;
     while ((got = std::fread(buffer, 1, sizeof buffer, file)) > 0)
     {
-        text.append(buffer, got);
+        gate.text.append(buffer, got);
     }
     std::fclose(file);
-    std::istringstream lines(text);
+    return gate;
+}
+
+// The step before which the frame flight's simulation agrees with its reference; kWholeFlight without a gate's file.
+inline uint32_t agreedSteps(const std::string& frameFlight)
+{
+    std::istringstream lines(frameFlightGate(frameFlight).text);
     std::string line;
     uint32_t limit = kWholeFlight;
     while (std::getline(lines, line))
@@ -73,21 +88,47 @@ inline uint32_t agreedSteps(const std::string& frameFlight)
     return limit;
 }
 
-// A manifest's text with only the frames of the steps before `limit` (its comments and other lines kept).
-inline std::string framesBefore(const std::string& manifest, uint32_t limit)
+// The steps of `frames-without <step> ...`: frames of the flight itself (not of its outside view) that show a view
+// this program does not have yet.
+inline std::vector<uint32_t> framesWithout(const std::string& frameFlight)
 {
-    if (limit == kWholeFlight)
+    std::vector<uint32_t> steps;
+    const FrameFlightGate gate = frameFlightGate(frameFlight);
+    std::istringstream lines(gate.text);
+    std::string line;
+    const std::string word = "frames-without ";
+    while (!gate.outside && std::getline(lines, line))
     {
-        return manifest;
+        if (line.rfind(word, 0) == 0)
+        {
+            std::istringstream numbers(line.substr(word.size()));
+            uint32_t step = 0;
+            while (numbers >> step)
+            {
+                steps.push_back(step);
+            }
+        }
     }
+    return steps;
+}
+
+// The text of a frame flight's manifest with only the frames its unit cases compare: those before `limit` and not
+// left out (its comments and other lines kept).
+inline std::string framesCompared(const std::string& manifest, const std::string& frameFlight, uint32_t limit)
+{
+    const std::vector<uint32_t> without = framesWithout(frameFlight);
     std::istringstream lines(manifest);
     std::string line;
     std::string kept;
     while (std::getline(lines, line))
     {
-        if (line.rfind("step ", 0) == 0 && std::strtoul(line.c_str() + 5, nullptr, 10) >= limit)
+        if (line.rfind("step ", 0) == 0)
         {
-            continue;
+            const auto step = static_cast<uint32_t>(std::strtoul(line.c_str() + 5, nullptr, 10));
+            if (step >= limit || std::find(without.begin(), without.end(), step) != without.end())
+            {
+                continue;
+            }
         }
         kept += line;
         kept += '\n';

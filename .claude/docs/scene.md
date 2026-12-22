@@ -6,8 +6,9 @@ The picture's side of a flight, between the simulation and the renderers (`archi
 picture"): which view is shown and where its camera is each picture, the palette the frame shows (the time of day's
 day colours, the fade by the player's g, the sun's glare), the cockpit's pictures in the cockpit's light, and the
 frame snapshot a renderer draws from, the 2D overlay drawn over the 3D world, and the picture's data both renderers
-read ("The picture's shared data", M5 step 1). State (M4 step 9): the cockpit view
-F1 and the outside view F2 with their cameras, keys and commands, the peek; the palette and the glare; the cockpit's
+read ("The picture's shared data", M5 step 1). State: the cockpit view
+F1, the outside view F2 and the two views that follow a weapon, Outside+ F5 and Chase+ F7, with their cameras, keys and
+commands, the peek; the cockpit's shake; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
 2D overlay: the cockpit's pictures, the HUD in every master mode, the instruments but the radar screen, the helmet's
 sight and the outside views' status line; the outside
@@ -15,7 +16,7 @@ view turned and zoomed by the mouse and by touch, the picture's own look over th
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
-padlock is built ("The padlock"). Not yet: the other views F3..F11 (M6e), the cockpit's radar screen (M6e), the
+padlock is built ("The padlock"). Not yet: the views F3, F4, F6, F8, F10 and F11 (M6e), the cockpit's radar screen (M6e), the
 radio's messages, the drawing itself (`render-classic.md`).
 
 ## Scope
@@ -39,6 +40,7 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/Views.h`, `src/scene/Views.cpp` — the views: the subject, the wanted and current view, the cockpit view's
   pan and the outside view's object, their commands, the peek, the camera of each picture; the outside camera placed
   with the mouse's look (`placeOutside`).
+- `src/scene/ChaseView.cpp` — the chase view's camera and commands (members of `Views`; "The chase view").
 - `src/scene/Padlock.cpp` — the cockpit view's padlock (members of `Views`): numpad *'s choice, the look turned to it
   at each picture ("The padlock").
 - `src/scene/OutsideLook.h`, `src/scene/OutsideLook.cpp` — the outside view by the mouse and touch: the look, its
@@ -88,6 +90,8 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/scene/ViewsTests.cpp` — the cockpit's command and pan, its corners, the fade, the blend, the glare, the
   time of day's cadence and cockpit light, the drawn poses' shift, the view keys (every platform).
+- `tests/unit/scene/WeaponViewsTests.cpp` — the views that follow a weapon, the chase camera's lag, the seat's and the
+  flight's end, the shake (every platform).
 - `tests/unit/scene/ReferenceFramesGameTests.cpp` — every reference frame's inputs and palette against a headless
   flight with the scene (the desktop, with the game and the frames).
 - `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
@@ -149,8 +153,12 @@ The flight's first picture places the view before the first step's picture; the 
 **The keys** (`sim::ViewKeys`, handed on by the key handler, `sim.md` "The keys"):
 
 - F1..F8, F10, F11 (only while the mission allows the view keys): the wanted view becomes the key's (F1 the cockpit
-  or, the player gone, the outside view; F2 the outside view); its key again: the view's next object (the cockpit's:
-  nothing). F3..F8, F10, F11: **planned** (M6e).
+  or, the player gone, the outside view; F2 the outside view; F5 Outside+; F7 Chase+); its key again: the view's next
+  object (the cockpit's: nothing). F3, F4, F6, F8, F10, F11: **planned** (M6e); their keys do nothing yet, but in a
+  track played the view keys after them are that view's (`Views::elsewhere`): the last view stays drawn and none of
+  them turns it, until a view this program has is chosen. **Verified** 2026-12-22 on `GATTACK4`: turned in F4, its
+  cockpit's look stays 0, which the seat made at step 442 tells the fire control; and on `GATTACK1`'s three frames in F2
+  after F6 (640, 720, 800), the original's pixel for pixel since.
 - The numpad (7 8 9 4 5 6 1 2 3 .), numpad * and /, NumLock, F9: the current view's command, the wanted view entered
   first.
 - A view key in a played `FM10` track does not switch at once: the next picture enters the wanted view.
@@ -201,8 +209,65 @@ ship, `0x80` a ground unit, else `0x20`), the direction from the angles (`y = -s
 the object's drawn position less the offset; below `0x20` the pitch is raised (numpad 8) while below `0xE38`; the camera
 looks along the direction with up `(0, -0x4000, 0)` (`core::fixed::lookAlong`, flags `0xFF`). The camera relative to
 its subject: the object's id, the eye less the object's drawn position (in the world's axes) and the camera's own
-axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a lead-guided missile `0x30`: with the weapons,
-M6c), then the next; one gone from the list gives the next at once.
+axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a missile that
+leads its target `0x30` steps), then the next. The view holds its object (`sim::ObjectHold`), so one that left the list
+is still looked at until then.
+
+### The views that follow a weapon
+
+Outside+ (F5) and Chase+ (F7): objects as F2's, and the weapons of the one watched followed. **Verified** 2026-12-22 by
+the frames recorded in them (`PINPOINT` step 1,040 in F5; `GATTACK1` step 1,040 in F5, eight frames from 1,200 to
+2,080 in F7): the camera's pose and every pixel; what happens where no frame lies is **read**.
+
+- The steps tell the views each body an aircraft's station lets go (`ViewKeys::weaponReleased`: a shell, a rocket, a
+  bomb, a missile; not a decoy, not a store jettisoned). The view keeps the last one released by the aircraft it watches
+  (`weaponsOf`) and takes it at its next picture when it is still alive: the same distance in world units, now in the
+  weapon's own radius; the view's distance before is kept.
+- While a weapon is watched the ones released after it by the same aircraft are taken too.
+- The weapon gone: looked at as any dead object (above; the chase view `0x30` steps, "The chase view"), then back to
+  the aircraft that released it when that is alive, at the distance before; else the next object.
+- Left for another view, both forget the weapon and its aircraft.
+
+F2 never follows one. The mouse's and touch's look ("The outside view by the mouse and touch") turns Outside+ too, not
+the chase view.
+
+### The chase view
+
+Chase+ F7 (`ChaseView.cpp`; F6, the same camera without the weapons, comes with M6e). **Verified** by `GATTACK1`'s F7
+frames (above); the numpad's commands and the ground's floor **read**.
+
+- **Where it wants to be**: behind the object in the object's own axes (an aircraft's flight path, another's pose),
+  at the angles (heading + 4, pitch + 5) and the distance times the radius (doubled for one that does not move, halved
+  for a weapon; brought nearer until under `0x4000`), at least `0x3A` high; looking along the object's nose, its down
+  axis the camera's.
+- **The lag**: at each picture that comes after some time, the camera's axes go a quarter of the way; its position goes
+  on by a velocity, each 1/128 s corrected by the way left over twice the sub-steps left (`>> 7`) and by the object's
+  own velocity (`>> 5`); after a command for `0x180` sub-steps faster (`>> 5`, `>> 4`). (The original's slip, kept: that
+  moment is in sub-steps, compared with the clock in whole steps.) Never lower than `0x1D0` eighths.
+- **Its commands**: 8 2 the pitch and 4 6 the heading by `0x80`, at most `0x555` to each side; 5 straight behind
+  (`-0x88`, `-0x5B`); * and / nearer and farther (`0x28` to `0x100`); NumLock lets the object go.
+- **Its object dead**: the camera the look axis' whole length (`0x4000` units) back from where it ended, up straight, still for `0x30` steps, then
+  the next object.
+- **Between the steps** (`CameraSubject::lags`): the modern renderer moves its place and look from step to step
+  (`render-modern.md` "Smooth motion").
+
+### After an ejection and a crash
+
+**Read**; the unit tests by hand, looked at in both renderers.
+
+- **The pilot's seat made** (`ViewKeys::seatMade`), and later its parachute: it becomes the views' subject, every view
+  lets go of its object; the cockpit view goes on from it, the others look at it next.
+- **The flight over** (`ViewKeys::flightOver`: the end after a crash, not after an ejection): the outside view F2 at
+  once on the subject; the g and the eye's height 0.
+
+### The cockpit's shake
+
+**Read** (`flight-model.md` "The cockpit's shake" says what sets it). The player's count of pictures goes down by one at
+every picture in any view; while it is odd the cockpit's items (pictures, HUD, instruments) are drawn a pixel
+lower, the world is not. A strong hit seen from the cockpit view also sets the palette's fade to `-0x200` at once (far to
+the red), from where it comes back as after a g. The modern renderer shows both, its cockpit moved by the same pixel of
+the original's 640 x 480. No recorded flight with frames has a hit: the frames show only that nothing shakes where the
+original does not.
 
 ## The padlock
 
@@ -364,12 +429,13 @@ with its number. At the step's own attitude each part lies within a pixel of the
 |---|---|
 | F1 the cockpit | the panel ejected: nothing; else the cockpit's pictures and the HUD, then the instruments |
 | F2 the outside view | the status line |
-| F3..F11 | the status line too (**planned**, with those views: not the map's and the clock's) |
+| F5 Outside+, F7 Chase+ | the status line |
+| F3, F4, F6, F8..F11 | the status line too (**planned**, with those views: not the map's and the clock's) |
 
 ### The cockpit's items
 
-The cockpit's items are drawn at the cockpit picture's offset (`pictureX`, `pictureY` of the pan; a shake would move
-it a pixel down, **planned**). Whenever the pan sets the choice's bits (`0x30` of the cockpit's state), the items are
+The cockpit's items are drawn at the cockpit picture's offset (`pictureX`, `pictureY` of the pan; a shake moves
+it a pixel down: "The cockpit's shake"). Whenever the pan sets the choice's bits (`0x30` of the cockpit's state), the items are
 chosen again and the bits cleared: each of the five cockpit pictures (`sw00.img`..`sw04.img`, in the order their
 names count up) is chosen when its box (from its hot point, its width and height, sums in 16 bits) meets the clip;
 a chosen picture is drawn once while chosen and again with the items, so the first picture after a choice draws it
@@ -573,12 +639,13 @@ instruments read and kept, so a wider window draws them again (`render-modern.md
 
 ### The status line
 
-The outside views' status line, at the frame's bottom (**read**; **verified** in F2): bitmap mode 0, colour 0, the
+The outside views' status line, at the frame's bottom (**read**; **verified** in F2, F5 and F7): bitmap mode 0, colour 0, the
 rule from `(0, 0x1CE)` to `(0x27F, 0x1CE)`, colour 7 a filled rectangle `(0, 0x1CF)`..`(0x27F, 0x1E0)`, colour 0 the
 text at `(10, 0x1CF)` in the status font (`fint8x16.fnt`), then the font 8×8 set again. The text is the original's
 format with: the view's name; the object's name (the player's aircraft unnamed in every reference: **guess**, its
 callsign from the settings, none set; another aircraft its own name, none set, else its type's name from the type's
-table, **verified** by `AIR6`'s frames, `Su-27`; other objects' names: planned); its side (`Me`, `Friend` for the player's side, `Enemy`); its speed
+table, **verified** by `AIR6`'s frames, `Su-27`; a weapon its type's name, **verified** by `PINPOINT`'s and `GATTACK1`'s;
+other objects' names: planned); its side (`Me`, `Friend` for the player's side, `Enemy`); its speed
 `((speed × 9) & 0xFFFF) / 50 × 10`; its heading in degrees from its velocity (standing: its nose) as
 `(-atan2(-v.z, v.x)) & 0x3FFF` × 45 / 2048; its altitude `y / 0x140 × 10`; its climb `v.y >> 1`; the time of day from
 the steps' clock (`steps >> 4` seconds) as `hh:mm:ss`. No object, or one not alive: no name, no side, zeros.
@@ -612,7 +679,11 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
   low 4 bits without its own; lit by the sun when bit 14 and the level's lit flag. The frame index of a shade, and
   the sun's light along a face's normal, are the classic renderer's (`render-classic.md` "The objects").
 - **The drawing's random numbers** (`drawRandom`): `seed * 0x15A4E35 + 1`, bits 16..30 times the range `>> 15`; the
-  seed is each renderer's own, from `FSIM.LBB`'s.
+  seed is each renderer's own, from `FSIM.LBB`'s. It goes on with every picture drawn, so the explosions', the smoke's
+  and the canopies' shapes of a recorded frame depend on how many pictures the recording's machine had drawn before:
+  no frame holds that. `reborn-headless --find-random <most>` finds the count whose polygons are the recording's
+  (`frames.md` "The manifest", `random`). **Verified** 2026-12-22: for 48 frames of seven flights the found count
+  gives every polygon and pixel of the original's.
 - **A part** (`partHidden`, `PartCommands`, `models.md` "The parts"): its visibility's slot bit; its commands in order,
   each value from the argument, a slot, a table (one point scales, more are interpolated; a value outside them: the
   part not drawn; a division fault: the model's item ends), the random numbers or kept (the colour words moved on),
@@ -728,13 +799,19 @@ flags, the sun's height) as the picture drew with it, its refresh's step and cou
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
 items are the renderer's.
 
+A smoke plume (`weapons.md` "The smoke plume") is an object of kind 0 with `plume` the index of its `DrawnPlume` (at most
+128 a picture; more counted in `plumesLeftOut`): where it rises from (its object's position, else its own), its size and
+age, whether it rises from an object, that one's velocity, axes and place in the snapshot. `farMark` marks what is drawn
+as a mark far away (an aircraft, a guided missile), `modelScale` an effect's scale, `playerShownClock` the last
+picture that drew the player's aircraft ("The bodies' state words").
+
 A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its
 `DrawnTrail` (at most 64 a picture; more counted in `trailsLeftOut`): its position, kind, width's shift, colour, its
 steps, age and width, `head`, `tail` and its 40 places, copied as they are at the picture (`render-classic.md` "The
 trails"), and for the modern picture the object it follows (its place in the snapshot's objects; -1 once let go or its
 object is out of the world) and its offset (`render-modern.md` "The objects"). The original's drawing writes the trail's `tail` back where it has faded; the snapshot keeps it read-only and
-the renderers find the same cut again (**read** 2026-12-22: the measure at a place only grows, so the latest picture's
-cut is the one found again; `sim.md` "What the simulation reads from the picture").
+the renderers find the cut of the step before again (`render-classic.md` "The trails";
+`sim.md` "What the simulation reads from the picture").
 
 The flight's cells (`sim.md` "The map's cells"): the cells whose object lists the flight changed (the mission's ground
 objects added, a hit, a crater; `CellList::changed`) are copied with their objects in their order (`DrawnCell`,
@@ -781,6 +858,9 @@ original's drawing leaves), then the player's words 0, 4, 5, 6, 9 to 12 and 18..
 | 17 | the Mach number |
 | 26, 27 | a tail gunner's turret (its type's flag `0x40`, rounds at station 0): 0, 0 without a target (its aim at a target in M6b) |
 
+Both aircraft's word 0 has `0x20` in the first picture that draws them after their gun fired (`Stations::gunFired`; the
+original's drawing takes the bit back; **read**).
+
 Its model is drawn turned by its sideslip (a heading's turn) and then its angle of attack (a pitch's turn) after the
 pose's composition (`modelTurned`, `turnHeading`, `turnPitch`). Not followed (M6c): the model's flag `0x20` the
 drawing clears (the stations changed, sent over the network).
@@ -802,6 +882,23 @@ The side's word is the third of the side's kinds' tables (`data.md` "FSIM.LBB as
 | track radar, search and track | its first channel's, the side's |
 | SAM site, plain object | none |
 
+#### The bodies' state words
+
+What a body in the air gives its model (`bodyStateWords`). **Verified** 2026-12-22 by the original's own routines (x86,
+60,000 random states: the count, the words, the axes scaled) and by the frames of `CAS_1`, `GATTACK1`, `PINPOINT` and
+`AIR6` that show them.
+
+| Body | Words |
+|---|---|
+| a bomb | its state (its fins, its parachute) |
+| a missile | 0, its age (its motor's flame) |
+| a shell, a rocket | -1, the steps since it was made |
+| an effect (an explosion, a decoy, a piece of an aircraft, a canopy) | 0, its age; its model scaled by its scale (none: as it is) |
+| a store jettisoned | 0, 0, 0 |
+| the ejection seat, its parachute | 1 while the parachute is still to come, else 0; the heading and the pitch it moves against in its own axes (the canopy's swing); its age |
+
+An object destroyed shows it by its kind and its cell's (`weapons.md`); no word of its own.
+
 The original's drawing writes the turned antennae back; the copies give the same words while the aim does not move
 (as today). With the aims at a target the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
 or the same stateless turn from the last picture's state.
@@ -812,6 +909,10 @@ or the same stateless turn from the last picture's state.
   across with the angles, the bottom, the fire control's look, the far right and the panel ejected; the fade by its
   level and the blend; the glare straight ahead, without the sun, below the clouds; the time of day's day time, the
   cockpit's light, the refresh every 9th picture; the drawn poses' shift; the view keys.
+- `tests/unit/scene/WeaponViewsTests.cpp` (every platform), a world without the game: F5 and F7 take the body the
+  watched aircraft lets go and go back to it at its end, F2 does not; the chase camera behind its object, lagging after
+  a jump; the seat taken by the views, the flight's end; the shake's pixel at every other picture until its pictures
+  are out. The state words: `tests/unit/fsimcode/EffectOriginalTests.cpp`, its last case (Windows x86, with the game).
 - `tests/unit/scene/PadlockTests.cpp` (every platform), a world without the game: the next aircraft at each press, the
   look at 45 degrees, what the keys let go of; who is not chosen; the hold's 80 pictures before and from `FM12` on; an
   aircraft gone; the airfield, the ground's point; the pan's floor.
