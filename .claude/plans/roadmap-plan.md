@@ -176,8 +176,8 @@ _Last updated: 2026-12-19_
 - **M6c step 9 — the picture of the weapons**: ✅ Done (2026-12-22). The HUD, the helmet's sight, the padlock; the bodies,
   plumes, F5 and F7, the sounds; the attack demos' frames whole but F3's and F6's (M6e). `scene.md`, `render-classic.md`.
 - **M6b's steps written** (2026-12-22, below); its facts read, `ai.md`.
-- **M6b steps 1 and 2 — the ground units' targets and fire**: ✅ Done (2026-12-22) but their x86 tests, open: `GATTACK4`
-  whole (243 before); a combat unit only by tests on hand-worked values until a recorded one fires. `ai.md`.
+- **M6b steps 1 and 2 — the ground units' targets and fire**: ✅ Done (2026-12-22), x86 too: `GATTACK4` whole (243
+  before); a combat unit's launchers, the reload, the cones by the original's own routines. `ai.md`.
 
 ## M0: the Symbian question
 
@@ -1023,10 +1023,10 @@ before it; 10 can begin after 2):
 
 1. **The ground units' targets** (`sim`: `UnitChannel`, `GroundUnitSteps`): the slots, the contact offered, the track, the
    aim, the mount or launcher chosen, both classes' scans and steps. Checked: `GATTACK4` past 243, x86. Docs: `ai.md`, `sim.md`.
-   **Done** (2026-12-22), x86 open.
+   **Done** (2026-12-22); x86: the channels' routines and both steps the same as the original's (`ai.md`).
 2. **The mounts' fire** (`sim`: `UnitMount`, the reload's event): both aims, the launch, the burst, the reload, the
    state words. Checked: `GATTACK4` whole, `SHIP1`'s ship as far as its aircraft agree; x86. Docs: `ai.md`, `scene.md`.
-   **Done** (2026-12-22), x86 open; the state words' aims with step 10; `SHIP1`'s ship first fires past its air combat.
+   **Done** (2026-12-22); x86: the mounts' routines the same, a round's bit fixed (`ai.md`); the state words' aims with step 10; `SHIP1`'s ship first fires past its air combat.
 3. **The references of M6b recorded** (the harness): the table's flights. Docs: `verification.md`.
    **Done** (2026-12-22): ten flights, `T_A2A` M6d's; `T_S300`, `ROCKETS` and `ROCKETS_LIVE` whole, the others to an AI's
    first decision.
