@@ -237,6 +237,9 @@
     <ClCompile Include="..\..\tests\unit\scene\PadlockTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\WeaponViewsTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>

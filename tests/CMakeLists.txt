@@ -85,6 +85,7 @@ add_executable(reborn_unit_tests
   unit/scene/HudModesTests.cpp
   unit/scene/InstrumentsTests.cpp
   unit/scene/PadlockTests.cpp
+  unit/scene/WeaponViewsTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp

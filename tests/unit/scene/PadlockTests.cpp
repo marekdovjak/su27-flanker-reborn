@@ -76,7 +76,7 @@ public:
             target->drawn.axes = core::fixed::identityAxes();
             target->drawn.position = {40000, kHeight, 0};
         }
-        views.subjectId = w.player.id;
+        views.subject.set(&w.player);
         views.followedPlayer = true;
         views.current = ViewKind::Cockpit;
         views.wanted = ViewKind::Cockpit;

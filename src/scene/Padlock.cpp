@@ -55,8 +55,8 @@ int32_t within(int32_t v, int32_t low, int32_t high)
 
 void Views::padlockKey(sim::World& world)
 {
-    const sim::SimObject* subject = world.objects.find(subjectId);
-    if (subject == nullptr)
+    const sim::SimObject* const from = subject.get();
+    if (from == nullptr)
     {
         return;
     }
@@ -66,7 +66,7 @@ void Views::padlockKey(sim::World& world)
     if (world.keys.masterMode == sim::kMasterNavigation &&
         (navigation == sim::Navigation::kReturn || navigation == sim::Navigation::kLanding))
     {
-        padlockAirfield(world, *subject);
+        padlockAirfield(world, *from);
     }
     else if (world.keys.masterMode == sim::kMasterGround &&
              (aim == sim::FireControl::kAimGunGround || aim == sim::FireControl::kAimBombs ||
@@ -76,19 +76,19 @@ void Views::padlockKey(sim::World& world)
     }
     else
     {
-        padlockNextAircraft(world, *subject);
+        padlockNextAircraft(world, *from);
     }
 }
 
-void Views::padlockAirfield(const sim::World& world, const sim::SimObject& subject)
+void Views::padlockAirfield(const sim::World& world, const sim::SimObject& from)
 {
-    const int32_t slot = world.airfields.nearest(subject.drawn.position);
+    const int32_t slot = world.airfields.nearest(from.drawn.position);
     if (slot < 0)
     {
         return;
     }
     const Vector3i& at = world.airfields.slot(static_cast<size_t>(slot)).position;
-    if (sim::roughDistance(at, subject.drawn.position) < kAirfieldReach)
+    if (sim::roughDistance(at, from.drawn.position) < kAirfieldReach)
     {
         padlock.airfield = slot;
         cockpit.state = static_cast<uint8_t>(cockpit.state | kCockpitPadlockAirfield);
@@ -112,7 +112,7 @@ void Views::padlockGround(const sim::World& world)
     }
 }
 
-void Views::padlockNextAircraft(sim::World& world, const sim::SimObject& subject)
+void Views::padlockNextAircraft(sim::World& world, const sim::SimObject& from)
 {
     // From the one after the padlocked round the list once, so the padlocked one itself comes last.
     sim::SimObject* candidate = padlock.target.get() != nullptr ? padlock.target.get()->next() : world.objects.first();
@@ -125,7 +125,7 @@ void Views::padlockNextAircraft(sim::World& world, const sim::SimObject& subject
             {
                 continue;
             }
-            const Vector3i away = fixed::sub(candidate->drawn.position, subject.drawn.position);
+            const Vector3i away = fixed::sub(candidate->drawn.position, from.drawn.position);
             const int32_t distance = approxLength(away);
             const uint32_t kind = candidate->kind;
             const bool longKind = kind < world.game.kinds.size() && world.game.kinds[kind].halfLength > kLongKind;
@@ -156,7 +156,7 @@ void Views::padlockLetGo(sim::World& world)
     }
 }
 
-void Views::padlockPicture(sim::World& world, const sim::SimObject& subject)
+void Views::padlockPicture(sim::World& world, const sim::SimObject& from)
 {
     const auto on = [this](uint8_t flag) { return (cockpit.state & flag) != 0; };
     const sim::SimObject* target = padlock.target.get();
@@ -178,7 +178,7 @@ void Views::padlockPicture(sim::World& world, const sim::SimObject& subject)
 
     // The direction in the player's axes.
     const fixed::TrigTables trig = world.game.trigTables();
-    const Vector3i away = fixed::sub(at, subject.drawn.position);
+    const Vector3i away = fixed::sub(at, from.drawn.position);
     Vector3s direction;
     fixed::scaleTo14(away, direction);
     const Vector3s local = fixed::toInner(world.player.drawn.axes, direction);

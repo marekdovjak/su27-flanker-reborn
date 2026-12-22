@@ -62,6 +62,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/HudModesTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/InstrumentsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/PadlockTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/scene/WeaponViewsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/SmoothingTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernCameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/SmoothMotionTests.cpp

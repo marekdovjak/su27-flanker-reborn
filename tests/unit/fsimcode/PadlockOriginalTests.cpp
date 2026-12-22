@@ -283,7 +283,7 @@ struct Sides
             next = addressOf(b);
         }
         put(kObjectList, next);
-        put(kViewSubject, addressOf(block(world->objects.find(views.subjectId))));
+        put(kViewSubject, addressOf(block(world->objects.find(views.subject.id()))));
         const sim::PlayerAircraft& p = world->player;
         put(kMasterMode, int32_t{world->keys.masterMode});
         put(kNavMode, int32_t{p.navigation.mode});
@@ -389,12 +389,12 @@ void scatter(Sides& s, Random& random)
                       (random.chance(80) ? sim::kObjectAircraft : 0u) | (random.chance(80) ? sim::kObjectTarget : 0u);
     }
     p.flags = sim::kObjectSteps | sim::kObjectAlive | sim::kObjectAircraft | sim::kObjectTarget;
-    s.views.subjectId = p.id;
+    s.views.subject.set(&p);
     if (random.chance(10))
     {
         Other& other = s.others[static_cast<size_t>(random.range(0, kOthers - 1))];
         other.flags |= sim::kObjectAlive;
-        s.views.subjectId = other.id;
+        s.views.subject.set(&other);
     }
 }
 
@@ -410,7 +410,7 @@ void moveOn(Sides& s, Random& random)
     for (Other& other : s.others)
     {
         other.drawn.position = around(random, other.drawn.position, 1500);
-        if (random.chance(1) && other.id != s.views.subjectId)
+        if (random.chance(1) && other.id != s.views.subject.id())
         {
             other.flags &= ~sim::kObjectAlive;
         }

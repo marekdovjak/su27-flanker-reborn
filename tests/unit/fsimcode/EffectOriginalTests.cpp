@@ -7,8 +7,13 @@
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/SimTables.h"
+#include "scene/FrameSnapshot.h"
+#include "sim/DropBody.h"
 #include "sim/Effect.h"
+#include "sim/EjectionSeat.h"
 #include "sim/GameData.h"
+#include "sim/GuidedBody.h"
+#include "sim/Shell.h"
 #include "sim/World.h"
 #include "unit/fsimcode/OriginalImage.h"
 
@@ -20,6 +25,7 @@
 #include <cstring>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -634,4 +640,129 @@ TEST_CASE("original: an effect made still")
             return o.image.callThis(kMakeStill, theirs.self(), args.data(), static_cast<uint32_t>(args.size()));
         },
         true);
+}
+
+TEST_CASE("original: the state words the drawing reads of every body in the air")
+{
+    if (!available())
+    {
+        return;
+    }
+    // The routines (thiscall: the body in ecx; the drawn model's item: its axes, the words' count, the words).
+    constexpr uint32_t kDropBodyWords = 0x414310;
+    constexpr uint32_t kGuidedBodyWords = 0x4200F0;
+    constexpr uint32_t kEffectWords = 0x432CF0;
+    constexpr uint32_t kStoreWords = 0x432E10;
+    constexpr uint32_t kSeatWords = 0x441160;
+    constexpr uint32_t kShellWords = 0x451190;
+    constexpr size_t kItemAxes = 0xA;
+    constexpr size_t kItemCount = 0x28;
+    constexpr size_t kItemWords = 0x2A;
+    constexpr uint32_t kDropBodyState = 0xA6;
+    constexpr uint32_t kGuidedBodyAge = 0xA6;
+    constexpr uint32_t kSeatState = 0xA6;
+    constexpr uint32_t kSeatAge = 0xA9;
+    Original& o = original();
+    World& world = *o.world;
+    Random r;
+    Comparison c("the bodies' state words");
+    const auto drop = std::make_unique<DropBody>();
+    const auto guided = std::make_unique<GuidedBody>();
+    const auto shell = std::make_unique<Shell>();
+    const auto effect = std::make_unique<Effect>();
+    const auto seat = std::make_unique<EjectionSeat>();
+    for (uint64_t call = 0; call < 60000; ++call)
+    {
+        std::array<uint8_t, 0x120> theirs{};
+        std::array<uint8_t, 0x60> item{};
+        const auto write = [](std::span<uint8_t> bytes, size_t place, auto value)
+        { std::memcpy(bytes.data() + place, &value, sizeof value); };
+        const auto readShort = [&item](size_t place)
+        {
+            int16_t value = 0;
+            std::memcpy(&value, item.data() + place, sizeof value);
+            return value;
+        };
+        core::fixed::Axes axes;
+        for (size_t a = 0; a < 3; ++a)
+        {
+            axes.axis[a] = {static_cast<int16_t>(r.range(-0x4000, 0x4000)),
+                            static_cast<int16_t>(r.range(-0x4000, 0x4000)),
+                            static_cast<int16_t>(r.range(-0x4000, 0x4000))};
+        }
+        write(item, kItemAxes, axes);
+        const int32_t age = static_cast<int32_t>(r.next());
+        world.clock = r.next();
+        o.put<uint32_t>(kSimClock, world.clock);
+
+        const SimObject* body = nullptr;
+        uint32_t routine = 0;
+        switch (call % 6)
+        {
+        case 0:
+            drop->state = static_cast<int16_t>(r.next());
+            write(theirs, kDropBodyState, drop->state);
+            body = drop.get();
+            routine = kDropBodyWords;
+            break;
+        case 1:
+            guided->age = age;
+            write(theirs, kGuidedBodyAge, age);
+            body = guided.get();
+            routine = kGuidedBodyWords;
+            break;
+        case 2:
+        case 3:
+            effect->droppedStore = call % 6 == 3;
+            effect->age = age;
+            effect->scale = r.range(0, 2) == 0 ? 0 : r.range(1, 0x7FFF);
+            write(theirs, at::kAge, age);
+            write(theirs, at::kScale, effect->scale);
+            body = effect.get();
+            routine = effect->droppedStore ? kStoreWords : kEffectWords;
+            break;
+        case 4:
+            seat->parachuteToCome = r.range(0, 1) != 0;
+            seat->age = age;
+            seat->pose.axes = axes;
+            seat->velocity = {static_cast<int16_t>(r.range(-0x1000, 0x1000)),
+                              static_cast<int16_t>(r.range(-0x1000, 0x1000)),
+                              static_cast<int16_t>(r.range(-0x1000, 0x1000))};
+            write(theirs, at::kPose, axes);
+            write(theirs, at::kVelocity, seat->velocity);
+            write(theirs, kSeatState, static_cast<uint16_t>(seat->parachuteToCome ? 1 : 0));
+            write(theirs, kSeatAge, age);
+            body = seat.get();
+            routine = kSeatWords;
+            break;
+        default:
+            shell->created = r.next();
+            write(theirs, at::kCreated, shell->created);
+            body = shell.get();
+            routine = kShellWords;
+            break;
+        }
+        scene::DrawnObject ours{};
+        REQUIRE(scene::bodyStateWords(world, *body, ours));
+        const uint32_t argument = address(item.data());
+        const OriginalResult result = o.image.callThis(routine, address(theirs.data()), &argument, 1);
+        c.call();
+        c.same(0, result.exception, "a fault", call);
+        c.same(ours.stateCount, readShort(kItemCount), "the words' count", call);
+        for (size_t i = 0; i < static_cast<size_t>(ours.stateCount); ++i)
+        {
+            c.same(ours.states[i], readShort(kItemWords + 2 * i), "a word", call);
+        }
+        for (size_t i = 0; i < 9; ++i)
+        {
+            const Vector3s& axis = axes.axis[i / 3];
+            const int16_t was = i % 3 == 0 ? axis.x : i % 3 == 1 ? axis.y : axis.z;
+            const int16_t scaled =
+                ours.modelScale == 0
+                    ? was
+                    : static_cast<int16_t>(core::fixed::mulShift14(int32_t{was}, int32_t{ours.modelScale}));
+            c.same(scaled, readShort(kItemAxes + 2 * i), "an axis scaled", call);
+        }
+    }
+    c.check();
 }

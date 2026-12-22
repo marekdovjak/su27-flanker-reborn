@@ -134,6 +134,25 @@ WorldDraw::WorldDraw(const data::PictureTables& tables, scene::TerrainBlocks& bl
     }
 }
 
+void WorldDraw::setRandomCount(uint32_t count)
+{
+    drawSeed_ = tables_.drawSeed;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        scene::drawRandom(drawSeed_, 1);
+    }
+}
+
+uint32_t WorldDraw::randomCount() const
+{
+    uint32_t count = 0;
+    for (uint32_t seed = tables_.drawSeed; seed != drawSeed_; ++count)
+    {
+        scene::drawRandom(seed, 1);
+    }
+    return count;
+}
+
 void WorldDraw::report(WorldAnomaly kind, std::string_view message)
 {
     if (anomalyCounts_[static_cast<size_t>(kind)]++ == 0 && log_ != nullptr)
@@ -1284,6 +1303,9 @@ void WorldDraw::drawItem(const Item& item, Painter& painter)
         break;
     case DrawItemKind::Model:
         drawModelItem(modelItems_[item.first], painter);
+        break;
+    case DrawItemKind::Smoke:
+        drawPuff(item, painter);
         break;
     default:
         break;

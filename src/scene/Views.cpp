@@ -1,7 +1,9 @@
 #include "scene/Views.h"
 
 #include "core/X86.h"
+#include "sim/EjectionSeat.h"
 #include "sim/Ground.h"
+#include "sim/GuidedBody.h"
 #include "sim/World.h"
 
 namespace reborn::scene
@@ -20,6 +22,12 @@ constexpr uint16_t kModNotShift = 0x3C;
 // Object flags the views look at.
 constexpr uint32_t kFlagFirstAircraft = 0x10; // the first aircraft the views take when the player is gone
 constexpr uint32_t kFlagShip = 0x200;
+
+// The ejection seat's kind, and how long a dead object is looked at.
+constexpr uint32_t kKindSeat = sim::EjectionSeat::kKindSeat;
+constexpr uint16_t kGuidedByLead = 0x10; // of a weapon type's guidance
+constexpr int32_t kGoneSteps = 0x120;
+constexpr int32_t kGoneStepsMissile = 0x30;
 
 // The cockpit view's corners' distance and half width.
 constexpr int16_t kCockpitCornerAcross = 10000;
@@ -93,7 +101,12 @@ void Views::followPlayer(sim::World& world)
     followedPlayer = true;
     f1 = ViewKind::Cockpit;
     wanted = ViewKind::Cockpit;
-    subjectId = world.player.id;
+    subject.set(&world.player);
+    // A view that follows an object looks at the player too (the original's: not the cockpit, not Outside).
+    if (current == ViewKind::OutsidePlus || current == ViewKind::ChasePlus)
+    {
+        objectView(current)->object.set(&world.player);
+    }
 }
 
 bool Views::playerGone(sim::World& world)
@@ -103,11 +116,11 @@ bool Views::playerGone(sim::World& world)
     {
         wanted = ViewKind::Outside;
     }
-    for (const sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+    for (sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if ((object->flags & kFlagFirstAircraft) != 0)
         {
-            subjectId = object->id;
+            subject.set(object);
             return true;
         }
     }
@@ -131,7 +144,9 @@ void Views::enter(sim::World& world, ViewKind view)
         cockpitEnter(world);
         break;
     case ViewKind::Outside:
-        outsideEnter(world);
+    case ViewKind::OutsidePlus:
+    case ViewKind::ChasePlus:
+        objectEnter(world, view);
         break;
     case ViewKind::None:
         break;
@@ -145,6 +160,60 @@ void Views::leave(sim::World&, ViewKind view)
         cockpit.state = static_cast<uint8_t>(cockpit.state & ~kCockpitChooseItems);
         camera.rect.bottom = kStatusLineTop;
     }
+    else if (objectView(view) != nullptr)
+    {
+        weaponsOf.set(nullptr);
+        weaponReleasedNow.set(nullptr);
+    }
+}
+
+OutsideViewState* Views::objectView(ViewKind view)
+{
+    switch (view)
+    {
+    case ViewKind::Outside:
+        return &outside;
+    case ViewKind::OutsidePlus:
+        return &outsidePlus;
+    case ViewKind::ChasePlus:
+        return &chasePlus;
+    case ViewKind::None:
+    case ViewKind::Cockpit:
+        break;
+    }
+    return nullptr;
+}
+
+void Views::weaponReleased(sim::World&, const sim::SimObject& shooter, sim::SimObject& weapon)
+{
+    if (weaponsOf.get() == &shooter)
+    {
+        weaponReleasedNow.set(&weapon);
+    }
+}
+
+void Views::seatMade(sim::World& world, const sim::SimObject& from, sim::SimObject& seat)
+{
+    // The player's own seat, or the parachute of a seat the views went on with.
+    if (&from != &world.player && !(&from == subject.get() && from.kind == kKindSeat))
+    {
+        return;
+    }
+    subject.set(&seat);
+    for (const ViewKind view : {ViewKind::Cockpit, ViewKind::Outside, ViewKind::OutsidePlus, ViewKind::ChasePlus})
+    {
+        command(world, view, kCommandLetGo);
+    }
+}
+
+void Views::flightOver(sim::World& world)
+{
+    leave(world, current);
+    gLoad = 0;
+    eyeHeight = 0;
+    wanted = ViewKind::Outside;
+    current = ViewKind::Outside;
+    outsideCommand(world, current, kCommandSubject);
 }
 
 void Views::command(sim::World& world, ViewKind view, uint8_t key)
@@ -155,7 +224,11 @@ void Views::command(sim::World& world, ViewKind view, uint8_t key)
         cockpitCommand(world, key);
         break;
     case ViewKind::Outside:
-        outsideCommand(world, key);
+    case ViewKind::OutsidePlus:
+        outsideCommand(world, view, key);
+        break;
+    case ViewKind::ChasePlus:
+        chaseCommand(world, view, key);
         break;
     case ViewKind::None:
         break;
@@ -164,9 +237,9 @@ void Views::command(sim::World& world, ViewKind view, uint8_t key)
 
 void Views::next(sim::World& world, ViewKind view)
 {
-    if (view == ViewKind::Outside)
+    if (objectView(view) != nullptr)
     {
-        outsideNext(world);
+        objectNext(world, view);
     }
 }
 
@@ -181,10 +254,28 @@ void Views::viewKey(sim::World& world, uint8_t key)
             switchToWanted(world);
         }
     };
-    if (key == sim::kKeyF1 || key == sim::kKeyF2)
+    ViewKind chosen = ViewKind::None;
+    switch (key)
+    {
+    case sim::kKeyF1:
+        chosen = f1;
+        break;
+    case sim::kKeyF2:
+        chosen = ViewKind::Outside;
+        break;
+    case sim::kKeyF5:
+        chosen = ViewKind::OutsidePlus;
+        break;
+    case sim::kKeyF7:
+        chosen = ViewKind::ChasePlus;
+        break;
+    default:
+        break;
+    }
+    if (chosen != ViewKind::None)
     {
         switchIfWanted();
-        wanted = key == sim::kKeyF1 ? f1 : ViewKind::Outside;
+        wanted = chosen;
         if (wanted == current)
         {
             next(world, current);
@@ -202,7 +293,7 @@ void Views::viewKey(sim::World& world, uint8_t key)
     }
     if (!sim::isViewKey(key, false))
     {
-        // The other views (F3..F8, F10, F11): planned with them (M6e).
+        // The other views (F3, F4, F6, F8, F10, F11): planned with them (M6e).
         return;
     }
     switchIfWanted();
@@ -255,7 +346,8 @@ bool Views::frame(sim::World& world)
     drawn = false;
     camera.subject = CameraSubject{};
     camera.outside = OutsidePlacement{};
-    if (!alive(world.objects.find(subjectId)) && !playerGone(world) && world.objects.find(subjectId) == nullptr)
+    // A dead subject still counts when there is no other aircraft.
+    if (!alive(subject.get()) && !playerGone(world) && subject.get() == nullptr)
     {
         return false;
     }
@@ -269,10 +361,20 @@ bool Views::frame(sim::World& world)
         cockpitDraw(world);
         break;
     case ViewKind::Outside:
-        outsideDraw(world);
+    case ViewKind::OutsidePlus:
+        outsideDraw(world, current);
+        break;
+    case ViewKind::ChasePlus:
+        chaseDraw(world, current);
         break;
     case ViewKind::None:
-        return false;
+        break;
+    }
+    int16_t& shaking = world.player.shake.pictures;
+    cockpitLower = (shaking & 1) != 0;
+    if (shaking != 0)
+    {
+        shaking = static_cast<int16_t>(shaking - 1);
     }
     return drawn;
 }
@@ -527,16 +629,16 @@ CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect, const 
 
 void Views::cockpitDraw(sim::World& world)
 {
-    const sim::SimObject* subject = world.objects.find(subjectId);
-    if (subject == nullptr)
+    const sim::SimObject* const shown = subject.get();
+    if (shown == nullptr)
     {
         return;
     }
     if ((cockpit.state & kCockpitPadlockAny) != 0 || padlock.target.get() != nullptr)
     {
-        padlockPicture(world, *subject);
+        padlockPicture(world, *shown);
     }
-    const fixed::Pose& d = subject->drawn;
+    const fixed::Pose& d = shown->drawn;
     fixed::Pose& pose = camera.pose;
     pose.axes.axis[0] = d.axes.axis[2];
     pose.axes.axis[1] = {x86::neg(d.axes.axis[1].x), x86::neg(d.axes.axis[1].y), x86::neg(d.axes.axis[1].z)};
@@ -554,7 +656,7 @@ void Views::cockpitDraw(sim::World& world)
     const fixed::TrigTables trig = world.game.trigTables();
     // The same turns on the subject's own axes give the look in them (the renderer's smooth motion).
     CameraSubject& relative = camera.subject;
-    relative.id = subject->id;
+    relative.id = shown->id;
     relative.turnsWithIt = true;
     relative.look.axis = {Vector3s{0, 0, 0x4000}, Vector3s{0, -0x4000, 0}, Vector3s{0x4000, 0, 0}};
     relative.offset = Vector3i{0, 0, 0};
@@ -585,36 +687,57 @@ void Views::cockpitDraw(sim::World& world)
     drawn = true;
 }
 
-// ---- The outside view (F2) ----
+// ---- The views that follow an object ----
 
-void Views::outsideEnter(sim::World& world)
+void Views::objectEnter(sim::World& world, ViewKind view)
 {
+    OutsideViewState& state = *objectView(view);
     goneClock = 0;
     // The object picked on the map (F10) first: planned with the map's view (M6e).
-    if (!alive(world.objects.find(outside.objectId)))
+    if (!alive(state.object.get()))
     {
-        outsideNext(world);
+        objectNext(world, view);
     }
     else
     {
-        outsideCommand(world, kCommandEnter);
+        command(world, view, kCommandEnter);
+    }
+    if (state.followsWeapons())
+    {
+        weaponsOf.set(state.object.get());
     }
 }
 
-void Views::outsideNext(sim::World& world)
+void Views::objectNext(sim::World& world, ViewKind view)
 {
+    OutsideViewState& state = *objectView(view);
     goneClock = 0;
     sim::SimObject* first = world.objects.first();
     if (first == nullptr)
     {
         return;
     }
-    const int32_t must = static_cast<int16_t>(outside.mustHave & ~0x100);
-    const int32_t mustNot = static_cast<int16_t>(outside.mustNot);
-    sim::SimObject* object = world.objects.find(outside.objectId);
+    const int32_t must = static_cast<int16_t>(state.mustHave & ~OutsideViewState::kFollowWeapons);
+    const int32_t mustNot = static_cast<int16_t>(state.mustNot);
+    if (state.followsWeapons())
+    {
+        // A weapon looked at to its end: back to the aircraft that released it, as far as before.
+        weaponReleasedNow.set(nullptr);
+        sim::SimObject* const from = weaponsOf.get();
+        const sim::SimObject* const watched = state.object.get();
+        if (watched != nullptr && !alive(watched) && from != watched && alive(from))
+        {
+            state.object.set(from);
+            state.distance = distanceBefore;
+            command(world, view, kCommandEnter);
+            return;
+        }
+        weaponsOf.set(nullptr);
+    }
+    sim::SimObject* object = state.object.get();
     if (!alive(object))
     {
-        object = world.objects.find(subjectId);
+        object = subject.get();
         if (!alive(object))
         {
             object = first;
@@ -623,14 +746,14 @@ void Views::outsideNext(sim::World& world)
         {
             object = object->next();
         }
-        outside.objectId = object != nullptr ? object->id : uint16_t{0};
+        state.object.set(object);
         if (object == nullptr)
         {
             return;
         }
         if (fits(*object, must, mustNot))
         {
-            outsideCommand(world, kCommandEnter);
+            command(world, view, kCommandEnter);
             return;
         }
     }
@@ -661,13 +784,40 @@ void Views::outsideNext(sim::World& world)
     }
     if (found != nullptr)
     {
-        outside.objectId = found->id;
+        state.object.set(found);
     }
-    outsideCommand(world, kCommandEnter);
+    if (state.followsWeapons())
+    {
+        weaponsOf.set(state.object.get());
+    }
+    command(world, view, kCommandEnter);
 }
 
-void Views::outsideCommand(sim::World& world, uint8_t key)
+void Views::objectFollowWeapon(sim::World& world, ViewKind view)
 {
+    OutsideViewState& state = *objectView(view);
+    sim::SimObject* const weapon = weaponReleasedNow.get();
+    if (!state.followsWeapons() || weapon == nullptr)
+    {
+        return;
+    }
+    if (alive(weapon))
+    {
+        state.object.set(weapon);
+        distanceBefore = state.distance;
+        // As far away as from the aircraft, in the weapon's own radius.
+        const int16_t radius = kindRadius(world, weapon->kind & 0x1FFu);
+        state.distance = static_cast<int16_t>(x86::idiv(int64_t{outsideDistance}, int32_t{radius}).quotient);
+        command(world, view, kCommandWeapon);
+    }
+    weaponReleasedNow.set(nullptr);
+}
+
+// ---- The outside views (F2, F5) ----
+
+void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
+{
+    OutsideViewState& state = *objectView(view);
     const uint16_t mods = world.keys.modifiers;
     const bool faster = (mods & kModNotShift) != 0;
     switch (key)
@@ -677,39 +827,39 @@ void Views::outsideCommand(sim::World& world, uint8_t key)
         // No target (F9's: planned with the other aircraft, M6b).
         break;
     case kCommandLetGo:
-        outside.objectId = 0;
+        state.object.set(nullptr);
         return;
     case kCommandSubject:
-        outside.objectId = subjectId;
+        state.object.set(subject.get());
         goneClock = 0;
         break;
     case sim::kKeyNumStar:
-        outside.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{outside.distance}, int32_t{0x3333}), 14));
+        state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, int32_t{0x3333}), 14));
         break;
     case sim::kKeyF9:
         // The next aircraft within 10 km as the target: none can be yet (the AI aircraft, M6b).
         break;
     case sim::kKeyNumLock:
-        outside.objectId = 0;
+        state.object.set(nullptr);
         break;
     case sim::kKeyNum8:
-        outside.pitch = x86::add(outside.pitch, faster ? int16_t{0x111} : int16_t{0x44});
-        if (outside.pitch > 0x1000)
+        state.pitch = x86::add(state.pitch, faster ? int16_t{0x111} : int16_t{0x44});
+        if (state.pitch > 0x1000)
         {
-            outside.pitch = 0x1000;
+            state.pitch = 0x1000;
         }
         break;
     case sim::kKeyNum4:
-        outside.heading = x86::add(outside.heading, faster ? int16_t{0x200} : int16_t{0x80});
+        state.heading = x86::add(state.heading, faster ? int16_t{0x200} : int16_t{0x80});
         break;
     case sim::kKeyNum6:
-        outside.heading = x86::sub(outside.heading, faster ? int16_t{0x200} : int16_t{0x80});
+        state.heading = x86::sub(state.heading, faster ? int16_t{0x200} : int16_t{0x80});
         break;
     case sim::kKeyNum2:
-        outside.pitch = x86::sub(outside.pitch, faster ? int16_t{0x111} : int16_t{0x44});
-        if (outside.pitch < -0x1000)
+        state.pitch = x86::sub(state.pitch, faster ? int16_t{0x111} : int16_t{0x44});
+        if (state.pitch < -0x1000)
         {
-            outside.pitch = -0x1000;
+            state.pitch = -0x1000;
         }
         break;
     case sim::kKeyNum7:
@@ -720,27 +870,27 @@ void Views::outsideCommand(sim::World& world, uint8_t key)
         // A ship's camera place: planned with the ships (M6a).
         break;
     case sim::kKeyNumSlash:
-        outside.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{outside.distance}, int32_t{0x5000}), 14));
+        state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, int32_t{0x5000}), 14));
         break;
     default:
         return;
     }
-    const sim::SimObject* watched = world.objects.find(outside.objectId);
+    const sim::SimObject* watched = state.object.get();
     if (!alive(watched))
     {
         if (goneClock == 0 ||
             static_cast<int16_t>(static_cast<int16_t>(goneClock) - static_cast<int16_t>(world.clock)) <= 0)
         {
-            outsideNext(world);
+            objectNext(world, view);
             return;
         }
-        outside.distance = 0x200;
+        state.distance = 0x200;
     }
     if (watched == nullptr)
     {
         return;
     }
-    outsidePlace(world, *watched);
+    outsidePlace(world, state, *watched);
 }
 
 OutsideGeometry placeOutside(const fixed::TrigTables& trig, OutsideViewState& outside, OutsideLook& look,
@@ -809,20 +959,20 @@ OutsideGeometry placeOutside(const fixed::TrigTables& trig, OutsideViewState& ou
     return g;
 }
 
-void Views::outsidePlace(sim::World& world, const sim::SimObject& watched)
+void Views::outsidePlace(sim::World& world, OutsideViewState& state, const sim::SimObject& watched)
 {
     const int16_t least = (watched.flags & kFlagShip) != 0              ? int16_t{0x12}
                           : (watched.flags & sim::kObjectOnGround) != 0 ? int16_t{0x80}
                                                                         : int16_t{0x20};
     const int16_t radius = kindRadius(world, watched.kind);
-    const OutsideGeometry g = placeOutside(world.game.trigTables(), outside, outsideLook, radius, least);
+    const OutsideGeometry g = placeOutside(world.game.trigTables(), state, outsideLook, radius, least);
     outsideDirection = g.direction;
     outsideDistance = g.distance;
     outsideOffset = g.offset;
     outsidePlacement = g.placement;
     if ((watched.flags & kFlagShip) == 0 && (watched.flags & sim::kObjectOnGround) != 0)
     {
-        const int16_t above = static_cast<int16_t>(outside.distance / 6 - 8);
+        const int16_t above = static_cast<int16_t>(state.distance / 6 - 8);
         outsideShift = {0, above < 0 ? int16_t{0} : static_cast<int16_t>(radius * above), 0};
     }
     // (A ship's camera place and its way out of the ship's box: planned with the ships, M6a.)
@@ -839,20 +989,26 @@ int32_t Views::outsideFloor(const Vector3i& eye)
     return above > kOutsideLowest ? above : kOutsideLowest;
 }
 
-void Views::outsideDraw(sim::World& world)
+void Views::outsideDraw(sim::World& world, ViewKind view)
 {
-    const sim::SimObject* watched = world.objects.find(outside.objectId);
+    OutsideViewState& state = *objectView(view);
+    const sim::SimObject* watched = state.object.get();
     if (!alive(watched))
     {
-        // A dead object is looked at 0x120 steps more (a lead-guided missile 0x30: with the weapons, M6c), from
-        // farther away; one gone from the list or looked at long enough gives the next.
+        // A dead object is looked at kGoneSteps more (a missile guided by lead kGoneStepsMissile), from farther away;
+        // one looked at long enough gives the next.
         bool stillLooking = false;
         if (watched != nullptr)
         {
             if (goneClock == 0)
             {
-                goneClock = x86::add(int32_t{0x120}, static_cast<int32_t>(world.clock));
-                outsideCommand(world, kCommandEnter);
+                int32_t steps = kGoneSteps;
+                if (const sim::Weapon* weapon = watched->weapon(); weapon != nullptr && weapon->guidedBody() != nullptr)
+                {
+                    steps = (weapon->type(world).guidance & kGuidedByLead) != 0 ? kGoneStepsMissile : steps;
+                }
+                goneClock = x86::add(steps, static_cast<int32_t>(world.clock));
+                outsideCommand(world, view, kCommandEnter);
                 stillLooking = true;
             }
             else if (static_cast<int16_t>(static_cast<int16_t>(goneClock) - static_cast<int16_t>(world.clock)) > 0)
@@ -862,15 +1018,16 @@ void Views::outsideDraw(sim::World& world)
         }
         if (!stillLooking)
         {
-            outsideNext(world);
+            objectNext(world, view);
         }
-        watched = world.objects.find(outside.objectId);
+        watched = state.object.get();
         if (watched == nullptr)
         {
             return;
         }
     }
-    // (Its weapons followed: the F5 view's, M6e.)
+    objectFollowWeapon(world, view);
+    watched = state.object.get();
     // The look changed since the camera was placed: placed again with it (the look none and unchanged: as placed).
     {
         OutsideLook given = outsideLook;
@@ -879,7 +1036,7 @@ void Views::outsideDraw(sim::World& world)
         if (whole(given.heading) != outsidePlacement.lookHeading || whole(given.pitch) != outsidePlacement.lookPitch ||
             given.zoom != outsidePlacement.lookZoom)
         {
-            outsidePlace(world, *watched);
+            outsidePlace(world, state, *watched);
         }
     }
     Vector3i eye{};
@@ -887,7 +1044,7 @@ void Views::outsideDraw(sim::World& world)
     for (;;)
     {
         // (A target: none yet, M6b.)
-        watched = world.objects.find(outside.objectId);
+        watched = state.object.get();
         const fixed::Pose& d = watched->drawn;
         eye = {x86::sub(d.position.x, outsideOffset.x), x86::sub(d.position.y, outsideOffset.y),
                x86::sub(d.position.z, outsideOffset.z)};
@@ -899,7 +1056,7 @@ void Views::outsideDraw(sim::World& world)
         }
         // The original's pitch with the look's: the original's alone when the look is none.
         floor = outsideFloor(eye);
-        const int32_t pitch = static_cast<int16_t>(outside.pitch + outsidePlacement.lookPitch);
+        const int32_t pitch = static_cast<int16_t>(state.pitch + outsidePlacement.lookPitch);
         if (eye.y >= floor || pitch >= kOutsidePitchMost)
         {
             break;
@@ -907,8 +1064,8 @@ void Views::outsideDraw(sim::World& world)
         if (eye.y < kOutsideLowest && outsidePlacement.lookPitch >= 0)
         {
             // Below the original's lowest: raised as the original raises it (its pitch, the numpad's 8).
-            outsideCommand(world, sim::kKeyNum8);
-            if (world.objects.find(outside.objectId) == nullptr)
+            outsideCommand(world, view, sim::kKeyNum8);
+            if (state.object.get() == nullptr)
             {
                 return;
             }
@@ -919,7 +1076,7 @@ void Views::outsideDraw(sim::World& world)
             // pitch raised (to the original's when it was below it and the eye is below the original's lowest).
             const int32_t raised = outsidePlacement.lookPitch + kOutsideRaise;
             outsideLook.pitch = static_cast<double>(eye.y < kOutsideLowest && raised > 0 ? 0 : raised);
-            outsidePlace(world, *watched);
+            outsidePlace(world, state, *watched);
         }
     }
     eyeHeight = eye.y;
