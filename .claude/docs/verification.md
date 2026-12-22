@@ -296,18 +296,26 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   the case. Each frame comes in as its flight's gate is raised. A flight line's word `fly` flies a track's file live as
   a mission (its step records not read), as `KVOTCHUR_TURNS`'s.
 
-### Planned: the live flights of M6a step 7
+### M6a's live flights
 
-**Planned** 2026-12-22 (M6a step 7; not recorded): what no reference flies live (`FM15`) of M6a's live branches
-(`sim.md` "Live flight's branches"). Each of them is checked against the original's own routine already (x86); these
-two flights would check them in a whole flight. Both as M6a's live references are recorded (the harness at the
-normal speed, the seed 1234, the split 0, twice each, "Recording a reference"); where this program's simulation puts
-their events today (its own flights, not the original's):
+What no other reference flies live (`FM15`) of M6a's live branches (`sim.md` "Live flight's branches"; each checked
+against the original's own routine already, x86), in a whole flight. Recorded 2026-12-22 (M6a step 7) by the
+developer's harness at the normal speed with the seed 1234 and the split 0, twice each, with the fields of "M6a's
+references" (lanes 2 at once):
 
-| Flight | File | Mode | Steps | Keys | What it would check |
+| Flight | File | Mode | Steps | Keys | What it holds (**verified** 2026-12-22, read from the traces) |
 |---|---|---|---|---|---|
-| `AIR6_LANDING` | `AIR6.MIS` flown live | `FM15` | 14,000 | `AIR6_ROUTE`'s without the T: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640` | the AI Su-27's whole flight at 128 Hz: its route to waypoint 10, its landing from about step 6,400 (the climb, the nose held on the entry from about 7,300 to 9,900, the final from about 10,300, the runway claimed at about 13,190, the touchdown and the roll-out at about 13,440, stopped at about 13,650, gone at about 13,830): the landing's and the final's live branches; the player holds 480 m over the sea to the end. 875 s a run |
-| `SHIP1_LIVE` | `SHIP1.MIS` flown live | `FM15` | 3,200, compared to its first M6b difference | `H@8` | the ships' and the early-warning radar's first searches after their drawn delays (116 to 162 steps: `FM15`'s draws), the sides' contacts, the two ground-alert pairs (task 4) spawned at about steps 512 and 1,008 with their own route of 4 points, their take-offs and the wingmen's formation on the runway at 128 Hz; the first leader's air combat at about step 1,327 (M6b) is its first difference past M6a |
+| `AIR6_LANDING` | `AIR6.MIS` flown live | `FM15` | 14,000 | `AIR6_ROUTE`'s without the T: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640` | the player takes off and holds 480 m over the sea to the end; the AI Su-27's whole flight at 128 Hz: its route (waypoints 1..9, the 10th from step 6,399), its landing (mode 2) from step 6,399, the entry, the final, the runway claimed, the touchdown and the roll-out; its drag chute (kind `0xAE`) dropped as it stops at step 13,648; the aircraft last in the list at step 13,824 |
+| `SHIP1_LIVE` | `SHIP1.MIS` flown live | `FM15` | 3,200 | `H@8` | the ships' and the early-warning radar's searches after their drawn delays (the first contact, side 2's, at step 163), the sides' contacts; the two ground-alert pairs (task 4) spawned at steps 512 and 1,008 with their own route, their take-offs (mode 1) and the wingmen's formation (mode 4) on the runway at 128 Hz; the first leader's air combat (mode 3) from step 1,327; at 1,328 its wingman takes the player as its target (M6b) |
+
+- **Their noise**: each step's `time.ms`; every other field the same at every step in both runs of each (**verified**
+  2026-12-22). Each flight's noise list is `field time.ms`.
+- **The time**: 4 runs, 2 at once, 1,088 s: `AIR6_LANDING` 861 s a run, `SHIP1_LIVE` 198 s.
+- **This program today** (2026-12-22, after M6a steps 7 and 8): `AIR6_LANDING` agrees to step 13,648, its drag chute
+  (an effect, M6d); with that kind noised (`where kind=0xAE`) the whole flight agrees, the AI aircraft gone at the
+  same step. `SHIP1_LIVE` agrees to step 1,328 (M6b's targets), the leader's air combat mode entered at 1,327 with it.
+- **The tests**: `reference-<flight>` and the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
+  gate"); no frames.
 
 ### The modern picture against classic flat
 
@@ -586,6 +594,8 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `GATTACK4` | `--play GATTACK4.TRK` | step 243 (**verified** 2026-12-22) | step 243: the track radar's first target (M6b) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
+| `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | step 13,648 (**verified** 2026-12-22) | step 13,648: the AI's drag chute dropped as it stops (an effect, M6d); with it noised the whole flight (14,000 steps), the AI's route, landing and roll-out at 128 Hz |
+| `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,328 (**verified** 2026-12-22) | step 1,328: the first pair's wingman takes the player as its target (M6b); before it every object (the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, the leader's air combat mode) |
 
 The `*_CLOCK` flights (**verified** 2026-12-19) are the original's live flights with the split its clock gave (the
 harness at the normal speed, the same seed and keys as `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, each step's `time.ms`
