@@ -63,6 +63,7 @@ None.
 | 2026-12-22 | **`SHIP1`'s ground radar point left out of its test** (Marek): the six fields `fc.point*` from step 319 on, in this flight alone, until the program knows when the radar screen is drawn; every other field stays compared to step 694, no gate lowered (`verification.md` "The simulation's gate", `skip`). |
 | 2026-12-22 | **Step 9's HUD before step 5** (Marek): the HUD's fighting modes, the helmet sight and the padlock need no released weapon, so they are built now; the radar screen is left out of it. Step 5 (the weapons released and flying) goes on in a session of its own that Marek starts. |
 | 2026-12-22 | **The T key's smoke** (confirmed by Marek): the modern picture begins it at the wing's tip as drawn, classic as the original, about 19 m ahead of it (`render-modern.md` "Where a trail begins"). |
+| 2026-12-22 | **While M6c step 5 waits, the parts that need no weapon go first** (taken by the orchestrator, not yet confirmed by Marek): M6d's crash, seat and damage, then M6e's cockpit instruments without the radar screen. The order of M6's parts stays otherwise as decided 2026-12-21. |
 
 ## Waiting for Marek
 
