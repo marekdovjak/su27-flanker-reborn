@@ -1041,6 +1041,12 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
 9. **The picture and the sound of the weapons** (`scene`, both renderers, `audio`): the HUD's master modes, the
    helmet sight, the padlock, the weapons' and effects' state words, the sounds 10..16. Checked: the new `frame-*`,
    `modern-agree-*`, the independence tests. Docs: `scene.md`, `render-*.md`, `audio.md`.
+   **To check first (Marek, 2026-12-22): the T key's smoke begins ahead of the wings** in the modern outside view
+   (`AIR6_ROUTE-outside`, step 1,440), which looks wrong; classic hides it (its smoke near the eye is thinner than a
+   pixel). Suspected, not checked: the newest place is written ahead of the aircraft by its velocity `>> 3` (`sim.md`
+   "Trails"). Find out whether the original's smoke begins there too (its ring at that step, a closer view) or whether
+   it is this program's drawing or its smooth motion. If the original's: the ring stays, and the modern picture begins
+   the ribbon at the wing's place (picture only). The weapons' trails drawn in this step get the same look.
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
 
