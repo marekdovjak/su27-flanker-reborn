@@ -252,8 +252,9 @@ harmless, the next advance computes them anew).
 lateness for the next advance; more than `times` pictures in a row with more than `spare` ms left go a level faster.
 The 18 levels (period, spare, times) are `FSIM.LBB`'s (`data.md`), 31 ms first: at most 32 pictures a second. The flight
 starts at level 5 and the speed 1 (`resume`). The speed: S toggles 0 and 1 (from any other speed back to 1), Ctrl+A
-adds the speed itself, at most 4, below level 15 and below the speed `0x80`. Fast time (the clock view's, the picture's)
-advances its own ms a picture, a second more while the picture's lateness leaves more than 100 ms of a second, a second
+adds the speed itself, at most 4, below level 15 and below the speed `0x80`. Fast time (on in the clock view F11, toggled by F10
+again with a modifier but the Shifts, off when the clock is left: `scene.md` "The map and the clock") advances its own
+ms a picture, a second more while the picture's lateness leaves more than 100 ms of a second, a second
 less when it is over by more than 100. The window left pauses the flight (no picture runs, the speed kept); back, the
 speed returns and the first picture's lateness (up to a second) catches up. Setting the time (an empty world's jump)
 drops the lateness and makes the next picture due a period on.
@@ -284,7 +285,7 @@ a picture after each step: the original at the normal speed, where every step is
 
 | Value | The picture writes it | The simulation reads it | When it matters |
 |---|---|---|---|
-| the sun's direction and light | every 9th picture, from the time's step ("The time of day"); frozen in the map and clock views | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
+| the sun's direction and light | every 9th picture, from the time's step ("The time of day"), in the map and the clock views too (their fixed palette hides it; leaving the map ends a picture at once, `scene.md` "The map and the clock") | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
 | the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures: `scene.md` "The padlock" says what that changes); a flight nobody draws has the views too (`FlightViews`, `scene.md`) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet; a track records them each step, so it replays them; where the view turns them in НАВ they are in the trace (**verified** 2026-12-22: `AIR6` from step 3,943) |
 | the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
 | the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown; here at every picture (`avionics.md` "What verifies the fire control", open) |

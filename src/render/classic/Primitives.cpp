@@ -88,7 +88,7 @@ constexpr data::FrameKindSpec kKinds[] = {
     {"frame.clear", kClearFields, {}},
     {"stamp", kStampFields, {}},
 };
-static_assert(static_cast<size_t>(PrimitiveKind::Count) <= std::size(kKinds));
+static_assert(static_cast<size_t>(PrimitiveKind::Count) == std::size(kKinds));
 } // namespace
 
 uint32_t primitiveHash(std::span<const uint8_t> bytes, bool reverseBits)
@@ -419,6 +419,17 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
         {
             points[pointBytes++] = c;
         }
+        break;
+    case PrimitiveKind::Restore:
+        set(f++, primitive.hash);
+        break;
+    case PrimitiveKind::Clear:
+        set(f++, primitive.colour);
+        break;
+    case PrimitiveKind::Stamp:
+        set(f++, primitive.x);
+        set(f++, primitive.y);
+        set(f++, primitive.size);
         break;
     case PrimitiveKind::Count:
         return false;

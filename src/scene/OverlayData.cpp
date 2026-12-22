@@ -217,6 +217,22 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
     {
         return OverlayDataError::Instruments;
     }
+    // The map's and the clock's glyphs (data::MapTables's).
+    const auto copyAll = [&fetcher](std::span<const std::span<const uint8_t>> from, std::span<std::span<uint8_t>> into)
+    {
+        bool all = true;
+        for (size_t i = 0; i < from.size() && i < into.size(); ++i)
+        {
+            into[i] = symbolIn(fetcher.copyGlyph(from[i]), 0);
+            all = all && !into[i].empty();
+        }
+        return all;
+    };
+    if (!copyAll(game.map.symbols, mapSymbols) || !copyAll(game.map.aircraftSymbols, mapAircraftSymbols) ||
+        !copyAll(game.map.digits, bigDigits))
+    {
+        return OverlayDataError::Tables;
+    }
     const std::pair<const data::OverlayText*, std::span<uint8_t>*> glyphs[] = {
         {&instruments.compassGlyphName, &compassGlyph}, {&instruments.readoutsGlyphName, &readoutsGlyph}};
     for (const auto& [name, out] : glyphs)

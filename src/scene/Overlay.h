@@ -167,7 +167,7 @@ struct HudRecord
 class OverlayList
 {
 public:
-    static constexpr size_t kMaxItems = 384;
+    static constexpr size_t kMaxItems = 1100;
 
     // Empty, the state set: the state the 3D world's drawing left (its colours, fill mode and pattern stay), the
     // view centre (0, 0) and the whole frame's clip.

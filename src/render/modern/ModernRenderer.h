@@ -166,6 +166,14 @@ public:
     }
     // The look over the outside view shown from the next picture on (the mouse's and touch's, eased by the window;
     // SmoothMotion::setOutsideLook).
+    // The map's or the clock's kept picture (render/classic's FlightPictures::background, 640 x 480 frame indices) and
+    // its version: only those views show it, under their overlay (render-modern.md "The map and the clock").
+    void setBackground(std::span<const uint8_t> indices, uint32_t version)
+    {
+        background_ = indices;
+        backgroundVersion_ = version;
+    }
+
     void setOutsideLook(const scene::OutsideLook& look)
     {
         motion_.setOutsideLook(look);
@@ -236,6 +244,8 @@ private:
     bool completeGround_ = false; // a captured picture: the ground wanted made before it is drawn
     Clock clock_ = nullptr;
     ModernOverlay overlay_;
+    std::span<const uint8_t> background_; // the map's or the clock's kept picture (setBackground)
+    uint32_t backgroundVersion_ = 0;
     const scene::OverlayList* overlayList_ = nullptr;
     const scene::OverlayData* overlayData_ = nullptr;
 };

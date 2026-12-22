@@ -192,6 +192,9 @@
     <ClCompile Include="..\..\tests\unit\data\InstrumentTablesTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MapTablesTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\PictureDataGameTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
@@ -250,6 +253,9 @@
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\OtherViewsTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\MapViewTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp">

@@ -4,9 +4,11 @@
 // its distance and direction, the numpad's commands, the camera kept above the ground): F2 the aircraft, F4 the ground
 // units, F8 the ships (a ship's camera place along, up and across it); the tower F3 (from the nearest tower, looking at
 // the subject); the chase view F6 (a camera behind the object that lags after it); the two that follow the weapons of
-// the aircraft they watch: Outside+ F5 (the outside view's camera) and Chase+ F7 (the chase view's). The map F10 and
-// the clock F11 are planned (M6e). The renderer's camera takes the pose, the view rectangle and the corners given here. The outside view takes the picture's own look over it (the mouse's and touch's turn and zoom,
-// scene.md "The outside view by the mouse and touch"), none by default.
+// the aircraft they watch: Outside+ F5 (the outside view's camera) and Chase+ F7 (the chase view's); the map F10 (the
+// world from high above, kept while high, the objects' marks, the picked object, the clock) and the clock F11 (its
+// face, the time running fast). The renderer's camera takes the pose, the view rectangle and the corners given here.
+// The outside view takes the picture's own look over it (the mouse's and touch's turn and zoom, scene.md "The outside
+// view by the mouse and touch"), none by default.
 #pragma once
 
 #include "core/FixedMath.h"
@@ -14,6 +16,7 @@
 #include "core/Types.h"
 #include "data/ViewTables.h"
 #include "scene/OutsideLook.h"
+#include "sim/HeadlessFlight.h"
 #include "sim/Keys.h"
 #include "sim/ObjectHold.h"
 
@@ -39,6 +42,8 @@ enum class ViewKind : uint8_t
     Chase = 6,       // F6
     ChasePlus = 7,   // F7
     Ship = 8,        // F8
+    Map = 10,        // F10
+    Clock = 11,      // F11
 };
 
 // The view on the screen as the camera keeps it: its rectangle (right = left + width - 1, bottom = top + height - 1
@@ -188,6 +193,85 @@ struct CockpitPadlock
     int32_t hold = 0; // the pictures it lasts out of sight
 };
 
+// The map's flags (the original's).
+enum MapFlag : uint8_t
+{
+    kMapShown = 0x1,           // the map is the view shown
+    kMapRedraw = 0x2,          // its world to be drawn again (else the kept picture)
+    kMapPicked = 0x4,          // an object picked (pickedId): the views that follow an object start at it
+    kMapClickPending = 0x8,    // a click to look at, at the next picture
+    kMapPickedOnScreen = 0x10, // the picked object's mark drawn this picture (its label then)
+    kMapShowAll = 0x20,        // every object shown (the mission's option), not only what the player's side knows
+};
+
+// The map (F10, the original's MapView): its camera's place straight above the ground (its axes fixed: looking down),
+// its flags, the click and the picked object.
+struct MapViewState
+{
+    static constexpr core::fixed::Vector3i kStart{0xEE096, 0x4F5857, 0x14BD67};
+
+    core::fixed::Vector3i position = kStart; // x, the height, z
+    uint8_t flags = kMapRedraw;
+    std::array<uint8_t, 5> sideColours{7, 0xD, 0xE, 0xC, 3}; // engine colours by side
+    int32_t clickX = 0;
+    int32_t clickY = 0;
+    int32_t pickedX = 0; // the picked object's mark on the screen
+    int32_t pickedY = 0;
+    int16_t pickedId = 0;
+};
+
+// A mark of an object on the map: its place on the original's 640 x 480 screen, its colour (an engine colour) and its
+// glyph (MapGlyph).
+enum class MapGlyph : uint8_t
+{
+    None,     // no mark (the object counts for the click all the same)
+    Symbol,   // data::MapTables::symbols[index]
+    Aircraft, // data::MapTables::aircraftSymbols[index]: by its class and heading
+};
+
+struct MapMark
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    uint8_t colour = 0;
+    MapGlyph glyph = MapGlyph::None;
+    uint8_t index = 0;
+    uint16_t id = 0;
+};
+
+// What the map drew at its last picture, for the overlay: its world drawn again (and kept) or the kept picture, the
+// marks in their order (an object may come more than once), the cursor.
+struct MapPicture
+{
+    static constexpr size_t kMaxMarks = 1024;
+
+    bool redrawn = false;
+    std::array<MapMark, kMaxMarks> marks{};
+    size_t markCount = 0;
+    size_t marksLeftOut = 0;
+};
+
+// The map's camera's view on the screen as the original's camera prepares it from the map's rectangle (640 x 480) and
+// corners (+-0x4000 across, +-0x3000 up and down at 0x4000): the scale and the half sizes its marks are placed by.
+inline constexpr int16_t kMapScaleX = 0x3000;
+inline constexpr int16_t kMapScaleY = 0x4000;
+inline constexpr int16_t kMapScaleZ = 0x3000;
+inline constexpr int16_t kMapHalfWidth = 321;
+inline constexpr int16_t kMapHalfHeight = 241;
+
+// The map's camera's numpad command (the original's MapView command): 8 and 2 along x, 4 and 6 along z, * nearer and
+// / farther, each by the height >> 5 (>> 3 with a modifier but the Shifts), within the map's limits; 5 the start; every
+// key the world drawn again.
+void mapCommand(MapViewState& map, uint8_t key, uint16_t modifiers);
+
+// The clock's digits from the steps of 1/16 s since the mission's midnight: the day (from 1) in two digits (its tens
+// as they are: 10 and more from the 100th day), then hh mm ss.
+struct ClockDigits
+{
+    std::array<uint8_t, 8> digits{};
+};
+ClockDigits clockDigits(uint32_t steps);
+
 // The views of a flight: the keys they take (sim::ViewKeys) and the camera of each picture.
 class Views final : public sim::ViewKeys
 {
@@ -216,16 +300,19 @@ public:
     ViewKind f1 = ViewKind::Cockpit; // what F1 shows: the cockpit, or the outside view once the player is gone
     sim::ObjectHold subject;         // the aircraft whose cockpit is shown, or the seat its pilot is in
     bool followedPlayer = false;
-    // A track played is in a view this program does not have yet (F10, F11: M6e) and will be at the next picture: the
-    // last one stays drawn, but the keys are not its own, so they turn nothing.
-    bool elsewhere = false;
-    bool elsewhereWanted = false;
+    // A click of the mouse on the map (the window's, in the original's 640 x 480 screen): picked at the next picture.
+    // Nothing while the map is not shown.
+    void mapClick(int32_t x, int32_t y);
 
     ViewCamera camera{};
     // What the view's drawing writes for the picture's end: the eye's height and the g the palette fades by.
     int32_t eyeHeight = 0;
     int16_t gLoad = 0;
     bool drawn = false; // the last frame placed the camera
+    // The 3D world drawn this picture (the map's kept picture and the clock draw none: false).
+    bool worldDrawn = false;
+    // The map's own picture or the clock's: its world kept (the map's redrawn), the clock's picture made (entered).
+    bool clockEntered = false;
     // The cockpit's items this picture a pixel lower: its shake (the pictures left are the player's, counted here).
     bool cockpitLower = false;
 
@@ -239,6 +326,15 @@ public:
     OutsideViewState chasePlus{0x1110, 0, {}, 0x40, 0, 0};
     OutsideViewState ship{0xA10, 0, {}, 0x40, -0x555, 0x1C7};
     ShipPlace shipPlace{};
+    MapViewState map{};
+    MapPicture mapPicture{};
+    // The mouse's place in the original's 640 x 480 screen (the map's cursor; the picture's own input): set to the
+    // middle when the map is entered, as the original sets its cursor, and moved by the window.
+    int32_t cursorX = 320;
+    int32_t cursorY = 240;
+    // Told when the map is left: the time of day's countdown and the palette at once (the original's picture's end,
+    // called by the map's leave). Null: the time of day's alone.
+    sim::PictureListener* pictureEnds = nullptr;
     // The two that follow weapons: the aircraft whose weapons are followed, the weapon it released since the last
     // picture, the distance the view had before it took one.
     sim::ObjectHold weaponsOf;
@@ -266,7 +362,6 @@ public:
     // The peek (numpad 0 held): the view and the cockpit's look before it.
     bool peekReady = true;
     ViewKind viewBeforePeek = ViewKind::None;
-    bool elsewhereBeforePeek = false;
     int16_t peekLookX = 0;
     int16_t peekLookY = 0;
     uint8_t peekState = 0;
@@ -276,7 +371,7 @@ private:
     void followPlayer(sim::World& world);
     bool playerGone(sim::World& world);
     void switchToWanted(sim::World& world);
-    // The wanted view is not the current one, or the current one is only still drawn (elsewhere).
+    // The wanted view is not the current one.
     bool switches() const;
     void enter(sim::World& world, ViewKind view);
     void leave(sim::World& world, ViewKind view);
@@ -312,6 +407,15 @@ private:
     void towerNext(sim::World& world);
     void towerCommand(uint8_t key);
     void towerDraw();
+
+    // MapView.cpp: the map (F10) and the clock (F11).
+    void mapEnter(sim::World& world);
+    void mapLeave(sim::World& world);
+    void mapNext(sim::World& world);
+    void mapDraw(sim::World& world);
+    void mapObject(const sim::World& world, const sim::SimObject& object, const core::fixed::Pose& own);
+    void clockEnter(sim::World& world);
+    void clockLeave(sim::World& world);
 
     // ChaseView.cpp
     void chaseCommand(sim::World& world, ViewKind view, uint8_t key);

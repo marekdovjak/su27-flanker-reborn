@@ -166,6 +166,37 @@ void FramePresenter::drawQuad() const
     gl.drawArrays(kTriangleStrip, 0, 4);
 }
 
+PicturePlace picturePlace(int32_t areaWidth, int32_t areaHeight, int32_t pictureWidth, int32_t pictureHeight)
+{
+    if (pictureWidth <= 0 || pictureHeight <= 0 || areaWidth <= 0 || areaHeight <= 0)
+    {
+        return {};
+    }
+    // The largest size of the picture's shape inside the area; by a whole factor when it fits at least once, so
+    // every pixel of the picture is as many pixels of the window as the next.
+    int64_t width = 0;
+    int64_t height = 0;
+    const int64_t wholeFactor =
+        areaWidth / pictureWidth < areaHeight / pictureHeight ? areaWidth / pictureWidth : areaHeight / pictureHeight;
+    if (wholeFactor >= 1)
+    {
+        width = pictureWidth * wholeFactor;
+        height = pictureHeight * wholeFactor;
+    }
+    else if (static_cast<int64_t>(areaWidth) * pictureHeight <= static_cast<int64_t>(areaHeight) * pictureWidth)
+    {
+        width = areaWidth;
+        height = static_cast<int64_t>(areaWidth) * pictureHeight / pictureWidth;
+    }
+    else
+    {
+        height = areaHeight;
+        width = static_cast<int64_t>(areaHeight) * pictureWidth / pictureHeight;
+    }
+    return {static_cast<int32_t>((areaWidth - width) / 2), static_cast<int32_t>((areaHeight - height) / 2),
+            static_cast<int32_t>(width), static_cast<int32_t>(height)};
+}
+
 void FramePresenter::draw(int32_t areaWidth, int32_t areaHeight) const
 {
     if (gl_ == nullptr)
@@ -180,28 +211,9 @@ void FramePresenter::draw(int32_t areaWidth, int32_t areaHeight) const
     {
         return;
     }
-    // The largest size of the picture's shape inside the area; by a whole factor when it fits at least once, so
-    // every pixel of the picture is as many pixels of the window as the next.
-    int64_t width = 0;
-    int64_t height = 0;
-    const int64_t wholeFactor = areaWidth / width_ < areaHeight / height_ ? areaWidth / width_ : areaHeight / height_;
-    if (wholeFactor >= 1)
-    {
-        width = width_ * wholeFactor;
-        height = height_ * wholeFactor;
-    }
-    else if (static_cast<int64_t>(areaWidth) * height_ <= static_cast<int64_t>(areaHeight) * width_)
-    {
-        width = areaWidth;
-        height = static_cast<int64_t>(areaWidth) * height_ / width_;
-    }
-    else
-    {
-        height = areaHeight;
-        width = static_cast<int64_t>(areaHeight) * width_ / height_;
-    }
-    gl.viewport(static_cast<GLint>((areaWidth - width) / 2), static_cast<GLint>((areaHeight - height) / 2),
-                static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    const PicturePlace place = picturePlace(areaWidth, areaHeight, width_, height_);
+    gl.viewport(static_cast<GLint>(place.x), static_cast<GLint>((areaHeight - place.height) / 2),
+                static_cast<GLsizei>(place.width), static_cast<GLsizei>(place.height));
     drawQuad();
 }
 

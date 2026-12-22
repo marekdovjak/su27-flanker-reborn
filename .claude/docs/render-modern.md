@@ -460,6 +460,18 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the simulation takes them from its axes, their differences added); the nose the anchor is taken from is the
   subject's pose at the moment too.
 
+## The map and the clock
+
+The map F10 and the clock F11 (`scene.md` "The map and the clock") have no world here: the target is cleared to
+black and the overlay drawn alone, over their kept picture of classic flat's (`render-classic.md` "A flight's
+pictures": the map's world from above with the clock's face, the clock's face on black), given by
+`setBackground(indices, version)` (the app's `FlightPictures::background`). It is drawn as a kept cockpit picture
+("The overlay"): its 640 x 480 indices through the frame's palette (the map's fixed palette), smoothed at the
+target's scale over the frame's 4:3 at the target's height, under the overlay's items (the marks, the cursor, the
+label and the digits as vectors and traced glyphs); made again when its version, the target's size, the scaling or
+the palette change. Its sides beyond 4:3 stay black. Looked at 2026-12-22 at 1280 x 720 (the map turned and clicked,
+the clock).
+
 ## The cockpit's sides
 
 In a window wider than 4:3 (at least a whole pixel beside the centred frame on each side) the cockpit fills the sides

@@ -120,8 +120,13 @@ void ScreenPalette::update(const sim::TimeOfDayState& timeOfDay, bool coloursCha
     int16_t gap = x86::sub(fadeTarget, static_cast<int16_t>(fadeLevel));
     if ((timeOfDay.cameraFlags & sim::kCameraMapView) != 0)
     {
-        // The map's and the clock's fixed palette: planned with those views (M6e).
-        fixedPalette = true;
+        // The map's and the clock's fixed palette, once.
+        if (!fixedPalette)
+        {
+            fixedPalette = true;
+            // Its own routine's, not counted with the game's colours' (`updates`).
+            colours = fixedColours;
+        }
         return;
     }
     bool changed = coloursChanged;

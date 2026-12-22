@@ -274,6 +274,7 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
     snapshot.stepsPerSecond = world.rates.stepsPerSecond;
     snapshot.speed = world.frameClock.speed;
     snapshot.viewDrawn = views.drawn;
+    snapshot.worldDrawn = views.worldDrawn;
     snapshot.view = views.current;
     snapshot.camera = views.camera;
     snapshot.eyeHeight = views.eyeHeight;
@@ -617,18 +618,14 @@ size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, 
     return fits ? count : 0;
 }
 
-bool addFrameInputs(const FrameSnapshot& s, data::FrameInputs& inputs)
+namespace
+{
+// The view's rectangle, the camera, its corners, its flags and the light the world drew with.
+void addCameraInputs(const FrameSnapshot& s, data::FrameInputs& inputs)
 {
     using data::TraceType;
-    // The time of day the picture drew with; its refresh's step and countdown after the picture's end.
     const sim::TimeOfDayState& t = s.timeOfDay;
-    const sim::TimeOfDayState& after = s.timeOfDayAfter;
     const ViewCamera& c = s.camera;
-    inputs.add("step", TraceType::U32, s.step);
-    inputs.add("picture", TraceType::U32, s.picture);
-    inputs.add("time.ms", TraceType::U64, s.timeMs);
-    inputs.add("time.steps", TraceType::I32, s.timeSteps);
-    inputs.add("view", TraceType::U8, static_cast<uint8_t>(s.view));
     inputs.add("view.left", TraceType::I16, c.rect.left);
     inputs.add("view.top", TraceType::I16, c.rect.top);
     inputs.add("view.right", TraceType::I16, c.rect.right);
@@ -659,6 +656,24 @@ bool addFrameInputs(const FrameSnapshot& s, data::FrameInputs& inputs)
     inputs.add("sun.direction.x", TraceType::I16, t.sunDirection.x);
     inputs.add("sun.direction.y", TraceType::I16, t.sunDirection.y);
     inputs.add("sun.direction.z", TraceType::I16, t.sunDirection.z);
+}
+} // namespace
+
+bool addFrameInputs(const FrameSnapshot& s, data::FrameInputs& inputs)
+{
+    using data::TraceType;
+    // The time of day the picture drew with; its refresh's step and countdown after the picture's end.
+    const sim::TimeOfDayState& t = s.timeOfDay;
+    const sim::TimeOfDayState& after = s.timeOfDayAfter;
+    inputs.add("step", TraceType::U32, s.step);
+    inputs.add("picture", TraceType::U32, s.picture);
+    inputs.add("time.ms", TraceType::U64, s.timeMs);
+    inputs.add("time.steps", TraceType::I32, s.timeSteps);
+    inputs.add("view", TraceType::U8, static_cast<uint8_t>(s.view));
+    if (s.worldDrawn)
+    {
+        addCameraInputs(s, inputs);
+    }
     inputs.add("camera.flags.step", TraceType::U32, after.refreshTime);
     inputs.add("time_of_day.countdown", TraceType::U32, after.countdown);
     inputs.add("sun.fade.level", TraceType::I32, s.fadeLevel);

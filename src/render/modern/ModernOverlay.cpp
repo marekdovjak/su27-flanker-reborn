@@ -437,6 +437,12 @@ void ModernOverlay::destroy()
         }
         kept = Kept{};
     }
+    deleteTarget(f, backdrop_.target);
+    if (backdrop_.indices != 0)
+    {
+        f.deleteTextures(1, &backdrop_.indices);
+    }
+    backdrop_ = Kept{};
     deleteTarget(f, sides_.target);
     if (sides_.indices != 0)
     {
@@ -1220,6 +1226,47 @@ void ModernOverlay::drawPicture(const scene::OverlayItem& item)
     drawKept(*found);
 }
 
+void ModernOverlay::drawBackground()
+{
+    constexpr int32_t kWidth = static_cast<int32_t>(kOverlayWidth);
+    constexpr int32_t kHeight = static_cast<int32_t>(kOverlayHeight);
+    constexpr size_t kPixels = static_cast<size_t>(kWidth) * kHeight;
+    if (background_.size() < kPixels)
+    {
+        return;
+    }
+    Kept& kept = backdrop_;
+    if (!kept.used || backdropVersion_ != backgroundVersion_ || kept.targetWidth != mapping_.width ||
+        kept.targetHeight != mapping_.height || kept.scaling != scaling_ || !(kept.palette == palette_))
+    {
+        // Its indices from the picture, every pixel drawn (pictureIndices_ no longer the front picture's).
+        frontExpanded_ = false;
+        for (size_t i = 0; i < kPixels; ++i)
+        {
+            pictureIndices_[i] = background_[i];
+            pictureDrawn_[i] = 1;
+        }
+        upload(kept, pictureIndices_, pictureDrawn_, kWidth, kHeight);
+        kept.used = true;
+        kept.pictureWidth = kWidth;
+        kept.pictureHeight = kHeight;
+        kept.hotX = 0;
+        kept.hotY = 0;
+        kept.targetWidth = mapping_.width;
+        kept.targetHeight = mapping_.height;
+        kept.scaling = scaling_;
+        kept.palette = palette_;
+        backdropVersion_ = backgroundVersion_;
+        const scene::OverlayClip whole{0, 0, static_cast<int16_t>(kWidth - 1), static_cast<int16_t>(kHeight - 1)};
+        if (!render(kept, 0.0f, 0.0f, whole))
+        {
+            kept.used = false;
+            return;
+        }
+    }
+    drawKept(kept);
+}
+
 void ModernOverlay::drawKept(const Kept& kept)
 {
     if (kept.width == 0)
@@ -1464,6 +1511,9 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         box(0, top, view.left - 1, bottom);
         box(view.right + 1, top, last, bottom);
     }
+    // The map's or the clock's kept picture under the list.
+    drawBackground();
+    restoreTarget();
     // The cockpit with its sides (a window wider than 4:3), drawn where the list's cockpit begins in place of the
     // list's own cockpit pictures; its instruments in place of the list's.
     const bool sides = wide && prepareSides(cockpit);

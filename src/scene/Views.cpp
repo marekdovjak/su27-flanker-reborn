@@ -138,12 +138,11 @@ bool Views::playerGone(sim::World& world)
 
 bool Views::switches() const
 {
-    return current != wanted || (elsewhere && !elsewhereWanted);
+    return current != wanted;
 }
 
 void Views::switchToWanted(sim::World& world)
 {
-    elsewhere = elsewhereWanted;
     leave(world, current);
     current = wanted;
     gLoad = 0;
@@ -169,12 +168,18 @@ void Views::enter(sim::World& world, ViewKind view)
     case ViewKind::Ship:
         objectEnter(world, view);
         break;
+    case ViewKind::Map:
+        mapEnter(world);
+        break;
+    case ViewKind::Clock:
+        clockEnter(world);
+        break;
     case ViewKind::None:
         break;
     }
 }
 
-void Views::leave(sim::World&, ViewKind view)
+void Views::leave(sim::World& world, ViewKind view)
 {
     if (view == ViewKind::Cockpit)
     {
@@ -185,6 +190,14 @@ void Views::leave(sim::World&, ViewKind view)
     {
         weaponsOf.set(nullptr);
         weaponReleasedNow.set(nullptr);
+    }
+    else if (view == ViewKind::Map)
+    {
+        mapLeave(world);
+    }
+    else if (view == ViewKind::Clock)
+    {
+        clockLeave(world);
     }
 }
 
@@ -207,6 +220,8 @@ OutsideViewState* Views::objectView(ViewKind view)
     case ViewKind::None:
     case ViewKind::Cockpit:
     case ViewKind::Tower:
+    case ViewKind::Map:
+    case ViewKind::Clock:
         break;
     }
     return nullptr;
@@ -242,8 +257,6 @@ void Views::flightOver(sim::World& world)
     leave(world, current);
     gLoad = 0;
     eyeHeight = 0;
-    elsewhere = false;
-    elsewhereWanted = false;
     wanted = ViewKind::Outside;
     current = ViewKind::Outside;
     outsideCommand(world, current, kCommandSubject);
@@ -269,6 +282,10 @@ void Views::command(sim::World& world, ViewKind view, uint8_t key)
     case ViewKind::ChasePlus:
         chaseCommand(world, view, key);
         break;
+    case ViewKind::Map:
+        mapCommand(map, key, world.keys.modifiers);
+        break;
+    case ViewKind::Clock:
     case ViewKind::None:
         break;
     }
@@ -279,6 +296,10 @@ void Views::next(sim::World& world, ViewKind view)
     if (view == ViewKind::Tower)
     {
         towerNext(world);
+    }
+    else if (view == ViewKind::Map)
+    {
+        mapNext(world);
     }
     else if (objectView(view) != nullptr)
     {
@@ -324,6 +345,12 @@ void Views::viewKey(sim::World& world, uint8_t key)
     case sim::kKeyF8:
         chosen = ViewKind::Ship;
         break;
+    case sim::kKeyF10:
+        chosen = ViewKind::Map;
+        break;
+    case sim::kKeyF11:
+        chosen = ViewKind::Clock;
+        break;
     default:
         break;
     }
@@ -331,8 +358,7 @@ void Views::viewKey(sim::World& world, uint8_t key)
     {
         switchIfWanted();
         wanted = chosen;
-        elsewhereWanted = false;
-        if (wanted == current && !elsewhere)
+        if (wanted == current)
         {
             next(world, current);
         }
@@ -347,26 +373,13 @@ void Views::viewKey(sim::World& world, uint8_t key)
         peek(world, key);
         return;
     }
-    if (!sim::isViewKey(key, false))
-    {
-        // The map and the clock (F10, F11): planned with them (M6e). A track goes on in it.
-        if (world.track.playing())
-        {
-            elsewhereWanted = true;
-            elsewhere = elsewhere || world.version != data::MissionVersion::FM10;
-        }
-        return;
-    }
     switchIfWanted();
     viewCommand(world, key);
 }
 
 void Views::viewCommand(sim::World& world, uint8_t key)
 {
-    if (!elsewhere)
-    {
-        command(world, current, key);
-    }
+    command(world, current, key);
 }
 
 void Views::peek(sim::World& world, uint8_t key)
@@ -381,8 +394,6 @@ void Views::peek(sim::World& world, uint8_t key)
             peekLookY = cockpit.lookY;
             peekState = cockpit.state;
             viewBeforePeek = wanted;
-            elsewhereBeforePeek = elsewhereWanted;
-            elsewhereWanted = false;
             wanted = ViewKind::Cockpit;
             frame(world);
             command(world, current, sim::kKeyNum0);
@@ -394,7 +405,6 @@ void Views::peek(sim::World& world, uint8_t key)
         // Let go: the view before, with its look when that was the cockpit.
         peekReady = true;
         wanted = viewBeforePeek;
-        elsewhereWanted = elsewhereBeforePeek;
         if (viewBeforePeek == ViewKind::Cockpit)
         {
             cockpit.lookX = peekLookX;
@@ -411,6 +421,7 @@ bool Views::frame(sim::World& world)
 {
     followPlayer(world);
     drawn = false;
+    worldDrawn = false;
     camera.subject = CameraSubject{};
     camera.outside = OutsidePlacement{};
     // A dead subject still counts when there is no other aircraft.
@@ -422,7 +433,6 @@ bool Views::frame(sim::World& world)
     {
         switchToWanted(world);
     }
-    elsewhere = elsewhereWanted;
     switch (current)
     {
     case ViewKind::Cockpit:
@@ -441,8 +451,19 @@ bool Views::frame(sim::World& world)
     case ViewKind::ChasePlus:
         chaseDraw(world, current);
         break;
+    case ViewKind::Map:
+        mapDraw(world);
+        break;
+    case ViewKind::Clock:
+        // Its own picture (its face, the time); no camera of the world.
+        drawn = true;
+        break;
     case ViewKind::None:
         break;
+    }
+    if (current != ViewKind::Map && current != ViewKind::Clock)
+    {
+        worldDrawn = drawn;
     }
     int16_t& shaking = world.player.shake.pictures;
     cockpitLower = (shaking & 1) != 0;
@@ -767,7 +788,15 @@ void Views::objectEnter(sim::World& world, ViewKind view)
 {
     OutsideViewState& state = *objectView(view);
     goneClock = 0;
-    // The object picked on the map (F10) first: planned with the map's view (M6e).
+    // The object picked on the map (F10) first, when it is alive and fits (the original looks for the id 0 without one:
+    // no object has it).
+    sim::SimObject* const picked =
+        world.objects.find((map.flags & kMapPicked) != 0 ? static_cast<uint16_t>(map.pickedId) : uint16_t{0});
+    if (alive(picked) && fits(*picked, static_cast<int16_t>(state.mustHave & ~OutsideViewState::kFollowWeapons),
+                              static_cast<int16_t>(state.mustNot)))
+    {
+        state.object.set(picked);
+    }
     if (!alive(state.object.get()))
     {
         objectNext(world, view);
@@ -1078,15 +1107,16 @@ void Views::outsidePlace(sim::World& world, OutsideViewState& state, const sim::
         const int32_t halfHeight = kind != nullptr ? kind->halfHeight : 0;
         const int32_t halfWidth = kind != nullptr ? kind->halfWidth : 0;
         outsideShift.x = static_cast<int16_t>(x86::sar(x86::mul(halfLength, int32_t{shipPlace.along}), 14));
-        outsideShift.y = static_cast<int16_t>(
-            x86::add(static_cast<int32_t>(static_cast<int16_t>(x86::sar(x86::mul(halfHeight, int32_t{shipPlace.up}), 14))),
-                     x86::mul(int32_t{state.distance} / 6, int32_t{radius})));
+        outsideShift.y = static_cast<int16_t>(x86::add(
+            static_cast<int32_t>(static_cast<int16_t>(x86::sar(x86::mul(halfHeight, int32_t{shipPlace.up}), 14))),
+            x86::mul(int32_t{state.distance} / 6, int32_t{radius})));
         outsideShift.z = static_cast<int16_t>(x86::sar(x86::mul(halfWidth, int32_t{shipPlace.across}), 14));
         if (state.distance > kShipNear)
         {
             return;
         }
-        const Vector3s back{static_cast<int16_t>(x86::neg(outsideOffset.x)), static_cast<int16_t>(x86::neg(outsideOffset.y)),
+        const Vector3s back{static_cast<int16_t>(x86::neg(outsideOffset.x)),
+                            static_cast<int16_t>(x86::neg(outsideOffset.y)),
                             static_cast<int16_t>(x86::neg(outsideOffset.z))};
         const Vector3s local = fixed::toInner(watched.drawn.axes, back);
         const int16_t alongShip = abs16(static_cast<int16_t>(local.x + outsideShift.x));

@@ -13,7 +13,9 @@
 #include "core/Random.h"
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
+#include "render/classic/FramePresenter.h"
 #include "render/modern/ModernRenderer.h"
+#include "render/modern/OverlayLayout.h"
 #include "scene/OutsideLook.h"
 #include "sim/Keys.h"
 #include "sim/World.h"
@@ -143,7 +145,8 @@ bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& press
 
 // --mouse: the mouse's and the fingers' gestures given as the window's, each before a frame (kind@picture[=values]:
 // drag=dx/dy a drag with the left button, wheel=notches, swipe=dx/dy a finger's drag, pinch=percent two fingers apart
-// by that percent of their distance, reset the middle button); false with the reason logged.
+// by that percent of their distance, reset the middle button, click=dx/dy the mouse moved there and its left button
+// clicked); false with the reason logged.
 struct MouseEntry
 {
     enum class Kind : uint8_t
@@ -152,7 +155,8 @@ struct MouseEntry
         Wheel,
         Swipe,
         Pinch,
-        Reset
+        Reset,
+        Click
     };
     Kind kind = Kind::Drag;
     int64_t picture = 0;
@@ -215,6 +219,11 @@ bool readMouse(const std::string& given, std::vector<MouseEntry>& entries)
             made.kind = MouseEntry::Kind::Pinch;
             ok = number(values, made.a) && made.a > 0;
         }
+        else if (ok && sameName(kind, "click"))
+        {
+            made.kind = MouseEntry::Kind::Click;
+            ok = pair();
+        }
         else if (ok && sameName(kind, "reset"))
         {
             made.kind = MouseEntry::Kind::Reset;
@@ -228,7 +237,7 @@ bool readMouse(const std::string& given, std::vector<MouseEntry>& entries)
         {
             platform::log(("--mouse: '" + entry +
                            "' is no drag@picture=dx/dy, wheel@picture=notches, swipe@picture=dx/dy, "
-                           "pinch@picture=percent or reset@picture")
+                           "pinch@picture=percent, click@picture=dx/dy or reset@picture")
                               .c_str());
             return false;
         }
@@ -298,6 +307,15 @@ std::vector<platform::Event> mouseEvents(const MouseEntry& entry, int32_t width,
         add(platform::EventType::MouseDown, cx, cy)->button = platform::MouseButton::Middle;
         add(platform::EventType::MouseUp, cx, cy)->button = platform::MouseButton::Middle;
         break;
+    case MouseEntry::Kind::Click:
+    {
+        platform::Event* motion = add(platform::EventType::MouseMotion, cx + a, cy + b);
+        motion->dx = a;
+        motion->dy = b;
+        add(platform::EventType::MouseDown, cx + a, cy + b)->button = platform::MouseButton::Left;
+        add(platform::EventType::MouseUp, cx + a, cy + b)->button = platform::MouseButton::Left;
+        break;
+    }
     }
     return events;
 }
@@ -473,7 +491,7 @@ int runWindowFlight(const Options& options)
     size_t nextPress = 0;
     int64_t frames = 0;
     uint64_t refreshes = 0;
-    uint32_t switches = 0;  // F12 pressed, not taken yet
+    uint32_t switches = 0;      // F12 pressed, not taken yet
     uint32_t reportsWanted = 0; // the report key pressed, not taken yet
     bool shiftHeld[2] = {false, false};
     size_t nextReport = 0;
@@ -517,7 +535,49 @@ int runWindowFlight(const Options& options)
     uint64_t lookWheels = 0;
     uint64_t lookPinches = 0;
     uint64_t lookResets = 0;
+    uint64_t mapClicks = 0;
     uint64_t lastRefreshUs = 0;
+    // The map's cursor and click (scene.md "The map and the clock"): the mouse's place, or a finger's, in the
+    // original's 640 x 480 screen as the mode shows it (classic flat's picture placed by the presenter, the modern
+    // overlay's 4:3 at the height), within it.
+    const auto mapPointer = [&](const platform::Event& e, bool click)
+    {
+        if (pictures.snapshot().view != scene::ViewKind::Map)
+        {
+            return;
+        }
+        int32_t width = 0;
+        int32_t height = 0;
+        display.window.pixelSize(width, height);
+        double x = 0.0;
+        double y = 0.0;
+        if (mode == Mode::Classic)
+        {
+            const render::classic::PicturePlace place =
+                render::classic::picturePlace(width, height, FlightPictures::kWidth, FlightPictures::kHeight);
+            if (place.width <= 0 || place.height <= 0)
+            {
+                return;
+            }
+            x = (e.x - place.x) * FlightPictures::kWidth / place.width;
+            y = (e.y - place.y) * FlightPictures::kHeight / place.height;
+        }
+        else
+        {
+            const render::modern::OverlayMapping mapping = render::modern::overlayMapping(width, height);
+            x = (e.x - mapping.left) / mapping.scale;
+            y = e.y / mapping.scale;
+        }
+        const auto within = [](double v, int32_t size)
+        {
+            return v < 0.0 ? 0 : v >= size ? size - 1 : static_cast<int32_t>(v);
+        };
+        pictures.setMapPointer(within(x, FlightPictures::kWidth), within(y, FlightPictures::kHeight), click);
+        if (click)
+        {
+            ++mapClicks;
+        }
+    };
     const auto pointer = [&](const platform::Event& e)
     {
         const bool on = (mode == Mode::Modern ? settings.outsideMouse : settings.outsideMouseClassic) &&
@@ -530,6 +590,10 @@ int runWindowFlight(const Options& options)
         switch (e.type)
         {
         case platform::EventType::MouseDown:
+            if (e.button == platform::MouseButton::Left)
+            {
+                mapPointer(e, true);
+            }
             if (e.button == platform::MouseButton::Left || e.button == platform::MouseButton::Right)
             {
                 dragging = true;
@@ -548,6 +612,7 @@ int runWindowFlight(const Options& options)
             return;
         case platform::EventType::MouseMotion:
         {
+            mapPointer(e, false);
             const uint8_t held = (1u << static_cast<uint8_t>(platform::MouseButton::Left)) |
                                  (1u << static_cast<uint8_t>(platform::MouseButton::Right));
             if (dragging && (e.buttons & held) != 0 && on && (e.dx != 0.0f || e.dy != 0.0f))
@@ -565,6 +630,7 @@ int runWindowFlight(const Options& options)
             }
             return;
         case platform::EventType::FingerDown:
+            mapPointer(e, true);
             touches.down(e.finger, e.x, e.y);
             return;
         case platform::EventType::FingerUp:
@@ -779,6 +845,7 @@ int runWindowFlight(const Options& options)
         // mode, then classic's over it), classic flat's picture of the same step and its frame; the files are
         // written on a thread of their own.
         const bool reportNow = reportsWanted != 0 && frames > 0 && modernMade;
+        modern.setBackground(pictures.background(), pictures.backgroundVersion());
         ReportPictures report;
         uint64_t reportUs = 0;
         if (mode == Mode::Classic)
@@ -1031,6 +1098,10 @@ int runWindowFlight(const Options& options)
                        " resets); at the end heading " + degrees(at.heading) + ", pitch " + degrees(at.pitch) +
                        " degrees, distance " + std::to_string(static_cast<int64_t>(at.zoom * 100.0 + 0.5)) + " %")
                           .c_str());
+    }
+    if (mapClicks != 0)
+    {
+        platform::log(("The map: " + std::to_string(mapClicks) + " clicks").c_str());
     }
     if (reports.written() + reports.failed() != 0)
     {

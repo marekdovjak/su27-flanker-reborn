@@ -64,6 +64,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the 2D overlay's texts, formats, names and values of
   `FSIM.LBB` (`scene.md` "The 2D overlay"), the wingmen's radio's texts (`ai.md` "The player's orders, the radio and
   the tail gunner").
+- `src/data/MapTables.h`, `src/data/MapTables.cpp` — the map's and the clock's tables of `FSIM.LBB`, the fixed palette
+  read from the code that writes it (`scene.md` "The map and the clock").
 - `src/data/Settings.h`, `src/data/Settings.cpp` — the player's settings file `su27.ini` ("The settings").
 - `src/data/Sound.h`, `src/data/Sound.cpp` — the sounds' names and their check, the engine's tables (`audio.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
@@ -129,6 +131,9 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
 | the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the padlock's lowest pan by the pan across (5 points of two), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4631C8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
 
+| the map's and the clock's: the map's 72 symbols and the aircraft's 48 (6 classes of 8 headings), the clock's 10 big digits (each a glyph of `0x3F8` bytes), the clock's face (a BMP of 104 x 72), the picked object's six label formats | `0x469CC0`, `0x469018`, `0x468FF0`, `0x47BB6A`, `0x463CEC` .. `0x464350` | `scene.md` "The map and the clock" | `readMapTables` |
+| the fixed palette of the map and the clock: 236 colours, held by no table but written byte by byte by the code at `0x434E50` (to `0x43643E`) into its stack | `0x434E50` | `fixedPaletteFromCode` decodes the code's few instruction forms (`sub esp`, `push`, `xor`, `mov r8/r32, imm`, `mov byte [esp+d], r8/imm8`), every byte written once, or fails | `readMapTables` |
+
 The weapons' and the avionics' tables (M6c step 2): "The weapons' and the avionics' tables" below.
 
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
@@ -148,6 +153,9 @@ tests (the second with three sections where SCE 1.5 has the simulation's tables)
 files that are not PE32 or are cut short, an airfield or a weapon type outside the image, the engines' row not a row
 of the thrust table, the tables read from them;
 the player's own file in the x86 comparison (`core.md` "Tests") and the world's game test (`sim.md` "Tests").
+`tests/unit/data/MapTablesTests.cpp`: the fixed palette's decoder on code written by the test (every form, a byte
+written twice or never, an unknown instruction); the map's tables of the player's file in `PictureDataGameTests.cpp`
+(its symbols, digits and face, the fixed palette against the map's reference frames' palette).
 
 ## The object kinds
 

@@ -120,6 +120,36 @@ private:
     size_t length_ = 0;
 };
 
+// The map's and the clock's face (the original's stamp: a BMP's rows bottom-up, its index 0xFF not drawn) at x, y.
+constexpr int32_t kMapStampX = 534;
+constexpr int32_t kMapStampY = 408;
+constexpr int32_t kClockStampX = 269;
+constexpr int32_t kClockStampY = 204;
+
+void stampFace(std::span<uint8_t> target, uint16_t width, int32_t x, int32_t y, const data::MapTables& map)
+{
+    const int32_t w = map.stampWidth;
+    const int32_t h = map.stampHeight;
+    const int32_t rows = static_cast<int32_t>(target.size() / width);
+    for (int32_t r = 0; r < h; ++r)
+    {
+        const int32_t ty = y + r;
+        if (ty < 0 || ty >= rows)
+        {
+            continue;
+        }
+        for (int32_t c = 0; c < w; ++c)
+        {
+            const int32_t tx = x + c;
+            const uint8_t v = map.stampPixels[static_cast<size_t>((h - 1 - r) * w + c)];
+            if (v != data::kStampTransparent && tx >= 0 && tx < width)
+            {
+                target[static_cast<size_t>(ty) * width + static_cast<size_t>(tx)] = v;
+            }
+        }
+    }
+}
+
 template <typename T>
 void destroyObject(void* object)
 {
@@ -271,6 +301,20 @@ void FlightPictures::setOutsideLook(const scene::OutsideLook& look)
     scene_->views.lookGround = lookGround_;
 }
 
+void FlightPictures::setMapPointer(int32_t x, int32_t y, bool click)
+{
+    if (scene_ == nullptr)
+    {
+        return;
+    }
+    scene_->views.cursorX = x;
+    scene_->views.cursorY = y;
+    if (click)
+    {
+        scene_->views.mapClick(x, y);
+    }
+}
+
 scene::OutsideLook FlightPictures::outsideLook() const
 {
     return scene_ != nullptr ? scene_->views.outsideLook : scene::OutsideLook{};
@@ -318,11 +362,13 @@ FlightPictures::FlightPictures(sim::GameFiles& files, sim::FlightHost& host) : f
     overlay_ = make<scene::OverlayList>();
     target_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
     world_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
+    background_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
     const std::span<Primitive> primitives = array<Primitive>(kMaxPrimitives);
     const std::span<Corner> corners = array<Corner>(kMaxCorners);
     const std::span<uint8_t> text = array<uint8_t>(kMaxTextBytes);
     if (scene_ == nullptr || snapshot_ == nullptr || overlayData_ == nullptr || overlay_ == nullptr ||
-        target_.empty() || world_.empty() || primitives.empty() || corners.empty() || text.empty())
+        target_.empty() || world_.empty() || background_.empty() || primitives.empty() || corners.empty() ||
+        text.empty())
     {
         fail("the pictures have no memory");
         return;
@@ -568,8 +614,26 @@ void FlightPictures::picture(sim::World& world)
     {
         draw_->setRandomCount(*random);
     }
+    // The clock's picture made when it is entered; the map's world drawn whenever the map draws it again (its picture
+    // is kept and copied until the next).
+    const bool shown = draw_ != nullptr && snapshot_->viewDrawn;
+    if (shown && snapshot_->view == scene::ViewKind::Clock && backgroundView_ != scene::ViewKind::Clock)
+    {
+        for (uint8_t& pixel : background_)
+        {
+            pixel = 0;
+        }
+        stampFace(background_, kWidth, kClockStampX, kClockStampY, world.game.map);
+        backgroundView_ = scene::ViewKind::Clock;
+        ++backgroundVersion_;
+    }
+    else if (shown && snapshot_->view != scene::ViewKind::Clock && snapshot_->view != scene::ViewKind::Map)
+    {
+        backgroundView_ = scene::ViewKind::None;
+    }
+    const bool mapRedrawn = shown && snapshot_->view == scene::ViewKind::Map && snapshot_->worldDrawn;
     // A window's flight draws every picture while it is shown; only those the manifest names are written.
-    const bool drawn = wanted || leads || (everyPicture_ && draw_ != nullptr);
+    const bool drawn = wanted || leads || (everyPicture_ && draw_ != nullptr) || mapRedrawn;
     const bool timed = wanted && timing_ && host_.ticksPerSecond() != 0;
     worldTicks_ = 0;
     overlayTicks_ = 0;
@@ -579,7 +643,7 @@ void FlightPictures::picture(sim::World& world)
     recorder_->reset();
     if (drawn)
     {
-        start = drawWorld(world, raster, timed);
+        start = drawPicture(world, raster, timed);
     }
     if (overlayData_->loaded)
     {
@@ -654,6 +718,47 @@ void FlightPictures::turnCrater(const sim::World& world, size_t crater, int16_t 
             }
         }
     }
+}
+
+scene::OverlayState FlightPictures::drawPicture(const sim::World& world, Rasteriser& raster, bool timed)
+{
+    const bool kept = snapshot_->viewDrawn && !snapshot_->worldDrawn &&
+                      (snapshot_->view == scene::ViewKind::Map || snapshot_->view == scene::ViewKind::Clock);
+    if (kept)
+    {
+        // The map's kept picture, the clock's: copied over the frame.
+        worldItems_ = 0;
+        const bool have = backgroundView_ == snapshot_->view;
+        for (size_t i = 0; i < target_.size(); ++i)
+        {
+            target_[i] = have ? background_[i] : uint8_t{0};
+        }
+        Primitive restore;
+        restore.kind = PrimitiveKind::Restore;
+        restore.clip = ClipRect{0, 0, static_cast<int16_t>(kWidth - 1), static_cast<int16_t>(kHeight - 1)};
+        restore.hash = primitiveHash(target_);
+        recorder_->add(restore);
+        return scene::OverlayState{};
+    }
+    const scene::OverlayState start = drawWorld(world, raster, timed);
+    if (snapshot_->viewDrawn && snapshot_->view == scene::ViewKind::Map)
+    {
+        // The map's world drawn again: its face stamped, the picture kept.
+        stampFace(target_, kWidth, kMapStampX, kMapStampY, world.game.map);
+        Primitive stamp;
+        stamp.kind = PrimitiveKind::Stamp;
+        stamp.clip = ClipRect{0, 0, static_cast<int16_t>(kWidth - 1), static_cast<int16_t>(kHeight - 1)};
+        stamp.x = kMapStampX;
+        stamp.y = kMapStampY;
+        recorder_->add(stamp);
+        for (size_t i = 0; i < target_.size(); ++i)
+        {
+            background_[i] = target_[i];
+        }
+        backgroundView_ = scene::ViewKind::Map;
+        ++backgroundVersion_;
+    }
+    return start;
 }
 
 std::span<const Primitive> FlightPictures::worldWith(const sim::World& world, uint32_t count)
@@ -757,7 +862,7 @@ bool FlightPictures::drawLatest(const sim::World& world)
     Rasteriser raster;
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     recorder_->reset();
-    drawWorld(world, raster, false);
+    drawPicture(world, raster, false);
     if (overlayData_->loaded)
     {
         drawOverlay(raster);
@@ -857,8 +962,12 @@ void FlightPictures::writeFrame(const sim::World& world)
 
 data::FrameWriteError FlightPictures::wholeFrame(const sim::World& world, data::FrameWriter& writer)
 {
-    frameHead(world, writer, true);
-    writer.writeWorld(world_);
+    // Without the 3D world (the map's kept picture, the clock) no camera and no world's picture, as the recorder.
+    frameHead(world, writer, snapshot_->worldDrawn);
+    if (snapshot_->worldDrawn)
+    {
+        writer.writeWorld(world_);
+    }
     writer.writeKinds(framePrimitiveKinds());
     std::array<uint8_t, 4 * kFramePrimitiveMaxPoints> points{};
     for (const Primitive& primitive : recorder_->primitives())

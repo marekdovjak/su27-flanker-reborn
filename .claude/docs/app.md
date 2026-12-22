@@ -118,10 +118,12 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   (so taken only while the outside view is shown and the mode's setting is on): `drag@n=dx/dy` the left button
   pressed, moved by so many pixels and let go; `wheel@n=notches` (positive away from the player: nearer);
   `swipe@n=dx/dy` a finger's drag; `pinch@n=percent` two fingers an eighth of the window's height apart moved to that
-  percent of it; `reset@n` the middle button. Places about the window's middle. For the tests (the independence
-  tests' `mouse` ways); a wrong entry: its text, exit 1. Only in the window. At the flight's end the log says "The
-  outside view's look: <n> gestures taken (<a> drags, <b> wheel turns, <c> pinches, <d> resets); at the end heading
-  <h>, pitch <p> degrees, distance <z> %" when any was taken or a script was given.
+  percent of it; `reset@n` the middle button; `click@n=dx/dy` the mouse moved so many pixels from the middle and its
+  left button clicked there (the map's click). Places about the window's middle. For the tests (the independence
+  tests' `mouse` ways, `app-window-map`); a wrong entry: its text, exit 1. Only in the window. At the flight's end the
+  log says "The outside view's look: <n> gestures taken (<a> drags, <b> wheel turns, <c> pinches, <d> resets); at the
+  end heading <h>, pitch <p> degrees, distance <z> %" when any was taken or a script was given, and "The map: <n>
+  clicks" when the map took any.
 - `--outside-mouse on|off`, `--outside-mouse-classic on|off`, `--outside-turn <degrees>`, `--outside-invert
   none|across|up|both`, `--outside-wheel <percent>`, `--outside-nearest <percent>`, `--outside-farthest <percent>`,
   `--outside-ease <ms>`: the outside view by the mouse's settings ("The settings"), above the file's; each value read
@@ -161,7 +163,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   snapshot is written beside it ("The modern pictures"); `--press`, `--display-clock`, `--irregular-refreshes`,
   `--frame-times`, `--capture` and `--fullscreen` are refused with it (exit 2).
 - `--view <view>` (with a flight): the view chosen at the first step, its key at step 0 before the script's keys
-  (`sim::startViewKeys`): `outside` `F2`, `tower` `F3`, `ground` `F4`, `chase` `F6`, `ship` `F8`; not with
+  (`sim::startViewKeys`): `outside` `F2`, `tower` `F3`, `ground` `F4`, `chase` `F6`, `ship` `F8`, `map` `F10`, `clock`
+  `F11`; not with
   `--controls-from`. Any other word with a flight: exit 2. `reborn-headless` and the Symbian program take the same.
 - `--renderer modern|classic` (a flight in the window): the picture at the start, above the settings' `renderer`;
   anything else: exit 2.
@@ -289,7 +292,11 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    look while the latest frame's view is the outside view and the setting of the mode shown is on (`outside-mouse`,
    `outside-mouse-classic`): a move with the left or right button held drags, the wheel and two fingers' pinch zoom,
    one finger drags, the middle button resets (`scene.md` "The outside view by the mouse and touch"); the window left
-   lets go of the buttons and the fingers. None of it reaches the game.
+   lets go of the buttons and the fingers. While the latest frame's view is the map (F10) the mouse's place is its
+   cursor and a left click or a finger put down picks the object under it (`scene.md` "The map and the clock"): the
+   place taken into the original's 640 x 480 as the mode shows it (classic flat: the frame presenter's place,
+   `render::classic::picturePlace`; the modern picture: the overlay's 4:3 at the window's height), held within it.
+   The cursor and the pick are the picture's: none of it reaches the simulation.
 2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
    rate per refresh before (with `--irregular-refreshes` each refresh's interval by chance). Whether the next frame is due by it (the first at once, then at the time the pacing set:
    `FrameClock::present`'s due time; the original's levels, a late frame a level slower, its lateness added to the next
@@ -365,7 +372,9 @@ wider window seeing more at the sides), the sky's and the ground's bands as a ba
 sun's picture, the map's ground (`render-modern.md` "The ground"), the objects (their models, parts, shadows and
 marks; `render-modern.md` "The objects"), then the 2D overlay of the latest picture (the
 flight's pictures' overlay list and its data, `setOverlay`; the cockpit and the HUD in 16:9, the status line across,
-`render-modern.md` "The overlay"); the target cleared to the day's sky colour first (the sky's band just above the
+`render-modern.md` "The overlay"; in the map and the clock, no world: their kept picture of classic flat's,
+`FlightPictures::background`, under the overlay, `render-modern.md` "The map and the clock"); the target cleared to
+the day's sky colour first (the sky's band just above the
 horizon in the frame's palette, `scene`'s `horizonSkyBand` and `bandColour`), black while the view draws nothing (no
 subject); the objects' poses, the camera and the HUD's attitude by the smooth motion's way (`smooth`, `--smooth`;
 `render-modern.md` "Smooth motion"), the renderer given each frame's snapshot as it ran. The log's line of the picture
@@ -595,6 +604,9 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   `app-window-keys`' flight at 144 Hz with `--smooth <way>` and F12 pressed twice: the same trace as headless; its
   `--frame-times` read back with `--smooth <way>`: every modern refresh by that way, its `behind_us` at least 0 and
   below a second; the summary prints the delay on average and at most and prediction's largest correction).
+- `app-window-map` (`T_FREEF.MIS`, 600 steps: the map from step 100 with two clicks of the mouse on it by `--mouse
+  click@...`, the clock from 300, the map again from 400, F2 at 500): the map took the clicks, the window's trace and
+  the headless one the same (the fast time's frames among them).
 - `app-window-report` (`T_FTOFF.MIS`, 40 frames, the report key four times by `--press`: `prtscn` in the modern
   picture and in classic flat, F2 between, Shift+F12 once by `leftshift` held over `f12`): four reports, each read
   back by `reborn_capture_check --report` (its own PNG reader: the CRCs, the stored blocks, Adler-32; the modern

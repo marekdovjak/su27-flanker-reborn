@@ -26,6 +26,9 @@ enum class PrimitiveKind : uint8_t
     Symbol,
     Text,
     Picture,
+    Restore, // a kept picture copied over the frame (the map's, the clock's): its hash
+    Clear,   // a picture cleared (not drawn here; the recorder's kind)
+    Stamp,   // a BMP stamped at x, y (the map's and the clock's face)
     Count,
 };
 

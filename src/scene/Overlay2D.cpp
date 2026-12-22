@@ -207,6 +207,45 @@ HudInputs hudInputs(const sim::World& world)
     return in;
 }
 
+namespace
+{
+// An object's name as the original's objects give it (the status line's and the map's label's).
+std::string_view objectName(const data::OverlayTables& t, const sim::World& world, const sim::SimObject& object)
+{
+    const sim::SimObject* const looked = &object;
+    // The player's aircraft is named by its callsign: none set (the references' runs show none); another
+    // aircraft by its type's name (an aircraft's own name: none set), a weapon by its name; a ground unit by its
+    // type's name, a still ground object by the objects' own name.
+    std::string_view name = t.noName.view();
+    if (const sim::Weapon* weapon = looked->weapon())
+    {
+        name = weapon->type(world).nameText();
+    }
+    else if (const sim::GroundObject* ground = looked->groundObject())
+    {
+        const auto& types = world.game.groundUnits.types;
+        name = !ground->isUnit()             ? t.blankName.view()
+               : ground->type < types.size() ? types[ground->type].nameText()
+                                             : t.blankName.view();
+    }
+    else if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
+    {
+        const size_t type = static_cast<const sim::Aircraft*>(looked)->typeIndex;
+        if (type < world.game.tables.aircraftTypes.size())
+        {
+            const std::array<char, 8>& typeName = world.game.tables.aircraftTypes[type].name;
+            size_t n = 0;
+            while (n < typeName.size() && typeName[n] != 0)
+            {
+                ++n;
+            }
+            name = std::string_view(typeName.data(), n);
+        }
+    }
+    return name;
+}
+} // namespace
+
 void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, const sim::World& world,
                     const sim::SimObject* looked, const core::fixed::TrigTables& trig)
 {
@@ -240,35 +279,7 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     }
     else
     {
-        // The player's aircraft is named by its callsign: none set (the references' runs show none); another
-        // aircraft by its type's name (an aircraft's own name: none set), a weapon by its name; a ground unit by its
-        // type's name, a still ground object by the objects' own name.
-        std::string_view name = t.noName.view();
-        if (const sim::Weapon* weapon = looked->weapon())
-        {
-            name = weapon->type(world).nameText();
-        }
-        else if (const sim::GroundObject* ground = looked->groundObject())
-        {
-            const auto& types = world.game.groundUnits.types;
-            name = !ground->isUnit()     ? t.blankName.view()
-                   : ground->type < types.size() ? types[ground->type].nameText()
-                                                 : t.blankName.view();
-        }
-        else if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
-        {
-            const size_t type = static_cast<const sim::Aircraft*>(looked)->typeIndex;
-            if (type < world.game.tables.aircraftTypes.size())
-            {
-                const std::array<char, 8>& typeName = world.game.tables.aircraftTypes[type].name;
-                size_t n = 0;
-                while (n < typeName.size() && typeName[n] != 0)
-                {
-                    ++n;
-                }
-                name = std::string_view(typeName.data(), n);
-            }
-        }
+        const std::string_view name = objectName(t, world, *looked);
         const std::string_view side = looked == &world.player            ? t.sideTexts[0].view()
                                       : looked->side == world.playerSide ? t.sideTexts[1].view()
                                                                          : t.sideTexts[2].view();
@@ -292,6 +303,133 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     list.setFont(OverlayFont::Font8x8, data.font8x8);
     list.setPart(OverlayPart::None);
 }
+
+namespace
+{
+constexpr uint8_t kWhite = 15;
+using Places = std::array<std::array<int16_t, 2>, 8>;
+// The clock's digits (the day's two, then hh mm ss) on the map, in its corner's face, and on the clock's face.
+constexpr Places kMapClockPlaces{{{0x25E, 0x1A8},
+                                  {0x26B, 0x1A8},
+                                  {0x222, 0x1C4},
+                                  {0x22F, 0x1C4},
+                                  {0x240, 0x1C4},
+                                  {0x24D, 0x1C4},
+                                  {0x25E, 0x1C4},
+                                  {0x26B, 0x1C4}}};
+constexpr Places kClockPlaces{{{0x155, 0xDC},
+                               {0x162, 0xDC},
+                               {0x119, 0xF8},
+                               {0x126, 0xF8},
+                               {0x137, 0xF8},
+                               {0x144, 0xF8},
+                               {0x155, 0xF8},
+                               {0x162, 0xF8}}};
+// The picked object's label: where it goes beside its mark, its lines' spacing.
+constexpr int32_t kLabelRightmost = 600;
+constexpr int32_t kLabelLowest = 0x50;
+constexpr int32_t kLabelAside = 0x14;
+constexpr int32_t kLabelLeftGap = 0x1C;
+constexpr int32_t kLabelAbove = 0x32;
+constexpr int32_t kLabelBelow = 10;
+constexpr int32_t kLabelLine = 10;
+
+void drawClockDigits(OverlayList& list, const OverlayData& data, uint32_t steps, const Places& places)
+{
+    list.setColour(kWhite);
+    const ClockDigits digits = clockDigits(steps);
+    for (size_t i = 0; i < places.size(); ++i)
+    {
+        if (digits.digits[i] < data.bigDigits.size())
+        {
+            list.symbol(data.bigDigits[digits.digits[i]], places[i][0], places[i][1]);
+        }
+    }
+}
+
+// The picked object's label: its name, its side, its heading; a guided body's and an aircraft's speed, altitude and
+// climb (the original's sprintf formats, the widest line's characters its width).
+void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views, const sim::World& world)
+{
+    const MapViewState& map = views.map;
+    const sim::SimObject* const object = world.objects.find(static_cast<uint16_t>(map.pickedId));
+    if ((map.flags & kMapPickedOnScreen) == 0 || object == nullptr)
+    {
+        return;
+    }
+    const data::OverlayTables& t = data.tables;
+    const data::MapTables& m = world.game.map;
+    const core::fixed::TrigTables trig = world.game.trigTables();
+    const int32_t heading =
+        (object->speed == 0
+             ? core::fixed::arctangent(trig, core::x86::neg(int32_t{object->pose.axes.axis[0].z}),
+                                       object->pose.axes.axis[0].x)
+             : core::fixed::arctangent(trig, core::x86::neg(int32_t{object->velocity.z}), object->velocity.x)) &
+        0x3FFF;
+    const std::string_view side = object == &world.player            ? t.sideTexts[0].view()
+                                  : object->side == world.playerSide ? t.sideTexts[1].view()
+                                                                     : t.sideTexts[2].view();
+    const bool moving = object->isMissile() || (object->flags & sim::kObjectAircraft) != 0;
+    constexpr size_t kLines = 6;
+    std::array<std::array<char, OverlayItem::kMaxText>, kLines> lines{};
+    std::array<size_t, kLines> lengths{};
+    const auto format = [&](size_t line, const data::OverlayText& text, FormatArg arg)
+    {
+        const FormatArg args[] = {arg};
+        lengths[line] = formatText(lines[line], text.view(), args);
+    };
+    format(0, m.labelName, objectName(t, world, *object));
+    format(1, m.labelSide, side);
+    format(2, m.labelHeading, core::fixed::mulDivShort(core::x86::neg(heading) & 0x3FFF, 0x2D, 0x800).value);
+    if (moving)
+    {
+        format(3, m.labelSpeed, (mul(object->speed, 9) & 0xFFFF) / 50 * 10);
+        format(4, m.labelAltitude,
+               mul(idiv(static_cast<int64_t>(object->pose.position.y), int32_t{0x140}).quotient, 10));
+        format(5, m.labelClimb, sar(int32_t{object->velocity.y}, 1));
+    }
+    int32_t width = 0;
+    for (const size_t length : lengths)
+    {
+        width = static_cast<int32_t>(length) > width ? static_cast<int32_t>(length) : width;
+    }
+
+    list.setColour(object->side < map.sideColours.size() ? map.sideColours[object->side] : uint8_t{0});
+    list.setBitmapMode(0);
+    list.setFont(OverlayFont::Font8x8, data.font8x8);
+    const int32_t px = map.pickedX;
+    const int32_t py = map.pickedY;
+    const bool right = !(kLabelRightmost - width * 8 < px);
+    const bool above = py > kLabelLowest;
+    const int32_t x = right ? px + kLabelAside : px - kLabelLeftGap - width * 8;
+    const int32_t y = above ? py - kLabelAbove : py + kLabelBelow;
+    list.line(px, py, right ? x : px - kLabelAside, y);
+    list.line(x, y, width * 8 + x + 8, y);
+    const size_t shown = moving ? kLines : 3;
+    for (size_t i = 0; i < shown; ++i)
+    {
+        list.text(x, y - kLabelLine + static_cast<int32_t>(i) * (kLabelLine + 2), lines[i],
+                  static_cast<int32_t>(lengths[i]));
+    }
+}
+
+void drawMap(OverlayList& list, const OverlayData& data, const Views& views, const sim::World& world)
+{
+    const MapPicture& picture = views.mapPicture;
+    for (size_t i = 0; i < picture.markCount; ++i)
+    {
+        const MapMark& mark = picture.marks[i];
+        list.setColour(mark.colour);
+        list.symbol(mark.glyph == MapGlyph::Aircraft ? data.mapAircraftSymbols[mark.index]
+                                                     : data.mapSymbols[mark.index],
+                    mark.x, mark.y);
+    }
+    list.setColour(kWhite);
+    list.symbol(data.mapSymbols[data::kMapSymbolCursor], views.cursorX, views.cursorY);
+    drawMapLabel(list, data, views, world);
+    drawClockDigits(list, data, world.frameClock.steps, kMapClockPlaces);
+}
+} // namespace
 
 void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayData& data,
                   const CockpitPictures& pictures, Views& views, CockpitShown& shown, const sim::World& world)
@@ -330,6 +468,12 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
         break;
     case ViewKind::Ship:
         drawStatusLine(list, data, views.current, world, views.ship.object.get(), world.game.trigTables());
+        break;
+    case ViewKind::Map:
+        drawMap(list, data, views, world);
+        break;
+    case ViewKind::Clock:
+        drawClockDigits(list, data, world.frameClock.steps, kClockPlaces);
         break;
     case ViewKind::None:
         break;

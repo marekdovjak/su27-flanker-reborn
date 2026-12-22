@@ -61,6 +61,8 @@ void Scene::attach(sim::World& world, FrameSnapshot* snapshot)
         snapshot->playerShownClock = world.clock;
     }
     palette.start(world.game.palette);
+    palette.fixedColours = world.game.map.fixedColours;
+    views.pictureEnds = this;
     // The load's refresh of the time of day (the flight's first picture places the sun first).
     palette.update(world.timeOfDay.state, true, 0, glare);
     cockpitPictures.update(world.game.palette, world.timeOfDay.state.cockpitLight);
@@ -82,8 +84,8 @@ void Scene::picture(sim::World& world)
         }
         world.player.shake.strongHit = false;
     }
-    const bool drawn = views.frame(world);
-    if (drawn)
+    views.frame(world);
+    if (views.worldDrawn)
     {
         // The sun's drawing sets the glare whenever the scene is drawn.
         glare = sunGlare(views.camera.pose.axes, views.camera.pose.position.y, world.timeOfDay.state, world.cloudLayer,

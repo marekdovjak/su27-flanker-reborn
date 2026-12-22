@@ -70,6 +70,7 @@ add_executable(reborn_unit_tests
   unit/data/ModelTests.cpp
   unit/data/PictureDataTests.cpp
   unit/data/InstrumentTablesTests.cpp
+  unit/data/MapTablesTests.cpp
   unit/data/PictureDataGameTests.cpp
   unit/render/RasteriserTests.cpp
   unit/render/CameraTests.cpp
@@ -90,6 +91,7 @@ add_executable(reborn_unit_tests
   unit/scene/PadlockTests.cpp
   unit/scene/WeaponViewsTests.cpp
   unit/scene/OtherViewsTests.cpp
+  unit/scene/MapViewTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
@@ -420,7 +422,8 @@ if(TARGET frame-diff)
   # Local material, never committed; without it each test is reported as skipped.
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6 AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside
-      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship)
+      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship
+      SHIP1_LIVE-map SHIP1_LIVE-clock)
     add_test(NAME reference-frames-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferenceFrames.cmake)
@@ -534,11 +537,13 @@ endif()
 # M6a step 9; AIR6's and its outside view's from M6c step 3, its player's navigation (verification.md "M6a's
 # references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9 (what their files
 # say, tools/FramesUntil.cmake; verification.md "M6c's references"). M6e step 7's views (GATTACK4 in its own views,
-# SHIP1_LIVE-ship in F8) from their recording.
+# SHIP1_LIVE-ship in F8) from their recording, step 8's (SHIP1_LIVE-map in the map F10, SHIP1_LIVE-clock in the clock
+# F11) from theirs.
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside
-      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship)
+      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship
+      SHIP1_LIVE-map SHIP1_LIVE-clock)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>
@@ -830,7 +835,15 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=report -DMISSION=T_FTOFF.MIS -DNAME=app-window-report -DFRAMES=40 -DREPORTS=4
           "-DARGS=--seed 1234 --press prtscn@5,f12@8,prtscn@12,f2@14,leftshift@20+3,f12@21,prtscn@30"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # The map F10 and the clock F11 in the window (scene.md "The map and the clock"): T_FREEF.MIS in the map from
+      # step 100 with two clicks of the mouse on it, the clock's fast time from 300, the map again, the outside view;
+      # the same trace as headless.
+      add_test(NAME app-window-map
+        COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-map -DFRAMES=2000
+          "-DARGS=--seed 1234 --steps 600 --keys H@8,F10@100,F11@300,F10@400,F2@500 --mouse click@150=0/0,click@200=40/-20"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 app-window-report
+        app-window-map
         PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.
@@ -875,7 +888,13 @@ get_property(reborn_tests DIRECTORY PROPERTY TESTS)
 set(reborn_gpu 0)
 foreach(test IN LISTS reborn_tests)
   if(test MATCHES "^(gl|modern-agree-|modern-es2-|app-window-|app-game$|app-view$|app-play|app-capture-)")
-    if(REBORN_TEST_GPUS EQUAL 2)
+    if(REBORN_TEST_GPUS EQUAL 2 AND test MATCHES "^modern-agree-")
+      # The modern pictures' ratchets (tests/modern/) were measured on the integrated card, and the cards' drivers
+      # draw a few of the ground's polygons near the camera apart (KVOTCHUR_TURNS-outside: 95.61 % on average there,
+      # 95.48 % on the NVIDIA card): always on the integrated card, whatever tests come before.
+      set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-0)
+      set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x800000000)
+    elseif(REBORN_TEST_GPUS EQUAL 2)
       set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-${reborn_gpu})
       set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x80000000${reborn_gpu})
       math(EXPR reborn_gpu "1 - ${reborn_gpu}")

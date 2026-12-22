@@ -1,0 +1,10 @@
+# SHIP1_LIVE-map: the mission SHIP1.MIS flown live as SHIP1_LIVE (FM15, the split forced 0, seed 1234, H at step 8) in
+# the map F10 from step 0 (M6e step 8): numpad * nearer three times from 200, 8, 6, 2 and 4 along, / farther, 5 the start
+# again, Ctrl held from 800 for 300 steps with * 26 times (the larger steps: down below 200,000, the world drawn at every
+# picture), 8, 6 and 2 again; F2 at 1,400 and F10 again at 1,600 (the map's place kept), 2 and 4; F1 at 2,400 (the
+# player ejected: the outside view) and F10 at 2,800. The pictures' ratchet (verification.md "The pictures' ratchet"),
+# never raised. 2026-12-22, M6e step 8: every picture the original's, the world's 62 and the final 79 pixel for pixel
+# (the 17 kept pictures without a world).
+args --mission SHIP1.MIS --steps 3200 --seed 1234 --split 0 --keys H@8,0x44@0,Multiply@200,Multiply@210,Multiply@220,NumPad8@400,NumPad6@440,NumPad2@480,NumPad4@520,Divide@600,NumPad5@700,ControlKey@800+300,Multiply@810,Multiply@814,Multiply@818,Multiply@822,Multiply@826,Multiply@830,Multiply@834,Multiply@838,Multiply@842,Multiply@846,Multiply@850,Multiply@854,Multiply@858,Multiply@862,Multiply@866,Multiply@870,Multiply@874,Multiply@878,Multiply@882,Multiply@886,Multiply@890,Multiply@894,Multiply@898,Multiply@902,Multiply@906,Multiply@910,NumPad8@1000,NumPad6@1040,NumPad2@1060,0x3C@1400,0x44@1600,NumPad2@1800,NumPad4@1840,0x3B@2400,0x44@2800
+allow 0
+allow-final 0

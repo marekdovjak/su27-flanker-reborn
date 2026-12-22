@@ -6,7 +6,10 @@
 //   which move on with each picture, moved by as many pictures as the original drew (about two a step);
 // - the pixels: our overlay drawn by the rasteriser over the frame's own 3D world, against the frame's final picture,
 //   wherever the two runs agree: the outside view's whole frame, the cockpit view's wherever no primitive of the radar
-//   screen lies (each of its lines and polygons drawn into a mask, each symbol's, text's and picture's box).
+//   screen lies (each of its lines and polygons drawn into a mask, each symbol's, text's and picture's box); the map's
+//   with its face stamped where the frame stamps it; none of a frame without the world (the map's kept picture, the
+//   clock), whose kept pictures and faces the final pictures compare (tests/frames). The map's and the clock's digits
+//   from the frame's recorded time (time.steps).
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include "data/Font.h"
 #include "data/Frame.h"
@@ -384,6 +387,7 @@ public:
             result_.error = std::string(scene::overlayDataErrorText(error)) + ": " + std::string(data_->file());
         }
         scene_.attach(world, snapshot_.get());
+        map_ = &world.game.map;
         loadClock_ = world.clock;
         scene_.overlayData = data_.get();
         scene_.overlay = overlay_.get();
@@ -409,7 +413,17 @@ public:
             return;
         }
         scene_.overlayStart = worldEnd(frames_[0]);
+        // The map's and the clock's digits show the time (the recorded time.steps): in the clock's fast time the
+        // original's ran ahead of the steps the recording's pictures came at (verification.md "M6e's references").
+        const uint32_t steps = world.frameClock.steps;
+        const std::optional<data::FrameInput> view = frames_[0].input("view");
+        const std::optional<data::FrameInput> time = frames_[0].input("time.steps");
+        if (view && time && (view->value.asInt() == 10 || view->value.asInt() == 11))
+        {
+            world.frameClock.steps = static_cast<uint32_t>(time->value.asInt());
+        }
         scene_.picture(world);
+        world.frameClock.steps = steps;
         if (snapshot_->step != step)
         {
             result_.error = "the snapshot's step " + std::to_string(snapshot_->step) + ", ours " + std::to_string(step);
@@ -491,8 +505,7 @@ private:
                 return false;
             }
             bytes_[r] = std::move(*bytes);
-            if (frames_[r].open(bytes_[r]) != data::FrameError::None || !frames_[r].hasWorld() ||
-                !frames_[r].hasItems())
+            if (frames_[r].open(bytes_[r]) != data::FrameError::None || !frames_[r].hasItems())
             {
                 result_.error = "run" + std::to_string(r + 1) + "/" + fileName_ + " cannot be read";
                 return false;
@@ -507,7 +520,7 @@ private:
     static scene::OverlayState worldEnd(const data::FrameReader& frame)
     {
         const Fields fields(frame);
-        const uint32_t worldItems = static_cast<uint32_t>(frame.input("world.items")->value.asInt());
+        const uint32_t worldItems = worldItemsOf(frame);
         scene::OverlayState start;
         data::FrameItemCursor cursor = frame.items();
         data::FrameItem item;
@@ -548,12 +561,19 @@ private:
         return start;
     }
 
+    // The primitives of a frame's 3D world (none without the world: the map's kept picture, the clock).
+    static uint32_t worldItemsOf(const data::FrameReader& frame)
+    {
+        const std::optional<data::FrameInput> items = frame.input("world.items");
+        return items ? static_cast<uint32_t>(items->value.asInt()) : 0u;
+    }
+
     // Our overlay against a run's frame; `pair` the other run, whose disagreements are noise.
     void compareRun(const data::FrameReader& theirs, const data::FrameReader& pair, const std::string& where)
     {
         ++result_.frames;
         const Fields fields(theirs);
-        const uint32_t worldItems = static_cast<uint32_t>(theirs.input("world.items")->value.asInt());
+        const uint32_t worldItems = worldItemsOf(theirs);
         const bool cockpit = theirs.input("view")->value.asInt() == 1;
 
         // The radar screen's primitives apart: those with the view centre at its middle.
@@ -562,10 +582,22 @@ private:
         std::optional<std::pair<int64_t, int64_t>> offset; // the cockpit picture's
         data::FrameItemCursor cursor = theirs.items();
         data::FrameItem item;
+        std::vector<std::pair<int64_t, int64_t>> stamps; // the map's face stamped over its world
         while (cursor.next(item))
         {
             if (item.index < worldItems)
             {
+                continue;
+            }
+            // The kept pictures copied and the faces stamped are the picture's, not the overlay's (the final
+            // pictures compare them, tests/frames).
+            const std::string& kindName = fields.kind(item);
+            if (kindName == "frame.restore" || kindName == "frame.clear" || kindName == "stamp")
+            {
+                if (kindName == "stamp")
+                {
+                    stamps.emplace_back(fields.get(item, "a").value_or(0), fields.get(item, "b").value_or(0));
+                }
                 continue;
             }
             const std::pair<int64_t, int64_t> centre(fields.get(item, "centre.x").value_or(0),
@@ -665,7 +697,11 @@ private:
             }
         }
 
-        // The pixels: our overlay over the frame's 3D world.
+        // The pixels: our overlay over the frame's 3D world (the map's face stamped on it); none without it.
+        if (!theirs.hasWorld())
+        {
+            return;
+        }
         const uint32_t width = theirs.width();
         const uint32_t height = theirs.height();
         std::vector<uint8_t> target(static_cast<size_t>(width) * height);
@@ -674,6 +710,29 @@ private:
             for (uint32_t x = 0; x < width; ++x)
             {
                 target[static_cast<size_t>(y) * width + x] = theirs.world().at(x, y);
+            }
+        }
+        // The map's world always has its face: at the map's entry the harness records no stamp (its hooks of the
+        // drawing's slots are filled again after them, verification.md "M6e's references").
+        if (stamps.empty() && theirs.input("view") && theirs.input("view")->value.asInt() == 10)
+        {
+            stamps.emplace_back(534, 408);
+        }
+        for (const auto& [sx, sy] : stamps)
+        {
+            const data::MapTables& m = *map_;
+            for (int64_t r = 0; r < m.stampHeight; ++r)
+            {
+                for (int64_t c = 0; c < m.stampWidth; ++c)
+                {
+                    const uint8_t v = m.stampPixels[static_cast<size_t>((m.stampHeight - 1 - r) * m.stampWidth + c)];
+                    const int64_t x = sx + c;
+                    const int64_t y = sy + r;
+                    if (v != data::kStampTransparent && x >= 0 && y >= 0 && x < int64_t{width} && y < int64_t{height})
+                    {
+                        target[static_cast<size_t>(y) * width + static_cast<size_t>(x)] = v;
+                    }
+                }
             }
         }
         render::classic::Rasteriser raster;
@@ -781,6 +840,7 @@ private:
     std::unique_ptr<scene::OverlayList> overlay_;
     std::unique_ptr<scene::OverlayData> data_;
     uint32_t loadClock_ = 0;
+    const data::MapTables* map_ = nullptr;
     std::vector<std::pair<int64_t, int64_t>> recordedPictures_; // run 1's: a step, the pictures drawn by it
     data::FrameReader frames_[2];
     std::vector<uint8_t> bytes_[2];

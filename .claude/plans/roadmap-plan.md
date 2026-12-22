@@ -189,6 +189,8 @@ _Last updated: 2026-12-19_
 - **M6b step 9 — M6b in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version built and
   checked, x86 over the four versions (the drop bodies' scatter added); an air combat left without a target, where the
   original faults, ends. `ai.md` "By the file's version".
+- **M6e step 8 — the map F10 and the clock F11**: ✅ Done (2026-12-22): both renderers, the pick, the fast time;
+  `SHIP1_LIVE-map` exact, `SHIP1_LIVE-clock` but its digits (the original's fast time). `scene.md`.
 
 ## M0: the Symbian question
 
@@ -1277,6 +1279,8 @@ The steps:
    units' antennas and guns aim (M6b step 10: ratchets 1,457 and 11,988).
 8. **The map (F10) and the clock (F11)** (`scene`): their fixed palette, the object picked on the map that the views
    follow, the clock's faster time. Checked: as 7, the palette of each frame. Docs: `scene.md`, `app.md`.
+   **Done** (2026-12-22): `SHIP1_LIVE-map` every picture the original's; `SHIP1_LIVE-clock` but its digits (the fast
+   time's clock, ratchet 8 / 17,162); both renderers, the mouse on the map; `Views::elsewhere` gone.
 9. **Whole frames compared** (`tests`): every `allow-final` 0 or its reason named; the attack flights past their first
    release once M6c step 5 is in. Docs: `frames.md`, `verification.md`.
 10. **Everywhere, and the phones' budget**, as M6c step 10.

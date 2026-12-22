@@ -1312,7 +1312,7 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             arguments.viewKeys = startViewKeys(words[++i]);
             if (arguments.viewKeys.empty())
             {
-                return {"--view with a flight takes outside, tower, ground, chase or ship: ", words[i]};
+                return {"--view with a flight takes outside, tower, ground, chase, ship, map or clock: ", words[i]};
             }
             continue;
         }
@@ -1439,8 +1439,9 @@ std::string_view startViewKeys(std::string_view view)
         std::string_view word;
         std::string_view keys;
     };
-    static constexpr StartView kViews[] = {
-        {"outside", "F2@0"}, {"tower", "F3@0"}, {"ground", "F4@0"}, {"chase", "F6@0"}, {"ship", "F8@0"}};
+    static constexpr StartView kViews[] = {{"outside", "F2@0"}, {"tower", "F3@0"}, {"ground", "F4@0"},
+                                           {"chase", "F6@0"},   {"ship", "F8@0"},  {"map", "F10@0"},
+                                           {"clock", "F11@0"}};
     for (const StartView& known : kViews)
     {
         if (known.word == view)

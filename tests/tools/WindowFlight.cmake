@@ -17,8 +17,9 @@
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
 # The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times, --smooth,
 # --frame-pacing, --mouse, --outside-*, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
-# the window's flight must say it took some of the gestures. SETTINGS (name=value,...) are written into the user's
-# folder's reborn.ini before the window's run, and a setting that does not read fails the test; NOTE is printed first
+# the window's flight must say it took some of the gestures (the outside view's, the map's clicks). SETTINGS
+# (name=value,...) are written into the user's folder's reborn.ini before the window's run, and a setting that does not
+# read fails the test; NOTE is printed first
 # (what a test waits for: the independence tests' table, tests/app/IndependenceTests.cmake). With TIMES the window's flight writes its --frame-times, then
 # reborn_frame_times_check (TIMES_CHECK) reads them back with TIMES as its options. The window's run has a user's
 # folder of its own (--user: the settings' defaults) and is never shown (--hidden-window: drawn and swapped off the
@@ -141,9 +142,11 @@ message("The window's flight: ${output}${errors}")
 if(SETTINGS AND "${output}${errors}" MATCHES "the default kept|lines more do not read|The settings cannot be")
   message(FATAL_ERROR "The settings given (${SETTINGS}) were not all read")
 endif()
-# The mouse's gestures given (--mouse): some taken by the outside view (it was shown, the mouse on in its mode).
-if("${ARGS}" MATCHES "--mouse" AND NOT "${output}${errors}" MATCHES "The outside view's look: [1-9][0-9]* gestures taken")
-  message(FATAL_ERROR "The outside view took none of the mouse's gestures given")
+# The mouse's gestures given (--mouse): some taken by the outside view (it was shown, the mouse on in its mode) or
+# clicks by the map.
+if("${ARGS}" MATCHES "--mouse" AND NOT "${output}${errors}" MATCHES "The outside view's look: [1-9][0-9]* gestures taken"
+   AND NOT "${output}${errors}" MATCHES "The map: [1-9][0-9]* clicks")
+  message(FATAL_ERROR "Neither the outside view nor the map took the mouse's gestures given")
 endif()
 
 # The same flight headless.

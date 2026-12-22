@@ -7,9 +7,11 @@
 #include "data/HudLayout.h"
 #include "data/Library.h"
 #include "data/Map.h"
+#include "data/MapTables.h"
 #include "data/Model.h"
 #include "data/ObjectKinds.h"
 #include "data/PictureTables.h"
+#include "data/Symbol.h"
 #include "data/TimeOfDay.h"
 
 #include <doctest/doctest.h>
@@ -253,6 +255,31 @@ TEST_CASE("picture data game: the picture's tables of FSIM.LBB")
     }
     CHECK(tables->tileRadii[0] == 5800);
     CHECK(tables->tileRadii[6] == 275);
+}
+
+TEST_CASE("picture data game: the map's and the clock's tables of FSIM.LBB")
+{
+    const std::optional<std::vector<uint8_t>> fsim = readGameFile("FSIM.LBB");
+    if (!fsim)
+    {
+        MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
+        return;
+    }
+    const std::optional<MapTables> map = readMapTables(*fsim);
+    REQUIRE(map.has_value());
+    // SCE 1.5 (verified 2026-12-22, the references' map and clock frames' palettes and pictures): the fixed palette's
+    // first colours black, dark blue; the face 104 x 72; the marks 8 x 8, the digits 8 x 14; the label's formats.
+    CHECK(map->fixedColours[0] == Rgb{0, 0, 0});
+    CHECK(map->fixedColours[1] == Rgb{0, 0, 0xA8});
+    CHECK(map->stampWidth == 104);
+    CHECK(map->stampHeight == 72);
+    Symbol symbol;
+    REQUIRE(symbol.open(map->symbols[kMapSymbolCursor]) == SymbolError::None);
+    CHECK(symbol.head().width == 8);
+    REQUIRE(symbol.open(map->digits[0]) == SymbolError::None);
+    CHECK(symbol.rows() == 14);
+    CHECK(map->labelHeading.view() == " Hdg: %d");
+    CHECK(map->labelAltitude.view() == " Alt: %ld");
 }
 
 TEST_CASE("picture data game: the time of day's tables and every key file")

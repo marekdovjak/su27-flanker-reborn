@@ -10,7 +10,7 @@ reborn_add_library(data
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp GroundUnitTypes.h GroundUnitTypes.cpp
     WeaponTables.h WeaponTables.cpp
     Model.h Model.cpp Symbol.h Symbol.cpp PictureTables.h PictureTables.cpp TimeOfDay.h TimeOfDay.cpp
-    HudLayout.h HudLayout.cpp ViewTables.h ViewTables.cpp OverlayTables.h OverlayTables.cpp
+    HudLayout.h HudLayout.cpp ViewTables.h ViewTables.cpp OverlayTables.h OverlayTables.cpp MapTables.h MapTables.cpp
     InstrumentTables.h InstrumentTables.cpp
     Settings.h Settings.cpp ProgramSettings.h ProgramSettings.cpp FrameTimes.h FrameTimes.cpp Png.h Png.cpp
     Sound.h Sound.cpp

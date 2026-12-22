@@ -125,6 +125,13 @@ the original differ there (**verified** 2026-12-20); the world's pictures are co
 and the sky's polygons) paint every pixel of the view, in every reference frame (**verified** 2026-12-20 by
 `frame-replay`: no pixel of a view is left as the target held it).
 
+**Frames without a world** (the map F10 and the clock F11, `scene.md` "The map and the clock"; **verified** 2026-12-22
+by `SHIP1_LIVE-map` and `SHIP1_LIVE-clock`): the clock's pictures and the map's that keep the world it drew before
+have no world's picture and no camera's inputs (`view.*`, `camera.*`, `sun.light`, `ambient`, `sun.direction.*`);
+their frame is the kept picture copied (`frame.restore`) with the overlay over it. The recorder of the references
+writes no `frame.restore`, `frame.clear` or `stamp` at the first picture of either view (its hooks on those calls are
+not yet set there), and a `stamp`'s `c` is a buffer's address (noise).
+
 ### KIND and ITEM: the 2D primitives
 
 The calls the 3D pipeline (and the overlay) made to the rasteriser, in their order, each with its arguments and the
@@ -297,6 +304,9 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
   each input, field or part only one holds, each picture's count (compared, differing with the first and both values,
   left out by the mask, the pair's noise), the first difference (or the first `--max`) of the palette, the inputs and
   the primitives, with a primitive's both items printed whole; then "They differ" or "The same" with the counts.
+- **A frame without a world** (`frames.md` "Frames without a world"): `--view` on it compares the whole frame, and
+  with `--only` naming `world` a frame of A without one is counted in a line "World: none in A", not as a difference
+  (`tests/tools/FrameFlight.cmake` counts it as a picture with no differing pixel).
 - **Two manifests**: each frame of A's manifest against B's of the same step and view (and A's pair's when given):
   each compared as above; a frame only in A differs, one only in B is named; then the count of frames compared and
   of those that differ.
@@ -342,7 +352,8 @@ with the original's own pictures of the same frame: M4 step 3's last check, the 
   (the view centre, the clip rectangle, then the colours, the fill mode, the pattern's 8 bytes, the bitmap mode):
   `polygon` the polygon, `line` the clipped line (slot 1), `line.unclipped` the line (slot 7), `pixel`, `symbol`,
   `text` (the font, the characters, the count), `picture`. An item into another buffer (`target` 0), `frame.restore`,
-  `frame.clear` and `stamp` are not drawn and are named (none in the references).
+  `frame.clear` and `stamp` are not drawn and are named (in the references only in the map's and the clock's frames,
+which are compared by their pictures).
 - **The pictures compared**: the items before `world.items` with the 3D world's picture inside the view's rectangle;
   then all of them with the final picture, the whole frame. Each: the pixels compared, those that differ (the first
   with both values), those not drawn. A frame is the same when no pixel differs or is not drawn in either and every

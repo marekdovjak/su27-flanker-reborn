@@ -344,7 +344,7 @@ public:
     void pictureEnd(sim::World& world, bool coloursChanged) override
     {
         scene_.pictureEnd(world, coloursChanged);
-        if (!draw_ || !snapshot_->viewDrawn)
+        if (!draw_ || !snapshot_->viewDrawn || !snapshot_->worldDrawn)
         {
             return;
         }
@@ -444,7 +444,8 @@ private:
         objects_->setMap(files_.get());
         objects_->repeatDrawSeed();
         objects_->build(s, camera);
-        const bool emptied = check() && objects_->report().cellsRead > 0;
+        // (The map's camera, up to thousands of km high, may reach no cell to read.)
+        const bool emptied = check() && (objects_->report().cellsRead > 0 || s.view == scene::ViewKind::Map);
         objects_->repeatDrawSeed();
         objects_->build(s, camera);
         const bool kept = check() && objects_->report().cellsRead == 0;
@@ -770,7 +771,7 @@ public:
     void pictureEnd(sim::World& world, bool coloursChanged) override
     {
         scene_.pictureEnd(world, coloursChanged);
-        if (draw_ && snapshot_->viewDrawn && snapshot_->step >= step_ && !result_.checked)
+        if (draw_ && snapshot_->viewDrawn && snapshot_->worldDrawn && snapshot_->step >= step_ && !result_.checked)
         {
             result_.checked = true;
             check();

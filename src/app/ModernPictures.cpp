@@ -31,7 +31,7 @@ void setUpModern(render::modern::ModernRenderer& modern, const FlightPictures& p
     objects.distance = settings.objectDistance;
     objects.detail = settings.detail;
     objects.cellDetail = settings.objectDetail == data::ProgramSettings::kObjectDetailGame ? pictures.objectDetail()
-                                                                                          : settings.objectDetail;
+                                                                                           : settings.objectDetail;
     modern.setObjectSettings(objects);
     modern.setObjectModels(pictures.objectModels(), pictures.mapFiles());
 
@@ -179,6 +179,7 @@ void ModernPictures::pictureEnd(sim::World& world, bool coloursChanged)
     // flat's final picture in the overlay's pixels).
     const std::string overlayFile = file.substr(0, file.size() - 4) + "-overlay.bmp";
     std::string error;
+    modern_->setBackground(classic_.background(), classic_.backgroundVersion());
     for (const bool withOverlay : {false, true})
     {
         if (withOverlay)

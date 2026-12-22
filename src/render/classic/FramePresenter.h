@@ -15,6 +15,17 @@
 namespace reborn::render::classic
 {
 
+// Where draw puts a picture in an area (from its top left): scaled to fit with its shape kept, by a whole factor when
+// the area is at least the picture's size, centred. All 0 for an empty area or picture.
+struct PicturePlace
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+};
+PicturePlace picturePlace(int32_t areaWidth, int32_t areaHeight, int32_t pictureWidth, int32_t pictureHeight);
+
 class FramePresenter
 {
 public:

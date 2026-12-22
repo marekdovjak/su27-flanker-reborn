@@ -526,6 +526,26 @@ speed, every frame's inputs and pictures (`frames/GATTACK4`, `frames/SHIP1_LIVE-
   11,988 (its gun turret beside the camera at 2,320); the rest within 3 pixels of the pair's own noise. Those are their
   ratchets (`tests/frames/`), lowered when M6b step 10 lands.
 
+The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`frames/SHIP1_LIVE-map`,
+`frames/SHIP1_LIVE-clock`), both `SHIP1.MIS` flown live as `SHIP1_LIVE`, a frame every 40th step:
+
+- **`SHIP1_LIVE-map`**: the map from step 0 turned by its commands (nearer, along, farther, the start; with Ctrl the
+  larger steps down below 200,000, where the world is drawn at every picture), F2 and the map again (its place kept),
+  F1 with the player ejected, the map again. **`SHIP1_LIVE-clock`**: the clock at 400 (its fast time), the cockpit at
+  1,200, the clock at 2,000, the map at 2,400, the clock at 2,800. No track holds either view.
+- **The pairs**: each run's trace equals `SHIP1_LIVE`'s reference trace but its scripted keys; the map's frames and
+  palettes the same, the clock's but one colour by 1 at step 1,200 (`manifest-noise.txt`); the items the same but a
+  `stamp`'s buffer address (`frames.md` "Frames without a world").
+- **This program** (**verified** 2026-12-22): the map's every picture the original's pixel for pixel (the world's 62,
+  the final 79, the 17 kept ones without a world), its inputs but the pictures' cadence; the overlay's items and pixels
+  the same (the unit case adds the face the recorder leaves out at the view's first picture). The clock's face and
+  the map's world in it the original's; its digits differ (18 to 85 pixels): in fast time the original's time ran
+  32 s a picture ahead of the steps its pictures came at (the recording's pictures 40 steps apart), and its clock
+  shows that time while this program's headless flight shows the steps'; after it the world's colours of that later
+  time of day, up to 8 pixels at 1,840 to 1,960; the cockpit's frames lack its radar screen (M6e step 6). Those are
+  its ratchets (`allow 8`, `allow-final 17162`); a flight replayed with the clock's own advances (`--clock-from`)
+  would close them, but cannot be split as the frames' flights are.
+
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
