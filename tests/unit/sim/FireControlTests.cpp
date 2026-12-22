@@ -1,0 +1,486 @@
+// sim's fire control without the game, on values worked out by hand, for what no reference flight reaches: the EOS's
+// search, lock and track, the helmet's lock and its failure, ФИ0's seeker, the anti-radar missile's aim, the failures,
+// the ripple with the guided bomb alone, the selection after Ctrl+W and a reload, the jammer's key and the joystick's
+// buttons; every platform (.claude/docs/avionics.md "The fire control"). The angles' tables are empty here: a direction
+// ahead has the angles 0. The original's own routines are compared in tests/unit/fsimcode/FireControlOriginalTests.cpp.
+#include "sim/FireControl.h"
+#include "sim/FlightGroup.h"
+#include "sim/Sensors.h"
+#include "sim/World.h"
+
+#include "unit/Test.h"
+
+#include <array>
+#include <new>
+
+using namespace reborn;
+using namespace reborn::sim;
+
+namespace
+{
+constexpr int32_t kGun = 1;
+constexpr int32_t kBomb = 2;
+constexpr int32_t kGuided = 3;
+constexpr int32_t kHeatMissile = 4;
+constexpr int32_t kRadarKiller = 5;
+constexpr int16_t kZone = 0x555;
+
+void weapon(GameData& g, int32_t index, uint32_t kind, int16_t range, std::array<int16_t, 5> tail)
+{
+    data::WeaponType& w = g.weapons.types[static_cast<size_t>(index)];
+    w.present = true;
+    w.kind = kind;
+    w.fireInterval = 4;
+    w.shotKind = range;
+    w.tail = tail;
+    data::WeaponTypeData& s = g.tables.weaponTypes[static_cast<size_t>(index)];
+    s.present = true;
+    s.kind = kind;
+}
+
+GameData& testGame()
+{
+    static GameData* game = nullptr;
+    if (game != nullptr)
+    {
+        return *game;
+    }
+    game = new GameData();
+    GameData& g = *game;
+    weapon(g, kGun, 0x100, 0, {430, 1, 200, 1, 100});
+    weapon(g, kBomb, 0x220, 0, {});
+    weapon(g, kGuided, 0x222, 0, {});
+    // The missiles' tails: the least range, the launch's cosine, then the mean speed in one of the last.
+    weapon(g, kHeatMissile, 0x411, 400, {2, 0x3000, 400, 400, 400});
+    weapon(g, kRadarKiller, 0x489, 400, {2, 0x3000, 400, 400, 400});
+    g.weapons.types[static_cast<size_t>(kRadarKiller)].guidance = 0x208; // its range whatever the height
+    g.weapons.stationLayouts[0].present = true;
+    g.weapons.stationLayouts[0].count = 8;
+    g.tables.aircraftTypes[0].stationCount = 8;
+    data::PlayerRadar& radar = g.weapons.radar;
+    radar.searchRange = 400000;
+    radar.trackRange = 400000;
+    radar.searchHalfWidth = kZone;
+    radar.searchHalfHeight = kZone;
+    radar.scanHalfHeight = 0x100;
+    radar.searchPeriod = 16;
+    radar.closeCombatRange = 200000;
+    radar.closeCombatHalfWidth = 0x40;
+    radar.closeCombatTop = 0x100;
+    radar.closeCombatBottom = -0x200;
+    radar.closeCombatPeriod = 8;
+    radar.helmetLockCone = 0x60;
+    radar.helmetLookLimit = 0x400;
+    radar.contactLimit = 10;
+    return g;
+}
+
+class Target final : public SimObject
+{
+};
+
+// A world whose player flies along x with one object 20,000 units ahead, flying away from it (its heat is seen).
+class Sky
+{
+public:
+    Sky() : world_(new World(testGame()))
+    {
+        World& w = *world_;
+        w.version = data::MissionVersion::FM15;
+        w.clock = 3200;
+        w.playerPlaced = true;
+        PlayerAircraft& p = w.player;
+        p.id = 500;
+        p.side = 1;
+        p.health = 640;
+        p.flags = kObjectAlive | kObjectSteps | kObjectAircraft;
+        p.regime = PlayerAircraft::kRegimeFlight;
+        p.pose.axes = core::fixed::identityAxes();
+        p.pose.position = {0, 60000, 0};
+        p.accel.y = 0x80;
+        p.speed = 300;
+        target.flags = kObjectSteps;
+        w.objects.add(target);
+        target.side = 2;
+        target.speed = 300;
+        target.health = 50;
+        target.pose.axes = core::fixed::identityAxes();
+        target.pose.position = {20000, 60000, 0};
+        target.flags = kObjectAlive | kObjectSteps | kObjectMoving | kObjectSeenByInfrared;
+        fire().reset(w);
+    }
+    ~Sky()
+    {
+        delete world_;
+    }
+    Sky(const Sky&) = delete;
+    Sky& operator=(const Sky&) = delete;
+
+    World& world()
+    {
+        return *world_;
+    }
+    PlayerAircraft& player()
+    {
+        return world_->player;
+    }
+    FireControl& fire()
+    {
+        return world_->player.fireControl;
+    }
+    void enter(int16_t masterMode)
+    {
+        world_->keys.masterMode = masterMode;
+        fire().enterMasterMode(*world_);
+    }
+    // A step at `clock` with the buttons pressed.
+    void step(uint32_t clock, uint16_t pressed = 0)
+    {
+        world_->clock = clock;
+        world_->input.keys = pressed;
+        fire().step(*world_);
+    }
+    void load(size_t station, int32_t type, int16_t count)
+    {
+        player().stations.station[station] = {type, count};
+    }
+    // The messages of a kind sent since the last look.
+    int sent(int16_t kind)
+    {
+        int n = 0;
+        while (!world_->messages.empty())
+        {
+            n += world_->messages.take().kind == kind ? 1 : 0;
+        }
+        return n;
+    }
+
+    Target target;
+
+private:
+    World* world_;
+};
+} // namespace
+
+TEST_CASE("fire control: the EOS finds an object by its heat, locks and tracks it, and loses it without it")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    sky.enter(kMasterLongRange);
+    CHECK(f.radarMode == FireControl::kRadarSearch);
+    sky.step(3216);
+    CHECK(f.contactCount == 0); // neither sensor looks
+
+    sky.player().command(sky.world(), kKeyO);
+    CHECK(f.flags == FireControl::kEosSearching);
+    sky.step(3232);
+    CHECK(f.contactCount == 1);
+    CHECK(f.contacts[0].object.get() == &sky.target);
+    CHECK(sky.sent(kMessageSearched) == 0); // the EOS radiates nothing
+    CHECK(sky.world().clock + 16 == f.scanClock);
+
+    // The lock is taken only at a whole 16th step.
+    sky.step(3239, kButtonLock);
+    CHECK(f.radarMode == FireControl::kRadarSearch);
+    sky.step(3248, kButtonLock);
+    CHECK(f.radarMode == FireControl::kRadarTrack);
+    CHECK(f.target.get() == &sky.target);
+    CHECK(f.flags == (FireControl::kEosSearching | FireControl::kEosOn));
+
+    // The track: the target told it is tracked every 32nd step.
+    sky.step(3249);
+    CHECK(f.distance == 20000);
+    CHECK(f.offNose > 0x3F00);
+    CHECK(sky.sent(kMessageTracked) == 0);
+    sky.step(3264);
+    CHECK(sky.sent(kMessageTracked) == 1);
+
+    sky.target.flags &= ~uint32_t{kObjectSeenByInfrared};
+    sky.step(3265);
+    CHECK((f.flags & FireControl::kSensorOn) == 0);
+    CHECK(f.target.get() == nullptr);
+    CHECK(f.radarMode == FireControl::kRadarSearch);
+}
+
+TEST_CASE("fire control: the helmet locks what the pilot looks at; its failure stops it at once")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    sky.world().input.lookAzimuth = 0x100;
+    sky.enter(kMasterHelmet);
+    sky.player().command(sky.world(), kKeyO);
+    sky.step(3216, kButtonLock);
+    CHECK(f.target.get() == nullptr); // he looks past it
+    CHECK(f.scanClock == 3216 + 8);
+
+    sky.world().input.lookAzimuth = 0x50;
+    sky.player().failures = kFailHelmet;
+    sky.step(3232, kButtonLock);
+    CHECK(f.target.get() == nullptr);
+    CHECK(f.scanClock == 3216 + 8); // the look given up before its end: the next step looks again
+
+    sky.player().failures = 0;
+    sky.step(3248, kButtonLock);
+    CHECK(f.target.get() == &sky.target);
+    CHECK(f.radarMode == FireControl::kRadarTrack);
+    CHECK((sky.world().input.keys & kButtonLock) == 0);
+}
+
+TEST_CASE("fire control: in ФИ0 the missile's own seeker takes what is on the nose")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    sky.load(1, kHeatMissile, 1);
+    sky.load(2, kHeatMissile, 1);
+    sky.enter(kMasterBoresight);
+    CHECK(f.radarMode == FireControl::kRadarOff);
+    CHECK(f.aimMode == FireControl::kAimSeeker);
+    CHECK(f.selectedStations == 0x6);
+    CHECK(f.readyStations == 0);
+    CHECK(f.rounds == 2);
+
+    sky.step(3201);
+    CHECK(f.canFire == 0);
+    sky.step(3202, kButtonLock);
+    CHECK(f.groundTarget.get() == &sky.target);
+    CHECK(f.readyStations == 0x6);
+    CHECK(f.canFire == 0); // from the next step
+    sky.step(3203);
+    CHECK(f.canFire == 1);
+
+    // One of the player's side: seen, not fired at.
+    sky.target.side = 1;
+    sky.step(3204);
+    CHECK(f.canFire == 0);
+    CHECK((sky.player().hudSymbols & kHudSymbolOwnSide) != 0);
+
+    sky.target.flags &= ~uint32_t{kObjectSeenByInfrared};
+    sky.step(3205);
+    CHECK(f.groundTarget.get() == nullptr);
+    CHECK(f.readyStations == 0);
+}
+
+TEST_CASE("fire control: the anti-radar missile takes a radar on the ground that the radar warning hears")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    PlayerAircraft& player = sky.player();
+    sky.load(1, kRadarKiller, 1);
+    sky.target.flags = kObjectAlive | kObjectSteps | kObjectOnGround;
+    sky.enter(kMasterGround);
+    CHECK(f.aimMode == FireControl::kAimAntiRadar);
+
+    sky.step(3201, kButtonLock);
+    CHECK(f.groundTarget.get() == nullptr); // nothing heard
+
+    player.radarWarning.radar[0] = sky.target.id;
+    player.radarWarning.radarCount = 1;
+    sky.step(3202, kButtonLock);
+    CHECK(f.groundTarget.get() == &sky.target);
+    CHECK(f.readyStations == 0x2);
+    sky.step(3203);
+    CHECK(f.canFire == 1);
+    CHECK(f.maxRange == 400);
+
+    // The player's own radar on: the missile hears nothing else.
+    f.flags = static_cast<uint16_t>(f.flags | FireControl::kRadarSearching);
+    sky.step(3204);
+    CHECK(f.groundTarget.get() == nullptr);
+    CHECK(f.distance == 0x270FC);
+    CHECK(f.canFire == 0);
+}
+
+TEST_CASE("fire control: a failed radar, EOS and jammer go off and their keys do nothing")
+{
+    Sky sky;
+    World& world = sky.world();
+    PlayerAircraft& player = sky.player();
+    FireControl& f = sky.fire();
+    sky.enter(kMasterLongRange);
+    player.command(world, kKeyI);
+    player.command(world, kKeyO);
+    CHECK((f.flags & FireControl::kSearching) == FireControl::kSearching);
+    player.command(world, kKeyE);
+    CHECK(player.ecm == kEcmByKey);
+    player.command(world, kKeyE);
+    CHECK(player.ecm == 0);
+
+    player.failures = kFailRadar | kFailEos | kFailJammer;
+    f.flags = 0;
+    player.command(world, kKeyI);
+    player.command(world, kKeyO);
+    player.command(world, kKeyE);
+    CHECK(f.flags == 0);
+    CHECK(player.ecm == 0);
+}
+
+TEST_CASE("fire control: the failures' event switches the sensors and the jamming off")
+{
+    Sky sky;
+    World& world = sky.world();
+    PlayerAircraft& player = sky.player();
+    FireControl& f = sky.fire();
+    sky.target.flags |= kObjectSeenByRadar;
+    sky.enter(kMasterLongRange);
+    player.command(world, kKeyI);
+    player.command(world, kKeyO);
+    sky.step(3232);
+    CHECK(sky.sent(kMessageSearched) == 1); // the radar is heard
+    sky.step(3248, kButtonLock);
+    REQUIRE(f.target.get() == &sky.target);
+
+    FailureEvent failure;
+    failure.failures = kFailEos;
+    failure.run(world);
+    CHECK((player.failures & kFailEos) != 0);
+    CHECK((f.flags & (FireControl::kEosSearching | FireControl::kEosOn)) == 0);
+    CHECK((f.flags & FireControl::kRadarSearching) != 0);
+
+    failure.failures = kFailRadar;
+    failure.run(world);
+    CHECK((f.flags & (FireControl::kSearching | FireControl::kSensorOn)) == 0);
+    CHECK(f.target.get() == nullptr);
+
+    // The jamming off, both its change bits set.
+    player.ecm = kEcmByKey;
+    failure.failures = kFailJammer;
+    failure.run(world);
+    CHECK((player.ecm & kEcmByKey) == (kEcmByKey & (kEcmPodChanged | kEcmKeyChanged)));
+    CHECK((player.ecm & (kEcmKey | kEcmPod)) == 0);
+    CHECK((player.ecm & (kEcmPodChanged | kEcmKeyChanged)) == (kEcmPodChanged | kEcmKeyChanged));
+}
+
+TEST_CASE("fire control: the joystick's buttons do what the keys C and B do")
+{
+    Sky sky;
+    World& world = sky.world();
+    PlayerAircraft& player = sky.player();
+    const uint16_t gun = sky.fire().flags;
+    player.command(world, kKeyC);
+    const uint16_t byKey = sky.fire().flags;
+    player.command(world, kKeyC);
+    const uint16_t brakes = player.switches.on;
+    world.input.keys = kButtonGun | kButtonAirbrake;
+    player.step(world);
+    CHECK(byKey != gun);
+    CHECK(sky.fire().flags == byKey);
+    CHECK((player.switches.on ^ brakes) == Switches::kAirbrake);
+    CHECK((world.input.keys & (kButtonGun | kButtonAirbrake)) == 0);
+}
+
+TEST_CASE("fire control: a bomb falls with its neighbour, with the ripple with all of them, the guided bomb alone")
+{
+    // The trigger pulled with `ripple` on four stations of `type` from station 1, station 5 another's: the rounds left.
+    const auto pulled = [](int32_t type, bool ripple)
+    {
+        Sky sky;
+        FireControl& f = sky.fire();
+        for (size_t n = 1; n <= 4; ++n)
+        {
+            sky.load(n, type, 3);
+        }
+        sky.load(5, kGun, 3);
+        sky.world().keys.masterMode = kMasterCloseCombat;
+        f.selectStation(sky.world(), 1);
+        CHECK(f.rounds == 12);
+        CHECK(f.readyStations == 0x1E);
+        f.aimMode = FireControl::kAimGunAir; // an aim that always may fire
+        f.radarMode = FireControl::kRadarOff;
+        if (ripple)
+        {
+            sky.player().command(sky.world(), kKeyV);
+        }
+        f.lastShotClock = 3200;
+        sky.step(3204, kButtonFire); // the interval of 4 steps not over
+        CHECK(f.rounds == 12);
+        sky.step(3205, kButtonFire);
+        CHECK(f.lastShotClock == 3205);
+        return static_cast<int>(f.rounds);
+    };
+    CHECK(pulled(kBomb, false) == 10);
+    CHECK(pulled(kBomb, true) == 8);
+    CHECK(pulled(kGuided, false) == 11);
+    CHECK(pulled(kGuided, true) == 11);
+}
+
+TEST_CASE("fire control: the last round fired chooses the master mode's first weapon again")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    sky.load(0, kGun, 1);
+    sky.load(1, kHeatMissile, 2);
+    sky.world().keys.masterMode = kMasterCloseCombat;
+    f.radarMode = FireControl::kRadarOff;
+    f.selectStation(sky.world(), 0);
+    f.aimMode = FireControl::kAimGunAir;
+    f.rounds = 2; // a gun's shot is two rounds
+    f.lastShotClock = 3000;
+    sky.step(3205, kButtonFire);
+    CHECK(sky.player().stations.selectedWeapon == kHeatMissile);
+    CHECK(f.selectedStations == 0x2);
+    CHECK(f.rounds == 2);
+    CHECK(sky.player().stations.station[0].count == 0);
+}
+
+TEST_CASE("fire control: Ctrl+W takes the stations that went and their rounds off the selection; a reload gives none")
+{
+    Sky sky;
+    FireControl& f = sky.fire();
+    for (size_t n = 1; n <= 4; ++n)
+    {
+        sky.load(n, kBomb, 2);
+    }
+    sky.world().keys.masterMode = kMasterGround;
+    f.selectStation(sky.world(), 1);
+    CHECK(f.selectedStations == 0x1E);
+    CHECK(f.rounds == 8);
+    f.storesJettisoned(0x6, 4);
+    CHECK(f.selectedStations == 0x18);
+    CHECK(f.readyStations == 0x18);
+    CHECK(f.rounds == 4);
+
+    // Stations of another weapon: the selection and its rounds stay.
+    f.storesJettisoned(0x60, 7);
+    CHECK(f.selectedStations == 0x18);
+    CHECK(f.rounds == 4);
+
+    // The stations loaded again: the selection as the jettison left it, until the weapon is chosen again.
+    sky.load(1, kBomb, 2);
+    sky.load(2, kBomb, 2);
+    CHECK(f.selectedStations == 0x18);
+    f.selectStation(sky.world(), 1);
+    CHECK(f.selectedStations == 0x1E);
+    CHECK(f.rounds == 8);
+}
+
+TEST_CASE("fire control: a counted reference keeps its object and tells it when the last lets go")
+{
+    class Counted final : public SimObject
+    {
+    public:
+        void released() override
+        {
+            ++times;
+        }
+        int times = 0;
+    };
+    Counted a;
+    Counted b;
+    ObjectHold one;
+    ObjectHold two;
+    a.id = 7;
+    one.set(&a);
+    two.set(&a);
+    CHECK(a.holds == 2);
+    CHECK(one.id() == 7);
+    one.set(&a); // the same again: nothing changes
+    CHECK(a.holds == 2);
+    one.set(&b);
+    CHECK(a.holds == 1);
+    CHECK(a.times == 0);
+    two.set(nullptr);
+    CHECK(a.times == 1);
+    CHECK(two.id() == 0);
+    one.set(nullptr);
+    CHECK(b.times == 1);
+}

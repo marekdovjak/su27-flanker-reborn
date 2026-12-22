@@ -13,11 +13,15 @@ namespace reborn::sim
 class PlayerAircraft;
 class World;
 
-// What the avionics ask the HUD to show (PlayerAircraft::hudSymbols; the navigation's two, the fire control's with
-// M6c step 4).
+// What the avionics ask the HUD to show (PlayerAircraft::hudSymbols): the navigation's two and the fire control's.
 enum HudSymbol : uint32_t
 {
     kHudSymbolWaypoint = 0x2,     // the waypoint's circle at the director
+    kHudSymbolMayFire = 0x10,     // ПР: the target inside the weapon's zone
+    kHudSymbolFlightTime = 0x80,  // the weapon's time of flight
+    kHudSymbolTooNear = 0x100,    // ОТВ: the target nearer than the weapon's shortest range
+    kHudSymbolOwnSide = 0x800,    // С: the target is the player's side's
+    kHudSymbolNoRange = 0x1000,   // the target's distance is not known: no zone
     kHudSymbolRouteData = 0x8000, // the wanted speed and altitude
 };
 

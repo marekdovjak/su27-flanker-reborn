@@ -29,6 +29,8 @@ the tables' places in `FSIM.LBB` (`data.md`).
   store, the drag chute dropped, an aircraft's decoys, the player's decoys' count ("Effects", "Decoys").
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
   `sim.md` "The player's aircraft").
+  The seam of the release: `Stations::release` and `Stations::launch`, called by the trigger (`avionics.md` "The fire
+  control") and empty until M6c step 5.
 - `src/sim/GunLead.h`, `src/sim/GunLead.cpp` — the gun's lead ("Shells and rockets").
 - `src/sim/GroundRay.h`, `src/sim/GroundRay.cpp` — a ray to the ground, a shot's time to it and its drop.
 - `src/sim/BombFall.h`, `src/sim/BombFall.cpp` — where and when a bomb lands ("Bombs").
@@ -99,7 +101,7 @@ moving, of the pylon's kind as 16 bits sign-extended, `0x140` steps, drag `0x23D
 with `0x100`: it is finished when it lands; drawn with three state words of 0); **one** store's mass and drag off the
 player's whatever the count (the original's); the station empty, its bit in the emptied; it stops after an even
 station. Then cockpit `0x1000` (`kCockpitReload`) on; the fire control's selection loses the stations that went and
-their rounds (M6c step 4). **The reload**, on the ground at rest with `0x1000` on: the stations loaded again from the
+their rounds (`avionics.md` "The fire control"). **The reload**, on the ground at rest with `0x1000` on: the stations loaded again from the
 group's record, the mass the fuel, the empty mass and each of the layout's stations' stores `<< 10`, the stores' drag
 each station's drag × count **added to the drag there** (the original's slip: each reload after a jettison adds it
 again), the decoys filled (`0x20`), the mass `>> 12`, `0x1000` off, the empty mass ratio again; the jamming is not

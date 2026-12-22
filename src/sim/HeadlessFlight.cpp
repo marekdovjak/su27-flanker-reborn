@@ -450,6 +450,8 @@ void FlightRun::Parts::picture(FrameEnd end)
     {
         setup.pictures->picture(*world);
     }
+    // The one value the radar screen's drawing leaves the steps (sim.md "What the simulation reads from the picture").
+    world->player.fireControl.radarScreenPicture(*world);
     const bool coloursChanged = world->endPicture();
     if (setup.pictures != nullptr)
     {

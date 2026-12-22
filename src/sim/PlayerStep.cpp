@@ -131,7 +131,19 @@ StepResult PlayerAircraft::step(World& world)
             }
             world.input.keys = static_cast<uint16_t>(world.input.keys & ~kButtonCursors);
         }
-        // (The joystick's buttons for the keys C and B: with the joystick, planned.)
+        // The joystick's buttons for the commands of the keys C and B (a track's too).
+        if ((world.input.keys & (kButtonGun | kButtonAirbrake)) != 0)
+        {
+            if ((world.input.keys & kButtonGun) != 0)
+            {
+                command(world, kKeyC);
+            }
+            if ((world.input.keys & kButtonAirbrake) != 0)
+            {
+                command(world, kKeyB);
+            }
+            world.input.keys = static_cast<uint16_t>(world.input.keys & ~(kButtonGun | kButtonAirbrake));
+        }
         result = update(world);
     }
     if (switches.moving != 0)
@@ -365,9 +377,10 @@ void PlayerAircraft::masterModeButton(World& world)
     world.viewKeysBlocked = false;
     if (world.keys.masterMode == kMasterNavigation)
     {
-        // НАВ again: its submode to НАВ through the landing's next mode (the fire control reset: M6c step 4).
+        // НАВ again: its submode to НАВ through the landing's next mode, the fire control reset.
         navigation.mode = Navigation::kLanding;
         navigation.nextMode(*this, world);
+        fireControl.reset(world);
         return;
     }
     if ((switches.on & Switches::kGear) != 0)
@@ -381,7 +394,7 @@ void PlayerAircraft::masterModeButton(World& world)
                                                                           : Autopilot::kRelease;
     autopilot.modes = Autopilot::kEngage | Autopilot::kRelease | Autopilot::kHoldAltitude;
     lamps &= ~uint32_t{kLampAuto};
-    // (The master mode entered by the fire control: M6c step 4.)
+    fireControl.enterMasterMode(world);
     // ДВБ and ЗЕМЛЯ take the cursor buttons for the radar's cursor: they turn the view no more.
     if (world.keys.masterMode == kMasterLongRange || world.keys.masterMode == kMasterGround)
     {
@@ -417,13 +430,17 @@ int32_t PlayerAircraft::update(World& world)
         warnings.set(Warnings::kCaution, Warnings::kCautionSteps);
     }
     masterModeButton(world);
-    // The "next" button: in НАВ the next submode, else the next weapon (the fire control's, M6c step 4).
+    // The "next" button: in НАВ the next submode, else the next weapon.
     if ((world.input.keys & kButtonNext) != 0)
     {
         world.input.keys = static_cast<uint16_t>(world.input.keys & ~kButtonNext);
         if (world.keys.masterMode == kMasterNavigation)
         {
             navigation.nextMode(*this, world);
+        }
+        else
+        {
+            fireControl.nextWeapon(world);
         }
     }
     if (regime == kRegimeGround && autopilot.active != 0)
@@ -436,7 +453,7 @@ int32_t PlayerAircraft::update(World& world)
         dropDragChute(world, *this);
         switches.toggle(Switches::kChute, world.clock, world.game.tables.switchTravel);
     }
-    // In НАВ the navigation's step; in another master mode the fire control's (M6c step 4).
+    // In НАВ the navigation's step; in another master mode the fire control's.
     if (world.keys.masterMode == kMasterNavigation)
     {
         navigation.step(*this, world);
@@ -444,8 +461,7 @@ int32_t PlayerAircraft::update(World& world)
     }
     else
     {
-        // The fire control's step clears the HUD's symbols first (the rest of it: M6c step 4).
-        hudSymbols = 0;
+        fireControl.step(world);
     }
     controls.update(*this, world.input, world.game.trigTables());
     // (The wingmen's radio: M6b.)
@@ -508,7 +524,10 @@ int32_t PlayerAircraft::update(World& world)
             {
                 cockpit = static_cast<uint16_t>(cockpit | kCockpitTrimmed);
             }
-            // (The jammer's lamp: with the weapons, M6c.)
+            if ((ecm & kEcmByKey) != 0)
+            {
+                cockpit = static_cast<uint16_t>(cockpit | kCockpitJamming);
+            }
             if ((failures & kFailJammer) != 0)
             {
                 cockpit = static_cast<uint16_t>(cockpit | kCockpitJammerFailed);

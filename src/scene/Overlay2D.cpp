@@ -114,7 +114,7 @@ HudInputs hudInputs(const sim::World& world)
     in.landingPhase = n.landingPhase;
     in.localizer = n.localizer;
     in.glidePath = n.glidePath;
-    in.radarSearching = (world.keys.fireControlFlags & sim::KeyState::kRadarSearching) != 0;
+    in.radarSearching = (world.player.fireControl.flags & sim::FireControl::kRadarSearching) != 0;
     return in;
 }
 

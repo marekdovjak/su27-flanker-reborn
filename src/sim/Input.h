@@ -18,6 +18,8 @@ enum InputButton : uint16_t
     kButtonLock = 0x10,
     kButtonContact = 0x20,
     kButtonMasterMode = 0x40,
+    kButtonGun = 0x100,      // the joystick's (a track records it): the key C's command
+    kButtonAirbrake = 0x200, // the joystick's: the key B's command
     kButtonCursorLeft = 0x1000,
     kButtonCursorRight = 0x2000,
     kButtonCursorUp = 0x4000,

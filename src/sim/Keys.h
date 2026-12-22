@@ -118,18 +118,12 @@ enum MasterMode : int16_t
     kMasterHelmet = 5,
 };
 
-// What the keys set beside the pilot's controls (PlayerInput) and the aircraft (PlayerAircraft::command). The fire
-// control's part is kept here until the fire control comes (M6c), which reads it.
+// What the keys set beside the pilot's controls (PlayerInput) and the aircraft (PlayerAircraft::command).
 struct KeyState
 {
-    static constexpr uint16_t kRadarSearching = 0x10; // fireControlFlags: the radar searches
-
     uint16_t modifiers = 0;
     int16_t masterMode = kMasterNavigation;
     int16_t radarZoom = 0;
-    int16_t groundRadarStep = 0;
-    int16_t cursorX = 0;
-    uint16_t fireControlFlags = 0; // the fire control's flags: set by the fire control (M6c), read by - and =
 };
 
 // The picture's part of the key handler: the views' keys (F1..F8, F10, F11 a view, its key again the next object;

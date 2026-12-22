@@ -131,18 +131,19 @@ TEST_CASE("keys: the master modes, the buttons, the radar's zoom and the ground 
     press(world, kKeyMinus);
     press(world, kKeyMinus);
     CHECK(world.keys.radarZoom == 2);
-    world.keys.fireControlFlags = KeyState::kRadarSearching;
-    world.keys.cursorX = 77;
+    FireControl& fireControl = world.player.fireControl;
+    fireControl.flags = FireControl::kRadarSearching;
+    fireControl.cursorX = 77;
     press(world, kKeyMinus);
     press(world, kKeyMinus);
     press(world, kKeyMinus);
-    CHECK(world.keys.groundRadarStep == 2); // held to 0..2
-    CHECK(world.keys.cursorX == 0);         // at the step 2 of the ground mode
+    CHECK(fireControl.groundStep == 2); // held to 0..2
+    CHECK(fireControl.cursorX == 0);    // at the step 2 of the ground mode
     CHECK(world.keys.radarZoom == 2);
     press(world, kKeyEquals);
     press(world, kKeyEquals);
     press(world, kKeyEquals);
-    CHECK(world.keys.groundRadarStep == 0);
+    CHECK(fireControl.groundStep == 0);
 }
 
 TEST_CASE("keys: S stops the clock or goes back to the normal speed; Ctrl+A accelerates it")
