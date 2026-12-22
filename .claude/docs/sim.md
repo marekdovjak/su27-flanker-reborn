@@ -287,6 +287,7 @@ a picture after each step: the original at the normal speed, where every step is
 | the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
 | the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown; here at every picture (`avionics.md` "What verifies the fire control", open) |
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
+| the cockpit's shake | each picture takes one of its pictures left | the loads' and the Cobra's next shake, only while none is left (`flight-model.md` "The cockpit's shake") | nothing but the shake itself |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others (1,200 slots) | a block evicted loses its cells' changes (the hits, the craters, the units' entries); a block asked for is read again from the map whether the picture had it or not | long flights over much ground; this code keeps every sub-block it read for the flight: not followed yet |
 | a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on); the pictures here draw the trails without moving it (M6a step 9, "Trails") |
@@ -516,8 +517,8 @@ effects (`flight-model.md` "The switches").
 
 **Read**. The original's steps ask the sound for two things, at the moment they happen: a sound queued by its number
 (the gear's 5 after its move, the flaps' 6, the air brake's 7 and the drag chute's 8 before theirs, "The aircraft's
-commands"; the touchdown's 9 when the wheels' regime starts from flight; the decoys' 12 after their drop; the fire
-control's and the hits' with M6c and M6d, the hits' with a shift, quieter by the distance), and the sound key (Ctrl+S). The sound's own rules
+commands"; the touchdown's 9 when the wheels' regime starts from flight; the decoys' 12 after their drop; the gun's 10, a launch's 11, the hits' and the crash's 14, 15 and 16
+with a shift, quieter by the distance), and the sound key (Ctrl+S). The sound's own rules
 (whether it is on, the queue's limits) decide what comes of them (`audio.md`). Here the steps only write them, in their
 order, into `World::sounds` (`SoundRequests`: the latest 64 kept and the count of all written); the sound reads those it
 has not read after each frame. Nothing of the steps reads them, so no trace depends on them.
@@ -990,9 +991,8 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
   which also moves `tail` up to where it has faded ("What the simulation reads from the picture"). The snapshot takes
   the ring read-only (`scene.md` "The frame snapshot") and the renderers draw it (`render-classic.md` "The trails");
   the `tail` is not written back: while the trail is let go the next drawings find the same end, and the step's shift
-  of the ring (which leaves the oldest out) only runs while it is followed, when a trail as narrow as the T key's smoke
-  has not faded anywhere (a wider one, M6c's missiles', a destroyed aircraft's and its pieces', needs it: open, M6d
-  step 8).
+  of the ring (which leaves the oldest out) only runs while it is followed, when no trail has faded anywhere
+  (`render-classic.md` "The trails").
 
 ## Live flight's branches
 

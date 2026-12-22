@@ -502,7 +502,8 @@ private:
     }
 
     // The drawing state the 3D world left: its last polygon's second colour, fill mode and pattern, the last bitmap
-    // mode.
+    // mode. The pattern from the overlay's own first polygon where that is a solid one (its pattern is not drawn, only
+    // still set): the original sets a pattern too for a face that it then draws nothing of, which no primitive records.
     static scene::OverlayState worldEnd(const data::FrameReader& frame)
     {
         const Fields fields(frame);
@@ -510,17 +511,34 @@ private:
         scene::OverlayState start;
         data::FrameItemCursor cursor = frame.items();
         data::FrameItem item;
-        while (cursor.next(item) && item.index < worldItems)
+        const auto patternOf = [&](const data::FrameItem& polygon)
         {
-            if (fields.kind(item) == "polygon")
+            const uint64_t pattern = fields.bits(polygon, "pattern");
+            for (size_t i = 0; i < 8; ++i)
+            {
+                start.pattern[i] = static_cast<uint8_t>(pattern >> (8 * i));
+            }
+        };
+        while (cursor.next(item))
+        {
+            const bool polygon = fields.kind(item) == "polygon";
+            if (item.index >= worldItems)
+            {
+                if (polygon)
+                {
+                    if (*fields.get(item, "fill") == 0)
+                    {
+                        patternOf(item);
+                    }
+                    break;
+                }
+                continue;
+            }
+            if (polygon)
             {
                 start.colour2 = static_cast<uint8_t>(*fields.get(item, "colour2"));
                 start.fill = static_cast<uint8_t>(*fields.get(item, "fill"));
-                const uint64_t pattern = fields.bits(item, "pattern");
-                for (size_t i = 0; i < 8; ++i)
-                {
-                    start.pattern[i] = static_cast<uint8_t>(pattern >> (8 * i));
-                }
+                patternOf(item);
             }
             if (const std::optional<int64_t> mode = fields.get(item, "bitmap_mode"))
             {
@@ -782,8 +800,8 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
     }
     // Only the frames of the steps the flight's simulation agrees to (FrameFlightLimit.h).
     result.agreedSteps = reborn::test::agreedSteps(line.name);
-    const std::string manifestText = reborn::test::framesBefore(
-        std::string(manifestBytes->begin(), manifestBytes->end()), result.agreedSteps); // the manifest's names view it
+    const std::string manifestText = reborn::test::framesCompared( // the manifest's names view it
+        std::string(manifestBytes->begin(), manifestBytes->end()), line.name, result.agreedSteps);
     if (manifestText.find("\nstep ") == std::string::npos && manifestText.rfind("step ", 0) != 0)
     {
         result.notYet = true;

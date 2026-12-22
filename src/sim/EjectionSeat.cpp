@@ -37,6 +37,10 @@ void makeAndAdd(World& world, SimObject& from, const Vector3i& offset, uint32_t 
     }
     seat->make(world, from, offset, seatKind, ofPlayer);
     world.objects.add(*seat);
+    if (world.viewKeys != nullptr)
+    {
+        world.viewKeys->seatMade(world, from, *seat);
+    }
 }
 } // namespace
 

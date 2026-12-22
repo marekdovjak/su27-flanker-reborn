@@ -18,6 +18,7 @@
 #include "scene/Scene.h"
 #include "sim/GameData.h"
 #include "sim/Ground.h"
+#include "sim/Hits.h"
 #include "sim/World.h"
 
 #include <new>
@@ -28,6 +29,8 @@ namespace reborn::render::classic
 
 namespace
 {
+// The pictures drawn before one that is written, in steps: what they leave shows where its world draws nothing.
+constexpr uint32_t kLead = 16;
 constexpr std::string_view kFsimName = "FSIM.LBB";
 constexpr std::string_view kSunPictureName = "sun.img";
 constexpr size_t kFrameBytes = 4 * 1024 * 1024; // a frame's file: its two pictures and its primitives' items
@@ -521,20 +524,52 @@ void FlightPictures::picture(sim::World& world)
     // here after the world (at every picture: the cockpit's shown items go on from picture to picture).
     scene_->picture(world);
     bool wanted = false;
+    bool leads = false; // the next step's: what this one leaves shows where that one draws nothing
+    std::optional<uint32_t> random;
     if (draw_ != nullptr && manifest_ != nullptr && snapshot_->viewDrawn)
     {
         for (size_t i = 0; i < manifest_->count(); ++i)
         {
-            if (!done_[i] && manifest_->entry(i).step == snapshot_->step)
+            const uint32_t step = manifest_->entry(i).step;
+            leads = leads || (step > snapshot_->step && step - snapshot_->step <= kLead);
+            if (!done_[i] && step == snapshot_->step)
             {
                 done_[i] = true;
                 wanted = true;
                 view_ = manifest_->entry(i).view; // the frame named by the manifest's view
+                random = manifest_->entry(i).random;
+                if (const std::optional<uint32_t> refreshed = manifest_->entry(i).refreshed)
+                {
+                    sim::TimeOfDay then = world.timeOfDay;
+                    then.refresh(*refreshed);
+                    snapshot_->timeOfDay = then.state;
+                }
             }
         }
     }
+    if (manifest_ != nullptr)
+    {
+        const std::span<const int16_t> headings = manifest_->craterHeadings();
+        for (size_t i = 0; i < headings.size(); ++i)
+        {
+            turnCrater(world, i, headings[i]);
+        }
+    }
+    if (randomSearch_ != nullptr && draw_ != nullptr && snapshot_->viewDrawn)
+    {
+        worldWith(world, 0);
+        randomSearch_->drawn(draw_->randomCount());
+    }
+    if (wanted && randomSearch_ != nullptr)
+    {
+        random = randomSearch_->find(*this, world, snapshot_->step, view_, random);
+    }
+    if (random)
+    {
+        draw_->setRandomCount(*random);
+    }
     // A window's flight draws every picture while it is shown; only those the manifest names are written.
-    const bool drawn = wanted || (everyPicture_ && draw_ != nullptr);
+    const bool drawn = wanted || leads || (everyPicture_ && draw_ != nullptr);
     const bool timed = wanted && timing_ && host_.ticksPerSecond() != 0;
     worldTicks_ = 0;
     overlayTicks_ = 0;
@@ -579,19 +614,80 @@ void FlightPictures::picture(sim::World& world)
     pending_ = wanted;
 }
 
+void FlightPictures::turnCrater(const sim::World& world, size_t crater, int16_t heading)
+{
+    if (world.hitStore == nullptr || crater >= world.hitStore->craterCount)
+    {
+        return;
+    }
+    // Its entry in its cell: the same kind at the same place; of several the as many-th.
+    const std::span<const sim::Crater> craters(world.hitStore->craters.data(), world.hitStore->craterCount);
+    const auto placeOf = [](const sim::Crater& c)
+    {
+        constexpr int32_t kCellHalf = 0x10000;
+        constexpr int32_t kCellMask = 0x1FFFF;
+        return std::array<int32_t, 4>{(c.position.z >> 17) & 0xFFFF, (c.position.x >> 17) & 0xFFFF,
+                                      ((c.position.z & kCellMask) - kCellHalf) >> 3,
+                                      ((c.position.x & kCellMask) - kCellHalf) >> 3};
+    };
+    const std::array<int32_t, 4> place = placeOf(craters[crater]);
+    size_t before = 0;
+    for (size_t i = 0; i < crater; ++i)
+    {
+        before += craters[i].kind == craters[crater].kind && placeOf(craters[i]) == place ? 1u : 0u;
+    }
+    for (size_t c = 0; c < snapshot_->cellCount; ++c)
+    {
+        const scene::DrawnCell& cell = snapshot_->cells[c];
+        if (static_cast<uint16_t>(cell.z) != place[0] || static_cast<uint16_t>(cell.x) != place[1])
+        {
+            continue;
+        }
+        for (uint32_t i = 0; i < cell.count; ++i)
+        {
+            scene::DrawnCellEntry& entry = snapshot_->cellEntries[cell.first + i];
+            if ((entry.kind & 0x1FF) == craters[crater].kind && entry.z == place[2] && entry.x == place[3] &&
+                before-- == 0)
+            {
+                entry.heading = heading;
+                return;
+            }
+        }
+    }
+}
+
+std::span<const Primitive> FlightPictures::worldWith(const sim::World& world, uint32_t count)
+{
+    Rasteriser raster;
+    raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
+    recorder_->reset();
+    draw_->setRandomCount(count);
+    drawWorld(world, raster, false);
+    return recorder_->primitives();
+}
+
 scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasteriser& raster, bool timed)
 {
     scene::OverlayState start{};
-    for (uint8_t& pixel : target_)
-    {
-        pixel = 0; // without a subject nothing of the world
-    }
     if (!snapshot_->viewDrawn)
     {
+        for (uint8_t& pixel : target_)
+        {
+            pixel = 0; // without a subject nothing of the world
+        }
         return start;
     }
-    // The world drawn as the original's DrawScene draws it into the 3D world's frame.
     const scene::ViewCamera& c = snapshot_->camera;
+    // The world's rectangle is not cleared: where the world draws nothing, a part of the top row, the original's
+    // pictures before stay, as here (verification.md "The pictures' ratchet"). Below it only the overlay draws.
+    for (int32_t y = c.rect.bottom + 1; y >= 0 && y < static_cast<int32_t>(kHeight); ++y)
+    {
+        for (uint32_t x = 0; x < kWidth; ++x)
+        {
+            target_[static_cast<size_t>(y) * kWidth + x] = 0;
+        }
+    }
+    // The world drawn as the original's DrawScene draws it into the 3D world's frame.
     const sim::TimeOfDayState& t = snapshot_->timeOfDay;
     WorldView view;
     view.pose = c.pose;
@@ -615,10 +711,11 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
     view.cloudHeight = world.atmosphere.cloudHeight;
     view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
     view.trails = std::span<const scene::DrawnTrail>(snapshot_->trails.data(), snapshot_->trailCount);
+    view.plumes = std::span<const scene::DrawnPlume>(snapshot_->plumes.data(), snapshot_->plumeCount);
     view.cells = std::span<const scene::DrawnCell>(snapshot_->cells.data(), snapshot_->cellCount);
     view.cellEntries = std::span<const scene::DrawnCellEntry>(snapshot_->cellEntries.data(), snapshot_->cellEntryCount);
     view.unitWords = std::span<const int16_t>(snapshot_->unitWords.data(), snapshot_->unitWordCount);
-    view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_->views.subjectId : uint16_t{0};
+    view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_->views.subject.id() : uint16_t{0};
     view.clock = world.clock;
     view.objectDetail = objectDetail_;
 

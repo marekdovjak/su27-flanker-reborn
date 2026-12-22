@@ -364,7 +364,12 @@ StepResult PlayerAircraft::step(World& world)
     }
     if (result == 2)
     {
-        // The flight is over: its wingmen go on without it, and a crash explodes. (The outside view: the picture's.)
+        // The flight is over: the outside view (unless the pilot is out), its wingmen go on without it, and a crash
+        // explodes.
+        if (ejections == 0 && world.viewKeys != nullptr)
+        {
+            world.viewKeys->flightOver(world);
+        }
         leaveFlight(world);
         if (world.flightEnd == kFlightCrashed || world.flightEnd == kFlightCollided ||
             world.flightEnd == kFlightMidAir || world.flightEnd == kFlightEnd9)

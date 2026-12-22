@@ -51,6 +51,28 @@ bool parseStep(std::string_view text, uint32_t& step)
     return true;
 }
 
+// Headings (0..65535) with commas between.
+bool parseHeadings(std::string_view text, std::span<int16_t> headings, size_t& count)
+{
+    for (count = 0; count < headings.size(); ++count)
+    {
+        const size_t comma = text.find(',');
+        uint32_t heading = 0;
+        if (!parseStep(text.substr(0, comma), heading) || heading > UINT16_MAX)
+        {
+            return false;
+        }
+        headings[count] = static_cast<int16_t>(static_cast<uint16_t>(heading));
+        if (comma == std::string_view::npos)
+        {
+            ++count;
+            return true;
+        }
+        text = text.substr(comma + 1);
+    }
+    return false;
+}
+
 // A file's name in the manifest's folder: no folder of its own, at most 255 bytes.
 bool isFileName(std::string_view name)
 {
@@ -77,13 +99,15 @@ std::string_view frameManifestErrorText(FrameManifestError error)
     case FrameManifestError::None:
         return "no error";
     case FrameManifestError::UnknownWord:
-        return "a word that is not step, view or file";
+        return "a word that is not step, view, file, random or refreshed";
     case FrameManifestError::NoValue:
         return "a word without its value";
     case FrameManifestError::BadStep:
-        return "a step that is no number";
+        return "a step, a count or a time that is no number";
     case FrameManifestError::BadName:
         return "a view that is no name, or a file name with a folder";
+    case FrameManifestError::BadHeadings:
+        return "craters' headings that are no list of numbers";
     case FrameManifestError::Twice:
         return "a word twice in a line";
     case FrameManifestError::NoStep:
@@ -138,6 +162,7 @@ size_t frameFileName(uint32_t step, std::string_view view, std::span<char> name)
 FrameManifestError FrameManifest::parse(std::string_view text)
 {
     count_ = 0;
+    craterCount_ = 0;
     errorLine_ = 0;
     uint32_t lineNumber = 0;
     while (!text.empty())
@@ -163,7 +188,17 @@ FrameManifestError FrameManifest::parse(std::string_view text)
         {
             any = true;
             const std::string_view value = nextWord(line, position);
-            if (word != "step" && word != "view" && word != "file")
+            if (word == "craters" && !haveStep)
+            {
+                error = value.empty()                                   ? FrameManifestError::NoValue
+                        : craterCount_ != 0                             ? FrameManifestError::Twice
+                        : !parseHeadings(value, craters_, craterCount_) ? FrameManifestError::BadHeadings
+                        : !nextWord(line, position).empty()             ? FrameManifestError::UnknownWord
+                                                                        : FrameManifestError::None;
+                any = false; // no frame's line
+                break;
+            }
+            if (word != "step" && word != "view" && word != "file" && word != "random" && word != "refreshed")
             {
                 error = FrameManifestError::UnknownWord;
             }
@@ -177,6 +212,15 @@ FrameManifestError FrameManifest::parse(std::string_view text)
                         : !parseStep(value, entry.step) ? FrameManifestError::BadStep
                                                         : FrameManifestError::None;
                 haveStep = true;
+            }
+            else if (word == "random" || word == "refreshed")
+            {
+                std::optional<uint32_t>& into = word == "random" ? entry.random : entry.refreshed;
+                uint32_t number = 0;
+                error = into                        ? FrameManifestError::Twice
+                        : !parseStep(value, number) ? FrameManifestError::BadStep
+                                                    : FrameManifestError::None;
+                into = number;
             }
             else if (word == "view")
             {
@@ -208,6 +252,7 @@ FrameManifestError FrameManifest::parse(std::string_view text)
         if (error != FrameManifestError::None)
         {
             count_ = 0;
+            craterCount_ = 0;
             errorLine_ = lineNumber;
             return error;
         }

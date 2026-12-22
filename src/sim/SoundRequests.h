@@ -1,7 +1,7 @@
 // What the steps ask of the sound, in their order (.claude/docs/sim.md "The sound's requests"): a sound queued by its
-// number as the original queues one (the gear, the flaps, the air brake, the drag chute, the touchdown, the hits; later
-// the weapons') and the sound key (Ctrl+S). The simulation only writes them; the sound (audio) reads those
-// it has not read yet. Nothing the steps compute reads them, so no trace depends on them.
+// number as the original queues one (the gear, the flaps, the air brake, the drag chute, the touchdown, the
+// weapons, the decoys, the hits, the crash) and the sound key (Ctrl+S). The simulation only writes them; the sound
+// (audio) reads those it has not read yet. Nothing the steps compute reads them, so no trace depends on them.
 #pragma once
 
 #include "core/Types.h"

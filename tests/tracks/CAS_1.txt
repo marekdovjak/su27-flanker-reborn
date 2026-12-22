@@ -2,6 +2,6 @@
 # mode (key 4) at step 38, 30 S-13 rockets at the map's own objects (M6c). The whole track.
 args --play CAS_1.TRK
 until 2760
-# frames 800: the unit cases compare its frames before the view of a fired rocket (M6c step 9),
-# tests/unit/FrameFlightLimit.h.
-frames 800
+# frames-without: the unit cases compare its frames but those in the views F3 and F6, which M6e builds
+# (tests/unit/FrameFlightLimit.h).
+frames-without 800 880 960 1040 1120 1440 2560 2640

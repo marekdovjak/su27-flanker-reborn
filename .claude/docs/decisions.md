@@ -67,6 +67,7 @@ None.
 | 2026-12-22 | **General names for the weapons' new objects** (Marek, who does not like the words): the code's new classes, files and functions get general names (`DropBody`, `GuidedBody`); the docs and each class's comment say what they are in the original. The trace's fields and the older names stay. |
 | 2026-12-22 | **`CAS_1_LIVE`'s crater tolerated by 1 unit** (Marek): its x and z within 1 of the original's (`within`, `trace.md` "The noise list"), the two hashes that hold its position left out from step 79; the whole flight is compared. |
 | 2026-12-22 | **The modern picture's overlay ratchets measured anew with the instruments** (Marek): the needles and glyphs both renderers now draw are antialiased in one and not in the other, so the overlay's share that agrees with classic's fell by 0.2 to 0.6 % in the seven flights with a cockpit's view; `tests/modern/` holds the new values, from here on raised, never lowered (`verification.md` "The modern picture against classic flat"). |
+| 2026-12-22 | **`AIR6`'s frames 6,160 and 7,280 left out of the pictures' comparison until M6e builds the view F3** (Marek): the original shows F3 in them, this program another view; the other 95 frames are held to 4,287 pixels instead of 207,915 (`verification.md`). |
 
 ## Waiting for Marek
 

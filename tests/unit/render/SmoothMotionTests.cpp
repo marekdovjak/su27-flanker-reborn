@@ -441,3 +441,30 @@ TEST_CASE("smooth motion: the outside view turned to the mouse's look shown, non
     f.motion->refresh(*f.a, 20000);
     CHECK_FALSE(f.motion->cameraMade());
 }
+
+TEST_CASE("smooth motion: a lagging camera moves between its places of the two steps")
+{
+    Fixture f;
+    f.motion->setWay(modern::SmoothWay::Interpolate);
+    atStep(*f.a, 800, 64);
+    atStep(*f.b, 801, 64);
+    // The chase camera a step later nearer to its place: 40 units closer, 20 lower.
+    f.a->camera.subject.lags = f.b->camera.subject.lags = true;
+    f.a->camera.subject.offset = Vector3i{-200, 60, 0};
+    f.b->camera.subject.offset = Vector3i{-160, 40, 0};
+    for (scene::FrameSnapshot* s : {f.a, f.b})
+    {
+        s->camera.subject.look.axis[0] = {0, 0, 0x4000}; // (its right, as the game's cameras turn)
+    }
+    f.motion->takeFrame(*f.a);
+    f.motion->takeFrame(*f.b);
+    const double reach = reachOf(*f.a, *f.b);
+    f.motion->refresh(*f.b, since(*f.b, reach - scene::stepLengthUs(*f.b) / 2));
+    REQUIRE(f.motion->report().smoothed);
+    CHECK(closeTo(f.motion->object(0).position.x, 800.5 * 64.0));
+    CHECK(closeTo(f.motion->cameraPose().position.x, 800.5 * 64.0 - 180.0));
+    CHECK(closeTo(f.motion->cameraPose().position.y, 5000.0 + 50.0));
+    // At the latest step: its place exactly.
+    f.motion->refresh(*f.b, since(*f.b, reach));
+    CHECK(closeTo(f.motion->cameraPose().position.x, 801.0 * 64.0 - 160.0));
+}

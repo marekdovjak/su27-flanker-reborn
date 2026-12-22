@@ -194,11 +194,13 @@ constexpr const char* kMarkFragment = REBORN_FRAGMENT_PRECISION "uniform sampler
 
 // A trail's ribbon: its colour a frame index; the smooth look translucent by the pattern's share (continuous along
 // the trail), the flat look the piece's pattern by the target's pixels (4 x 4, clear bits transparent).
-constexpr const char* kTrailAttributes[] = {"position", "info"};
+constexpr const char* kTrailAttributes[] = {"position", "info", "across"};
 constexpr const char* kTrailVertex = "attribute vec3 position;\n"
-                                     "attribute vec3 info;\n" // the colour, the share, the pattern
+                                     "attribute vec3 info;\n"   // the colour, the share, the pattern
+                                     "attribute vec2 across;\n" // a soft puff's corner from its middle
                                      "uniform mat4 projection;\n"
                                      "uniform vec4 patterns[17];\n"
+                                     "varying vec2 middle;\n"
                                      "varying float colour;\n"
                                      "varying float share;\n"
                                      "varying vec4 rows;\n"
@@ -206,19 +208,21 @@ constexpr const char* kTrailVertex = "attribute vec3 position;\n"
                                      "{\n"
                                      "    gl_Position = projection * vec4(position, 1.0);\n"
                                      "    colour = info.x;\n"
+                                     "    middle = across;\n"
                                      "    share = info.y;\n"
                                      "    rows = patterns[int(info.z + 0.5)];\n"
                                      "}\n";
 constexpr const char* kTrailFragment =
     REBORN_FRAGMENT_PRECISION "uniform sampler2D palette;\n"
                               "uniform vec4 look;\n" // smooth (1) or flat (0), the target's height
+                              "varying vec2 middle;\n"
                               "varying float colour;\n"
                               "varying float share;\n"
                               "varying vec4 rows;\n"
                               "void main()\n"
                               "{\n"
                               "    vec3 c = texture2D(palette, vec2((floor(colour + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
-                              "    float alpha = share;\n"
+                              "    float alpha = share * (1.0 - smoothstep(0.45, 1.0, length(middle)));\n"
                               "    if (look.x < 0.5)\n"
                               "    {\n"
                               "        float column = mod(floor(gl_FragCoord.x), 4.0);\n"
@@ -242,7 +246,7 @@ constexpr GLenum kProgramPointSize = 0x8642;
 constexpr float kLayerShare = 1.0f / 2048.0f;
 constexpr float kShadowLayers = 3.0f;
 constexpr size_t kMarkFloats = 5;
-constexpr size_t kTrailFloats = 6;
+constexpr size_t kTrailFloats = 8;
 
 const void* offsetPointer(size_t bytes)
 {
@@ -258,7 +262,7 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     program_ = makeProgram(f, kModelVertex, kModelFragment, kModelAttributes, 5, log, logSize);
     markProgram_ = program_ == 0 ? 0 : makeProgram(f, kMarkVertex, kMarkFragment, kMarkAttributes, 2, log, logSize);
     trailProgram_ =
-        markProgram_ == 0 ? 0 : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 2, log, logSize);
+        markProgram_ == 0 ? 0 : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 3, log, logSize);
     if (program_ == 0 || markProgram_ == 0 || trailProgram_ == 0)
     {
         destroy();
@@ -528,9 +532,11 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             f.vertexAttribPointer(0, 3, kFloat, kFalse, kTrailFloats * sizeof(float), nullptr);
             f.vertexAttribPointer(1, 3, kFloat, kFalse, kTrailFloats * sizeof(float),
                                   offsetPointer(3 * sizeof(float)));
+            f.vertexAttribPointer(2, 2, kFloat, kFalse, kTrailFloats * sizeof(float), offsetPointer(6 * sizeof(float)));
             f.drawArrays(kTriangles, 0, static_cast<GLsizei>(vertices));
             vertices = 0;
         };
+        f.enableVertexAttribArray(2);
         for (const TrailVertex& t : objects.trailVertices())
         {
             float* v = &markVertices_[vertices * kTrailFloats];
@@ -540,6 +546,8 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             v[3] = t.colour;
             v[4] = t.share;
             v[5] = t.pattern;
+            v[6] = t.acrossX;
+            v[7] = t.acrossY;
             // Whole triangles in a batch.
             if (++vertices % 3 == 0 && (vertices + 3) * kTrailFloats > markVertices_.size())
             {
@@ -547,6 +555,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             }
         }
         flushTrails();
+        f.disableVertexAttribArray(2);
         f.depthMask(kTrue);
     }
     f.disableVertexAttribArray(0);

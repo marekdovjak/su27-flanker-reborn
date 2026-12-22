@@ -2,6 +2,7 @@
 # (tests/frames/CAS_1-outside.txt; verification.md "The modern picture against classic flat"): the lowest share of the
 # view's pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured
 # by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
+until 702
 agree 94.6
 average 96.2
 overlay 94.5

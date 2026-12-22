@@ -34,6 +34,26 @@ int16_t low16(int32_t value)
 {
     return static_cast<int16_t>(value);
 }
+
+// The ring's end as the drawing at `age` finds it: the place where the width's measure reaches kFaded, else the end
+// the simulation keeps.
+int16_t fadedEnd(const scene::DrawnTrail& trail, uint32_t age)
+{
+    int16_t along = low16(int32_t{low16(trail.width)} + low16(static_cast<int32_t>(age)));
+    int16_t step = static_cast<int16_t>((trail.steps & 3) + 1);
+    int16_t at = trail.head;
+    for (int32_t count = 1; count < scene::DrawnTrail::kPoints && at != trail.tail; ++count)
+    {
+        along = low16(int32_t{along} + step);
+        if (along >= kFaded)
+        {
+            return at;
+        }
+        step = kAlongStep;
+        at = at == kLastPlace ? int16_t{0} : static_cast<int16_t>(at + 1);
+    }
+    return trail.tail;
+}
 } // namespace
 
 // Trail_draw: a transform at the trail's position, prepared at shift 3, drawn only near (its unit below 5). Each place
@@ -42,8 +62,9 @@ int16_t low16(int32_t value)
 // measure (the width plus the age, growing along the ring) shifted by the width's shift; the place where the measure
 // reaches 0xF0 is the end. Every two neighbouring places make a polygon in the trail's flat shade, transparent in a
 // pattern that thins out along it (a short trail ends where its pattern runs out), at the depth of its first vertex.
-// The original also moves the trail's end in its ring to where it faded: nothing reads that but its next drawings,
-// which find the same end (the measure at a place only grows), so it is not written back here.
+// The original also moves the trail's end in its ring to where it faded, and its next drawing takes the direction to
+// that end: here the end the picture a step earlier found is worked out again (the simulation's trail is not touched).
+// Only a trail let go fades: one still followed is too narrow for its 40 places.
 void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
 {
     if (trail.steps == 0 || trail.tail == trail.head)
@@ -72,7 +93,8 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
     // Across: the trail's direction (half the way from the newest place to the end) crossed with the way from the eye.
     const auto& points = trail.points;
     const Vector3s& newest = points[static_cast<size_t>(trail.head)];
-    const Vector3s& end = points[static_cast<size_t>(trail.tail)];
+    const int16_t endBefore = trail.age == 0 ? trail.tail : fadedEnd(trail, trail.age - 1);
+    const Vector3s& end = points[static_cast<size_t>(endBefore)];
     const Vector3s half = {low16(x86::sar(low16(int32_t{end.x} - newest.x), 1)),
                            low16(x86::sar(low16(int32_t{end.y} - newest.y), 1)),
                            low16(x86::sar(low16(int32_t{end.z} - newest.z), 1))};
@@ -88,7 +110,7 @@ void WorldDraw::drawTrail(const scene::DrawnTrail& trail)
     // The vertices, two a place, from the newest place to the end.
     std::array<Vector3s, 2 * scene::DrawnTrail::kPoints> vertices{};
     int16_t count = 0;
-    int16_t tail = trail.tail;
+    int16_t tail = endBefore;
     int16_t along = low16(int32_t{low16(trail.width)} + low16(static_cast<int32_t>(trail.age)));
     const int16_t first = static_cast<int16_t>((trail.steps & 3) + 1);
     for (int16_t i = trail.head;;)

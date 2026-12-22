@@ -1,9 +1,28 @@
-# CAS_1-outside: CAS_1.TRK played in the outside view F2 from step 0 (FM10), compared before step 702, where the
-# rockets leave (the released weapons: M6c step 5; `until` rises with them). The pictures' ratchet (verification.md
-# "The pictures' ratchet"), never raised. 2026-12-22, M6c step 9: 8 frames in the outside view. 3 pixels of the world
-# differ, at the aircraft in step 560's frame: parts turned by the drawing's own random numbers, which go on with every
-# picture drawn, and the original drew other pictures before it (verification.md "M6c's references").
+# CAS_1-outside: CAS_1.TRK played in the outside view F2 from step 0 (FM10), the whole track: the rockets leaving, their
+# explosions, smoke and craters. The pictures' ratchet (verification.md "The pictures' ratchet"), never raised.
+# 2026-12-22, M6c step 9: the 34 frames the same.
+# `random`, `craters`: what the original's run 1 had before its pictures and its frames do not record, found by
+# reborn-headless --find-random (scene.md "The drawing's random numbers"): the explosions' and the smoke's random
+# corners and the craters' headings then come out the same as in the recording, so its world is compared alone.
 args --play CAS_1.TRK --view outside
-until 702
-allow 3
-allow-final 3
+random 480 3784
+random 560 5080
+random 720 6968
+random 800 54633
+random 880 160760
+random 1120 210046
+random 1200 211334
+random 1520 279972
+random 1600 345746
+random 1680 388508
+random 1760 394980
+random 1840 396280
+random 2000 404880
+random 2080 445488
+random 2240 451800
+random 2320 453088
+random 2400 454376
+craters 224,224,768,3328,14848,224,224,3328,224,8192,224,13568,0,1024,1024,15872,7936,15872
+alone world
+allow 0
+allow-final 0

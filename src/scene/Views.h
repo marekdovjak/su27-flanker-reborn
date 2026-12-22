@@ -1,10 +1,11 @@
 // The views and their cameras (.claude/docs/scene.md "The views"): which view is shown and what its camera is each
 // picture, as the original's views place its view camera: the cockpit view F1 (the camera at the player's drawn pose
 // and eye, turned by the cockpit's pan; its view rectangle and corners) and the outside view F2 (the object followed,
-// its distance and direction, the numpad's commands, the camera kept above the ground). The other views are planned
-// (M6e). The renderer's camera takes the pose, the view rectangle and the corners given here. The outside view takes
-// the picture's own look over it (the mouse's and touch's turn and zoom, scene.md "The outside view by the mouse and
-// touch"), none by default.
+// its distance and direction, the numpad's commands, the camera kept above the ground); the two that follow the weapons
+// of the aircraft they watch: Outside+ F5 (the outside view's camera) and Chase+ F7 (a camera behind the object that
+// lags after it). The other views are planned (M6e). The renderer's camera takes the pose, the view rectangle and the
+// corners given here. The outside view takes the picture's own look over it (the mouse's and touch's turn and zoom,
+// scene.md "The outside view by the mouse and touch"), none by default.
 #pragma once
 
 #include "core/FixedMath.h"
@@ -29,8 +30,10 @@ namespace reborn::scene
 enum class ViewKind : uint8_t
 {
     None = 0,
-    Cockpit = 1, // F1
-    Outside = 2, // F2
+    Cockpit = 1,     // F1
+    Outside = 2,     // F2
+    OutsidePlus = 5, // F5
+    ChasePlus = 7,   // F7
 };
 
 // The view on the screen as the camera keeps it: its rectangle (right = left + width - 1, bottom = top + height - 1
@@ -67,6 +70,7 @@ struct CameraSubject
     bool turnsWithIt = false;       // the cockpit: `offset` and `look` in the subject's axes; else in the world's
     core::fixed::Vector3i offset{}; // the eye from the subject's position (the cockpit: in the subject's axes)
     core::fixed::Axes look{};       // the camera's axes (rows, 1.14): in the subject's axes, or the world's
+    bool lags = false;              // the chase camera: `offset` and `look` move from step to step
 };
 
 // What a view gives the renderer's camera each picture.
@@ -101,15 +105,33 @@ enum CockpitStateFlag : uint8_t
 // from it.
 inline constexpr int16_t kHudCentreY = 0xB0;
 
-// The outside view's object view (the original's ExternalView of F2).
+// A view that follows an object (the original's ObjectView: Outside, Outside+ and Chase+).
 struct OutsideViewState
 {
-    uint16_t mustHave = 0x1010; // flags the object must have (bit 0x100 would follow its weapons: the F5 view's)
+    static constexpr uint16_t kFollowWeapons = 0x100; // of mustHave: no object's flag, the weapons it fires followed
+
+    uint16_t mustHave = 0x1010; // flags the object must have
     uint16_t mustNot = 0x100;   // flags it must not have
-    uint16_t objectId = 0;      // the object followed (0 none)
+    sim::ObjectHold object;     // the object followed (held: one gone from the world is looked at a while more)
     int16_t distance = 0x40;    // in 1/64 of the kind's radius
     int16_t heading = -0x555;   // the camera's angles around it
     int16_t pitch = 0x1C7;
+
+    bool followsWeapons() const
+    {
+        return (mustHave & kFollowWeapons) != 0;
+    }
+};
+
+// The chase view's camera as it lags after the object, in 1/8 units and axes << 3 (the original's).
+struct ChaseCamera
+{
+    core::fixed::Vector3i position{};
+    core::fixed::Vector3i ahead{0, 0x20000, 0};
+    core::fixed::Vector3i down{0, 0x20000, 0};
+    core::fixed::Vector3i velocity{0, 0x20000, 0};
+    int32_t placedAt = 0;     // when it was last moved, in the clock's sub-steps
+    int32_t catchUpUntil = 0; // until when it moves faster
 };
 
 // The cockpit view's look (the original's pan and its angles).
@@ -149,6 +171,11 @@ public:
     void viewKey(sim::World& world, uint8_t key) override;
     // sim::ViewKeys: a numpad key to the current view's command (the cursor buttons' turns).
     void viewCommand(sim::World& world, uint8_t key) override;
+    // sim::ViewKeys: what a step tells the views (scene.md "The views that follow a weapon", "After an ejection and a
+    // crash").
+    void weaponReleased(sim::World& world, const sim::SimObject& shooter, sim::SimObject& weapon) override;
+    void seatMade(sim::World& world, const sim::SimObject& from, sim::SimObject& seat) override;
+    void flightOver(sim::World& world) override;
 
     // The original's ViewFrame up to the view's drawing: the player followed when its aircraft is placed, the subject
     // checked (the player gone: the first aircraft), the wanted view entered, then the current view's camera placed
@@ -158,18 +185,32 @@ public:
     ViewKind current = ViewKind::None;
     ViewKind wanted = ViewKind::None;
     ViewKind f1 = ViewKind::Cockpit; // what F1 shows: the cockpit, or the outside view once the player is gone
-    uint16_t subjectId = 0;          // the aircraft whose cockpit is shown (0 none)
+    sim::ObjectHold subject;         // the aircraft whose cockpit is shown, or the seat its pilot is in
     bool followedPlayer = false;
+    // A track played is in a view this program does not have yet (F3, F4, F6, F8, F10, F11: M6e) and will be at the
+    // next picture: the last one stays drawn, but the keys are not its own, so they turn nothing.
+    bool elsewhere = false;
+    bool elsewhereWanted = false;
 
     ViewCamera camera{};
     // What the view's drawing writes for the picture's end: the eye's height and the g the palette fades by.
     int32_t eyeHeight = 0;
     int16_t gLoad = 0;
     bool drawn = false; // the last frame placed the camera
+    // The cockpit's items this picture a pixel lower: its shake (the pictures left are the player's, counted here).
+    bool cockpitLower = false;
 
     CockpitViewState cockpit{};
     CockpitPadlock padlock{};
     OutsideViewState outside{};
+    OutsideViewState outsidePlus{0x1110, 0, {}, 0x40, -0x555, 0x1C7};
+    OutsideViewState chasePlus{0x1110, 0, {}, 0x40, 0, 0};
+    // The two that follow weapons: the aircraft whose weapons are followed, the weapon it released since the last
+    // picture, the distance the view had before it took one.
+    sim::ObjectHold weaponsOf;
+    sim::ObjectHold weaponReleasedNow;
+    int16_t distanceBefore = 0;
+    ChaseCamera chaseCamera{};
     // The outside view's camera (the original's globals): the direction from the object, the distance, the offset,
     // the shift of ground units' and ships' cameras, the clock until a dead object is left.
     core::fixed::Vector3s outsideDirection{};
@@ -191,6 +232,7 @@ public:
     // The peek (numpad 0 held): the view and the cockpit's look before it.
     bool peekReady = true;
     ViewKind viewBeforePeek = ViewKind::None;
+    bool elsewhereBeforePeek = false;
     int16_t peekLookX = 0;
     int16_t peekLookY = 0;
     uint8_t peekState = 0;
@@ -200,10 +242,14 @@ private:
     void followPlayer(sim::World& world);
     bool playerGone(sim::World& world);
     void switchToWanted(sim::World& world);
+    // The wanted view is not the current one, or the current one is only still drawn (elsewhere).
+    bool switches() const;
     void enter(sim::World& world, ViewKind view);
     void leave(sim::World& world, ViewKind view);
     void command(sim::World& world, ViewKind view, uint8_t key);
     void next(sim::World& world, ViewKind view);
+    // The state of a view that follows an object (null: another view).
+    OutsideViewState* objectView(ViewKind view);
 
     void cockpitEnter(sim::World& world);
     void cockpitCommand(sim::World& world, uint8_t key);
@@ -217,12 +263,21 @@ private:
     void padlockPicture(sim::World& world, const sim::SimObject& subject);
     void padlockLetGo(sim::World& world);
 
-    void outsideEnter(sim::World& world);
-    void outsideNext(sim::World& world);
-    void outsideCommand(sim::World& world, uint8_t key);
-    void outsidePlace(sim::World& world, const sim::SimObject& watched);
+    // What every view that follows an object does: entered, the next object, a weapon released taken.
+    void objectEnter(sim::World& world, ViewKind view);
+    void objectNext(sim::World& world, ViewKind view);
+    void objectFollowWeapon(sim::World& world, ViewKind view);
+
+    void outsideCommand(sim::World& world, ViewKind view, uint8_t key);
+    void outsidePlace(sim::World& world, OutsideViewState& state, const sim::SimObject& watched);
     int32_t outsideFloor(const core::fixed::Vector3i& eye);
-    void outsideDraw(sim::World& world);
+    void outsideDraw(sim::World& world, ViewKind view);
+
+    // ChaseView.cpp
+    void chaseCommand(sim::World& world, ViewKind view, uint8_t key);
+    void chaseWanted(sim::World& world, const sim::SimObject& watched, ChaseCamera& wanted) const;
+    void chaseDraw(sim::World& world, ViewKind view);
+    void chaseShow(sim::World& world, const core::fixed::Vector3i& eye, const core::fixed::Vector3s& up);
 };
 
 // The outside view's limits (the original's): the eye's distance at most, its lowest height and the pitch the
@@ -246,6 +301,7 @@ struct OutsideGeometry
     core::fixed::Vector3i offset{};    // the object's position less the eye's
     OutsidePlacement placement{};      // what it was placed from (placed and floor not set)
 };
+// (The state is the outside view's or Outside+'s.)
 OutsideGeometry placeOutside(const core::fixed::TrigTables& trig, OutsideViewState& outside, OutsideLook& look,
                              int16_t radius, int16_t least);
 

@@ -173,8 +173,8 @@ _Last updated: 2026-12-19_
   the destruction, the plume; called by step 5's weapons, the attack demos whole.
 - **M6c step 8 — M6c in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version was built, x86
   the same; the three live flights whole. `weapons.md` "Live flight's branches".
-- **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
-  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
+- **M6c step 9 — the picture of the weapons**: ✅ Done (2026-12-22). The HUD, the helmet's sight, the padlock; the bodies,
+  plumes, F5 and F7, the sounds; the attack demos' frames whole but F3's and F6's (M6e). `scene.md`, `render-classic.md`.
 - **M6b's steps written** (2026-12-22, below); its facts read, `ai.md`.
 - **M6b steps 1 and 2 — the ground units' targets and fire**: ✅ Done (2026-12-22) but their x86 tests, open: `GATTACK4`
   whole (243 before); a combat unit only by tests on hand-worked values until a recorded one fires. `ai.md`.
@@ -1138,6 +1138,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    Its first half before step 5 (`decisions.md`), done (2026-12-22): the HUD's master modes, the helmet sight, the padlock.
    The T key's smoke ahead of the wings: done (2026-12-22): the original's own (its newest place a step ahead); classic
    keeps it, the modern picture begins a trail at its object as drawn (`render-modern.md` "Where a trail begins").
+   **Done** (2026-12-22): the rest. Open: the modern shares after a flight's first release, not measured (`until`).
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
 
@@ -1206,6 +1207,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 8. **The picture and the sound** (`scene`, both renderers, `audio`): the outside view after a crash, the seat, the
    pieces' and effects' state words, the wide trails' fading, the shake, the sounds 14 to 16. Checked: `frame-*`,
    `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.
+   **Done** (2026-12-22), with M6c step 9; the shake and the views after a crash only read (no recorded frame has one).
 9. **Everywhere, and the phones' budget**, as M6c step 10.
 
 Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the

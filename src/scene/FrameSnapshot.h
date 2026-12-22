@@ -17,6 +17,7 @@ namespace reborn::sim
 {
 class World;
 class AiAircraft;
+class SimObject;
 class GroundObject;
 struct Antenna;
 } // namespace reborn::sim
@@ -43,6 +44,7 @@ struct DrawnObject
     core::fixed::Pose pose{};
     core::fixed::Vector3s velocity{};
     bool afterGround = false; // the smoke, the trails and the effects: drawn after the ground
+    bool farMark = false;     // drawn as a mark beyond half its draw distance: an aircraft, a guided body
     uint8_t stateCount = 0;   // 0: the model's own colours
     std::array<int16_t, kModelStateWords> states{};
     // The model turned in the camera's frame after its pose is composed (an AI aircraft's: by its sideslip about its
@@ -50,7 +52,23 @@ struct DrawnObject
     bool modelTurned = false;
     int16_t turnHeading = 0;
     int16_t turnPitch = 0;
+    // The model's axes scaled after its pose is composed (0x4000 = 1; 0: not): an effect made with a scale.
+    int16_t modelScale = 0;
     int16_t trail = -1; // a trail: its place in FrameSnapshot::trails (-1: none)
+    int16_t plume = -1; // a smoke plume: its place in FrameSnapshot::plumes (-1: none)
+};
+
+// A smoke plume as its drawing reads it (weapons.md "The smoke plume"): where it rises from, its size and age; rising
+// from an object (`rising`) it drifts against that object's velocity, its puffs swaying along the object's axes.
+struct DrawnPlume
+{
+    core::fixed::Vector3i position{};
+    int32_t age = 0;
+    int16_t size = 0;
+    bool rising = false;
+    core::fixed::Vector3s velocity{};
+    core::fixed::Axes axes{};
+    int16_t followed = -1; // the object's place in FrameSnapshot::objects (-1: none)
 };
 
 // A trail as its drawing reads it (sim.md "Trails"): its position, kind, colour, width and age, its steps, its ring's
@@ -109,6 +127,12 @@ void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, Draw
 // to where they look (on copies: their turn is the picture's), then its side's word; at most kUnitStateWords. The
 // count written (0: a plain ground object, its model's own colours).
 size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states);
+// The state words of a body in the air (its class's drawState): a falling body its state; a guided one 0 and its age; a
+// shell or a rocket -1 and its steps; an effect 0 and its age, with its scale; a store let go three of 0; the seat
+// and its parachute whether the parachute is still to come, the way they move against their axes (its heading and its
+// pitch) and their age.
+// False for any other object.
+bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnObject& object);
 // Antenna_turn on a copy of a unit's antenna at the simulation's clock: turned towards the heading and pitch by at most
 // 0x100 a step since it last turned (at most 0x7F steps), its bit 0 `on`; its three words (bits, heading, pitch).
 std::array<int16_t, 3> antennaWords(uint32_t clock, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch,
@@ -155,6 +179,16 @@ struct FrameSnapshot
     std::array<DrawnTrail, kMaxTrails> trails{};
     size_t trailCount = 0;
     size_t trailsLeftOut = 0;
+
+    // The smoke plumes of the object list (DrawnObject::plume); more are counted in `plumesLeftOut`.
+    static constexpr size_t kMaxPlumes = 128;
+    std::array<DrawnPlume, kMaxPlumes> plumes{};
+    size_t plumeCount = 0;
+    size_t plumesLeftOut = 0;
+
+    // The clock of the last picture that drew the player's aircraft (not from its own cockpit): what its gun fired
+    // since shows in the next one that does.
+    uint32_t playerShownClock = 0;
 
     // The map's cells the flight changed, their objects and the units' state words; what does not fit is counted in
     // `cellsLeftOut` (a cell left out is drawn as the map has it).

@@ -3,6 +3,7 @@
 // brought to its loudness, snd08.snd missing as in the game; the engine's tables of FSIM.LBB, their x rising; the
 // original style's first buffers of a flight at the engine's idle and at full power (.claude/docs/audio.md "Tests").
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
+#include "audio/ModernSound.h"
 #include "audio/OriginalSound.h"
 #include "audio/SampleRoutines.h"
 #include "audio/SoundBank.h"
@@ -11,7 +12,10 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -213,5 +217,105 @@ TEST_CASE("sound game: the original style's buffers of the game's engine, idle a
             found = same;
         }
         CHECK(found);
+    }
+}
+
+TEST_CASE("sound game: the weapons', the decoy's and the hits' sounds (10..16) in both styles, a shift quieter")
+{
+    GameSounds sounds;
+    if (!loadGameSounds(sounds))
+    {
+        MESSAGE("REBORN_GAME_DIR not set or its files not found: the game's sounds are not checked");
+        return;
+    }
+    audio::FlightState state;
+    state.playerPlaced = true;
+    state.running = true;
+    state.rpm = {0x1000, 0x1000};
+    for (uint8_t number = 10; number <= 16; ++number)
+    {
+        CAPTURE(number);
+        const std::span<const uint8_t> samples = sounds.bank.sound(number);
+        REQUIRE(samples.size() > 1);
+        for (const uint8_t shift : {uint8_t{0}, uint8_t{1}, uint8_t{3}})
+        {
+            CAPTURE(shift);
+            // The original style: the buffers with the sound asked for less those without are its samples, shifted.
+            std::array<Recorder, 2> outputs;
+            std::array<audio::OriginalSound, 2> original;
+            std::vector<int8_t> heard;
+            for (size_t i = 0; i < 2; ++i)
+            {
+                REQUIRE(original[i].start(sounds.bank, sounds.tables, outputs[i]));
+                original[i].startFlight();
+                for (int k = 0; k < audio::OriginalSound::kSilentBuffers; ++k)
+                {
+                    CHECK(original[i].frame(state));
+                }
+            }
+            original[1].request(sim::SoundRequest{number, shift});
+            const size_t buffers = samples.size() / audio::OriginalSound::kBufferSamples + 8;
+            for (size_t k = 0; k < buffers; ++k)
+            {
+                REQUIRE(original[0].frame(state));
+                REQUIRE(original[1].frame(state));
+                for (size_t i = 0; i < audio::OriginalSound::kBufferSamples; ++i)
+                {
+                    heard.push_back(static_cast<int8_t>(outputs[1].last[i] - outputs[0].last[i]));
+                }
+            }
+            CHECK(original[1].queued() == 0);
+            size_t from = 0;
+            while (from < heard.size() && heard[from] == 0)
+            {
+                ++from;
+            }
+            size_t first = 0; // the sound's own silence at its start
+            while (first < samples.size() && (static_cast<int8_t>(samples[first]) >> shift) == 0)
+            {
+                ++first;
+            }
+            REQUIRE(from >= first);
+            size_t same = 0;
+            for (size_t i = first; i < samples.size() && from - first + i < heard.size(); ++i)
+            {
+                same += heard[from - first + i] == static_cast<int8_t>(static_cast<int8_t>(samples[i]) >> shift);
+            }
+            // (Mixed with a shift the original takes at least a sample more or less at the sound's end.)
+            CHECK(same + 1 >= samples.size() - first);
+
+            // The modern style: the same sound heard, each shift half as loud.
+            std::array<audio::ModernSound, 2> modern;
+            std::array<std::vector<float>, 2> made;
+            for (size_t i = 0; i < 2; ++i)
+            {
+                modern[i].startWithoutOutput(sounds.bank, sounds.tables, audio::ModernSound::kDefaultRate, {});
+                modern[i].startFlight();
+                modern[i].frame(state);
+                if (i == 1)
+                {
+                    modern[i].request(sim::SoundRequest{number, shift});
+                }
+                made[i].resize(audio::ModernSound::kDefaultRate * 6);
+                modern[i].render(made[i]);
+            }
+            double loudest = 0.0;
+            for (size_t i = 0; i < made[0].size(); ++i)
+            {
+                const double apart = std::fabs(double{made[1][i]} - double{made[0][i]});
+                loudest = apart > loudest ? apart : loudest;
+            }
+            int32_t peak = 0;
+            for (const uint8_t sample : samples)
+            {
+                const int32_t level = std::abs(int32_t{static_cast<int8_t>(sample)});
+                peak = level > peak ? level : peak;
+            }
+            const double wanted = static_cast<double>(peak) / 128.0 / static_cast<double>(1 << shift);
+            CAPTURE(loudest);
+            CAPTURE(wanted);
+            CHECK(loudest > wanted * 0.75);
+            CHECK(loudest < wanted * 1.35);
+        }
     }
 }

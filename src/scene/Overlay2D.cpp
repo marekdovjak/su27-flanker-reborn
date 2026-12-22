@@ -42,8 +42,9 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     {
         return;
     }
-    // The cockpit's items at the cockpit picture's offset (a shake would move them a pixel down: none yet).
-    list.setCentre(views.cockpit.pictureX, views.cockpit.pictureY);
+    // The cockpit's items at the cockpit picture's offset, by a shake every other picture a pixel lower.
+    const int16_t lower = views.cockpitLower ? int16_t{1} : int16_t{0};
+    list.setCentre(views.cockpit.pictureX, add(views.cockpit.pictureY, lower));
     list.cockpitLight = pictures.light();
     list.setPart(OverlayPart::Cockpit);
     const OverlayState& state = list.state();
@@ -84,7 +85,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     if (shown.hud)
     {
         drawHud(list, data, inputs, world.game.trigTables());
-        list.hud().subjectId = views.subjectId;
+        list.hud().subjectId = views.subject.id();
     }
     const InstrumentInputs instruments = instrumentInputs(world);
     const bool lookAway = (views.cockpit.state & kCockpitLookAway) != 0;
@@ -239,9 +240,14 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     else
     {
         // The player's aircraft is named by its callsign: none set (the references' runs show none); another
-        // aircraft by its type's name (an aircraft's own name: none set); any other object: planned.
+        // aircraft by its type's name (an aircraft's own name: none set), a weapon by its name; a ground object:
+        // planned (M6e, its views).
         std::string_view name = t.noName.view();
-        if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
+        if (const sim::Weapon* weapon = looked->weapon())
+        {
+            name = weapon->type(world).nameText();
+        }
+        else if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
         {
             const size_t type = static_cast<const sim::Aircraft*>(looked)->typeIndex;
             if (type < world.game.tables.aircraftTypes.size())
@@ -296,8 +302,13 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
         cockpit(list, data, pictures, views, shown, world);
         break;
     case ViewKind::Outside:
-        drawStatusLine(list, data, views.current, world, world.objects.find(views.outside.objectId),
-                       world.game.trigTables());
+        drawStatusLine(list, data, views.current, world, views.outside.object.get(), world.game.trigTables());
+        break;
+    case ViewKind::OutsidePlus:
+        drawStatusLine(list, data, views.current, world, views.outsidePlus.object.get(), world.game.trigTables());
+        break;
+    case ViewKind::ChasePlus:
+        drawStatusLine(list, data, views.current, world, views.chasePlus.object.get(), world.game.trigTables());
         break;
     case ViewKind::None:
         break;
