@@ -125,7 +125,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/InstrumentsOriginalTests.cpp
     unit/fsimcode/SoundOriginalTests.cpp
     unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp
-    unit/fsimcode/FireControlOriginalTests.cpp)
+    unit/fsimcode/FireControlOriginalTests.cpp unit/fsimcode/UnitFireOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
