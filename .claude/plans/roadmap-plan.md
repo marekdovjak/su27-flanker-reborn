@@ -1142,15 +1142,21 @@ The steps:
 1. **The items' tables and their choice** (`data`, `scene`, `sim`): the tables from the player's `FSIM.LBB`, the items
    that show by the pan and the clip, the three values. Checked: units, the frames' first items. Docs: `scene.md`,
    `data.md`, `flight-model.md`.
+   **Done** (2026-12-22).
 2. **The dials, counters and bars** (`scene`): the needles by their tables, the clocks' two needles, the Mach number, the
    fuel and the leading edge's bars, the decoys and the range. Checked: the recorded primitives item by item; x86.
+   **Done** (2026-12-22).
 3. **The attitude ball, the HSI, the variometer, the compass and the readouts far off the front** (`scene`). Checked: as
    2.
+   **Done** (2026-12-22).
 4. **The lamps** (`scene`): the switches', the gear's and the flaps', the warnings', the radar warning's, the stations',
    blinking. Checked: as 2; every bit lit by x86.
+   **Done** (2026-12-22): with 1 to 4 a cockpit view's `allow-final` is 17,159, the radar screen's place.
 5. **The modern picture of 2 to 4** (`render/modern`): the lines as vectors, the glyphs traced, the ball's tape smoothed,
    the lamps on the smoothed panel, the instruments of the side pictures in a wide window. Checked: `modern-agree-*`'s
    `overlay` raised; captures at 4:3 and 16:9. Docs: `render-modern.md`.
+   **Built** (2026-12-22); the `overlay` shares fell instead, seven `modern-agree-*` fail: `decisions.md` "Waiting for
+   Marek".
 6. **The radar screen** (`scene`, both renderers) with the fire control's points it draws (`fc.point*`). Checked: as 2;
    then a cockpit view's `allow-final` is 0. Docs: `scene.md`, `avionics.md`.
 7. **The views F3 to F8** (`scene`): the tower (F3), the ground units (F4), the chase (F6), the ships (F8); the

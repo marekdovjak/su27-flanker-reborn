@@ -39,6 +39,11 @@ bool fontGlyph(std::span<const uint8_t> font, uint8_t glyph, GlyphBitmap& out);
 // A symbol (data's Symbol: a head of five words and its rows, in the file's or the drawing's order); its hot spot in
 // hotX, hotY. False when it does not open or is larger than kMaxSide.
 bool symbolGlyph(std::span<const uint8_t> symbol, GlyphBitmap& out, int32_t& hotX, int32_t& hotY);
+// A part of a picture (its pixels row after row, `drawn` 0 in its gaps): the box's pixels (its last column and row
+// outside) of one index, as a glyph the box's size; those past the picture unset. False when the box is larger than
+// kMaxSide or the picture's pixels are fewer than its size.
+bool colourGlyph(std::span<const uint8_t> pixels, std::span<const uint8_t> drawn, int32_t width, int32_t height,
+                 int32_t left, int32_t top, int32_t right, int32_t bottom, uint8_t index, GlyphBitmap& out);
 
 class GlyphTracer
 {

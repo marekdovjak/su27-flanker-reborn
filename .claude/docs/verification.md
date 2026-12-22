@@ -445,6 +445,26 @@ world), ratchets `overlay` and `overlay-average`. 2026-12-20: the cockpit flight
 99.35 % on average (the HUD's lines and the glyphs' edges antialiased, the HUD a pixel nearer its nose); the status
 line of F2 94.3 to 94.8 % (its glyphs' edges).
 
+2026-12-22, M6e step 5 (the instruments and lamps drawn by both renderers; before, by neither, so their pixels were the
+panel's in both): lower in the seven flights with a cockpit's view, whose ratchets still have the values from before, so
+these seven `modern-agree-*` **fail** until it is decided what they hold (`decisions.md` "Waiting for Marek"):
+
+| Flight | Lowest, average | The ratchets |
+|---|---|---|
+| `AIR1` | 94.77 %, 96.75 % | 94.7, 96.9 |
+| `T_FTOFF_CLIMB` | 98.81 %, 98.93 % | 99.3, 99.3 |
+| `T_FREEF_TURNS` | 98.83 %, 98.90 % | 99.3, 99.3 |
+| `AIR6_ROUTE` | 98.81 %, 98.97 % | 99.2, 99.3 |
+| `KVOTCHUR_TURNS` | 98.76 %, 98.86 % | 99.2, 99.3 |
+| `CAS_1` | 98.21 %, 98.39 % | 98.6, 98.9 |
+| `PINPOINT` | 98.33 %, 98.51 % | 98.8, 98.9 |
+
+What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
+of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the
+modern one, the rest are the needles' and glyphs' antialiased edges and the attitude ball's tape at its unrounded row
+(0 or 1 pixel from classic's rounded down); 180 to 300 more lie within 2 pixels of them. Every other pixel of the overlay
+is as before (but about 40 a picture on the HUD's lines, at most 6 of 255 apart).
+
 2026-12-20, M5 step 6 (the bands, the sun, the ground and the objects), step 5's shares before it:
 
 | Flight | Lowest | Average | Step 5 | What does not agree |

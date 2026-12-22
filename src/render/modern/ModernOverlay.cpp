@@ -2,6 +2,7 @@
 
 #include "data/Picture.h"
 #include "scene/CockpitSides.h"
+#include "scene/Instruments.h"
 #include "scene/OverlayData.h"
 
 namespace reborn::render::modern
@@ -287,7 +288,8 @@ size_t textCount(const scene::OverlayItem& item)
     return n;
 }
 
-constexpr uint16_t kSymbolCode = 0x100;
+constexpr uint32_t kSymbolCode = 0x100;
+constexpr uint32_t kLampCode = 0x80000000u;
 } // namespace
 
 ModernOverlay::~ModernOverlay()
@@ -301,6 +303,7 @@ ModernOverlay::~ModernOverlay()
     delete tracer_;
     delete glyph_;
     delete world_;
+    delete side_;
 }
 
 bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize)
@@ -379,6 +382,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         tracer_ = new scene::GlyphTracer();
         glyph_ = new scene::GlyphBitmap();
         world_ = new scene::OverlayList();
+        side_ = new scene::OverlayList();
         pictureBytes_ = new uint8_t[kMaxPictureBytes];
         pictureIndices_ = new uint8_t[kMaxPicturePixels];
         pictureDrawn_ = new uint8_t[kMaxPicturePixels];
@@ -509,7 +513,8 @@ bool ModernOverlay::place(Cell& c)
     return true;
 }
 
-const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint16_t code, std::span<const uint8_t> bytes)
+const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint32_t code, std::span<const uint8_t> bytes,
+                                               const scene::OverlayItem* lamp)
 {
     for (size_t i = 0; i < cellCount_; ++i)
     {
@@ -529,7 +534,11 @@ const ModernOverlay::Cell* ModernOverlay::cell(const uint8_t* source, uint16_t c
     c->source = source;
     c->code = code;
     bool read = false;
-    if (code == kSymbolCode)
+    if (lamp != nullptr)
+    {
+        read = lampGlyph(*lamp);
+    }
+    else if (code == kSymbolCode)
     {
         read = scene::symbolGlyph(bytes, *glyph_, c->hotX, c->hotY);
     }
@@ -647,7 +656,14 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
         drawLine(item, shiftX, shiftY);
         break;
     case scene::OverlayKind::Polygon:
-        drawPolygon(item);
+        if (item.state.part == scene::OverlayPart::Lamp)
+        {
+            drawLamp(item);
+        }
+        else
+        {
+            drawPolygon(item);
+        }
         break;
     case scene::OverlayKind::Symbol:
         drawSymbol(item, shiftX, shiftY);
@@ -663,7 +679,8 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
 
 void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float shiftY)
 {
-    if (!scissor(item))
+    // A thick line's other lines are in its first.
+    if (item.thick == 0 || !scissor(item))
     {
         return;
     }
@@ -691,7 +708,7 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
     const float s = mapping_.scale;
     const float run = magnitude(dx) > magnitude(dy) ? magnitude(dx) : magnitude(dy);
     const float along = length * 0.5f + 0.5f * s;
-    const float across = 0.5f * item.width * run * s;
+    const float across = 0.5f * item.width * static_cast<float>(item.thick) * run * s;
     const float mx = (x1 + x2) * 0.5f;
     const float my = (y1 + y2) * 0.5f;
     const float ea = along + 1.0f;
@@ -909,6 +926,90 @@ void ModernOverlay::drawSymbol(const scene::OverlayItem& item, float shiftX, flo
     flushGlyphs(item);
 }
 
+// ---- the lamps ----
+
+// The lamp's cell: the source is the front picture's bytes, the code its box's corner (from the cockpit's offset).
+const ModernOverlay::Cell* ModernOverlay::lampCell(const scene::OverlayItem& item)
+{
+    if (front_.empty() || item.cornerCount != 4)
+    {
+        return nullptr;
+    }
+    const uint32_t left = static_cast<uint16_t>(item.corners[0].x) & 0x7FFFu;
+    const uint32_t top = static_cast<uint16_t>(item.corners[0].y);
+    return cell(front_.data(), kLampCode | left << 16 | top, front_, &item);
+}
+
+// A lamp's shape: its box's pixels (the columns both included, the last row not, as a rectangle is filled) of its
+// unlit colour in the front picture. The unlit colours stay in every light, so a shape traced once stays.
+bool ModernOverlay::lampGlyph(const scene::OverlayItem& item)
+{
+    if (!frontExpanded_)
+    {
+        const size_t size = front_.size() < kMaxPictureBytes ? front_.size() : kMaxPictureBytes;
+        for (size_t i = 0; i < size; ++i)
+        {
+            pictureBytes_[i] = front_[i];
+        }
+        data::Picture picture;
+        if (picture.open(std::span<uint8_t>(pictureBytes_, size)) != data::PictureError::None)
+        {
+            return false;
+        }
+        const size_t pixels = static_cast<size_t>(picture.width()) * picture.height();
+        if (pixels == 0 || pixels > kMaxPicturePixels ||
+            !picture.expand(std::span<uint8_t>(pictureIndices_, pixels), std::span<uint8_t>(pictureDrawn_, pixels)))
+        {
+            return false;
+        }
+        const bool hot = picture.form() != data::PictureForm::Plain;
+        frontWidth_ = picture.width();
+        frontHeight_ = picture.height();
+        frontHotX_ = hot ? picture.hotX() : 0;
+        frontHotY_ = hot ? picture.hotY() : 0;
+        frontExpanded_ = true;
+    }
+    const std::span<const uint8_t> indices(pictureIndices_, kMaxPicturePixels);
+    const std::span<const uint8_t> drawn(pictureDrawn_, kMaxPicturePixels);
+    return scene::colourGlyph(indices, drawn, frontWidth_, frontHeight_, item.corners[0].x + frontHotX_,
+                              item.corners[0].y + frontHotY_, item.corners[2].x + 1 + frontHotX_,
+                              item.corners[2].y + frontHotY_, item.state.colour2, *glyph_);
+}
+
+void ModernOverlay::drawLamp(const scene::OverlayItem& item)
+{
+    const Cell* c = lampCell(item);
+    if (c == nullptr || !c->traced || !scissor(item))
+    {
+        return;
+    }
+    const float gx = static_cast<float>(item.state.centreX + item.corners[0].x);
+    const float gy = static_cast<float>(item.state.centreY + item.corners[0].y);
+    vertexCount_ = 0;
+    quad(mapping_.x(gx - 1.0f), mapping_.y(gy - 1.0f), mapping_.x(gx + static_cast<float>(c->width) + 1.0f),
+         mapping_.y(gy + static_cast<float>(c->height) + 1.0f), *c);
+    flushGlyphs(item);
+}
+
+// The instruments for a window that shows the cockpit's sides: chosen by the widened clip and drawn again from what the
+// list's read and kept, the slip balls where the pictures so far left them.
+void ModernOverlay::makeSideInstruments(const scene::CockpitRecord& record, const scene::OverlayData& data)
+{
+    side_->begin(record.instrumentsState);
+    // The list's begin puts the centre at the corner: the pan's again.
+    side_->setCentre(record.instrumentsState.centreX, record.instrumentsState.centreY);
+    if (!record.trig)
+    {
+        return;
+    }
+    const int32_t extra = ceilingOf(mapping_.left / mapping_.scale);
+    side_->setClip(scene::widenedClip(record.instrumentsState.clip, extra));
+    scene::InstrumentState kept = record.instruments;
+    scene::chooseInstruments(side_->state(), record.padlock, kept);
+    scene::drawInstruments(*side_, data, record.attitudeTape, record.inputs, record.lookAway, *record.trig,
+                           scene::SlipBalls::Stay, kept);
+}
+
 // ---- the pictures ----
 
 bool ModernOverlay::makeKept(Kept& kept, const scene::OverlayItem& item)
@@ -919,6 +1020,7 @@ bool ModernOverlay::makeKept(Kept& kept, const scene::OverlayItem& item)
     {
         // Its indices from its bytes (a copy: the picture's opening wants them writable).
         kept.indexBytes = nullptr;
+        frontExpanded_ = false;
         const size_t size = item.picture.size() < kMaxPictureBytes ? item.picture.size() : kMaxPictureBytes;
         for (size_t i = 0; i < size; ++i)
         {
@@ -1082,9 +1184,17 @@ void ModernOverlay::drawPicture(const scene::OverlayItem& item)
     }
     if (found == nullptr)
     {
+        // The same picture moved (the attitude ball's tape) takes its own place again, its indices kept; else a free
+        // one, else the oldest.
         for (Kept& kept : kept_)
         {
-            if (found == nullptr || !kept.used || (found->used && kept.lastFrame < found->lastFrame))
+            if (kept.used && kept.lastFrame != frame_ && kept.bytes == item.picture.data() &&
+                kept.size == item.picture.size())
+            {
+                found = &kept;
+                break;
+            }
+            if (found == nullptr || (found->used && (!kept.used || kept.lastFrame < found->lastFrame)))
             {
                 found = &kept;
             }
@@ -1178,6 +1288,7 @@ bool ModernOverlay::prepareSides(const scene::CockpitRecord& record)
     if (!sameCanvas)
     {
         sideCanvas_ = false;
+        frontExpanded_ = false;
         scene::CockpitScratch scratch;
         scratch.bytes = std::span<uint8_t>(pictureBytes_, kMaxPictureBytes);
         scratch.pixels = std::span<uint8_t>(pictureIndices_, kMaxPicturePixels);
@@ -1262,6 +1373,18 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
     const float sx = report_.shift.x;
     const float sy = report_.shift.y;
 
+    // The instruments for a window wider than 4:3; the lamps' picture (the bytes stay where they are from picture to
+    // picture, but may be another light's: expanded again when a new lamp is wanted).
+    const scene::CockpitRecord& cockpit = list.cockpit();
+    front_ = cockpit.drawn ? cockpit.pictures[0] : std::span<const uint8_t>();
+    frontExpanded_ = false;
+    side_->begin(scene::OverlayState{});
+    const bool wide = cockpit.drawn && mapping_.left >= 1.0f;
+    if (wide)
+    {
+        makeSideInstruments(cockpit, data);
+    }
+
     // Every glyph the items draw in the atlas first, its mipmaps made once.
     const auto prepare = [&](const scene::OverlayItem& item)
     {
@@ -1277,6 +1400,10 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         {
             cell(item.symbol.data(), kSymbolCode, item.symbol);
         }
+        else if (item.kind == scene::OverlayKind::Polygon && item.state.part == scene::OverlayPart::Lamp)
+        {
+            lampCell(item);
+        }
     };
     const auto prepareAll = [&]
     {
@@ -1287,6 +1414,10 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         for (size_t i = 0; i < world_->count(); ++i)
         {
             prepare(world_->item(i));
+        }
+        for (size_t i = 0; i < side_->count(); ++i)
+        {
+            prepare(side_->item(i));
         }
     };
     const uint32_t startsBefore = atlasStarts_;
@@ -1334,9 +1465,8 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         box(view.right + 1, top, last, bottom);
     }
     // The cockpit with its sides (a window wider than 4:3), drawn where the list's cockpit begins in place of the
-    // list's own cockpit pictures.
-    const scene::CockpitRecord& cockpit = list.cockpit();
-    const bool sides = prepareSides(cockpit);
+    // list's own cockpit pictures; its instruments in place of the list's.
+    const bool sides = wide && prepareSides(cockpit);
     report_.sides = sides;
     restoreTarget();
     const auto drawSides = [&](size_t at)
@@ -1344,6 +1474,13 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         if (sides && cockpit.start == at)
         {
             drawKept(sides_);
+        }
+        if (sides && cockpit.instrumentsStart == at)
+        {
+            for (size_t i = 0; i < side_->count(); ++i)
+            {
+                drawItem(side_->item(i), 0.0f, 0.0f);
+            }
         }
     };
     // The world-bound parts that begin at an item, drawn before it.
@@ -1378,7 +1515,8 @@ void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayDat
         {
             continue;
         }
-        if (sides && item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit)
+        if (sides && ((item.kind == scene::OverlayKind::Picture && item.state.part == scene::OverlayPart::Cockpit) ||
+                      (i >= cockpit.instrumentsStart && i < cockpit.instrumentsEnd)))
         {
             continue;
         }

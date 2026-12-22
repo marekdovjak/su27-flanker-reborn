@@ -234,7 +234,7 @@ None of the game's fonts is refused; nothing else changes what a font gives.
 For the modern renderer (`render-modern.md` "The overlay") the fonts' characters and the HUD's symbols are drawn as
 outlines, not pixels. `fontGlyph` takes a converted font's character, `symbolGlyph` a symbol's bitmap and its hot spot
 (`render-classic.md` "Symbols and text") into a `GlyphBitmap` (at most 512 on a side: the HUD's heading ticks are 394
-wide); `GlyphTracer::trace` makes its outline as triangles, the pixels' centres at the integers, y down. The method is
+wide), `colourGlyph` the pixels of one colour in a box of a picture (a cockpit lamp's shape); `GlyphTracer::trace` makes its outline as triangles, the pixels' centres at the integers, y down. The method is
 the remastered shim's `glyph.cpp` (MIT, by the same author), ported without the Windows GDI and without the standard
 library's containers (fixed arrays, on the heap): the glyph split into the parts whose pixels hang together; a part
 with a full 2 x 2 block of pixels (a letter's stroke, an arrow) an area, its outline followed along the pixels' edges,
@@ -304,7 +304,8 @@ reads it.
   frees it. A deliberate fault (the older form's glyphs not transposed) fails it.
 - `tests/unit/scene/GlyphTraceTests.cpp` (every platform, Symbian with A and B included): an empty glyph, one too
   large refused, a lone pixel two triangles, a rectangle exactly its area, a staired diagonal, lines a pixel wide, a
-  circle, each within a pixel both ways; a glyph's bitmap from a converted font and from a symbol.
+  circle, each within a pixel both ways; a glyph's bitmap from a converted font, from a symbol and from a picture's
+  pixels of one colour.
 - `tests/unit/scene/GlyphTraceGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; without it the cases pass with a
   message): every character of the five fonts and every glyph of the HUD's layout traced, each within a pixel both
   ways (above).

@@ -67,4 +67,9 @@ None.
 
 ## Waiting for Marek
 
-Nothing at the moment.
+- **The modern picture's overlay ratchets with the instruments** (M6e step 5, 2026-12-22): the shares of the overlay's
+  pixels that agree with classic's fell by 0.2 to 0.6 % in the seven flights with a cockpit's view, because the needles
+  and glyphs both renderers now draw are antialiased in one and not in the other (`verification.md` "The modern picture
+  against classic flat": the values). The rule is "raised, never lowered", so the ratchets were left and the seven
+  `modern-agree-*` fail. To decide: measure them anew with the instruments (`tests/modern/<flight>.txt`), or another
+  measure for the instruments' pixels.
