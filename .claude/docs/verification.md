@@ -471,7 +471,7 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
 - **The keys**: H at step 8 in every live flight; `S_LEAD_LIVE` `0x1A@160,0x1A@800,0x1B@1600,0x1A@2400` (`0x1A` is [,
   `0x1B` ]: no enemy within the orders' reach, no answer); `SWEEP4_LIVE` `0x1A@2440,0x1A@2520,0x1B@2960,0x1B@3040`, found by
   trial at 8 times (`NO_A2A3` before it: nobody there carries a missile, so nobody takes a target).
-- **Their noise**: each step's `time.ms`; every other field the same in both runs of each but three tracks':
+- **Their noise**: each step's `time.ms`; every other field the same in both runs of each but four tracks':
   - `T_S300` from step 5,441 and `T_DSHIP` from 7,856: the ground radar's point (`fc.point*`), which the picture
     writes, as `SHIP1`'s at 8 times ("M6c's references").
   - `ROCKETS` and `PGM_1`: where a weapon met the ground (`ROCKETS` its objects 49 and 58 from steps 466 and 488,
