@@ -138,6 +138,9 @@ _Last updated: 2026-12-19_
 - **M6a step 5 — AI aircraft made and flying**: ✅ Done (2026-12-21). Made by the spawn with the flight's links, their
   step, both moves (128 Hz included), the route; `AIR6_ROUTE` to the trails (1,201), `AIR6` to 57 (its AI to 1,546); the
   routines agree with the original's (x86). `sim.md` "AI aircraft".
+- **M6a step 6 — the route modes**: ✅ Done (2026-12-22). Take-off, landing, formation, wingmen let go, the destroyed dive,
+  the flight's messages (the player's Home, End, Insert, Delete too); `KVOTCHUR_TURNS` whole, `KVOTCHUR` 1,857 (M6d),
+  `AEROS_D` 772 (M6c), `SHOW_96` 4,993 (a draw not the AI's; its AI to 6,645, the relief's line of sight); x86 agree.
 
 ## M0: the Symbian question
 
@@ -859,7 +862,8 @@ units", "The sides' contacts", "The mission's targets, hits and craters", "AI ai
 formation's keeping of its place, the terrain, the fuel, the flight's links) and a ground unit's existence and its
 sensor's search (what it sees, reported to its side's contacts and to the aircraft it sees); M6b what each does with
 what it sees: the target's choice, the combat modes (air combat, attack, rockets, missile defence, the AWACS), the
-formation's engaging, the orders and the radio, a unit's targets, fire channels and launches. An AI aircraft whose
+formation's engaging, the attack orders and the radio, a unit's targets, fire channels and launches (the flight's
+route orders, rejoin and close formation, and their keys, came with M6a step 6, whose formation answers them). An AI aircraft whose
 task patrols (CAP, sweep, escort) flies air combat at a turning point: M6b. The weapons they fire are M6c's, a hit
 M6d's. A track's first difference in M6b's systems is an AI aircraft's or a unit's first target.
 
