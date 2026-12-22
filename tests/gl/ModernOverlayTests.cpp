@@ -1,8 +1,9 @@
 // The modern renderer's 2D overlay (.claude/docs/render-modern.md "The overlay"; its mapping and the HUD's anchor
 // without a context: tests/unit/render/OverlayLayoutTests.cpp): the HUD's angles and its attitude at a moment, and the
 // list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's
-// glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9 and 21:9 (pictures the test writes) the same in every pixel as the three
-// pictures drawn as one, the sides covered, and 4:3 unchanged.
+// glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9
+// and 21:9 (pictures the test writes) the same in every pixel as the three pictures drawn as one, the sides covered,
+// and 4:3 unchanged.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -38,9 +39,9 @@ bool near1(float a, float b, float within)
 scene::ViewCamera pitchedCamera(int32_t y, int16_t sine, int16_t cosine)
 {
     scene::ViewCamera camera;
-    camera.pose.axes.axis[0] = {0x4000, 0, 0};                                     // right
+    camera.pose.axes.axis[0] = {0x4000, 0, 0};                                                  // right
     camera.pose.axes.axis[1] = {0, static_cast<int16_t>(-cosine), static_cast<int16_t>(-sine)}; // down
-    camera.pose.axes.axis[2] = {0, static_cast<int16_t>(-sine), cosine};           // ahead
+    camera.pose.axes.axis[2] = {0, static_cast<int16_t>(-sine), cosine};                        // ahead
     camera.pose.position = {1000, y, 2000};
     camera.rect.set(0, 0, 640, 480);
     camera.corners = scene::cockpitCorners(camera.rect, 100, 100);
@@ -63,7 +64,8 @@ TEST_CASE("modern overlay: the HUD's angles of axes as the simulation's, its att
     std::array<uint16_t, fixed::TrigTables::kArctangentEntries> arctangent{};
     for (size_t i = 0; i < arctangent.size(); ++i)
     {
-        arctangent[i] = static_cast<uint16_t>(std::atan(static_cast<double>(i) / 256.0) * 8192.0 / 3.14159265358979323846 + 0.5);
+        arctangent[i] =
+            static_cast<uint16_t>(std::atan(static_cast<double>(i) / 256.0) * 8192.0 / 3.14159265358979323846 + 0.5);
     }
     const fixed::TrigTables trig{sine, arctangent};
     for (const std::array<int32_t, 3> angles :
@@ -99,8 +101,8 @@ TEST_CASE("modern overlay: the HUD's angles of axes as the simulation's, its att
     step.pitch = 0x100;
     step.bank = 0x1FF0;
     step.directorBank = 7.0f;
-    const scene::HudAttitude moved = modern::attitudeAt(step, scene::smooth::stepPose(from, {}).axes,
-                                                        scene::smooth::stepPose(to, {}).axes);
+    const scene::HudAttitude moved =
+        modern::attitudeAt(step, scene::smooth::stepPose(from, {}).axes, scene::smooth::stepPose(to, {}).axes);
     CHECK(near1(moved.heading, 0x4100, 4.0f));
     CHECK(near1(moved.pitch, 0x180, 4.0f));
     CHECK(near1(moved.bank, 0x2010, 4.0f));
@@ -175,7 +177,8 @@ struct Overlaid
     // The pixel (x, y from the top) as an RGB.
     data::Rgb pixel(int32_t x, int32_t y) const
     {
-        const size_t i = (static_cast<size_t>(height - 1 - y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
+        const size_t i =
+            (static_cast<size_t>(height - 1 - y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
         return data::Rgb{rgba[i], rgba[i + 1], rgba[i + 2]};
     }
 
