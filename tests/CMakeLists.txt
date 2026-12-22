@@ -221,7 +221,8 @@ if(TARGET trace-diff)
   # noise list (verification.md "The reference flights"); M6a's references the same way ("M6a's references"). Local
   # material in REBORN_TRACES_DIR, never committed; without the folder each test is reported as skipped.
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS
-      AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS)
+      AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
+      AIR6_LANDING SHIP1_LIVE)
     add_test(NAME reference-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferencePair.cmake)
@@ -423,7 +424,8 @@ endif()
 # app's files and log). Without the game or the references each test is reported as skipped.
 if(TARGET reborn-headless AND TARGET trace-diff)
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES
-      AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS)
+      AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
+      AIR6_LANDING SHIP1_LIVE)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}

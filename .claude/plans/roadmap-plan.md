@@ -144,7 +144,9 @@ _Last updated: 2026-12-19_
   the flight's messages (the player's Home, End, Insert, Delete too); `KVOTCHUR_TURNS` whole, `KVOTCHUR` 1,857 (M6d),
   `AEROS_D` 772 (M6c), `SHOW_96` 4,993 (a draw not the AI's; its AI to 6,645, the relief's line of sight); x86 agree.
 - **M6a step 7 — the AI in live flight**: ✅ Done (2026-12-22). An audit: every live branch of M6a's systems was built;
-  the final, the landing, the player-led formation and a sensor made checked by x86; two live flights planned. `sim.md`.
+  the final, the landing, the player-led formation and a sensor made checked by x86. `sim.md`.
+  Its two live references recorded (2026-12-22): `AIR6_LANDING` to 13,648 (the drag chute, M6d; whole with it noised),
+  `SHIP1_LIVE` to 1,328 (M6b's targets). `verification.md` "M6a's live flights".
 - **M6a step 8 — trails**: ✅ Done (2026-12-22). The trail object, its step and origin, its store; the T key's smoke;
   `AIR6_ROUTE` whole; x86 agree. Missiles' and engines' trails with M6c, M6d; drawn in step 9. `sim.md` "Trails".
   With step 4 merged `SHIP1` agrees to 694 and `SWEEP1` to 70, their AI aircraft included (M6c's first).
