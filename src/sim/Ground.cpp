@@ -3,6 +3,7 @@
 #include "core/FixedMath.h"
 #include "core/Pose.h"
 
+#include <initializer_list>
 #include <utility>
 
 namespace reborn::sim
@@ -137,7 +138,7 @@ int16_t segmentHitsBox(const TerrainPoint& min, const TerrainPoint& max, const T
             t = at;
         }
     }
-    for (const auto [axis, bit] : {std::pair<size_t, uint8_t>{0, kBelow0}, {1, kBelow1}, {2, kBelow2}})
+    for (const auto& [axis, bit] : {std::pair<size_t, uint8_t>{0, kBelow0}, {1, kBelow1}, {2, kBelow2}})
     {
         if ((toCode & bit) == 0)
         {
