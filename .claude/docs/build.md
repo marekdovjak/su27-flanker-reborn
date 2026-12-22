@@ -465,8 +465,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   `app-play*`, `app-capture-*`) run one at a time on each card at any `-j` (`tests/CMakeLists.txt`): with
   `REBORN_TEST_GPUS=2` (the default on Windows where `nvidia-smi` is found: Optimus, an integrated and an NVIDIA card)
   they alternate between the two cards, each with its lock (`gpu-0`, `gpu-1`) and the card chosen by NVIDIA's
-  `SHIM_MCCOMPAT` (`0x800000000` the integrated, `0x800000001` the NVIDIA); with `1`, one lock `gpu`. A new such
-  test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
+  `SHIM_MCCOMPAT` (`0x800000000` the integrated, `0x800000001` the NVIDIA); with `1`, one lock `gpu`. The
+  `modern-agree-*` tests always run on the integrated card, where their ratchets were measured: the two drivers draw
+  a few of the modern ground's polygons near the camera apart, so a test the alternation moved to the other card
+  could fall below its ratchet without any change of the code (`KVOTCHUR_TURNS-outside`: 95.61 % on average on the
+  integrated card, 95.48 % on the NVIDIA, 2026-12-23). A new such test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
 - **A locked session stalls the window's flights in real time**: with the screen locked (at night; `LogonUI.exe`
   runs) Windows presents nothing, so a window flight without `--display-clock` (`app-window-press`, `-keys`,
   `-capture`, `-report`) never reaches its pictures and ends at its minute's timeout; `WindowFlight.cmake` then says the
