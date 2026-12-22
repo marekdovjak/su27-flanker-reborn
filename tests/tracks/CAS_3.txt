@@ -1,0 +1,4 @@
+# CAS_3: the demo track CAS_3.TRK played (FM10): the ground mode at step 42, four RBK-500 cluster bombs (M6c). 356:
+# the first bomb leaves its station (M6c step 5).
+args --play CAS_3.TRK
+until 356

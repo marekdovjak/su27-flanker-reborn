@@ -330,55 +330,85 @@ original's eight places; the sides above 4 never have a table):
 | `contacts.<side>.count` | `i32` | its table's entries in use; -1 while the side has no table |
 | `contacts.<side>.hash` | `u32` | FNV-1a (32 bits, from `0x811C9DC5`, prime `0x01000193`) over its entries in use (id not 0) in the table's order, each as its values one after another, little-endian: the id (16 bits), the clock it was last seen at (32), its position `x`, `y`, `z` (32 each), its marks (16: 1 another side's aircraft, 2 its own side's, 4 the fire control's, 8 with a heading) and its heading (16); `0x811C9DC5` for none, 0 with no table |
 
-The still objects (`sim.md` "Ground objects and units") stay out of the trace: the ids of the objects after them and
-the frames check them.
+The still objects (`sim.md` "Ground objects and units") and the hits on the map are step fields of M6c ("The
+avionics' and the weapons' fields").
 
 ### The avionics' and the weapons' fields
 
-**Planned** (M6c step 1, `roadmap-plan.md`): the recorder writes them, this program's simulation as M6c's steps land,
-named so that `trace-diff` names the player's first wrong avionics value or a weapon's (`avionics.md`, `weapons.md`).
-The types are the widths the original keeps; an object reference is the id it holds (0 none); a field of another
-class's object is 0.
+The player's avionics, its stations and decoys, the still objects and the hits on the map as step fields after the
+sides' contacts; the weapons', the effects' and the smoke plumes' own state, every object's ECM byte and an aircraft's
+stations as object fields after the trails' (M6c step 1). The recorder writes them from M6c step 1 (**verified**
+2026-12-22: every older field of every flight recorded again the same as before), this program's simulation as M6c's
+steps land, named so that `trace-diff` names the player's first wrong avionics value or a weapon's (`avionics.md`,
+`weapons.md`). The types are the widths the original keeps; the meanings **read**; an object reference is the id it
+holds (0 none); a field of another class's object is 0. A hash is FNV-1a as the sides' contacts' (from `0x811C9DC5`,
+the values one after another, little-endian; `0x811C9DC5` for none).
 
-Step fields, after the contacts:
+Step fields:
 
 | Name | Type | What |
 |---|---|---|
-| `fc.master_mode`, `nav.mode` | `i32` | the master mode (0 НАВ .. 5 ШЛЕМ) and НАВ's submode |
-| `fc.flags`, `fc.radar_mode`, `fc.aim_mode` | `u16`, `u8`, `u8` | the radar's and the EOS's bits, the gun mode, the ripple; the two modes |
-| `fc.contact_count`, `fc.current_contact`, `fc.contacts.hash` | `i16`, `i16`, `u32` | the contacts in use, the current one, FNV-1a (as the sides' contacts) over each contact's id and blip |
-| `fc.target`, `fc.ground_target` | `u16` | the lock's and the aim point's object |
-| `fc.scan_clock`, `fc.last_shot_clock` | `u32` | the next scan's and the last shot's clock |
-| `fc.direction.*`, `fc.distance`, `fc.closing_speed`, `fc.crossing_rate`, `fc.aspect`, `fc.off_nose` | `i16`, `i32`, `i16` | to the target or the aim point |
-| `fc.min_range`, `fc.max_range`, `fc.flight_time`, `fc.can_fire` | `i16`, `i16`, `i32`, `i16` | the weapon's zone, the time of flight, may fire |
-| `fc.azimuth`, `fc.elevation`, `fc.zone.*`, `fc.mark.*`, `fc.aim_mark.*`, `fc.look.*` | `i16` | the target's body angles, its place in the zone, the HUD's marks, the look angles |
-| `fc.target_filter`, `fc.ground_step`, `fc.point_seen`, `fc.point.*`, `fc.cursor.*`, `fc.point_angles.*` | `i16`, `i32` | the seeker's kinds; the ground radar |
-| `fc.line_of_sight`, `fc.seeker_limit`, `fc.seeker_axis.*`, `fc.aim_point.*` | `i16`, `i32` | the seeker |
-| `fc.rounds`, `fc.ready_stations`, `fc.selected_stations`, `fc.hud_symbols` | `i16`, `u16`, `u16`, `u32` | the selection; what the HUD is asked to show |
-| `nav.landing_phase`, `nav.airfield`, `nav.leg_course`, `nav.director.bank`, `.pitch` | `i32`, `i16` | the landing's phase, the home airfield, the HSI's leg, the director |
-| `nav.wanted.speed`, `.altitude`, `.course`, `nav.altitude_error`, `nav.distance`, `nav.course_error`, `nav.localizer`, `nav.glide_path`, `nav.lateral`, `nav.flare_timer` | `i16`, `i32` | what it steers to and how far off |
-| `player.stations.selected`, `player.stations.selected_station` | `i16` | the selected weapon's type (0 none) and station |
-| `player.decoys.count`, `player.decoys.next_clock` | `i32` | the decoys left and when the next may go |
-| `player.ecm` | `u8` | the player's ECM byte (the key, the pod, the level) |
-| `still.count`, `still.hash` | `i32`, `u32` | the still objects in the world and FNV-1a over each one's id, kind, flags and health in their list's order: a still object damaged or destroyed |
+| `fc.master_mode` | `i32` | the master mode: 0 НАВ, 1 ДВБ, 2 БВБ, 3 ЗЕМЛЯ, 4 ФИ0, 5 ШЛЕМ |
+| `nav.mode` | `i32` | НАВ's submode: 0 none, 1 the route, 2 the return, 3 the landing |
+| `fc.flags` | `u16` | 4 the radar on, 8 the gun mode, `0x10` the radar searching, `0x20` the EOS on, `0x40` the EOS searching, `0x80` the ripple |
+| `fc.radar_mode`, `fc.aim_mode` | `u8` | the radar's mode (0 off, 1 search, 2 close combat, 3 track, 4..6 the ground radar's start, cursor and lock) and the aim mode (1..10 by the weapon, 11 nothing selected) |
+| `fc.contact_count`, `fc.current_contact` | `i16` | the fire control's contacts in use and the current one |
+| `fc.contacts.hash` | `u32` | over its contacts in use (the first `fc.contact_count` of its ten), each the contact's id, its blip's y and x (16 bits each) |
+| `fc.target`, `fc.ground_target` | `u16` | the locked target and the aim point's object |
+| `fc.scan_clock`, `fc.last_shot_clock` | `u32` | the clock of the next scan and of the last shot |
+| `fc.direction.x`, `.y`, `.z` | `i16` | to the target or the aim point, a unit vector (`0x4000` = 1) |
+| `fc.distance` | `i32` | to it (also the slant range ahead) |
+| `fc.closing_speed`, `fc.crossing_rate`, `fc.aspect`, `fc.off_nose` | `i16` | the radar's closing speed, the line of sight's rate, the target's aspect, the cosine of the direction off the nose |
+| `fc.min_range`, `fc.max_range` | `i16` | the selected weapon's zone |
+| `fc.flight_time` | `i32` | the time of flight (its two 16-bit halves as one) |
+| `fc.can_fire` | `i16` | may fire |
+| `fc.azimuth`, `fc.elevation` | `i16` | the direction in the body axes (a TV or laser seeker's, steered by the keys) |
+| `fc.zone.azimuth`, `.elevation`, `fc.mark.azimuth`, `.elevation`, `fc.aim_mark.x`, `.y` | `i16` | the direction in the search zone, the HUD's aim mark, the gun's and the bombs' mark |
+| `fc.look.azimuth`, `.elevation` | `i16` | where the pilot looks (the cockpit view's, a track's own) |
+| `fc.target_filter`, `fc.ground_step`, `fc.point_seen` | `i16` | the kinds a seeker looks for; the ground radar's step; the ground point hit and seen |
+| `fc.point.x`, `.y`, `.z` | `i32` | the ground radar's point |
+| `fc.cursor.x`, `.y`, `fc.point_angles.azimuth`, `.elevation` | `i16` | the ground radar's cursor; the point's body angles |
+| `fc.line_of_sight`, `fc.seeker_limit` | `i16` | the aim point seen; the highest elevation the seeker is steered to |
+| `fc.seeker_axis.x`, `.y`, `.z` | `i16` | the seeker's axis in the body axes |
+| `fc.aim_point.x`, `.y`, `.z` | `i32` | where the seeker's axis meets the ground |
+| `fc.rounds`, `fc.ready_stations`, `fc.selected_stations` | `i16`, `u16`, `u16` | what the selection still fires; a bit per station |
+| `fc.hud_symbols` | `u32` | what the aim mode asks the HUD to show this step |
+| `nav.landing_phase` | `u8` | the landing's phase (1 to the threshold, 2 the glide path, 3 the flare) |
+| `nav.airfield`, `nav.leg_course` | `i16`, `u16` | the home airfield; the leg's compass course |
+| `nav.director.bank`, `.pitch` | `i16` | the director |
+| `nav.wanted.speed`, `.altitude_m`, `.course` | `i16`, `i16`, `u16` | what it steers to (the altitude in metres) |
+| `nav.wanted.altitude`, `nav.altitude_error`, `nav.distance` | `i32` | the altitude it steers to, how far off, the distance |
+| `nav.course_error`, `nav.localizer`, `nav.glide_path` | `i16` | the course's error, the deviation bars |
+| `nav.lateral`, `nav.flare_timer` | `i32` | the landing's lateral offset and its flare's timer |
+| `player.stations.selected`, `player.stations.selected_station` | `u8`, `i16` | the selected weapon's index (`data.md`'s weapon types; 0 none) and its station |
+| `player.decoys.count`, `player.decoys.next_clock` | `i32` | the decoys left and the clock of the next drop allowed |
+| `player.ecm` | `u8` | the player's ECM byte (the jamming level, the bits of a change to send) |
+| `still.count`, `still.hash` | `i32`, `u32` | the still objects in their list's order; the hash over each one's id (16 bits), kind, flags and health (32 each): one damaged or destroyed |
+| `map.hits.count`, `map.hits.hash` | `i32`, `u32` | the hits on the map the explosions keep for the debriefing, newest first; the hash over each one's position `x`, `y`, `z` (32 each), damage and radius (16 each) and clock (32) |
+| `map.craters.count`, `map.craters.hash` | `i32`, `u32` | the objects the explosions put on the map (craters, wrecks), newest first; the hash over each one's kind (16 bits), position (32 each) and clock (32); not its heading, the exploding weapon's, which no weapon sets (what memory held: two runs differ) |
 
 Object fields, after the trails':
 
 | Name | Type | What |
 |---|---|---|
 | `ecm` | `u8` | the object's ECM byte (every object) |
-| `stores.emptied`, `stores.hash` | `u16`, `u32` | an aircraft's stations emptied and FNV-1a over the 12 counts and weapon types |
-| `weapon.type`, `weapon.shooter`, `weapon.age`, `weapon.lifetime` | `u8`, `u16`, `i32` | a shell's, rocket's, bomb's or missile's type, shooter, age and time left |
-| `weapon.fine.*` | `i32` | a shell's or rocket's fine velocity; a bomb's vertical one in `.y` |
-| `weapon.collision.countdown`, `.flags`, `.ground_in`, `.tile_objects_in`, `.objects_in` | `i16`, `u8` | its collision check |
-| `bomb.state`, `bomb.direction.*`, `bomb.terminal_vy`, `bomb.pitch_rate`, `bomb.deceleration`, `bomb.horizontal_speed`, `bomb.slow_steps`, `bomb.release.*` | `i16`, `i32` | a bomb's curve |
-| `missile.state`, `missile.target`, `missile.owner`, `missile.target_distance`, `missile.hold_height`, `missile.terrain_in`, `missile.motor` | `u16`, `i32` | a missile's guidance; `missile.motor` its motor table's entry index |
-| `effect.age`, `effect.lifetime`, `effect.scale`, `effect.drag`, `effect.fine.*` | `i32` | an effect's (decoys, the drag chute, dropped stores, the hits' effects) |
-| `plume.object`, `plume.size`, `plume.age` | `u16`, `i16`, `i16` | a smoke plume's |
+| `stores.emptied`, `stores.hash` | `u16`, `u32` | an aircraft's stations emptied (a bit each) and the hash over its 12 stations, each the count (16 bits) and the weapon's index (8; 0 empty) |
+| `weapon.type`, `weapon.shooter`, `weapon.created` | `u8`, `u16`, `u32` | a shell's, rocket's, bomb's or missile's weapon index, its shooter's id and the clock it was made at |
+| `weapon.age`, `weapon.lifetime` | `i32` | a bomb's or a missile's age; a shell's or rocket's steps left |
+| `weapon.fine.x`, `.y`, `.z` | `i32` | a shell's or rocket's velocity `<< 14`; a bomb's vertical one in `.y` |
+| `weapon.collision.countdown`, `.flags`, `.ground_in`, `.tile_objects_in`, `.objects_in` | `i16`, `u8` | its collision check (as `ai.collision.*`) |
+| `bomb.state`, `bomb.direction.x`, `.y`, `.z` | `i16` | 0 falling, 1 under its parachute, 2 the BetAB's rocket; where it travels |
+| `bomb.terminal_vy`, `.pitch_rate`, `.deceleration`, `.horizontal_speed`, `.slow_steps`, `bomb.release.x`, `.z` | `i32` | its curve |
+| `missile.state`, `missile.target`, `missile.owner` | `u16` | 1 the sun, 2 lost, 4 the target to warn, 8 gone off, `0x10` a point on the ground; the target's and the guide's ids |
+| `missile.target_distance`, `.hold_height`, `.terrain_in`, `.motor` | `i32` | its guidance; `missile.motor` its motor table's entry index |
+| `effect.age`, `.lifetime`, `.scale`, `.drag` | `i32` | an effect's (decoys, the drag chute, dropped stores, the hits' smoke, fire and debris) |
+| `effect.fine.x`, `.y`, `.z` | `i32` | its velocity `<< 14`; 0 for an effect that never moves (`drag` below 0: the original never sets it) |
+| `plume.object`, `plume.size`, `plume.age` | `u16`, `i16`, `i32` | a smoke plume's object (0 one at a point), its size and its age (below 0 a delay) |
 
-What the drawing writes stays out (the projectile's and the effects' state words are the picture's). The tracks are
-recorded at 8 times the speed and once at the normal speed too: the ground point and the sun are the picture's
-(`avionics.md` "What the picture writes").
+What the drawing writes stays out (the weapons' and the effects' state words are the picture's). Left out too: a
+weapon type's own tables (`data`'s, M6c step 2), the damage of the map's own objects (only their entries keep it: the
+hits that cause it are `map.hits.*`, their destruction's plumes and effects are objects), the debriefing's events
+(M6d).
 
 ## Versions and how the format grows
 
