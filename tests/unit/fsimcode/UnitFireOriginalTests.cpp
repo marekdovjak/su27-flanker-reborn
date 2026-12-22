@@ -636,7 +636,8 @@ struct Leaning
     bool sam = false;
     int32_t channelsMost = 3; // a combat unit's
     int32_t mountsMost = 4;
-    bool scan = true;         // the sensor's countdown run out now and then
+    int32_t slotsUsed = 65;   // the chance of a slot with a target
+    bool near = false;        // the targets within a few km
 };
 
 // A scene in this code's world and the same in the original's layouts.
@@ -759,7 +760,7 @@ public:
         m.flags |= static_cast<uint32_t>(r.range(0, 0x7FF)) & ~0xAu & ~0x1u;
         m.ecm = r.chance(25) ? static_cast<uint8_t>(r.next()) : uint8_t{0};
         m.pose.axes = anyAxes(r);
-        const int32_t reach = r.chance(50) ? 200000 : 1300000;
+        const int32_t reach = leaning_.near || r.chance(50) ? 200000 : 1300000;
         m.pose.position = {about.x + r.range(-reach, reach),
                            r.chance(70) ? r.range(0, 0x40000) : r.range(-200, 34000),
                            about.z + r.range(-reach, reach)};
@@ -874,7 +875,7 @@ public:
     // A slot's random state: its target, now and then the player's or none.
     void randomSlot(Random& r, ChannelTarget& slot, const GroundObject& owner, int32_t mounts)
     {
-        if (!r.chance(65))
+        if (!r.chance(static_cast<uint32_t>(leaning_.slotsUsed)))
         {
             return;
         }
@@ -936,7 +937,8 @@ public:
         return u;
     }
 
-    // A slot that fires has its mount on its target, mostly.
+    // As the game leaves them: a mount serves one slot at most, a slot that fires has its mount, on its target (the
+    // original reads through a mount without one), others now and then have their targets of their own.
     void consistentMounts(Random& r, GroundObject& u)
     {
         for (size_t m = 0; m < u.mountCount; ++m)
@@ -947,11 +949,26 @@ public:
                 mount.target.set(anyTarget(r));
             }
         }
+        std::array<bool, 16> taken{};
         for (size_t i = 0; i < u.channelCount; ++i)
         {
             for (ChannelTarget& slot : world_->unitChannel(u.firstChannel + i).targets)
             {
-                if (slot.used() && slot.mount >= 0 && slot.phase != Phase::Choose && r.chance(95))
+                if (!slot.used())
+                {
+                    continue;
+                }
+                if (slot.mount >= 0)
+                {
+                    const size_t m = static_cast<size_t>(slot.mount);
+                    slot.mount = taken[m] ? -1 : slot.mount;
+                    taken[m] = true;
+                }
+                if (slot.phase == Phase::Fire && slot.mount < 0)
+                {
+                    slot.phase = Phase::Wait;
+                }
+                if (slot.mount >= 0 && slot.phase != Phase::Choose && (slot.phase == Phase::Fire || r.chance(95)))
                 {
                     world_->unitMount(u.firstMount + static_cast<size_t>(slot.mount)).target.set(slot.target.get());
                 }
@@ -961,9 +978,9 @@ public:
 
     // A SAM site: its radars (a track radar, a launcher radar, a search and track radar), its launchers, its search
     // radar or its side's contacts; every slot and launcher in a random state.
-    GroundObject& samScene(Random& r)
+    GroundObject& samScene(Random& r, const Leaning& leaning = Leaning{})
     {
-        leaning_ = Leaning{};
+        leaning_ = leaning;
         leaning_.sam = true;
         const Vector3i at{r.range(-3000000, 3000000), r.range(-50, 3000), r.range(-3000000, 3000000)};
         const uint8_t side = static_cast<uint8_t>(r.range(0, 3));
@@ -1001,7 +1018,9 @@ public:
             for (int32_t n = 0; n < site.radarCount && launcher == nullptr; ++n)
             {
                 GroundObject* radar = site.radars[static_cast<size_t>(n)];
-                if (radar != nullptr && radar->unitClass == GroundClass::LauncherRadar && r.chance(30))
+                // (Each unit once, as the link finds it.)
+                const bool listed = std::find(site.launchers.begin(), site.launchers.end(), radar) != site.launchers.end();
+                if (radar != nullptr && radar->unitClass == GroundClass::LauncherRadar && !listed && r.chance(30))
                 {
                     launcher = radar;
                 }
@@ -1022,7 +1041,7 @@ public:
         // The side's contacts.
         SideContacts& table = world_->contacts.forSide(*world_, side);
         world_->events.clear();
-        table.made = r.chance(85);
+        table.made = true; // (the original reads a side's table without asking whether it has one)
         table.entries = {};
         table.count = 0;
         for (SideContact& entry : table.entries)
@@ -1040,7 +1059,8 @@ public:
             entry.seen = r.next();
             ++table.count;
         }
-        // The slots of the radars' channels, the launchers' targets.
+        // The slots of the radars' channels (a launcher serves one at most), the launchers' targets.
+        std::array<bool, 12> launcherTaken{};
         for (int32_t i = 0; i < site.radarCount; ++i)
         {
             const GroundObject* radar = site.radars[static_cast<size_t>(i)];
@@ -1053,17 +1073,50 @@ public:
             {
                 ChannelTarget& slot = channel.targets[static_cast<size_t>(n)];
                 randomSlot(r, slot, site, site.launcherCount);
+                if (slot.used() && slot.mount >= 0)
+                {
+                    const size_t m = static_cast<size_t>(slot.mount);
+                    slot.mount = launcherTaken[m] ? -1 : slot.mount;
+                    launcherTaken[m] = true;
+                }
+                if (slot.used() && slot.mount < 0 && (slot.phase == Phase::Fire || slot.phase == Phase::Flying))
+                {
+                    slot.phase = Phase::Wait;
+                }
+                // (The scan frees a slot whose time ran out through its launcher without asking whether the site still
+                // has it: the original's fault. Such a slot has its launcher here.)
+                if (slot.used() && slot.mount >= 0 && slot.timer < 0 &&
+                    site.launchers[static_cast<size_t>(slot.mount)] == nullptr)
+                {
+                    slot.mount = -1;
+                }
                 // A slot that fires or waits on its launch has its launcher (the original reads through none).
                 if (slot.used() && slot.mount >= 0 && (slot.phase == Phase::Fire || slot.phase == Phase::Flying) &&
                     site.launchers[static_cast<size_t>(slot.mount)] == nullptr)
                 {
                     slot.phase = r.chance(50) ? Phase::Choose : Phase::Wait;
                 }
-                if (slot.used() && slot.mount >= 0 && slot.phase != Phase::Choose && r.chance(95) &&
+                if (slot.used() && slot.mount >= 0 && slot.phase != Phase::Choose &&
+                    (slot.phase == Phase::Fire || r.chance(95)) &&
                     site.launchers[static_cast<size_t>(slot.mount)] != nullptr)
                 {
                     UnitMount& mount = world_->unitMount(site.launchers[static_cast<size_t>(slot.mount)]->firstMount);
                     mount.target.set(slot.target.get());
+                }
+            }
+        }
+        // A launcher a slot fires with or waits on is mostly still there: once let go by another slot's choice the
+        // original reads through none.
+        for (int32_t i = 0; i < site.radarCount; ++i)
+        {
+            const GroundObject* radar = site.radars[static_cast<size_t>(i)];
+            for (int32_t n = 0; radar != nullptr && n < world_->unitChannel(radar->firstChannel).slots; ++n)
+            {
+                const ChannelTarget& slot = world_->unitChannel(radar->firstChannel).targets[static_cast<size_t>(n)];
+                if (slot.used() && slot.mount >= 0 && (slot.phase == Phase::Fire || slot.phase == Phase::Flying) &&
+                    r.chance(97))
+                {
+                    site.launchers[static_cast<size_t>(slot.mount)]->flags |= kObjectAlive;
                 }
             }
         }
@@ -2408,4 +2461,172 @@ TEST_CASE("unit fire, the original's: a mount's reload")
         scene->compareAll(c);
     }
     c.check();
+}
+
+// ---- 3. A unit's step ----
+
+namespace
+{
+// What a step did, counted over the scenes: each part some times at least.
+struct StepParts
+{
+    uint64_t taken = 0;   // a contact taken into a slot
+    uint64_t chosen = 0;  // a mount or launcher chosen
+    uint64_t fired = 0;   // an object made
+    uint64_t reloads = 0; // a reload asked for
+    uint64_t freed = 0;   // a slot freed
+    uint64_t given = 0;   // a slot gave up its tries (phase Wait)
+
+    void count(const std::vector<std::pair<const SimObject*, Phase>>& before, const std::vector<ChannelTarget*>& slots,
+               const World& w)
+    {
+        for (size_t i = 0; i < slots.size(); ++i)
+        {
+            const ChannelTarget& slot = *slots[i];
+            taken += before[i].first == nullptr && slot.used() ? 1 : 0;
+            freed += before[i].first != nullptr && !slot.used() ? 1 : 0;
+            chosen += before[i].first != nullptr && before[i].second == Phase::Choose && slot.phase == Phase::Fire ? 1 : 0;
+            given += before[i].second == Phase::Fire && slot.phase == Phase::Wait ? 1 : 0;
+        }
+        fired += told().added.empty() ? 0 : 1;
+        reloads += w.events.first() != nullptr ? 1 : 0;
+    }
+    void check(const char* name) const
+    {
+        MESSAGE(std::string(name) << ": " << taken << " contacts taken, " << chosen << " mounts chosen, " << fired << " shots, "
+                     << reloads << " reloads, " << freed << " slots freed, " << given << " tries given up");
+        CHECK(taken > 0);
+        CHECK(chosen > 0);
+        CHECK(fired > 0);
+        CHECK(reloads > 0);
+        CHECK(freed > 0);
+    }
+};
+
+std::vector<ChannelTarget*> slotsOf(World& w, const std::vector<GroundObject*>& units)
+{
+    std::vector<ChannelTarget*> all;
+    for (const GroundObject* u : units)
+    {
+        for (size_t i = 0; u != nullptr && i < u->channelCount; ++i)
+        {
+            for (ChannelTarget& slot : w.unitChannel(u->firstChannel + i).targets)
+            {
+                all.push_back(&slot);
+            }
+        }
+    }
+    return all;
+}
+
+std::vector<std::pair<const SimObject*, Phase>> stateOf(const std::vector<ChannelTarget*>& slots)
+{
+    std::vector<std::pair<const SimObject*, Phase>> state;
+    for (const ChannelTarget* slot : slots)
+    {
+        state.push_back({slot->target.get(), slot->phase});
+    }
+    return state;
+}
+} // namespace
+
+TEST_CASE("unit fire, the original's: a combat unit's step")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0xC0B47u);
+    Comparison c("a combat unit's step");
+    StepParts parts;
+    for (int n = 0; n < kScenes * 5; ++n)
+    {
+        scene->begin(r);
+        World& w = scene->world();
+        if (r.chance(50))
+        {
+            w.clock &= ~0xFu;
+        }
+        Leaning leaning;
+        leaning.channelsMost = r.chance(50) ? 1 : 3;
+        leaning.mountsMost = r.chance(30) ? 1 : 4;
+        leaning.slotsUsed = r.chance(50) ? 20 : 65;
+        leaning.near = r.chance(50);
+        GroundObject& u = scene->combatScene(r, leaning);
+        if (r.chance(50))
+        {
+            u.launchDelay = r.range(-1, 0);
+        }
+        const std::vector<ChannelTarget*> slots = slotsOf(w, {&u});
+        const auto before = stateOf(slots);
+        scene->publish();
+        c.call();
+        bool fault = false;
+        const uint32_t result = call(*scene, kCombatStep, scene->theirsOf(&u), {}, c, fault);
+        if (fault)
+        {
+            continue;
+        }
+        const StepResult ours = u.step(w);
+        c.same(static_cast<int32_t>(ours), static_cast<int32_t>(result), "the step's result");
+        parts.count(before, slots, w);
+        if (!w.messages.empty() || !told().added.empty())
+        {
+            c.reached();
+        }
+        scene->compareAll(c);
+    }
+    c.check();
+    parts.check("a combat unit's step");
+}
+
+TEST_CASE("unit fire, the original's: a SAM site's step")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0x5A3517u);
+    Comparison c("a SAM site's step");
+    StepParts parts;
+    for (int n = 0; n < kScenes * 5; ++n)
+    {
+        scene->begin(r);
+        World& w = scene->world();
+        if (r.chance(50))
+        {
+            w.clock &= r.chance(30) ? ~0x7Fu : ~0xFu;
+        }
+        Leaning leaning;
+        leaning.slotsUsed = r.chance(50) ? 20 : 65;
+        leaning.near = r.chance(50);
+        GroundObject& site = scene->samScene(r, leaning);
+        if (r.chance(50))
+        {
+            site.launchDelay = r.range(-1, 0);
+        }
+        std::vector<GroundObject*> radars(site.radars.begin(), site.radars.end());
+        const std::vector<ChannelTarget*> slots = slotsOf(w, radars);
+        const auto before = stateOf(slots);
+        scene->publish();
+        c.call();
+        bool fault = false;
+        const uint32_t result = call(*scene, kSamSiteStep, scene->theirsOf(&site), {}, c, fault);
+        if (fault)
+        {
+            continue;
+        }
+        const StepResult ours = site.step(w);
+        c.same(static_cast<int32_t>(ours), static_cast<int32_t>(result), "the step's result");
+        parts.count(before, slots, w);
+        if (!w.messages.empty() || !told().added.empty())
+        {
+            c.reached();
+        }
+        scene->compareAll(c);
+    }
+    c.check();
+    parts.check("a SAM site's step");
 }

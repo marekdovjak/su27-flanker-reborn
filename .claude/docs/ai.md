@@ -23,6 +23,8 @@ the units' and the turret's state words (`scene.md` "The model's state words").
 - `src/sim/GroundUnitSteps.cpp` — a combat unit's and a SAM site's scan and step (`GroundObject` of
   `src/sim/GroundObjects.h`).
 - `tests/unit/sim/UnitFireTests.cpp` — their tests on hand-worked values.
+- `tests/unit/fsimcode/UnitFireOriginalTests.cpp` — the same against the original's own routines (Windows x86, with the
+  game).
 - `src/sim/AiAircraft.h`, `src/sim/AiAircraft.cpp`, `src/sim/AiModes.cpp`, `src/sim/AiPursuit.cpp`,
   `src/sim/AiFlight.cpp` — the AI aircraft, its modes, the pursuit, the blocks of its flying.
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
@@ -42,9 +44,44 @@ first fire channel of each of its radars.
 - a combat unit with a gun: `ROCKETS` (`FM11`: its scan, its channel, its mount and its aim, two bursts with their
   pauses, the target let go) and `ROCKETS_LIVE` (`FM15`: two units' targets taken and let go, no shot).
 
-Only **read**, with tests on hand-worked values (`UnitFireTests.cpp`): a combat unit's launchers, the choice among several
-mounts, the reload, the cones and the sides, a slot of another unit's mount. No test runs the original's own routines of
-this section (x86): open.
+**Verified** 2026-12-22 against the original's own routines (`UnitFireOriginalTests.cpp`, Windows x86 with the game):
+a scene made twice from the same random numbers, in this code's world and in the original's layouts (the units, their
+channels, slots and mounts, the radar and mount types the test's or the file's, the object list, the sides' contacts),
+in all four versions (`FM10` to `FM15`), each routine run on both and compared whole: its result, the slots, channels,
+mounts and units, the counted references, the messages, the objects made (by the original's own constructions), the
+events scheduled and `random.sim`. The parts the flights never reached are there: a combat unit's launchers, the
+choice among several mounts of one reach and the nearest of them, the reload, the cones and the sides, a slot of
+another unit's mount.
+
+| Routine of the original | This code | Calls |
+|---|---|---|
+| `TargetSlot_set` | `ChannelTarget::take`, `clear` | 6,000 |
+| `FireChannel_freeSlot`, `FireChannel_aim` | `UnitChannel::freePlace`, `aim` | 6,000 |
+| `FireChannel_track` | `UnitChannel::track` | 12,000 |
+| `FireChannel_engage` | `UnitChannel::engage` | 12,000 |
+| `WeaponMount_setTarget` | `UnitMount::giveTarget` | about 5,800 |
+| `WeaponMount_aimGun`, `WeaponMount_aimMissile` | `UnitMount::aimGun`, `aimLauncher` | about 6,000 and 11,000 |
+| `WeaponMount_fire` (gun and missile) | `UnitMount::fire` | about 35,000 (8,500 launches, 1,000 shells, 4,500 reloads) |
+| `MountReload_run` | `MountReload::run` | about 5,800 |
+| `CombatUnit_step` (with `CombatUnit_scan`) | `combatStep`, `combatScan`, `chooseMount`, `combatTargetStep` | 30,000 |
+| `SamSite_step` (with `SamSite_scan`, `SamSite_nextSlot`) | `samSiteStep`, `samSiteScan`, `chooseLauncher`, `siteTargetStep` | 30,000 |
+
+Left out: the terrain's line of sight (free: the test's world has no ground; `map.md` has it), an early-warning sensor's
+reports (`sim.md`), a site's link (`SamSite_link`), the closing speed and the aspect the original keeps in a mount
+(written by every try before they are read: this code keeps neither), the counted references of a site to its radars and
+launchers and of a trail to what it follows (this code counts neither: the test takes them off).
+
+Where the original faults this code goes on; the test makes no such scene, or skips it (under 1 % of a site's steps):
+
+- a launch whose time of flight divides by 0 (the mean speed the same as the closing speed): this code's division
+  gives 0; the original's faults inside its own frame of exceptions, which ends the test's process (SafeSEH);
+- a site's scan frees a slot whose time ran out through its launcher without asking whether the site still has it;
+- a site without a search radar reads its side's contacts without asking whether the side has a table;
+- a slot that fires (or waits on its launch) after another slot's choice let its launcher go (no longer in the world)
+  in the same step: the original reads through none.
+
+What it found (fixed 2026-12-22): a launch switches its round's bit, and a round from 16 on has none; MSVC's x86 build
+made the expression a 16-bit `btc`, which takes the bit modulo 16.
 
 ### The targets of a fire channel
 
