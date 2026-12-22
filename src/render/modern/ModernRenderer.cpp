@@ -269,6 +269,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     // The map and the clock: no world of their own here; their kept pictures (classic flat's) under the overlay.
     const bool flatView = snapshot.view == scene::ViewKind::Map || snapshot.view == scene::ViewKind::Clock;
     const data::Rgb sky = flatView ? data::Rgb{} : skyColour(snapshot);
+    overlay_.setBackground(flatView ? background_ : std::span<const uint8_t>(), backgroundVersion_);
     f.clearColor(static_cast<GLfloat>(sky.r) / 255.0f, static_cast<GLfloat>(sky.g) / 255.0f,
                  static_cast<GLfloat>(sky.b) / 255.0f, 1.0f);
     clearDepth(f, 1.0f);
