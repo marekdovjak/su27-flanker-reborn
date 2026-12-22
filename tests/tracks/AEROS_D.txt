@@ -1,5 +1,5 @@
-# AEROS_D: the demo track AEROS_D.TRK played (FM10): the player's aerobatics with a wingman in formation (M6a). 772:
-# the player's navigation lets the autopilot's holds in (M6c); with the autopilot's three fields left out the whole
-# track agrees, the wingman's formation, its breaks and its landing included.
+# AEROS_D: the demo track AEROS_D.TRK played (FM10): the player's aerobatics with a wingman in formation (M6a), the
+# player's navigation from step 772 (M6c step 3). 5233: the whole track, the wingman's formation, its breaks and its
+# landing included.
 args --play AEROS_D.TRK
-until 772
+until 5233

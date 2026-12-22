@@ -242,7 +242,8 @@ here is how they are drawn and the multipliers.
   models, the map or the objects' detail change; each slot also keeps a sphere around its objects' spheres, so a cell
   wholly outside the view's frustum is skipped without looking at its objects. The cells are walked in the same order
   and each object tested as without the cache: the picture is the same (tested over every reference frame: emptied,
-  kept and read again, the same draws and marks). `ObjectsReport` counts the cells skipped (`cellsOut`) and read
+  kept and read again, the same draws and marks, each build from the drawing's generator where the picture's began,
+  `repeatDrawSeed`: a part's flutter, as the drag chute's, draws from it). `ObjectsReport` counts the cells skipped (`cellsOut`) and read
   (`cellsRead`).
 - **The level of detail** from the original's distance over the size factor: the target's pixels per unit of tangent
   over the original's view's, times the detail multiplier. At 640 x 480, the original's field of view and the

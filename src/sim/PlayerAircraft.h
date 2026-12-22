@@ -11,6 +11,7 @@
 #include "sim/Effect.h"
 #include "sim/Engines.h"
 #include "sim/FlightGroup.h"
+#include "sim/Navigation.h"
 #include "sim/SimObject.h"
 #include "sim/Stations.h"
 
@@ -173,14 +174,6 @@ struct SwitchEffects
     int32_t pitchMoment = 0;
 };
 
-// The navigation computer's state the flight model reads (its modes: with the avionics, M6c).
-struct Navigation
-{
-    int32_t mode = 0;                      // 0 none
-    int32_t home = -1;                     // the airfield slot nearest to the route's last point
-    core::fixed::Vector3i approachEntry{}; // its approach's first point, 20 km out along the runway
-};
-
 class PlayerAircraft final : public Aircraft
 {
 public:
@@ -313,8 +306,9 @@ public:
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
     Autopilot autopilot;
     Controls controls;
-    Navigation navigation;
-    PlayerDecoys decoys; // the decoys left (Q)
+    Navigation navigation; // the master mode НАВ's computer (avionics.md "The navigation")
+    uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
+    PlayerDecoys decoys;     // the decoys left (Q)
 
     // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
     // forwarded, a hit, a launch at it, its destruction: M6b..d.)
@@ -325,6 +319,8 @@ public:
 
 private:
     int32_t update(World& world);
+    // The master-mode button (1..6) taken: НАВ again, or another master mode entered.
+    void masterModeButton(World& world);
     int32_t ground(World& world);
     int32_t flight(World& world);
     int32_t departure(World& world);
@@ -333,7 +329,7 @@ private:
     void turnRates(int32_t rollRate);
     void poseAngles(const core::fixed::TrigTables& trig);
     int32_t groundProximity() const;
-    void initNavigation(const World& world);
+    void startNavigation(const World& world);
 };
 
 } // namespace reborn::sim

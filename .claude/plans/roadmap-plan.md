@@ -160,11 +160,11 @@ _Last updated: 2026-12-19_
   network that night), and `SHOW_96` whole, whose first difference at 4,993 is the player's radar: it moves to M6c's
   gate. Next: M6c.
 - **M6c's steps written** (2026-12-22, below): with M6d's hits on the ground in its steps 6 and 7, so the attack demos
-  go whole; the rest of M6d after it (`decisions.md` 2026-12-22, to be confirmed).
+  go whole; the rest of M6d after it (`decisions.md` 2026-12-22).
 - **M6c step 2 — the weapons' and the avionics' tables**: ✅ Done (2026-12-22). `data` reads the 68 weapon types whole,
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
-  Ctrl+W; `AIR6_LANDING` whole; with step 3 `AIR6` whole, `SWEEP1` to 689; x86 agree. `weapons.md` "Effects".
+  Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 
 ## M0: the Symbian question
 
@@ -1030,6 +1030,8 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    layouts, the radar's numbers, the approach speeds, the explosions' effects. Docs: `data.md`.
 3. **The navigation** (`sim`): НАВ's submodes, the next-mode key, the director, the autopilot's targets. Checked:
    `AIR6`, `AEROS_D` whole, `SWEEP1`, `SHOW_96`, `KVOTCHUR` past their keys; x86. Docs: `avionics.md`.
+   **Done** (2026-12-22): `AEROS_D`, `AIR6_NAV` whole, `AIR6` to 7,250 (its drag chute, step 6), `SWEEP1` to 413 (its
+   decoy, step 6), `SHOW_96`'s and `KVOTCHUR`'s navigation to their ends; `frame-AIR6` registered; x86 the same.
 4. **The fire control and its sensors** (`sim`, the ground point's part of `scene`): the master modes, radar, EOS,
    contacts, the keys, the weapon chosen, the aim modes. Checked: `SHOW_96` past 4,993; x86. Docs: `avionics.md`.
 5. **The weapons released and flying** (`sim`): the trigger, the stations' release, shells, rockets, bombs, missiles,
@@ -1043,6 +1045,12 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
 9. **The picture and the sound of the weapons** (`scene`, both renderers, `audio`): the HUD's master modes, the
    helmet sight, the padlock, the weapons' and effects' state words, the sounds 10..16. Checked: the new `frame-*`,
    `modern-agree-*`, the independence tests. Docs: `scene.md`, `render-*.md`, `audio.md`.
+   **To check first (Marek, 2026-12-22): the T key's smoke begins ahead of the wings** in the modern outside view
+   (`AIR6_ROUTE-outside`, step 1,440), which looks wrong; classic hides it (its smoke near the eye is thinner than a
+   pixel). Suspected, not checked: the newest place is written ahead of the aircraft by its velocity `>> 3` (`sim.md`
+   "Trails"). Find out whether the original's smoke begins there too (its ring at that step, a closer view) or whether
+   it is this program's drawing or its smooth motion. If the original's: the ring stays, and the modern picture begins
+   the ribbon at the wing's place (picture only). The weapons' trails drawn in this step get the same look.
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
 

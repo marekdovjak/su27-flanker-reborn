@@ -175,6 +175,12 @@ public:
     // The objects of a picture of the snapshot through the camera; with the smooth motion's refresh made (its poses
     // smoothed), the list's objects at its poses and the scene's slots and the time of day at its moment.
     void build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion = nullptr);
+    // The drawing's generator (a part's flutter, a slot's random state) set back to where the last build began, so
+    // that the same picture built again draws the same (the tests).
+    void repeatDrawSeed()
+    {
+        seed_ = buildSeed_;
+    }
 
     std::span<const ModelDraw> draws() const
     {
@@ -308,6 +314,7 @@ private:
     std::optional<sim::Ground> ground_;
     scene::SceneSlots slots_{};
     uint32_t seed_ = 0;
+    uint32_t buildSeed_ = 0; // seed_ when the last build began
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{};
     bool recordLevels_ = false;
 

@@ -123,6 +123,12 @@
     <ClCompile Include="..\..\src\sim\Effect.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\Navigation.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Navigation.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\PlayerAircraft.h">
       <Filter>src\sim</Filter>
     </ClInclude>

@@ -152,8 +152,12 @@ void PlayerAircraft::command(World& world, uint8_t key)
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
         if (world.keys.masterMode != kMasterNavigation)
         {
-            // Back to the navigation, its landing mode (the fire control's stations and the navigation: M6c).
+            // Back to НАВ, its submode to НАВ through the landing's next mode (the fire control's stations
+            // unselected and its radar off: M6c step 4).
             world.keys.masterMode = kMasterNavigation;
+            navigation.mode = Navigation::kLanding;
+            navigation.directorPitch = 0;
+            navigation.nextMode(*this, world);
         }
     }
     // In the air also: [ and ] the flight told to attack (the AI's targets, M6b).

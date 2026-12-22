@@ -8,8 +8,9 @@ ground effect, the regime's own step) and its two moves, the older modes' once a
 (`verification.md` "The original's two modes of time"). State (M3 step 7, **verified** 2026-12-19): the three
 reference flights the simulation can fly agree with the original's recordings at every step and field, `AIR1` (FM10,
 1,500 steps, the take-off, the climb, the autopilot's altitude hold), `T_FTOFF_CLIMB` (FM15 live, a take-off and climb)
-and `T_FREEF_TURNS` (FM15 live, turns in the air), each 3,200 steps; in `SWEEP1` the player's fields agree until the
-navigation changes the autopilot's modes (step 70, M6c). The regimes the references never reach (slow, falling, the
+and `T_FREEF_TURNS` (FM15 live, turns in the air), each 3,200 steps; with the navigation (M6c step 3, 2026-12-22,
+`avionics.md` "The navigation") `AIR6`, `AEROS_D` and `AIR6_NAV` fly the navigation's modes, which set the autopilot's
+modes and targets, and agree to their ends or their next causes. The regimes the references never reach (slow, falling, the
 departure, the Cobra, destroyed), the engines' failures and the autopilot's holds agree with the original's own
 routines over random states (`Tests`). The warnings the flight model and the failures set (2026-12-21, "The
 warnings"), for their sounds.
@@ -164,7 +165,7 @@ the sound and the lamps).
 ## Not yet
 
 The collision check (M6), the alerts, the cockpit's shaking and the g-meter (M6c), the warnings' lamps (M6e), the
-navigation's modes other than none, which set the autopilot's modes and targets (M6c, `avionics.md`), the fire control, the radar
+fire control (M6c, `avionics.md`), the radar
 warning's lamps drawn (M6e; its messages and lamps: `sim.md` "The radar warning"), the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a

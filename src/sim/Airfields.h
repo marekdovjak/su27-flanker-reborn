@@ -12,15 +12,19 @@ namespace reborn::sim
 
 class World;
 
-// An airfield's approach as the AI lands on it (sim.md "AI aircraft"): its points along the runway's heading from the
-// reference point, the runway's axis and the direction across it.
+// An airfield's approach as the AI lands on it (sim.md "AI aircraft") and the player's navigation flies it
+// (avionics.md "The navigation"): its points along the runway's heading from the reference point, the runway's axis
+// and the direction across it, the glide path's direction.
 struct Approach
 {
     core::fixed::Vector3i entry{};     // 640,000 out along the heading: the approach's first point (20 km)
     core::fixed::Vector3i threshold{}; // the length less 0x2580 out: the runway's threshold
     core::fixed::Vector3i touchdown{}; // the length out: where its aircraft touch down and take off
+    core::fixed::Vector3i beyond{};    // the length and 64,000 the other way: past the runway's far end
     core::fixed::Vector3s along{};     // (cos, 0, sin) of the heading
     core::fixed::Vector3s across{};    // (-sin, 0, cos)
+    core::fixed::Vector3s glide{};     // (-cos, 0x359, -sin) normalised: up the glide path from the runway
+    int16_t heading = 0;               // the runway's heading as the airfield has it
 };
 
 class Airfields

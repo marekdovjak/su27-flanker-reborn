@@ -103,7 +103,17 @@ HudInputs hudInputs(const sim::World& world)
     in.cockpitFlags = p.cockpit;
     in.simClock = world.clock;
     in.masterMode = world.keys.masterMode;
-    in.navMode = p.navigation.mode;
+    const sim::Navigation& n = p.navigation;
+    in.navMode = n.mode;
+    in.hudSymbols = p.hudSymbols;
+    in.directorBank = n.directorBank;
+    in.directorPitch = n.directorPitch;
+    in.wantedSpeed = n.wantedSpeed;
+    in.wantedAltitude = n.wantedAltitudeM;
+    in.waypointDistance = n.distance;
+    in.landingPhase = n.landingPhase;
+    in.localizer = n.localizer;
+    in.glidePath = n.glidePath;
     in.radarSearching = (world.keys.fireControlFlags & sim::KeyState::kRadarSearching) != 0;
     return in;
 }
@@ -141,8 +151,23 @@ void drawStatusLine(OverlayList& list, const OverlayData& data, ViewKind view, c
     }
     else
     {
-        // The player's aircraft is named by its callsign: none set (the references' runs show none).
-        const std::string_view name = t.noName.view();
+        // The player's aircraft is named by its callsign: none set (the references' runs show none); another
+        // aircraft by its type's name (an aircraft's own name: none set); any other object: planned.
+        std::string_view name = t.noName.view();
+        if (looked != &world.player && (looked->flags & sim::kObjectAircraft) != 0)
+        {
+            const size_t type = static_cast<const sim::Aircraft*>(looked)->typeIndex;
+            if (type < world.game.tables.aircraftTypes.size())
+            {
+                const std::array<char, 8>& typeName = world.game.tables.aircraftTypes[type].name;
+                size_t n = 0;
+                while (n < typeName.size() && typeName[n] != 0)
+                {
+                    ++n;
+                }
+                name = std::string_view(typeName.data(), n);
+            }
+        }
         const std::string_view side = looked == &world.player            ? t.sideTexts[0].view()
                                       : looked->side == world.playerSide ? t.sideTexts[1].view()
                                                                          : t.sideTexts[2].view();
@@ -171,6 +196,9 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
                   const CockpitPictures& pictures, Views& views, CockpitShown& shown, const sim::World& world)
 {
     list.begin(start);
+    // The font the drawing left set: the original's is kept from picture to picture, and each of its pictures ends
+    // with the 8 x 8 (the status line and the HUD set it back last), which the HUD's route data are written in.
+    list.setFont(OverlayFont::Font8x8, data.font8x8);
     if (!data.loaded || !views.drawn)
     {
         return;

@@ -4,10 +4,12 @@
 
 The player's avionics: the navigation computer of the master mode НАВ (its route, return and landing modes, the
 director and the autopilot's targets they set) and the fire control of the other master modes (the radar, the EOS,
-the contacts and the lock, the weapon chosen, the aim modes and the trigger), with the jammer. State: **planned**
-(M6c, `.claude/plans/roadmap-plan.md`): everything below is **read** 2026-12-22 from the analysis of the program,
-none of it built or verified yet, but the radar's numbers and the approach speeds, read from `FSIM.LBB` (M6c step 2,
-`data.md` "The weapons' and the avionics' tables"). What a weapon does once it leaves its station, and the hits:
+the contacts and the lock, the weapon chosen, the aim modes and the trigger), with the jammer. State: M6c (`.claude/plans/roadmap-plan.md`); everything below is **read** 2026-12-22 from the analysis
+of the program. **Built and verified** 2026-12-22: the radar's numbers and the approach speeds, read from `FSIM.LBB`
+(M6c step 2, `data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the navigation
+(M6c step 3: "Where it runs" 1, 2 and 5, "The navigation"), verified by the reference flights (`AIR6`, `AEROS_D`,
+`AIR6_NAV` whole or to their next cause) and its routines against the original's own (Tests). The fire control:
+**planned**. What a weapon does once it leaves its station, and the hits:
 `weapons.md`.
 
 ## Scope
@@ -25,8 +27,14 @@ radar screen and the other instruments (M6e), the AI's own weapons and targets (
 - `src/data/WeaponTables.h`, `src/data/WeaponTables.cpp` — the player's radar's numbers, the approach speeds, the
   weapon types the fire control reads (`data.md` "The weapons' and the avionics' tables").
 
-Planned in `src/sim/` (the navigation, the fire control) with its tests in `tests/unit/sim/` and
-`tests/unit/fsimcode/`.
+- `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer: its start, next mode and step, the
+  route, the return, the landing, to a point, the altitude and the course held, the runway lined up, the director.
+- `src/sim/PlayerStep.cpp` — the master-mode and "next" buttons (`PlayerAircraft::masterModeButton`) and where the
+  navigation's step runs in the player's update; `src/sim/PlayerCommand.cpp` — the gear lowered sets the landing mode.
+- `src/sim/Airfields.h` — an approach's points the landing reads (`Approach`: `beyond`, `glide`, `heading`).
+- `tests/unit/sim/NavigationTests.cpp`, `tests/unit/fsimcode/NavigationOriginalTests.cpp` — its tests.
+
+Planned in `src/sim/`: the fire control, with its tests in `tests/unit/sim/` and `tests/unit/fsimcode/`.
 
 ## Where it runs
 
@@ -36,11 +44,15 @@ Planned in `src/sim/` (the navigation, the fire control) with its tests in `test
    course and distance 0; in НАВ the submode set to the landing and the next mode taken (so НАВ again, "The
    navigation"), the fire control reset; in another mode with the gear up the autopilot left with only its altitude
    hold (released when it was not holding), its functions engage, release and altitude, its lamp out, then the master
-   mode entered ("The fire control"); with the gear down the master mode back to НАВ.
+   mode entered ("The fire control"); with the gear down the master mode back to НАВ. The button also lets the view
+   keys in again, and entering ДВБ or ЗЕМЛЯ with the gear up blocks them (`world.viewKeysBlocked`, **verified** by
+   `SWEEP1`).
 2. The "next" button (2: 0, Backspace, Caps Lock) taken: in НАВ the navigation's next mode, else the next weapon.
 3. On the wheels the autopilot released (as now).
 4. The drag chute dropped below the speed `0x32` or above 200 (`weapons.md` "Effects").
-5. In НАВ the navigation's step (a flight ended by it returns 2); else the fire control's step.
+5. In НАВ the navigation's step (a flight ended by it returns 2); else the fire control's step, whose first act
+   clears the HUD's symbols (**verified** by `SWEEP1` at step 159; this program clears them and goes no further until
+   M6c step 4).
 6. The controls with the autopilot (`flight-model.md`), the wingmen's radio's tick (M6b), the radar warning's check
    (`sim.md` "The radar warning").
 
@@ -80,8 +92,9 @@ route), 2 ВОЗВ (the return home), 3 ПОС (the landing).
   no director.
 - **The route** (МАРШ): the waypoint key (button `0x20` in НАВ) steps to the next waypoint not of kind 1 or 2; the
   waypoint's speed and height wanted; nearer than speed / 35 × speed × 16 the next waypoint (after the last the first,
-  whatever its kind; a landing point goes on to the next mode). The original's slip, kept: the key's search never
-  ends when every waypoint is of kind 1 or 2.
+  whatever its kind; a landing point goes on to the next mode). The original's key search never ends when every
+  waypoint is of kind 1 or 2; it cannot happen (МАРШ is entered only with such a waypoint), so this program's search
+  stops after one round.
 - **The return** (ВОЗВ): the key steps through the six airfields (the old approach let go, the new one's nearest
   taken); to the point before the runway, 1,000 m above it under 40 km (speed `0x116`), 2,000 m under 100 km
   (`0x14D`), else 4,000 m (`0x185`); near enough the next mode.
@@ -216,5 +229,8 @@ and station; this program's simulation writes them as M6c's steps land.
 
 ## Tests
 
-Planned: each routine on hand-worked values (every platform) and against the original's own over random states
-(Windows x86, as `AiOriginalTests.cpp`); the reference flights (`verification.md` "M6c's references").
+The navigation (M6c step 3): `NavigationTests.cpp` on hand-worked values (every platform);
+`NavigationOriginalTests.cpp` against the original's own routines over random states (Windows x86, as
+`AiOriginalTests.cpp`); the reference flights (`verification.md` "The simulation's gate": `AIR6`,
+`AEROS_D` and `AIR6_NAV` whole, `SWEEP1` past its next-mode key to 689 (M6b), `SHOW_96` and `KVOTCHUR` with their navigation
+agreeing to their ends). The fire control: planned.
