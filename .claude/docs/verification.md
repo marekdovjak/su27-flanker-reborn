@@ -289,8 +289,9 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   6 (the chute at 7,250 is the player's); `AIR6_ROUTE` whole, its smoke trails with it;
   `SHOW_96`'s to the end (M6c step 7's box test, at step 6,645). `AIR6`'s frames were drawn to step 1,920 only (its flight apart from there); with M6c
   step 3's navigation and step 6's drag chutes (2026-12-22) `AIR6` agrees whole and `frame-AIR6` and
-  `frame-AIR6-outside` compare its 97 frames: all the same but step 4,000's 108 pixels, the view F3 at 6,160, 6,880's
-  top row and the outside view's camera after 6,160 (the views still to build; ratchets 207,915 and 208,732); in F2
+  `frame-AIR6-outside` compare its frames: since M6c step 9 95 of the 97, without the two in the view F3 (6,160 and 7,280: M6e; Marek,
+  `decisions.md`), all the same but five in the outside view from 7,120 on (ratchets 4,287 and 17,223; 207,915 and
+  208,732 with the two); in F2
   all the same since M6c step 9 (ratchet 0, 1,483 before): the player's open chute at steps 7,120 and 7,200 flutters by
   the drawing's random numbers (**verified** 2026-12-22: with the count found for each, every pixel).
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
