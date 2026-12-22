@@ -88,11 +88,15 @@ function(compare parts name allowed word)
       "${folder}/manifest.txt"
     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
   # The most differing pixels of a picture: what the ratchet can be lowered to.
-  string(REGEX MATCHALL "${word}: [0-9]+ pixels compared, [0-9]+ differ" pictures "${output}")
+  # A frame without the 3D world (the map's kept picture, the clock) counts as a world's picture with none differing.
+  string(REGEX MATCHALL "${word}: ([0-9]+ pixels compared, [0-9]+ differ|none in A)" pictures "${output}")
   set(most 0)
   set(count 0)
   foreach(picture IN LISTS pictures)
-    string(REGEX REPLACE "^.*compared, ([0-9]+) differ$" "\\1" n "${picture}")
+    set(n 0)
+    if(picture MATCHES "differ$")
+      string(REGEX REPLACE "^.*compared, ([0-9]+) differ$" "\\1" n "${picture}")
+    endif()
     if(n GREATER most)
       set(most ${n})
     endif()

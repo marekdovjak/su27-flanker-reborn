@@ -23,6 +23,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace reborn::scene
 {
@@ -76,6 +77,15 @@ public:
     void draw(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
               const scene::ViewRect& view, const scene::HudAttitude& attitude, const HudShift& shift, bool anchored,
               int32_t width, int32_t height);
+
+    // The map's or the clock's kept picture (kOverlayWidth x kOverlayHeight frame indices, render/classic's
+    // FlightPictures::background), drawn over the frame's part outside the view and under the list, smoothed as the
+    // cockpit's pictures; empty: none. `version` changes whenever its pixels do.
+    void setBackground(std::span<const uint8_t> indices, uint32_t version)
+    {
+        background_ = indices;
+        backgroundVersion_ = version;
+    }
 
     const OverlayReport& report() const
     {
@@ -160,6 +170,7 @@ private:
     void upload(Kept& kept, const uint8_t* indices, const uint8_t* drawn, int32_t width, int32_t height);
     bool render(Kept& kept, float x, float y, const scene::OverlayClip& clip);
     void drawKept(const Kept& kept);
+    void drawBackground();
     bool prepareSides(const scene::CockpitRecord& record);
     void colour(uint8_t index);
     void restoreTarget();
@@ -209,6 +220,11 @@ private:
     scene::GlyphBitmap* glyph_ = nullptr;
 
     std::array<Kept, kMaxKept> kept_{};
+    // The map's or the clock's picture: given, and kept at the target's size.
+    std::span<const uint8_t> background_;
+    uint32_t backgroundVersion_ = 0;
+    Kept backdrop_{};
+    uint32_t backdropVersion_ = 0;
     // The cockpit with its sides: kept while the pictures, their light, place and the target stay.
     Kept sides_{};
     std::array<const uint8_t*, scene::kCockpitPictureCount> sideBytes_{};

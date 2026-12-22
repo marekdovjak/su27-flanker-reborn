@@ -1,6 +1,6 @@
 reborn_add_library(scene
   DEPENDS sim
-  SOURCES Views.h Views.cpp ChaseView.cpp TowerView.cpp Padlock.cpp FlightViews.h FlightViews.cpp ScreenPalette.h ScreenPalette.cpp FrameSnapshot.h FrameSnapshot.cpp Scene.h Scene.cpp
+  SOURCES Views.h Views.cpp ChaseView.cpp TowerView.cpp MapView.cpp Padlock.cpp FlightViews.h FlightViews.cpp ScreenPalette.h ScreenPalette.cpp FrameSnapshot.h FrameSnapshot.cpp Scene.h Scene.cpp
     TextFormat.h TextFormat.cpp Overlay.h Overlay.cpp OverlayData.h OverlayData.cpp HudInputs.h Hud.h HudDraw.h Hud.cpp HudModes.cpp Overlay2D.h Overlay2D.cpp
     InstrumentInputs.h Instruments.h Instruments.cpp
     ObjectModels.h ObjectModels.cpp TerrainBlocks.h TerrainBlocks.cpp ModelColours.h ModelColours.cpp ModelParts.h

@@ -57,6 +57,20 @@ public:
     {
         return pictures_.outsideLook();
     }
+    // The map's cursor and click (render/classic's FlightPictures::setMapPointer); the map's or the clock's kept
+    // picture and its version (FlightPictures::background).
+    void setMapPointer(int32_t x, int32_t y, bool click)
+    {
+        pictures_.setMapPointer(x, y, click);
+    }
+    std::span<const uint8_t> background() const
+    {
+        return pictures_.background();
+    }
+    uint32_t backgroundVersion() const
+    {
+        return pictures_.backgroundVersion();
+    }
     // The latest picture drawn now if it was not when it was made (render/classic's FlightPictures::drawLatest).
     bool drawLatest(const sim::World& world)
     {

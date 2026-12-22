@@ -239,6 +239,14 @@ object, buffer, map block and model it keeps comes from the flight's host's memo
 10 MB with the models' 4 MB arena), its messages go to the host's log, and its frames to a `PictureFiles` the program
 gives (a whole file by its name).
 
+- **The map's and the clock's kept picture** (`scene.md` "The map and the clock"; **verified** 2026-12-22 by their
+  reference frames): the clock's is made when it is entered, a cleared frame with the clock's face stamped at
+  `(269, 204)` (the face's index `0xFF` see-through); the map's whenever its world is drawn (`Views::worldDrawn`), the
+  world then the face stamped at `(534, 408)`. While the view keeps it, a picture copies it whole into the frame
+  instead of drawing a world (`drawPicture`) and the overlay goes over it. The copy and the stamp are recorded as the
+  primitives `Restore` (the kept picture's hash) and `Stamp` (the face's hash, its place) ("The primitives recorded").
+  `background()` and `backgroundVersion()` give it to the modern renderer, `setMapPointer` the map's cursor and click
+  to the views (`app.md` "A flight in the window").
 - **A frame** is written at the picture's end (`frames.md`): the final picture and its palette, the inputs, the 3D
   world's picture, the primitives of the world then of the overlay. The primitives are kept as they are handed over
   (their corners and texts copied; at most `kMaxPrimitives`, `kMaxCorners`, `kMaxTextBytes` a picture, past them the
@@ -261,7 +269,8 @@ uploaded with an unpack alignment of 1, so any width works (textures of any size
 clamp and have no mipmaps, as these). Built only with the app (it needs `render_gl`).
 
 - `draw` clears the window's area and draws the picture scaled to fit with its shape kept, centred, by a whole factor
-  when the area holds it at least once (every pixel of the picture as many of the window as the next).
+  when the area holds it at least once (every pixel of the picture as many of the window as the next); where it lies
+  in the area is `picturePlace`'s (the app maps the map's mouse with it).
 - `capture` draws the picture at its own size into a texture of a framebuffer of its own and reads it back
   (`glReadPixels`, RGBA, the bottom row first); false when the framebuffer is not complete or GL reports an error.
   The data viewer writes it as its capture (`app.md` "The capture"); `ctest` compares it pixel for pixel with the
@@ -626,7 +635,9 @@ for pixel; one that rises from an object (a burning aircraft) **read**, looked a
 centre, the clip rectangle, the colours, the fill mode's byte, the pattern's 8 bytes, the bitmap mode) and the depth of
 the item that drew it (not recorded). `framePrimitiveRecord` lays it out as the frames' kinds (`frames.md` "KIND and
 ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows hashed in the order they are drawn,
-`overlayPrimitive` an overlay item's. So a picture of this program is written as a frame and compared item by item.
+`overlayPrimitive` an overlay item's; the kept picture's copy `Restore`, a cleared frame `Clear` and the face's stamp
+`Stamp` (the map and the clock, "A flight's pictures") are written by `FlightPictures` itself. So a picture of this
+program is written as a frame and compared item by item.
 
 ## Tests
 

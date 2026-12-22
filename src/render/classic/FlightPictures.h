@@ -9,6 +9,7 @@
 
 #include "data/Frame.h"
 #include "scene/OutsideLook.h"
+#include "scene/Views.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
@@ -186,6 +187,21 @@ public:
     void picture(sim::World& world) override;
     void pictureEnd(sim::World& world, bool coloursChanged) override;
 
+    // The map's kept picture (its world drawn last, its face stamped) or the clock's (its face), kWidth x kHeight frame
+    // indices, while that view is shown (empty else); its version changes whenever it is made again. The modern
+    // picture shows it under its overlay.
+    std::span<const uint8_t> background() const
+    {
+        return backgroundView_ == scene::ViewKind::None ? std::span<const uint8_t>() : background_;
+    }
+    uint32_t backgroundVersion() const
+    {
+        return backgroundVersion_;
+    }
+    // The map's cursor at a place of the original's 640 x 480 screen; with `click` the left button pressed there
+    // (scene::Views::mapClick). Nothing before the first picture.
+    void setMapPointer(int32_t x, int32_t y, bool click);
+
     // The last picture drawn (kWidth x kHeight frame indices) and the frame's palette after its end.
     std::span<const uint8_t> frame() const
     {
@@ -225,6 +241,8 @@ public:
 private:
     class MapFiles;
     scene::OverlayState drawWorld(const sim::World& world, Rasteriser& raster, bool timed);
+    // The world (and the map's face over it, kept), or the map's or the clock's kept picture copied.
+    scene::OverlayState drawPicture(const sim::World& world, Rasteriser& raster, bool timed);
     void drawOverlay(Rasteriser& raster);
     template <typename T, typename... Arguments>
     T* make(Arguments&&... arguments);
@@ -263,8 +281,11 @@ private:
     size_t madeCount_ = 0;
 
     std::span<uint8_t> sun_;
-    std::span<uint8_t> target_; // the final picture
-    std::span<uint8_t> world_;  // the 3D world's picture
+    std::span<uint8_t> target_;                              // the final picture
+    std::span<uint8_t> world_;                               // the 3D world's picture
+    std::span<uint8_t> background_;                          // the map's or the clock's kept picture
+    scene::ViewKind backgroundView_ = scene::ViewKind::None; // whose it is (None: neither)
+    uint32_t backgroundVersion_ = 0;
     std::span<uint8_t> frameBytes_;
     std::span<char> manifestOut_;
     size_t manifestLength_ = 0;

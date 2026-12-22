@@ -266,13 +266,20 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     f.disable(kBlend);
     f.colorMask(kTrue, kTrue, kTrue, kTrue);
     f.depthMask(kTrue);
-    const data::Rgb sky = skyColour(snapshot);
+    // The map and the clock: no world of their own here; their kept pictures (classic flat's) under the overlay.
+    const bool flatView = snapshot.view == scene::ViewKind::Map || snapshot.view == scene::ViewKind::Clock;
+    const data::Rgb sky = flatView ? data::Rgb{} : skyColour(snapshot);
     f.clearColor(static_cast<GLfloat>(sky.r) / 255.0f, static_cast<GLfloat>(sky.g) / 255.0f,
                  static_cast<GLfloat>(sky.b) / 255.0f, 1.0f);
     clearDepth(f, 1.0f);
     f.clear(kColorBufferBit | kDepthBufferBit);
 
     ModernCamera camera;
+    if (flatView)
+    {
+        drawOverlay(nullptr, snapshot, width, height);
+        return;
+    }
     if (!haveTables_ || !snapshot.viewDrawn ||
         !camera.place(motion_.camera(), CameraTarget{width, height, fieldOfView_}))
     {
@@ -306,8 +313,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     objects_.build(snapshot, camera, &motion_);
     lap(report_.objectsUs);
     report_.objects = objects_.report();
-    const bool objects =
-        !objects_.draws().empty() || !objects_.marks().empty() || !objects_.trailVertices().empty();
+    const bool objects = !objects_.draws().empty() || !objects_.marks().empty() || !objects_.trailVertices().empty();
     if (objects)
     {
         setPalette(snapshot.palette);
@@ -365,8 +371,8 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
         if (smoothed)
         {
             const scene::smooth::Axes3d& moment = motion_.object(i).axes;
-            nose = Vec3{static_cast<float>(moment[0].x), static_cast<float>(moment[0].y),
-                        static_cast<float>(moment[0].z)};
+            nose =
+                Vec3{static_cast<float>(moment[0].x), static_cast<float>(moment[0].y), static_cast<float>(moment[0].z)};
             const scene::smooth::StepPose step = scene::smooth::stepPose(snapshot.objects[i].pose, {});
             attitude = attitudeAt(attitude, step.axes, moment);
         }

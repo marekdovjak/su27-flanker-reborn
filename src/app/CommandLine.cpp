@@ -407,7 +407,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         options.viewKeys = std::string(sim::startViewKeys(options.viewFile));
         if (options.viewKeys.empty())
         {
-            error = "--view with a flight takes outside, tower, ground, chase or ship: --view outside";
+            error = "--view with a flight takes outside, tower, ground, chase, ship, map or clock: --view outside";
             return false;
         }
         options.view = false;
@@ -617,7 +617,7 @@ const char* usage()
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     with a flight: the view chosen at the first step: outside (the key F2), tower (F3),\n"
-           "                    ground (F4), chase (F6), ship (F8)\n"
+           "                    ground (F4), chase (F6), ship (F8), map (F10), clock (F11)\n"
            "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"

@@ -28,9 +28,9 @@ using namespace reborn;
 using render::classic::Painter;
 using render::classic::Primitive;
 using render::classic::Rasteriser;
-using scene::TerrainBlocks;
 using render::classic::WorldDraw;
 using render::classic::WorldView;
+using scene::TerrainBlocks;
 
 namespace
 {
@@ -292,10 +292,14 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
             const std::string fileName = entry.file.empty() ? std::string(name, length) : std::string(entry.file);
             const std::optional<std::vector<uint8_t>> bytes = readFile(folder / fileName);
             data::FrameReader theirs;
-            if (!bytes || theirs.open(*bytes) != data::FrameError::None || !theirs.hasWorld() || !theirs.hasItems())
+            if (!bytes || theirs.open(*bytes) != data::FrameError::None || !theirs.hasItems())
             {
                 result.error = std::string(run) + "/" + fileName + " cannot be read";
                 continue;
+            }
+            if (!theirs.hasWorld())
+            {
+                continue; // no 3D world drawn (the map's kept picture, the clock)
             }
             if (!draw)
             {

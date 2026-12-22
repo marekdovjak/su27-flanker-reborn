@@ -221,10 +221,10 @@ TEST_CASE("weapon views: the pilot's seat takes the views over, the flight's end
     CHECK(g.views.gLoad == 0);
 }
 
-TEST_CASE("weapon views: a track's keys in a view still to build turn no other view")
+TEST_CASE("weapon views: a track's keys in the map are the map's")
 {
-    // The map F10 (M6e step 8) in a track played: the numpad after it is that view's, not the cockpit's; the cockpit's
-    // look is told to the fire control when the seat is made, so it has to be the original's.
+    // The map F10 in a track played: the numpad after it is that view's, not the cockpit's; the cockpit's look is told
+    // to the fire control when the seat is made, so it has to be the original's.
     const uint8_t bytes[] = {200, 0x60};
     data::TrackSteps steps;
     REQUIRE(steps.open(bytes, 0) == data::TrackError::None);
@@ -237,27 +237,32 @@ TEST_CASE("weapon views: a track's keys in a view still to build turn no other v
     f.views.viewKey(f.world(), sim::kKeyF10);
     f.key(sim::kKeyNum4);
     CHECK(f.views.cockpit.lookX == -0x280);
+    REQUIRE(f.views.current == ViewKind::Map);
+    const int32_t z = f.views.map.position.z;
     f.key(sim::kKeyNum4);
     f.views.viewCommand(f.world(), sim::kKeyNum4);
     CHECK(f.views.cockpit.lookX == -0x280);
-    CHECK(f.views.current == ViewKind::Cockpit);
-    // The peek is the cockpit's from any view, and goes back to that one.
+    CHECK(f.views.map.position.z < z);
+    // The peek is the cockpit's from any view (entered: its look ahead), and goes back to that one.
     f.key(sim::kKeyNum0);
     CHECK(f.views.cockpit.lookY == -0xF0);
     f.key(sim::kKeyNum0 | sim::kKeyReleased);
-    CHECK(f.views.cockpit.lookX == -0x280);
+    CHECK(f.views.current == ViewKind::Map);
+    const int32_t lookX = f.views.cockpit.lookX;
     f.key(sim::kKeyNum4);
-    CHECK(f.views.cockpit.lookX == -0x280);
+    CHECK(f.views.cockpit.lookX == lookX);
     // Back in the cockpit the keys are its own again.
     f.key(sim::kKeyF1);
+    const int32_t back = f.views.cockpit.lookX;
     f.key(sim::kKeyNum4);
-    CHECK(f.views.cockpit.lookX == -0x3C0);
+    CHECK(f.views.cockpit.lookX == back - 0x140);
 
-    // Flown live such a key still does nothing.
+    // Flown live the map takes them at once.
     Flight g;
     g.key(sim::kKeyF10);
+    CHECK(g.views.current == ViewKind::Map);
     g.key(sim::kKeyNum4);
-    CHECK(g.views.cockpit.lookX == -0x140);
+    CHECK(g.views.cockpit.lookX == 0);
 }
 
 TEST_CASE("weapon views: the cockpit's shake, a pixel lower every other picture until its pictures are out")

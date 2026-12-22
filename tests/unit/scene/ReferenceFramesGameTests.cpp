@@ -363,6 +363,15 @@ private:
             sim::TimeOfDay timeOfDay = world.timeOfDay;
             timeOfDay.start();
             timeOfDay.refresh(static_cast<uint32_t>(*refreshStep));
+            // The map and the clock (the views 10 and 11): the camera's map flag, the ground's unfilled flag cleared
+            // by the map's drawing; the fixed palette.
+            const std::optional<int64_t> viewNumber = theirValue("view");
+            const bool fixedView = viewNumber && (*viewNumber == 10 || *viewNumber == 11);
+            if (fixedView)
+            {
+                timeOfDay.state.cameraFlags = static_cast<uint16_t>(
+                    (timeOfDay.state.cameraFlags | sim::kCameraMapView) & (*viewNumber == 10 ? ~0x4u : ~0u));
+            }
             const sim::TimeOfDayState& t = timeOfDay.state;
             if (*countdown == sim::kTimeOfDayCountdown)
             {
@@ -393,6 +402,10 @@ private:
                 std::array<data::Rgb, data::GamePalette::kColours> colours = scene_.palette.withDayColours(t);
                 scene::ScreenPalette::blend(colours, scene::ScreenPalette::fadeOf(static_cast<int32_t>(*level)),
                                             static_cast<int32_t>(*glare));
+                if (fixedView)
+                {
+                    colours = world.game.map.fixedColours;
+                }
                 int64_t differ = 0;
                 int64_t ourDiffer = 0;
                 for (size_t i = 0; i < 256; ++i)
@@ -405,7 +418,7 @@ private:
                     differ += c.r != made.r || c.g != made.g || c.b != made.b ? 1 : 0;
                     ourDiffer += c.r != own.r || c.g != own.g || c.b != own.b ? 1 : 0;
                 }
-                if (ourDiffer != 0 &&
+                if (ourDiffer != 0 && !fixedView &&
                     (*refreshStep != ourValue("camera.flags.step") || *level != ourValue("sun.fade.level")))
                 {
                     // The pictures' cadence is the wall clock's: the refresh came at another step than ours, or the

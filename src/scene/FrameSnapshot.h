@@ -153,6 +153,8 @@ struct FrameSnapshot
     uint16_t stepsPerSecond = 16;
     uint16_t speed = 1;
     bool viewDrawn = false; // the view placed its camera (false: no subject, nothing drawn)
+    // The 3D world drawn (the map's kept picture and the clock draw none: their frames have no camera).
+    bool worldDrawn = false;
     ViewKind view = ViewKind::None;
     ViewCamera camera{};
     int32_t eyeHeight = 0;
@@ -217,7 +219,8 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
 
 // The reference frames' inputs of a snapshot (.claude/docs/frames.md "INPT: the picture's inputs"), as the recorder
 // writes them: the time of day the picture drew with, its refresh's step and countdown after the picture's end. The
-// camera's scale and half sizes are the renderer's camera's and are not written here.
+// camera's scale and half sizes are the renderer's camera's and are not written here; without the 3D world drawn (the
+// map's kept picture, the clock) no view rectangle, camera, corners, camera flags or light either, as the recorder.
 bool addFrameInputs(const FrameSnapshot& snapshot, data::FrameInputs& inputs);
 
 } // namespace reborn::scene

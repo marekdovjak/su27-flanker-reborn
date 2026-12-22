@@ -787,12 +787,15 @@ bool makeMask(const Options& options, const FrameReader& a, std::vector<uint8_t>
     if (options.view)
     {
         const std::optional<FrameRect> view = frameViewRect(a);
-        if (!view)
+        if (!view && a.hasWorld())
         {
             std::fprintf(stderr, "A has no view rectangle (the inputs view.left, view.top, view.right, view.bottom)\n");
             return false;
         }
-        frameMaskRect(mask, width, height, *view, 1);
+        // A frame without the 3D world (the map's kept picture, the clock) has no view: the whole frame.
+        frameMaskRect(mask, width, height,
+                      view ? *view : FrameRect{0, 0, static_cast<int32_t>(width) - 1, static_cast<int32_t>(height) - 1},
+                      1);
     }
     for (const FrameRect& rect : options.excludes)
     {
@@ -948,6 +951,10 @@ int compareFiles(const Options& options, const std::string& pathA, const std::st
     if (result.worldCompared)
     {
         printPixels("World", result.world, options.allow);
+    }
+    else if (options.onlyGiven && options.parts.world && !a.reader.hasWorld())
+    {
+        std::printf("World: none in A\n");
     }
     printer.print();
     if (const std::optional<uint32_t> index = printer.item())
@@ -1219,7 +1226,9 @@ int compareRgbFiles(const Options& options, const std::string& pathA, const std:
     }
     share = shareOf(result);
     std::printf("Colours (%s): %" PRIu64 " pixels compared, %" PRIu64 " agree (%s)",
-                options.overlay ? "overlay" : world ? "world" : "frame",
+                options.overlay ? "overlay"
+                : world         ? "world"
+                                : "frame",
                 result.compared, result.agree, percentText(share).c_str());
     if (result.differ() != 0)
     {
@@ -1475,7 +1484,7 @@ int main(int argc, char** argv)
     if (options.rgb || options.rgbBoth)
     {
         uint32_t share = 0;
-        return options.manifest ? compareRgbManifests(options)
+        return options.manifest  ? compareRgbManifests(options)
                : options.rgbBoth ? compareRgbPictureFiles(options, options.a, options.b, true, share)
                                  : compareRgbFiles(options, options.a, options.b, true, share);
     }

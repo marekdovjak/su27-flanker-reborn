@@ -1,13 +1,14 @@
 // What the 2D overlay draws with (.claude/docs/scene.md "The 2D overlay"), read from the player's game files once:
 // FSIM.LBB's overlay tables, the HUD's layout hsu27hud.dat, the gun's range rings hrdist.dat and the helmet's glyph
 // hhelmet.dat (copies: the rasteriser prepares their glyphs in place), the instruments' tables of FSIM.LBB with their
-// glyphs (heye.dat, hkurs.dat, hminihud.dat), the three fonts converted (the 8 x 8, the 8 x 16 and the status line's),
-// and the cockpit's five pictures and the attitude ball's tape, mapped with the cockpit's light as the original loads
-// them. The memory is the host's.
+// glyphs (heye.dat, hkurs.dat, hminihud.dat), the map's and the clock's glyphs, the three fonts converted (the 8 x 8,
+// the 8 x 16 and the status line's), and the cockpit's five pictures and the attitude ball's tape, mapped with the
+// cockpit's light as the original loads them. The memory is the host's.
 #pragma once
 
 #include "data/HudLayout.h"
 #include "data/InstrumentTables.h"
+#include "data/MapTables.h"
 #include "data/OverlayTables.h"
 #include "scene/Overlay.h"
 #include "sim/GameData.h"
@@ -69,6 +70,11 @@ public:
     std::span<uint8_t> slipBall;
     std::span<uint8_t> attitudeSlipBall;
     std::span<uint8_t> attitudeScale;
+    // The map's and the clock's glyphs (copies of data::MapTables's): its symbols, the aircraft's by class and heading,
+    // the clock's big digits.
+    std::array<std::span<uint8_t>, data::kMapSymbols> mapSymbols{};
+    std::array<std::span<uint8_t>, data::kMapAircraftClasses * data::kMapHeadings> mapAircraftSymbols{};
+    std::array<std::span<uint8_t>, data::kBigDigits> bigDigits{};
     bool loaded = false;
 
     // A glyph of the HUD's layout by its offset (not 0): its bytes in the copy.

@@ -8,7 +8,8 @@ day colours, the fade by the player's g, the sun's glare), the cockpit's picture
 frame snapshot a renderer draws from, the 2D overlay drawn over the 3D world, and the picture's data both renderers
 read ("The picture's shared data", M5 step 1). State: the cockpit view
 F1, the outside views F2 (the aircraft), F4 (the ground units) and F8 (the ships), the tower F3, the chase view F6 and
-the two views that follow a weapon, Outside+ F5 and Chase+ F7, with their cameras, keys and commands, the peek; the cockpit's shake; the palette and the glare; the cockpit's
+the two views that follow a weapon, Outside+ F5 and Chase+ F7, the map F10 and the clock F11, with their cameras,
+keys and commands, the peek; the cockpit's shake; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
 2D overlay: the cockpit's pictures, the HUD in every master mode, the instruments but the radar screen, the helmet's
 sight and the outside views' status line; the outside
@@ -16,8 +17,9 @@ view turned and zoomed by the mouse and by touch, the picture's own look over th
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
-padlock is built ("The padlock"). Not yet: the views F10 and F11 (M6e), the cockpit's radar screen (M6e), the
-radio's messages, the drawing itself (`render-classic.md`).
+padlock is built ("The padlock"); the map and the clock ("The map and the clock", **verified** 2026-12-22 by their
+reference frames). Not yet: the cockpit's radar screen (M6e), the radio's messages, the drawing itself
+(`render-classic.md`).
 
 ## Scope
 
@@ -42,6 +44,11 @@ layout"), the frames' file (`frames.md`).
   with the mouse's look (`placeOutside`).
 - `src/scene/ChaseView.cpp` — the chase view's camera and commands (members of `Views`; "The chase view").
 - `src/scene/TowerView.cpp` — the tower view's place, zoom and camera (members of `Views`; "The tower view").
+- `src/scene/MapView.cpp` — the map F10 and the clock F11 (members of `Views`): the map's commands, its camera, its
+  marks and the click's pick, the clock's digits, the fast time ("The map and the clock").
+- `src/data/MapTables.h`, `src/data/MapTables.cpp` — the map's and the clock's tables in `FSIM.LBB`: the fixed palette
+  read from the code that writes it, the map's symbols, the aircraft's, the big digits, the clock's face, the label's
+  formats.
 - `src/scene/Padlock.cpp` — the cockpit view's padlock (members of `Views`): numpad *'s choice, the look turned to it
   at each picture ("The padlock").
 - `src/scene/OutsideLook.h`, `src/scene/OutsideLook.cpp` — the outside view by the mouse and touch: the look, its
@@ -158,9 +165,8 @@ The flight's first picture places the view before the first step's picture; the 
 - F1..F8, F10, F11 (only while the mission allows the view keys): the wanted view becomes the key's (F1 the cockpit
   or, the player gone, the outside view; F2 the outside view; F3 the tower; F4 the ground units' outside view; F5
   Outside+; F6 the chase view; F7 Chase+; F8 the ships' outside view); its key again: the view's next object (the
-  tower's: its place found again; the cockpit's: nothing). F10, F11: **planned** (M6e step 8); their keys do nothing
-  yet, but in a track played the view keys after them are that view's (`Views::elsewhere`): the last view stays drawn
-  and none of them turns it, until a view this program has is chosen. The view keys turn only the current view: in
+  tower's: its place found again; F10 the map, again with a modifier but the Shifts the fast time on or off; F11 the
+  clock; "The map and the clock"). The view keys turn only the current view: in
   `GATTACK4`'s F4 (from step 55) the numpad turns its camera, so the cockpit's look stays 0, which the seat made at step
   442 tells the fire control (**verified** 2026-12-22 by its trace, with each view this program's own since M6e step
   7).
@@ -310,6 +316,54 @@ the red), from where it comes back as after a g. The modern renderer shows both,
 the original's 640 x 480. No recorded flight with frames has a hit: the frames show only that nothing shakes where the
 original does not.
 
+### The map and the clock
+
+**Read**; **verified** 2026-12-22 by the reference frames `SHIP1_LIVE-map` and `SHIP1_LIVE-clock` (`verification.md`
+"M6e's references") and by the unit tests.
+
+**The map F10** (`Views::mapEnter`, `mapNext`, `mapDraw`, `mapLeave`; its state `MapViewState`, kept for the flight):
+
+- **Entered**: the rectangle the whole 640 x 480, the corners `(±0x4000, ±0x3000)` at `0x4000`, the camera's flag
+  `0x8000` (the fixed palette, "The palette"), the map shown and to be drawn again, the cursor in the middle
+  `(320, 240)`; all objects marked when the mission's options have `8` (`data::kOptionMapShowsAll`), else only what
+  the player's side knows. **Left**: the flag cleared, and at once a picture's end (`World::endPicture`, the time of
+  day's countdown, then the scene's `pictureEnd` through `Views::pictureEnds`: the palette back before the next view
+  draws, as the original brings the sun up to date there).
+- **Its key again** (`mapNext`): with a modifier but the Shifts (`0x3C`) the fast time on or off
+  (`FrameClock::fastTime`, `sim.md` "The time loop"); without, nothing.
+- **The commands**: the camera's place `(x, height, z)`, from `(0xEE096, 0x4F5857, 0x14BD67)`; numpad 8 / 2 move `x`
+  up and down, 4 / 6 `z`, `*` down and `/` up, each by the height `>> 5` (`>> 3` with a modifier but the Shifts),
+  held within `x` -4,500,000..7,000,000, `z` -8,500,000..10,000,000, the height `0x41A`..6,000,000; 5 the start
+  again. Every key asks for the world to be drawn again.
+- **A picture** (`mapDraw`): when asked, the world drawn from above (the camera's axis 0 down, `-x` up; the camera's
+  flag `4` cleared: the ground filled), the eye's height the camera's; above 200,000 it is drawn once and kept, the
+  next pictures only the marks over it (`render-classic.md` "The map's and the clock's kept picture"). Then the marks:
+  every live object (all shown), or the enemies of the player's fire-control contacts while it searches (else its
+  target), its radar warning's radars, its side's reported contacts, then every object of its side. A mark is placed
+  by the map's projection (`× 0x3000`, `0x4000`, `0x3000 >> 14`, `>> 5`, the half sizes 321 and 241 about
+  `(320, 240)`), not nearer than 10,000 and in the view (the kind's radius `<< 5`), none in the clock's corner
+  (`x > 0x212` and `y > 0x194`); its colour the side's (7, `0xD`, `0xE`, `0xC`, 3); a guided body the map's symbol
+  0, an aircraft its class's (1..6 of its type's flags) of eight headings by its velocity, a ship (`0x200`) and a
+  ground unit by its kind (the air defence's guns and launchers with their radars, the radars, the soldiers'
+  launchers, the boats and the larger ships; any other none). At most 1,024 marks.
+- **A click** (`mapClick`, the app's mouse and touch, `app.md`): at the next picture an aircraft, a guided body or a
+  ground object whose mark lies within 10 pixels across and up, the last such one in the order of the marks, is
+  picked (`pickedId`); a click on nothing picks nothing. The views F2, F4, F5, F7 and F8 entered next start at the
+  picked object when it is alive and fits the view (`objectEnter`).
+- **The overlay** (`buildOverlay`): the marks, the cursor (symbol 1, white) at the pointer, the picked object's label
+  when its mark is on the map (the name as the status line's, the side: the player, its side, the enemy; the heading;
+  for an aircraft or a guided body the speed, the height and the climb; at the mark's right or left by its width, above
+  or below it, a line to it and under the first line), the clock's digits in its corner.
+
+**The clock F11** (`clockEnter`, `clockLeave`): entered, the fast time on and the camera's flag `0x8000`; left, both
+off. Its picture is no world: its face, `FSIM.LBB`'s picture of 104 x 72 (the index `0xFF` see-through) at
+`(269, 204)`, on a cleared frame (`render-classic.md`), and its eight big digits over it from the steps' time: the
+day (its tens not wrapped: from the 100th day none), the hour, the minutes, the seconds (`clockDigits`). The map's
+face lies at `(534, 408)`, its digits likewise.
+
+The step loop still runs (the simulation does not stop in either view), and the time of day goes on: the map and the
+clock's fixed palette hides it until the view is left.
+
 ## The padlock
 
 The cockpit view's look following an aircraft, an airfield or a point of the ground (`src/scene/Padlock.cpp`,
@@ -417,7 +471,8 @@ floor).
 **Read**; **verified** 2026-12-20 (1,000,000 calls of the original's once-a-picture sun, "Tests").
 
 `ScreenPalette::update`, at each picture's end after the time of day's countdown: with the camera's flag `0x8000`
-(the map, the clock) the fixed palette once (**planned**, M6e), nothing else. Else the game's colours again when the
+(the map, the clock) the fixed palette once (**verified** 2026-12-22, its 236 colours `data::MapTables::fixedColours`),
+nothing else. Else the game's colours again when the
 fixed palette was on; the fade level follows its target (the g the view wrote; 0 sets the level to 0): rising, by a
 half of the gap above 0 or a sixteenth below, falling by an eighth above 0 or a quarter below; the fade from the level:
 none from `-0x100` to `0x380`, towards black up to `0x2666` at `0x480`, towards red down to `-0x2666` at `-0x1C0`.
@@ -473,7 +528,8 @@ with its number. At the step's own attitude each part lies within a pixel of the
 | F2 the outside view | the status line |
 | F3 the tower | the status line, of the subject |
 | F4, F5 Outside+, F6, F7 Chase+, F8 | the status line |
-| F10, F11 | **planned** (M6e step 8): neither has the status line |
+| F10 the map | the marks, the cursor, the picked object's label, the clock's digits ("The map and the clock") |
+| F11 the clock | the clock's digits |
 
 ### The cockpit's items
 
@@ -629,7 +685,7 @@ the points, cut towards 0; the ends' angle beyond them), 0 to the right, a quart
 | the range left | `(0x1FC, 0x204)` | a counter: a kilometre for 2 kg of fuel, 999 at most |
 | the flags' lamps, the ground's right lamp | on the panel | by the cockpit's flags |
 
-The clock's face on the panel is its picture's; the clock itself is a view (F11, **planned**). Between the compass and
+The clock's face on the panel is its picture's; the clock itself is a view (F11, "The map and the clock"). Between the compass and
 the first dial the original has three mirrors, shown only with its option for them (**read**; not built), and the
 radar screen (**planned**, M6e step 6: its place keeps the cockpit's picture).
 
@@ -841,7 +897,9 @@ touch"). `addFrameInputs` writes
 the reference frames' inputs from it (`frames.md` "INPT: the picture's inputs"): the time of day's state (the sun, the ambient, the camera's
 flags, the sun's height) as the picture drew with it, its refresh's step and countdown as they are after the picture's
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
-items are the renderer's.
+items are the renderer's. `worldDrawn` says whether the picture drew a world: not the clock's, nor the map's pictures
+that keep the one drawn before; such a picture has no camera's inputs (`frames.md` "Frames without a world"), and the
+glare is not made for it.
 
 A smoke plume (`weapons.md` "The smoke plume") is an object of kind 0 with `plume` the index of its `DrawnPlume` (at most
 128 a picture; more counted in `plumesLeftOut`): where it rises from (its object's position, else its own), its size and
@@ -956,7 +1014,11 @@ or the same stateless turn from the last picture's state.
 - `tests/unit/scene/WeaponViewsTests.cpp` (every platform), a world without the game: F5 and F7 take the body the
   watched aircraft lets go and go back to it at its end, F2 does not; the chase camera behind its object, lagging after
   a jump; the seat taken by the views, the flight's end; the shake's pixel at every other picture until its pictures
-  are out; a track's keys after F10 turn no view.
+  are out; a track's keys in the map are the map's.
+- `tests/unit/scene/MapViewTests.cpp` (every platform), a world without the game: the map's commands and limits, the
+  clock's digits, F10 entered (its rectangle, corners and flag), kept above 200,000 and drawn again, left with a
+  picture's end; the marks' places and the click's pick, F4 starting at it; the clock's fast time and F10 with a
+  modifier.
 - `tests/unit/scene/OtherViewsTests.cpp` (every platform), a world without the game: the tower's place beside the
   subject's path, looking at it, its zoom by halves and the halving given back, its place kept and found again; F4's
   units in the list's order round it, the camera raised, the numpad's turn, a ship's place not moved for a unit, the

@@ -6,6 +6,7 @@
 #include "data/FsimTables.h"
 #include "data/GroundUnitTypes.h"
 #include "data/Library.h"
+#include "data/MapTables.h"
 #include "data/ObjectKinds.h"
 #include "data/Palette.h"
 #include "data/SimTables.h"
@@ -34,14 +35,14 @@ protected:
 enum class GameDataError : uint8_t
 {
     None,
-    NoFsim,            // FSIM.LBB cannot be had
-    FsimTables,        // FSIM.LBB holds not the tables (not SCE 1.5's)
-    NoShapeLibrary,    // SHPLIB.LBB cannot be had or is damaged (the original ends the start)
-    NoShapeList,       // shplib.bin is in no library and not in the folder (the original's fatal error 5)
-    ShapeListDamaged,  // shplib.bin's CRC is wrong, or its records are damaged
-    ShapeDamaged,      // a model's CRC is wrong (the original's fatal error 5)
-    PictureTables,     // FSIM.LBB holds not the palette, the time of day's or the views' tables
-    NoTimeKey,         // a key of the time of day (c*.bin) cannot be had or has the wrong size (fatal error 5)
+    NoFsim,           // FSIM.LBB cannot be had
+    FsimTables,       // FSIM.LBB holds not the tables (not SCE 1.5's)
+    NoShapeLibrary,   // SHPLIB.LBB cannot be had or is damaged (the original ends the start)
+    NoShapeList,      // shplib.bin is in no library and not in the folder (the original's fatal error 5)
+    ShapeListDamaged, // shplib.bin's CRC is wrong, or its records are damaged
+    ShapeDamaged,     // a model's CRC is wrong (the original's fatal error 5)
+    PictureTables,    // FSIM.LBB holds not the palette, the time of day's, the views' or the map's tables
+    NoTimeKey,        // a key of the time of day (c*.bin) cannot be had or has the wrong size (fatal error 5)
 };
 
 std::string_view gameDataErrorText(GameDataError error);
@@ -60,6 +61,7 @@ struct GameData
     data::TimeOfDayTables timeOfDay{};
     std::array<data::TimeKeyRecord, data::kTimeKeys> timeKeys{}; // the keys' files, by the table's entries
     data::ViewTables views{};
+    data::MapTables map{}; // the map's and the clock's (their fixed palette, symbols, digits, face, label)
     // The libraries, open when their files could be had and read (a closed one finds nothing).
     data::Library mapLibrary;     // MAP.LBB
     data::Library demoMapLibrary; // MAP0.LBB: the map of the FM10 tracks

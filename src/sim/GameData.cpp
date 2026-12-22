@@ -141,13 +141,15 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     const std::optional<data::GamePalette> palette = data::readGamePalette(fsim);
     const std::optional<data::TimeOfDayTables> timeOfDay = data::readTimeOfDayTables(fsim);
     const std::optional<data::ViewTables> views = data::readViewTables(fsim);
-    if (!palette || !timeOfDay || !views)
+    const std::optional<data::MapTables> map = data::readMapTables(fsim);
+    if (!palette || !timeOfDay || !views || !map)
     {
         return fail(GameDataError::PictureTables, kFsimName);
     }
     game.palette = *palette;
     game.timeOfDay = *timeOfDay;
     game.views = *views;
+    game.map = *map;
     // The cells' objects the simulation keeps: as the original's start sets its object detail (data.md "The
     // settings").
     const data::Settings settings = data::readSettings(files.file(data::kSettingsName));

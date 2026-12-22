@@ -33,9 +33,10 @@ public:
     // The game's colours as FSIM.LBB holds them: the palette the flight starts with.
     void start(const data::GamePalette& game);
 
-    // The original's UpdateSunNow after the time of day's part: with the camera's map flag the fixed palette (planned
-    // with the map's view, M6e); else the fade level follows its target (the g the picture's view wrote), the fade from
-    // it, and when the day's colours, the fade or the glare changed the game's colours blended into the palette.
+    // The original's UpdateSunNow after the time of day's part: with the camera's map flag the fixed palette (the map's
+    // and the clock's, set once, the fade left as it is); else the fade level follows its target (the g the picture's
+    // view wrote), the fade from it, and when the day's colours, the fade or the glare changed the game's colours
+    // blended into the palette.
     void update(const sim::TimeOfDayState& timeOfDay, bool coloursChanged, int16_t fadeTarget, int32_t glare);
 
     // The fade of a fade level: none from -0x100 to 0x380, red (negative) to -0x2666 below, black to 0x2666 above.
@@ -56,6 +57,8 @@ public:
     int16_t lastGlare = 0;
     bool fixedPalette = false;
     uint32_t updates = 0; // the palette set again
+    // The map's and the clock's colours (FSIM.LBB's, data::MapTables), set by the scene.
+    std::array<data::Rgb, data::GamePalette::kColours> fixedColours{};
 
 private:
     std::array<data::Rgb, data::GamePalette::kColours> game_{};
