@@ -1,0 +1,8 @@
+# CAS_1: the demo track CAS_1.TRK played (FM10): the player alone over 8 still objects of the other side, the ground
+# mode (key 4) at step 38, 30 S-13 rockets at the map's own objects (M6c). 702: the first rockets leave their pods
+# (the player's mass and drag, the rockets as objects: M6c step 5).
+args --play CAS_1.TRK
+until 702
+# frames 38: the unit cases compare its frames before the ground mode (the HUD's ground symbols: M6c steps 4
+# and 9), tests/unit/FrameFlightLimit.h.
+frames 38

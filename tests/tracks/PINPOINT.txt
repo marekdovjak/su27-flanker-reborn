@@ -1,0 +1,8 @@
+# PINPOINT: the demo track PINPOINT.TRK played (FM10): the ground mode at step 87, the ground radar's cursor and lock,
+# a KAB-500 and a Kh-29, two Sorb pods, an early-warning radar, it quits itself (M6c). 722: the KAB-500 leaves its
+# station (M6c step 5).
+args --play PINPOINT.TRK
+until 722
+# frames 87: the unit cases compare its frames before the ground mode (the HUD's ground symbols, the cursor's
+# keys: M6c steps 4 and 9), tests/unit/FrameFlightLimit.h.
+frames 87

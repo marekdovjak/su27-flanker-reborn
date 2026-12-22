@@ -324,44 +324,85 @@ references" (lanes 2 at once):
 
 ### M6c's references
 
-**Planned** (M6c step 1, `.claude/plans/roadmap-plan.md` M6c): the flights where the player's avionics and weapons
-work with no AI, so a whole flight checks M6c's systems and M6d's hits on the ground (`avionics.md`, `weapons.md`).
-Chosen 2026-12-22 from the game's files (their records and step records read): the demos where the player attacks
-still targets alone have 8 still objects of the other side and no flight group but the player's (`PINPOINT` also an
-early-warning radar). Recorded by the developer's harness with the fields of `trace.md` "The avionics' and the weapons'
-fields", each twice; the tracks at 8 times the speed and once more at the normal speed, the live flights at the
-normal speed with the seed 1234 and the split 0.
+M6c's gate (`.claude/plans/roadmap-plan.md` M6c): the flights where the player's avionics and weapons work with no AI,
+so a whole flight checks M6c's systems and M6d's hits on the ground (`avionics.md`, `weapons.md`). Chosen 2026-12-22
+from the game's files: the demos where the player attacks still targets alone have 8 still objects of the other side
+and no flight group but the player's (`PINPOINT` also an early-warning radar). Recorded 2026-12-22 (M6c step 1) by
+the developer's harness with the fields of `trace.md` "The avionics' and the weapons' fields", each twice: the tracks
+at 8 times the speed and twice more at the normal speed, the live flights at the normal speed with the seed 1234 and
+the split 0.
 
-| Flight | File | Mode | Steps | What the player does (its keys and buttons, read from the track) |
+| Flight | File | Mode | Steps | What it holds (**verified** 2026-12-22, read from the traces) |
 |---|---|---|---|---|
-| `CAS_1` | `CAS_1.TRK` | `FM10` | about 2,760 | ЗЕМЛЯ (4) at step 38; S-13 rocket pods and the gun: the trigger 19 times from 227 |
-| `CAS_2` | `CAS_2.TRK` | `FM10` | about 1,170 | ЗЕМЛЯ at 64; PB-250 parachute bombs, the ripple (Ctrl+V) at 633, the trigger at 269 and 945, the contact button at 1,149; Ctrl+Q at 1,168 |
-| `CAS_3` | `CAS_3.TRK` | `FM10` | about 1,195 | ЗЕМЛЯ at 42; RBK-500 cluster bombs, the trigger at 356, 1,128, 1,146 |
-| `GATTACK1` | `GATTACK1.TRK` | `FM10` | about 2,170 | ЗЕМЛЯ at 36; FAB-500 bombs, the trigger at 192, 890, 1,936 |
-| `GATTACK2` | `GATTACK2.TRK` | `FM10` | about 1,330 | ЗЕМЛЯ at 28; ZAB-500 incendiaries, the trigger at 220, 608, 1,168, the lock at 744 |
-| `GATTACK3` | `GATTACK3.TRK` | `FM10` | about 5,310 | ЗЕМЛЯ at 25; BRAB-25 in tens (the trigger at 1,142, 1,681), НАВ at 2,658, the next mode at 2,678 and 2,724, a landing (W held from 5,052) |
-| `PINPOINT` | `PINPOINT.TRK` | `FM10` | about 1,790 | ЗЕМЛЯ at 87; the cursor's buttons from 179, the lock at 508, 899, 1,489, the next weapon at 756, 947, the trigger at 722, 910, 1,496: KAB-500 and Kh-29; two Sorb pods; Ctrl+Q at 1,788 |
-| `AIR6_NAV` | `AIR6.MIS` flown live | `FM15` | about 8,000 | `AIR6_ROUTE`'s take-off without H and T, then the next mode (Caps Lock) and A: the route, the return and the landing approach flown by the navigation |
-| `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | in the air at its start: 4, the trigger at the targets (rockets and the gun), Q, E, then Ctrl+W |
-| `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | 4, the cursor's buttons, Tab, the next weapon, the trigger: the ground radar, a KAB-500 and a Kh-29 |
+| `CAS_1` | `CAS_1.TRK` | `FM10` | 2,760 | the ground mode at step 38; 30 S-13 rockets (weapon 22) from step 702, the first hit at 740: 30 hits on the map, 22 craters, 6 smoke plumes; at most 22 objects |
+| `CAS_2` | `CAS_2.TRK` | `FM10` | 1,168 | the ground mode at 64; 6 PB-250 (weapon 18) from 269, the first hit at 330: 6 hits, 6 craters, 2 plumes |
+| `CAS_3` | `CAS_3.TRK` | `FM10` | 1,195 | the ground mode at 42; 4 RBK-500 (weapon 34) from 356, the first hit at 415: 4 hits, no crater, 4 plumes |
+| `GATTACK1` | `GATTACK1.TRK` | `FM10` | 2,167 | the ground mode at 36; 6 FAB-500 (weapon 19) from 192, the first hit at 265: 6 hits, 6 craters, 3 plumes |
+| `GATTACK2` | `GATTACK2.TRK` | `FM10` | 1,330 | the ground mode at 28; 6 ZAB-500 (weapon 31) from 220, the first hit at 264: 6 hits, no crater, 2 plumes |
+| `GATTACK3` | `GATTACK3.TRK` | `FM10` | 5,314 | the ground mode at 25; 60 BRAB-25 (weapon 36) from 1,142, the first hit at 1,187: 60 hits, 33 craters, 5 plumes; at most 48 objects; the navigation and a landing after |
+| `PINPOINT` | `PINPOINT.TRK` | `FM10` | 1,789 | the ground mode at 87; a KAB-500 (weapon 20) at 722 and a Kh-29 (weapon 10), the first hit at 1,066: 2 hits, 2 craters; the player's ECM on from step 0; the ground radar's cursor never moves, no lock |
+| `AIR6_NAV` | `AIR6.MIS` flown live | `FM15` | 4,900 | `AIR6_ROUTE`'s take-off without H and T, the next navigation mode (Caps Lock) at 640: the route (mode 1), the autopilot (A) at 660 holds it at 1,000 m; Caps Lock at 2,400: the return (mode 2) to airfield 4; the landing mode (3) by itself at 4,210, its phases 2 and 1 in turn from 4,652; at its end the approach descends (in the trials at 8 times it meets the ground at about 5,250, so the flight ends before) |
+| `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | in the air at its start: the ground mode, eight trigger presses (the rockets from step 36, 6 hits at 74..79), the pull-up, H, the gun (C) and its trigger (8 hits from 414), two decoys (Q), the ECM (E), the stores jettisoned (Ctrl+W) |
+| `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | H, the ground mode, the cursor's buttons, the lock (Tab) at 508, the trigger through the KAB-500's window (released at 688), the next weapon twice, a dive, the lock and the trigger (the Kh-29 at 907), the pull-up: hits at 1,016 and 1,044 |
 
-- **The keys of the live flights**: found by trial at 8 times the speed first (as `AIR6_ROUTE`'s), so that the
-  weapons hit the targets and the landing approach is flown; written here when recorded.
+- **The keys of the live flights** (their file: the harness's list, `flights.txt`): found by trial at 8 times the
+  speed (19 runs), so that the weapons leave and hit and the aircraft does not meet the ground.
+  - `AIR6_NAV`: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,Capital@640,A@660,Capital@2400`.
+  - `CAS_1_LIVE`: `D4@4`, `Space@16+2` and every 6 steps to `Space@58+2`, `Down@62+14,Up@110+10,H@250,C@260,
+    Space@270+16,Q@400,Q@440,E@500,ControlKey@700+3,W@701`. Without the pull-up the aircraft meets the ground; with
+    the altitude hold (H) on before the trigger the rockets never leave (`fc.can_fire` 0 level).
+  - `PINPOINT_LIVE`: `H@8,D4@20,0x34@179+35,0x35@408+9,Tab@508`, `Space@686+2` and every 6 steps to `Space@722+2`,
+    `D0@740,D0@746,H@760,Up@770+4,Down@800+4,Tab@900,Space@906+2,Down@912+10,Up@950+6,H@1000`. The KAB-500 can
+    leave only in its window (`fc.can_fire` 1 from about step 686 to 716); the cursor's keys held move nothing.
+- **Their noise**: each step's `time.ms`; every other field the same at every step in both runs of each
+  (**verified** 2026-12-22). Each flight's noise list is `field time.ms`.
+- **8 times against the normal speed** (**verified** 2026-12-22): every track's runs at 8 times the same as its runs
+  at the normal speed but `SHIP1`'s: its ground radar's point (`fc.point.x`, `.z`, `fc.point_angles.*`, steps 444 to
+  461), which the radar screen's drawing writes (`sim.md` "What the simulation reads from the picture"): its pair at
+  the normal speed is its reference. `AIR6_NAV` and `PINPOINT_LIVE` the same as their trials at 8 times;
+  `CAS_1_LIVE`'s third salvo's crater lies 1 unit off in x and z at 8 times from step 79 (its object, `map.hits.hash`,
+  `map.craters.hash`; **guess**: the impact's height read from the ground as the drawing paged it): the normal speed
+  is the reference.
 - **Again with the new fields**: M6a's seven tracks (`AIR6`, `AEROS_D`, `KVOTCHUR`, `SHOW_96`, `SWEEP1`, `SHIP1`,
-  `GATTACK4`) and `AIR6_LANDING`; every field of the recording before the same in both. What they hold of M6c
-  (read from their tracks): the next-mode key at `AIR6` 57, `SWEEP1` 70, `AEROS_D` 772, `KVOTCHUR` 1,990, `SHOW_96`
-  6,122; `SWEEP1`'s radar search (I) at 186, its lock at 217, its trigger at 383, its decoys (Q) at 413 and 420;
-  `SHOW_96`'s БВБ, ДВБ, I and the lock from 4,887; `SHIP1`'s ЗЕМЛЯ, I, the cursor, the lock and its Kh-35 from 645;
-  `GATTACK4`'s next weapon at 121, lock at 275, first weapon at 288 and decoys at 398.
-- **The speed**: the ground radar's point is written by the radar screen's drawing and an infrared missile reads the
-  sun (`sim.md` "What the simulation reads from the picture"): a track whose two runs at 8 times differ from its run
-  at the normal speed is recorded at the normal speed (both runs), as the frames are.
+  `GATTACK4`), `AIR1` and `AIR6_LANDING`; every field of their recordings before the same in both new runs
+  (`trace-diff` of the old reference against each, `time.ms` noised; **verified** 2026-12-22). `SHIP1_LIVE` keeps its
+  recording of M6a step 7 (it holds none of M6c: H alone).
+- **The still objects** (`still.*`) of the seven attack demos are the same 8 in every step: the weapons hit the
+  map's own objects (`map.hits.*`, `map.craters.*`), never a still object. Hits on the map in M6a's tracks:
+  `KVOTCHUR` 1 (its wingman's crash), `SWEEP1` 2, `SHIP1` 23, `GATTACK4` 1.
+- **A crater's heading** is left out of `map.craters.hash`: the exploding weapon's heading, which no weapon sets, so
+  memory gives it (**verified** 2026-12-22: the first pairs differed there, `trace.md` "The avionics' and the weapons'
+  fields").
 - **The frames** (as "The reference frames"): `CAS_1`, `GATTACK1` and `PINPOINT` every 80th step in the views they
-  fly in and as `<flight>-outside` with F2 at step 0, twice each, at the normal speed: the weapons and the effects in
-  the world, the HUD's ЗЕМЛЯ in the cockpit's. Frames of views M6e has not drawn (F3..F11) wait for it.
-- **The time** (estimated from M6a's): the 14 tracks at 8 times, 28 runs, 4 at once: about 10 min; the seven new
-  ones once at the normal speed, 4 at once: about 5 min; the live flights (`AIR6_LANDING` again among them), 8 runs, 2
-  at once: about 30 min; the frames, 12 runs, 4 at once: about 10 min.
+  fly in and as `<flight>-outside` with F2 at step 0, twice each, at the normal speed (34, 27 and 22 frames a run);
+  each run's trace equals its flight's reference trace at every step and field (but `time.ms`). Their pairs' noise
+  (**verified** 2026-12-22), the original's own: the weapons' explosions and smoke, irregular polygons whose points
+  differ from run to run (**guess**: their shapes drawn by the drawing's own random generator, as `AIR6`'s drag
+  chute): `CAS_1` 12 of 34 frames, up to 4,858 pixels of the world; `CAS_1-outside` 16, up to 8,822; `GATTACK1` 7 of
+  27, up to 1,286; `GATTACK1-outside` 9, up to 178; `PINPOINT` 4 of 22, up to 43; `PINPOINT-outside` 4, up to 10;
+  and a palette colour by 1 (the time of day's refresh). Each run's `manifest-agree.txt` and `manifest-noise.txt` as
+  `AIR6`'s, the noise frames compared with `--allow` at their most. `GATTACK1`'s cockpit runs fault once each in the
+  rasteriser (a span outside the frame, about step 1,680, `render-classic.md` "Where the original fails"); the game
+  goes on and the trace is the same.
+- **The time**: the tracks at 8 times, 30 runs, 4 at once: 401 s (once more for the 8 with craters: 280 s);
+  at the normal speed, 16 runs, 4 at once: 907 s, and `SHOW_96`, `SWEEP1`, `GATTACK4` once: 852 s; the trials, 19
+  runs: 757 s; the live flights, 6 runs, 2 at once: 717 s; `AIR6_LANDING`, 2 runs one at a time: 879 s each;
+  the frames, 12 runs, 2 at once: 866 s.
+- **This program today** (2026-12-22, before M6c step 2): each flight agrees to the step its player first does
+  something of M6c ("The simulation's gate"): the attack demos to their first weapon's release (the player's mass
+  and drag), `AIR6_NAV` to the navigation's first mode, `CAS_1_LIVE` to its first rockets, `PINPOINT_LIVE` to its
+  KAB-500, in the fields it writes: M6c's own (`fc.*`, `nav.*`, `still.*`, `map.*`, the stations', the weapons' and
+  the effects') it does not write yet, so `trace-diff` notes them and does not compare them. The frames:
+  `frame-replay` draws `CAS_1-outside`, `GATTACK1`, `GATTACK1-outside` and `PINPOINT-outside` the same as the
+  original, every frame of both runs (`GATTACK1`'s faulting frame too); `CAS_1`'s cockpit differs in one frame (step
+  1,200: 13 pixels of the cockpit's picture at 290, 425, colour 225 for 228) and `PINPOINT`'s in 42 of 44 (a picture
+  of 309,251 bytes this program does not find among the game's). This program's own pictures of them (`frame-*`)
+  differ from the first release on (no weapons yet; `CAS_1`'s player, its stores kept, meets the ground at step 986
+  and its pictures end there): they join the pictures' ratchet when it flies the attacks.
+- **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
+  gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
+  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) only
+  before the ground mode (`frames` in `tests/tracks/`, "The simulation's gate"): only `PINPOINT`'s first frame, at step 80.
 
 ### The modern picture against classic flat
 
@@ -619,7 +660,10 @@ with the flight's arguments (`app-sim-<flight>` the same with `reborn --headless
 ("Determinism across builds"). `tests/tracks/<flight>.txt` holds two lines: `args` (the flight's arguments;
 `@reference` stands for the reference trace's path, for its scripted controls or its clock) and `until` (the steps
 before it must agree), and may name a recording of its own (`reference <path>` from the references' folder, no noise
-list) in place of the manifest's. The test passes while the first difference is not before that step, so what once
+list) in place of the manifest's. A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
+inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) compare only the frames before it
+where the picture's own parts still to build come before the simulation's first difference (`CAS_1` 38, `GATTACK1` 36,
+`PINPOINT` 87: the ground mode's HUD and cursor, M6c); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 
@@ -642,6 +686,16 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
 | `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | step 13,648 (**verified** 2026-12-22) | step 13,648: the AI's drag chute dropped as it stops (an effect, M6d); with it noised the whole flight (14,000 steps), the AI's route, landing and roll-out at 128 Hz |
 | `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,328 (**verified** 2026-12-22) | step 1,328: the first pair's wingman takes the player as its target (M6b); before it every object (the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, the leader's air combat mode) |
+| `CAS_1` | `--play CAS_1.TRK` | step 702 (**verified** 2026-12-22) | step 702: the first rockets leave their pods (the player's mass and drag, the rockets as objects: M6c) |
+| `CAS_2` | `--play CAS_2.TRK` | step 269 (**verified** 2026-12-22) | step 269: the first PB-250 released (M6c) |
+| `CAS_3` | `--play CAS_3.TRK` | step 356 (**verified** 2026-12-22) | step 356: the first RBK-500 released (M6c) |
+| `GATTACK1` | `--play GATTACK1.TRK` | step 192 (**verified** 2026-12-22) | step 192: the first FAB-500 released (M6c) |
+| `GATTACK2` | `--play GATTACK2.TRK` | step 220 (**verified** 2026-12-22) | step 220: the first ZAB-500 released (M6c) |
+| `GATTACK3` | `--play GATTACK3.TRK` | step 1,142 (**verified** 2026-12-22) | step 1,142: the first BRAB-25 released (M6c) |
+| `PINPOINT` | `--play PINPOINT.TRK` | step 722 (**verified** 2026-12-22) | step 722: the KAB-500 released (M6c) |
+| `AIR6_NAV` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 4900 --keys PageUp@16,...,Capital@640,A@660,Capital@2400` | step 641 (**verified** 2026-12-22) | step 641: the navigation's route mode sets the autopilot's bank and pitch holds (M6c) |
+| `CAS_1_LIVE` | `--mission CAS_1.TRK --seed 1234 --split 0 --steps 3200 --keys D4@4,Space@16+2,...` | step 36 (**verified** 2026-12-22) | step 36: the first rockets fired (M6c) |
+| `PINPOINT_LIVE` | `--mission PINPOINT.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,D4@20,...` | step 688 (**verified** 2026-12-22) | step 688: the KAB-500 released (M6c) |
 
 The `*_CLOCK` flights (**verified** 2026-12-19) are the original's live flights with the split its clock gave (the
 harness at the normal speed, the same seed and keys as `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, each step's `time.ms`

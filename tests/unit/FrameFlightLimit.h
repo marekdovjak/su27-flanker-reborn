@@ -1,9 +1,10 @@
 // The reference frames a frame flight's unit cases compare: those of the steps its simulation agrees to, the step of
-// its gate (`tests/tracks/<flight>.txt`'s `until`; a flight's outside view `<flight>-outside` its flight's), so that a
-// flight whose simulation stops agreeing (the parts M6 has still to build) is compared as far as it agrees and the
-// comparison grows as the gate's step is raised (.claude/docs/verification.md "M6a's references"). A flight without a
-// gate's file is compared whole (and so is every flight when the folder is not found: nothing is hidden). Desktop only
-// (the game's tests).
+// its gate (`tests/tracks/<flight>.txt`'s `until`, or its `frames` where the picture's own parts still to build come
+// earlier; a flight's outside view `<flight>-outside` its flight's), so that a flight whose simulation or picture stops
+// agreeing (the parts M6 has still to build) is compared as far as it agrees and the comparison grows as the gate's
+// step is raised (.claude/docs/verification.md "M6a's references", "M6c's references"). A flight without a gate's file
+// is compared whole (and so is every flight when the folder is not found: nothing is hidden). Desktop only (the game's
+// tests).
 #pragma once
 
 #include <cstdint>
@@ -50,14 +51,26 @@ inline uint32_t agreedSteps(const std::string& frameFlight)
     std::fclose(file);
     std::istringstream lines(text);
     std::string line;
+    uint32_t limit = kWholeFlight;
     while (std::getline(lines, line))
     {
+        // `until <step>`: the simulation's gate; `frames <step>`: the frames' own, where it is the earlier.
+        size_t skip = 0;
         if (line.rfind("until ", 0) == 0)
         {
-            return static_cast<uint32_t>(std::strtoul(line.c_str() + 6, nullptr, 10));
+            skip = 6;
+        }
+        else if (line.rfind("frames ", 0) == 0)
+        {
+            skip = 7;
+        }
+        if (skip != 0)
+        {
+            const auto step = static_cast<uint32_t>(std::strtoul(line.c_str() + skip, nullptr, 10));
+            limit = step < limit ? step : limit;
         }
     }
-    return kWholeFlight;
+    return limit;
 }
 
 // A manifest's text with only the frames of the steps before `limit` (its comments and other lines kept).
