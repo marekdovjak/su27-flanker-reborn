@@ -61,8 +61,9 @@ None.
 | 2026-12-22 | **Symbian never limits the game.** If Symbian's memory or speed would limit the game (its world, its features, the engine's design), Symbian is dropped (or left at what it can run) rather than the engine changed for it. What is built today for it costs the other platforms nothing (the stores beside the world, the phones' runs in the check); nothing new is bent to fit the phones. |
 | 2026-12-22 | **Shorter checks** (replaces when 2026-12-18's local check runs): after a step only Windows, x64 Release with its `ctest`, and x86 when the step has routines compared with the original's; the whole `tools/check.sh` (Debug, the VS solution, Linux, Symbian, the Mac) only after a larger whole (a milestone, a group of steps) or when Marek asks (`verification.md` "Local checks"). |
 | 2026-12-22 | **`SHIP1`'s ground radar point left out of its test** (Marek): the six fields `fc.point*` from step 319 on, in this flight alone, until the program knows when the radar screen is drawn; every other field stays compared to step 694, no gate lowered (`verification.md` "The simulation's gate", `skip`). |
+| 2026-12-22 | **Step 9's HUD before step 5** (Marek): the HUD's fighting modes, the helmet sight and the padlock need no released weapon, so they are built now; the radar screen is left out of it. Step 5 (the weapons released and flying) goes on in a session of its own that Marek starts. |
+| 2026-12-22 | **The T key's smoke** (confirmed by Marek): the modern picture begins it at the wing's tip as drawn, classic as the original, about 19 m ahead of it (`render-modern.md` "Where a trail begins"). |
 
 ## Waiting for Marek
 
-1. **How M6c step 5 (the weapons released and flying) goes on**: it stopped on 2026-12-22 with a part of it begun and not
-   reviewed. The second half of step 7 and most of steps 8 to 10 wait for it.
+Nothing at the moment.
