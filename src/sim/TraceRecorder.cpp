@@ -1,6 +1,7 @@
 #include "sim/TraceRecorder.h"
 
 #include <array>
+#include <type_traits>
 
 namespace reborn::sim
 {
@@ -12,7 +13,7 @@ namespace
 {
 // The step fields, in this order: the clock and the generators, then the player's (trace.md "The player's fields").
 // The last, time.ms, only in a run whose split the clock gives.
-constexpr std::array<TraceFieldSpec, 129> kStepFields{{
+constexpr std::array<TraceFieldSpec, 145> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
@@ -141,6 +142,23 @@ constexpr std::array<TraceFieldSpec, 129> kStepFields{{
     {"player.path.axis2.x", TraceType::I16},
     {"player.path.axis2.y", TraceType::I16},
     {"player.path.axis2.z", TraceType::I16},
+    // The sides' contacts (sim.md "The sides' contacts"), the eight sides' places.
+    {"contacts.0.count", TraceType::I32},
+    {"contacts.0.hash", TraceType::U32},
+    {"contacts.1.count", TraceType::I32},
+    {"contacts.1.hash", TraceType::U32},
+    {"contacts.2.count", TraceType::I32},
+    {"contacts.2.hash", TraceType::U32},
+    {"contacts.3.count", TraceType::I32},
+    {"contacts.3.hash", TraceType::U32},
+    {"contacts.4.count", TraceType::I32},
+    {"contacts.4.hash", TraceType::U32},
+    {"contacts.5.count", TraceType::I32},
+    {"contacts.5.hash", TraceType::U32},
+    {"contacts.6.count", TraceType::I32},
+    {"contacts.6.hash", TraceType::U32},
+    {"contacts.7.count", TraceType::I32},
+    {"contacts.7.hash", TraceType::U32},
     {"time.ms", TraceType::U64},
 }};
 constexpr size_t kStepFieldsWithoutTime = kStepFields.size() - 1;
@@ -355,6 +373,57 @@ void setUnitValues(data::TraceRecordValues& o, const World& world, const SimObje
     }
 }
 
+// FNV-1a (32 bits) over a value's bytes, little-endian.
+class ContactsHash
+{
+public:
+    template <typename T>
+    void add(T value)
+    {
+        const auto bits = static_cast<std::make_unsigned_t<T>>(value);
+        for (size_t i = 0; i < sizeof(T); ++i)
+        {
+            hash_ = (hash_ ^ static_cast<uint8_t>(bits >> (8 * i))) * 0x01000193u;
+        }
+    }
+    uint32_t value() const
+    {
+        return hash_;
+    }
+
+private:
+    uint32_t hash_ = 0x811C9DC5u;
+};
+
+// A side's table: its count (-1 with none) and the hash of its entries in use in their order (0 with none).
+void setContactsValues(data::TraceRecordValues& s, size_t& i, const World& world, uint8_t side)
+{
+    const SideContacts* table = world.contacts.peek(side);
+    if (table == nullptr)
+    {
+        s.setInt(i++, -1);
+        s.setInt(i++, 0);
+        return;
+    }
+    ContactsHash hash;
+    for (const SideContact& entry : table->entries)
+    {
+        if (entry.id == 0)
+        {
+            continue;
+        }
+        hash.add(entry.id);
+        hash.add(entry.seen);
+        hash.add(entry.position.x);
+        hash.add(entry.position.y);
+        hash.add(entry.position.z);
+        hash.add(entry.marks);
+        hash.add(entry.heading);
+    }
+    s.setInt(i++, table->count);
+    s.setInt(i++, hash.value());
+}
+
 // The step's values in kStepFields' order.
 void setStepValues(data::TraceRecordValues& s, const World& world, bool timeField)
 {
@@ -490,6 +559,10 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, p.path.axis[2].x);
     s.setInt(i++, p.path.axis[2].y);
     s.setInt(i++, p.path.axis[2].z);
+    for (uint8_t side = 0; side < SideContactsTables::kSides; ++side)
+    {
+        setContactsValues(s, i, world, side);
+    }
     if (timeField)
     {
         s.setInt(i++, world.frameClock.timeMs);

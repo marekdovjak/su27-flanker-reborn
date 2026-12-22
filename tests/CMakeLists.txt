@@ -47,6 +47,7 @@ add_executable(reborn_unit_tests
   unit/sim/WorldTests.cpp
   unit/sim/AiAircraftTests.cpp
   unit/sim/GroundObjectsTests.cpp
+  unit/sim/SensorsTests.cpp
   unit/sim/WorldGameTests.cpp
   unit/sim/KeysTests.cpp
   unit/sim/TrailTests.cpp
@@ -104,7 +105,8 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/TrailOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp)
+    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp
+    unit/fsimcode/SensorsOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")

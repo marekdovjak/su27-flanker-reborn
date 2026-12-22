@@ -1,8 +1,8 @@
 # SHOW_96: the track SHOW_96.TRK of the CD's New missions played (FM10): an airshow, a four-ship taking off far away,
 # a solo AI, 42 still objects of three sides, a friendly Shilka (M6a); its path in the game folder. 4993: from there
-# the simulation's generator is drawn every 33 steps by none of the AI aircraft (a ground unit's, guess: M6a step 4 or
-# M6b); the player's navigation lets the autopilot's holds in at 6,122 (M6c). The AI aircraft (the pair's take-off,
-# the four-ship's formation, its wingmen let go, the solo) agree to step 6,645, where one's collision check looks at
-# the ground's relief (the line of sight over the map's meshes).
+# the simulation's generator is drawn every 33 steps by none of the AI aircraft (nor the Shilka's search or track);
+# the player's navigation lets the autopilot's holds in at 6,122 (M6c). The AI aircraft (the pair's take-off, the
+# four-ship's formation, its wingmen let go, the solo) agree to step 6,645, where one's collision check finds a map
+# cell's object near (guess: the box test, M6d); its looks at the ground's relief agree before.
 args --play "New missions/MISSIONS/FLYING/SHOW_96.TRK"
 until 4993

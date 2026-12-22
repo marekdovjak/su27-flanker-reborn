@@ -30,6 +30,11 @@ struct Stations
     // table.
     bool load(const std::array<uint32_t, kCount>& extra, const data::SimTables& tables);
 
+    // Stations_select's choice among the first `count` stations (the aircraft type's): the first that holds the
+    // weapon type `weapon` with a count left, else the first holding one of its family (its kind & 0x7F0); -1 for
+    // none or a weapon type not in the table. (The fire control's selection it makes: M6c.)
+    int32_t select(uint32_t weapon, size_t count, const data::SimTables& tables) const;
+
     // The drag of the stores of the first `count` stations: each weapon's drag times its count.
     int32_t storesDrag(size_t count, const data::SimTables& tables) const;
     // The mass of the same stores, << 10 per weapon's mass times its count, summed in 32 bits.

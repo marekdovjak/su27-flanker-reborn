@@ -16,8 +16,8 @@ level and the meshes' true heights, so the drawn ground is where the simulation'
 meshes", M5 step 5), and past the map's last regions, where the simulation's ground is the sea at 0 m, its smooth
 look the sea on to the horizon (`render-modern.md` "The ground"; classic flat and the flat look the original's edge).
 The cells' objects as the simulation keeps them, the mission's ground objects in their cells: `sim.md` "Ground
-objects and units" (`MapCells`). Planned: the line of sight and a segment's hit on the ground (the AI, the radar, the
-weapons; M6), the radar screen's map (M6).
+objects and units" (`MapCells`). The line of sight (M6a step 4: the units' radars, `sim.md` "A sensor's search").
+Planned: a segment's hit on the ground (the AI, the weapons; M6), the radar screen's map (M6).
 
 ## Scope
 
@@ -33,8 +33,9 @@ the blocks a renderer keeps (`scene.md` "The picture's shared data") and the tri
 - `src/data/Map.h`, `src/data/Map.cpp` — the block records, a block's name and coordinates, `MapRegion`,
   `MapSubBlock`, their tiles' items (the meshes, the polygons, the points), the cells' objects (`CellObjectList`,
   `cellObjectKept`), `MapError`.
-- `src/sim/Ground.h`, `src/sim/Ground.cpp` — `meshHeightAt`, `meshFaceHolds`, `Ground` (the height, the coarse
-  height, the blocks kept), `MapFiles` (where the blocks come from).
+- `src/sim/Ground.h`, `src/sim/Ground.cpp` — `meshHeightAt`, `meshFaceHolds`, `segmentHitsBox`, `meshHitSegment`,
+  `Ground` (the height, the coarse height, the line of sight, the blocks kept), `MapFiles` (where the blocks come
+  from).
 - `tests/unit/data/MapSample.h` — blocks, tiles and meshes written by the tests.
 - `tests/unit/data/MapTests.cpp`, `tests/unit/sim/GroundTests.cpp` — on blocks written by the tests; every platform.
 - `tests/unit/data/MapGameTests.cpp`, `tests/unit/sim/GroundGameTests.cpp` — the game's maps and the references (the
@@ -169,6 +170,52 @@ edge (`divShift14Wide` of the edge's and the end's offsets, 16 bits; `0x7FFF` wh
 the smaller one's axis steps; a cell without a region or heights adds nothing. This code stops after 256 cells (the
 AI's segments cross a few).
 
+## The line of sight
+
+**Verified** 2026-12-22 against the original's own routines ("Tests") and by `GATTACK4`'s units to its step 242.
+`Ground::lineOfSight(from, to)` (world units) is true when the ground leaves the segment free. Its pieces by the
+sub-blocks (4 blocks, `0x80000`) the segment crosses, from the start's sub-block on: one sub-block holds both ends: that
+piece alone; else at each step the nearer of the next z edge and the next x edge (each as `(edge - start) << 14 /
+(end - start)` in 64 bits, cut to 16; an axis whose end is in the same sub-block row is never nearer, `0x7FFF`), the
+crossing's other coordinates along the whole segment (`(edge - start) × (end - start) / (end - start)` of the other
+axis, 64-bit products), the piece up to there asked; the first piece the ground meets ends the walk, and the last
+piece runs to the end.
+
+A piece in a sub-block is free when its region has no heights, or both ends are above its quarter's coarse height
+(`<< 5`, strictly), or the sub-block is absent; else its ends in metres from the sub-block's centre (z and x, `>> 5`,
+16 bits; the height `>> 5`) are asked of each mesh of the sub-block's own tile in its order, the best fraction so far
+(`0x7FFF` at first) the limit of the next: the piece is free when the best is above `0x4000` (the meshes' meeting
+beyond the piece's end).
+
+`meshHitSegment(mesh, from, to, limit)`: the segment's entry into the mesh's box (below); missed, or entering beyond the
+limit: the limit. Else the segment's direction normalized and the near faces in their groups (as the height's,
+"The ground's heights"): a group whose first vertex lies farther than the face radius from the segment's line (the
+`cross14` of the vertex less `from` with the direction, its `ApproxLength3`) is passed over; each face of the others
+with `from` on its front (`dot14` of its normal with `from` less the vertex, 16 bits, at least 0) and a segment that
+goes towards it faster than that (`-dot14` of the whole segment with the normal above it) meets its plane at `above
+<< 14 / toward`; taken when not beyond the best so far and the outline holds the point there (`meshFaceHolds`, z and
+x along the segment). The faces' backs never meet a segment.
+
+`segmentHitsBox(min, max, from, to)` (z, x, y each, 16 bits): the outcodes of both ends, the height first, then z,
+then x: both outside on the same side of one axis: a miss (-1); `from` inside: 0. Else the entry's fraction on each
+axis `from` is outside of (`(bound - from) << 14 / (to - from)` in 16 bits), the largest taken (z's only when above
+0); the other two axes' coordinates there (`from + (to - from) × t >> 14`, 16 bits) must lie within the box (with no
+fraction above 0 taken, the axes `to` is outside of are checked at 0), else a miss.
+
+With a point asked for, a mesh's meeting gives it (z and x along the segment as above, the height `from + (to - from)
+× t >> 14`, 16 bits) each time a face is met no farther than the best so far, and a piece met gives it back in world
+units (z and x `× 0x20` plus the sub-block's centre, the height `<< 5`).
+
+## The segment's hit
+
+**Verified** 2026-12-22 against the original's own routine ("Tests"). `Ground::segmentHit(from, to, hit)`, the AI's
+collision check's look at the relief (`sim.md` "The collision check"): `from` at or below 0 (height below 1): 0, the
+point `from` at the height 0. Else the line of sight with its point: met, the fraction is the length from `from` to
+the point over the whole length (`ApproxLength3` each, `(a << 14) / b` in 64 bits, cut to 16); free and `to` not below
+0: -1, no point; free and `to` below 0: the sea level's crossing (x and z `from.y × (to - from) / (from.y - to.y)`
+from `from`, 64-bit products; the height 0), its fraction `from.y` over `from.y - to.y`. A fraction of 0 or more
+gives its point.
+
 ## The player's look at the ground
 
 The player's flight model looks at the ground every few steps (**verified** 2026-12-19 against the references, 1,136
@@ -193,7 +240,10 @@ file"). The flight model itself: `flight-model.md`.
   both ways, the 16-bit sum; a point on the line of an edge; the far faces, the groups and the face radius (0, below
   0); the 16-bit distance; a vertical face's fault; `Ground` over blocks written by the test: a mesh's height, the sea,
   absent regions and sub-blocks, a region without heights, negative coordinates, a damaged block (taken as absent, its
-  error and name kept), the coarse heights and their clamps, the blocks kept.
+  error and name kept), the coarse heights and their clamps, the blocks kept; a segment against a box (inside, misses,
+  each axis's entry), a mesh's meeting (the limit, its back, its box, the face radius), the line of sight within a
+  sub-block, across two and into the blocks the map has not, a quarter's height above both ends; the segment's hit on
+  the relief, on the sea level, from at 0 and none, with their points.
 - `tests/unit/data/MapGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): every block of `MAP.LBB` and `MAP0.LBB`
   reads at its name's level, every name is its coordinates', the counts above, the cells' objects' included; which
   objects are kept at each detail: `tests/unit/data/PictureDataGameTests.cpp` (`models.md`).
@@ -204,4 +254,7 @@ file"). The flight model itself: `flight-model.md`.
   no file read): the mesh's height under 3.5 million points near every mesh of both maps and 3 million under meshes
   made with any values (division faults included), the ground's height at 3.4 million points over both maps, the
   coarse heights of every cell and quarter of both maps and of tables made with any values (the clamps and their
-  message): no difference; deliberate faults give thousands. About 5 s in Release, a minute in Debug.
+  message): no difference; deliberate faults give thousands. The line of sight: `SegmentHitsBox` over 2 million boxes
+  and segments made with any values, `TerrainMesh_hitSegment` over segments near every mesh of both maps and meshes
+  made with any values, `TerrainLineOfSight` (its point too) and `TerrainSegmentHit` over 600,000 segments from both
+  maps' regions (short, kilometres long and across the map, near the ground and high): no difference. About 5 s in Release (more with the line of sight), a minute in Debug.

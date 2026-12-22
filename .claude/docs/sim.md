@@ -18,11 +18,11 @@ drawn poses predicted, the view keys and the cursor buttons handed to the views 
 angles back; a flight in reborn's window (M4 step 10): its frames by the wall clock's pacing, the window's keys as the
 original's key messages make them, kept in the trace as its scripted controls; the mission's ground objects and units
 placed in their map cells with their sensors, fire channels and mounts, the target marks, the map's hits and craters
-(M6a step 3); the AI aircraft made by their flight groups and flying their route at both modes of time (M6a step 5:
-"AI aircraft"); the trails and the T key's smoke (M6a step 8: "Trails"). Not yet: the padlock, the ground point and the
-other values the picture writes ("What the simulation reads from the picture"), a unit's search and the sides' contacts
-(**planned**, M6a: its section below), the AI's and the air defence's decisions (M6b), the weapons and the avionics
-(M6c), the keys' effects on those.
+(M6a step 3); a unit's sensor's search, the sides' contacts and the radar warning to the player (M6a step 4); the AI
+aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"); the
+trails and the T key's smoke (M6a step 8: "Trails"). Not yet: the padlock, the ground point and the other values the
+picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b), the
+weapons and the avionics (M6c), the keys' effects on those.
 
 ## Scope
 
@@ -42,9 +42,16 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   query of the ground's objects and the nearest one, a hit on the map's objects, a crater.
 - `src/sim/GroundObjects.h`, `src/sim/GroundObjects.cpp` — the mission's ground objects and units made from their
   records, their map cells, their steps so far, the SAM site, the target mark; the ground store that holds them.
+- `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — a radar's reach, what a radar type sees, a unit's sensor's search and
+  its contacts, the radar warning's messages ("A sensor's search").
+- `src/sim/SideContacts.h`, `src/sim/SideContacts.cpp` — the sides' contacts tables and their event ("The sides'
+  contacts").
+- `src/sim/PlayerMessages.cpp` — the player's aircraft's messages: the radar warning's lamps and their end ("The radar
+  warning").
 - `src/sim/Airfields.h`, `src/sim/Airfields.cpp` — the airfields, the nearest one, the runway claimed, a group placed,
   a runway's approach.
-- `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values.
+- `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values, a
+  weapon's station found.
 - `src/sim/FlightGroup.h`, `src/sim/FlightGroup.cpp` — a flight group read and its spawn; the failure event.
 - `src/sim/Aircraft.h`, `src/sim/Aircraft.cpp` — what every aircraft has, the player's and the AI's: the aircraft's
   init, the switches and their moves, a flight's links (its top leader, its tail, a wingman, leaving the flight, a
@@ -85,6 +92,9 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   and with it ("Tests").
 - `tests/unit/sim/GroundObjectsTests.cpp` — the ground objects, units and cells on tables and blocks written by the
   test (every platform); `tests/unit/fsimcode/GroundOriginalTests.cpp` the query against the original's ("Tests").
+- `tests/unit/sim/SensorsTests.cpp` — the sensors, the sides' contacts and the radar warning on tables written by the
+  test (every platform); `tests/unit/fsimcode/SensorsOriginalTests.cpp` the radar's reach against the original's
+  ("Tests").
 - `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played, the sound's requests and
   the warnings, without the game (every platform).
 - `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
@@ -520,16 +530,19 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   then the first pilot byte gets its own value back (4: the player). A task-4 group of one point gets its own route up
   to 64,000 and back to land (3 points in `FM10`, 4 in later files); any other counts its aircraft to come. The player's
   group (type 0 or above 13, its first pilot 4, the player not placed yet) sets the player's side; when its start is
-  below 1 it makes its aircraft at once. Scheduled at its start (files up to `FM12`: 0 becomes 1). The first waypoint
+  below 1 it makes its aircraft at once. After the record's checks its side's contacts are made ("The sides'
+  contacts"). Scheduled at its start (files up to `FM12`: 0 becomes 1). The first waypoint
   from `FM15` on is the file's, below 1.
 - **The spawn** (its event): nothing left, or fewer than 2 points without task 4: done. A type above 13 is a Su-27 with
   kind type + `0x141`. Fighters (type flag `0x100`) come together, others one a run. In the air: the first point
   becomes "wingmen on" (9), the heading from the first point towards the waypoint (`normalizeTo`, then the arctangent),
   each next aircraft a quarter behind and an eighth beside. A take-off (point kind 1): at most 2 together, placed on
   the runway of the nearest airfield (below), or again in `0x1F0` steps when it is busy; a task-4 group first needs an
-  enemy aircraft near its point (else again in `0x200`; the side's contacts come with the AI). Each aircraft takes the
-  group's running number (4 bits); the player's aircraft is placed (below), an AI aircraft made ("AI aircraft"), and
-  added to the list. Again in `0x1E0` steps while aircraft are left.
+  enemy aircraft near its point (else again in `0x200`): the nearest by its reported place among its side's contacts
+  below 3,840,000, else the first in the object list below 576,000 (**verified** 2026-12-22 by `SHIP1`'s and
+  `SWEEP1`'s ground-alert groups). Each aircraft takes the group's running number (4 bits); the player's aircraft is
+  placed (below), an AI aircraft made ("AI aircraft"), and added to the list. Again in `0x1E0` steps while aircraft
+  are left.
 - **The flight** (**read**; **verified** 2026-12-21 on `SHOW_96`'s pair and solo, `AIR6`, `AIR6_ROUTE`): the
   aircraft made in one run follow each other, the first after the group's last leader of an earlier run (one still
   alive, health 1 or more, that can lead); each after the first gets the one before as its leader, the first its join
@@ -587,8 +600,8 @@ field from step 0 on):
 ## Ground objects and units
 
 **Read** 2026-12-21; **verified** 2026-12-21 at step 0 of `SHIP1`, `GATTACK4` and `SWEEP1` against their references
-(the object list, ids, kinds, flags, health, sides, places and the `unit.*` fields; `SHOW_96` too; `GATTACK4` but its
-search radar's first search's draws, M6a step 4), and the query against the original's own routines ("Tests"). The
+(the object list, ids, kinds, flags, health, sides, places and the `unit.*` fields; `SHOW_96` too), `GATTACK4` to its
+step 242 with their searches (2026-12-22), and the query against the original's own routines ("Tests"). The
 original's ground objects, ground units and ships never move: they are made at
 the load and changed only by a hit (M6d). A unit record (`mission.md` "The records", type 2) is handled as the load
 reads it, in the file's order (`readUnitRecord`):
@@ -610,13 +623,13 @@ reads it, in the file's order (`readUnitRecord`):
   | Class | Its parts | Its step |
   |---|---|---|
   | SAM site (`0x10`) | its skill; no kind, health 0, its flags exactly `0x2000` (not on the ground: no cell) | below |
-  | 1 combat unit (the guns, the SAM vehicles, every ship) | a sensor, every mount, every fire channel, the launch delay 0; its skill 0 | with health: its sensor's search, each channel's track, the launch delay counted down to -1 |
+  | 1 combat unit (the guns, the SAM vehicles, every ship) | a sensor, every mount, every fire channel, the launch delay 0; its skill 0 | with health: its sensor's search (a draw of its skill + 1 for each contact; the engage on 0, M6b), each channel's track, the launch delay counted down to -1 |
   | 2 launcher | the first mount | none (its SAM site's) |
   | 3 launcher with a radar | the first fire channel and the first mount | none |
   | 4 search radar | a sensor | none (its SAM site searches with it) |
   | 5 track radar | the first fire channel | none |
   | 6 search-and-track radar | the first fire channel and a sensor | none |
-  | 7 early-warning radar | a sensor | its sensor's search (whatever its health) |
+  | 7 early-warning radar | a sensor | its sensor's search (whatever its health; its contacts unused) |
 
   Each part is made before the unit is placed; the unit takes the step (`0x2000`) and is added (its id).
 - **Placed** (any ground object): the identity axes turned to the record's heading, its position the record's, its
@@ -651,12 +664,13 @@ reads it, in the file's order (`readUnitRecord`):
   it is a search or search-and-track radar of its side and system (the type's), is its search radar (a
   search-and-track one also its first radar); then every launcher, track radar and launcher with a radar of its side
   and system with the target flag within 160,000 (the query's order): its launchers (at most 11) and radars (at most
-  5). Each step: the launch delay counted down to -1; with launchers its search radar's search (without one its side's
-  contacts every 128 steps, M6a step 4); each radar's first channel's track; (the targets, M6b). When the clock's low
+  5). Each step: the launch delay counted down to -1; with launchers its search radar's search (without one, every 128 steps
+  (the clock's low 7 bits 0), its side's contacts: the enemy aircraft whose reported place is within its sensor type's
+  track range `>> 1` and beyond its track minimum); for each contact a draw of its skill + 1, the engage on 0 (M6b); each radar's first channel's track; (the targets, M6b). When the clock's low
   byte is 0: a search radar not in the world is let go; launchers all gone: none; radars all gone (or none linked): it
   lets everything go and is finished (out of the world).
-- **A sensor's search**: its countdown counted down; when it was not above 0 it searches (M6a step 4: nothing found
-  yet, no random number drawn) and waits its period again. **A channel's track**: its countdown counted down; at 0 or
+- **A sensor's search**: its countdown counted down; when it was not above 0 it searches ("A sensor's search") and
+  waits its period again. **A channel's track**: its countdown counted down; at 0 or
   less (the targets, M6b) it waits `0x20` again.
 - **The picture**: a unit's state words (its sensor's antenna, its channels and mounts) for its model
   (`scene.md` "The model's state words", M6a step 9); a ship's places for the outside view's numpad (`scene.md` "The
@@ -664,15 +678,60 @@ reads it, in the file's order (`readUnitRecord`):
 
 ## The sides' contacts
 
-**Planned** (M6a); **read** 2026-12-21. A table per side (0..4), made when a unit or a flight group of the side is
-read: an entry per enemy aircraft known, its id, the clock it was last seen at, its place and, when it moves, its
-heading. A sensor that sees an enemy aircraft reports it there (a ground unit's search whose radar type has the
-early-warning flag here: two of SCE 1.5's three early-warning radars, `data.md` "The ground unit types"; the AWACS's
-and the AI's radars, M6b), and the radar's search tells the aircraft it sees by a message (the radar warning, `flight-model.md`
-"The warnings"). The side's event runs every `0xA8` steps: a side that knows every object (the table's flag `0x80`)
-refreshes each entry from its object and drops the gone; any other drops the entries not seen for `0xA8` steps and
-clears the object's mark of being known by that side. Read by a task-4 group's spawn ("Flight groups": an enemy
-aircraft of its side's table near its point) and by the AI's choice of targets (M6b).
+**Verified** 2026-12-22: `GATTACK4` to its step 242, `SHIP1` to 693 and `SWEEP1` to 69 with their AI aircraft left out
+(`contacts.<side>.count`, `.hash` each step). A table per side (0..7, `SideContactsTables`), made with its event in
+`0xA8` steps when the first unit or flight group of the side is read. 40 entries: an object's id (0: free), the clock
+it was last seen at, its place, its marks (1 another side's aircraft near, 2 its own side's, 4 a fire control's, 8 its
+heading known) and its heading (the arctangent of its velocity's -z and x, 14 bits). **Reported**: the object's entry
+refreshed (seen, place, marks, heading), else the first free one taken and the count up; the object marked as known
+by the side (`reportedTo`, a bit by side). **The event**: a table with the flag `0x80` (every object known; **read**,
+no file of the game has one) refreshes each entry from its object and drops the gone; any other drops each entry not
+seen within `0xA8` steps (the count down, the object's mark cleared) and runs again when the oldest left is due (at
+most `0xA8` on). Reported to by an early-warning radar's search ("A sensor's search"; the AWACS's and the AI's radars,
+M6b); read by a SAM site without a search radar ("Ground objects and units"), a task-4 group's spawn ("Flight
+groups") and the AI's choice of targets (M6b).
+
+## A sensor's search
+
+**Verified** 2026-12-22 as "The sides' contacts"; the radar's reach also against the original's own routine ("Tests").
+A unit's sensor counts down; when it was not above 0 it searches with its radar type (`data.md` "The ground unit
+types") and waits its search period:
+
+- **Who**: every object in the world (`0x1000`) of another side (any side when the radar type has the early-warning
+  flag `0x400`) whose kind has the target and moving flags (`0x8`, `0x2`) and which the radar type sees (below: the
+  search's numbers, the elevation checked).
+- **The radar warning**: a radar type with flag `0x10` sends each enemy seen within its search range `>> 1` message 3
+  (searched) with its flags' low 4 bits (the radar's kind), delivered at the step's end ("The radar warning").
+- **A formation**: an object within `0x3200` of the last one taken whose direction is the same (`dot14` above `0x3FFC`)
+  is passed over.
+- **Early warning** (`0x400`): each reported to its side's table, marked 8, and when within 4,800,000 and an aircraft
+  (`0x200`) also 2 for its own side, 1 for another. Its contacts are not kept. SCE 1.5's 76N6 has the S-300's search
+  radar type, without the flag: it searches the other sides and reports to no table (`data.md` "The ground unit types").
+- **Others**: a contact when the radar's reach at the track range (below) is beyond its distance; its rank the closing
+  speed × the distance `>> 8` / 2048 + the distance `>> 8`; at most 20. The lowest rank below `0x7FFF` is swapped to
+  the front.
+- **What a radar type sees** (`radarSees`): the reach is the radar's reach (below) with flag `0x10`, or the target's
+  ECM level × `0x5DC00` (`0x3E800` at level 0) for a sight (`0x20`); below a height of 32,000 at most (height +
+  `0x9C4`) × `0x80`. Seen when the distance is within the reach and beyond the minimum, the speed between the slowest
+  and the fastest (the search's or the track's numbers), the height not below the lowest (scaled by the distance
+  `>> 8` / 256 when the distance is below `0x10000`), the ground leaves the line from the radar's place to the
+  target's free (`map.md` "The line of sight"; free without a map), and, when asked, the elevation's sine not above
+  the type's and the height not above its highest.
+- **The radar's reach** (`radarReach`): the target's size by its kind's half length `>> 5` (10 up to 10, 20 below
+  `0x19`, 25 below `0x23`, else 45); its aspect in 16 bits (the nose's dot product with the direction, negated: least
+  nose-on, all broadside, the near side's a little more); its jamming the ECM level × 2 (not for a radar that ignores
+  it); the level held at 45; the reach the range × the level / 45. An aircraft's ECM level is 2 with a jammer pod
+  (weapon type `0x28`) on a station, given at its making (the player's; the E key's jammer, M6c).
+
+## The radar warning
+
+**Read** 2026-12-22 (the lamps are not in the trace; their tests "Tests"). The player's aircraft takes messages 1
+(locked), 3 (searched) and 4 (emission) from a radar in the world: for 1 and 4 the radar kept (at most 10, for `0x60`
+steps); unless the radar warning has failed (failure bit 2; its failure also puts the lamps out) the lamp of the
+radar's direction (12 sectors of `0x492` from the heading, held to 2..11, the lamp one less) for `0x28` steps, lamp 0's time, and lamp 10 + the kind
+(the message's argument) when that is 11..15; message 3 sets the caution warning (16 steps), the others lamp 0 and
+the locked warning (48 steps, `flight-model.md` "The warnings"). The player's step, after the
+controls, puts out the lamps and forgets the radars whose time is up, every `0x30` steps or sooner.
 
 ## The mission's targets, hits and craters
 
@@ -830,11 +889,13 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
   when not closing); else the distance `>> 11`.
 - **The ground** (every `0x23` steps): the sea level, the steps until the height falls to 0 at a quarter of the speed
   less the climb; reached, the object is put on the height 0 along its velocity and hit. With flag 1 (the AI's locked
-  altitude) the ground's relief along 32 steps of the velocity instead.
+  altitude) the ground's relief along 32 steps of the velocity instead (`map.md` "The segment's hit", **verified**
+  2026-12-22 against the original's routine): met, its steps the fraction `>> 9`; at 0 the object is put on the point
+  met and hit; not met, the count stays.
 - A look's counter at its end: 2 or less is 1, else 2 less.
 - **Not yet**: the box test and its hits (M6d: an object or a cells' object within a step counts as 1 step; the
-  original also makes a passing ground object for a map's object that has none while it tests it), the relief's test
-  (taken as clear).
+  original also makes a passing ground object for a map's object that has none while it tests it; `SHOW_96`'s AI at
+  step 6,645, a cells' object's).
 
 ## Trails
 
@@ -959,10 +1020,10 @@ kind, side, flags, health, position, pose axes, velocity, speed and aircraft vel
 (0 for any other object; `trace.md` "The other objects' fields"), a ground unit's fields (`unit.skill`,
 `unit.sensor.countdown`, `unit.channel.countdown`, `unit.channel.targets`, `unit.channel.target`, `unit.mount.rounds`,
 `unit.mount.countdown`, `unit.mount.target`, `unit.launch_delay`: a combat unit's first channel and mount, any other
-unit's own; 0 for a part its class has not and for every other object) and a trail's (`trail.*`: its kind, offset,
-steps, age, width, the id of the object it follows, its newest place's index and the place; 0 for every other
-object). `trace-diff` notes the fields only the reference has and does not compare them: the sides' contacts' (M6a
-step 4).
+unit's own; 0 for a part its class has not and for every other object), a trail's (`trail.*`: its kind, offset,
+steps, age, width, the id of the object it follows, its newest place's index and the place; 0 for every other object)
+and each side's contacts (`contacts.<side>.count` and `.hash`, sides 0..7, as `trace.md` "The other objects' fields"
+gives them).
 
 ## Tests
 
@@ -993,9 +1054,16 @@ step 4).
   by chance, a wreck; the cells (a sub-block read, a list grown and used round, held sub-blocks), the query's order and
   distance, the nearest, an entry moved; a map hit, a crater; a target mark; the units' steps, a SAM site linked and
   finished.
+- `tests/unit/sim/SensorsTests.cpp` (every platform): the radar's reach (sizes, aspect, jamming), what a radar type
+  sees (range, speeds, heights, elevation), an early-warning radar's reports, a formation passed over, the table's
+  event and its next time, the radar warning sent, a type without early warning, a combat unit's contacts in order and
+  their draws, a SAM site's contacts from its side's table every 128 steps, the player's radar warning (lamps,
+  caution, lock, their end, the failure).
 - `tests/unit/fsimcode/GroundOriginalTests.cpp` (Windows x86 with the game): 3,000 queries over random cells' lists
   against the original's `GroundQuery_init` and `GroundQuery_next` run from `FSIM.LBB` (the entries found, their
-  order and distances).
+  order and distances); the line of sight's parts (`map.md` "Tests").
+- `tests/unit/fsimcode/SensorsOriginalTests.cpp` (Windows x86 with the game): the radar's reach over 3,000,000 targets
+  of any kind, axes, ECM and range against the original's `RadarRange`.
 - `tests/unit/sim/AiAircraftTests.cpp` (every platform): a flight's links (the top leader, the tail, each one's
   wingman, the tail leaving, one before it telling its wingman, the top leader detached, a split, the places), the
   followers and the flight told, an AI's answers to close formation, rejoin and break off, and the AI's two moves on
