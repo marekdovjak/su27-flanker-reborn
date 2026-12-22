@@ -110,23 +110,22 @@ endif()
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   enable_language(ASM_MASM)
   set_source_files_properties(unit/fsimcode/OriginalCall.asm PROPERTIES COMPILE_OPTIONS /safeseh)
+  # Its cases run in parts, a ctest each (below), so that they share the time: the original keeps its state at fixed
+  # addresses, one program can run one case at a time only. A new file goes into a part here, or it is not built;
+  # the parts take about the same time (100 to 130 s on a loaded notebook), the longest file alone.
+  set(fsimcode_parts ai fire-control pipeline math rest)
+  set(fsimcode_ai Ai)
+  set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
+  set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
+  set(fsimcode_math FixedMath RandomPose Ground Trail)
+  set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
-    unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
-    unit/fsimcode/FixedMathOriginalTests.cpp unit/fsimcode/PicturesOriginalTests.cpp
-    unit/fsimcode/FontsOriginalTests.cpp unit/fsimcode/RandomPoseOriginalTests.cpp
-    unit/fsimcode/GroundOriginalTests.cpp unit/fsimcode/FlightModelOriginalTests.cpp
-    unit/fsimcode/TimeOfDayOriginalTests.cpp unit/fsimcode/SunOriginalTests.cpp
-    unit/fsimcode/CockpitViewOriginalTests.cpp unit/fsimcode/AiOriginalTests.cpp
-    unit/fsimcode/TrailOriginalTests.cpp
-    unit/fsimcode/EffectOriginalTests.cpp unit/fsimcode/WeaponsOriginalTests.cpp
-    unit/fsimcode/HitsOriginalTests.cpp
-    unit/fsimcode/RasteriserOriginalTests.cpp
-    unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/HudDrawOriginalTests.cpp unit/fsimcode/PadlockOriginalTests.cpp
-    unit/fsimcode/InstrumentsOriginalTests.cpp
-    unit/fsimcode/SoundOriginalTests.cpp
-    unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp
-    unit/fsimcode/FireControlOriginalTests.cpp unit/fsimcode/UnitFireOriginalTests.cpp)
+    unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm)
+  foreach(part IN LISTS fsimcode_parts)
+    foreach(file IN LISTS fsimcode_${part})
+      target_sources(reborn_unit_tests PRIVATE unit/fsimcode/${file}OriginalTests.cpp)
+    endforeach()
+  endforeach()
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -171,7 +170,24 @@ reborn_compile_options(reborn_unit_tests)
 # Without RTTI, as the portable libraries are built: a test class derived from one of theirs (sim's SimObject, Event)
 # needs the base's type information, which GCC and Clang give only where the base's own code is built with RTTI.
 target_compile_options(reborn_unit_tests PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:$<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>>")
-add_test(NAME unit COMMAND reborn_unit_tests)
+# One ctest, `unit`; on Windows x86 in parts: `unit` without the original's routines, `unit-original-<part>` with them
+# (the files' lists above), started before the short tests (COST); `unit-parts` checks that no case is left out.
+if(fsimcode_parts)
+  set(unit_filters "--source-file-exclude=*fsimcode*")
+  add_test(NAME unit COMMAND reborn_unit_tests ${unit_filters})
+  set_tests_properties(unit PROPERTIES COST 1000 TIMEOUT 900)
+  foreach(part IN LISTS fsimcode_parts)
+    list(TRANSFORM fsimcode_${part} REPLACE "^(.+)$" "*fsimcode?\\1OriginalTests.cpp" OUTPUT_VARIABLE files)
+    list(JOIN files "," files)
+    add_test(NAME unit-original-${part} COMMAND reborn_unit_tests "--source-file=${files}")
+    set_tests_properties(unit-original-${part} PROPERTIES COST 1000 TIMEOUT 900)
+    string(APPEND unit_filters "|--source-file=${files}")
+  endforeach()
+  add_test(NAME unit-parts COMMAND ${CMAKE_COMMAND} "-DTESTS=$<TARGET_FILE:reborn_unit_tests>"
+    "-DPARTS=${unit_filters}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/UnitParts.cmake)
+else()
+  add_test(NAME unit COMMAND reborn_unit_tests)
+endif()
 
 # tools/trace-diff on traces and noise lists written by reborn_trace_samples (the fixture), each case with its exit code
 # and the line it must print (tools/ExpectExit.cmake; .claude/docs/trace.md "trace-diff").

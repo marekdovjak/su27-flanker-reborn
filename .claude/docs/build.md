@@ -283,7 +283,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | Part | What it does |
 |---|---|
 | `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 4`, the GL tests one at a time; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist), the flights in the window among them (with the game: `app-window-*`, the independence tests, M5's gate; the only part with a window: Linux through Mesa in WSL does not run them yet); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
-| `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
+| `windows-msvc-x86` | the x86 preset's Release build and its `ctest` (`-j 4`, the unit tests in parts): with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
 | `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, 4 nodes, none kept after) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its pictures against Windows x64 Release's |
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
@@ -387,7 +387,15 @@ through). With MSVC on x64 the build enables MASM and adds the tests that compar
 on x86 those that compare `core`'s fixed-point math, random generators and pose math, `data`'s pictures, fonts and
 time windows, `sim`'s ground and flight model and `render/classic`'s rasteriser and 3D pipeline (`render-classic.md`
 "Tests") with the original's routines (`OriginalCall.asm` assembled with
-`/safeseh`, which x86 links need; `core.md` "Tests"). `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
+`/safeseh`, which x86 links need; `core.md` "Tests"). **On x86 the program runs in six parts at the same time**, a
+`ctest` each: `unit` (the cases without the original's routines) and `unit-original-ai`, `-fire-control`, `-pipeline`,
+`-math` and `-rest` by source file. The original keeps its state at fixed addresses, so one program runs one case at a
+time only; a program each has its own. The parts' lists in `tests/CMakeLists.txt` are the build's source lists too: a
+new file of `tests/unit/fsimcode/` goes into a part (the shortest one), or it is not built, and `unit-parts`
+(`tests/tools/UnitParts.cmake`) checks that the parts' cases add up to all of the program's. Measured 2026-12-22 on
+the developer's notebook beside another build: the parts 84 to 116 s each, 628 s one after another; the whole x86
+`ctest -j 4` with them 201 s. By hand the same filters:
+`reborn_unit_tests --source-file=*fsimcode?AiOriginalTests.cpp`. `app-help`, `app-wrong-option`, `app-no-game` and the viewer's command line (`app-view-no-game`,
 `app-capture-no-view`, `app-capture-no-file`) run the program without a window; with the game folder when
 `REBORN_GAME_DIR` names it, `app-game`, `app-view`, `app-view-unknown` and the captures with their checks by
 `reborn_capture_check` (`app-capture-cockpit`, `app-capture-pcx` and their `-equal`, ordered by fixtures; `app.md`
