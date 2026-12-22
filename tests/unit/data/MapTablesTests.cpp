@@ -33,7 +33,7 @@ TEST_CASE("map tables: the fixed palette's bytes from the code that writes them 
     std::array<uint8_t, 5> more{};
     CHECK_FALSE(fixedPaletteFromCode(code, more));
     std::vector<uint8_t> twice(code.begin(), code.begin() + 32);
-    for (const uint8_t b : {0xC6, 0x44, 0x24, 0x07, 0x01})
+    for (const uint8_t b : std::array<uint8_t, 5>{0xC6, 0x44, 0x24, 0x07, 0x01})
     {
         twice.push_back(b);
     }
