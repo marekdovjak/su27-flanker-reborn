@@ -54,6 +54,7 @@ constexpr uint32_t kRunwayKind = 0x148;
 constexpr int32_t kRunwayHeldDemo = 0xF00; // the steps a runway hit is busy: in the FM10 files, and after them
 constexpr int32_t kRunwayHeld = 0x2580;
 constexpr uint16_t kKindShip = 0x200;      // the kind's flags: a ship
+constexpr uint16_t kKindTarget = 0x8;      // the kind's flags: a target by itself (the debriefing tells it)
 constexpr uint16_t kKindBurns = 0x400;     // it burns before it explodes
 constexpr uint8_t kRecordDestroyed = 0x80; // a unit record destroyed
 constexpr uint32_t kDestructionDelay = 2;
@@ -302,13 +303,14 @@ void explode(World& world, SimObject& source, Vector3i& at, const data::Warhead&
     {
         return;
     }
-    // (The explosion told to the other computers: the network game's. The debriefing's event: M6d.)
+    // (The explosion told to the other computers: the network game's.)
+    world.debrief(data::kDebriefExploded | data::kDebriefWithId, source);
     if (hit != nullptr && (hit->flags & kObjectOnGround) == 0)
     {
-        damageObject(world, *hit, warhead.damage);
+        damageObject(world, *hit, warhead.damage, source.id);
         return;
     }
-    damageAround(world, at, warhead);
+    damageAround(world, at, warhead, source.id);
     world.keepMapHit({at, warhead.damage, warhead.radius, world.clock});
     for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
@@ -322,20 +324,22 @@ void explode(World& world, SimObject& source, Vector3i& at, const data::Warhead&
             continue;
         }
         const bool own = &source == &world.player && object == &source;
-        damageObject(world, *object, own ? kOwnCrashDamage : warhead.damage);
+        damageObject(world, *object, own ? kOwnCrashDamage : warhead.damage, source.id);
     }
 }
 
-void damageObject(World& world, SimObject& object, int32_t damage)
+void damageObject(World& world, SimObject& object, int32_t damage, uint16_t fromId)
 {
     if (object.health <= 0)
     {
-        return; // (Only the debriefing's event: M6d.)
+        world.debrief(data::kDebriefHitWreck, object);
+        return;
     }
     object.health = x86::sub(object.health, damage);
     if (object.health > 0)
     {
         world.messages.send({0, object.id, kMessageDamaged, static_cast<int16_t>(damage)});
+        world.debrief(data::kDebriefHit | data::kDebriefWithId | data::kDebriefDamaged, object, fromId);
         return;
     }
     if ((object.flags & kObjectAircraft) != 0)
@@ -343,9 +347,10 @@ void damageObject(World& world, SimObject& object, int32_t damage)
         aircraftDestroyed(world, object);
     }
     world.messages.send({0, object.id, kMessageDestroyed, 0});
+    world.debrief(data::kDebriefHit | data::kDebriefWithId | data::kDebriefDestroyed, object, fromId);
 }
 
-void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead)
+void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead, uint16_t fromId)
 {
     if (world.groundStore == nullptr)
     {
@@ -378,19 +383,35 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
                                            world.version == data::MissionVersion::FM10 ? kRunwayHeldDemo : kRunwayHeld);
             }
         }
+        uint16_t what = data::kDebriefHitAround;
         if (object->health <= 0)
         {
+            what |= data::kDebriefDestroyed;
             if ((object->flags & (kObjectSteps | kObjectFlightModel)) != 0)
             {
                 world.messages.send({0, object->id, kMessageDestroyed, 0});
+                what |= data::kDebriefWithId;
             }
             beginDestruction(world, *object, firstStage(world, *object, warhead.kind));
         }
-        else if ((object->flags & kObjectSteps) != 0)
+        else
         {
-            world.messages.send({0, object->id, kMessageDamaged, warhead.damage});
+            what |= data::kDebriefDamaged;
+            if ((object->flags & kObjectSteps) != 0)
+            {
+                world.messages.send({0, object->id, kMessageDamaged, warhead.damage});
+                what |= data::kDebriefWithId;
+            }
         }
-        // (The debriefing's event: M6d.)
+        if ((object->flags & kObjectMarked) != 0)
+        {
+            what |= data::kDebriefMarked;
+        }
+        else if ((kindOf(world, object->kind & 0x1FF).flags & kKindTarget) != 0)
+        {
+            what |= data::kDebriefTargetKind;
+        }
+        world.debrief(what, *object, fromId);
         releaseGroundObject(*object);
     }
 }
@@ -517,7 +538,7 @@ uint32_t DestructionEvent::runStage(World& world)
         object->record.flags = static_cast<uint8_t>(object->record.flags | kRecordDestroyed);
         object->record.kind = wreck;
         detachCell(world, *object);
-        // (Its record kept for the debriefing: M6d.)
+        // (Its record kept for a flight saved as a mission: M9.)
     }
     const Vector3i& at = object->pose.position;
     const int32_t size = kind.radius <= kSmallObject ? x86::shl(int32_t{kind.radius}, 8) : 0;

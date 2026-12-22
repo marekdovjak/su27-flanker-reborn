@@ -46,14 +46,15 @@ enum WarheadKind : int16_t
 void explode(World& world, SimObject& source, core::fixed::Vector3i& at, const data::Warhead& warhead, SimObject* hit);
 
 // The damage taken off one object's health (nothing once it has none): told to it with the damage while it has some
-// left, else that it is destroyed; an aircraft's destruction (AircraftDestructionEvent) begins 2 steps later.
-void damageObject(World& world, SimObject& object, int32_t damage);
+// left, else that it is destroyed; an aircraft's destruction (AircraftDestructionEvent) begins 2 steps later. `fromId`:
+// the object that did it, for the debriefing alone.
+void damageObject(World& world, SimObject& object, int32_t damage, uint16_t fromId);
 
 // The damage of a warhead off every object of the ground whose distance across (not up) from the point is below its
 // kind's radius and the warhead's, but one destroyed before the mission or without health: a unit told (the damage,
 // or that it is destroyed), a runway hit busy for a while, and at 0 or less the object's destruction 2 steps later,
-// from its stage by the warhead and the kind.
-void damageAround(World& world, const core::fixed::Vector3i& at, const data::Warhead& warhead);
+// from its stage by the warhead and the kind. `fromId`: the object that did it, for the debriefing alone.
+void damageAround(World& world, const core::fixed::Vector3i& at, const data::Warhead& warhead, uint16_t fromId);
 
 // The destruction of a ground object, from a stage on: each run is a stage, the steps to the next its result. At its
 // first run a mission's object leaves the world: its record marked destroyed with its wreck's kind, its cell's entry

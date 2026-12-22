@@ -386,7 +386,7 @@ Step fields:
 | `player.decoys.count`, `player.decoys.next_clock` | `i32` | the decoys left and the clock of the next drop allowed |
 | `player.ecm` | `u8` | the player's ECM byte (the jamming level, the bits of a change to send) |
 | `still.count`, `still.hash` | `i32`, `u32` | the still objects in their list's order; the hash over each one's id (16 bits), kind, flags and health (32 each): one damaged or destroyed |
-| `map.hits.count`, `map.hits.hash` | `i32`, `u32` | the hits on the map the explosions keep for the debriefing, newest first; the hash over each one's position `x`, `y`, `z` (32 each), damage and radius (16 each) and clock (32) |
+| `map.hits.count`, `map.hits.hash` | `i32`, `u32` | the hits on the map the explosions keep, newest first; the hash over each one's position `x`, `y`, `z` (32 each), damage and radius (16 each) and clock (32) |
 | `map.craters.count`, `map.craters.hash` | `i32`, `u32` | the objects the explosions put on the map (craters, wrecks), newest first; the hash over each one's kind (16 bits), position (32 each) and clock (32); not its heading, the exploding weapon's, which no weapon sets (what memory held: two runs differ) |
 
 Object fields, after the trails':
@@ -410,7 +410,7 @@ Object fields, after the trails':
 What the drawing writes stays out (the weapons' and the effects' state words are the picture's). Left out too: a
 weapon type's own tables (`data`'s, M6c step 2), the damage of the map's own objects (only their entries keep it: the
 hits that cause it are `map.hits.*`, their destruction's plumes and effects are objects), the debriefing's events
-(M6d).
+(their own file: `debriefing.md`).
 
 ## Versions and how the format grows
 

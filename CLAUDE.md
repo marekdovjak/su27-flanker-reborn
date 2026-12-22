@@ -14,7 +14,7 @@ Marek: `.claude/docs/decisions.md`. Where an area's knowledge lives: `.claude/ru
 | Area | Folder | Doc |
 |---|---|---|
 | Types, x86 arithmetic, fixed-point math | `src/core/` | `core.md` |
-| The game's files and formats; the state trace | `src/data/` | `data.md`, `lbb.md`, `pictures.md`, `trace.md` |
+| The game's files and formats; the state trace | `src/data/` | `data.md`, `lbb.md`, `pictures.md`, `trace.md`, `debriefing.md` |
 | The simulation | `src/sim/` | `architecture.md`, `verification.md` |
 | Views, frame snapshot, 2D overlay | `src/scene/` | `architecture.md` "The simulation and the picture" |
 | Renderers (classic flat and smooth, modern, GL layer) | `src/render/` | `architecture.md` "The renderer and OpenGL", `render-classic.md`, `render-gl.md` |

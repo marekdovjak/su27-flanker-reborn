@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{6C77329B-91F5-5C4A-9AAA-68199FBB8DEF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests">
+      <UniqueIdentifier>{3936FE48-5902-5261-B428-AE96236FABA0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\tools">
+      <UniqueIdentifier>{D41F3186-7414-5A96-9EAC-9DE38B5D01D4}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tests\tools\DebriefingCheck.cpp">
+      <Filter>tests\tools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
+    </ClCompile>
+    <None Include="..\..\tests\CMakeLists.txt">
+      <Filter>tests</Filter>
+    </None>
+  </ItemGroup>
+</Project>

@@ -1,6 +1,7 @@
 #include "sim/ObjectList.h"
 
 #include "core/X86.h"
+#include "sim/DebriefingLog.h"
 
 namespace reborn::sim
 {
@@ -38,7 +39,10 @@ void ObjectList::add(SimObject& object)
     object.idNext_ = buckets_[bucket];
     buckets_[bucket] = &object;
     object.id = lastId_;
-    // (A target or a weapon added: the debriefing's event, planned with the debriefing.)
+    if (debriefing_ != nullptr)
+    {
+        debriefing_->added(object);
+    }
 }
 
 void ObjectList::unlinkFrom(SimObject*& head, SimObject& object)
@@ -64,7 +68,10 @@ void ObjectList::remove(SimObject& object)
     {
         return;
     }
-    // (A target removed alive: the debriefing's event, planned.)
+    if (debriefing_ != nullptr)
+    {
+        debriefing_->removed(object);
+    }
     object.health = 0;
     object.flags &= ~(kObjectAlive | kObjectLowBits);
     unlinkFrom(head_, object);

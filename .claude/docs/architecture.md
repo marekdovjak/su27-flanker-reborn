@@ -569,7 +569,7 @@ breakpoints, from the console; Carbide is not needed.
 - **Writing** (missions, tracks, `su27.ini`, the debriefing): back through the file structs, byte for byte as the
   original writes. The game folder is only read; written files go to the user's folder of the platform (Windows: the
   user's application data; iOS and Android: the app's documents; Symbian: a folder on the memory card). The player may
-  set both to one folder. So far the data viewer's captures (`platform.md` "The user's folder", `app.md`).
+  set both to one folder. So far the data viewer's captures, the settings, the reports and the debriefing (`platform.md` "The user's folder", `app.md`, `debriefing.md`).
 - **On Symbian** (Marek, 2026-12-19), the same on every phone and in EKA2L1, drive E: being the memory card (the E7's
   and the 808's mass memory), the names without spaces (CODA's command lines take them):
 

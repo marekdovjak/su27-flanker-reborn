@@ -104,7 +104,7 @@ public:
         return unitClass == GroundClass::Combat || unitClass == GroundClass::SamSite;
     }
 
-    // Its record as read (the debriefing writes it back, M6d).
+    // Its record as read (a flight saved as a mission writes it back, M9).
     data::UnitRecord record{};
     int32_t heading = 0;  // the record's (14 bits a turn)
     int16_t claimEnd = 0; // an attacker's claim on it as a target (M6b): 0 free

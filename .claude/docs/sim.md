@@ -166,8 +166,8 @@ Bits 0..10 come from the kind (`data.md` "The object kinds"); bits 11..15 of a k
   is the last id plus the step (1 alone), its low 12 bits, with the computer's top 4 bits (0 alone): the first object
   of a flight is 1, and ids wrap after `0xFFF` to 0. It goes to the head of its bucket of 256: `((id >> 8) + id) & 0xFF`,
   the shift arithmetic on 16 bits. A ground object (`0x800`) has its map cell's entry made or moved first ("Ground
-  objects and units"). (A target's debriefing event: **planned** with the debriefing, M6d.)
-- **Removing** (not for flag `0x200000`): health 0, flags `0x8000` and `0xFF` cleared, out of both lists and its
+  objects and units"). A target or a weapon added is an event of the debriefing (`debriefing.md`).
+- **Removing** (not for flag `0x200000`): a target with health an event of the debriefing; then health 0, flags `0x8000` and `0xFF` cleared, out of both lists and its
   bucket, id 0. Its link to the next object stays, so a walk of the list that removes it goes on.
 - **Finding** an id: its bucket's chain, the newest first.
 - **Messages** (from, to, kind, argument) wait on a stack and are delivered at the step's end, the last sent first; to
@@ -542,7 +542,7 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail; what fails now for the first time goes off at once (`flight-model.md` "The systems that fail") |
   | 10, the weather | the atmosphere and its copy; the cloud layer made once when the record has clouds (1): its height held to 64,000..`0x1F400` and written back, the clouds' generator seeded with the stamp and stepped 21 times for the 7 clouds' kinds and places |
   | `0xC`, `0x15`, `0x16` | a target mark's event, a map hit applied, a crater placed ("The mission's targets, hits and craters") |
-  | `0x1E` | the callsign: counted (the debriefing's, M6d) |
+  | `0x1E` | the callsign: counted (the network game's) |
 
   The ground objects, their units' parts and the map's cells live in the caller's `GroundStore`
   (`LoadOptions::groundStore`, about 4.5 MB in 32 bits, apart from the world's 0.2 MB; without one a file with ground
@@ -638,7 +638,7 @@ original's ground objects, ground units and ships never move: they are made at
 the load and changed only by a hit (`weapons.md` "Hits"). A unit record (`mission.md` "The records", type 2) is
 handled as the load reads it, in the file's order (`readUnitRecord`):
 
-- **Destroyed before the mission** (`0x80`): its record kept for the debriefing (M6d), and a ground object of the
+- **Destroyed before the mission** (`0x80`): its record kept for a flight saved as a mission (M9), and a ground object of the
   record's kind placed and put into its map cell with health 0, out of the world (`0x8000` cleared, no id). The object
   is only its entry's; this code keeps the entry alone (nothing reads the object but a query, which lets it go).
 - **Type `0xFF`**: a ground object of the record's kind placed (below): added to the world, so it takes the next id,
@@ -775,8 +775,8 @@ destroyed before the mission; 1,789 target marks).
 - **A target mark** (record `0xC`) is an event 3 steps after the load: the nearest ground object within 96,000 of its
   point (the cells' objects included, "Ground objects and units") gets `0x40000`, and a side if it had none: the
   player's for the mode 1, else the other (2 when the player's side is 1, else 1). A cell's object found (no ground
-  object of its own) keeps nothing of it ("Ground objects and units": the query). The marks are also kept for the
-  debriefing (M6d).
+  object of its own) keeps nothing of it ("Ground objects and units": the query). The marks are also kept for a
+  flight saved as a mission (M9).
 - **A map hit** (record `0x15`), applied as it is read: every cell's object of a known kind whose distance from the
   hit (across, not up) is below the sum of its kind's radius and the hit's radius, `× 0x20`, loses the hit's damage;
   at 0 or less it lets its object go and its kind becomes its destroyed kind (`data.md` "The object kinds"; 0: it

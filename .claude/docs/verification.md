@@ -12,7 +12,7 @@ reference frames are recorded and accepted (`reference-frames-*`, "The reference
 ## Scope
 
 Owns: the original's two modes of time as far as checking goes, the reference flights, the oracle (its trace's format
-and `tools/trace-diff`: `trace.md`), frames and the debriefing (the frame's format and `tools/frame-diff`:
+and `tools/trace-diff`: `trace.md`), frames (the frame's format and `tools/frame-diff`:
 `frames.md`), the independence of the simulation, record and replay, the gate by stage, determinism
 across builds, CI and local tests, performance. Does not own: what the simulation computes (the area docs), the
 libraries and the time loop's design (`architecture.md`).
@@ -580,7 +580,7 @@ the track quits itself). A run cut short is marked so: `AIR1` stopped after 600 
 and differs from the whole flight at step 600. The time: all 22 demos and the two live flights, twice each (48 runs,
 12 at once), 163 s; `AIR1` alone about 20 s; a live flight takes its own length (1,600 steps: 100 s).
 
-## Frames and the debriefing
+## Frames
 
 **The reference frames** (M4 step 2, accepted 2026-12-20): `AIR1`, `T_FTOFF_CLIMB` and `T_FREEF_TURNS` every 80th
 step, in their views and in F2, twice each, the original as shipped; each pair the same in every final picture,
@@ -606,7 +606,7 @@ primitives the scene makes.
   originals agree.
 - What is compared grows with the milestones: in M4 the 3D world (terrain, models, sky) with the cockpit and the HUD
   masked; whole frames once M6 has drawn everything.
-- The debriefing (`debrf.tmp`) is compared byte by byte.
+- The debriefing (`debrf.tmp`) is compared byte by byte by its own tests (`debriefing.md` "Tests").
 - The first frames compared (M2, by hand, `pictures.md`): the original's 8-bit frame with its start picture and with
   the cockpit by day against the data viewer's pages; in `ctest` the viewer's capture is compared pixel by pixel with
   the converted picture (`app.md` "Tests").

@@ -58,6 +58,7 @@ add_executable(reborn_unit_tests
   unit/sim/WeaponsTests.cpp
   unit/sim/EjectionSeatTests.cpp
   unit/sim/HitsTests.cpp
+  unit/sim/DebriefingTests.cpp
   unit/sim/HitsGameTests.cpp
   unit/sim/FlightModelTests.cpp
   unit/data/TraceKeysTests.cpp
@@ -465,6 +466,29 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   endforeach()
 endif()
 
+# The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte; the ones
+# the gate does not hold to their end, the events before its step (debriefing.md "Tests"). Skipped without the files.
+if(TARGET reborn-headless)
+  add_executable(reborn_debriefing_check tools/DebriefingCheck.cpp)
+  target_link_libraries(reborn_debriefing_check PRIVATE reborn::data)
+  reborn_compile_options(reborn_debriefing_check)
+  set(whole AIR1 AIR6 KVOTCHUR AEROS_D SHOW_96 CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT
+      T_FTOFF_CLIMB T_FREEF_TURNS T_FREEF_CLOCK T_FTOFF_CLOCK AIR6_ROUTE KVOTCHUR_TURNS AIR6_LANDING AIR6_NAV
+      CAS_1_LIVE PINPOINT_LIVE)
+  foreach(flight ${whole} SWEEP1 SHIP1 GATTACK4 SHIP1_LIVE)
+    set(part 0)
+    if(NOT flight IN_LIST whole)
+      set(part 1)
+    endif()
+    add_test(NAME debriefing-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DCHECK=$<TARGET_FILE:reborn_debriefing_check>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight} -DPART=${part}
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/debriefing
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/DebriefingFlight.cmake)
+    set_tests_properties(debriefing-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Debriefing skipped:")
+  endforeach()
+endif()
+
 # M4's pictures: each reference flight flown by reborn-headless (also without the app), the classic renderer's
 # pictures written at the recorded frames' steps (--pictures) and compared with the original's by frame-diff, at most
 # tests/frames/<flight>.txt's pixels differing beyond the two recordings' noise (verification.md "The pictures'
@@ -569,6 +593,8 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-press-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-trace-no-flight COMMAND reborn --trace a.trace)
   set_tests_properties(app-trace-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
+  add_test(NAME app-debriefing-no-flight COMMAND reborn --debriefing a.tmp)
+  set_tests_properties(app-debriefing-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-mission-no-steps COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless)
   set_tests_properties(app-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
   add_test(NAME app-play-seed

@@ -129,6 +129,12 @@
     <ClCompile Include="..\..\src\sim\Effect.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\DebriefingLog.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\DebriefingLog.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\SmokePlume.h">
       <Filter>src\sim</Filter>
     </ClInclude>

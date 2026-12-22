@@ -114,6 +114,12 @@
     <ClCompile Include="..\..\src\data\Mission.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\Debriefing.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\Debriefing.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\TrackSteps.h">
       <Filter>src\data</Filter>
     </ClInclude>
