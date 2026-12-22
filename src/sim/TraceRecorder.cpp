@@ -12,10 +12,11 @@ using data::TraceType;
 namespace
 {
 // The step fields, in this order: the clock and the generators, the player's (trace.md "The player's fields"), the
-// sides' contacts, the master mode and the navigation (the HUD's symbols, fc.hud_symbols, with the fire control's
-// fields: the fire control writes them too), the player's decoys, the still objects and the map's hits and craters.
+// sides' contacts, the master mode and the navigation, the player's decoys, the still objects and the map's hits and
+// craters, the fire control (the HUD's symbols, the navigation's too, among its fields), the weapon chosen and the
+// player's jamming.
 // The last, time.ms, only in a run whose split the clock gives.
-constexpr std::array<TraceFieldSpec, 171> kStepFields{{
+constexpr std::array<TraceFieldSpec, 228> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
@@ -190,6 +191,64 @@ constexpr std::array<TraceFieldSpec, 171> kStepFields{{
     {"map.hits.hash", TraceType::U32},
     {"map.craters.count", TraceType::I32},
     {"map.craters.hash", TraceType::U32},
+    // The fire control, the weapon chosen, the jamming.
+    {"fc.flags", TraceType::U16},
+    {"fc.radar_mode", TraceType::U8},
+    {"fc.aim_mode", TraceType::U8},
+    {"fc.contact_count", TraceType::I16},
+    {"fc.current_contact", TraceType::I16},
+    {"fc.contacts.hash", TraceType::U32},
+    {"fc.target", TraceType::U16},
+    {"fc.ground_target", TraceType::U16},
+    {"fc.scan_clock", TraceType::U32},
+    {"fc.last_shot_clock", TraceType::U32},
+    {"fc.direction.x", TraceType::I16},
+    {"fc.direction.y", TraceType::I16},
+    {"fc.direction.z", TraceType::I16},
+    {"fc.distance", TraceType::I32},
+    {"fc.closing_speed", TraceType::I16},
+    {"fc.crossing_rate", TraceType::I16},
+    {"fc.aspect", TraceType::I16},
+    {"fc.off_nose", TraceType::I16},
+    {"fc.min_range", TraceType::I16},
+    {"fc.max_range", TraceType::I16},
+    {"fc.flight_time", TraceType::I32},
+    {"fc.can_fire", TraceType::I16},
+    {"fc.azimuth", TraceType::I16},
+    {"fc.elevation", TraceType::I16},
+    {"fc.zone.azimuth", TraceType::I16},
+    {"fc.zone.elevation", TraceType::I16},
+    {"fc.mark.azimuth", TraceType::I16},
+    {"fc.mark.elevation", TraceType::I16},
+    {"fc.aim_mark.x", TraceType::I16},
+    {"fc.aim_mark.y", TraceType::I16},
+    {"fc.look.azimuth", TraceType::I16},
+    {"fc.look.elevation", TraceType::I16},
+    {"fc.target_filter", TraceType::I16},
+    {"fc.ground_step", TraceType::I16},
+    {"fc.point_seen", TraceType::I16},
+    {"fc.point.x", TraceType::I32},
+    {"fc.point.y", TraceType::I32},
+    {"fc.point.z", TraceType::I32},
+    {"fc.cursor.x", TraceType::I16},
+    {"fc.cursor.y", TraceType::I16},
+    {"fc.point_angles.azimuth", TraceType::I16},
+    {"fc.point_angles.elevation", TraceType::I16},
+    {"fc.line_of_sight", TraceType::I16},
+    {"fc.seeker_limit", TraceType::I16},
+    {"fc.seeker_axis.x", TraceType::I16},
+    {"fc.seeker_axis.y", TraceType::I16},
+    {"fc.seeker_axis.z", TraceType::I16},
+    {"fc.aim_point.x", TraceType::I32},
+    {"fc.aim_point.y", TraceType::I32},
+    {"fc.aim_point.z", TraceType::I32},
+    {"fc.rounds", TraceType::I16},
+    {"fc.ready_stations", TraceType::U16},
+    {"fc.selected_stations", TraceType::U16},
+    {"fc.hud_symbols", TraceType::U32},
+    {"player.stations.selected", TraceType::U8},
+    {"player.stations.selected_station", TraceType::I16},
+    {"player.ecm", TraceType::U8},
     {"time.ms", TraceType::U64},
 }};
 constexpr size_t kStepFieldsWithoutTime = kStepFields.size() - 1;
@@ -524,6 +583,19 @@ void setMapValues(data::TraceRecordValues& s, size_t& i, const HitStore* store)
     s.setInt(i++, cratersHash.value());
 }
 
+// The fire control's contacts in use: each one's id, its blip's y and x.
+uint32_t fireContactsHash(const FireControl& f)
+{
+    ContactsHash hash;
+    for (size_t n = 0; n < f.contacts.size() && static_cast<int32_t>(n) < f.contactCount; ++n)
+    {
+        hash.add(f.contacts[n].object.id());
+        hash.add(f.contacts[n].blipY);
+        hash.add(f.contacts[n].blipX);
+    }
+    return hash.value();
+}
+
 // The step's values in kStepFields' order.
 void setStepValues(data::TraceRecordValues& s, const World& world, bool timeField)
 {
@@ -686,6 +758,64 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, p.decoys.nextClock);
     setStillValues(s, i, world);
     setMapValues(s, i, world.hitStore);
+    const FireControl& f = p.fireControl;
+    s.setInt(i++, f.flags);
+    s.setInt(i++, f.radarMode);
+    s.setInt(i++, f.aimMode);
+    s.setInt(i++, f.contactCount);
+    s.setInt(i++, f.currentContact);
+    s.setInt(i++, fireContactsHash(f));
+    s.setInt(i++, f.target.id());
+    s.setInt(i++, f.groundTarget.id());
+    s.setInt(i++, f.scanClock);
+    s.setInt(i++, f.lastShotClock);
+    s.setInt(i++, f.direction.x);
+    s.setInt(i++, f.direction.y);
+    s.setInt(i++, f.direction.z);
+    s.setInt(i++, f.distance);
+    s.setInt(i++, f.closingSpeed);
+    s.setInt(i++, f.crossingRate);
+    s.setInt(i++, f.aspect);
+    s.setInt(i++, f.offNose);
+    s.setInt(i++, f.minRange);
+    s.setInt(i++, f.maxRange);
+    s.setInt(i++, f.flightTime);
+    s.setInt(i++, f.canFire);
+    s.setInt(i++, f.azimuth);
+    s.setInt(i++, f.elevation);
+    s.setInt(i++, f.zoneAzimuth);
+    s.setInt(i++, f.zoneElevation);
+    s.setInt(i++, f.markAzimuth);
+    s.setInt(i++, f.markElevation);
+    s.setInt(i++, f.aimMarkX);
+    s.setInt(i++, f.aimMarkY);
+    s.setInt(i++, world.input.lookAzimuth);
+    s.setInt(i++, world.input.lookElevation);
+    s.setInt(i++, f.targetFilter);
+    s.setInt(i++, f.groundStep);
+    s.setInt(i++, f.pointSeen);
+    s.setInt(i++, f.point.x);
+    s.setInt(i++, f.point.y);
+    s.setInt(i++, f.point.z);
+    s.setInt(i++, f.cursorX);
+    s.setInt(i++, f.cursorY);
+    s.setInt(i++, f.pointAzimuth);
+    s.setInt(i++, f.pointElevation);
+    s.setInt(i++, f.lineOfSight);
+    s.setInt(i++, f.seekerLimit);
+    s.setInt(i++, f.seekerAxis.x);
+    s.setInt(i++, f.seekerAxis.y);
+    s.setInt(i++, f.seekerAxis.z);
+    s.setInt(i++, f.aimPoint.x);
+    s.setInt(i++, f.aimPoint.y);
+    s.setInt(i++, f.aimPoint.z);
+    s.setInt(i++, f.rounds);
+    s.setInt(i++, f.readyStations);
+    s.setInt(i++, f.selectedStations);
+    s.setInt(i++, p.hudSymbols);
+    s.setInt(i++, p.stations.selectedWeapon < 0 ? 0 : p.stations.selectedWeapon);
+    s.setInt(i++, p.stations.selectedStation);
+    s.setInt(i++, p.ecm);
     if (timeField)
     {
         s.setInt(i++, world.frameClock.timeMs);

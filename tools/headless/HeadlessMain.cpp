@@ -3,6 +3,7 @@
 //   reborn-headless --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>]
 //                   [--split <n>] [--controls-from <trace>] [--time] [--headless]
 #include "render/classic/FlightPictures.h"
+#include "scene/FlightViews.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
@@ -268,6 +269,12 @@ int main(int argc, char** argv)
         }
         setup.pictures = pictures.get();
         setup.drawnPrediction = false;
+    }
+    // Without them the views alone: what they leave the steps.
+    scene::FlightViews views;
+    if (setup.pictures == nullptr)
+    {
+        setup.pictures = &views;
     }
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     if (pictures && outcome.exitCode == 0)

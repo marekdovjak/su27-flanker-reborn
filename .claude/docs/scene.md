@@ -46,6 +46,9 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/FrameSnapshot.h`, `src/scene/FrameSnapshot.cpp` — the frame snapshot and the reference frames' inputs.
 - `src/scene/Scene.h`, `src/scene/Scene.cpp` — the scene of a flight: told of each picture by the frames' loop
   (`sim::PictureListener`), the cockpit's pictures in the cockpit's light.
+- `src/scene/FlightViews.h`, `src/scene/FlightViews.cpp` — the views alone, for a flight whose pictures nobody draws
+  (`reborn-headless`, `reborn --headless` without `--pictures`, Symbian's headless program): the view keys and the
+  pan leave the steps the same look angles as in a drawn one.
 - `src/scene/Overlay.h`, `src/scene/Overlay.cpp` — the overlay list: its items and the drawing state each keeps.
 - `src/scene/Overlay2D.h`, `src/scene/Overlay2D.cpp` — a picture's overlay: the cockpit's items, the status line,
   the HUD's inputs from the world.
@@ -343,7 +346,7 @@ original chooses.
 HUD's failure (`0x2000` of the failures). The centre moves to the HUD's `(0x13F, 0xB0)` and the clip to its box cut by
 the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In order:
 
-1. **The master mode's part** (the navigation's, mode 0; the others' come with the fire control, M6c): the mode's
+1. **The master mode's part** (the navigation's, mode 0; the others': **planned**, M6c step 9): the mode's
    name from the navigation mode's (`НАВ`, `МАРШ`, `ВОЗВ`, `ПОС`); in the landing mode the sink rate's scale and its
    mark; the aircraft symbol, the fixed lines, the boresight and, but in mode 0, the waypoint's distance; the
    waypoint's circle at the director's bank and pitch when the symbols ask for it; the route's speed and altitude
@@ -370,7 +373,7 @@ the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In o
 The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation computer
 (`sim.md` "The navigation": its mode, the HUD's symbols, the director's bank and pitch, the route's speed and altitude,
 the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames);
-the fire control's are 0 until M6c step 4. The route's speed and altitude are written in the font the picture before
+the fire control's but the radar searching are 0 until its modes are drawn (M6c step 9). The route's speed and altitude are written in the font the picture before
 left set: the original sets none for them, and every picture ends with the 8×8 font (the pitch line's, the status
 line's), so the overlay's list starts with it (**verified**: `AIR6`'s frame of step 80).
 

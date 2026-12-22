@@ -94,7 +94,7 @@ int32_t nearCellObjects(World& world, SimObject& object, int32_t ownRadius, uint
                 continue; // this code's limit (GroundStore::passingNotMade)
             }
             const int32_t steps = boxTest(world, object, *held);
-            releaseGroundObject(world, *held);
+            releaseGroundObject(*held);
             if (steps == 0)
             {
                 return 0;

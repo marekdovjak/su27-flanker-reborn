@@ -383,6 +383,10 @@ NearestGround findNearestGround(MapCells& cells, const data::ObjectKindTable& ki
         radius = query.distance();
         nearest.object = object;
         nearest.entry = &query.entry();
+        nearest.cellZ = query.blockZ();
+        nearest.cellX = query.blockX();
+        nearest.index = query.index();
+        nearest.position = query.entryPosition();
     }
     return nearest;
 }

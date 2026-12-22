@@ -8,7 +8,8 @@ namespace reborn::sim
 
 bool Stations::load(const std::array<uint32_t, kCount>& extra, const data::SimTables& tables)
 {
-    *this = Stations();
+    station = {};
+    emptied = 0;
     for (size_t n = 0; n < kCount; ++n)
     {
         const uint32_t index = extra[n] >> 16;
@@ -193,5 +194,9 @@ uint32_t Stations::jettison(World& world, Aircraft& aircraft, int16_t& rounds)
     }
     return dropped;
 }
+
+// (The released weapons: M6c step 5.)
+void Stations::release(World&, Aircraft&, int32_t, SimObject*) {}
+void Stations::launch(World&, Aircraft&, int32_t, SimObject*) {}
 
 } // namespace reborn::sim

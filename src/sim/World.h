@@ -311,7 +311,8 @@ public:
     // A free slot of the trail store's (one whose trail has left the world and is not the player's smoke), null when
     // all are used or there is no store (counted in trailsNotMade).
     Trail* newTrail();
-    // A free slot of the effect store's (one whose effect has left the world and that no trail in the world follows),
+    // A free slot of the effect store's (one whose effect has left the world and that no trail in the world follows and
+    // no counted reference holds),
     // null when all are used or there is no store (counted in effectsNotMade).
     Effect* newEffect();
     // Called by the hits: a free slot of the hit store's for a destruction (one with no object) or a smoke plume (one

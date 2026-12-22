@@ -97,7 +97,11 @@ bool commandKey(World& world, uint8_t key, bool mayCommand)
         world.input.resetTrims();
         return true;
     case kKeyI:
-        // The radar's cursor or its contacts cleared: the fire control's (M6c).
+        // The radar's cursor in the middle, its contacts cleared.
+        if (mayCommand)
+        {
+            player.fireControl.centreCursor(world);
+        }
         return true;
     case kKeyA: // the time accelerated: the clock's (only its advances change), not the steps'
         if (world.frameClock.speed < FrameClock::kAccelerateBelowSpeed)
@@ -228,8 +232,9 @@ void cockpitKey(World& world, uint8_t key)
     KeyState& keys = world.keys;
     PlayerAircraft& player = world.player;
     // The radar's zoom, or in the ground mode while the radar searches the ground radar's step.
+    FireControl& fireControl = player.fireControl;
     const bool groundRadar =
-        keys.masterMode == kMasterGround && (keys.fireControlFlags & KeyState::kRadarSearching) != 0;
+        keys.masterMode == kMasterGround && (fireControl.flags & FireControl::kRadarSearching) != 0;
     switch (key)
     {
     case kKeyEscape: // the end of the flight
@@ -258,7 +263,7 @@ void cockpitKey(World& world, uint8_t key)
     case kKeyMinus:
         if (groundRadar)
         {
-            keys.groundRadarStep = static_cast<int16_t>(keys.groundRadarStep + 1);
+            fireControl.groundStep = static_cast<int16_t>(fireControl.groundStep + 1);
         }
         else
         {
@@ -268,7 +273,7 @@ void cockpitKey(World& world, uint8_t key)
     case kKeyEquals:
         if (groundRadar)
         {
-            keys.groundRadarStep = static_cast<int16_t>(keys.groundRadarStep - 1);
+            fireControl.groundStep = static_cast<int16_t>(fireControl.groundStep - 1);
         }
         else
         {
@@ -414,18 +419,7 @@ void cockpitKey(World& world, uint8_t key)
     default:
         break;
     }
-    if (keys.groundRadarStep < 0)
-    {
-        keys.groundRadarStep = 0;
-    }
-    else if (keys.groundRadarStep >= 2)
-    {
-        keys.groundRadarStep = 2;
-    }
-    if (keys.masterMode == kMasterGround && keys.groundRadarStep == 2)
-    {
-        keys.cursorX = 0;
-    }
+    fireControl.limitGroundStep(keys.masterMode);
 }
 } // namespace
 

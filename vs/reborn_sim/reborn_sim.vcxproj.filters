@@ -141,6 +141,45 @@
     <ClCompile Include="..\..\src\sim\Navigation.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\ObjectHold.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\FireControl.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\FireControl.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\FireControlRadar.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\FireControlAim.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\BombFall.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\BombFall.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GroundRay.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GroundRay.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\GunLead.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\GunLead.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\sim\SeekerPick.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\SeekerPick.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\PlayerAircraft.h">
       <Filter>src\sim</Filter>
     </ClInclude>

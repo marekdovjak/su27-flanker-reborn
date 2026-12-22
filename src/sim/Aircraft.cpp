@@ -158,9 +158,14 @@ bool Aircraft::initAircraft(World& world, const Vector3i& position, uint16_t hea
     {
         return false;
     }
-    // A jammer pod carried jams (its level 2; sim.md "A sensor's search").
-    if (stations.select(kJammerPod, aircraftType.stationCount, game.tables) >= 0)
+    // A jammer pod carried jams (its level 2; sim.md "A sensor's search"). The search leaves the station it finds chosen,
+    // as the original's does (the player's until a master mode chooses).
+    const int32_t pod = stations.select(kJammerPod, aircraftType.stationCount, game.tables);
+    stations.selectedWeapon = -1;
+    if (pod >= 0)
     {
+        stations.selectedStation = static_cast<int16_t>(pod);
+        stations.selectedWeapon = stations.station[static_cast<size_t>(pod)].weapon;
         ecm = static_cast<uint8_t>(ecm | kEcmPod | kEcmPodChanged);
     }
     return true;

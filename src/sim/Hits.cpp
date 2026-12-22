@@ -339,7 +339,7 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
         if ((object->record.flags & kRecordDestroyed) != 0 ||
             approxLength3(away.x, 0, away.z) >= x86::mul(radii, 0x20) || object->health <= 0)
         {
-            releaseGroundObject(world, *object);
+            releaseGroundObject(*object);
             continue;
         }
         object->health = x86::sub(object->health, int32_t{warhead.damage});
@@ -365,7 +365,7 @@ void damageAround(World& world, const Vector3i& at, const data::Warhead& warhead
             world.messages.send({0, object->id, kMessageDamaged, warhead.damage});
         }
         // (The debriefing's event: M6d.)
-        releaseGroundObject(world, *object);
+        releaseGroundObject(*object);
     }
 }
 
@@ -382,7 +382,7 @@ uint32_t DestructionEvent::run(World& world)
         // wreck. (One whose entry is gone too is met by nothing any more: its slot is free again.)
         if (object->cellIndex < 0)
         {
-            releaseGroundObject(world, *object);
+            releaseGroundObject(*object);
         }
         object = nullptr;
     }

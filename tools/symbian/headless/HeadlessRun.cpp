@@ -4,6 +4,7 @@
 
 #include "FlightIo.h"
 #include "render/classic/FlightPictures.h"
+#include "scene/FlightViews.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
@@ -172,6 +173,12 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
         }
         setup.pictures = &pictures;
         setup.drawnPrediction = false;
+    }
+    // Without them the views alone: what they leave the steps.
+    scene::FlightViews views;
+    if (setup.pictures == nullptr)
+    {
+        setup.pictures = &views;
     }
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     const bool closed = !tracing || io.closeTrace(io.context);

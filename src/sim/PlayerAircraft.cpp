@@ -134,7 +134,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
             .quotient;
     collision.init(kCollideTerrain | kCollideCellObjects | kCollideObjects, 1);
     autopilot.reset();
-    // (The fire control: M6c.)
+    fireControl.reset(world);
     startNavigation(world);
     updateSwitches(world);
     world.playerPlaced = true;

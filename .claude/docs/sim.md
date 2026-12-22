@@ -279,9 +279,9 @@ a picture after each step: the original at the normal speed, where every step is
 | Value | The picture writes it | The simulation reads it | When it matters |
 |---|---|---|---|
 | the sun's direction and light | every 9th picture, from the time's step ("The time of day"); frozen in the map and clock views | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
-| the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet (M6c); a track records them each step, so it replays them |
+| the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures); a flight nobody draws has the views too (`FlightViews`, `scene.md`) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet; a track records them each step, so it replays them; where the view turns them in НАВ they are in the trace (**verified** 2026-12-22: `AIR6` from step 3,943) |
 | the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
-| the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown (M6c) |
+| the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown; here at every picture (`avionics.md` "What verifies the fire control", open) |
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others (1,200 slots) | a block evicted loses its cells' changes (the hits, the craters, the units' entries); a block asked for is read again from the map whether the picture had it or not | long flights over much ground; this code keeps every sub-block it read for the flight: not followed yet |
@@ -421,8 +421,9 @@ the events:
    joystick: the platform's input); M shows or hides the radio's messages (cockpit `0x800`); the trim keys `;` `.`
    `,` `/` Z X held and let go; F (flaps up) and B (air brake in) only while that switch is on; E ejects; V the
    aircraft's command; W, while the player may command, the stores reloaded on the ground at rest after a jettison or
-   jettisoned in the air (`weapons.md` "Stations and their release"). I (the radar's cursor): **planned** (M6c). A (the time accelerated), S (the sound key: a request to the sound, "The
-   sound's requests"), J (the controls' indicator): not the simulation's. Any other key goes on to 4.
+   jettisoned in the air (`weapons.md` "Stations and their release"); I, while the player may command, the radar's cursor
+   in the middle (`avionics.md` "Where it runs"). A (the time accelerated), S (the sound key: a request to the sound,
+   "The sound's requests"), J (the controls' indicator): not the simulation's. Any other key goes on to 4.
 3. **Without them, while the player may command**: Escape ends the flight (7); 1..6 the master modes (and the button
    `0x40`); 0, Backspace, Caps Lock the button "next" (2) while held; Tab the lock (`0x10`), `` ` `` the contact
    (`0x20`), Space the trigger (1), `,` `/` `;` `.` the cursor's buttons (`0x1000` .. `0x8000`; let go not while a
@@ -438,8 +439,8 @@ the events:
    "The views"). Ctrl+A (2.) accelerates
    the clock; both change only the advances, never a step.
 
-The fire control's part the keys set (the master mode, the radar's zoom, the ground radar's step, the cursor) is kept
-in `KeyState` until the fire control comes (M6c).
+The master mode and the radar's zoom are kept in `KeyState`; the ground radar's step and the cursor are the fire
+control's (`FireControl::limitGroundStep` after each of the cockpit's keys).
 
 ## The pilot's controls
 
@@ -466,8 +467,10 @@ throttle starts at `0xDE8`. Each step of a flight not played from a track (`upda
 **The cursor buttons** pressed (the keys `,` `/` `;` `.`, or a track's buttons pressed since the last step) turn the
 current view in the player's step, before its update, while its health is above 0: left, right, up, down as numpad 4,
 6, 8, 2 to the current view's command (`ViewKeys::viewCommand`), then cleared from the buttons pressed (**read**;
-**verified** 2026-12-20: `AIR1`'s look down at the panel and back). (The joystick's buttons for the keys C and B there
-too: with the joystick, **planned**.)
+**verified** 2026-12-20: `AIR1`'s look down at the panel and back). **The joystick's buttons** for the gun mode
+(`0x100`) and the air brake (`0x200`) are taken after them the same way: the commands of the keys C and B, then cleared
+(a track records them; **verified** 2026-12-22: `AEROS_D`'s step 4,933). Reading a joystick itself: **planned** with the
+platform's input.
 
 What the flight model makes of them (the autopilot's trims added, clamped; the pitch held to `0x800`):
 `flight-model.md` "The controls and the autopilot".
@@ -483,9 +486,9 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 | P | the drag chute (switch 8) once, on the ground faster than `0x32`; its sound queued first |
 | F, B | the flaps (2), the air brake (4) moved the other way, not with the hydraulics failed; its sound queued first |
 | A, H | the autopilot's bank and pitch hold (lamp `0x80`), its altitude hold (lamp `0x100`): engaged (active 1) and the lamp lit, or released (active 2) and the lamp out; neither while the other's lamp is lit |
-| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation: its landing mode, the director's pitch 0, its next mode (`avionics.md`; the fire control's stations and radar: M6c step 4); either way its sound queued after the move |
+| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation: its landing mode, the director's pitch 0, its next mode, the fire control's stations unselected and its radar's flag off (`avionics.md`); either way its sound queued after the move |
 | K | the Cobra, in flight within its limits (`flight-model.md` "The regimes") |
-| E, I, O, C, V | the jammer, the radar's and the EOS's search, the gun mode, the ripple: the avionics' (M6c) |
+| E, I, O, C, V | the jammer, the radar's and the EOS's search (none of the three with its failure), the gun mode, the ripple (`avionics.md`) |
 | Home, End, Insert, Delete, in the air | the player's flight told (**read**): Home its followers to rejoin (9), End the whole flight to break off and go free (`0x10`), Insert its followers to close or open the formation (`0xB`), Delete the whole flight back to the route (`0xA`) ("AI aircraft", "The flight's messages") |
 | Q, in the air | the decoys: a pair every `0x20` steps while any are left and the dispenser works, sound 12 after (`weapons.md` "Decoys") |
 | [, ] | the flight's attack orders (M6b) |
@@ -528,7 +531,7 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   |---|---|
   | 1, a flight group | read and scheduled ("Flight groups") |
   | 2, a unit | a ground object or unit, a wreck or nothing ("Ground objects and units") |
-  | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail |
+  | 8, a failure | a failure event: its time, or with time 0 a random time up to the record's, in 256 steps (a draw of `(upTo >> 8) + 1`, `<< 8`); when its delay is spent (in runs of `0x4000` steps) the systems' bits fail; what fails now for the first time goes off at once (the radar, the EOS, the jammer: `avionics.md`; the radar warning's lamps; the decoys) |
   | 10, the weather | the atmosphere and its copy; the cloud layer made once when the record has clouds (1): its height held to 64,000..`0x1F400` and written back, the clouds' generator seeded with the stamp and stepped 21 times for the 7 clouds' kinds and places |
   | `0xC`, `0x15`, `0x16` | a target mark's event, a map hit applied, a crater placed ("The mission's targets, hits and craters") |
   | `0x1E` | the callsign: counted (the debriefing's, M6d) |
@@ -891,6 +894,9 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   target: the formation, joined), `0xB` close formation on or off, `0xC` take the lead (its leader detached; alone in
   formation it goes on along the route from its leader's waypoint), `0xD` its leader landed (to its own landing),
   `0x10` break off and go free, `0xA` back on the route (joined and not yet ordered: the formation's break).
+- **A radar's lock** (messages 1 locked, 8 tracked): a wingman in formation passes it to its top leader, in the air
+  only; the others answer, in an `FM10` file by chance: a draw of the skill's shift + 1, made whatever comes of it
+  (**verified** 2026-12-22: `SHOW_96` every 33 steps from 4,993). The answer (an attack on the one that locked it): M6b.
 - **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
   they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
   the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its
@@ -1008,9 +1014,10 @@ the moves above.
 
 ## The avionics and the weapons
 
-M6c (`.claude/plans/roadmap-plan.md`; **read** 2026-12-22; the buttons and the navigation built and **verified**
-2026-12-22, M6c step 3; the rest **planned**). The player's update runs the master-mode
-and "next" buttons, then the navigation's step in НАВ or the fire control's in the other master modes, before the
+M6c (`.claude/plans/roadmap-plan.md`; **read** 2026-12-22; the buttons, the navigation and the fire control up to the
+choice of the station built and **verified** 2026-12-22; the released weapons and the hits **planned**). The player's
+update runs the master-mode and "next" buttons, then the navigation's step in НАВ or the fire control's in the other
+master modes, before the
 controls with the autopilot (`avionics.md` "Where it runs"); the fire control's trigger releases the stations' stores
 as objects of the list. The shells, rockets, bombs, missiles, effects and smoke plumes are objects that step as any
 (their 1/16 s step, a missile's and a shell's moves at both modes of time), add their trails and effects, and go off

@@ -5,6 +5,7 @@
 #include "core/X86.h"
 #include "sim/AiAircraft.h"
 #include "sim/GameData.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -940,10 +941,28 @@ int32_t AiAircraft::modeDestroyed(World& world)
 
 void AiAircraft::receive(World& world, const Message& message)
 {
-    // (The sensors' and the damage's messages a wingman passes to its top leader, and their answers: M6b, M6d.)
     const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
     switch (message.kind)
     {
+    case kMessageLocked:
+    case kMessageTracked:
+        // A wingman in formation passes it to its top leader, in the air only. (A top leader is never joined itself: the
+        // original would call itself without end.)
+        if ((flightFlags & kFlightJoined) != 0)
+        {
+            if (Aircraft* first = topLeader(); first != this && type.groundHeight < pose.position.y)
+            {
+                first->receive(world, message);
+            }
+            return;
+        }
+        // The oldest files' aircraft answers by chance: the draw is made whatever it then does. (The answer, an attack
+        // on the one that tracks it: M6b; so are the damage's messages, M6d.)
+        if (world.version == data::MissionVersion::FM10)
+        {
+            world.random.draw(skillShift + 1);
+        }
+        return;
     case kMessageRejoin:
     {
         // (Each answer on the wingmen's radio: with the radio, M6b.)

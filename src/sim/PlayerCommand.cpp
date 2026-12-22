@@ -98,8 +98,31 @@ void PlayerAircraft::command(World& world, uint8_t key)
     case kKeyK: // the Cobra, within its limits (the flight model's)
         startCobra();
         break;
+    case kKeyE: // the jammer
+        if ((failures & kFailJammer) == 0)
+        {
+            ecm = static_cast<uint8_t>(ecm ^ kEcmByKey);
+        }
+        break;
+    case kKeyI: // the radar
+        if ((failures & kFailRadar) == 0)
+        {
+            fireControl.radarKey(world);
+        }
+        break;
+    case kKeyO: // the EOS
+        if ((failures & kFailEos) == 0)
+        {
+            fireControl.eosKey(world);
+        }
+        break;
+    case kKeyC: // the gun before the other weapons
+        fireControl.gunModeKey(world);
+        break;
+    case kKeyV: // the ripple
+        fireControl.rippleKey();
+        break;
     default:
-        // E the jammer, I and O the radar's and the EOS's search, C the gun mode, V the ripple: the avionics' (M6c).
         break;
     }
     if (regime == kRegimeGround)
@@ -152,12 +175,13 @@ void PlayerAircraft::command(World& world, uint8_t key)
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
         if (world.keys.masterMode != kMasterNavigation)
         {
-            // Back to НАВ, its submode to НАВ through the landing's next mode (the fire control's stations
-            // unselected and its radar off: M6c step 4).
+            // Back to НАВ, its submode to НАВ through the landing's next mode; the fire control's stations unselected and
+            // its radar's lock off.
             world.keys.masterMode = kMasterNavigation;
             navigation.mode = Navigation::kLanding;
             navigation.directorPitch = 0;
             navigation.nextMode(*this, world);
+            fireControl.gearLowered();
         }
     }
     // In the air also: [ and ] the flight told to attack (the AI's targets, M6b).
@@ -201,9 +225,9 @@ void PlayerAircraft::storesKey(World& world)
     if (magnitude16(rates.x) < kJettisonRollBelow && magnitude16(alpha) < kJettisonAlphaBelow)
     {
         int16_t rounds = 0;
-        stations.jettison(world, *this, rounds);
+        const uint32_t gone = stations.jettison(world, *this, rounds);
         cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
-        // (The fire control's selection loses the stations that went, and its rounds: M6c step 4.)
+        fireControl.storesJettisoned(gone, rounds);
     }
 }
 

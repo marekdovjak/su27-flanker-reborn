@@ -228,6 +228,7 @@ void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int
     for (size_t i = 0; i < passingCount; ++i)
     {
         passing[i].holds = 0;
+        passing[i].borrowedFrom = nullptr;
     }
     passingCount = 0;
     passingNotMade = 0;
@@ -244,6 +245,25 @@ GroundObject* GroundStore::newObject()
     GroundObject* object = &objects[objectCount++];
     object->~GroundObject();
     return new (object) GroundObject();
+}
+
+void GroundObject::released()
+{
+    if (borrowedFrom == nullptr)
+    {
+        return; // the mission's: the store keeps it
+    }
+    if (cellIndex >= 0)
+    {
+        if (const CellList* list = borrowedFrom->cell(cellZ, cellX, false))
+        {
+            CellEntry& entry = borrowedFrom->entry(*list, cellIndex);
+            entry.object = nullptr;
+            entry.health = static_cast<int16_t>(health);
+        }
+    }
+    cellIndex = -1;
+    borrowedFrom = nullptr;
 }
 
 bool GroundStore::newChannels(size_t count, uint16_t& first)
@@ -281,7 +301,7 @@ bool GroundStore::newMounts(size_t count, uint16_t& first)
 GroundObject* GroundStore::newPassing()
 {
     size_t slot = 0;
-    while (slot < passingCount && passing[slot].holds != 0)
+    while (slot < passingCount && passing[slot].borrowedFrom != nullptr)
     {
         ++slot;
     }
@@ -384,14 +404,12 @@ void detachCell(World& world, GroundObject& object)
     }
 }
 
-GroundObject* holdGroundObject(World& world, const GroundQuery& query)
+namespace
 {
-    CellEntry& entry = query.entry();
-    if (entry.object != nullptr)
-    {
-        holdGroundObject(*entry.object);
-        return entry.object;
-    }
+// A passing ground object made of an entry without an object, at its place in the world, and tied to it.
+GroundObject* newPassingObject(World& world, CellEntry& entry, const Vector3i& at, uint16_t cellZ, uint16_t cellX,
+                               int32_t index)
+{
     GroundObject* object = world.groundStore->newPassing();
     if (object == nullptr)
     {
@@ -401,63 +419,65 @@ GroundObject* holdGroundObject(World& world, const GroundQuery& query)
     record.flags = kPassingRecord;
     record.type = kUnitStaticObject;
     record.kind = entry.kind;
-    const Vector3i at = query.entryPosition();
     record.x = at.x;
     record.y = at.y;
     record.z = at.z;
-    record.heading = entry.heading;
+    record.heading = static_cast<uint16_t>(entry.heading);
     place(world, *object, entry.kind, record);
     object->health = entry.health;
+    object->heading = entry.heading;
     // (Its drawn pose keeps the first turn; the original's slip below FM15: turned back twice.)
-    const int16_t back = static_cast<int16_t>(x86::neg(int32_t{entry.heading}));
+    const int32_t back = x86::neg(int32_t{entry.heading});
     turnHeading(world.game.trigTables(), object->pose.axes, back);
     if (world.version < data::MissionVersion::FM15)
     {
         turnHeading(world.game.trigTables(), object->pose.axes, back);
     }
-    object->cellZ = query.blockZ();
-    object->cellX = query.blockX();
-    object->cellIndex = query.index();
-    object->holds = 1;
+    object->cellZ = cellZ;
+    object->cellX = cellX;
+    object->cellIndex = index;
+    object->borrowedFrom = &world.groundStore->cells;
     entry.object = object;
     return object;
+}
+} // namespace
+
+GroundObject* holdGroundObject(World& world, const GroundQuery& query)
+{
+    CellEntry& entry = query.entry();
+    GroundObject* object = entry.object;
+    if (object == nullptr)
+    {
+        object = newPassingObject(world, entry, query.entryPosition(), query.blockZ(), query.blockX(), query.index());
+    }
+    if (object != nullptr)
+    {
+        holdGroundObject(*object);
+    }
+    return object;
+}
+
+GroundObject* heldGroundObject(World& world, const NearestGround& nearest)
+{
+    if (nearest.object != nullptr || nearest.entry == nullptr)
+    {
+        return nearest.object;
+    }
+    return newPassingObject(world, *nearest.entry, nearest.position, nearest.cellZ, nearest.cellX, nearest.index);
 }
 
 void holdGroundObject(GroundObject& object)
 {
-    if (object.holds != 0)
-    {
-        ++object.holds;
-    }
+    object.holds = static_cast<uint16_t>(object.holds + 1);
 }
 
-void releaseGroundObject(World& world, GroundObject& object)
+void releaseGroundObject(GroundObject& object)
 {
+    object.holds = static_cast<uint16_t>(object.holds - 1);
     if (object.holds == 0)
     {
-        return; // the mission's: the store keeps it
+        object.released();
     }
-    --object.holds;
-    if (object.holds == 0)
-    {
-        leaveEntry(world, object);
-    }
-}
-
-void leaveEntry(World& world, GroundObject& object)
-{
-    if (object.cellIndex < 0)
-    {
-        return;
-    }
-    MapCells& cells = world.groundStore->cells;
-    if (const CellList* list = cells.cell(object.cellZ, object.cellX, false))
-    {
-        CellEntry& entry = cells.entry(*list, object.cellIndex);
-        entry.object = nullptr;
-        entry.health = static_cast<int16_t>(object.health);
-    }
-    object.cellIndex = -1;
 }
 
 void addGroundObject(World& world, GroundObject& object)
@@ -630,8 +650,7 @@ void GroundObject::samSiteScan(World& world)
         // reported place is within half its sensor's track range and beyond its nearest.
         const SideContacts* table = world.contacts.peek(side);
         const uint8_t sensorType = world.game.groundUnits.types[type].sensor;
-        if ((world.clock & 0x7F) != 0 || table == nullptr ||
-            sensorType >= world.game.groundUnits.radarTypes.size())
+        if ((world.clock & 0x7F) != 0 || table == nullptr || sensorType >= world.game.groundUnits.radarTypes.size())
         {
             return;
         }

@@ -135,6 +135,8 @@
   <ItemGroup>
     <ClInclude Include="..\..\src\scene\Views.h" />
     <ClCompile Include="..\..\src\scene\Views.cpp" />
+    <ClInclude Include="..\..\src\scene\FlightViews.h" />
+    <ClCompile Include="..\..\src\scene\FlightViews.cpp" />
     <ClInclude Include="..\..\src\scene\ScreenPalette.h" />
     <ClCompile Include="..\..\src\scene\ScreenPalette.cpp" />
     <ClInclude Include="..\..\src\scene\FrameSnapshot.h" />

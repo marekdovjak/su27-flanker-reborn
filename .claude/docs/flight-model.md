@@ -165,8 +165,8 @@ the sound and the lamps).
 ## Not yet
 
 The crash after a collision (M6d; the check itself: `sim.md` "The collision check"), the alerts, the cockpit's shaking
-and the g-meter (M6c), the warnings' lamps (M6e), the fire control (M6c, `avionics.md`), the radar warning's lamps
-drawn (M6e; its messages and lamps: `sim.md` "The radar warning"), the radio.
+and the g-meter (M6c), the warnings' lamps (M6e), the radar warning's lamps drawn (M6e; its messages and lamps:
+`sim.md` "The radar warning"), the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.

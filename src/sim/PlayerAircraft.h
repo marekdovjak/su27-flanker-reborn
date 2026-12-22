@@ -11,6 +11,7 @@
 #include "sim/Controls.h"
 #include "sim/Effect.h"
 #include "sim/Engines.h"
+#include "sim/FireControl.h"
 #include "sim/FlightGroup.h"
 #include "sim/Navigation.h"
 #include "sim/SimObject.h"
@@ -66,7 +67,9 @@ private:
 // The systems that fail (PlayerAircraft::failures) the flight model and the keys look at.
 enum Failure : uint32_t
 {
+    kFailRadar = 0x1,        // the radar: off, I does nothing
     kFailRadarWarning = 0x2, // the radar warning: no more of its lamps
+    kFailEos = 0x4,          // the EOS: off, O does nothing
     kFailHydraulics = 0x10, // no flaps, air brake or gear; the lift at most 0x340
     kFailAutopilot = 0x20,  // the pitch control's damping left out
     kFailLeftEngine = 0x40,
@@ -74,8 +77,10 @@ enum Failure : uint32_t
     kFailEngines = 0xC0,
     kFailPitot = 0x100,         // the pressure the controls feel doubled
     kFailDecoys = 0x200,        // the decoys' dispenser: none left, Q drops none
+    kFailHelmet = 0x400,        // the helmet's sight
     kFailFlightControl = 0x800, // the stick moves alpha directly
     kFailJammer = 0x1000,
+    kFailRadarScreen = 0x4000, // the radar screen
     kFailWithWarning = 0x76FF, // the failures that sound the master warning: all but the pitot's, 0x800 and 0x8000
 };
 
@@ -309,6 +314,7 @@ public:
     Controls controls;
     Collision collision;   // what it meets: another object, the ground, an object on it
     Navigation navigation; // the master mode НАВ's computer (avionics.md "The navigation")
+    FireControl fireControl; // the other master modes' (avionics.md "The fire control")
     uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
     PlayerDecoys decoys;     // the decoys left (Q)
 

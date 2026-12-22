@@ -1,6 +1,6 @@
 // An aircraft's weapon stations as its flight group's extra values load them (.claude/docs/sim.md "The player's
 // aircraft"): what hangs on each and how many; the stores jettisoned (.claude/docs/weapons.md "Stations and their
-// release"). Firing and dropping come with the weapons (M6c).
+// release"). Firing and dropping come with the released weapons (M6c step 5).
 #pragma once
 
 #include "data/SimTables.h"
@@ -12,6 +12,7 @@ namespace reborn::sim
 
 class World;
 class Aircraft;
+class SimObject;
 
 struct Station
 {
@@ -26,6 +27,10 @@ struct Stations
 
     std::array<Station, kCount> station{};
     uint16_t emptied = 0; // a bit per station that holds nothing more to fire or drop
+    // The weapon chosen and the station it was chosen at (the player's: the fire control's, sim/FireControl.h; a load
+    // leaves both). No weapon: -1.
+    int32_t selectedWeapon = -1;
+    int16_t selectedStation = 0;
 
     // Each extra value: its low 16 bits the count, its high 16 bits the weapon type (0: none). A station whose count
     // is 0 is empty as its category leaves it after its last shot: guns and rockets when the shot is the pylon's own
@@ -51,6 +56,12 @@ struct Stations
     // >> 10, 0x140 steps, drag 0x23D, a weapon's: finished on the ground); one store's mass and drag off the player's
     // (the original's: one whatever the count); the station empty.
     uint32_t jettison(World& world, Aircraft& aircraft, int16_t& rounds);
+
+    // The trigger's last act (weapons.md "Stations and their release"), M6c step 5's: a gun's shells, a rocket or a
+    // bomb released from station `n`, at `target` (the guided bomb's aim point; null: none); a missile launched from it
+    // at `target`. Until then both leave the station and the world as they are.
+    void release(World& world, Aircraft& aircraft, int32_t n, SimObject* target);
+    void launch(World& world, Aircraft& aircraft, int32_t n, SimObject* target);
 };
 
 } // namespace reborn::sim

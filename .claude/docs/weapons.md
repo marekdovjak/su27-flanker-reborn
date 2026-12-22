@@ -9,7 +9,9 @@ ground (the explosion, the damage, the destruction of a ground object). State: M
 `data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
 jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the hits on the ground built (M6c
 step 7's first half: "The collision's box test", "Hits", "The smoke plume"), waiting for the weapons that make them
-(step 5); the rest **planned**, **read** 2026-12-22 from the analysis of the program.
+(step 5); of the shells, bombs and missiles the routines they share with the fire control's aims built and **verified**
+(M6c step 4: the gun's lead, the bombs' fall, the seeker's pick, the ray to the ground); the rest **planned**, **read**
+2026-12-22 from the analysis of the program.
 
 ## Scope
 
@@ -35,6 +37,13 @@ the tables' places in `FSIM.LBB` (`data.md`).
 - `src/sim/SmokePlume.h`, `src/sim/SmokePlume.cpp` — the smoke plume and its slots ("The smoke plume").
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
   `sim.md` "The player's aircraft").
+  The seam of the release: `Stations::release` and `Stations::launch`, called by the trigger (`avionics.md` "The fire
+  control") and empty until M6c step 5.
+- `src/sim/GunLead.h`, `src/sim/GunLead.cpp` — the gun's lead ("Shells and rockets").
+- `src/sim/GroundRay.h`, `src/sim/GroundRay.cpp` — a ray to the ground, a shot's time to it and its drop.
+- `src/sim/BombFall.h`, `src/sim/BombFall.cpp` — where and when a bomb lands ("Bombs").
+- `src/sim/SeekerPick.h`, `src/sim/SeekerPick.cpp` — the seeker's pick and the infrared range ("Missiles",
+  `avionics.md` "The radar and the EOS").
 - `src/sim/PlayerCommand.cpp` — Q (the decoys), Ctrl+W (`PlayerAircraft::storesKey`: the stores jettisoned or
   reloaded), a store's mass and drag off the player's (`releaseStore`).
 - `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys and the
@@ -103,7 +112,7 @@ moving, of the pylon's kind as 16 bits sign-extended, `0x140` steps, drag `0x23D
 with `0x100`: it is finished when it lands; drawn with three state words of 0); **one** store's mass and drag off the
 player's whatever the count (the original's); the station empty, its bit in the emptied; it stops after an even
 station. Then cockpit `0x1000` (`kCockpitReload`) on; the fire control's selection loses the stations that went and
-their rounds (M6c step 4). **The reload**, on the ground at rest with `0x1000` on: the stations loaded again from the
+their rounds (`avionics.md` "The fire control"). **The reload**, on the ground at rest with `0x1000` on: the stations loaded again from the
 group's record, the mass the fuel, the empty mass and each of the layout's stations' stores `<< 10`, the stores' drag
 each station's drag × count **added to the drag there** (the original's slip: each reload after a jettison adds it
 again), the decoys filled (`0x20`), the mass `>> 12`, `0x1000` off, the empty mass ratio again; the jamming is not
@@ -251,7 +260,8 @@ velocity and is a hit (0); else the nearest `>> 11` (at least 1; `0x4000` with n
 health the entry's, tied to the entry; its axes turned by the heading and then back by it, once from `FM15` on and twice
 below it (the original's: so the box stands unturned from `FM15`, turned the wrong way below). Let go by the last holder
 it leaves its health in the entry. This code keeps 1,024 of them (`GroundStore::kMaxPassing`; one past them is counted
-in `passingNotMade`, which the headless flight logs).
+in `passingNotMade`, which the headless flight logs), the fire control's aim point and lock on a map's object among them
+(`avionics.md`): one count of the holders for all (`SimObject::holds`, by `ObjectHold` or `holdGroundObject`).
 
 The check's result: 1 the ground (the object put onto it), 2 a ground object, 4 a moving object (`Collision::hitObject`,
 its id). The player's own check (flags 7) ends the flight at a hit (`sim.md` "The collision check").

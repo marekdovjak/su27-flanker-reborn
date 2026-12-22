@@ -18,12 +18,14 @@ class SimObject;
 class GroundObject;
 struct UnitSensor;
 
-// The kinds of the messages between objects the sensors send (Message::kind; the others come with M6b..d).
+// The kinds of the messages between objects the sensors and the player's fire control send (Message::kind; the others
+// come with M6b..d).
 enum MessageKind : int16_t
 {
     kMessageLocked = 0x1,   // a radar tracks it (the argument: the radar warning's kind)
     kMessageSearched = 0x3, // a search radar paints it
     kMessageEmission = 0x4, // it is in a radar's beam
+    kMessageTracked = 0x8,  // the player's EOS tracks it
 };
 
 // A contact of a search: the object, its distance >> 8 (16 bits) and its height >> 8.
