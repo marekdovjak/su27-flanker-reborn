@@ -20,7 +20,7 @@ trigger's choice of a station, the keys' effects on them, the jammer's switch, w
 key handler (`sim.md` "The keys"), the autopilot's own step (`flight-model.md` "The controls and the autopilot"), the
 stations' loading (`sim.md` "The player's aircraft"), the weapons' objects and the hits (`weapons.md`), the sensors of
 the ground units and the sides' contacts (`sim.md` "A sensor's search"), the HUD's drawing (`scene.md` "The HUD"), the
-other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the AI's own weapons and targets (M6b).
+other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the AI's own weapons and targets (`ai.md`).
 
 ## Key Files
 

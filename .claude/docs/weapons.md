@@ -19,7 +19,7 @@ crash", "An aircraft's destruction", "The ejection seat"); of the shells, bombs 
 Owns: the weapon types as the simulation uses them, an aircraft's stations' release and jettison, the objects of the
 shells and rockets, bombs, missiles, effects and smoke plumes, their steps and collisions (the box test included), the
 explosion, the damage to one object and around a point, a ground object's and an aircraft's destruction, the crash, the
-ejection seat. Does not own: the fire control that fires the player's (`avionics.md`), the AI's and the units' choice to fire (M6b), the stations' loading
+ejection seat. Does not own: the fire control that fires the player's (`avionics.md`), the AI's and the units' choice to fire (`ai.md`), the stations' loading
 (`sim.md` "The player's aircraft"), the trail object (`sim.md` "Trails"), the collision check's three looks (`sim.md`
 "The collision check"), what a system failed does and the player's flight once destroyed (`flight-model.md`), an AI's
 destroyed mode (`sim.md` "AI aircraft"), what a hit does to the player's systems (`flight-model.md` "A hit on the

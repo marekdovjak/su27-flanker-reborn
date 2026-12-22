@@ -23,15 +23,16 @@ aircraft made by their flight groups and flying their route at both modes of tim
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
 hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"). Not yet: the ground point and the other values the
-picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b)
-and the keys' effects on those.
+picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b,
+`ai.md`) and the keys' effects on those.
 
 ## Scope
 
 Owns: `src/sim/` (the ground's heights: `map.md`), what the simulation does with the game's data and a mission, the
 order of a step, which fields of the trace the simulation writes. Does not own: the files' formats (`mission.md`,
 `data.md`, `lbb.md`, `map.md`), the trace's format and `trace-diff` (`trace.md`), the reference flights and the gate
-(`verification.md`), the command line that runs a flight (`app.md`), the fixed-point math (`core.md`).
+(`verification.md`), the command line that runs a flight (`app.md`), the fixed-point math (`core.md`), what the ground
+units and the AI aircraft decide (`ai.md`).
 
 ## Key Files
 
