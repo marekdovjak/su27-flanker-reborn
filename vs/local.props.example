@@ -7,5 +7,8 @@
     <RebornGameDir></RebornGameDir>
     <!-- The folder of the reference traces (local material, never committed): the tests that compare with them. -->
     <RebornTracesDir></RebornTracesDir>
+    <!-- A track reborn run from Visual Studio plays, e.g. GATTACK1.TRK (a path, else its name in the game folder or
+         its MISSION folder); empty: the data viewer. Needs RebornGameDir. -->
+    <RebornPlay></RebornPlay>
   </PropertyGroup>
 </Project>
