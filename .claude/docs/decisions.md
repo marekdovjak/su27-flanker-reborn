@@ -74,3 +74,7 @@ None.
 ## Waiting for Marek
 
 - To confirm: the first ratchets of `GATTACK4` and `SHIP1_LIVE-ship`'s frames (2026-12-22, above).
+- To decide (2026-12-22, M6b step 8): `T_DSHIP`'s ground radar point. The track agrees to step 7,155, where
+  `fc.point_seen` differs (the original computes the point only at the pictures that draw the radar screen, as
+  `SHIP1`'s); with the six `fc.point*` fields left out from 7,155 the whole track agrees (26,206 steps). Leave them out
+  there as in `SHIP1` (its `until` then the whole track), or keep `until 7155` until M6e draws the radar screen.
