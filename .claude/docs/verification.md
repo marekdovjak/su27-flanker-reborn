@@ -930,7 +930,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   itself is the reference: on Windows x86 the test maps the player's `FSIM.LBB` into its process (sections and
   relocations, no entry point, no imports), calls the routine with the same arguments and compares, over every input
   or millions of
-  them (`tests/unit/fsimcode/`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests", `models.md` "Tests",
+  them (`tests/unit/fsimcode/`, in parts at the same time: `build.md`; `core.md` "Tests", `map.md` "Tests", `flight-model.md` "Tests", `models.md` "Tests",
   `render-classic.md` "Tests"). Where the original would not end or would work past its memory on an input (the
   clipper's loops, the sort's endless parts), this program's routine says so and the test leaves the original out for
   that input. Nothing is recorded or kept: the comparison runs each time.

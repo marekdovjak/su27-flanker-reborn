@@ -860,12 +860,8 @@ The order (Marek, 2026-12-21, `decisions.md`): M6a, then M6c and M6d on the demo
 (`CAS_*`, `GATTACK1..3`, `PINPOINT`: weapons and hits without AI), then M6b on the demos with AI (`SWEEP*`, `SHIP*`),
 then M6e, M6f, M6g; M6h judged after. Since 2026-12-22 M6e's step 7 (F3, F4, F6, F8) goes before the rest of M6b (Marek).
 
-**Before that step 7, the next one taken (Marek, 2026-12-22): the x86 `unit` test in parts** (`tests`). Its cases that
-call the original's routines (`tests/unit/fsimcode/`) run one after another in one program, 6 to 9 minutes; the
-original keeps its state at fixed addresses, so they can share the time only as programs of their own. Four to six
-`ctest` tests by source file, evenly long as measured, the other cases one more; none left out: a check that the parts'
-cases add up to `--count`, so that a new file cannot be missed. Checked: the time before and after, the same cases
-passed. Docs: `build.md`, `verification.md`.
+**Before that step 7: the x86 `unit` test in parts** (Marek). **Done** (2026-12-22): six `ctest` tests at the same time,
+the whole x86 `ctest` in 3.4 minutes, the unit cases alone took over 10 one after another (`build.md`).
 
 ### M6a: the world, its objects and events, the AI aircraft flying their routes
 

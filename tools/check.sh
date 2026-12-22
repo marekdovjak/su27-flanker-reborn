@@ -125,7 +125,7 @@ part_windows_x86() {
     [ -f build/windows-msvc-x86/CMakeCache.txt ] ||
         msvc_x86 cmake --preset windows-msvc-x86 $traces_win $game_win || return 1
     msvc_build msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
-    msvc_x86 ctest --preset windows-msvc-x86-release
+    msvc_x86 ctest --preset windows-msvc-x86-release -j 4
 }
 part_linux() { # gcc|clang
     in_wsl "$flights_env bash tools/check-linux.sh $1" || return 1
