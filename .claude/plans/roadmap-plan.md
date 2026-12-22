@@ -169,6 +169,8 @@ _Last updated: 2026-12-19_
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 - **M6c step 7 — the hits on the ground**: the first half done (2026-12-22): the box test, the explosion, the damage,
   the destruction, the plume, checked by themselves. Waits for step 5: its weapons calling it, the attack demos whole.
+- **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
+  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Waits for step 5: the weapons' pictures, sounds.
 
 ## M0: the Symbian question
 
@@ -1050,7 +1052,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
 9. **The picture and the sound of the weapons** (`scene`, both renderers, `audio`): the HUD's master modes, the
    helmet sight, the padlock, the weapons' and effects' state words, the sounds 10..16. Checked: the new `frame-*`,
    `modern-agree-*`, the independence tests. Docs: `scene.md`, `render-*.md`, `audio.md`.
-   Its first half before step 5 (2026-12-22, `decisions.md`): the HUD's master modes, the helmet sight, the padlock.
+   Its first half before step 5 (`decisions.md`), done (2026-12-22): the HUD's master modes, the helmet sight, the padlock.
    The T key's smoke ahead of the wings: done (2026-12-22): the original's own (its newest place a step ahead); classic
    keeps it, the modern picture begins a trail at its object as drawn (`render-modern.md` "Where a trail begins").
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with

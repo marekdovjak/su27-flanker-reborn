@@ -130,7 +130,10 @@ done
 for flight in "${pictured[@]}"; do
     args=$(tr -d '\r' < "$repo/tests/frames/$flight.txt" | sed -n 's/^args //p')
     line=$(symbian_line "$args") || exit 2
-    tr -d '\r' < "$traces/frames/$flight/run1/manifest.txt" > "$base/Test/Frames/$flight.txt"
+    until=$(tr -d '\r' < "$repo/tests/frames/$flight.txt" | sed -n 's/^until //p')
+    # Only the frames before the flight's `until`, as the desktop's tests (tests/tools/FramesUntil.cmake).
+    tr -d '\r' < "$traces/frames/$flight/run1/manifest.txt" |
+        awk -v until="$until" '!/^step / || until == "" || $2 + 0 < until + 0' > "$base/Test/Frames/$flight.txt"
     echo "$line --pictures Pictures\\$flight --picture-steps Frames\\$flight.txt --time" >> "$base/Test/flights.txt"
 done
 for flight in "${budgeted[@]}"; do

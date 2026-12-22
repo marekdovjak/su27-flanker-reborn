@@ -16,6 +16,7 @@
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DFRAMES=<tests/frames> -DMODERN=<tests/modern> -DOUT=<folder> -P ModernAgree.cmake
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/FramesUntil.cmake")
 
 if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
   message("Modern pictures skipped: no game folder (REBORN_GAME_DIR '${GAME}')")
@@ -26,6 +27,8 @@ if(NOT DIR OR NOT EXISTS "${run1}")
   message("Modern pictures skipped: no reference frames of ${FLIGHT} (REBORN_TRACES_DIR '${DIR}')")
   return()
 endif()
+
+frames_until("${FRAMES}/${FLIGHT}.txt" "${run1}" "${OUT}-until/${FLIGHT}" run1)
 
 # The flight's arguments (tests/frames/<flight>.txt) and the share (tests/modern/<flight>.txt).
 file(STRINGS "${FRAMES}/${FLIGHT}.txt" lines REGEX "^args ")

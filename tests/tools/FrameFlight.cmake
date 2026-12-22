@@ -4,6 +4,7 @@
 # the view and the final pictures whole, the second run's disagreements left out as noise. The flight's file in
 # tests/frames/ gives:
 #   args <reborn's arguments for the flight>   (the game folder, --headless and the pictures' options are added)
+#   until <step>                                 only the frames before that step (optional: FramesUntil.cmake)
 #   allow <n>                                    the most differing pixels a world's picture may have inside the view
 #   allow-final <n>                              the most differing pixels a final picture may have
 # Both are lowered as M4's steps land, never raised.
@@ -11,6 +12,7 @@
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DFRAMES=<tests/frames> -DOUT=<folder> -P FrameFlight.cmake
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/FramesUntil.cmake")
 
 if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
   message("Pictures skipped: no game folder (REBORN_GAME_DIR '${GAME}')")
@@ -37,8 +39,8 @@ foreach(line IN LISTS lines)
     set(allow "${CMAKE_MATCH_1}")
   elseif(line MATCHES "^allow-final ([0-9]+)$")
     set(allow_final "${CMAKE_MATCH_1}")
-  elseif(NOT line STREQUAL "")
-    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'allow <n>' or 'allow-final <n>'")
+  elseif(NOT line STREQUAL "" AND NOT line MATCHES "^until [0-9]+$")
+    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'allow <n>' or 'allow-final <n>'")
   endif()
 endforeach()
 if(arguments STREQUAL "" OR allow STREQUAL "" OR allow_final STREQUAL "")
@@ -48,6 +50,8 @@ endif()
 set(folder "${OUT}/${FLIGHT}")
 file(REMOVE_RECURSE "${folder}")
 file(MAKE_DIRECTORY "${folder}")
+frames_until("${flight_file}" "${run1}" "${OUT}-until/${FLIGHT}/run1" run1)
+frames_until("${flight_file}" "${run2}" "${OUT}-until/${FLIGHT}/run2" run2)
 execute_process(COMMAND "${REBORN}" --game "${GAME}" ${arguments} --headless --pictures "${folder}"
     --picture-steps "${run1}"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
