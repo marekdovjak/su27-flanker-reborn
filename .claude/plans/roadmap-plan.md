@@ -1121,7 +1121,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    The last two stages the original's in `T_A2A` and, at 128 Hz, `SHIP1_LIVE`.
 7. **The debriefing** (`sim`, `data`): the events kept in flight, `debrf.tmp`. Checked: byte for byte with the
    original's after the same track. Docs: `debriefing.md`.
-   **Done** (2026-12-22): the original's file for every whole flight; the targets, units and map's hits kept are not its (M9).
+   **Done** (2026-12-22): the original's file for every whole flight (13 recordings lack its length); the targets, units and map's hits kept are not its (M9).
 8. **The picture and the sound** (`scene`, both renderers, `audio`): the outside view after a crash, the seat, the
    pieces' and effects' state words, the wide trails' fading, the shake, the sounds 14 to 16. Checked: `frame-*`,
    `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.

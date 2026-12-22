@@ -4,8 +4,9 @@
 
 `debrf.tmp`, the file the original leaves after every flight for its menu's debriefing screen: the mission's head and
 title as the flight started, then one event of 16 bytes for each thing that happened to a target or a weapon. This
-program keeps the events in flight and writes the same file (M6d step 7). State: written, byte for byte the original's
-for every whole reference flight ("Tests"); the screen that shows it is the menu's (M9).
+program keeps the events in flight and writes the same file (M6d step 7). State: written, the original's for all 22
+whole reference flights: 9 byte for byte, 13 in all but the events' length, which their recordings lack ("Tests"); the
+screen that shows it is the menu's (M9).
 
 ## Scope
 
