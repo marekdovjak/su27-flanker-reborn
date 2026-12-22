@@ -67,8 +67,12 @@ Approach Airfields::approach(size_t slot, const TrigTables& trig) const
     approach.touchdown = out(airfield.length);
     approach.threshold = out(x86::sub(airfield.length, 0x2580));
     approach.entry = out(640000);
+    approach.beyond = out(x86::neg(x86::add(airfield.length, 64000)));
     approach.along = {cos, 0, sin};
     approach.across = {x86::neg(sin), 0, cos};
+    approach.glide = {x86::neg(cos), 0x359, x86::neg(sin)};
+    normalize(approach.glide);
+    approach.heading = airfield.heading;
     return approach;
 }
 

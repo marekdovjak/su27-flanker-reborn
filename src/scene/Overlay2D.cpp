@@ -103,7 +103,17 @@ HudInputs hudInputs(const sim::World& world)
     in.cockpitFlags = p.cockpit;
     in.simClock = world.clock;
     in.masterMode = world.keys.masterMode;
-    in.navMode = p.navigation.mode;
+    const sim::Navigation& n = p.navigation;
+    in.navMode = n.mode;
+    in.hudSymbols = p.hudSymbols;
+    in.directorBank = n.directorBank;
+    in.directorPitch = n.directorPitch;
+    in.wantedSpeed = n.wantedSpeed;
+    in.wantedAltitude = n.wantedAltitudeM;
+    in.waypointDistance = n.distance;
+    in.landingPhase = n.landingPhase;
+    in.localizer = n.localizer;
+    in.glidePath = n.glidePath;
     in.radarSearching = (world.keys.fireControlFlags & sim::KeyState::kRadarSearching) != 0;
     return in;
 }

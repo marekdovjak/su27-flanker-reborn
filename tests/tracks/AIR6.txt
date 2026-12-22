@@ -1,5 +1,5 @@
 # AIR6: the demo track AIR6.TRK played (FM10): an AI Su-27 of the player's side flying its route to a landing beside
-# the player (M6a). 57: the player's navigation lets the autopilot's holds in (M6c); the AI aircraft agrees to its
-# landing at step 1,546 (M6a step 6).
+# the player, the player's navigation through its modes to its own landing (M6a, M6c step 3). 7250: the player's drag
+# chute dropped as it stops (an effect, M6c step 6); the step fields agree to the end (the track's own quit at 7,789).
 args --play AIR6.TRK
-until 57
+until 7250

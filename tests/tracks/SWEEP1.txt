@@ -1,5 +1,6 @@
 # SWEEP1: the demo track SWEEP1.TRK played (FM10), the player in the air beside ground objects, an early warning radar
-# and an AI group. 70: the player's navigation lets the autopilot's holds in (M6c); up to there every object agrees,
-# the radar's search, its side's contacts and the ground-alert Su-27 made and taking off (M6a steps 3..6).
+# and an AI group. 413: the player's decoy (Q) and its trail join the list (M6c step 6); before it every object
+# agrees, the radar's search, its side's contacts, the ground-alert Su-27 made and taking off (M6a steps 3..6) and the
+# player's navigation from step 70 (M6c step 3); the player's state agrees to step 859, where it is hit (M6d).
 args --play SWEEP1.TRK
-until 70
+until 413

@@ -11,9 +11,11 @@ using data::TraceType;
 
 namespace
 {
-// The step fields, in this order: the clock and the generators, then the player's (trace.md "The player's fields").
+// The step fields, in this order: the clock and the generators, the player's (trace.md "The player's fields"), the
+// sides' contacts, the master mode and the navigation (the HUD's symbols, fc.hud_symbols, with the fire control's
+// fields: the fire control writes them too).
 // The last, time.ms, only in a run whose split the clock gives.
-constexpr std::array<TraceFieldSpec, 145> kStepFields{{
+constexpr std::array<TraceFieldSpec, 163> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
@@ -159,6 +161,25 @@ constexpr std::array<TraceFieldSpec, 145> kStepFields{{
     {"contacts.6.hash", TraceType::U32},
     {"contacts.7.count", TraceType::I32},
     {"contacts.7.hash", TraceType::U32},
+    // The master mode and the navigation (avionics.md "The navigation").
+    {"fc.master_mode", TraceType::I32},
+    {"nav.mode", TraceType::I32},
+    {"nav.landing_phase", TraceType::U8},
+    {"nav.airfield", TraceType::I16},
+    {"nav.leg_course", TraceType::U16},
+    {"nav.director.bank", TraceType::I16},
+    {"nav.director.pitch", TraceType::I16},
+    {"nav.wanted.speed", TraceType::I16},
+    {"nav.wanted.altitude_m", TraceType::I16},
+    {"nav.wanted.course", TraceType::U16},
+    {"nav.wanted.altitude", TraceType::I32},
+    {"nav.altitude_error", TraceType::I32},
+    {"nav.distance", TraceType::I32},
+    {"nav.course_error", TraceType::I16},
+    {"nav.localizer", TraceType::I16},
+    {"nav.glide_path", TraceType::I16},
+    {"nav.lateral", TraceType::I32},
+    {"nav.flare_timer", TraceType::I32},
     {"time.ms", TraceType::U64},
 }};
 constexpr size_t kStepFieldsWithoutTime = kStepFields.size() - 1;
@@ -563,6 +584,25 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     {
         setContactsValues(s, i, world, side);
     }
+    const Navigation& n = p.navigation;
+    s.setInt(i++, world.keys.masterMode);
+    s.setInt(i++, n.mode);
+    s.setInt(i++, n.landingPhase);
+    s.setInt(i++, n.airfield);
+    s.setInt(i++, n.legCourse);
+    s.setInt(i++, n.directorBank);
+    s.setInt(i++, n.directorPitch);
+    s.setInt(i++, n.wantedSpeed);
+    s.setInt(i++, n.wantedAltitudeM);
+    s.setInt(i++, n.wantedCourse);
+    s.setInt(i++, n.wantedAltitude);
+    s.setInt(i++, n.altitudeError);
+    s.setInt(i++, n.distance);
+    s.setInt(i++, n.courseError);
+    s.setInt(i++, n.localizer);
+    s.setInt(i++, n.glidePath);
+    s.setInt(i++, n.lateral);
+    s.setInt(i++, n.flareTimer);
     if (timeField)
     {
         s.setInt(i++, world.frameClock.timeMs);

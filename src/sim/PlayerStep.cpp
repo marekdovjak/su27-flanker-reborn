@@ -298,7 +298,7 @@ StepResult PlayerAircraft::step(World& world)
     Engines::Inputs engineInputs;
     engineInputs.throttle = controls.throttle;
     engineInputs.clock = world.clock;
-    engineInputs.approachDistance = roughDistance(pose.position, navigation.approachEntry);
+    engineInputs.approachDistance = roughDistance(pose.position, navigation.approach.entry);
     engines.step(0, engineInputs, lamps);
     engines.step(1, engineInputs, lamps);
     if (engines.fuelLampLit)
@@ -353,6 +353,42 @@ StepResult PlayerAircraft::step(World& world)
     return result == 2 ? StepResult::FlightOver : result == 1 ? StepResult::Finished : StepResult::Going;
 }
 
+void PlayerAircraft::masterModeButton(World& world)
+{
+    if ((world.input.buttons & kButtonMasterMode) == 0)
+    {
+        return;
+    }
+    world.input.buttons = static_cast<uint16_t>(world.input.buttons & ~kButtonMasterMode);
+    navigation.wantedCourse = 0;
+    navigation.distance = 0;
+    world.viewKeysBlocked = false;
+    if (world.keys.masterMode == kMasterNavigation)
+    {
+        // НАВ again: its submode to НАВ through the landing's next mode (the fire control reset: M6c step 4).
+        navigation.mode = Navigation::kLanding;
+        navigation.nextMode(*this, world);
+        return;
+    }
+    if ((switches.on & Switches::kGear) != 0)
+    {
+        // With the gear down only НАВ.
+        world.keys.masterMode = kMasterNavigation;
+        return;
+    }
+    // Another master mode: the autopilot keeps only its altitude hold (released when it was not holding it).
+    autopilot.active = (autopilot.active & Autopilot::kHoldAltitude) != 0 ? Autopilot::kHoldAltitude
+                                                                          : Autopilot::kRelease;
+    autopilot.modes = Autopilot::kEngage | Autopilot::kRelease | Autopilot::kHoldAltitude;
+    lamps &= ~uint32_t{kLampAuto};
+    // (The master mode entered by the fire control: M6c step 4.)
+    // ДВБ and ЗЕМЛЯ take the cursor buttons for the radar's cursor: they turn the view no more.
+    if (world.keys.masterMode == kMasterLongRange || world.keys.masterMode == kMasterGround)
+    {
+        world.viewKeysBlocked = true;
+    }
+}
+
 int32_t PlayerAircraft::update(World& world)
 {
     // (The collision check: with the collisions, M6.)
@@ -380,7 +416,16 @@ int32_t PlayerAircraft::update(World& world)
     {
         warnings.set(Warnings::kCaution, Warnings::kCautionSteps);
     }
-    // (The master mode's and the next mode's buttons: with the key handler and the fire control, M6c.)
+    masterModeButton(world);
+    // The "next" button: in НАВ the next submode, else the next weapon (the fire control's, M6c step 4).
+    if ((world.input.keys & kButtonNext) != 0)
+    {
+        world.input.keys = static_cast<uint16_t>(world.input.keys & ~kButtonNext);
+        if (world.keys.masterMode == kMasterNavigation)
+        {
+            navigation.nextMode(*this, world);
+        }
+    }
     if (regime == kRegimeGround && autopilot.active != 0)
     {
         autopilot.active = Autopilot::kRelease;
@@ -391,11 +436,16 @@ int32_t PlayerAircraft::update(World& world)
         // (The chute's drop as an effect: M6.)
         switches.toggle(Switches::kChute, world.clock, world.game.tables.switchTravel);
     }
-    // The navigation (its modes: M6c). On the wheels no pitch or bank is wanted.
-    if (regime == kRegimeGround)
+    // In НАВ the navigation's step; in another master mode the fire control's (M6c step 4).
+    if (world.keys.masterMode == kMasterNavigation)
     {
-        autopilot.targetPitch = 0;
-        autopilot.targetBank = 0;
+        navigation.step(*this, world);
+        // (A flight the navigation ends: none of its steps ends one.)
+    }
+    else
+    {
+        // The fire control's step clears the HUD's symbols first (the rest of it: M6c step 4).
+        hudSymbols = 0;
     }
     controls.update(*this, world.input, world.game.trigTables());
     // (The wingmen's radio: M6b.)
