@@ -29,7 +29,8 @@ libraries and the time loop's design (`architecture.md`).
   with `frame-replay` (the `ctest` tests `frame-replay-*`, "The reference frames").
 - `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
   (the `ctest` tests `sim-*`, "The simulation's gate"), or a trace a phone or the emulator wrote.
-- `tools/symbian/headless/run-flights.sh` — M3's flights on Symbian, in EKA2L1 or on a phone, compared here
+- `tools/symbian/headless/run-flights.sh` — the reference flights on Symbian (M3's, M6a's), in EKA2L1 or on a
+  phone, compared here, and the budget's flights timed
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 - `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
@@ -753,6 +754,16 @@ byte as Windows x64 Release's, which pass the ratchet (the world inside the view
 MSVC x64 Debug, GCC and Clang on Linux, Apple Clang on the Mac (arm64), and A and B in EKA2L1, on the E7 and on the
 808 (the E7 three times and the 808 four with each build, the frames from the phones compared by their digests).
 
+M6a's reference flights too (M6a step 10): every flight of `tests/tracks/` with a reference in the manifest (M3's
+three; `AIR6`, `KVOTCHUR`, `AEROS_D`, `SHOW_96`, `SHIP1`, `GATTACK4`, `SWEEP1`, `AIR6_ROUTE`, `KVOTCHUR_TURNS`,
+`AIR6_LANDING`, `SHIP1_LIVE`), each to its gate step, and the frames of `AIR6_ROUTE` and `KVOTCHUR_TURNS` in both
+views. **Verified** 2026-12-22: all fourteen flights equal their references up to their gate steps (`trace-diff` exit 0,
+no noise; on Symbian the tracks flown with `--steps` at their gate step) and all 348 frames of the ten flights of
+pictures are the same byte for byte as Windows x64 Release's, with MSVC x64 Release and Debug, GCC and Clang on Linux,
+A and B in EKA2L1 and on the 808. Not yet run: the E7 (it did not answer on the network that night) and the Mac (off
+the network): the next `tools/check.sh` with `--phone` for the E7 and `--mac`. And every build plays the seven
+`TB_VS_MB` tracks of the New missions to their ends ("Performance").
+
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
 **Verified** 2026-12-21 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
@@ -769,7 +780,7 @@ code.
   Windows (MSVC x64, Debug and Release), Linux in WSL (GCC and Clang, x64) and Symbian B in EKA2L1; with `--vm` also
   Symbian A; with `--mac` the portable part on a Mac with Apple Clang (arm64). The phones (`--phone`) only after
   large steps, such as the end of a milestone, or when only a phone can show it. With the game and the references
-  every part also flies M3's reference flights ("The simulation's gate", "Determinism across builds").
+  every part also flies the reference flights ("The simulation's gate", "Determinism across builds").
 - **Needs the game**: the reference flights, the frames, the recorded vectors, performance. The tests that need them
   are skipped without them; the game folder is given to CMake as `REBORN_GAME_DIR`, the reference traces' folder as
   `REBORN_TRACES_DIR` (`build.md`). Tests without the game use only files they write themselves.
@@ -854,6 +865,34 @@ code.
   in different steps; within 10 ms on the 808), as the steps' did: the phone's own interruptions. A and B are alike
   (B's spread larger on the E7). The heap with the pictures: about 24 MB (their buffers and the models' 4 MB arena
   beside the simulation's 8 MB). How classic flat runs on Symbian (M8) is decided from these.
+- **M6a, measured** 2026-12-22 on the 808 (the E7 did not answer that night: to be measured, then M6a's gate's "the
+  worst step on the E7" decided) by the headless program's `--time` (`run-flights.sh`), builds A and B. The reference
+  flights to their gate steps (one run each; the slowest step, the average, in ms):
+
+  | Flight (steps flown) | A: slowest, average | B: slowest, average |
+  |---|---|---|
+  | `AIR6_LANDING` (14,000, an AI Su-27's whole flight at 128 Hz) | 1.9, 0.21 | 8.8, 0.23 |
+  | `KVOTCHUR_TURNS` (3,200, three wingmen at 128 Hz) | 12.5, 0.45 | 2.8, 0.70 |
+  | `SHIP1_LIVE` (3,200, ships, a radar, two pairs) | 1.1, 0.33 | 1.9, 0.49 |
+  | `AIR6_ROUTE` (3,200) | 1.2, 0.17 | 1.2, 0.22 |
+  | `SHOW_96` (4,993 of the track) | 0.7, 0.07 | 4.5, 0.08 |
+  | `KVOTCHUR` (1,857), `AEROS_D` (772), `SHIP1` (694), `GATTACK4` (243) | at most 2.0, 0.03 to 0.09 | at most 2.7, 0.02 to 0.09 |
+
+  These ran with CODA asking every 10 s after the first 15 s, so a slowest step past that (`KVOTCHUR_TURNS`' 12.5 ms
+  with A, `AIR6_LANDING`'s 8.8 ms with B) may be a question's stall (below). The live flights with AI cost 0.2 to 0.7 ms a step on average (three to ten times M3's flights alone), the demos up
+  to their gates less. **The largest missions**, the New missions' seven `TB_VS_MB` tracks (736 units: ground units,
+  ships, still objects, AI aircraft), played whole (115,000 to 128,000 steps each, no trace): on average 0.15 to 0.35 ms
+  a step with A and 0.16 to 0.38 ms with B (the PC: 0.005 to 0.014 ms), 17 to 48 s a track. Their slowest step in the
+  runs without CODA's questions (A once, B twice; `REBORN_PHONE_QUIET=420`, the phone asked nothing until the run's
+  end): 11.6 ms at most in the 21 track runs, and 16.2 ms once (B, `MB1-1400` at step 61,640, 11.3 ms in B's other run
+  and 3.1 ms with A); the same ~11 ms come back in random steps of every track and build, so they are the phone's own
+  interruptions, not the simulation; the slowest step that repeats in the same step is 2.6 ms (`TB1-1000`, step
+  85,691, both of B's runs and A's). With CODA asking every 10 s (the ordinary run) each long track's slowest is 15 to
+  17 ms: the question's stall. So the simulation's own worst step on the 808 is under 5 ms, a third of the budget
+  (15.6 ms); a step that meets one of the phone's interruptions reaches 11 to 16 ms. The heap after a flight: 9.4 to
+  9.5 MB for the reference flights, 10.4 to 11.0 MB for the `TB_VS_MB` tracks (the stores beside the world: ground
+  units, AI aircraft, trails), with the pictures about 25 MB: far below the thread's 64 MB. In EKA2L1 the same flights
+  run and agree too; its times are its host's, with pauses of up to 0.5 s: not a measure of the phones.
 - **M5 step 8, the smooth motion measured** (2026-12-20, this PC, Release). `tools/smooth-measure` hands a recorded
   flight's steps to `render/modern`'s `SmoothMotion` as the window hands its frames (the window loop's display clock
   and pacing, `sim`'s `FrameClock` with `FSIM.LBB`'s levels) and compares each refresh with the truth at the refresh's

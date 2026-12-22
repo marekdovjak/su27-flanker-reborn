@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# M3's three flights flown by the headless simulation on Symbian, in EKA2L1 or on a phone: the game's files and the
+# The reference flights flown by the headless simulation on Symbian, in EKA2L1 or on a phone: the game's files and the
 # flights' scripted controls put into the program's folders on drive E: (architecture.md "Data"), the program run, its
 # traces brought back and compared here with the references (tests/tools/SimFlight.cmake, the steps tests/tracks/
-# names), the slowest step of each flight reported (verification.md "Performance"). Then M4's six flights of pictures
-# (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\) and
-# their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
-# verification.md "Determinism across builds"), the world's and the overlay's drawing timed. In WSL or on Linux.
+# names), the slowest step of each flight reported (verification.md "Performance"). The flights: every one of
+# tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
+# them, are left out), a track flown only to its gate step (its `until`: the trace stays small). Then the flights of
+# pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\)
+# and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
+# verification.md "Determinism across builds"), the world's and the overlay's drawing timed. Then the budget's flights:
+# the New missions' TB_VS_MB tracks (736 units, about 120,000 steps each) played whole without a trace, their steps
+# timed (verification.md "Performance"). In WSL or on Linux.
 #   run-flights.sh emulator TAG               TAG gcc14 or clang: build/symbian/reborn_headless_TAG.sisx in EKA2L1
 #   run-flights.sh phone HOST:PORT NAME [TAG ...]
 #                                             on a phone through CODA (both builds unless tags are given)
 # Needs REBORN_GAME_DIR (the game folder), REBORN_TRACES_DIR (the references) and trace-diff built for this machine
 # (REBORN_TRACE_DIFF, else the Linux GCC build's). Results: build/headless/<emulator|NAME>/<tag>/ (the program's log
 # reborn-headless-<tag>.txt, Traces/, Pictures/: in the emulator the frames, from a phone their manifests and digests).
-# The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else the Windows x64 build's
-# tests/frames/Release; REBORN_PICTURES=0 leaves the pictures out (so does a missing frames/ in the references).
-# Ends with 1 unless every flight of every build ran and equals its reference (and its pictures the base's).
+# REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, default all of them, - none); REBORN_PICTURES=0 leaves the
+# pictures out (so does a missing frames/ in the references), REBORN_BUDGET=0 the budget's flights (so do the tracks
+# missing from the game folder). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else the
+# Windows x64 build's tests/frames/Release. REBORN_PHONE_QUIET: the seconds a phone is asked nothing after the start
+# (default 15; CODA's questions stall the phone for about 16 ms, which shows as the slowest step of a longer run).
+# Ends with 1 unless every flight of every build ran and equals its reference (and its pictures the base's), and every
+# budget flight played to its track's end.
 # Only E:\Data\Su27FlankerReborn\ is written on the drive: Game\ (only the files the flights need, put when missing or
 # of another size), Test\ (the flights' list, the controls, the manifests, the traces, the pictures, the log).
 set -euo pipefail
@@ -26,14 +34,63 @@ diff="${REBORN_TRACE_DIFF:-$HOME/reborn-build/linux-gcc/tools/trace-diff/trace-d
 [ -f "$traces/manifest.txt" ] || { echo "no $traces/manifest.txt" >&2; exit 2; }
 [ -x "$diff" ] || { echo "no trace-diff at $diff (REBORN_TRACE_DIFF)" >&2; exit 2; }
 py=$(command -v python3 || command -v python) || { echo "no python3 or python" >&2; exit 2; }
-flights=(AIR1 T_FREEF_TURNS T_FTOFF_CLIMB)
+# The flights compared: those of tests/tracks/ whose reference the manifest names (a flight with a recording of its
+# own, `reference` in its file, is the clock's: flown on the desktop only).
+flights=()
+if [ "${REBORN_FLIGHTS:-}" = - ]; then
+    :
+elif [ -n "${REBORN_FLIGHTS:-}" ]; then
+    read -r -a flights <<< "$REBORN_FLIGHTS"
+else
+    for file in "$repo"/tests/tracks/*.txt; do
+        flight=$(basename "$file" .txt)
+        grep -q '^reference ' "$file" && continue
+        tr -d '\r' < "$traces/manifest.txt" | awk -v f="$flight" '$1 == f { found = 1 } END { exit !found }' &&
+            flights+=("$flight")
+    done
+fi
 pictured=()
 if [ "${REBORN_PICTURES:-1}" != 0 ]; then
-    for flight in AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside; do
+    for file in "$repo"/tests/frames/*.txt; do
+        flight=$(basename "$file" .txt)
         [ -f "$traces/frames/$flight/run1/manifest.txt" ] && pictured+=("$flight")
     done
 fi
+# The budget's flights: the largest missions of the game (New missions' TB_VS_MB, 736 units), whole, no trace.
+budget_folder="New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB"
+budgeted=()
+if [ "${REBORN_BUDGET:-1}" != 0 ] && [ -d "$game/$budget_folder" ]; then
+    for file in "$game/$budget_folder"/*.TRK; do
+        [ -f "$file" ] && budgeted+=("$(basename "$file" .TRK)")
+    done
+fi
 pictures_base="${REBORN_PICTURES_BASE:-$repo/build/windows-msvc-x64/tests/frames/Release}"
+
+# A flight's command line (the args of its tests/tracks/ or tests/frames/ file) as the headless program on Symbian
+# takes it: its flight's file (--play or --mission; a path in the game folder or a name in its MISSION folder) copied
+# into Game\MISSION\ and named there by its own name (the program splits its line at spaces and takes no quotes), a
+# track flown to STEPS when given (no --steps of its own). Prints the line.
+symbian_line() { # ARGS [STEPS]
+    local words=() word previous="" line="" own_steps=0 file
+    eval "words=($1)"
+    for word in "${words[@]}"; do
+        [ "$word" = --steps ] && own_steps=1
+    done
+    for word in "${words[@]}"; do
+        if [ "$previous" = --play ] || [ "$previous" = --mission ]; then
+            file="$game/$word"
+            [ -f "$file" ] || file="$game/MISSION/$word"
+            [ -f "$file" ] || { echo "$word: not in the game folder" >&2; return 2; }
+            cp "$file" "$base/Game/MISSION/"
+            line+=" $(basename "$word")"
+            [ "$previous" = --play ] && [ -n "${2:-}" ] && [ $own_steps = 0 ] && line+=" --steps $2"
+        else
+            line+="${line:+ }$word"
+        fi
+        previous=$word
+    done
+    printf '%s\n' "$line"
+}
 
 # The drive's part as it goes onto E: (the same on the phones and in EKA2L1).
 stage="${REBORN_HEADLESS_STAGE:-$HOME/reborn-build/headless-card}"
@@ -54,11 +111,11 @@ for flight in "${flights[@]}"; do
     reference=$(tr -d '\r' < "$traces/manifest.txt" | awk -v f="$flight" '$1 == f { print $2 }')
     [ -n "$reference" ] || { echo "$flight: not in the manifest" >&2; exit 2; }
     args=$(tr -d '\r' < "$repo/tests/tracks/$flight.txt" | sed -n 's/^args //p')
-    # The flight's own file (--play or --mission) from the game's MISSION folder.
-    file=$(printf '%s\n' $args | awk 'previous == "--play" || previous == "--mission" { print } { previous = $0 }')
-    cp "$game/MISSION/$file" "$base/Game/MISSION/"
-    # The reference's head (its blocks before the first step): the scripted controls, without the recorded steps.
-    "$py" -I - "$traces/$reference" "$base/Test/Controls/$flight.trace" <<'PYTHON'
+    until=$(tr -d '\r' < "$repo/tests/tracks/$flight.txt" | sed -n 's/^until //p')
+    line=$(symbian_line "$args" "$until") || exit 2
+    if [ "${line/@reference/}" != "$line" ]; then
+        # The reference's head (its blocks before the first step): the scripted controls, without the recorded steps.
+        "$py" -I - "$traces/$reference" "$base/Test/Controls/$flight.trace" <<'PYTHON'
 import struct, sys
 data = open(sys.argv[1], "rb").read()
 at = 12
@@ -66,14 +123,18 @@ while at + 8 <= len(data) and data[at:at + 4] != b"STEP":
     at += 8 + struct.unpack_from("<I", data, at + 4)[0]
 open(sys.argv[2], "wb").write(data[:at])
 PYTHON
-    echo "${args//@reference/Controls\\$flight.trace} --trace Traces\\$flight.trace --time" >> "$base/Test/flights.txt"
+    fi
+    echo "${line//@reference/Controls\\$flight.trace} --trace Traces\\$flight.trace --time" >> "$base/Test/flights.txt"
 done
 for flight in "${pictured[@]}"; do
     args=$(tr -d '\r' < "$repo/tests/frames/$flight.txt" | sed -n 's/^args //p')
-    file=$(printf '%s\n' $args | awk 'previous == "--play" || previous == "--mission" { print } { previous = $0 }')
-    cp "$game/MISSION/$file" "$base/Game/MISSION/"
+    line=$(symbian_line "$args") || exit 2
     tr -d '\r' < "$traces/frames/$flight/run1/manifest.txt" > "$base/Test/Frames/$flight.txt"
-    echo "$args --pictures Pictures\\$flight --picture-steps Frames\\$flight.txt --time" >> "$base/Test/flights.txt"
+    echo "$line --pictures Pictures\\$flight --picture-steps Frames\\$flight.txt --time" >> "$base/Test/flights.txt"
+done
+for flight in "${budgeted[@]}"; do
+    line=$(symbian_line "--play \"$budget_folder/$flight.TRK\"") || exit 2
+    echo "$line --time" >> "$base/Test/flights.txt"
 done
 
 # The traces of one build compared, its slowest steps shown; 0 when all are the same as their references.
@@ -93,6 +154,14 @@ compare() { # OUT_DIR TAG
         else
             echo "$tag: $flight DIFFERS (see $out/$flight.diff.txt):" >&2
             tail -5 "$out/$flight.diff.txt" >&2
+            status=1
+        fi
+    done
+    for flight in "${budgeted[@]}"; do
+        if grep -q "^Played $flight.TRK: .*ended by the track's end" "$log"; then
+            echo "$tag: $flight played to its end"
+        else
+            echo "$tag: $flight NOT played to its end" >&2
             status=1
         fi
     done
@@ -118,7 +187,7 @@ emulator)
     REBORN_EMU_PUT_E="$stage" REBORN_EMU_GET_E="Data/Su27FlankerReborn/Test" \
         REBORN_EMU_UNTIL_E="Data/Su27FlankerReborn/Test/reborn-headless-$tag.txt headless.end=ok" \
         bash "$repo/tools/symbian/emu/run-in-emulator.sh" e7-belle-refresh \
-        "$repo/build/symbian/reborn_headless_$tag.sisx" "reborn_headless_$tag.exe" 600 "$out" || status=1
+        "$repo/build/symbian/reborn_headless_$tag.sisx" "reborn_headless_$tag.exe" 1800 "$out" || status=1
     compare "$out" "$tag" || status=1
     ;;
 phone)
@@ -127,7 +196,7 @@ phone)
     shift 3
     tags=("$@")
     [ ${#tags[@]} -gt 0 ] || tags=(gcc14 clang)
-    coda() { timeout 600 "$py" -I "$repo/tools/symbian/coda/coda.py" "$address" "$@"; }
+    coda() { timeout 2000 "$py" -I "$repo/tools/symbian/coda/coda.py" "$address" "$@"; }
     # The files: the game's when missing or of another size, the test's always.
     (cd "$stage" && find . -type f) | while read -r file; do
         remote="E:\\$(printf '%s' "${file#./}" | tr '/' '\\')"
@@ -154,9 +223,9 @@ phone)
             coda remove "$test\\Pictures\\$flight\\manifest.txt" --missing-ok > /dev/null
             coda remove "$test\\Pictures\\$flight\\digests.txt" --missing-ok > /dev/null
         done
-        # Nothing asked of the phone for the first 15 s (asking stalls it, which would show in the steps' times; the
-        # flights take about 1 s on the E7).
-        coda run "reborn_headless_$tag.exe" --timeout 600 --after 15 --poll 5 || status=1
+        # Nothing asked of the phone for the first REBORN_PHONE_QUIET seconds (asking stalls it, which shows in the
+        # steps' times: a step of about 16 ms on the 808), then every 10 s.
+        coda run "reborn_headless_$tag.exe" --timeout 1800 --after "${REBORN_PHONE_QUIET:-15}" --poll 10 || status=1
         coda get "$test\\reborn-headless-$tag.txt" "$out/reborn-headless-$tag.txt" || status=1
         for flight in "${flights[@]}"; do
             coda get "$test\\Traces\\$flight.trace" "$out/Traces/$flight.trace" || status=1

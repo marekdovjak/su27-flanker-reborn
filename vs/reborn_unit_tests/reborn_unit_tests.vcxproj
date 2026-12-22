@@ -207,6 +207,10 @@
     <ClCompile Include="..\..\tests\unit\data\GroundUnitTypesGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\WeaponTablesTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\WeaponTablesGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\ObjectKindsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp" />
