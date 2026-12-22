@@ -415,13 +415,20 @@ the split 0.
   flight's file in `tests/frames/` may say `until <step>`, and only the frames before it are drawn and compared
   (`tests/tools/FramesUntil.cmake`, a copy of the recording's manifest cut there with its frames). **Verified**
   2026-12-22, the world's pictures of all 38 frames of the six the same pixel for pixel but 3 pixels of one
-  (`CAS_1-outside`, step 560, at the aircraft: open); the final pictures of the outside views the same (but those 3),
+  (`CAS_1-outside`, step 560, at the aircraft: the drawing's random numbers, below); the final pictures of the outside views the same (but those 3),
   of the cockpit views 17,159 pixels apart: the radar screen (M6e).
 - **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
   `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) up
   to the first release (`until` in `tests/tracks/`, "The simulation's gate"): 8, 2 and 9 steps' frames, the ground
   mode's HUD in them the same as the original's (**verified** 2026-12-22).
+- **`CAS_1-outside`'s 3 pixels**: at the steps 480 and 560 the Su-27 has parts turned by the drawing's random numbers
+  (8 a picture; `scene.md` "The drawing's random numbers"), whose generator goes on with every picture drawn; the
+  original drew about two a step (870 to step 480, 1,032 to 560), this program's headless run only the frames asked for.
+  Eight polygons differ by some pixels at both steps, hidden behind others at 480. **Verified** 2026-12-22: with the
+  generator 3,784 numbers further on at step 480 and 5,080 at 560 (162 pictures of 8 numbers between them) every
+  primitive and pixel of both worlds is the original's. The count of the original's pictures is the recording
+  machine's, so no program can meet it by the flight alone; the two runs drew equally many, so it is not in their noise.
 
 ### The modern picture against classic flat
 
