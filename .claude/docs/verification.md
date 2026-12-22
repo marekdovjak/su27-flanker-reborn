@@ -622,7 +622,10 @@ six flights of pictures (`frame-<flight>` on the desktop, `run-flights.sh` on Sy
 reference frames' steps with its SHA-256; `tools/compare-pictures.sh` compares each build's manifests and digests (and
 the frames against their digests where they are) with Windows x64 Release's, byte for byte, so a platform's
 difference shows also where the ratchet allows pixels (the cockpit's instruments). `tools/check.sh` does it in every
-part. **Verified** 2026-12-20: all 192 frames of the six flights (both views, the objects drawn) the same byte for
+part. It compares the flights the frame tests register (those with `tests/frames/<flight>.txt`): a flight one build
+drew and the other did not fails; a flight neither drew (its reference frames not on the machine) is skipped with a
+note; a build folder's frames of a flight no longer registered (left from an older build, as `AIR6`'s from before it
+waited for M6c) are named and not compared. **Verified** 2026-12-20: all 192 frames of the six flights (both views, the objects drawn) the same byte for
 byte as Windows x64 Release's, which pass the ratchet (the world inside the view the original's in every frame), with
 MSVC x64 Debug, GCC and Clang on Linux, Apple Clang on the Mac (arm64), and A and B in EKA2L1, on the E7 and on the
 808 (the E7 three times and the 808 four with each build, the frames from the phones compared by their digests).

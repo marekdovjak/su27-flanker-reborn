@@ -3,8 +3,11 @@
 # flight's frames as --pictures wrote them (manifest.txt, digests.txt with each frame's SHA-256, the frames), the
 # base usually Windows x64 Release's (build/windows-msvc-x64/tests/frames/Release). The flights' manifests and digest
 # lists must be the same; where the other folder holds the frames themselves, each is checked against its digest.
-#   tools/compare-pictures.sh BASE OTHER [FLIGHT ...]     (default: every flight of BASE)
-# A line per flight; ends with 1 when a flight is missing or differs, with 2 on a wrong call.
+#   tools/compare-pictures.sh BASE OTHER [FLIGHT ...]
+# By default the flights the frame tests register (frame-<flight>: those with tests/frames/<flight>.txt). A flight
+# neither folder holds is skipped with a note (its reference frames are not on this machine); a folder of a flight not
+# registered (left from an older build) is named and not compared. A line per flight; ends with 1 when a flight is in
+# one folder only or differs, with 2 on a wrong call.
 set -uo pipefail
 base=${1:?the base folder (a flight per subfolder)}
 other=${2:?the other folder}
@@ -12,15 +15,25 @@ shift 2
 [ -d "$base" ] || { echo "no base folder $base" >&2; exit 2; }
 flights=("$@")
 if [ ${#flights[@]} = 0 ]; then
-    for folder in "$base"/*/; do
-        [ -f "$folder/digests.txt" ] && flights+=("$(basename "$folder")")
+    registered="$(cd "$(dirname "$0")/.." && pwd)/tests/frames"
+    for file in "$registered"/*.txt; do
+        [ -f "$file" ] && flights+=("$(basename "$file" .txt)")
+    done
+    [ ${#flights[@]} -gt 0 ] || { echo "no registered flight in $registered" >&2; exit 2; }
+    for folder in "$base"/*/ "$other"/*/; do
+        [ -f "$folder/digests.txt" ] && [ ! -f "$registered/$(basename "$folder").txt" ] &&
+            echo "$(basename "$folder"): not registered (no tests/frames/$(basename "$folder").txt), left from an older build in $folder: not compared"
     done
 fi
-[ ${#flights[@]} -gt 0 ] || { echo "no flight's pictures in $base" >&2; exit 2; }
 
 status=0
+compared=0
 for flight in "${flights[@]}"; do
     a="$base/$flight" b="$other/$flight"
+    if [ ! -f "$a/digests.txt" ] && [ ! -f "$b/digests.txt" ]; then
+        echo "$flight: skipped: drawn by neither build (no reference frames of it here?)"
+        continue
+    fi
     if [ ! -f "$a/digests.txt" ] || [ ! -f "$b/digests.txt" ]; then
         echo "$flight: MISSING ($( [ -f "$a/digests.txt" ] || printf 'base ')$( [ -f "$b/digests.txt" ] || printf 'other '))"
         status=1
@@ -42,6 +55,9 @@ for flight in "${flights[@]}"; do
         status=1
     else
         echo "$flight: $frames frames the same"
+        compared=$((compared + 1))
     fi
 done
+# Nothing drawn at all is a wrong call (the wrong folders), not a pass.
+[ $status = 0 ] && [ $compared = 0 ] && { echo "no flight's pictures in $base or $other" >&2; exit 2; }
 exit $status

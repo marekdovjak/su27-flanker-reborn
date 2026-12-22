@@ -145,12 +145,15 @@ emulate() { # TAG: the unit tests (build/symbian/reborn_unit_TAG.sisx) in EKA2L1
         echo "the flights skipped: no game folder or no reference traces"
     fi
 }
-part_symbian_b() { in_wsl "bash tests/symbian/build-clang.sh" && emulate clang; }
+# Both Symbian parts first check compiler A's hand-written source lists against CMake's (a second's work), so a source
+# added in CMake only fails here even where A is not built.
+part_symbian_b() { bash tools/symbian/check-gcc14-lists.sh && in_wsl "bash tests/symbian/build-clang.sh" && emulate clang; }
 # Symbian A natively on Windows 11 when the Symbian tools are in C:\\Symbian (build.md "Building for Symbian"), else
 # in the VM through its runner (--vm).
 native_symbian_a() { [ -f /c/Symbian/gcc-14.2.0/bin/arm-none-symbianelf-g++.exe ] &&
     [ -f /c/Symbian/SymbianSR1Qt474/epoc32/tools/elf2e32.exe ]; }
 part_symbian_a() {
+    bash tools/symbian/check-gcc14-lists.sh || return 1
     if native_symbian_a; then
         cmd.exe //c "tests\\symbian\\build-gcc14.cmd" || return 1
     else

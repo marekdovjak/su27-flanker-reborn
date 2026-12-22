@@ -75,7 +75,11 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `tools/check-mac.sh` — the same on a Mac over SSH with Apple Clang.
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
-  frames too where they are), a line per flight (`verification.md` "Determinism across builds").
+  frames too where they are), a line per flight; by default the flights the frame tests register (`frame-<flight>`:
+  those with `tests/frames/<flight>.txt`), a flight neither build drew skipped with a note, a folder of a flight no
+  longer registered named and not compared (`verification.md` "Determinism across builds").
+- `tools/symbian/check-gcc14-lists.sh` — compiler A's hand-written source lists (`build-gcc14.cmd`) checked against
+  CMake's ("Building for Symbian").
 - `.clang-format` — the style.
 
 ## Building on Windows
@@ -187,7 +191,12 @@ with M8.
   parts with the SDK's; `build/symbian/reborn_<unit|headless|player>_gcc14.sisx` and their `.elf`. The VM's `R:` is the main checkout: from a worktree the command is `call R:\<the worktree's folder>\tests\
   symbian\build-gcc14.cmd` (`tools/check.sh` writes it), and `send.sh` queues it in the main checkout's `build/vm`.
   The objects go to the linker through response files (`lib.rsp`, `tests.rsp`, `headless.rsp` in the work folder
-  `C:\reborn-build\unit-gcc14`; `shared.rsp` and `player.rsp` too): the list is longer than cmd's 8,191 characters. A's freestanding library is the strict check of the allow list:
+  `C:\reborn-build\unit-gcc14`; `shared.rsp` and `player.rsp` too): the list is longer than cmd's 8,191 characters.
+  Its two lists of sources (the libraries' and the tests') are written by hand: `tools/symbian/check-gcc14-lists.sh`
+  compares them with CMake's (the `.cpp` files of `src/{data,sim,scene,render/classic,render/modern,audio}`'s
+  `CMakeLists.txt` outside `if(REBORN_BUILD_APP)`, the tests of B's program in `tests/symbian/CMakeLists.txt`) and
+  names what one has and the other lacks; both Symbian parts of `tools/check.sh` run it first, so a source added in
+  CMake only fails there in a second rather than at A's link. A's freestanding library is the strict check of the allow list:
   a standard header outside it does not compile there. A is also where `int32_t` is `long`, not `int` (`core.md`):
   code that mixes them compiles on the desktop and fails here. Warnings are errors for the portable sources only
   (the SDK's own headers warn); the link takes Open C's `libc.dso` for the `memcmp` and `memcpy` the compiler calls
@@ -263,8 +272,8 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest`: with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
 | `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, 4 nodes, none kept after) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
 | `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its pictures against Windows x64 Release's |
-| `symbian-b-emulator` | `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
-| `symbian-a-emulator` | `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
+| `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
+| `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
 | `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights and pictures (`setup.md` "A Mac"); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 
@@ -432,6 +441,11 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   they alternate between the two cards, each with its lock (`gpu-0`, `gpu-1`) and the card chosen by NVIDIA's
   `SHIM_MCCOMPAT` (`0x800000000` the integrated, `0x800000001` the NVIDIA); with `1`, one lock `gpu`. A new such
   test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
+- **A locked session stalls the window's flights in real time**: with the screen locked (at night; `LogonUI.exe`
+  runs) Windows presents nothing, so a window flight without `--display-clock` (`app-window-press`, `-keys`,
+  `-capture`, `-report`) never reaches its pictures and ends at its minute's timeout; `WindowFlight.cmake` then says the
+  session is locked. Nothing is wrong with the program: run those tests again unlocked (`ctest -C Release -R
+  app-window` in the build folder).
 - **LNK1235, a corrupt library the linker had just written**, now and then on this machine while other builds run: deleting the library and building again cures it; `tools/check.sh` does that once by itself (`msvc_build`, and the `windows-vs` part).
 - **A Debug build's assert dialog**: MSVC's debug C runtime stops a program on a modal "Debug Assertion Failed!"
   dialog (an index out of range of `std::array`, a bad iterator) that waits for a click, so a test or a tool run by a
@@ -470,6 +484,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
     `size_t{field} + 2 == span.size()`).
   - A plain literal first in a call of the x86 layer (`mul(3, x)`): `int32_t` is `long` there, so the literal's
     `int` is not one of the layer's types (written `mul(int32_t{3}, x)`).
+  - `std::make_unique` in a portable test: A's freestanding `<memory>` has no `make_unique`; a test owns a large
+    object by `new` and `delete` (`AiAircraftTests.cpp`'s `OwnedAircraft`).
   - `-Wunused-value` on `T value;` of an aggregate with default member initialisers of `std::string_view`: written
     `T value{};` (the tests' `SampleFlight`).
 - Clang (Linux, the Mac) refuses deleting a class with virtual functions and no virtual destructor

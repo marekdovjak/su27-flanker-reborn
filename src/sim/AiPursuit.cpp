@@ -154,7 +154,7 @@ void AiAircraft::engage(World& world, const SimObject& other)
                 aiFlags = flagsNow & ~kAiAfterburner;
                 switches.clear(Switches::kAfterburner, now, travel);
             }
-            wantedSpeed = add(shl(0xC, skillShift & 0x1F), int32_t{high});
+            wantedSpeed = add(shl(int32_t{0xC}, skillShift & 0x1F), int32_t{high});
         }
         int32_t wanted = wantedSpeed;
         if (maxSpeed < wanted)
@@ -185,7 +185,7 @@ void AiAircraft::engage(World& world, const SimObject& other)
                 if (targetCos > 0x2000)
                 {
                     const int16_t reach =
-                        lowWord(sar(mul(int32_t{lowWord(sar(sub(0x9C, rangeRate), 2))}, int32_t{corner}), 14));
+                        lowWord(sar(mul(int32_t{lowWord(sar(sub(int32_t{0x9C}, rangeRate), 2))}, int32_t{corner}), 14));
                     if (missileTime <= 0 && reach > targetRange && facing >= -0x3DD1)
                     {
                         manoeuvre = magnitude16(otherPose.axes.axis[0].z) < magnitude16(otherPose.axes.axis[0].x)
@@ -257,7 +257,7 @@ void AiAircraft::engage(World& world, const SimObject& other)
         // Closer than its turn's radius: an overshoot, the lift away from it.
         const int32_t quarter = static_cast<int16_t>(facing >> 2);
         const int32_t factor = sar(mul(int32_t{corner}, 62), 14);
-        int16_t radius = lowWord(sar(mul(sub(0x4000, quarter), factor), 14));
+        int16_t radius = lowWord(sar(mul(sub(int32_t{0x4000}, quarter), factor), 14));
         if (radius <= 0x19)
         {
             radius = 0x19;

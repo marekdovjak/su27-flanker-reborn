@@ -291,7 +291,7 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
 {
     const data::AircraftAiData& ai = world.game.tables.aircraftTypes[typeIndex].ai;
     const Vector3i offset = toward(*this, point);
-    trimAlpha = sar(sub(800, int32_t{indicatedSpeed}), 2);
+    trimAlpha = sar(sub(int32_t{800}, int32_t{indicatedSpeed}), 2);
     Axes& a = pose.axes;
     switch (turnStep)
     {
@@ -436,7 +436,7 @@ int32_t AiAircraft::turnTo(World& world, const Vector3i& point)
 
 int32_t AiAircraft::flyTo(World& world, const Vector3i& point)
 {
-    trimAlpha = sar(sub(800, int32_t{indicatedSpeed}), 2);
+    trimAlpha = sar(sub(int32_t{800}, int32_t{indicatedSpeed}), 2);
     switch (manoeuvre)
     {
     case kFlyStraight:

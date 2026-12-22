@@ -8,7 +8,6 @@
 #include "unit/Test.h"
 
 #include <cstdint>
-#include <memory>
 #include <new>
 
 using namespace reborn;
@@ -22,6 +21,21 @@ GameData& emptyGame()
     static GameData game;
     return game;
 }
+
+// An aircraft on the heap, deleted at the end of its scope (std::make_unique is not in the freestanding headers of
+// compiler A's Symbian build).
+class OwnedAircraft
+{
+public:
+    OwnedAircraft() : aircraft_(new AiAircraft()) {}
+    ~OwnedAircraft() { delete aircraft_; }
+    OwnedAircraft(const OwnedAircraft&) = delete;
+    OwnedAircraft& operator=(const OwnedAircraft&) = delete;
+    AiAircraft* operator->() const { return aircraft_; }
+
+private:
+    AiAircraft* aircraft_;
+};
 
 // A world of its own with an AI store of its own (the store reset after the world is made again).
 World& freshWorld()
@@ -193,7 +207,7 @@ TEST_CASE("AI aircraft: the flight's messages: close formation, rejoin, break of
 TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rates eased, the nose pitched")
 {
     World& world = freshWorld();
-    auto a = std::make_unique<AiAircraft>();
+    OwnedAircraft a;
     a->pose.axes = identityAxes();
     a->pose.position = {1000, 2000, 3000};
     a->velocity = {10, -20, 30};
@@ -215,7 +229,7 @@ TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rat
 TEST_CASE("AI aircraft: the 128 Hz move: the fine position on by the velocity, the pose from the fine one")
 {
     World& world = freshWorld();
-    auto a = std::make_unique<AiAircraft>();
+    OwnedAircraft a;
     a->pose.axes = identityAxes();
     for (size_t i = 0; i < 3; ++i)
     {
