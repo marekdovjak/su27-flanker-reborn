@@ -1110,6 +1110,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    **Done** (2026-12-22): the four recorded seats and their parachutes whole, at 128 Hz too.
 5. **The player's damage by parts and systems** (`sim`): what a hit fails (draws of the simulation's generator), the
    engines' fire, the warnings, a hit's shake. Checked: `SWEEP1`'s recorded hits; x86. Docs: `flight-model.md`.
+   **Done** (2026-12-22): the five recorded hits by this program's own draws; the shake only asked for (drawn: step 8).
 6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at
    128 Hz (`FM15`); `CAS_3`, `SHIP1`, `SWEEP1`, `GATTACK4` past their hits, up to M6b's. Docs: `verification.md`.
 7. **The debriefing** (`sim`, `data`): the events, targets, units and losses kept in flight, `debrf.tmp`. Checked: byte

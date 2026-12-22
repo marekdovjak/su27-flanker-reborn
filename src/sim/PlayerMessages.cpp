@@ -26,6 +26,7 @@ constexpr int32_t kLockedSteps = 0x30;
 constexpr uint8_t kFireSmokeColour = 8;
 constexpr uint8_t kFireSmokeWidthShift = 1;
 constexpr int32_t kFireSmokeWidth = 9;
+constexpr int32_t kHitDraws = 16; // the systems one hit reaches at most, from FM15 on
 } // namespace
 
 void PlayerAircraft::fail(World& world, uint32_t systems)
@@ -86,12 +87,53 @@ void PlayerAircraft::fail(World& world, uint32_t systems)
     }
 }
 
+void PlayerAircraft::hitSystems(World& world, int32_t damage)
+{
+    if (health <= 0)
+    {
+        return;
+    }
+    ++hitShake.asked;
+    hitShake.pictures = damage < HitShake::kStrongDamage ? HitShake::kLight : HitShake::kStrong;
+    uint32_t failed = 0;
+    int32_t left = damage;
+    for (int32_t draws = 1;; ++draws)
+    {
+        const size_t system = static_cast<uint16_t>(world.random.draw(static_cast<int32_t>(World::kSystems)));
+        int16_t& strength = world.systemStrengths[system];
+        strength = static_cast<int16_t>(x86::sub(int32_t{strength}, left));
+        left = -int32_t{strength};
+        if (left > 0)
+        {
+            strength = 0;
+            failed |= 1u << system;
+        }
+        if (strength > 0 || (world.version > data::MissionVersion::FM12 && draws == kHitDraws))
+        {
+            break;
+        }
+        // (With no strength left anywhere the original draws without end in the older files: here it stops.)
+        bool any = false;
+        for (const int16_t other : world.systemStrengths)
+        {
+            any = any || other > 0;
+        }
+        if (!any && world.version <= data::MissionVersion::FM12)
+        {
+            break;
+        }
+    }
+    fail(world, failed);
+}
+
 void PlayerAircraft::receive(World& world, const Message& message)
 {
     const SimObject* sender = world.objects.find(message.from);
     if (id != message.to && sender != nullptr)
     {
-        // A wingman's message forwarded to the player (the radio's calls, a launch near it): M6b.
+        // A wingman's message forwarded to the player (the radio's calls, a launch near it): M6b. (A hit names no
+        // sender: a wingman's in formation with the player goes on below and damages the player's own systems, the
+        // original's slip.)
         return;
     }
     switch (message.kind)
@@ -107,8 +149,11 @@ void PlayerAircraft::receive(World& world, const Message& message)
         eject(world);
         tellWingman(world, kMessageTakeTheLead, 0); // again: ejecting has told it already (the original's)
         return;
+    case kMessageDamaged:
+        hitSystems(world, message.arg);
+        return;
     default:
-        // (A hit on its systems: M6d; a launch at it, a wingman free again: M6b.)
+        // (A launch at it, a wingman free again: M6b.)
         return;
     }
     if (sender == nullptr)

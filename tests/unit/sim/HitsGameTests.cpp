@@ -628,31 +628,155 @@ void giveIdsUpTo(World& world, int32_t last)
     CHECK(world.objects.lastId() == last);
 }
 
-// Sends itself the failures of a step in it, so that they reach the player when a hit's message does.
-class FailuresAt final : public SimObject
+// A hit of a recording that leaves the player flying.
+struct RecordedHit
+{
+    uint32_t step = 0;
+    int32_t damage = 0;       // the health it took
+    uint32_t random = 0;      // the generator when the player is told
+    uint32_t randomAfter = 0; // the recording's at the step's end
+};
+
+// The recording's hits on the player, each given to a player of this program with the systems' strengths the hits
+// before left it: it must end at the recorded generator with the recorded failures. Each is a missile's; its explosion
+// draws first in that step (the four pieces' three numbers each) and nothing else does.
+// `loaded`: the flight's world as loaded; `playerFlag`: the player's object's (from FM15 on), else its id is 1.
+std::vector<RecordedHit> recordedHits(const data::TraceReader& reader, const World& loaded,
+                                      data::MissionVersion version, int64_t playerFlag = 0)
+{
+    std::vector<RecordedHit> hits;
+    const Fields steps(reader.stepFields());
+    const Fields objects(reader.objectFields());
+    auto world = std::make_unique<World>(game().data);
+    world->version = version;
+    world->systemStrengths = loaded.systemStrengths;
+    PlayerAircraft& p = world->player;
+    p.health = loaded.player.health;
+    data::TraceCursor cursor = reader.steps();
+    data::TraceStep step;
+    uint32_t random = 0;
+    while (cursor.next(step))
+    {
+        const uint32_t after = static_cast<uint32_t>(steps.value(step.values, "random.sim"));
+        for (uint32_t i = 0; i < step.objectCount; ++i)
+        {
+            const std::span<const uint8_t> record = step.object(i);
+            const bool own = playerFlag != 0 ? (objects.value(record, "flags") & playerFlag) != 0
+                                             : objects.number(record, "id") == 1;
+            const int32_t health = own ? objects.number(record, "health") : p.health;
+            if (health == p.health)
+            {
+                continue;
+            }
+            INFO("step ", step.number);
+            const int32_t damage = p.health - health;
+            p.health = health;
+            if (health <= 0)
+            {
+                return hits;
+            }
+            core::random::SimRandom before(random);
+            for (int n = 0; n < 4 * 3; ++n)
+            {
+                before.draw(1);
+            }
+            hits.push_back({step.number, damage, before.state(), after});
+            world->random.seed(before.state());
+            p.receive(*world, {0, p.id, kMessageDamaged, static_cast<int16_t>(damage)});
+            CHECK(world->random.state() == after);
+            CHECK(p.failures == static_cast<uint32_t>(steps.value(step.values, "player.failures")));
+        }
+        random = after;
+    }
+    return hits;
+}
+
+// Gives the player the recorded hits in their steps: told itself first, so that the hit's message is sent and delivered
+// at the step's end with the recording's generator.
+class HitsAt final : public SimObject
 {
 public:
+    explicit HitsAt(const std::vector<RecordedHit>& recorded) : hits(recorded) {}
+
     StepResult step(World& world) override
     {
-        ++steps;
-        if (steps == 859 + 1 || steps == 983 + 1)
+        if (next < hits.size() && steps == hits[next].step)
         {
             world.messages.send({id, id, kMessageDamaged, 0});
         }
+        ++steps;
         return StepResult::Going;
     }
     void receive(World& world, const Message&) override
     {
-        world.player.fail(world, steps < 983 ? 0x28 : 0x268);
+        world.random.seed(hits[next].random);
+        damageObject(world, world.player, hits[next].damage);
+        ++next;
     }
+    const std::vector<RecordedHit>& hits;
+    size_t next = 0;
     uint32_t steps = 0;
 };
 } // namespace
 
+// The hits that leave the player flying in the recordings: this program's draws, its systems' strengths and the systems
+// that fail end each at the recorded generator with the recorded failures.
+TEST_CASE("hits (game): the recorded hits on the player's systems")
+{
+    if (kGameDir == nullptr || kTracesDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR or REBORN_TRACES_DIR not given: the recorded hits are not compared");
+        return;
+    }
+    struct Hit
+    {
+        const char* name;
+        size_t hits;
+        const char* live; // the same mission flown live, at 128 Hz
+        size_t liveHits;
+    };
+    for (const Hit& h : {Hit{"SWEEP1", 2, nullptr, 0}, Hit{"SHIP1", 2, "SHIP1_LIVE", 1}})
+    {
+        INFO(std::string(h.name));
+        Recorded flight;
+        if (!flight.load(h.name))
+        {
+            MESSAGE(std::string(h.name), ": no recording");
+            continue;
+        }
+        const auto report = [](const char* name, const std::vector<RecordedHit>& hits)
+        {
+            for (const RecordedHit& hit : hits)
+            {
+                MESSAGE(std::string(name), ": step ", hit.step, ", damage ", hit.damage);
+            }
+        };
+        const std::vector<RecordedHit> hits = recordedHits(flight.reader, *flight.world, flight.world->version);
+        CHECK(hits.size() == h.hits);
+        report(h.name, hits);
+        if (h.live == nullptr)
+        {
+            continue;
+        }
+        const std::optional<std::vector<uint8_t>> live =
+            readFile(std::filesystem::path(kTracesDir) / (std::string(h.live) + "-a.trace"));
+        data::TraceReader reader;
+        if (!live || reader.open(*live) != data::TraceError::None)
+        {
+            MESSAGE(std::string(h.live), ": no recording");
+            continue;
+        }
+        const std::vector<RecordedHit> liveHits =
+            recordedHits(reader, *flight.world, data::MissionVersion::FM15, kObjectPlayer);
+        CHECK(liveHits.size() == h.liveHits);
+        report(h.live, liveHits);
+    }
+}
+
 // SWEEP1's player is hit by missiles at step 859 (its autopilot and one more system fail) and at 983 (the left engine
-// on fire and the decoys): flown by the track with those failures given to it there, its flight is the recording's to
-// its crash at step 1,061, the burning engine's trail and the crash's effects with it. The flight goes on without it to
-// the recording's end: its last state kept, the track's keys and controls still read, the crash's effects ageing.
+// on fire and the decoys): flown by the track with those hits' damage given to it there, its flight is the recording's
+// to its crash at step 1,061, the burning engine's trail and the crash's effects with it. The flight goes on without it
+// to the recording's end: its last state kept, the track's keys and controls still read, the crash's effects ageing.
 TEST_CASE("hits (game): SWEEP1's player hit: its failures, its engine's fire, its crash")
 {
     Recorded flight;
@@ -662,9 +786,11 @@ TEST_CASE("hits (game): SWEEP1's player hit: its failures, its engine's fire, it
         return;
     }
     World& world = *flight.world;
-    FailuresAt failures;
-    failures.flags = kObjectSteps;
-    world.objects.add(failures);
+    const std::vector<RecordedHit> hits = recordedHits(flight.reader, world, world.version);
+    REQUIRE(hits.size() == 2);
+    HitsAt given(hits);
+    given.flags = kObjectSteps;
+    world.objects.add(given);
     const Fields steps(flight.reader.stepFields());
     const Fields objects(flight.reader.objectFields());
     data::TraceCursor cursor = flight.reader.steps();
@@ -689,6 +815,10 @@ TEST_CASE("hits (game): SWEEP1's player hit: its failures, its engine's fire, it
             CHECK(world.flightEnd == kFlightCrashed);
             CHECK(p.id == 0);
             crash = {world.objects.first(), world.objects.first()->next()};
+        }
+        for (const RecordedHit& hit : hits)
+        {
+            CHECK((hit.step != step.number || world.random.state() == hit.randomAfter));
         }
         const bool ended = world.endFrame();
         CHECK(ended == (world.flightEnd == kFlightQuit));
@@ -724,6 +854,7 @@ TEST_CASE("hits (game): SWEEP1's player hit: its failures, its engine's fire, it
                 found = true;
                 CHECK(samePlace(p.pose.position, objects.vector(record, "position")));
                 CHECK(p.speed == objects.number(record, "speed"));
+                CHECK(p.health == objects.number(record, "health"));
             }
             else if (objects.number(record, "trail.colour") == 8 && objects.number(record, "trail.width") == 9)
             {

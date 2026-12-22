@@ -22,7 +22,8 @@ explosion, the damage to one object and around a point, a ground object's and an
 ejection seat. Does not own: the fire control that fires the player's (`avionics.md`), the AI's and the units' choice to fire (M6b), the stations' loading
 (`sim.md` "The player's aircraft"), the trail object (`sim.md` "Trails"), the collision check's three looks (`sim.md`
 "The collision check"), what a system failed does and the player's flight once destroyed (`flight-model.md`), an AI's
-destroyed mode (`sim.md` "AI aircraft"), the player's damage by parts and the debriefing (M6d),
+destroyed mode (`sim.md` "AI aircraft"), what a hit does to the player's systems (`flight-model.md` "A hit on the
+player"), the debriefing (M6d),
 the tables' places in `FSIM.LBB` (`data.md`).
 
 ## Key Files
@@ -346,7 +347,7 @@ events, the destroyed units' records).
 ## An aircraft's crash
 
 **Built** 2026-12-22 (M6d step 1). **Verified** 2026-12-22: the AI's by `KVOTCHUR` (step 1,857; the whole track
-agrees), the player's by `SWEEP1` (step 1,061, with its hits' failures given to it: "Tests").
+agrees), the player's by `SWEEP1` (step 1,061, with its two hits' damage given to it: "Tests").
 
 - **An AI aircraft** whose collision check meets anything (the ground, an object on it, another aircraft): `explode`
   with the crash's warhead (`data.md`; SCE 1.5: kind 10, damage 100, radius 25 m) at its own position, where the check
@@ -429,8 +430,7 @@ finished when its object has left the world, or without one at the age `0x12C0` 
 
 ## What M6d adds
 
-An aircraft hit: the player's damage by parts and systems (its failures; what each does: `flight-model.md` "The systems
-that fail"), the debriefing (`debrf.tmp` byte for byte).
+The debriefing (`debrf.tmp` byte for byte).
 
 ## The trace
 
@@ -455,21 +455,28 @@ step 7's first half.
   player's points and another's place, the damage and what the object is told, a bomb's and a missile's explosion (the
   effect, the sound's shift, the crater, the hit, the aircraft near), a building's and a map's house's destruction by
   their stages, the runway held, an AI aircraft's crash into the sea, an aircraft's destruction by its stages, the
-  plume's ends, a world without the store.
+  plume's ends, a world without the store, a hit on the player's systems (the draws, the strengths, the failures, where
+  the draws end), a wingman's passed on, an `FM10` aircraft's draw.
 - `tests/unit/fsimcode/HitsOriginalTests.cpp` (Windows x86, with the game), against the original's own routines over
   random states: the way through a box (2,000,000), the box test (75,000), the collision check over cells' and moving
   objects (36,000), 5,000 scenes of explosions and damage of every warhead kind with their destructions to the wrecks
-  and the aircraft's to their pieces (the effects, trails, plumes, sounds, messages, cells, records, hits, craters, airfields, the generator), the plume (200,000),
-  1,500 ejections from the making to the ground or the age's end with the parachutes, some thrown into random states.
+  and the aircraft's to their pieces (the effects, trails, plumes, sounds, messages, cells, records, hits, craters,
+  airfields, the generator), the plume (200,000), 1,500 ejections from the making to the ground or the age's end with
+  the parachutes, some thrown into random states, 500,000 hits told to the player (the strengths, the failures, the
+  generator, the shake; what a failed system does is replaced on the original's side).
 - `tests/unit/sim/EjectionSeatTests.cpp` (every platform): the player's seat made once at its eye, the rocket and the top
   on hand-worked values, the drag, the parachute under its height, both steady, the ends, the two moves, an AI's by its
   type, a world without the store.
-- `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says so):
-  the recorded attack demos' weapons given to `explode` where their recorded flight ends, the effects, plumes, hits and
-  craters compared with the recording at each step (`verification.md` "M6c's references"). `SWEEP1` flown by its track
-  with the failures of its two hits (steps 859 and 983) given to the player: its flight, its engine's fire and trail and
-  its crash at 1,061 are the recording's, its kept state to the recording's end. `SHIP1`, `GATTACK4` and `CAS_3` from the
-  step the player is destroyed in, its place and velocity the recording's: what the message does, the seat, the fire,
-  the plume and the trail at each step, their ids as they are made. The four recorded seats and their parachutes from
-  this program's own ejection alone, every step to their end.
+- `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says
+  so): the recorded attack demos' weapons given to `explode` where their recorded flight ends, the effects, plumes,
+  hits and craters compared with the recording at each step (`verification.md` "M6c's references"). `SWEEP1` flown by
+  its track with the damage of its two hits (steps 859 and 983) given to the player, the generator set to the
+  recording's before each: the systems that fail are this program's own draws, and its flight, its engine's fire and
+  trail and its crash at 1,061 are the recording's, its kept state to the recording's end. The five recorded hits that
+  leave the player flying (`SWEEP1`, `SHIP1`, `SHIP1_LIVE`): the damage is the health lost, the generator the step
+  before's after the explosion's 12 draws (its four pieces', three each); each ends at the recorded generator with the
+  recorded failures. `SHIP1`, `GATTACK4` and `CAS_3` from the step the player is destroyed in, its place and velocity
+  the recording's: what the message does, the seat, the fire, the plume and the trail at each step, their ids as they
+  are made. The four recorded seats and their parachutes from this program's own ejection alone, every step to their
+  end.
 - Planned: the other objects' steps the same way; the reference flights (`verification.md` "M6c's references").

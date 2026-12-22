@@ -57,6 +57,7 @@ constexpr uint32_t kPlumeAt = 0x454B08;          // this (position*, size, age)
 constexpr uint32_t kPlumeStep = 0x4553FA;        // this ()
 constexpr uint32_t kEject = 0x4409F0;            // cdecl (from, 0 the seat or the parachute's kind)
 constexpr uint32_t kSeatStep = 0x440DF0;         // this ()
+constexpr uint32_t kPlayerReceive = 0x453CE0;    // this (message*)
 constexpr uint32_t kMovingOldStep = 0x434CD0;    // this ()
 constexpr uint32_t kMovingFineStep = 0x434D00;   // this ()
 // Those led to the tests' own.
@@ -66,6 +67,7 @@ constexpr uint32_t kMallocOrFail = 0x432460;
 constexpr uint32_t kFreeIfNotNull = 0x4324B0;
 constexpr uint32_t kSoundQueue = 0x417E10;    // cdecl (sound, halvings)
 constexpr uint32_t kTerrainHeight = 0x412AF0; // cdecl (z, x)
+constexpr uint32_t kPlayerFail = 0x453BD0;    // this (the systems)
 // The globals.
 constexpr uint32_t kSimClock = 0x462B70;
 constexpr uint32_t kFormatVersion = 0x4643F8;
@@ -92,6 +94,10 @@ constexpr uint32_t kCraters = 0x465764;
 constexpr uint32_t kCollisionHit = 0x47E988;
 constexpr uint32_t kAirfields = 0x463708;
 constexpr uint32_t kPlayer = 0x481D50;
+constexpr uint32_t kSystemStrengths = 0x463830; // 15 of 16 bits
+constexpr uint32_t kFailures = 0x4820E0;
+constexpr uint32_t kShakePictures = 0x465964; // 16 bits
+constexpr uint32_t kCockpitViewFlags = 0x465960;
 constexpr uint32_t kViewSubject = 0x51AE7C;                                                  // a counted reference
 constexpr uint32_t kViews = 0x465978;                                                        // 11 addresses
 constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 0x35314D46}; // "FM10".."FM15"
@@ -323,6 +329,18 @@ extern "C" int32_t __cdecl hitsTestHeight(int32_t, int32_t)
     return 0;
 }
 
+// The systems the original's hit on the player failed; its own member routine takes its one argument off the stack.
+uint32_t& theirFailed()
+{
+    static uint32_t systems = 0;
+    return systems;
+}
+
+extern "C" void __fastcall hitsTestFail(uint32_t, uint32_t, uint32_t systems)
+{
+    theirFailed() |= systems;
+}
+
 // `mov eax, target; jmp eax` over the routine's first bytes.
 template <typename Target>
 void redirect(OriginalImage& image, uint32_t routine, Target* target)
@@ -406,6 +424,7 @@ Original& original()
         redirect(o->image, kFreeIfNotNull, hitsTestDelete);
         redirect(o->image, kSoundQueue, hitsTestSound);
         redirect(o->image, kTerrainHeight, hitsTestHeight);
+        redirect(o->image, kPlayerFail, hitsTestFail);
         return o;
     }();
     return *loaded;
@@ -1419,6 +1438,102 @@ TEST_CASE("original: the smoke plume made and its step")
         compare();
     }
     c.check();
+}
+
+// A hit told to the player: the systems drawn, what each loses, those that fail, the draws of the generator, the shake
+// asked for. (What a failed system does at once is the tests' own on the original's side; the recordings check it.)
+TEST_CASE("original: a hit on the player's systems")
+{
+    if (!available())
+    {
+        return;
+    }
+    Original& o = original();
+    World& w = *o.world;
+    Random r;
+    Comparison c("PlayerAircraft::receive, a hit");
+    w.objects.clear();
+    std::memset(o.image.bytesAt(kObjectIds), 0, 256 * 4);
+    std::memset(o.image.bytesAt(kPlayer), 0, 0xA2);
+    PlayerAircraft& player = w.player;
+    player.id = 1;
+    write<uint16_t>(o.place(kPlayer) + at::kId, 1);
+    std::array<uint8_t, 0x10> message{};
+    const uint32_t theirMessage = address(message.data());
+    int64_t failed = 0;
+    int64_t most = 0;
+    for (int i = 0; i < 500000; ++i)
+    {
+        c.call();
+        if (w.engineTrails[0] != nullptr || w.engineTrails[1] != nullptr)
+        {
+            w.objects.clear();
+            o.trails->reset();
+            w.engineTrails = {};
+        }
+        w.version = static_cast<data::MissionVersion>(r.range(0, 3));
+        w.random.seed(r.next());
+        const uint32_t before = w.random.state();
+        const int32_t damage = r.chance(80) ? r.range(0, 60) : r.chance(80) ? r.range(-20, 400) : r.range(0, 30000);
+        int32_t whole = 0;
+        const int32_t level = r.range(0, 3);
+        for (size_t n = 0; n < World::kSystems; ++n)
+        {
+            int32_t strength = (n < 13 ? 10 : 30) << level;
+            strength = r.chance(40) ? 0 : r.chance(50) ? strength : r.range(0, strength);
+            w.systemStrengths[n] = static_cast<int16_t>(strength);
+            whole += strength;
+        }
+        if (w.version <= data::MissionVersion::FM12 && whole <= damage)
+        {
+            // The older files' draws end only at a system with strength left.
+            w.systemStrengths[static_cast<size_t>(r.range(0, 14))] = 0x7FFF;
+        }
+        for (size_t n = 0; n < World::kSystems; ++n)
+        {
+            o.put<int16_t>(kSystemStrengths + 2 * static_cast<uint32_t>(n), w.systemStrengths[n]);
+        }
+        player.health = r.chance(95) ? r.range(1, 640) : r.range(-5, 0);
+        player.failures = r.next() & r.next() & 0x7FFF;
+        player.hitShake = {};
+        write<int32_t>(o.place(kPlayer) + at::kHealth, player.health);
+        o.put<uint32_t>(kFailures, player.failures);
+        o.put<int16_t>(kShakePictures, 0);
+        o.put<uint8_t>(kCockpitViewFlags, 0);
+        o.put<uint32_t>(kFormatVersion, kVersions[static_cast<size_t>(w.version)]);
+        o.put<uint32_t>(kSimRandom, w.random.state());
+        theirFailed() = player.failures;
+        const uint16_t to = r.chance(90) ? uint16_t{1} : uint16_t{7}; // a wingman's passed on
+        write<uint16_t>(theirMessage + 4, 0);
+        write<uint16_t>(theirMessage + 6, to);
+        write<int16_t>(theirMessage + 8, kMessageDamaged);
+        write<int16_t>(theirMessage + 0xA, static_cast<int16_t>(damage));
+        c.same(0, o.image.callThis(kPlayerReceive, o.place(kPlayer), &theirMessage, 1).exception, "an exception");
+        const uint32_t had = player.failures;
+        player.receive(w, {0, to, kMessageDamaged, static_cast<int16_t>(damage)});
+        c.same(w.random.state(), o.get<uint32_t>(kSimRandom), "the generator");
+        for (size_t n = 0; n < World::kSystems; ++n)
+        {
+            c.same(w.systemStrengths[n], o.get<int16_t>(kSystemStrengths + 2 * static_cast<uint32_t>(n)),
+                   "a system's strength");
+        }
+        c.same(player.failures, theirFailed(), "the failures");
+        c.same(player.hitShake.pictures, o.get<int16_t>(kShakePictures), "the shake");
+        c.same(player.hitShake.asked != 0 ? 1 : 0, o.get<uint8_t>(kCockpitViewFlags), "the view's flag");
+        failed += player.failures != had ? 1 : 0;
+        int64_t draws = 0;
+        for (core::random::SimRandom random(before); random.state() != w.random.state() && draws < 1000; ++draws)
+        {
+            random.draw(1);
+        }
+        most = draws > most ? draws : most;
+    }
+    player.id = 0;
+    w.objects.clear();
+    c.check();
+    MESSAGE(failed, " hits failed a system, the most draws of one ", most);
+    CHECK(failed > 10000);
+    CHECK(most > 16);
 }
 
 // The pilots of a scene's movers (as an AI aircraft's destruction ejects them) and of the player: each seat made,

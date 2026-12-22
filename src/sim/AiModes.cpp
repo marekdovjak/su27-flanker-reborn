@@ -947,6 +947,7 @@ void AiAircraft::receive(World& world, const Message& message)
     {
     case kMessageLocked:
     case kMessageTracked:
+    case kMessageDamaged:
         // A wingman in formation passes it to its top leader, in the air only. (A top leader is never joined itself: the
         // original would call itself without end.)
         if ((flightFlags & kFlightJoined) != 0)
@@ -958,7 +959,7 @@ void AiAircraft::receive(World& world, const Message& message)
             return;
         }
         // The oldest files' aircraft answers by chance: the draw is made whatever it then does. (The answer, an attack
-        // on the one that tracks it: M6b; so is a hit's.)
+        // on the one that tracks it, or on a target found after a hit: M6b.)
         if (world.version == data::MissionVersion::FM10)
         {
             world.random.draw(skillShift + 1);
