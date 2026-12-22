@@ -128,7 +128,7 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   meanwhile, its rounds below 0, and asks for another after each burst (this code: at most 1,024 waiting at once, more
   counted and logged at the flight's end).
 - **The picture**: a channel and a mount with a target turn their antennae onto their aims, at most `0x100` a tick of the
-  clock (**planned**, M6b step 10: today they stay at rest); a missile leaving switches its round's bit, a gun firing
+  clock (**planned**, M6b step 10: today they stay at rest); a missile leaving switches its round's bit (of 16: a round from 16 on, or below 0, has none), a gun firing
   sets bit `0x200` (`scene.md`), which the original's drawing puts out and here the unit's next step.
 
 ## An AI aircraft's target and weapons

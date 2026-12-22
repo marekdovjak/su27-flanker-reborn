@@ -15,6 +15,7 @@
 #include "data/GroundUnitTypes.h"
 #include "data/SimTables.h"
 #include "data/WeaponTables.h"
+#include "sim/Aircraft.h"
 #include "sim/GameData.h"
 #include "sim/GroundObjects.h"
 #include "sim/GuidedBody.h"
@@ -108,6 +109,7 @@ constexpr uint32_t kEcm = 0x8C;
 constexpr uint32_t kHeading = 0x8D;
 constexpr uint32_t kSpeed = 0x91;
 constexpr uint32_t kVelocity = 0x95;
+constexpr uint32_t kRates = 0xF3; // an aircraft's
 // A ground unit's.
 constexpr uint32_t kUnitType = 0xBF;
 constexpr uint32_t kSkill = 0xC3;
@@ -319,8 +321,9 @@ std::optional<std::vector<uint8_t>> readWhole(const std::string& path)
     return bytes;
 }
 
-// An object of the test's own: a target, a flying missile, the player's company.
-class Mover final : public SimObject
+// An object of the test's own: a target, a flying missile, the player's company. An aircraft, so that the gun's lead
+// may read its turn's rates whenever its flags call it one.
+class Mover final : public Aircraft
 {
 };
 
@@ -715,6 +718,13 @@ public:
         w.random.seed(r.next());
         w.playerSide = static_cast<uint8_t>(r.range(0, 3));
         randomTables(r);
+        // The original writes the later motor into its types at a flight's first making after FM12: here every scene
+        // is a flight of its own.
+        for (const uint8_t slot : o_.missiles)
+        {
+            const uint32_t motor = o_.mapped(data::kMotorTablesAddress) + o_.game.weapons.types[slot].motor;
+            put(o_.weapon(slot) + static_cast<uint32_t>(offsetof(data::WeaponRecord, motor)), motor);
+        }
         Told& t = told();
         t.madeCount = 0;
         t.messages.clear();
@@ -757,6 +767,8 @@ public:
         m.drawn = m.pose;
         m.velocity = {r.shortRange(-700, 700), r.shortRange(-300, 300), r.shortRange(-700, 700)};
         m.speed = r.chance(10) ? r.range(-20, 20) : r.range(0, 3000);
+        static_cast<Aircraft&>(m).rates = {r.shortRange(-0x400, 0x400), r.shortRange(-0x400, 0x400),
+                                           r.shortRange(-0x400, 0x400)};
         if (listed)
         {
             world_->objects.add(m);
@@ -768,7 +780,7 @@ public:
         }
         m.flags = r.chance(95) ? m.flags : m.flags & ~kObjectAlive;
         m.holds = 1;
-        known_.push_back({&m, player ? o_.mapped(kPlayer) : alloc(0xA8)});
+        known_.push_back({&m, player ? o_.mapped(kPlayer) : alloc(0x100)});
         return m;
     }
 
@@ -1071,6 +1083,7 @@ public:
     void publish()
     {
         World& w = *world_;
+        avoidDivisionFault();
         put(o_.mapped(kClock), w.clock);
         put(o_.mapped(kFormatVersion), kVersions[version_]);
         put(o_.mapped(kRandomSeed), w.random.state());
@@ -1147,6 +1160,39 @@ public:
             }
         }
         w.messages.clear();
+    }
+
+    // A launch's time of flight divides by the weapon's mean speed less the target's closing speed: where that is 0 the
+    // original's division faults inside its own frame of exceptions, which the system refuses to unwind in a mapped
+    // image (SafeSEH), and the process ends. Such a target is moved by a unit of speed.
+    void avoidDivisionFault()
+    {
+        for (bool again = true; again;)
+        {
+            again = false;
+            for (const auto& [object, theirs] : known_)
+            {
+                const GroundObject* u = object->groundObject();
+                for (size_t i = 0; u != nullptr && i < u->mountCount; ++i)
+                {
+                    const UnitMount& mount = world_->unitMount(u->firstMount + i);
+                    SimObject* target = mount.target.get();
+                    if (target == nullptr || isGunEntry(mount.mount))
+                    {
+                        continue;
+                    }
+                    Vector3s line{};
+                    directionTo(line, target->pose.position, u->pose.position);
+                    const int32_t closing = dot14(target->velocity, line);
+                    const data::WeaponType& weapon = o_.game.weapons.types[mountTypeOf(mount.mount).weaponType];
+                    if (int32_t{weapon.meanSpeed()} - closing == 0)
+                    {
+                        target->velocity.x = static_cast<int16_t>(target->velocity.x + 1);
+                        again = true;
+                    }
+                }
+            }
+        }
     }
 
     uint32_t theirsOf(const SimObject* object) const
@@ -1338,7 +1384,10 @@ public:
             {
                 trails += other->trail() != nullptr && get<uint32_t>(place + at::kTrailObject) == theirs ? 1 : 0;
             }
-            c.same(object->holds, get<int32_t>(theirs + at::kHolds) - trails, "a made object's counted references");
+            // (The original's object made counts the object list's reference from the start; the adding, led here,
+            // is this code's, which does not count it.)
+            c.same(object->holds, get<int32_t>(theirs + at::kHolds) - 1 - trails,
+                   "a made object's counted references");
         }
     }
 
@@ -1454,7 +1503,8 @@ public:
             c.same(theirsOf(guided->target.get()), get<uint32_t>(theirs + at::kGuidedTarget), "a guided body's target");
             c.same(theirsOf(guided->owner.get()), get<uint32_t>(theirs + at::kGuidedOwner), "a guided body's guide");
             c.same(o_.weapon(guided->weaponType), get<uint32_t>(theirs + at::kGuidedWeapon), "a guided body's weapon");
-            c.same(guided->motor, get<int32_t>(theirs + at::kGuidedMotor), "a guided body's motor");
+            c.same(o_.mapped(data::kMotorTablesAddress) + static_cast<uint32_t>(guided->motor),
+                   get<uint32_t>(theirs + at::kGuidedMotor), "a guided body's motor");
             c.same(guided->shooterId, get<uint16_t>(theirs + at::kGuidedShooter), "a guided body's shooter");
             compareCollision(guided->collision, theirs + at::kGuidedCollision, c);
         }
@@ -1681,6 +1731,10 @@ private:
         put(theirs + at::kHeading, u != nullptr ? u->heading : 0);
         put(theirs + at::kSpeed, object.speed);
         put(theirs + at::kVelocity, object.velocity);
+        if (u == nullptr)
+        {
+            put(theirs + at::kRates, static_cast<const Aircraft&>(object).rates);
+        }
     }
 
     void putSensor(const UnitSensor& sensor, uint32_t place, uint32_t owner)
@@ -2042,6 +2096,312 @@ TEST_CASE("unit fire, the original's: a contact engaged by a channel")
         const bool ours = channel.engage(w, u, *target);
         c.same(ours ? 1 : 0, taken, "taken");
         if (ours)
+        {
+            c.reached();
+        }
+        scene->compareAll(c);
+    }
+    c.check();
+}
+
+// ---- 2. A weapon mount ----
+
+namespace
+{
+// A mount of the scene with its unit, the launch delay it shares and its guide: a combat unit's own (guided by
+// itself), or now and then a SAM site's launcher (guided by one of the site's radars).
+struct MountPick
+{
+    GroundObject* owner = nullptr;
+    UnitMount* mount = nullptr;
+    size_t index = 0;
+    int32_t* launchDelay = nullptr;
+    uint32_t theirLaunchDelay = 0;
+    SimObject* guide = nullptr;
+};
+
+MountPick pickMount(Random& r, Scene& scene, bool sam)
+{
+    World& w = scene.world();
+    MountPick pick;
+    if (!sam)
+    {
+        GroundObject& u = scene.combatScene(r, Leaning{});
+        if (u.mountCount == 0)
+        {
+            return pick;
+        }
+        pick.owner = &u;
+        pick.index = u.firstMount + static_cast<size_t>(r.range(0, u.mountCount - 1));
+        pick.launchDelay = &u.launchDelay;
+        pick.theirLaunchDelay = scene.theirsOf(&u) + at::kCombatLaunchDelay;
+    }
+    else
+    {
+        GroundObject& site = scene.samScene(r);
+        std::vector<GroundObject*> launchers;
+        for (int32_t i = 0; i < site.launcherCount; ++i)
+        {
+            if (site.launchers[static_cast<size_t>(i)] != nullptr)
+            {
+                launchers.push_back(site.launchers[static_cast<size_t>(i)]);
+            }
+        }
+        if (launchers.empty())
+        {
+            return pick;
+        }
+        pick.owner = launchers[static_cast<size_t>(r.range(0, static_cast<int32_t>(launchers.size()) - 1))];
+        pick.index = pick.owner->firstMount;
+        pick.launchDelay = &site.launchDelay;
+        pick.theirLaunchDelay = scene.theirsOf(&site) + at::kSiteLaunchDelay;
+        for (int32_t i = 0; i < site.radarCount && pick.guide == nullptr; ++i)
+        {
+            pick.guide = r.chance(70) ? site.radars[static_cast<size_t>(i)] : nullptr;
+        }
+    }
+    pick.mount = &w.unitMount(pick.index);
+    return pick;
+}
+} // namespace
+
+TEST_CASE("unit fire, the original's: a mount given a target and none")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0x6173u);
+    Comparison c("a mount's target given");
+    for (int n = 0; n < kScenes; ++n)
+    {
+        scene->begin(r);
+        const MountPick pick = pickMount(r, *scene, r.chance(30));
+        if (pick.mount == nullptr)
+        {
+            continue;
+        }
+        SimObject* target = r.chance(70) ? scene->anyTarget(r) : nullptr;
+        scene->publish();
+        c.call();
+        bool fault = false;
+        call(*scene, kMountSetTarget, scene->mountAt(pick.index), {scene->theirsOf(target)}, c, fault);
+        if (fault)
+        {
+            continue;
+        }
+        c.reached();
+        pick.mount->giveTarget(target);
+        scene->compareAll(c);
+    }
+    c.check();
+}
+
+TEST_CASE("unit fire, the original's: a gun's and a launcher's aim")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0xA1F00u);
+    Comparison gun("a gun's aim");
+    Comparison launcher("a launcher's aim");
+    for (int n = 0; n < kScenes * 3; ++n)
+    {
+        scene->begin(r);
+        const MountPick pick = pickMount(r, *scene, r.chance(25));
+        if (pick.mount == nullptr)
+        {
+            continue;
+        }
+        World& w = scene->world();
+        SimObject* target = scene->anyTarget(r);
+        if (target == nullptr)
+        {
+            continue;
+        }
+        pick.mount->target.set(target);
+        scene->publish();
+        const uint32_t theirs = scene->mountAt(pick.index);
+        bool fault = false;
+        if (pick.mount->isGun(w))
+        {
+            gun.call();
+            std::array<int16_t, 4> direction{0x1111, 0x2222, 0x3333, 0};
+            std::array<int32_t, 3> muzzle{0x11111, 0x22222, 0x33333};
+            const uint32_t life =
+                call(*scene, kMountAimGun, theirs, {address(direction.data()), address(muzzle.data())}, gun, fault);
+            if (fault)
+            {
+                continue;
+            }
+            Vector3s ours{0x1111, 0x2222, 0x3333};
+            Vector3i place{0x11111, 0x22222, 0x33333};
+            const int32_t lead = pick.mount->aimGun(w, *pick.owner, ours, place);
+            gun.same(lead, static_cast<int32_t>(life), "the shell's life");
+            if (lead != 0)
+            {
+                gun.reached();
+            }
+            gun.same(ours.x, direction[0], "the gun's aim");
+            gun.same(ours.y, direction[1], "the gun's aim");
+            gun.same(ours.z, direction[2], "the gun's aim");
+            gun.same(place.x, muzzle[0], "the muzzle");
+            gun.same(place.y, muzzle[1], "the muzzle");
+            gun.same(place.z, muzzle[2], "the muzzle");
+            scene->compareAll(gun);
+        }
+        else
+        {
+            launcher.call();
+            std::array<int16_t, 4> direction{0x1111, 0x2222, 0x3333, 0};
+            const uint32_t lead = call(*scene, kMountAimMissile, theirs, {address(direction.data())}, launcher, fault);
+            if (fault)
+            {
+                continue;
+            }
+            Vector3s ours{0x1111, 0x2222, 0x3333};
+            const int32_t steps = pick.mount->aimLauncher(w, *pick.owner, ours);
+            launcher.same(steps, static_cast<int32_t>(lead), "the lead");
+            if (steps != 0)
+            {
+                launcher.reached();
+            }
+            launcher.same(ours.x, direction[0], "the launcher's aim");
+            launcher.same(ours.y, direction[1], "the launcher's aim");
+            launcher.same(ours.z, direction[2], "the launcher's aim");
+            scene->compareAll(launcher);
+        }
+    }
+    gun.check();
+    launcher.check();
+}
+
+TEST_CASE("unit fire, the original's: a gun's and a launcher's fire")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0xF14Eu);
+    Comparison gun("a gun's fire");
+    Comparison launcher("a launcher's fire");
+    uint64_t launches = 0;
+    uint64_t shells = 0;
+    uint64_t reloads = 0;
+    for (int n = 0; n < kScenes * 6; ++n)
+    {
+        scene->begin(r);
+        World& w = scene->world();
+        // A launch only at a clock whose low 4 bits are 0: mostly such a clock.
+        if (r.chance(80))
+        {
+            w.clock &= ~0xFu;
+        }
+        const MountPick pick = pickMount(r, *scene, r.chance(35));
+        if (pick.mount == nullptr)
+        {
+            continue;
+        }
+        SimObject* target = scene->anyTarget(r);
+        if (target == nullptr)
+        {
+            continue;
+        }
+        UnitMount& mount = *pick.mount;
+        mount.target.set(target);
+        if (r.chance(70))
+        {
+            mount.countdown = r.range(-3, 0);
+            *pick.launchDelay = r.range(-2, 0);
+        }
+        if (r.chance(30))
+        {
+            mount.rounds = 1; // the last round: the reload
+        }
+        if (r.chance(60))
+        {
+            // Within a few km.
+            target->pose.position = {pick.owner->pose.position.x + r.range(-160000, 160000),
+                                     pick.owner->pose.position.y + r.range(0, 60000),
+                                     pick.owner->pose.position.z + r.range(-160000, 160000)};
+            target->poseFine.position = positionToFine(target->pose.position);
+        }
+        scene->publish();
+        Comparison& c = mount.isGun(w) ? gun : launcher;
+        c.call();
+        uint32_t theirShot = 0xFEEDu;
+        bool fault = false;
+        const uint32_t wait =
+            call(*scene, kMountFire, scene->mountAt(pick.index),
+                 {address(&theirShot), pick.theirLaunchDelay, scene->theirsOf(pick.guide)}, c, fault);
+        if (fault)
+        {
+            continue;
+        }
+        SimObject* shot = reinterpret_cast<SimObject*>(uintptr_t{0xFEED});
+        const int32_t ours = mount.fire(w, *pick.owner, *pick.launchDelay, pick.guide, shot);
+        c.same(ours, static_cast<int32_t>(wait), "the wait");
+        const bool made = !told().added.empty();
+        if (made || ours != 0)
+        {
+            c.reached();
+            launches += mount.isGun(w) ? 0 : 1;
+            shells += mount.isGun(w) ? 1 : 0;
+            reloads += w.events.first() != nullptr ? 1 : 0;
+        }
+        scene->compareAll(c);
+        c.same(shot == reinterpret_cast<SimObject*>(uintptr_t{0xFEED}) ? 0xFEEDu : scene->theirsOf(shot), theirShot,
+               "the shot");
+    }
+    MESSAGE("fire: " << launches << " launches, " << shells << " shells or bursts, " << reloads << " reloads asked");
+    gun.check();
+    launcher.check();
+    CHECK(launches > 0);
+    CHECK(reloads > 0);
+}
+
+TEST_CASE("unit fire, the original's: a mount's reload")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0x4E10Au);
+    Comparison c("a mount's reload");
+    for (int n = 0; n < kScenes; ++n)
+    {
+        scene->begin(r);
+        const MountPick pick = pickMount(r, *scene, r.chance(30));
+        if (pick.mount == nullptr)
+        {
+            continue;
+        }
+        World& w = scene->world();
+        MountReload reload;
+        reload.unit = r.chance(80) ? pick.owner->id : static_cast<uint16_t>(r.range(0x900, 0xFFF));
+        reload.mount = pick.index;
+        reload.going = true;
+        scene->publish();
+        const uint32_t theirs = scene->alloc(0x12);
+        put(theirs, scene->original().mapped(kMountReloadClass));
+        put(theirs + at::kReloadUnit, reload.unit);
+        put(theirs + at::kReloadMount, scene->mountAt(pick.index));
+        c.call();
+        bool fault = false;
+        const uint32_t again = call(*scene, kMountReloadRun, theirs, {}, c, fault);
+        if (fault)
+        {
+            continue;
+        }
+        const uint32_t ours = reload.run(w);
+        c.same(ours, again, "run again");
+        c.same(0, reload.going ? 1 : 0, "the reload's slot free");
+        if (w.objects.find(reload.unit) != nullptr)
         {
             c.reached();
         }
