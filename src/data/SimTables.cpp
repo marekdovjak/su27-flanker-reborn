@@ -270,6 +270,41 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         const auto word = [&bytes](size_t at) { return static_cast<int16_t>((*bytes)[at] | (*bytes)[at + 1] << 8); };
         tables.smokeOffsets[i] = {word(0), word(2), word(4)};
     }
+    for (size_t i = 0; i < tables.engineNozzles.size(); ++i)
+    {
+        const std::optional<std::span<const uint8_t>> bytes =
+            image->bytesAt(kEngineNozzlesAddress + static_cast<uint32_t>(6 * i), 6);
+        if (!bytes)
+        {
+            return std::nullopt;
+        }
+        const auto word = [&bytes](size_t at) { return static_cast<int16_t>((*bytes)[at] | (*bytes)[at + 1] << 8); };
+        tables.engineNozzles[i] = {word(0), word(2), word(4)};
+    }
+    for (size_t i = 0; i < tables.seatMotions.size(); ++i)
+    {
+        const uint32_t at = kSeatMotionsAddress + static_cast<uint32_t>(0x10 * i);
+        const std::optional<std::span<const uint8_t>> bytes = image->bytesAt(at, 10);
+        if (!bytes)
+        {
+            return std::nullopt;
+        }
+        const auto byte = [&bytes](size_t n) { return static_cast<uint32_t>((*bytes)[n]); };
+        const auto wide = [&byte](size_t n)
+        { return static_cast<int32_t>(byte(n) | byte(n + 1) << 8 | byte(n + 2) << 16 | byte(n + 3) << 24); };
+        tables.seatMotions[i] = {wide(0), wide(4), static_cast<int16_t>(byte(8) | byte(9) << 8)};
+    }
+    for (size_t i = 0; i < tables.collisionPoints.size(); ++i)
+    {
+        const std::optional<std::span<const uint8_t>> bytes =
+            image->bytesAt(kCollisionPointsAddress + static_cast<uint32_t>(6 * i), 6);
+        if (!bytes)
+        {
+            return std::nullopt;
+        }
+        const auto word = [&bytes](size_t at) { return static_cast<int16_t>((*bytes)[at] | (*bytes)[at + 1] << 8); };
+        tables.collisionPoints[i] = {word(0), word(2), word(4)};
+    }
     for (size_t i = 0; i < kCloudKinds; ++i)
     {
         const std::optional<uint32_t> kind = wordAt(*image, kCloudKindsAddress + static_cast<uint32_t>(i * 4));

@@ -1,6 +1,6 @@
 // What the weapons in the air have in common (.claude/docs/weapons.md): the weapon type, who fired it, the collision
-// check, and the one place where they go off. The shells and rockets are sim/Shell.h, the bombs sim/Bomb.h, the
-// missiles sim/Missile.h; the flight's slots for them all sim/WeaponStore.h.
+// check, and the one place where they go off. The shells and rockets are sim/Shell.h, the bombs sim/DropBody.h,
+// the missiles sim/GuidedBody.h; the flight's slots for them all sim/WeaponStore.h.
 #pragma once
 
 #include "core/Pose.h"
@@ -13,6 +13,8 @@ namespace reborn::sim
 
 class World;
 class Shell;
+class DropBody;
+class GuidedBody;
 
 class Weapon : public MovingObject
 {
@@ -23,6 +25,14 @@ public:
     }
     // The weapon it is, else null.
     virtual const Shell* shell() const
+    {
+        return nullptr;
+    }
+    virtual const DropBody* dropBody() const
+    {
+        return nullptr;
+    }
+    virtual const GuidedBody* guidedBody() const
     {
         return nullptr;
     }
@@ -53,8 +63,7 @@ struct WentOff
 };
 
 // A weapon goes off: `source` with `warhead` at `at` (its own position or its target's), on the object `hit` (null:
-// none). THE SEAM TO THE HITS: the explosion and its damage (M6c step 7) belong here; until then it is only noted
-// (World::wentOff).
+// none): noted in World::wentOff, then the explosion and its damage (sim/Hits.h).
 void weaponGoesOff(World& world, SimObject& source, core::fixed::Vector3i& at, const data::Warhead& warhead,
                    SimObject* hit);
 

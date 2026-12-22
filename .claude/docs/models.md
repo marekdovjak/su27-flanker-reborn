@@ -15,7 +15,7 @@ models: `render-classic.md` "The objects"). The time of day computed from the ke
 ## Scope
 
 Owns: the models' format and its checks, the symbols' format, the tables of `FSIM.LBB` named below, the time of day's
-keys and windows and the choice of keys, the HUD's layout. Does not own: where a file is found (`lbb.md`), `FSIM.LBB` as
+keys and windows and the choice of keys, the HUD's layout, the gun's range rings and the helmet's glyph. Does not own: where a file is found (`lbb.md`), `FSIM.LBB` as
 a PE file and the simulation's tables (`data.md` "FSIM.LBB as data"), the object kinds that name the models (`data.md`
 "The object kinds"), the map blocks and their cells' objects (`map.md`), the palette and the pictures (`pictures.md`),
 drawing any of it (`render-classic.md`, `scene.md`).
@@ -28,7 +28,8 @@ drawing any of it (`render-classic.md`, `scene.md`).
 - `src/data/PictureTables.h`, `src/data/PictureTables.cpp` — the picture's tables of `FSIM.LBB`.
 - `src/data/TimeOfDay.h`, `src/data/TimeOfDay.cpp` — the time of day's tables, a key's file, the keys around a time,
   the flags of a time.
-- `src/data/HudLayout.h`, `src/data/HudLayout.cpp` — `hsu27hud.dat`.
+- `src/data/HudLayout.h`, `src/data/HudLayout.cpp` — `hsu27hud.dat`; the names of `hrdist.dat` and `hhelmet.dat`
+  (read by `src/scene/OverlayData.cpp`).
 - `tests/unit/data/ModelTests.cpp`, `tests/unit/data/PictureDataTests.cpp` — files written by the tests, whole and
   damaged; every platform.
 - `tests/unit/data/PictureDataGameTests.cpp` — the game's own (the desktop, with the game).
@@ -222,6 +223,16 @@ the HUD's centre, y down. Offsets count from 4 bytes before the file's first byt
 `HudLayout::open` refuses a file shorter than the words (`CutShort`), a glyph the layout names (not 0) whose offset is
 before the file or that does not read as a symbol (`Glyph`, `badOffset()` the word naming it), and an aircraft symbol
 past the file or of a count below 0 (`Shape`).
+
+## The gun's range rings and the helmet's glyph
+
+Both in `FS.LBB`, symbols as the HUD's; **read**, and every glyph reads (**verified** 2026-12-22, as the
+overlay's data are loaded: a damaged one is refused).
+
+- `hrdist.dat` (1,462 bytes): thirteen 16-bit offsets, counted from 4 bytes before the file's first byte, and the
+  glyphs: a cross with an arc that grows clockwise from the top with the range, none in the first, the whole circle in
+  the last. `scene.md` "The HUD" says which is drawn.
+- `hhelmet.dat` (1,323 bytes): one symbol, 103 × 101 pixels, its hot point in the middle: the helmet's sight.
 
 ## Tests
 

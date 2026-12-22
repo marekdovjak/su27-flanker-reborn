@@ -3,10 +3,12 @@
 // lists, its levels as their ends, its colour entries, a decal's layer, a smooth face's corners' normals, its part and
 // shadow); an object drawn as its model at the level its distance chooses, its part posed (the pivot where classic's
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
-// shadow by day; the shades of every colour word within classic's ramp, the brightest at its top.
+// shadow by day; a trail begun at its object as drawn (the smooth motion's pose too), the ring's places ahead left out;
+// the shades of every colour word within classic's ramp, the brightest at its top.
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
+#include "render/modern/SmoothMotion.h"
 
 #include "core/Pose.h"
 #include "core/X86.h"
@@ -14,6 +16,7 @@
 #include "scene/FrameSnapshot.h"
 #include "scene/ObjectModels.h"
 #include "sim/SimObject.h"
+#include "sim/Trail.h"
 #include "unit/Test.h"
 
 #include <array>
@@ -288,6 +291,7 @@ Shared& shared()
         {
             made->tables.colourRamps[i] = static_cast<uint8_t>(i);
         }
+        made->tables.fillPatterns[14] = {0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF}; // a new trail's
         made->tables.fillPatterns[8] = {0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A, 0x05, 0x0A};
         made->meshes.build(made->models, nullptr, nullptr);
     }
@@ -601,6 +605,145 @@ TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects t
     g.snapshot.objects[0].flags = 0;
     objects.build(g.snapshot, camera640(g.snapshot));
     CHECK_FALSE(objects.draws().empty());
+}
+
+namespace
+{
+constexpr int32_t kStepWay = 640; // world units a step
+
+// An object flying along x at kStepWay a step, at `clock` steps of it, and its trail as the simulation's ring has it in
+// the phase `phase` of its 4 steps: at an offset (-184, 0, 464) the places where the offset's point is a step after
+// each was last written (the newest a step ahead), without one where the object was. Each rounded down as the ring's are.
+void trailSnapshot(scene::FrameSnapshot& s, int32_t clock, int32_t phase, bool offset)
+{
+    place(s, 6400, 3);
+    s.step = s.picture = static_cast<uint32_t>(clock);
+    s.stepClock = static_cast<uint32_t>(clock);
+    s.timeSteps = clock;
+    s.timeMs = (int64_t{clock} * 1000 + 15) / 16;
+    s.objectCount = 2;
+    s.objects[0] = scene::DrawnObject{};
+    s.objects[0].id = 2;
+    s.objects[0].afterGround = true;
+    s.objects[0].trail = 0;
+    scene::DrawnObject& o = s.objects[1];
+    o.id = 1;
+    o.kind = kKind;
+    o.pose.axes = fixed::identityAxes();
+    o.pose.position = {(clock - 1000) * kStepWay, 0, 0};
+    o.drawn = o.pose;
+    o.velocity = {static_cast<int16_t>(kStepWay), 0, 0};
+    s.trailCount = 1;
+    scene::DrawnTrail& t = s.trails[0];
+    t = scene::DrawnTrail{};
+    t.position = {4096, 0, 0};
+    t.kind = offset ? uint8_t{reborn::sim::kTrailOffset} : uint8_t{0};
+    t.widthShift = 2;
+    t.colour = 9;
+    t.steps = static_cast<uint32_t>(400 + phase);
+    t.head = 10;
+    t.tail = 20;
+    t.followed = 1;
+    if (offset)
+    {
+        t.offset = {-23, 0, 58};
+    }
+    for (int32_t i = 0; i <= 10; ++i)
+    {
+        const int32_t back = i == 0 ? 0 : phase + 1 + 4 * (i - 1); // the steps since its last write
+        const int32_t x = o.pose.position.x - back * kStepWay + (offset ? kStepWay - 184 : 0);
+        t.points[static_cast<size_t>(10 + i)] = {static_cast<int16_t>((x - 4096) >> 3), 0,
+                                                 static_cast<int16_t>(offset ? 58 : 0)};
+    }
+}
+
+// The middle of the ribbon's end at vertices `a` and `b`, in the world.
+modern::Vec3 middle(const modern::ModernObjects& objects, const modern::ModernCamera& camera, size_t a, size_t b)
+{
+    const modern::Vec3& p = objects.trailVertices()[a].at;
+    const modern::Vec3& q = objects.trailVertices()[b].at;
+    return {(p.x + q.x) / 2 + static_cast<float>(camera.position.x),
+            (p.y + q.y) / 2 + static_cast<float>(camera.position.y),
+            (p.z + q.z) / 2 + static_cast<float>(camera.position.z)};
+}
+} // namespace
+
+TEST_CASE("modern objects: a trail begins at its object as drawn, the ring's places not behind it left out")
+{
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    for (int32_t phase = 0; phase < 4; ++phase)
+    {
+        // At an offset: the newest place a step ahead left out, and at phase 0 the one at the start.
+        trailSnapshot(g.snapshot, 1000, phase, true);
+        const modern::ModernCamera camera = camera640(g.snapshot);
+        objects.build(g.snapshot, camera);
+        REQUIRE(objects.trailVertices().size() == static_cast<size_t>(phase == 0 ? 9 : 10) * 6);
+        modern::Vec3 begin = middle(objects, camera, 0, 1);
+        CHECK(closeTo(begin.x, -184.0f, 0.1f));
+        CHECK(closeTo(begin.y, 0.0f, 0.1f));
+        CHECK(closeTo(begin.z, 464.0f, 0.1f));
+        CHECK(objects.trailVertices()[0].share > 0.0f);
+        const modern::Vec3 next = middle(objects, camera, 2, 5);
+        CHECK(closeTo(next.x, -184.0f - static_cast<float>((phase == 0 ? 4 : phase) * kStepWay), 13.0f));
+
+        // Let go: the ring's newest place as it is.
+        g.snapshot.trails[0].followed = -1;
+        objects.build(g.snapshot, camera);
+        REQUIRE(objects.trailVertices().size() == 60);
+        begin = middle(objects, camera, 0, 1);
+        CHECK(closeTo(begin.x, static_cast<float>(kStepWay) - 184.0f, 13.0f));
+
+        // Without an offset: from the object itself, its newest place (there too) left out.
+        trailSnapshot(g.snapshot, 1000, phase, false);
+        objects.build(g.snapshot, camera);
+        REQUIRE(objects.trailVertices().size() == 60);
+        begin = middle(objects, camera, 0, 1);
+        CHECK(closeTo(begin.x, 0.0f, 0.1f));
+        CHECK(closeTo(begin.z, 0.0f, 0.1f));
+        CHECK(closeTo(middle(objects, camera, 2, 5).x, -static_cast<float>((phase + 1) * kStepWay), 13.0f));
+    }
+    // An object standing still: no way to be ahead on, every place kept.
+    trailSnapshot(g.snapshot, 1000, 1, false);
+    g.snapshot.objects[1].velocity = {};
+    objects.build(g.snapshot, camera640(g.snapshot));
+    CHECK(objects.trailVertices().size() == 66);
+}
+
+TEST_CASE("modern objects: a trail begins at the smooth motion's pose, between the steps too")
+{
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    objects.setModels(&g.models, &g.meshes, &g.tables);
+    objects.setMap(nullptr);
+    objects.setSettings(modern::ObjectSettings{1, 1, 3});
+    for (const modern::SmoothWay way : {modern::SmoothWay::Interpolate, modern::SmoothWay::Predict})
+    {
+        modern::SmoothMotion& motion = *new modern::SmoothMotion();
+        motion.setWay(way);
+        for (int32_t step = 0; step < 3; ++step)
+        {
+            trailSnapshot(g.snapshot, 1000 + step, step, true);
+            motion.takeFrame(g.snapshot);
+        }
+        for (const int64_t since : {int64_t{0}, int64_t{20000}, int64_t{45000}})
+        {
+            motion.refresh(g.snapshot, since);
+            REQUIRE(motion.report().smoothed);
+            const modern::ModernCamera camera = camera640(g.snapshot);
+            objects.build(g.snapshot, camera, &motion);
+            REQUIRE(!objects.trailVertices().empty());
+            const float drawn = static_cast<float>(motion.object(1).position.x);
+            const modern::Vec3 begin = middle(objects, camera, 0, 1);
+            CHECK(closeTo(begin.x, drawn - 184.0f, 0.2f));
+            CHECK(closeTo(begin.z, 464.0f, 0.1f));
+            CHECK(middle(objects, camera, 2, 5).x < begin.x - static_cast<float>(kStepWay) / 4.0f + 0.2f);
+        }
+        delete &motion;
+    }
 }
 
 TEST_CASE("modern objects: the shades within classic's ramp, the brightest at the ramp's top")

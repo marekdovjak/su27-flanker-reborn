@@ -2,6 +2,8 @@
 // weaponStore, World::newShell and its like.
 #pragma once
 
+#include "sim/DropBody.h"
+#include "sim/GuidedBody.h"
 #include "sim/Shell.h"
 
 #include <array>
@@ -23,11 +25,15 @@ struct WeaponStore
 {
     // This code's limits (the original's: its memory). A gun fires a shell each step and a shell lives 9 s.
     static constexpr size_t kMaxShells = 2048;
+    static constexpr size_t kMaxDropBodies = 256;
+    static constexpr size_t kMaxGuidedBodies = 256;
 
     // A new flight: every slot free.
     void reset();
 
     WeaponSlots<Shell, kMaxShells> shells;
+    WeaponSlots<DropBody, kMaxDropBodies> dropBodies;
+    WeaponSlots<GuidedBody, kMaxGuidedBodies> guidedBodies;
 };
 
 } // namespace reborn::sim

@@ -109,7 +109,10 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the sides' kinds | `0x465918` | three tables of 8 × 16-bit, by an object's side: the object kinds an aircraft's model's state words 10 and 11 name (its markings; SCE 1.5: 0, 324, 326, 327, 325 and 0, 120, 121, 308, 321) and a ground unit's word after its antennae (the third, at `0x465938`; SCE 1.5 the same as the first; **read** 2026-12-22); read where they lie, 0 past the image | `readSimTables` |
 | the clouds' kinds, the clouds' generator's first state | `0x47BA80`, `0x47BAA0` | 8 × 32-bit, 32-bit | `readSimTables` |
 | the T key's smoke trails' offsets | `0x4638C8` | 2 × {x, y, z} of 16 bits, 8 bytes apart: where the player's two smoke trails follow its aircraft, in its axes (SCE 1.5: (-185, 0, -464), (-185, 0, 464); `sim.md` "Trails") | `readSimTables` |
+| the engines' nozzles | `0x4638B8` | 2 × {x, y, z} of 16 bits: the left and the right engine's in the player's axes, where a burning engine's trail is (SCE 1.5: (-371, -32, -74), (-371, -32, 74); `flight-model.md` "The engines") | `readSimTables` |
 | the pictures' levels, fast time's first advance | `0x462BB0`, `0x462BA4` | 18 × {the period in ms, the spare ms, the times} (32-bit each), 32-bit ms (`sim.md` "The time loop") | `readSimTables` |
+| the ejection seat's motions | `0x465718` | 2 of `0x10` bytes, the seat's and its parachute's: the thrust and the rocket's steps (32 bits each), the drag (16 bits, `+8`; the rest not read) (`weapons.md` "The ejection seat") | `readSimTables` |
+| the player's collision points | `0x4638D8` | 5 × {x, y, z} of 16 bits: the points of the player's aircraft the collision's box test tries, in its axes (`weapons.md` "The collision's box test") | `readSimTables` |
 | the switches' effects | `0x463868` | 4 records of 3 × 32-bit: the drag, the lift and the pitch moment of the gear, the flaps, the air brake and the chute at their whole travel | `readSimTables` |
 | the thrust by Mach | `0x463928` | 8 rows of `0x14` bytes: the Mach number, then the military and the afterburner thrust, each a value and its slope per Mach (32-bit) | `readSimTables` |
 | the drag by Mach | `0x4639C8` | 15 rows of `0x1C` bytes: the Mach number, the zero-lift drag, the lift slope, the induced drag, each a value and its slope | `readSimTables` |
@@ -120,7 +123,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the default weather | `0x465770` | a weather record (`mission.md`) | `readSimTables` |
 | the picture's tables: the bands, the styles, the colour ramps, the default brightness, the dots, the fill patterns, the models' colours | `0x47BAC8`, `0x464830`, ... | `models.md` "The picture's tables" | `readPictureTables` |
 | the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
-| the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
+| the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the padlock's lowest pan by the pan across (5 points of two), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4631C8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
 
 The weapons' and the avionics' tables (M6c step 2): "The weapons' and the avionics' tables" below.
 
@@ -246,7 +249,7 @@ them: `sim.md` "AI aircraft" (**planned**). Speeds in an AI aircraft's speed's u
 | `0x4F` | 32 | read by nothing found |
 | `0x53` | 32 | the fuel at the start, in seconds |
 | `0x57` | 32 | the address of 8 × 16 bits: the largest speed by the height's band (the height `>> 16`, at most 7) |
-| `0x5F` | 32 | the address of 4 × 16 bits: the kinds of the pieces it breaks into (M6d) |
+| `0x5F` | 32 | the address of 4 × 16 bits: the kinds of the pieces it breaks into (`weapons.md` "An aircraft's destruction") |
 
 A file whose type's speeds or pieces do not read is refused. Tests: `tests/unit/data/SimTablesTests.cpp` (every field
 at its place, the speeds or the pieces outside the image) and, with the game, `GroundUnitTypesGameTests.cpp` (every

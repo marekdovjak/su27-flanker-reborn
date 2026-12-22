@@ -294,7 +294,15 @@ void Views::cockpitCommand(sim::World& world, uint8_t key)
     {
         return;
     }
-    const CockpitLookOut out = applyCockpitPan(cockpit, camera.rect, world.game.views.cockpitBottoms,
+    if (key == sim::kKeyNumStar)
+    {
+        padlockKey(world);
+    }
+    else if (key == kCommandLetGo || key == sim::kKeyNumSlash)
+    {
+        padlock.target.set(nullptr);
+    }
+    const CockpitLookOut out = applyCockpitPan(cockpit, camera.rect, world.game.views,
                                                (world.player.cockpit & sim::kCockpitEjected) != 0, kHudCentreY);
     if (out.fireControl)
     {
@@ -314,11 +322,10 @@ bool cockpitLookKey(CockpitViewState& cockpit, uint8_t key)
     case kCommandEnter:
         break;
     case kCommandLetGo:
-        // (The padlocked object let go too: with the padlock, M6c.)
         dropPadlock();
         break;
     case sim::kKeyNumStar:
-        // The padlock: planned with the fire control (M6c); then the pan is set again as after it.
+        // The padlock's choice is the views'; the pan is set again after it.
         break;
     case sim::kKeyNum7:
         x = x86::sub(x, int16_t{0x140});
@@ -382,7 +389,6 @@ bool cockpitLookKey(CockpitViewState& cockpit, uint8_t key)
         y = -0xF0;
         break;
     case sim::kKeyNumSlash:
-        // (The padlocked object let go too: with the padlock, M6c.)
         dropPadlock();
         break;
     default:
@@ -391,8 +397,8 @@ bool cockpitLookKey(CockpitViewState& cockpit, uint8_t key)
     return true;
 }
 
-CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect,
-                               const std::array<int16_t, data::kCockpitPanColumns>& bottoms, bool ejected, int16_t hudY)
+CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect, const data::ViewTables& tables, bool ejected,
+                               int16_t hudY)
 {
     int16_t& x = cockpit.lookX;
     int16_t& y = cockpit.lookY;
@@ -415,32 +421,53 @@ CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect,
     {
         y = 0x30C;
     }
-    // (A padlock evens the pan and keeps it above its floor: planned with the padlock, M6c.)
-    x = static_cast<int16_t>(x / 0x140);
-    bottom = bottoms[static_cast<size_t>(abs16(x))];
-    x = static_cast<int16_t>(x * 0x140);
-    if (y < 0)
+    if ((cockpit.state & kCockpitPadlockAny) != 0)
     {
-        if (y <= -0xA0)
+        y = static_cast<int16_t>(y & ~1);
+        x = static_cast<int16_t>(x & ~3);
+        // The floor, straight between its table's points.
+        const std::array<int16_t, 2 * data::kPadlockFloorPoints>& floor = tables.padlockFloor;
+        const int32_t across = abs16(x);
+        size_t at = 0;
+        while (at + 4 < floor.size() && floor[at + 2] < across)
         {
-            y = -0xF0;
+            at += 2;
         }
-        else if (x != 0)
+        const int32_t lowest =
+            mulDivInt(across - floor[at], floor[at + 3] - floor[at + 1], floor[at + 2] - floor[at]) + floor[at + 1];
+        if (y < lowest)
         {
-            y = 0;
-        }
-        else if (y == -0x50)
-        {
-            y = -0x59;
-        }
-        else
-        {
-            y = 0;
+            y = static_cast<int16_t>(lowest);
         }
     }
     else
     {
-        y = static_cast<int16_t>(y / 0xA0 * 0xA0);
+        x = static_cast<int16_t>(x / 0x140);
+        bottom = tables.cockpitBottoms[static_cast<size_t>(abs16(x))];
+        x = static_cast<int16_t>(x * 0x140);
+        if (y < 0)
+        {
+            if (y <= -0xA0)
+            {
+                y = -0xF0;
+            }
+            else if (x != 0)
+            {
+                y = 0;
+            }
+            else if (y == -0x50)
+            {
+                y = -0x59;
+            }
+            else
+            {
+                y = 0;
+            }
+        }
+        else
+        {
+            y = static_cast<int16_t>(y / 0xA0 * 0xA0);
+        }
     }
     if (abs16(x) >= 0x3C0 && y <= -0xDC)
     {
@@ -500,11 +527,14 @@ CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect,
 
 void Views::cockpitDraw(sim::World& world)
 {
-    // (The padlock first: planned, M6c.)
     const sim::SimObject* subject = world.objects.find(subjectId);
     if (subject == nullptr)
     {
         return;
+    }
+    if ((cockpit.state & kCockpitPadlockAny) != 0 || padlock.target.get() != nullptr)
+    {
+        padlockPicture(world, *subject);
     }
     const fixed::Pose& d = subject->drawn;
     fixed::Pose& pose = camera.pose;

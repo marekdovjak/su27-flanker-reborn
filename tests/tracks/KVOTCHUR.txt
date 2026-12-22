@@ -1,6 +1,5 @@
 # KVOTCHUR: the demo track KVOTCHUR.TRK played (FM10): the player leading three AI wingmen in formation, a landing
-# (M6a). 1857: the fourth, gone into the ground at step 1,850 (the destroyed mode), explodes: its pieces and the
-# explosion's effects join the object list (M6d). Without them the whole track agrees, the two wingmen's landings and
-# the player's navigation from step 1,990 (M6c step 3) included.
+# (M6a). 9766: the whole track: the fourth goes into the ground from step 1,850 and explodes at 1,857 (M6d step 1), the
+# player's navigation from step 1,990 (M6c step 3), the two other wingmen's landings.
 args --play KVOTCHUR.TRK
-until 1857
+until 9766

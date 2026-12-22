@@ -1,0 +1,8 @@
+# PINPOINT: PINPOINT.TRK played (FM10), compared before step 722, where the guided bomb leaves (the released weapons:
+# M6c step 5; `until` rises with them). The pictures' ratchet (verification.md "The pictures' ratchet"), never raised.
+# 2026-12-22, M6c step 9: 9 frames, the ground mode with the guided bomb in the cockpit, in the evening. The final
+# picture lacks the cockpit's instruments and its radar screen (M6e); the HUD's primitives are the original's.
+args --play PINPOINT.TRK
+until 722
+allow 0
+allow-final 19782

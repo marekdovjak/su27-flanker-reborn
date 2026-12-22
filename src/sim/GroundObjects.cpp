@@ -18,6 +18,7 @@ namespace
 constexpr uint8_t kUnitDestroyed = 0x80;    // a unit record destroyed before the mission: a wreck
 constexpr uint8_t kUnitByChance = 0x40;     // there by chance (7 in 8), its skill drawn
 constexpr uint8_t kUnitStaticObject = 0xFF; // a unit record's type: a ground object of its kind
+constexpr uint8_t kPassingRecord = 0xC;     // the record's flags of a passing ground object
 constexpr uint8_t kUnitTypes = 0x1E;        // the types below it are FSIM.LBB's ground unit types
 
 constexpr uint32_t kOwnFlags = 0xF800;     // an object's own flags (bits 11..15), never its kind's
@@ -224,16 +225,14 @@ void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int
     objectCount = 0;
     channelCount = 0;
     mountCount = 0;
-    full = false;
-    mapObjectsNotHeld = 0;
-    for (GroundObject& object : mapObjects)
+    for (size_t i = 0; i < passingCount; ++i)
     {
-        if (object.borrowedFrom != nullptr)
-        {
-            object.~GroundObject();
-            new (&object) GroundObject();
-        }
+        passing[i].holds = 0;
+        passing[i].borrowedFrom = nullptr;
     }
+    passingCount = 0;
+    passingNotMade = 0;
+    full = false;
 }
 
 GroundObject* GroundStore::newObject()
@@ -252,57 +251,19 @@ void GroundObject::released()
 {
     if (borrowedFrom == nullptr)
     {
-        return;
+        return; // the mission's: the store keeps it
     }
-    if (CellList* list = borrowedFrom->cell(cellZ, cellX, false); list != nullptr && cellIndex >= 0)
+    if (cellIndex >= 0)
     {
-        CellEntry& e = borrowedFrom->entry(*list, cellIndex);
-        e.object = nullptr;
-        e.health = static_cast<int16_t>(health);
+        if (const CellList* list = borrowedFrom->cell(cellZ, cellX, false))
+        {
+            CellEntry& entry = borrowedFrom->entry(*list, cellIndex);
+            entry.object = nullptr;
+            entry.health = static_cast<int16_t>(health);
+        }
     }
+    cellIndex = -1;
     borrowedFrom = nullptr;
-}
-
-GroundObject* heldGroundObject(World& world, const NearestGround& nearest)
-{
-    if (nearest.object != nullptr || nearest.entry == nullptr)
-    {
-        return nearest.object;
-    }
-    for (GroundObject& slot : world.groundStore->mapObjects)
-    {
-        if (slot.borrowedFrom != nullptr)
-        {
-            continue;
-        }
-        slot.~GroundObject();
-        GroundObject* object = new (&slot) GroundObject();
-        CellEntry& e = *nearest.entry;
-        data::UnitRecord record{};
-        record.type = kUnitStaticObject;
-        record.x = nearest.position.x;
-        record.y = nearest.position.y;
-        record.z = nearest.position.z;
-        record.heading = static_cast<uint16_t>(e.heading);
-        place(world, *object, e.kind, record);
-        object->flags = (uint32_t{kindOf(world, e.kind).flags} & ~kOwnFlags) | kObjectOnGround | kObjectAlive;
-        object->health = e.health;
-        object->heading = e.heading;
-        const int32_t back = x86::neg(int32_t{e.heading});
-        turnHeading(world.game.trigTables(), object->pose.axes, back);
-        if (world.version < data::MissionVersion::FM15)
-        {
-            turnHeading(world.game.trigTables(), object->pose.axes, back);
-        }
-        object->cellZ = nearest.cellZ;
-        object->cellX = nearest.cellX;
-        object->cellIndex = nearest.index;
-        object->borrowedFrom = &world.groundStore->cells;
-        e.object = object;
-        return object;
-    }
-    ++world.groundStore->mapObjectsNotHeld;
-    return nullptr;
 }
 
 bool GroundStore::newChannels(size_t count, uint16_t& first)
@@ -335,6 +296,24 @@ bool GroundStore::newMounts(size_t count, uint16_t& first)
     }
     mountCount += count;
     return true;
+}
+
+GroundObject* GroundStore::newPassing()
+{
+    size_t slot = 0;
+    while (slot < passingCount && passing[slot].borrowedFrom != nullptr)
+    {
+        ++slot;
+    }
+    if (slot == passing.size())
+    {
+        ++passingNotMade;
+        return nullptr;
+    }
+    passingCount = slot == passingCount ? passingCount + 1 : passingCount;
+    GroundObject* object = &passing[slot];
+    object->~GroundObject();
+    return new (object) GroundObject();
 }
 
 bool GroundObject::hasSensor() const
@@ -387,6 +366,7 @@ void updateCell(World& world, GroundObject& object)
     }
     CellEntry& e = world.groundStore->cells.entry(*list, object.cellIndex);
     const data::ObjectKind& k = kindOf(world, object.kind);
+    list->changed = true;
     e.heading = static_cast<int16_t>(object.heading);
     e.kind = static_cast<uint16_t>(object.kind);
     e.health = static_cast<int16_t>(object.health);
@@ -395,6 +375,109 @@ void updateCell(World& world, GroundObject& object)
     object.poseFine.position = positionToFine(object.pose.position);
     const uint32_t kindFlags = k.flags;
     object.flags = ((object.flags ^ kindFlags) & kOwnFlags) ^ kindFlags;
+}
+
+void leaveCell(World& world, GroundObject& object)
+{
+    if (object.cellIndex < 0)
+    {
+        return;
+    }
+    MapCells& cells = world.groundStore->cells;
+    if (CellList* list = cells.cell(object.cellZ, object.cellX, true))
+    {
+        cells.remove(*list, object.cellIndex);
+    }
+    object.cellIndex = -1;
+}
+
+void detachCell(World& world, GroundObject& object)
+{
+    if (object.cellIndex < 0)
+    {
+        return;
+    }
+    MapCells& cells = world.groundStore->cells;
+    if (const CellList* list = cells.cell(object.cellZ, object.cellX, true))
+    {
+        cells.entry(*list, object.cellIndex).object = nullptr;
+    }
+}
+
+namespace
+{
+// A passing ground object made of an entry without an object, at its place in the world, and tied to it.
+GroundObject* newPassingObject(World& world, CellEntry& entry, const Vector3i& at, uint16_t cellZ, uint16_t cellX,
+                               int32_t index)
+{
+    GroundObject* object = world.groundStore->newPassing();
+    if (object == nullptr)
+    {
+        return nullptr;
+    }
+    data::UnitRecord record{};
+    record.flags = kPassingRecord;
+    record.type = kUnitStaticObject;
+    record.kind = entry.kind;
+    record.x = at.x;
+    record.y = at.y;
+    record.z = at.z;
+    record.heading = static_cast<uint16_t>(entry.heading);
+    place(world, *object, entry.kind, record);
+    object->health = entry.health;
+    object->heading = entry.heading;
+    // (Its drawn pose keeps the first turn; the original's slip below FM15: turned back twice.)
+    const int32_t back = x86::neg(int32_t{entry.heading});
+    turnHeading(world.game.trigTables(), object->pose.axes, back);
+    if (world.version < data::MissionVersion::FM15)
+    {
+        turnHeading(world.game.trigTables(), object->pose.axes, back);
+    }
+    object->cellZ = cellZ;
+    object->cellX = cellX;
+    object->cellIndex = index;
+    object->borrowedFrom = &world.groundStore->cells;
+    entry.object = object;
+    return object;
+}
+} // namespace
+
+GroundObject* holdGroundObject(World& world, const GroundQuery& query)
+{
+    CellEntry& entry = query.entry();
+    GroundObject* object = entry.object;
+    if (object == nullptr)
+    {
+        object = newPassingObject(world, entry, query.entryPosition(), query.blockZ(), query.blockX(), query.index());
+    }
+    if (object != nullptr)
+    {
+        holdGroundObject(*object);
+    }
+    return object;
+}
+
+GroundObject* heldGroundObject(World& world, const NearestGround& nearest)
+{
+    if (nearest.object != nullptr || nearest.entry == nullptr)
+    {
+        return nearest.object;
+    }
+    return newPassingObject(world, *nearest.entry, nearest.position, nearest.cellZ, nearest.cellX, nearest.index);
+}
+
+void holdGroundObject(GroundObject& object)
+{
+    object.holds = static_cast<uint16_t>(object.holds + 1);
+}
+
+void releaseGroundObject(GroundObject& object)
+{
+    object.holds = static_cast<uint16_t>(object.holds - 1);
+    if (object.holds == 0)
+    {
+        object.released();
+    }
 }
 
 void addGroundObject(World& world, GroundObject& object)
@@ -567,8 +650,7 @@ void GroundObject::samSiteScan(World& world)
         // reported place is within half its sensor's track range and beyond its nearest.
         const SideContacts* table = world.contacts.peek(side);
         const uint8_t sensorType = world.game.groundUnits.types[type].sensor;
-        if ((world.clock & 0x7F) != 0 || table == nullptr ||
-            sensorType >= world.game.groundUnits.radarTypes.size())
+        if ((world.clock & 0x7F) != 0 || table == nullptr || sensorType >= world.game.groundUnits.radarTypes.size())
         {
             return;
         }
@@ -693,6 +775,15 @@ StepResult GroundObject::samSiteStep(World& world)
         if (GroundObject* radar = radars[static_cast<size_t>(i)]; radar != nullptr && radar->channelCount > 0)
         {
             channelTrack(world.unitChannel(radar->firstChannel));
+        }
+    }
+    // A radar no longer in the world let go (its slots' launchers freed first: M6b).
+    for (int32_t i = 0; i < radarCount; ++i)
+    {
+        GroundObject*& radar = radars[static_cast<size_t>(i)];
+        if (radar != nullptr && (radar->flags & kObjectAlive) == 0)
+        {
+            radar = nullptr;
         }
     }
     // (The radars' targets: the launchers chosen, the launches: M6b.)

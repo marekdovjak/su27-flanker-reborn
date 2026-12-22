@@ -13,6 +13,7 @@
 #include "sim/GameData.h"
 #include "sim/Ground.h"
 #include "sim/GroundObjects.h"
+#include "sim/Hits.h"
 #include "sim/Input.h"
 #include "sim/Keys.h"
 #include "sim/MapCells.h"
@@ -82,6 +83,10 @@ struct LoadOptions
     // The weapons' slots (reset by the load; the caller's, while the world is used). None: no weapon is made (each
     // counted in World::weaponsNotMade).
     WeaponStore* weaponStore = nullptr;
+    // What the hits keep (reset by the load; the caller's, while the world is used). None: no hit and no crater is
+    // kept, no ground object is destroyed, no smoke plume and no ejection seat is made (each counted in
+    // World::hitsNotKept, destructionsNotMade, plumesNotMade and seatsNotMade).
+    HitStore* hitStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -268,8 +273,13 @@ public:
     // The weapons in the air: the load's LoadOptions::weaponStore (none: no weapon).
     WeaponStore* weaponStore = nullptr;
     WentOff wentOff; // the last weapon that went off (the tests': never read by the steps)
+    // What the hits keep: the load's LoadOptions::hitStore (none: nothing).
+    HitStore* hitStore = nullptr;
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
     std::array<Trail*, 2> playerSmoke{};
+    // The trail of each of the player's engines on fire, from its failure to its burning out (one cut by the speed is
+    // still the engine's: it gets no other).
+    std::array<Trail*, 2> engineTrails{};
     MessageQueue messages;
     EventList events;
     // The sides' contacts: a table per side, made as a unit or a flight group of the side is read.
@@ -299,6 +309,10 @@ public:
     uint32_t trailsNotMade = 0;  // trails past TrailStore's limit, or without a store
     uint32_t effectsNotMade = 0; // effects past EffectStore's limit, or without a store
     uint32_t weaponsNotMade = 0; // weapons past WeaponStore's limits, or without a store
+    uint32_t hitsNotKept = 0;    // hits and craters past HitStore's limits, or without a store; the same below
+    uint32_t destructionsNotMade = 0;
+    uint32_t plumesNotMade = 0;
+    uint32_t seatsNotMade = 0;
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -317,6 +331,17 @@ public:
     // A free slot of the weapon store's, by the same rule as an effect's; null when all are used or there is no store
     // (counted in weaponsNotMade).
     Shell* newShell();
+    DropBody* newDropBody();
+    GuidedBody* newGuidedBody();
+    // Called by the hits and the ejections: a free slot of the hit store's for a destruction (one with no object), a
+    // smoke plume or an ejection seat (one that has left the world), null when all are used or there is no store; a hit
+    // or a crater kept as the newest (each counted when there is no room or no store).
+    DestructionEvent* newDestruction();
+    AircraftDestructionEvent* newAircraftDestruction();
+    SmokePlume* newPlume();
+    EjectionSeat* newSeat();
+    void keepMapHit(const MapHit& hit);
+    void keepCrater(const Crater& crater);
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no
@@ -354,7 +379,7 @@ private:
     // the world (the original's counted reference keeps an object while a trail follows it).
     bool isFree(const SimObject& object) const;
     template <typename T, size_t kCount>
-    T* newWeapon(WeaponSlots<T, kCount> WeaponStore::*kindSlots);
+    T* newWeapon(WeaponSlots<T, kCount> WeaponStore::* kindSlots);
 
     void applyHeader(const data::MissionHeadRecord& missionHead);
     void createCloudLayer(uint32_t seed);

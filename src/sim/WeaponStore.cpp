@@ -25,6 +25,8 @@ void resetSlots(WeaponSlots<T, kCount>& slots)
 void WeaponStore::reset()
 {
     resetSlots(shells);
+    resetSlots(dropBodies);
+    resetSlots(guidedBodies);
 }
 
 } // namespace reborn::sim

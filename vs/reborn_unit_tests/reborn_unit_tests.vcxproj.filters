@@ -147,6 +147,18 @@
     <ClCompile Include="..\..\tests\unit\sim\EffectTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\WeaponsTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\EjectionSeatTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\HitsTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\HitsGameTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\FlightModelTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
@@ -211,6 +223,12 @@
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\HudWorldTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\HudModesTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\PadlockTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp">
@@ -312,6 +330,12 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\EffectOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\WeaponsOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\HitsOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
@@ -322,6 +346,12 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\HudOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\HudDrawOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\PadlockOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">

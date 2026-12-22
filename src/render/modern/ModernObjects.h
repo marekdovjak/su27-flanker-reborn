@@ -237,7 +237,16 @@ private:
     };
 
     void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
-    void trail(const scene::DrawnTrail& trail, const ModernCamera& camera);
+    // Where a trail begins: its offset's place on the object it follows as the picture draws it, relative to the
+    // camera, and that object's way (world units a step).
+    struct TrailStart
+    {
+        Vec3 at;
+        Vec3 velocity;
+    };
+    static TrailStart trailStart(const scene::DrawnTrail& t, const scene::DrawnObject& object,
+                                 const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
+    void trail(const scene::DrawnTrail& trail, const TrailStart* start, const ModernCamera& camera);
     float patternShare(size_t pattern) const;
     void cellObjects(const ModernCamera& camera);
     struct CellObject

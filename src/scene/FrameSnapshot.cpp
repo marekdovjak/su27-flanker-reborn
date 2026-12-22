@@ -225,6 +225,7 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
     snapshot.objectsLeftOut = 0;
     snapshot.trailCount = 0;
     snapshot.trailsLeftOut = 0;
+    std::array<const sim::SimObject*, FrameSnapshot::kMaxTrails> followed{};
     for (const sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if (snapshot.objectCount == FrameSnapshot::kMaxObjects)
@@ -279,6 +280,27 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
             t.head = trail->head;
             t.tail = trail->tail;
             t.points = trail->points;
+            t.offset = (trail->kindFlags & sim::kTrailOffset) != 0 ? trail->offset : core::fixed::Vector3s{};
+            t.followed = -1;
+            // (An object out of the world is followed no more: the trail's step lets it age.)
+            const bool follows = trail->followed != nullptr && (trail->followed->flags & sim::kObjectAlive) != 0;
+            followed[static_cast<size_t>(out.trail)] = follows ? trail->followed : nullptr;
+        }
+    }
+    // The followed objects' places in the snapshot (a trail may stand before its object in the list).
+    if (snapshot.trailCount > 0)
+    {
+        size_t at = 0;
+        for (const sim::SimObject* object = world.objects.first(); object != nullptr && at < snapshot.objectCount;
+             object = object->next(), ++at)
+        {
+            for (size_t i = 0; i < snapshot.trailCount; ++i)
+            {
+                if (followed[i] == object)
+                {
+                    snapshot.trails[i].followed = static_cast<int16_t>(at);
+                }
+            }
         }
     }
     takeCells(world, snapshot);

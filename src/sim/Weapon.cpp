@@ -1,5 +1,6 @@
 #include "sim/Weapon.h"
 
+#include "sim/Hits.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -23,6 +24,7 @@ void weaponGoesOff(World& world, SimObject& source, core::fixed::Vector3i& at, c
     world.wentOff.at = at;
     world.wentOff.warhead = warhead;
     world.wentOff.hit = hit;
+    explode(world, source, at, warhead, hit);
 }
 
 } // namespace reborn::sim

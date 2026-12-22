@@ -73,7 +73,7 @@ struct UnitMount
 class GroundObject final : public SimObject
 {
 public:
-    // A map's own object let go (GroundStore::holdMapObject): its cell's entry gets its health back and has no object.
+    // A passing ground object let go by the last that held it: its cell's entry gets its health back and has no object.
     void released() override;
     // The 1/16 s step of a unit (a plain ground object takes none): sim.md "Ground objects and units".
     StepResult step(World& world) override;
@@ -92,6 +92,13 @@ public:
     }
     // The class has a sensor, fire channels, weapon mounts, a launch delay (what the trace's unit fields hold).
     bool hasSensor() const;
+    // A unit with a fire channel guides by itself: it answers with itself.
+    SimObject* radarTarget(World&) override
+    {
+        const bool guides = unitClass == GroundClass::Combat || unitClass == GroundClass::LauncherRadar ||
+                            unitClass == GroundClass::TrackRadar || unitClass == GroundClass::SearchTrackRadar;
+        return guides ? this : nullptr;
+    }
     bool hasLaunchDelay() const
     {
         return unitClass == GroundClass::Combat || unitClass == GroundClass::SamSite;
@@ -105,8 +112,8 @@ public:
     uint16_t cellZ = 0;
     uint16_t cellX = 0;
     int32_t cellIndex = -1;
-    // A map's own object while something holds it: the cells its entry is in (null: an object of the mission, or a
-    // free place of GroundStore::mapObjects).
+    // A passing ground object (GroundStore::passing), a map's own object while something holds it: the cells its entry
+    // is in (null: an object of the mission, or a free slot).
     MapCells* borrowedFrom = nullptr;
 
     // A unit.
@@ -140,15 +147,16 @@ private:
 };
 
 // The ground objects of one flight, their units' fire channels and weapon mounts, and the map's cells they are in:
-// this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 1.1 MB).
+// this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 4.5 MB, most of it
+// the map's cells).
 struct GroundStore
 {
     // This code's limits (the game's files at most: 843 ground objects, 216 fire channels, 366 weapon mounts).
     static constexpr size_t kMaxObjects = 2048;
     static constexpr size_t kMaxChannels = 1024;
     static constexpr size_t kMaxMounts = 2048;
-    // The map's own objects held at once (the fire control's aim point, a missile's target each hold one).
-    static constexpr size_t kMaxMapObjects = 32;
+    // The map's own objects held at once: one of a query's, the aim point's, a missile's target, each destruction's.
+    static constexpr size_t kMaxPassing = 1024;
 
     // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
     void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
@@ -157,6 +165,8 @@ struct GroundStore
     GroundObject* newObject();
     bool newChannels(size_t count, uint16_t& first);
     bool newMounts(size_t count, uint16_t& first);
+    // A free passing ground object's slot (counted in passingNotMade when none is).
+    GroundObject* newPassing();
 
     MapCells cells;
     std::array<GroundObject, kMaxObjects> objects{};
@@ -165,9 +175,12 @@ struct GroundStore
     size_t channelCount = 0;
     std::array<UnitMount, kMaxMounts> mounts{};
     size_t mountCount = 0;
+    // The map's own objects while something holds them (holdGroundObject, heldGroundObject): a slot is used again once
+    // its object is let go; those before passingCount have been used.
+    std::array<GroundObject, kMaxPassing> passing{};
+    size_t passingCount = 0;
+    uint32_t passingNotMade = 0;
     bool full = false; // an object, channel or mount found no room (the load fails)
-    std::array<GroundObject, kMaxMapObjects> mapObjects{};
-    uint32_t mapObjectsNotHeld = 0; // those that found no room (none in the game's flights)
 };
 
 // A unit record read as the load reads it (World::load): a wreck, a static object or a unit of its type's class,
@@ -175,10 +188,9 @@ struct GroundStore
 // has no ground store.
 bool readUnitRecord(World& world, const data::UnitRecord& record);
 
-// The ground object of the nearest one found, for a counted reference (sim/ObjectHold.h): its own, or for a map's own
-// object one made for as long as it is held, as the original's query makes one: no id, no side, alive, its entry's kind,
-// health and heading at the entry's place (turned once more against its heading below FM15). Null for none found, or
-// with every place of GroundStore::mapObjects held (this code's limit).
+// The ground object of the nearest one found, for a counted reference that takes it at once (sim/ObjectHold.h): its
+// own, or for a map's own object the passing ground object made of its entry (as holdGroundObject's, held by nothing
+// yet). Null for none found, or with every slot held (this code's limit).
 GroundObject* heldGroundObject(World& world, const NearestGround& nearest);
 
 // A unit's sensor made (GroundSensor_init): its radar type, its antenna at rest at the clock, its first search at once
@@ -193,6 +205,21 @@ void addGroundObject(World& world, GroundObject& object);
 // one removed when it moved to another cell), the entry's heading, kind and health its own; the object on its kind's
 // height, its flags' low 11 bits the kind's.
 void updateCell(World& world, GroundObject& object);
+
+// The entry taken out of the object's map cell (GroundObject_leaveCell: a destroyed object without a wreck).
+void leaveCell(World& world, GroundObject& object);
+// The entry stays without the object, which still knows it (GroundObject_detachCell).
+void detachCell(World& world, GroundObject& object);
+
+// The ground object of the query's entry, held until releaseGroundObject: the mission's own, or for a map's object
+// without one a passing ground object made of the entry (side 0, no id, in no list, its health the entry's, its axes
+// as the original leaves them: turned by the heading, then back by it once from FM15 on and twice below) and tied to
+// it. Null when every slot is held (this code's limit).
+GroundObject* holdGroundObject(World& world, const GroundQuery& query);
+// Held once more by something else; let go (SimObject::holds, ObjectHold's count too): a passing ground object nothing
+// holds any more leaves its health in its entry and is gone (GroundObject::released).
+void holdGroundObject(GroundObject& object);
+void releaseGroundObject(GroundObject& object);
 
 // A target mark (record 0xC): 3 steps after the load the nearest ground object with the target flag within 96,000 of
 // its point is marked (0x40000) and given a side if it had none.

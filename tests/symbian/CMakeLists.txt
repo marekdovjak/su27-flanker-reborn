@@ -34,6 +34,8 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/TrailTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/EffectTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/WeaponsTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/sim/EjectionSeatTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/sim/HitsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/FlightModelTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/TraceKeysTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/ProgramFilesTests.cpp
@@ -56,6 +58,8 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/OutsideLookTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/GlyphTraceTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/HudWorldTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/scene/HudModesTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/scene/PadlockTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/scene/SmoothingTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernCameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/SmoothMotionTests.cpp

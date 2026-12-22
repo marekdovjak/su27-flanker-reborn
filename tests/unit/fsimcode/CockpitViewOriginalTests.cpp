@@ -1,7 +1,8 @@
 // scene's cockpit view command and pan against the original's own CockpitView_command, run from the player's FSIM.LBB
 // (Windows x86, with the game folder given to CMake as REBORN_GAME_DIR; without it the case says so and passes): random
-// pans, cockpit states, keys, the ejection and the HUD's height written into both; the pan, its angles, the cockpit
-// picture's offset, the state, the view's bottom and the fire control's look compared (.claude/docs/scene.md "Tests").
+// pans, cockpit states (a padlock on among them), keys, the ejection and the HUD's height written into both; the pan,
+// its angles, the cockpit picture's offset, the state, the view's bottom and the fire control's look compared
+// (.claude/docs/scene.md "Tests").
 #include "data/ViewTables.h"
 #include "scene/Views.h"
 #include "unit/fsimcode/OriginalImage.h"
@@ -104,7 +105,8 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
     const std::optional<data::ViewTables> tables = data::readViewTables(*fsim);
     REQUIRE(tables.has_value());
 
-    // The keys the command takes (but the padlock's *, which looks for a target), ones it does not, the codes 0, 1.
+    // The keys the command takes (but the padlock's *, which looks for a target: PadlockOriginalTests.cpp), ones it
+    // does not, the codes 0, 1.
     const uint8_t keys[] = {scene::kCommandEnter,
                             scene::kCommandLetGo,
                             sim::kKeyNum7,
@@ -125,12 +127,6 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
                             0x4E,
                             2,
                             3};
-    // The keys that let a padlock go before the pan is set (the pan with a padlock on: with the padlock, M6c).
-    const auto dropsPadlock = [](uint8_t key)
-    {
-        return key == scene::kCommandLetGo || key == sim::kKeyNum8 || key == sim::kKeyNum5 || key == sim::kKeyNum2 ||
-               key == sim::kKeyNum0 || key == sim::kKeyNumPeriod || key == sim::kKeyNumSlash;
-    };
     Random random;
     size_t calls = 0;
     size_t differences = 0;
@@ -158,10 +154,6 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
         cockpit.pictureX = static_cast<int16_t>(random.next());
         cockpit.pictureY = static_cast<int16_t>(random.next());
         cockpit.state = static_cast<uint8_t>(random.next());
-        if (!dropsPadlock(key))
-        {
-            cockpit.state = static_cast<uint8_t>(cockpit.state & ~scene::kCockpitPadlockAny);
-        }
         const bool ejected = random.next() % 8 == 0;
         const int16_t hudY = static_cast<int16_t>(random.next() % 2 == 0 ? scene::kHudCentreY : random.range(0, 0x1E0));
         scene::ViewRect rect;
@@ -191,8 +183,7 @@ TEST_CASE("cockpit view original: the command's pan, its angles, the view's bott
         int16_t elevation = fireElevation;
         if (scene::cockpitLookKey(cockpit, key))
         {
-            const scene::CockpitLookOut out =
-                scene::applyCockpitPan(cockpit, rect, tables->cockpitBottoms, ejected, hudY);
+            const scene::CockpitLookOut out = scene::applyCockpitPan(cockpit, rect, *tables, ejected, hudY);
             if (out.fireControl)
             {
                 azimuth = out.lookAzimuth;

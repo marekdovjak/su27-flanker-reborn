@@ -157,6 +157,18 @@ void makeFile()
     put16(at(kSmokeOffsetsAddress) + 8, static_cast<uint32_t>(-185) & 0xFFFF);
     put16(at(kSmokeOffsetsAddress) + 10, 7);
     put16(at(kSmokeOffsetsAddress) + 12, 464);
+    put16(at(kEngineNozzlesAddress), static_cast<uint32_t>(-300) & 0xFFFF);
+    put16(at(kEngineNozzlesAddress) + 4, static_cast<uint32_t>(-36) & 0xFFFF);
+    put16(at(kEngineNozzlesAddress) + 6 + 2, 9);
+    put16(at(kEngineNozzlesAddress) + 6 + 4, 36);
+    put32(at(kSeatMotionsAddress), 0x12345);
+    put32(at(kSeatMotionsAddress) + 4, 21);
+    put16(at(kSeatMotionsAddress) + 8, 0x77);
+    put32(at(kSeatMotionsAddress) + 0x10, static_cast<uint32_t>(-0x23456));
+    put32(at(kSeatMotionsAddress) + 0x14, 5);
+    put16(at(kSeatMotionsAddress) + 0x18, 0x888);
+    put16(at(kCollisionPointsAddress), 226);
+    put16(at(kCollisionPointsAddress) + 6 * 4 + 4, static_cast<uint32_t>(-217) & 0xFFFF);
     // The flight model's tables: each Mach row's first value its row's number, the engines' row the third.
     for (uint32_t i = 0; i < kThrustRows; ++i)
     {
@@ -256,6 +268,18 @@ TEST_CASE("sim tables: every table read at its place")
     CHECK(tables->smokeOffsets[0].z == -464);
     CHECK(tables->smokeOffsets[1].y == 7);
     CHECK(tables->smokeOffsets[1].z == 464);
+    CHECK(tables->engineNozzles[0].x == -300);
+    CHECK(tables->engineNozzles[0].z == -36);
+    CHECK(tables->engineNozzles[1].y == 9);
+    CHECK(tables->engineNozzles[1].z == 36);
+    CHECK(tables->seatMotions[0].thrust == 0x12345);
+    CHECK(tables->seatMotions[0].rocketSteps == 21);
+    CHECK(tables->seatMotions[0].drag == 0x77);
+    CHECK(tables->seatMotions[1].thrust == -0x23456);
+    CHECK(tables->seatMotions[1].rocketSteps == 5);
+    CHECK(tables->seatMotions[1].drag == 0x888);
+    CHECK(tables->collisionPoints[0].x == 226);
+    CHECK(tables->collisionPoints[4].z == -217);
     CHECK(tables->cloudGenerator == 0x456789u);
     CHECK(tables->cloudKinds[7] == 0x157u);
     const FlightModelTables& flight = tables->flight;

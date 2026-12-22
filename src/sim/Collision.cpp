@@ -7,6 +7,10 @@
 #include "sim/MapCells.h"
 #include "sim/World.h"
 
+#include <array>
+#include <cstddef>
+#include <span>
+
 namespace reborn::sim
 {
 
@@ -26,6 +30,9 @@ constexpr uint16_t kSkippedKind = 0x2000; // the kinds kCollideSkipKinds leaves 
 constexpr uint32_t kCollidable = 0x8;     // the moving objects another one can hit
 constexpr int32_t kTerrainSteps = 32;     // the ground's relief is looked at along this many steps of the velocity
 
+constexpr int32_t kWholeWay = 0x4000;   // a step of the box test (8 steps of the velocity)
+constexpr int32_t kWithinAStep = 0x800; // an eighth of it
+
 // A look's counter at its end: at most 2 left is the next check, else 2 less.
 void lookAgain(uint8_t& in)
 {
@@ -34,9 +41,9 @@ void lookAgain(uint8_t& in)
 
 // The map cells' objects within (speed + 4 x its radius + 600) x 8 of a moving object below 0x1900: the steps to the
 // nearest one ahead of it (at most kNearestCellObject). One within a step of its speed is looked at by the box test of
-// the two (a hit, or its steps: M6d, sim.md "The collision check"), taken here as a near miss (1 step). With
+// the two (a map's own object as a passing ground object): its steps, or 0 and the look ends there: hit. With
 // kCollideSkipKinds the kinds of flag 0x2000 are left out.
-int32_t nearCellObjects(World& world, const SimObject& object, int32_t ownRadius, uint8_t checkFlags)
+int32_t nearCellObjects(World& world, SimObject& object, int32_t ownRadius, uint8_t checkFlags)
 {
     int32_t nearest = kNearestCellObject;
     if (world.groundStore == nullptr)
@@ -50,9 +57,14 @@ int32_t nearCellObjects(World& world, const SimObject& object, int32_t ownRadius
                       x86::mul(x86::add(x86::add(object.speed, x86::mul(ownRadius, 4)), 600), 8), 0);
     while (query.next())
     {
-        const CellEntry& entry = query.entry();
+        CellEntry& entry = query.entry();
         const GroundObject* found = query.object();
-        const uint32_t kind = (found != nullptr ? found->kind : entry.kind) & 0x1FF;
+        if (found != nullptr)
+        {
+            entry.kind = static_cast<uint16_t>(found->kind);
+            entry.health = static_cast<int16_t>(found->health);
+        }
+        const uint32_t kind = entry.kind & 0x1FF;
         if ((checkFlags & kCollideSkipKinds) != 0 && (kinds[kind].flags & kSkippedKind) != 0)
         {
             continue;
@@ -76,10 +88,20 @@ int32_t nearCellObjects(World& world, const SimObject& object, int32_t ownRadius
         const int32_t left = x86::shl(x86::sub(distance, radii), 5);
         if (left <= object.speed)
         {
-            // Within a step: the box test (M6d), a near miss here.
-            if (nearest > 1)
+            GroundObject* held = holdGroundObject(world, query);
+            if (held == nullptr)
             {
-                nearest = 1;
+                continue; // this code's limit (GroundStore::passingNotMade)
+            }
+            const int32_t steps = boxTest(world, object, *held);
+            releaseGroundObject(*held);
+            if (steps == 0)
+            {
+                return 0;
+            }
+            if (nearest > steps)
+            {
+                nearest = steps;
             }
             continue;
         }
@@ -91,7 +113,128 @@ int32_t nearCellObjects(World& world, const SimObject& object, int32_t ownRadius
     }
     return nearest;
 }
+
+// One side pair of the box: which side of it a coordinate lies beyond.
+enum BoxSide : uint8_t
+{
+    kBelow = 1,
+    kAbove = 2,
+};
+
+uint8_t sideOf(int32_t at, int32_t half)
+{
+    if (at > half)
+    {
+        return kAbove;
+    }
+    return x86::neg(half) > at ? kBelow : uint8_t{0};
+}
 } // namespace
+
+int32_t segmentInBox(const Vector3i& half, const Vector3i& from, const Vector3i& to)
+{
+    // The axes in the order the ends are looked at: z, x, y; both ends past one side end it before the next axis.
+    constexpr std::array<int32_t Vector3i::*, 3> kLooked = {&Vector3i::z, &Vector3i::x, &Vector3i::y};
+    constexpr std::array<int32_t Vector3i::*, 3> kMoved = {&Vector3i::x, &Vector3i::y, &Vector3i::z};
+    Vector3i startSides{};
+    Vector3i endSides{};
+    for (const auto axis : kLooked)
+    {
+        startSides.*axis = sideOf(from.*axis, half.*axis);
+        endSides.*axis = sideOf(to.*axis, half.*axis);
+        if ((startSides.*axis & endSides.*axis) != 0)
+        {
+            return -kWholeWay;
+        }
+    }
+    if ((startSides.x | startSides.y | startSides.z) == 0)
+    {
+        return 0;
+    }
+    // Which axes the point of entry is looked at on at the end: those the end lies below the box on, until a side
+    // crossed later than the others names the two others (the original's slip: nothing does when none is crossed after
+    // the start).
+    std::array<bool, 3> looked = {(endSides.x & kBelow) != 0, (endSides.y & kBelow) != 0, (endSides.z & kBelow) != 0};
+    int32_t enter = 0;
+    int32_t leave = kWholeWay;
+    for (size_t i = 0; i < kMoved.size(); ++i)
+    {
+        const auto axis = kMoved[i];
+        if (startSides.*axis == 0)
+        {
+            continue;
+        }
+        const int32_t side = (startSides.*axis & kBelow) != 0 ? x86::neg(half.*axis) : half.*axis;
+        const int32_t crossed =
+            x86::idiv(x86::Dividend<int32_t>{x86::shl(x86::sub(side, from.*axis), 14)}, x86::sub(to.*axis, from.*axis))
+                .quotient;
+        if (crossed > enter)
+        {
+            enter = crossed;
+            looked = {i != 0, i != 1, i != 2};
+        }
+        if (crossed < leave)
+        {
+            leave = crossed;
+        }
+    }
+    for (size_t i = 0; i < kMoved.size(); ++i)
+    {
+        const auto axis = kMoved[i];
+        if (!looked[i])
+        {
+            continue;
+        }
+        const int32_t at = x86::add(x86::sar(x86::mul(x86::sub(to.*axis, from.*axis), enter), 14), from.*axis);
+        if (sideOf(at, half.*axis) != 0)
+        {
+            return x86::neg(leave);
+        }
+    }
+    return enter;
+}
+
+int32_t boxTest(const World& world, SimObject& mover, const SimObject& object)
+{
+    // The box by the whole kind (the original's index, not its low 9 bits); none past the table.
+    static const data::ObjectKind none{};
+    const data::ObjectKind& kind = object.kind < world.game.kinds.size() ? world.game.kinds[object.kind] : none;
+    const Vector3i half{kind.halfLength, kind.halfHeight, kind.halfWidth};
+
+    const auto way = [](int16_t own, int16_t other) { return x86::mul(int32_t{own} - int32_t{other}, 8); };
+    const Pose inverse = invertRigid(object.pose);
+    const Vector3i step = toOuter(inverse.axes, Vector3i{way(mover.velocity.x, object.velocity.x),
+                                                         way(mover.velocity.y, object.velocity.y),
+                                                         way(mover.velocity.z, object.velocity.z)});
+    const Pose local = compose(inverse, mover.pose);
+    static constexpr std::array<Vector3s, 1> kCentre{};
+    const std::span<const Vector3s> points = &mover == &world.player
+                                                 ? std::span<const Vector3s>(world.game.tables.collisionPoints)
+                                                 : std::span<const Vector3s>(kCentre);
+    int32_t nearest = kWholeWay;
+    for (const Vector3s& point : points)
+    {
+        const Vector3i from = toOuter(local, point);
+        int32_t met = segmentInBox(half, from, core::fixed::add(step, from));
+        if (met < 0)
+        {
+            met = x86::neg(met);
+        }
+        else if (met < kWithinAStep)
+        {
+            const int32_t share = x86::mul(met, 8);
+            const auto moved = [share](int16_t v) { return x86::sar(x86::mul(int32_t{v}, share), 14); };
+            mover.pose.position =
+                core::fixed::add(mover.pose.position,
+                                 Vector3i{moved(mover.velocity.x), moved(mover.velocity.y), moved(mover.velocity.z)});
+            mover.poseFine.position = positionToFine(mover.pose.position);
+            return 0;
+        }
+        nearest = met < nearest ? met : nearest;
+    }
+    nearest = x86::sar(nearest, 11);
+    return nearest <= 0 ? 1 : nearest;
+}
 
 void Collision::init(uint8_t withFlags, uint8_t steps)
 {
@@ -116,7 +259,12 @@ CollisionHit Collision::check(World& world, SimObject& object)
             const int32_t height = at.y;
             if (height < kLowObjectBelow)
             {
-                cellObjectsIn = static_cast<uint8_t>(nearCellObjects(world, object, ownRadius, flags));
+                const int32_t steps = nearCellObjects(world, object, ownRadius, flags);
+                if (steps == 0)
+                {
+                    return CollisionHit::CellObject;
+                }
+                cellObjectsIn = static_cast<uint8_t>(steps);
             }
             else
             {
@@ -157,9 +305,13 @@ CollisionHit Collision::check(World& world, SimObject& object)
             int32_t steps = 0;
             if (x86::sub(distance, reach) < 0)
             {
-                // Within the two radii: the box test of the two over a step and its hit (M6d, sim.md "The collision
-                // check"); taken as a near miss.
-                steps = 1;
+                // Within the two radii: the box test of the two.
+                steps = boxTest(world, object, *other);
+                if (steps == 0)
+                {
+                    hitObject = other->id;
+                    return CollisionHit::Object;
+                }
             }
             else if (distance < kNearObject)
             {

@@ -285,8 +285,9 @@ here is how they are drawn and the multipliers.
 - **An AI aircraft's model** is turned by its sideslip and its angle of attack after its pose, as classic's
   (`render-classic.md` "The objects"; the snapshot's `modelTurned`), in floats with the game's sine table.
 - **The trails** (M6a step 9; `render-classic.md` "The trails"): within the original's reach (its unit below 5, about
-  16 km: `kTrailReach`) times the objects' multiplier, the same places from the newest to where classic's measure
-  fades (`0xF0`) and the same widths (the measure `>>` the width's shift, in world units), as a ribbon of two triangles
+  16 km: `kTrailReach`) times the objects' multiplier, the ring's places to where classic's measure
+  fades (`0xF0`) and the same widths (the measure over 2 to the width's shift, not rounded down, so the ribbon widens
+  evenly from its beginning), as a ribbon of two triangles
   between neighbouring places, each place's across the trail's own direction there crossed with the eye's (classic
   takes one across for the whole trail) so it faces the eye along its bends, at least a pixel wide at its distance (a
   thinner ribbon falls between the pixels' centres and breaks into dashes where classic's rasteriser draws a line; the
@@ -295,9 +296,19 @@ here is how they are drawn and the multipliers.
   pattern's set bits over 16, varying along the ribbon as classic's pattern steps), the flat look classic's 4 x 4
   pattern by the target's pixels; a short trail ends where its pattern runs out. Drawn after the marks with depth
   tested, none written (`ObjectPainter`'s trail program), at most 64 trails' vertices a picture.
+- **Where a trail begins**: the original's ring has the T key's smoke begin a step's way ahead of the wingtips
+  (`sim.md` "Trails"), and classic draws it so. Here, while a trail follows its object (`DrawnTrail::followed`), its
+  first point is its offset's place on the object as drawn (`trailStart`: the smooth motion's pose, every way), and the
+  ring's newest places are left out until one lies behind that point by `kTrailJoin` of a step's way; a trail without an
+  offset (a missile's, a decoy's) begins at its object's position the same way. The start is a point (the newest place's
+  measure), seen from its beginning (its share its first place's). Every place is put back by the mean of its
+  rounding down (its position's; at an offset also the velocity's and the offset's), else the ribbon steps down by about half a metre behind the
+  start. A trail let go, or whose object is gone, begins at its newest place as the ring has it. Not followed: a trail
+  let go keeps a place up to a step ahead for the moment until the object as drawn has passed it (with interpolation,
+  or cut by the speed); an AI aircraft's model turned by its sideslip (none has a trail at an offset yet).
 - **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
-  rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects and the trails (at
-  their step's places) do not move.
+  rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move; a
+  trail's places are its step's, its beginning its object's drawn pose.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
   `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew.
 
@@ -396,7 +407,10 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
 - **Texts and symbols** as outlines: each glyph (a font's character, a HUD symbol) traced once (`scene`'s
   `GlyphTracer`), its triangles drawn into a 2048 x 2048 atlas at up to 8 texels per pixel with a pixel's border,
   then its mipmaps made; a glyph drawn as a quad of its cell, sampled trilinearly. A symbol's hot spot at its place;
-  a text's characters at the font's width apart. The atlas starts again when full.
+  a text's characters at the font's width apart. The atlas starts again when full; when that happens within a picture,
+  the picture's glyphs are all made again from the empty one, so none is missing. A glyph
+  whose cell would take more than 512 x 512 texels has half as many a pixel (the helmet's sight and the HUD's widest
+  marks 4): at 8 the HUD with the helmet's sight had no room in one atlas.
 - **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
@@ -486,7 +500,8 @@ and tables written there: a concave polygon and one of 128 corners cut into tria
 colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; an object at
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
 farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
-cockpit's subject and the objects on the ground not drawn. Every colour word (16 brightnesses, 32 ramps) flat
+cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four
+phases, at the smooth motion's pose, without an offset, let go and on an object standing still. Every colour word (16 brightnesses, 32 ramps) flat
 and lit at lights from none to past the brightest: the flat look's shade classic's index (`render/classic`'s
 `flatColour` and its lit arithmetic; lit within 1, the floats' rounding), the smooth look's within the ramp and within
 half a shade of classic's, both at the ramp's top at the brightest light. `tests/unit/render/ModernObjectsGameTests.cpp` with the
@@ -506,7 +521,8 @@ line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560
 pitch, the nose's place against the backdrop's elevation 0). `tests/gl/ModernOverlayTests.cpp`: without a context the
 HUD's angles of axes as the simulation's and its attitude moved by a turn (its sine and arctangent tables made with
 `<cmath>`, so desktop only); with the context, at 640 x 480 a rectangle and a level line on
-classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; the
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; a picture whose glyphs start the atlas again
+the same in every pixel as one from an empty atlas; the
 cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
 them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the
 picture the same with the cockpit's record as without it.

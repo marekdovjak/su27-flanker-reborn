@@ -1,4 +1,4 @@
 # GATTACK3: the demo track GATTACK3.TRK played (FM10): the ground mode at step 25, 60 BRAB-25 in tens, then the
-# navigation, its next-mode key and a landing (M6c). 1142: the first bombs leave their station (M6c step 5).
+# navigation, its next-mode key and a landing (M6c). The whole track.
 args --play GATTACK3.TRK
-until 1142
+until 5314

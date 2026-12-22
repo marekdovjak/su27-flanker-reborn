@@ -1,7 +1,11 @@
 // sim's trails without the game: the T key's two smoke trails made and let go, a trail's places in its ring, its origin
-// moved, its age and end, the store's slots used again; every platform (.claude/docs/sim.md "Trails", "Tests").
+// moved, its age and end, the store's slots used again, what the picture's snapshot takes of a trail's object; every
+// platform (.claude/docs/sim.md "Trails", "Tests").
 #include "sim/Trail.h"
 #include "sim/World.h"
+
+#include "scene/FrameSnapshot.h"
+#include "scene/Views.h"
 
 #include "unit/Test.h"
 
@@ -22,6 +26,7 @@ GameData& smokeGame()
     {
         GameData g;
         g.tables.smokeOffsets = {{{-185, 0, -464}, {-185, 0, 464}}};
+        g.tables.engineNozzles = {{{-400, -32, -80}, {-400, -32, 80}}};
         return g;
     }();
     return game;
@@ -215,6 +220,79 @@ TEST_CASE("trails: a smoke trail is cut below the speed 10 and above 0x294; a tr
     CHECK(again.playerSmoke[1] == &b); // still the player's smoke: T lets it go
     again.handleKey(kKeyT);
     CHECK(again.playerSmoke[1] == nullptr);
+}
+
+TEST_CASE("trails: a failed engine burns with a trail at its nozzle, let go when it has burnt out")
+{
+    World& world = freshWorld();
+    PlayerAircraft& player = world.player;
+    player.autopilot.bankGain = 3;
+    player.autopilot.pitchGain = 6;
+    player.engines.state = {EngineState::Running, EngineState::Stopped};
+    player.engines.temperature = {898, 0};
+    player.engines.rpm = {0, 0};
+    player.engines.spinning = {1, 0};
+    player.engines.burnt = {0, 1};
+    // The left engine, the stopped right one and the autopilot, whose gains grow fourfold once.
+    player.fail(world, kFailEngines | kFailAutopilot);
+    player.fail(world, kFailEngines | kFailAutopilot);
+    CHECK(player.failures == (kFailEngines | kFailAutopilot));
+    CHECK(player.autopilot.bankGain == 12);
+    CHECK(player.autopilot.pitchGain == 24);
+    CHECK(player.engines.state[0] == EngineState::Burning);
+    CHECK(player.engines.state[1] == EngineState::Stopped);
+    CHECK(world.engineTrails[1] == nullptr);
+    CHECK(world.objects.count() == 1);
+    const Trail* trail = trailOf(world.objects.first());
+    REQUIRE(trail != nullptr);
+    CHECK(trail == world.engineTrails[0]);
+    CHECK(trail->followed == &player);
+    CHECK(trail->kindFlags == kTrailOffset);
+    CHECK(trail->colour == 8);
+    CHECK(trail->widthShift == 1);
+    CHECK(trail->width == 9);
+    CHECK(trail->offset.x == -50);
+    CHECK(trail->offset.y == -4);
+    CHECK(trail->offset.z == -10);
+
+    // At 900 degrees it burns out.
+    player.stepEngines(world, {});
+    CHECK(player.engines.state[0] == EngineState::Stopped);
+    CHECK(player.engines.burnt[0] == 1);
+    CHECK(world.engineTrails[0] == nullptr);
+    CHECK(trail->followed == nullptr);
+    CHECK(trail->id != 0);
+}
+
+TEST_CASE("trails: the picture's snapshot has a trail's object and offset while it follows it")
+{
+    World& world = freshWorld();
+    world.objects.add(world.player);
+    world.handleKey(kKeyT);
+    stepTrails(world);
+    const scene::Views& views = *new scene::Views();
+    scene::FrameSnapshot& snapshot = *new scene::FrameSnapshot();
+    scene::takeSnapshot(world, views, 0, 1, 1, snapshot);
+    REQUIRE(snapshot.objectCount == 3);
+    REQUIRE(snapshot.trailCount == 2);
+    // The trails stand before the player in the list.
+    CHECK(snapshot.trails[0].followed == 2);
+    CHECK(snapshot.trails[1].followed == 2);
+    CHECK(snapshot.trails[0].offset.x == -24);
+    CHECK(snapshot.trails[0].offset.z == 58);
+    CHECK(snapshot.trails[1].offset.z == -58);
+    // Its object out of the world, or the trail let go: none.
+    world.player.flags &= ~kObjectAlive;
+    scene::takeSnapshot(world, views, 0, 2, 2, snapshot);
+    CHECK(snapshot.trails[0].followed == -1);
+    world.player.flags |= kObjectAlive;
+    world.handleKey(kKeyT);
+    scene::takeSnapshot(world, views, 0, 3, 3, snapshot);
+    REQUIRE(snapshot.trailCount == 2);
+    CHECK(snapshot.trails[0].followed == -1);
+    CHECK(snapshot.trails[1].followed == -1);
+    delete &snapshot;
+    delete &views;
 }
 
 TEST_CASE("trails: a slot is used again once its trail has left the world; none without a store")

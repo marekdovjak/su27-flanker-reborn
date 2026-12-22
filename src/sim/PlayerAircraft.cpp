@@ -60,6 +60,8 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     world.input.clear();
     failures = 0;
     cockpit = 0;
+    ejections = 0;
+    hitShake = {};
     leadingEdge = 0;
     leadingEdgeTarget = 0;
     groupExtra = flightGroup.extra;
@@ -94,6 +96,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     mach = air.mach;
     airDensity = air.density;
     engines.reset();
+    world.engineTrails = {};
     engines.maxThrust = tables.thrustRows[0].maxThrust;
     engines.afterburnerThrust = tables.thrustRows[0].afterburnerThrust;
     // The fuel: the group's pilot bytes 4..7 as a 32-bit value, in kg.
@@ -132,7 +135,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
             x86::Dividend<int32_t>{shl(static_cast<int32_t>(static_cast<uint32_t>(tables.emptyMass) & 0xFFFFF000u), 2)},
             mass)
             .quotient;
-    // (The collision check's state: with the collisions, M6.)
+    collision.init(kCollideTerrain | kCollideCellObjects | kCollideObjects, 1);
     autopilot.reset();
     fireControl.reset(world);
     startNavigation(world);

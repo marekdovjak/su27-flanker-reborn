@@ -9,13 +9,13 @@ frame snapshot a renderer draws from, the 2D overlay drawn over the 3D world, an
 read ("The picture's shared data", M5 step 1). State (M4 step 9): the cockpit view
 F1 and the outside view F2 with their cameras, keys and commands, the peek; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
-2D overlay: the cockpit's pictures, the HUD in the navigation mode and the outside views' status line; the outside
+2D overlay: the cockpit's pictures, the HUD in every master mode, the helmet's sight and the outside views' status line; the outside
 view turned and zoomed by the mouse and by touch, the picture's own look over the original's camera (after M5). The
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
-and pixels with every frame's (**verified** 2026-12-20, "Tests"). Not yet: the other views F3..F11 (M6e), the padlock
-and the targets (M6b, M6c), the cockpit's instruments (M6e), the HUD's weapon modes and the navigation computer's
-waypoint (M6c), the radio's messages, the drawing itself (`render-classic.md`).
+and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
+padlock is built ("The padlock"). Not yet: the other views F3..F11 (M6e), the cockpit's instruments (M6e), the
+radio's messages, the drawing itself (`render-classic.md`).
 
 ## Scope
 
@@ -38,6 +38,8 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/Views.h`, `src/scene/Views.cpp` — the views: the subject, the wanted and current view, the cockpit view's
   pan and the outside view's object, their commands, the peek, the camera of each picture; the outside camera placed
   with the mouse's look (`placeOutside`).
+- `src/scene/Padlock.cpp` — the cockpit view's padlock (members of `Views`): numpad *'s choice, the look turned to it
+  at each picture ("The padlock").
 - `src/scene/OutsideLook.h`, `src/scene/OutsideLook.cpp` — the outside view by the mouse and touch: the look, its
   target moved by the gestures and the look shown eased, the fingers' drag and pinch, the placed camera turned to the
   look shown (`turnOutsideCamera`).
@@ -54,11 +56,13 @@ layout"), the frames' file (`frames.md`).
   the HUD's inputs from the world.
 - `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label; its
   world-bound parts made again from an attitude (`drawHudWorld`).
+- `src/scene/HudModes.cpp` — the HUD's parts of the master modes with the fire control, the range scale, the target's
+  data, the weapon; the helmet's sight; `src/scene/HudDraw.h` — what the HUD's two files share.
 - `src/scene/HudInputs.h` — the HUD's inputs (what the HUD's record keeps).
 - `src/scene/GlyphTrace.h`, `src/scene/GlyphTrace.cpp` — a glyph's bitmap from a font or a symbol, its outline traced
   (`pictures.md` "The glyphs traced").
 - `src/scene/OverlayData.h`, `src/scene/OverlayData.cpp` — what the overlay draws with, loaded once: the tables, the
-  HUD's layout, the fonts, the cockpit's pictures.
+  HUD's layout, the gun's range rings, the helmet's glyph, the fonts, the cockpit's pictures.
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`.
 - `src/scene/ObjectModels.h`, `src/scene/ObjectModels.cpp` — every object kind's numbers and model loaded as the
@@ -83,6 +87,8 @@ layout"), the frames' file (`frames.md`).
   flight with the scene (the desktop, with the game and the frames).
 - `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
   list drawn (every platform).
+- `tests/unit/scene/HudModesTests.cpp` — the HUD's parts of the master modes and the helmet's sight on a
+  layout the test writes (every platform).
 - `tests/unit/scene/PictureDataTests.cpp` — the scene's slots, the colour words and shades, the random numbers, a
   part's visibility and commands, the bands' levels and the styles (every platform).
 - `tests/unit/scene/SmoothingTests.cpp` — the smooth motion's math on poses the tests give, the scene's slots between
@@ -100,6 +106,10 @@ layout"), the frames' file (`frames.md`).
   references' player against `sim`'s ground (the desktop, with the game and the traces).
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp`, `tests/unit/fsimcode/SunOriginalTests.cpp` — the cockpit
   view's command and the original's once-a-picture sun and palette against the original's own routines (Windows x86).
+- `tests/unit/scene/PadlockTests.cpp`, `tests/unit/fsimcode/PadlockOriginalTests.cpp` — the padlock by hand and
+  against the original's own.
+- `tests/unit/fsimcode/HudDrawOriginalTests.cpp` — the whole HUD and the helmet's sight against the original's own
+  drawing (Windows x86).
 - `tests/unit/fsimcode/HudOriginalTests.cpp` — the symbol's turn, the tape's label and the texts against the
   original's routines and its C library (Windows x86).
 - `tests/unit/fsimcode/AiOriginalTests.cpp` (its last case), `tests/unit/fsimcode/SensorsOriginalTests.cpp` (its last
@@ -149,7 +159,7 @@ The flight's first picture places the view before the first step's picture; the 
 the height `10000 × height / width` scaled by the screen's aspect (`100 / 100`), at the distance `0x43A8`; then its
 command 0. Left: the rectangle's bottom `0x1CD` (the status line's top). Its commands (`cockpitLookKey`): 4/6 the pan
 across by `0x140`, 8/2 up and down by `0xA0` (with a padlock on: the padlock let go and the pan `0, ±0xA0`), 7 9 1 3
-both, 5 ahead, 0 `(0, -0x190)`, . `(0, -0xF0)`, / the padlock let go, * the padlock (**planned**, M6c), 0 and 1 (the
+both, 5 ahead, 0 `(0, -0x190)`, . `(0, -0xF0)`, / the padlock let go, * the padlock ("The padlock"), 0 and 1 (the
 let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`):
 
 - across within `-0x500..0x500`, up within `-0xF0..0x30C`; across evened to its column (`/ 0x140 × 0x140`), the view's
@@ -161,7 +171,8 @@ let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`
 - The look's heading `across × 0x1555 / 0x500`, its pitch `(up - (0xF0 - 0xB0)) × 0xE8F / 0x30C` (32-bit products;
   `0xB0` the HUD's centre); the fire control's look the same, none ahead while up is at most `0x74` within a column of
   ahead, `0xCC` higher up to `0xE8`; the flag "look away" (8) when the pan is far enough off the front.
-- (With a padlock on the pan is evened finer and kept above its floor: **planned**, M6c.)
+- With a padlock on: across evened to 4, up to 2, and up raised to the padlock's floor instead ("The padlock"); the
+  fire control's look is then not written here.
 
 Its camera each picture: the subject's drawn pose with its axes reordered (axis 0 the aircraft's axis 2, axis 1 its
 axis 1 reversed, axis 2 its axis 0), the pilot's eye (`561, 74, 0`, through the player's drawn axes) added unless
@@ -187,6 +198,48 @@ looks along the direction with up `(0, -0x4000, 0)` (`core::fixed::lookAlong`, f
 its subject: the object's id, the eye less the object's drawn position (in the world's axes) and the camera's own
 axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a lead-guided missile `0x30`: with the weapons,
 M6c), then the next; one gone from the list gives the next at once.
+
+## The padlock
+
+The cockpit view's look following an aircraft, an airfield or a point of the ground (`src/scene/Padlock.cpp`,
+`Views::padlock`, the bits 1, 2 and 4 of the cockpit's state). **Verified** 2026-12-22 against the original's own
+routines, every part below ("Tests"). A flight nobody draws has it too (`FlightViews`), as it writes the fire control's
+look. The hold is the one part that counts pictures ("Each picture"), so the flight depends on how many the clock makes,
+as the original's does, but not on what draws them: **verified** 2026-12-22 with `1V1TWIST.MIS`, the aircraft turned
+away from: the window's traces the same at 60, 144 and 240 Hz, in both renderers and with F12; headless (a picture a
+step) the hold's end comes 40 steps later than in the window (32 pictures a second), and `fc.look.*` differ in those
+steps, nothing else. While the padlock is not lost to sight, headless and the window agree whole. The independence
+tests' flight has no aircraft to padlock.
+
+**What numpad * chooses** (the fire control presses it too: the contact button in the radar's close combat,
+`avionics.md`), distances from the view's subject as drawn; no bit takes another's away:
+
+- in НАВ, returning or landing: the nearest airfield, nearer than 480,000 (15 km); else nothing;
+- in ЗЕМЛЯ with the aim of the gun and rockets, of the bombs, or none: the point where the aim mark's direction from
+  the player's drawn pose meets the ground, nearer than `0x46500` (9 km). The original's slip kept: a point too far is
+  not chosen but written, so a padlock already on the ground's point moves to it;
+- otherwise the next aircraft of the object list after the one held (from the list's start without one), round the list
+  once: flags aircraft and target, within 9 km (12 km for a kind longer than `0x460` from its middle), within about
+  30 degrees of the camera's middle (the cosine above `0x376C`). None: what was held stays.
+
+**What ends it**: / and the view's let-go (command 1) drop the padlock and the aircraft held; 5, 0, `.` and 8 or 2
+only the padlock, so the next * goes on from that aircraft.
+
+**Each picture**, before the camera, with a padlock on or an aircraft held: the target's place (the aircraft while
+alive, else the airfield's or the ground's point; none of them: let go), its direction in the player's drawn axes.
+
+- In sight: within 120 degrees across (`0x1555`), not lower than 20 degrees (`-0x38E`), within 9 km. The hold is then
+  `0x50` pictures, `0x960` for the ground's point: pictures, not steps, as the original counts.
+- Out of sight, tracks before `FM12`: the look stays (the ground's point: straight ahead) and the hold counts down;
+  from `FM12` on the look follows, the hold counting only beyond 150 degrees (`0x1AAA`). At 0 all is let go and the look
+  goes ahead (command 5).
+- Following: the fire control's look is the direction's angles (from `FM12` on cut to 120 degrees across and 20 down);
+  the pan `azimuth × 0x500 / 0x1555`, `elevation × 0x30C / 0xE8F`, within the pan's limits, evened to 4 and 2, then the
+  command 0 when it changed. The original compares it without its sign, so a pan to the left or down is set again at
+  every picture (nothing else comes of it).
+
+**The floor**: the lowest pan up by the pan across, `FSIM.LBB`'s five points at `0x4631C8` with straight lines between
+(`ViewTables::padlockFloor`), so the look does not go into the panel.
 
 ## The outside view by the mouse and touch
 
@@ -346,11 +399,8 @@ original chooses.
 HUD's failure (`0x2000` of the failures). The centre moves to the HUD's `(0x13F, 0xB0)` and the clip to its box cut by
 the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In order:
 
-1. **The master mode's part** (the navigation's, mode 0; the others': **planned**, M6c step 9): the mode's
-   name from the navigation mode's (`НАВ`, `МАРШ`, `ВОЗВ`, `ПОС`); in the landing mode the sink rate's scale and its
-   mark; the aircraft symbol, the fixed lines, the boresight and, but in mode 0, the waypoint's distance; the
-   waypoint's circle at the director's bank and pitch when the symbols ask for it; the route's speed and altitude
-   when asked; the pitch line, or in the landing's last phase the landing cross (the localizer and the glide path).
+1. **The master mode's part**, and its name (`НАВ`, `МАРШ`, `ВОЗВ`, `ПОС` in the navigation mode's modes, else the master
+   mode's), below "The master modes' parts".
 2. The cross near the ground (the cockpit's flag `0x2000`).
 3. **The speed** (font 8×16, `%4d`): in the air no less than the speed of the least dynamic pressure at the air's
    density (`isqrt((0x1E << 18) / density)`), then `× 9 / 5` (km/h), less its last digit. **The altitude**: below 600
@@ -363,19 +413,69 @@ the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In o
    kept).
 5. The boresight, the fixed lines; **the aircraft symbol**: its points turned by the bank with the screen's aspect
    (below `0x2D` of angle a copy), a thick line of its width from each point to the next.
-6. The letters (font 8×16): the sensor's (blinking while locked), the radar's or the optical search's, `С`, `ПР`
-   (blinking while the weapon can fire) or `ПР` and `ОТВ`: the fire control's, none in the reference flights.
+6. **The letters** (font 8×16) at the left edge: `А` while the radar or the EOS holds a target; `И` while the radar
+   searches, else `Т` while the EOS does; `С` with the symbol `0x800`; below the centre, with the symbol `0x1000`, `ПР`
+   blinking (4 of 8 steps) while the weapon can fire outside the gun mode, else `ПР` with `0x10` and `ОТВ` with `0x100`.
 7. **The pitch line** (font 8×8): `pitch >> 5` (16 bits), the line at `y = 70 × p >> 7` and its number
    `|p| × 0x5A >> 7` (`%2d`) beside it.
-8. The weapon's time of flight (M6c); the waypoint's distance in tenths (`/ 0xC80`, `%3d.%1d`); the mode's name, its
-   five bytes drawn (the last a zero, a glyph of the font).
+8. **The range scale** (the modes with it): its bar; then, unless the mode set its length, the length chosen by the
+   distance `>> 8` (16 bits): up to 625, 1,250, 3,125, 6,250, 12,500 a scale of 5, 10, 25, 50, 100 km that long, beyond
+   them 150 km (18,750); the distance's mark on it (a value `v` at `(v << 14) / full`), the weapon's least and most range each a
+   mark while above 0, the least one beyond the scale at its end, the most one beyond it left out (the original's slip:
+   its test before keeps it from its own branch for the end). While `ПР` blinks (`0x1000`) 50 km and no distance's
+   mark. Its length in km last.
+9. **The target's data**, none while `ПР` blinks: the aspect arrow (the modes with it), a line from its place along the
+   target's aspect, its height by the screen's aspect, two short lines back from its end; the locked target's speed
+   (`× 9 / 5`, less its last digit) and altitude (`/ 0x140`, tens of metres); with the symbol `0x80` or the mode's
+   element the weapon's time of flight (`%2d.%d`, seconds and tenths).
+10. The waypoint's distance in tenths (`/ 0xC80`, `%3d.%1d`, the navigation mode); the mode's name, its five bytes
+    drawn (the last a zero, a glyph of the font).
+11. **The weapon** (every mode but the navigation) while a station is selected: a gun's rounds; else, when the station
+    it was chosen at is not 0, the rounds and the weapon's short name (`%2d %s`) 12 pixels further left, in a frame of
+    four lines with the ripple on. (The original then draws a glyph per station, which the file has not.)
+
+**The master modes' parts.** An angle is drawn at `angle × scale / 0x472`, the scale 246 pixels both ways for 6.25
+degrees. The modes but the navigation's draw from the fire control's state (`avionics.md`), copied by `hudInputs`.
+
+| Mode | What it draws of its own | Also |
+|---|---|---|
+| 0 `НАВ` | in the landing mode the sink rate's scale and its mark; the waypoint's circle at the director's bank and pitch and the route's speed and altitude when the symbols ask for them; in the landing's last phase the landing cross (the localizer and the glide path) instead of the pitch line | the aircraft symbol, the fixed lines, the boresight; the waypoint's distance but in the navigation's mode 0 |
+| 3 `ЗЕМЛЯ` | the dotted circle at the aim mark; while the radar searches a diamond at the ground radar's point, or, when either angle is beyond 500, the crossed one with each angle kept within 500 | the range scale by the distance, the weapon, the pitch line, the aircraft symbol, the fixed lines, the boresight |
+| 1 `ДВБ` | the search's contacts on the range scale: across by their place in the scan, up by their distance `>> 8` of the scale's 18,750, the current one framed (one frame while the radar searches, another otherwise) | the range scale of 150 km without marks, the weapon |
+| 2 `БВБ`, 5 `ШЛЕМ` | the circle at the aim mark while a station is ready | the range scale of 25 km without marks, the weapon, the pitch line, the aircraft symbol, the fixed lines, the boresight |
+| 4 `ФИ0` | in the seeker's aim mode (2) the circle at the aim mark, or the big circle in the middle while no station is ready | the weapon, the pitch line, the aircraft symbol, the fixed lines, the boresight |
+| 1, 2, 5 with a target held (the radar or the EOS) | the target's circle at the aim mark and the blip at its place in the scan zone, both on the scan's scale | the range scale by the distance, the weapon, the pitch line, the aircraft symbol, the boresight, the aspect arrow, the target's speed and altitude |
+| the same, or 4, in the gun mode with a target held | the circle at the target's direction, each angle kept within 500; nearer than 1,400 m (`0xAF00`) the range ring at the gun's mark, one glyph of thirteen of `hrdist.dat` (`models.md`): the first up to 200 m, the last near 1,400 m | the weapon, the target's speed and altitude; from 1,400 m on the range scale, the time of flight and the aspect arrow |
+| 1, 2, 4, 5 in the gun mode without a target | **the funnel**: two lines of five pieces through six ranges, 200 to 700 m | the weapon, the pitch line |
+
+The scan's scale is `scale × 8 / 25` pixels (78) for `0x4000`. While the lock button is held in the search of `ДВБ`,
+`БВБ` or `ШЛЕМ` the letter `А` blinks (4 of 8 steps). The funnel: a shell's time to the range at `0x6B8` / 16 m/s, in
+sixteenths of a second, by `0x4E7A` `>> 9` the way fallen for an acceleration of 1; the acceleration across and up
+(`× 4`, less the path's own axes' part `>> 5`) times it against the speed gives the angle, and 15 m at the range the
+half width between the two lines.
+
+**Verified** 2026-12-22: the ground mode by every recorded cockpit frame of `CAS_1` and `PINPOINT` before their first
+releases (steps 702, 722), the primitives and the pixels the same; every mode, the search's, the lock's, the gun's and
+the funnel among them, by the original's own drawing over 120,000 random states ("Tests"): every call of its driver
+the same, its place, colour, font, clip, glyph and characters.
 
 The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation computer
 (`sim.md` "The navigation": its mode, the HUD's symbols, the director's bank and pitch, the route's speed and altitude,
-the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames);
-the fire control's but the radar searching are 0 until its modes are drawn (M6c step 9). The route's speed and altitude are written in the font the picture before
+the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames)
+and the fire control (`hudFireControl`: the sensors, the contacts, the marks, the zone, the weapon). The route's speed and altitude are written in the font the picture before
 left set: the original sets none for them, and every picture ends with the 8×8 font (the pitch line's, the status
 line's), so the overlay's list starts with it (**verified**: `AIR6`'s frame of step 80).
+
+### The helmet's sight
+
+In `ШЛЕМ` outside the gun mode and without its failure (`0x400` of the failures), after the cockpit's items and outside
+the HUD's clip (`drawHelmetSight`): the glyph of `hhelmet.dat` (`models.md`) in the HUD's colour + 1 where the pilot
+looks (the fire control's look angles), at `0x140 + azimuth × 0x500 / 0x1555` across and
+`0xB0 - elevation × 0x30C / 0xE8F` down from the cockpit picture's offset. With the head turned the offset moves the
+other way by the same angles, so it stays in the middle of the screen. The glyph blinks while the weapon can fire (4
+of 8 steps not drawn). With a target held by the radar or the EOS a cross round it: four arms from `0x1C` to `0x48`
+pixels, two pixels wide, blinking with the symbol `0x1000`. In the modern picture it is no part of the HUD (the nose's
+anchor does not move it). **Verified** 2026-12-22 by the original's own drawing ("Tests").
 
 ### The status line
 
@@ -537,7 +637,8 @@ items are the renderer's.
 A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its
 `DrawnTrail` (at most 64 a picture; more counted in `trailsLeftOut`): its position, kind, width's shift, colour, its
 steps, age and width, `head`, `tail` and its 40 places, copied as they are at the picture (`render-classic.md` "The
-trails"). The original's drawing writes the trail's `tail` back where it has faded; the snapshot keeps it read-only and
+trails"), and for the modern picture the object it follows (its place in the snapshot's objects; -1 once let go or its
+object is out of the world) and its offset (`render-modern.md` "The objects"). The original's drawing writes the trail's `tail` back where it has faded; the snapshot keeps it read-only and
 the renderers find the same cut again (**read** 2026-12-22: the measure at a place only grows, so the latest picture's
 cut is the one found again; `sim.md` "What the simulation reads from the picture").
 
@@ -616,10 +717,17 @@ or the same stateless turn from the last picture's state.
   across with the angles, the bottom, the fire control's look, the far right and the panel ejected; the fade by its
   level and the blend; the glare straight ahead, without the sun, below the clouds; the time of day's day time, the
   cockpit's light, the refresh every 9th picture; the drawn poses' shift; the view keys.
+- `tests/unit/scene/PadlockTests.cpp` (every platform), a world without the game: the next aircraft at each press, the
+  look at 45 degrees, what the keys let go of; who is not chosen; the hold's 80 pictures before and from `FM12` on; an
+  aircraft gone; the airfield, the ground's point; the pan's floor.
 - `tests/unit/fsimcode/CockpitViewOriginalTests.cpp` (Windows x86, with the game): 2,000,000 calls of the original's
-  `CockpitView_command` (random pans, states, keys but the padlock's, the ejection, the HUD's height): the pan, its
-  angles, the picture's offset, the state, the view's bottom and the fire control's look the same (**verified**
-  2026-12-20).
+  `CockpitView_command` (random pans, states with and without a padlock, keys but numpad *, the ejection, the HUD's
+  height): the pan, its angles, the picture's offset, the state, the view's bottom and the fire control's look the same
+  (**verified** 2026-12-20, with a padlock on 2026-12-22).
+- `tests/unit/fsimcode/PadlockOriginalTests.cpp` (Windows x86, with the game): 12,000 runs of 120 pictures and keys
+  (numpad * a tenth) by the original's own cockpit view over random aircraft, airfields, modes, versions and subjects,
+  the state carried on: the look, the pan, the view's bottom, the fire control's look, the target, its point, the hold
+  and the camera the same after each (**verified** 2026-12-22: 1,269,035 pictures, 170,965 keys).
 - `tests/unit/scene/OutsideLookTests.cpp` (every platform): a drag's turn by the window's height and its inversions,
   the pitch held, the heading wrapped; the wheel's notches (and a half notch) and the pinch zooming within the
   settings' limits, the views' limits taken back; e^-x, the angles wrapped; the look shown eased by its time constant
@@ -701,6 +809,11 @@ or the same stateless turn from the last picture's state.
   aircraft symbol where computed.
 - `tests/unit/scene/GlyphTraceTests.cpp`, `tests/unit/scene/GlyphTraceGameTests.cpp`: `pictures.md` "The glyphs
   traced".
+- `tests/unit/fsimcode/HudDrawOriginalTests.cpp` (Windows x86, with the game): the original's whole HUD drawn over
+  120,000 random states, about 20,000 in each master mode (2.8 million calls of its driver, caught in the driver's
+  table), and the helmet's sight as its cockpit view draws it over 60,000 (26,610 of them with the sight): every call
+  the same as the list's items, none skipped (**verified** 2026-12-22). The inputs are written into both sides, so
+  `hudInputs`' reading of the world is not covered here (the frames cover the ground mode's).
 - `tests/unit/fsimcode/HudOriginalTests.cpp` (Windows x86, with the game): 40,000 random calls of the original's
   `RotatePoints` (random aspects, angles, points) and 20,000 of its heading label (its `sprintf` the C library's),
   and 112,000 texts of the original's HUD and status line formats against the C library's `sprintf`: the same

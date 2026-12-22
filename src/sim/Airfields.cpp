@@ -98,6 +98,11 @@ bool Airfields::claimRunway(World& world, size_t slot, int32_t steps)
     return true;
 }
 
+void Airfields::holdRunway(size_t slot, uint32_t clock, int32_t steps)
+{
+    slots_[slot].busyUntil = x86::add(static_cast<int32_t>(clock), steps);
+}
+
 int32_t Airfields::nearestWithin(const Vector3i& point) const
 {
     const int32_t found = nearest(point);

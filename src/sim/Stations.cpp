@@ -112,7 +112,8 @@ int32_t Stations::select(uint32_t weapon, size_t count, const data::SimTables& t
         return -1;
     }
     const size_t last = count < kCount ? count : kCount;
-    const auto loaded = [&](size_t n) { return station[n].weapon >= 0 && static_cast<uint16_t>(station[n].count) != 0; };
+    const auto loaded = [&](size_t n)
+    { return station[n].weapon >= 0 && static_cast<uint16_t>(station[n].count) != 0; };
     for (size_t n = 0; n < last; ++n)
     {
         if (loaded(n) && static_cast<uint32_t>(station[n].weapon) == weapon)
@@ -208,7 +209,7 @@ void Stations::spend(World& world, Aircraft& aircraft, int32_t weapon)
     }
 }
 
-void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject*)
+void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject* target)
 {
     if (static_cast<size_t>(n) >= kCount)
     {
@@ -249,7 +250,11 @@ void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject*)
         }
         break;
     case data::WeaponCategory::Bomb:
-        // (The bomb itself: M6c step 5's second piece.)
+        if (DropBody* body = world.newDropBody(); body != nullptr)
+        {
+            body->make(world, aircraft, place, slot, target);
+            world.objects.add(*body);
+        }
         spend(world, aircraft, s.weapon);
         if (s.count != 0 || weapon.pylonKind != weapon.shotKindWhole())
         {
@@ -263,7 +268,43 @@ void Stations::release(World& world, Aircraft& aircraft, int32_t n, SimObject*)
     emptied = static_cast<uint16_t>(emptied | (1u << n));
 }
 
-// (The missiles: M6c step 5's third piece.)
-void Stations::launch(World&, Aircraft&, int32_t, SimObject*) {}
+void Stations::launch(World& world, Aircraft& aircraft, int32_t n, SimObject* target)
+{
+    constexpr uint8_t kLaunchTrailColour = 0xF;
+    if (static_cast<size_t>(n) >= kCount)
+    {
+        return; // (the original would read past its stations: its callers never ask)
+    }
+    Station& s = station[static_cast<size_t>(n)];
+    if (s.weapon < 0 || s.count == 0)
+    {
+        return;
+    }
+    const uint8_t slot = static_cast<uint8_t>(s.weapon);
+    if ((world.game.weapons.types[slot].kind & 0xFFFFFF00u) != 0x400)
+    {
+        return;
+    }
+    // (Without a target nothing is made: the original reads through it; its callers give one.)
+    if (GuidedBody* body = target != nullptr ? world.newGuidedBody() : nullptr; body != nullptr)
+    {
+        const core::fixed::Vector3s& place =
+            world.game.weapons.stationLayouts[aircraft.typeIndex].places[static_cast<size_t>(n)];
+        body->make(world, aircraft, place, aircraft.pose.axes.axis[0], *target, slot, nullptr);
+        world.objects.add(*body);
+        if (Trail* trail = world.newTrail(); trail != nullptr)
+        {
+            trail->make(world, body, kLaunchTrailColour, 0, 0, kTrailMissile | kTrailShort);
+            world.objects.add(*trail);
+        }
+    }
+    spend(world, aircraft, s.weapon);
+    s.count = static_cast<int16_t>(s.count - 1);
+    if (s.count == 0)
+    {
+        s.weapon = -1;
+        emptied = static_cast<uint16_t>(emptied | (1u << n));
+    }
+}
 
 } // namespace reborn::sim

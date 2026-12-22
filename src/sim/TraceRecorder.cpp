@@ -12,10 +12,11 @@ using data::TraceType;
 namespace
 {
 // The step fields, in this order: the clock and the generators, the player's (trace.md "The player's fields"), the
-// sides' contacts, the master mode and the navigation, the player's decoys, the fire control (the HUD's symbols, the
-// navigation's too, among its fields), the weapon chosen and the player's jamming.
+// sides' contacts, the master mode and the navigation, the player's decoys, the still objects and the map's hits and
+// craters, the fire control (the HUD's symbols, the navigation's too, among its fields), the weapon chosen and the
+// player's jamming.
 // The last, time.ms, only in a run whose split the clock gives.
-constexpr std::array<TraceFieldSpec, 222> kStepFields{{
+constexpr std::array<TraceFieldSpec, 228> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
@@ -183,6 +184,13 @@ constexpr std::array<TraceFieldSpec, 222> kStepFields{{
     // The player's decoys (trace.md "The avionics' and the weapons' fields").
     {"player.decoys.count", TraceType::I32},
     {"player.decoys.next_clock", TraceType::I32},
+    // The still objects, the hits and the craters the map keeps.
+    {"still.count", TraceType::I32},
+    {"still.hash", TraceType::U32},
+    {"map.hits.count", TraceType::I32},
+    {"map.hits.hash", TraceType::U32},
+    {"map.craters.count", TraceType::I32},
+    {"map.craters.hash", TraceType::U32},
     // The fire control, the weapon chosen, the jamming.
     {"fc.flags", TraceType::U16},
     {"fc.radar_mode", TraceType::U8},
@@ -293,12 +301,31 @@ enum ObjectField : size_t
     kWeaponCollisionGroundIn,
     kWeaponCollisionTileObjectsIn,
     kWeaponCollisionObjectsIn,
+    kDropState,
+    kDropDirection, // 3
+    kDropFastest = kDropDirection + 3,
+    kDropNoseTurn,
+    kDropDeceleration,
+    kDropLevelSpeed,
+    kDropLevelSteps,
+    kDropReleaseX,
+    kDropReleaseZ,
+    kGuidedState,
+    kGuidedTarget,
+    kGuidedOwner,
+    kGuidedDistance,
+    kGuidedHoldHeight,
+    kGuidedTerrainIn,
+    kGuidedMotor,
     kEffectAge,
     kEffectLifetime,
     kEffectScale,
     kEffectDrag,
     kEffectFine, // 3
-    kObjectFieldCount = kEffectFine + 3,
+    kPlumeObject = kEffectFine + 3,
+    kPlumeSize,
+    kPlumeAge,
+    kObjectFieldCount,
 };
 
 constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
@@ -454,6 +481,25 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"weapon.collision.ground_in", TraceType::U8},
     {"weapon.collision.tile_objects_in", TraceType::U8},
     {"weapon.collision.objects_in", TraceType::U8},
+    // A falling body's (sim/DropBody.h) and a guided one's (sim/GuidedBody.h), by the recordings' names.
+    {"bomb.state", TraceType::I16},
+    {"bomb.direction.x", TraceType::I16},
+    {"bomb.direction.y", TraceType::I16},
+    {"bomb.direction.z", TraceType::I16},
+    {"bomb.terminal_vy", TraceType::I32},
+    {"bomb.pitch_rate", TraceType::I32},
+    {"bomb.deceleration", TraceType::I32},
+    {"bomb.horizontal_speed", TraceType::I32},
+    {"bomb.slow_steps", TraceType::I32},
+    {"bomb.release.x", TraceType::I32},
+    {"bomb.release.z", TraceType::I32},
+    {"missile.state", TraceType::U16},
+    {"missile.target", TraceType::U16},
+    {"missile.owner", TraceType::U16},
+    {"missile.target_distance", TraceType::I32},
+    {"missile.hold_height", TraceType::I32},
+    {"missile.terrain_in", TraceType::I32},
+    {"missile.motor", TraceType::I32},
     // An effect's (weapons.md "Effects"; 0 for any other object).
     {"effect.age", TraceType::I32},
     {"effect.lifetime", TraceType::I32},
@@ -462,6 +508,10 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"effect.fine.x", TraceType::I32},
     {"effect.fine.y", TraceType::I32},
     {"effect.fine.z", TraceType::I32},
+    // A smoke plume's (weapons.md "The smoke plume"; 0 for any other object).
+    {"plume.object", TraceType::U16},
+    {"plume.size", TraceType::I16},
+    {"plume.age", TraceType::I32},
 }};
 
 // A ground unit's fields: its sensor's, its first fire channel's and weapon mount's, its launch delay.
@@ -549,6 +599,55 @@ void setContactsValues(data::TraceRecordValues& s, size_t& i, const World& world
     }
     s.setInt(i++, table->count);
     s.setInt(i++, hash.value());
+}
+
+// The objects that never step, in their list's order: their count, the hash of what a hit changes of them.
+void setStillValues(data::TraceRecordValues& s, size_t& i, const World& world)
+{
+    int32_t count = 0;
+    ContactsHash hash;
+    for (const SimObject* object = world.objects.firstStill(); object != nullptr; object = object->next())
+    {
+        ++count;
+        hash.add(object->id);
+        hash.add(object->kind);
+        hash.add(object->flags);
+        hash.add(object->health);
+    }
+    s.setInt(i++, count);
+    s.setInt(i++, hash.value());
+}
+
+// The hits and the craters the map keeps, the newest first: their count and hash.
+void setMapValues(data::TraceRecordValues& s, size_t& i, const HitStore* store)
+{
+    const size_t hits = store != nullptr ? store->mapHitCount : 0;
+    ContactsHash hitsHash;
+    for (size_t n = hits; n-- > 0;)
+    {
+        const MapHit& hit = store->mapHits[n];
+        hitsHash.add(hit.position.x);
+        hitsHash.add(hit.position.y);
+        hitsHash.add(hit.position.z);
+        hitsHash.add(hit.damage);
+        hitsHash.add(hit.radius);
+        hitsHash.add(hit.clock);
+    }
+    s.setInt(i++, static_cast<int64_t>(hits));
+    s.setInt(i++, hitsHash.value());
+    const size_t craters = store != nullptr ? store->craterCount : 0;
+    ContactsHash cratersHash;
+    for (size_t n = craters; n-- > 0;)
+    {
+        const Crater& crater = store->craters[n];
+        cratersHash.add(crater.kind);
+        cratersHash.add(crater.position.x);
+        cratersHash.add(crater.position.y);
+        cratersHash.add(crater.position.z);
+        cratersHash.add(crater.clock);
+    }
+    s.setInt(i++, static_cast<int64_t>(craters));
+    s.setInt(i++, cratersHash.value());
 }
 
 // The fire control's contacts in use: each one's id, its blip's y and x.
@@ -724,6 +823,8 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     s.setInt(i++, n.flareTimer);
     s.setInt(i++, p.decoys.count);
     s.setInt(i++, p.decoys.nextClock);
+    setStillValues(s, i, world);
+    setMapValues(s, i, world.hitStore);
     const FireControl& f = p.fireControl;
     s.setInt(i++, f.flags);
     s.setInt(i++, f.radarMode);
@@ -858,7 +959,7 @@ void setStoresValues(data::TraceRecordValues& o, const SimObject& object)
 
 // A weapon's fields: its type, its shooter, the clock it was made at, its collision check, then its class's own; 0 for
 // any other object.
-void setWeaponValues(data::TraceRecordValues& o, const SimObject& object)
+void setWeaponValues(data::TraceRecordValues& o, const SimObject& object, const World& world)
 {
     for (size_t i = kWeaponType; i < kEffectAge; ++i)
     {
@@ -882,13 +983,38 @@ void setWeaponValues(data::TraceRecordValues& o, const SimObject& object)
         o.setInt(kWeaponLifetime, shell->lifetime);
         setVector(o, kWeaponFine, shell->velocityFine);
     }
+    if (const DropBody* body = weapon->dropBody(); body != nullptr)
+    {
+        o.setInt(kWeaponAge, body->age);
+        o.setInt(kWeaponFine + 1, body->fallFine);
+        o.setInt(kDropState, body->state);
+        setVector(o, kDropDirection, body->direction);
+        o.setInt(kDropFastest, body->fastestFall);
+        o.setInt(kDropNoseTurn, body->noseTurn);
+        o.setInt(kDropDeceleration, body->deceleration);
+        o.setInt(kDropLevelSpeed, body->levelSpeed);
+        o.setInt(kDropLevelSteps, body->levelSteps);
+        o.setInt(kDropReleaseX, body->releaseX);
+        o.setInt(kDropReleaseZ, body->releaseZ);
+    }
+    if (const GuidedBody* body = weapon->guidedBody(); body != nullptr)
+    {
+        o.setInt(kWeaponAge, body->age);
+        o.setInt(kGuidedState, body->state);
+        o.setInt(kGuidedTarget, body->target.id());
+        o.setInt(kGuidedOwner, body->owner.id());
+        o.setInt(kGuidedDistance, body->targetDistance);
+        o.setInt(kGuidedHoldHeight, body->holdHeight);
+        o.setInt(kGuidedTerrainIn, body->terrainIn);
+        o.setInt(kGuidedMotor, body->motorEntry(world));
+    }
 }
 
 // An effect's fields: its age, time, scale, drag and fine velocity (0 for one that never moves: the original never
 // sets it); 0 for any other object.
 void setEffectValues(data::TraceRecordValues& o, const SimObject& object)
 {
-    for (size_t i = kEffectAge; i < kObjectFieldCount; ++i)
+    for (size_t i = kEffectAge; i < kPlumeObject; ++i)
     {
         o.setInt(i, 0);
     }
@@ -905,6 +1031,15 @@ void setEffectValues(data::TraceRecordValues& o, const SimObject& object)
     {
         setVector(o, kEffectFine, effect->velocityFine);
     }
+}
+
+// A smoke plume's fields: the object it rises from, its size and age; 0 for any other object.
+void setPlumeValues(data::TraceRecordValues& o, const SimObject& object)
+{
+    const SmokePlume* plume = object.plume();
+    o.setInt(kPlumeObject, plume != nullptr && plume->followed != nullptr ? plume->followed->id : 0);
+    o.setInt(kPlumeSize, plume != nullptr ? plume->size : 0);
+    o.setInt(kPlumeAge, plume != nullptr ? plume->age : 0);
 }
 
 // The AI aircraft's fields from kAi on, in kObjectFields' order; every one 0 for any other object.
@@ -1057,8 +1192,9 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         setUnitValues(o, world, *object);
         setTrailValues(o, *object);
         setStoresValues(o, *object);
-        setWeaponValues(o, *object);
+        setWeaponValues(o, *object, world);
         setEffectValues(o, *object);
+        setPlumeValues(o, *object);
         error = writer_.writeObject();
         if (error != data::TraceWriteError::None)
         {

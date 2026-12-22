@@ -1,7 +1,7 @@
 # SHOW_96: the track SHOW_96.TRK of the CD's New missions played (FM10): an airshow, a four-ship taking off far away,
-# a solo AI, 42 still objects of three sides, a friendly Shilka (M6a); its path in the game folder. 6645: there
-# one AI's collision check finds a map cell's object near (guess: the box test, M6d); its looks at the ground's relief
-# agree before. Before it the player's radar locks an AI of the airshow: from 4,993 its top leader, told of the lock,
-# draws from the simulation's generator every 33 steps (an FM10 file's answer by chance; the answer itself: M6b).
+# a solo AI, 42 still objects of three sides, a friendly Shilka (M6a); its path in the game folder. The whole track: the
+# player's radar locks an AI of the airshow (M6c step 4): from 4,993 its top leader, told of the lock, draws from the
+# simulation's generator every 33 steps (an FM10 file's answer by chance; the answer itself: M6b); at 6,645 one AI's
+# collision check meets a map cell's object (the box test, M6c step 7).
 args --play "New missions/MISSIONS/FLYING/SHOW_96.TRK"
-until 6645
+until 13535

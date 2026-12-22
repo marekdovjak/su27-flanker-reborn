@@ -36,6 +36,7 @@ constexpr uint16_t kFlagDay = 0x1;  // the camera's flag: the shadows drawn
 constexpr float kLowestSun = 9502.0f / kOne; // the shadow's sun at least this high (0x251E)
 constexpr int kMaxDepth = 16;                // the parts' nesting followed
 constexpr float kGroundLayers = 2.0f;        // a flat kind's and a crater's layers over the ground
+constexpr float kTrailJoin = 0.25f; // a trail's first place this part of a step's way behind its start, or farther
 
 Vec3 add(const Vec3& a, const Vec3& b)
 {
@@ -299,7 +300,16 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
         const scene::DrawnObject& object = snapshot.objects[i];
         if (object.trail >= 0 && static_cast<size_t>(object.trail) < snapshot.trailCount)
         {
-            trail(snapshot.trails[static_cast<size_t>(object.trail)], camera);
+            const scene::DrawnTrail& ribbon = snapshot.trails[static_cast<size_t>(object.trail)];
+            if (ribbon.followed < 0 || static_cast<size_t>(ribbon.followed) >= snapshot.objectCount)
+            {
+                trail(ribbon, nullptr, camera);
+                continue;
+            }
+            const size_t at = static_cast<size_t>(ribbon.followed);
+            const TrailStart start =
+                trailStart(ribbon, snapshot.objects[at], smoothed ? &motion->object(at) : nullptr, camera);
+            trail(ribbon, &start, camera);
             continue;
         }
         listObject(object, smoothed ? &motion->object(i) : nullptr, camera);
@@ -499,11 +509,34 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     (void)before;
 }
 
+ModernObjects::TrailStart ModernObjects::trailStart(const scene::DrawnTrail& t, const scene::DrawnObject& object,
+                                                    const scene::smooth::SmoothPose* pose, const ModernCamera& camera)
+{
+    TrailStart start{pose != nullptr ? camera.relativeSmoothed(pose->position) : camera.relative(object.drawn.position),
+                     Vec3{static_cast<float>(object.velocity.x), static_cast<float>(object.velocity.y),
+                          static_cast<float>(object.velocity.z)}};
+    const std::array<float, 3> offset{8.0f * t.offset.x, 8.0f * t.offset.y, 8.0f * t.offset.z};
+    for (size_t k = 0; k < offset.size(); ++k)
+    {
+        const core::fixed::Vector3s& whole = object.drawn.axes.axis[k];
+        const Vec3 axis = pose != nullptr
+                              ? Vec3{static_cast<float>(pose->axes[k].x), static_cast<float>(pose->axes[k].y),
+                                     static_cast<float>(pose->axes[k].z)}
+                              : Vec3{whole.x / kOne, whole.y / kOne, whole.z / kOne};
+        start.at.x += offset[k] * axis.x;
+        start.at.y += offset[k] * axis.y;
+        start.at.z += offset[k] * axis.z;
+    }
+    return start;
+}
+
 // A trail in this renderer's own way (render-modern.md "The trails"): the original's ribbon along the ring from its
 // newest place to where it faded (classic's end, the same widths along it), turned across the line of sight at every
 // place (not once for the whole trail), its colour the original's flat shade; in the smooth look translucent by its
 // pattern's share, continuous along it, in the flat look the original's pattern by the target's pixels per piece.
-void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera)
+// While it follows its object it begins at `start`: the original's newest place is a step ahead of the object (above
+// FM12, at an offset), so the ring's places not yet behind the start are left out.
+void ModernObjects::trail(const scene::DrawnTrail& t, const TrailStart* start, const ModernCamera& camera)
 {
     constexpr int16_t kLast = static_cast<int16_t>(scene::DrawnTrail::kPoints - 1);
     if (t.steps == 0 || t.tail == t.head || t.head < 0 || t.head > kLast || t.tail < 0 || t.tail > kLast)
@@ -526,19 +559,24 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera
         float pattern = 0.0f;
         bool ends = false; // a short trail's pattern ran out before it
     };
-    std::array<Place, scene::DrawnTrail::kPoints> places{};
+    std::array<Place, scene::DrawnTrail::kPoints + 1> places{}; // the start and the ring's
     size_t count = 0;
+    // A place is a sum of parts each rounded down to 8 units (the position; at an offset the velocity and the offset
+    // turned too): put back by their mean, or the ribbon would step down from the start to its first place.
+    const float rounded = (t.kind & sim::kTrailOffset) != 0 ? 12.0f : 4.0f;
+    const float speed = start != nullptr ? squareRoot(dot(start->velocity, start->velocity)) : 0.0f;
+    bool leading = start != nullptr;
     const int16_t first = static_cast<int16_t>((t.steps & 3) + 1);
     int16_t width = static_cast<int16_t>(static_cast<int16_t>(t.width) + static_cast<int16_t>(t.age));
     int16_t measure = static_cast<int16_t>(t.age);
     int16_t tail = t.tail;
     const bool shortTrail = (t.kind & sim::kTrailShort) != 0;
-    for (int16_t i = t.head;;)
+    const float widthScale = 8.0f / static_cast<float>(1u << (t.widthShift & 0x1F));
+    const auto addPlace = [&](const Vec3& at)
     {
         Place& place = places[count++];
-        const core::fixed::Vector3s& p = t.points[static_cast<size_t>(i)];
-        place.at = Vec3{origin.x + 8.0f * p.x, origin.y + 8.0f * p.y, origin.z + 8.0f * p.z};
-        place.half = 8.0f * static_cast<float>(static_cast<int32_t>(width) >> (t.widthShift & 0x1F));
+        place.at = at;
+        place.half = widthScale * static_cast<float>(width);
         int32_t pattern = shortTrail ? 0xC - (measure >> 3) : 0xE - (measure >> 4);
         if (pattern < 1)
         {
@@ -549,6 +587,27 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera
                                                ? pattern
                                                : static_cast<int32_t>(data::kFillPatterns) - 1);
         place.share = patternShare(static_cast<size_t>(place.pattern));
+    };
+    if (start != nullptr)
+    {
+        addPlace(start->at);
+    }
+    for (int16_t i = t.head;;)
+    {
+        const core::fixed::Vector3s& p = t.points[static_cast<size_t>(i)];
+        const Vec3 at{origin.x + 8.0f * p.x + rounded, origin.y + 8.0f * p.y + rounded,
+                      origin.z + 8.0f * p.z + rounded};
+        if (leading)
+        {
+            // Left out while not behind the start by a part of a step's way (nearer, the places' rounding would bend
+            // the ribbon).
+            const Vec3 way{at.x - start->at.x, at.y - start->at.y, at.z - start->at.z};
+            leading = dot(way, start->velocity) > -kTrailJoin * speed * speed;
+        }
+        if (!leading)
+        {
+            addPlace(at);
+        }
         const int16_t step = i == t.head ? first : int16_t{4};
         width = static_cast<int16_t>(width + step);
         measure = static_cast<int16_t>(measure + step);
@@ -567,7 +626,9 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera
         return;
     }
     // At least a pixel wide at its distance (a thinner ribbon falls between the pixels' centres and breaks into
-    // dashes), the smooth look's share thinned by as much as it was widened.
+    // dashes), the smooth look's share thinned by as much as it was widened (the start, a
+    // point, by its first place's width: the ribbon is seen from its beginning).
+    const float startHalf = places[1].half;
     for (size_t k = 0; k < count; ++k)
     {
         Place& place = places[k];
@@ -575,7 +636,8 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera
         const float least = camera.pixelsY > 0.0f && depth > 0.0f ? 0.5f * depth / camera.pixelsY : 0.0f;
         if (place.half < least)
         {
-            place.share *= place.half / least;
+            const float half = k == 0 && start != nullptr && startHalf > place.half ? startHalf : place.half;
+            place.share *= half < least ? half / least : 1.0f;
             place.half = least;
         }
     }
@@ -583,7 +645,7 @@ void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera
     const ShadeEntry shade = shadeEntry(*tables_, scene::trailShade(t.colour), false, static_cast<int16_t>(ambient_));
     const float colour = entryShade(shade, ambient_, sunLight_, 0.0f, false);
     // Across the line of sight at each place: the ribbon's direction there crossed with the way from the eye.
-    std::array<Vec3, scene::DrawnTrail::kPoints> across{};
+    std::array<Vec3, scene::DrawnTrail::kPoints + 1> across{};
     for (size_t k = 0; k < count; ++k)
     {
         const Vec3& before = places[k == 0 ? 0 : k - 1].at;

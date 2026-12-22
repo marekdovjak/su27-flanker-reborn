@@ -248,8 +248,11 @@ void PlayerAircraft::eject(World& world)
     const int16_t throttle = world.input.throttle;
     world.input.clear();
     world.input.throttle = throttle;
-    // (The seat, the pilot's flags, the wingmen told and the count of ejections: with the AI and the effects, M6.)
+    flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
+    ejectSeat(world, *this);
+    tellWingman(world, kMessageTakeTheLead, 0);
     world.flightEnd = kFlightEjected;
+    ++ejections;
 }
 
 } // namespace reborn::sim

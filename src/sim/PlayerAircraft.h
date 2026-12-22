@@ -7,6 +7,7 @@
 #include "core/Pose.h"
 #include "data/Mission.h"
 #include "sim/Aircraft.h"
+#include "sim/Collision.h"
 #include "sim/Controls.h"
 #include "sim/Effect.h"
 #include "sim/Engines.h"
@@ -69,8 +70,8 @@ enum Failure : uint32_t
     kFailRadar = 0x1,        // the radar: off, I does nothing
     kFailRadarWarning = 0x2, // the radar warning: no more of its lamps
     kFailEos = 0x4,          // the EOS: off, O does nothing
-    kFailHydraulics = 0x10, // no flaps, air brake or gear; the lift at most 0x340
-    kFailAutopilot = 0x20,  // the pitch control's damping left out
+    kFailHydraulics = 0x10,  // no flaps, air brake or gear; the lift at most 0x340
+    kFailAutopilot = 0x20,   // the pitch control's damping left out
     kFailLeftEngine = 0x40,
     kFailRightEngine = 0x80,
     kFailEngines = 0xC0,
@@ -81,6 +82,18 @@ enum Failure : uint32_t
     kFailJammer = 0x1000,
     kFailRadarScreen = 0x4000, // the radar screen
     kFailWithWarning = 0x76FF, // the failures that sound the master warning: all but the pitot's, 0x800 and 0x8000
+};
+
+// What a hit asks of the picture (the cockpit's shake: M6d's step 8): the picture counts it down itself, so the steps
+// only write it, as the sound's requests.
+struct HitShake
+{
+    static constexpr int16_t kLight = 5; // pictures, by a damage under kStrongDamage
+    static constexpr int16_t kStrong = 9;
+    static constexpr int32_t kStrongDamage = 11;
+
+    uint32_t asked = 0;   // the hits since the flight began
+    int16_t pictures = 0; // the last one's
 };
 
 // The cockpit's flags (PlayerAircraft::cockpit) the flight model and the keys set or read.
@@ -242,6 +255,11 @@ public:
     void storesKey(World& world);
     // A store released from a station (the original's ReleaseStore): its mass and drag off the flight model's.
     void releaseStore(const data::WeaponTypeData& weapon);
+    // Systems failed (Failure bits): what each new one does at once (the autopilot's gains, the air brake, an engine on
+    // fire, a sensor off, the lamps, the jammer, the decoys), and the master warning.
+    void fail(World& world, uint32_t systems);
+    // Both engines' steps; one burnt out lets its smoke's trail go.
+    void stepEngines(World& world, const Engines::Inputs& inputs);
     // Destroyed: the wreck rolls and falls.
     void startFalling();
     // The step's last part: the regime's own (the wheels, flight, the departure, the Cobra, destroyed); 2 when the
@@ -303,27 +321,40 @@ public:
     int32_t leadingEdgeTarget = 0;
     int32_t cobraPhase = 0;
     int32_t cobraRate = 0;
-    uint32_t lamps = 0;     // the status lamps (StatusLamp)
-    uint32_t failures = 0;  // the systems failed (Failure)
-    uint16_t cockpit = 0;   // the cockpit's flags (CockpitFlag)
-    Warnings warnings;      // the warnings (their sounds: audio)
+    uint32_t lamps = 0;    // the status lamps (StatusLamp)
+    uint32_t failures = 0; // the systems failed (Failure)
+    uint16_t cockpit = 0;  // the cockpit's flags (CockpitFlag)
+    int16_t ejections = 0; // of the flight (1 at most)
+    HitShake hitShake;
+    Warnings warnings; // the warnings (their sounds: audio)
     RadarWarning radarWarning;
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
     Autopilot autopilot;
     Controls controls;
-    Navigation navigation; // the master mode НАВ's computer (avionics.md "The navigation")
+    Collision collision;     // what it meets: another object, the ground, an object on it
+    Navigation navigation;   // the master mode НАВ's computer (avionics.md "The navigation")
     FireControl fireControl; // the other master modes' (avionics.md "The fire control")
     uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
     PlayerDecoys decoys;     // the decoys left (Q)
 
     // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
-    // forwarded, a hit, a launch at it, its destruction: M6b..d.)
+    // forwarded, a launch at it: M6b.) A hit: its systems' damage (hitSystems). Destroyed: it falls, its pilot ejects,
+    // its wingman is told to lead.
     void receive(World& world, const Message& message) override;
+    // The fire control's lock.
+    SimObject* radarTarget(World&) override
+    {
+        return fireControl.target.get();
+    }
     // The radar warning's lamps put out and its radars forgotten when their time is up (looked at every 0x30 steps or
     // sooner; the player's step calls it).
     void radarWarningStep(const World& world);
 
 private:
+    // A hit of `damage` that left it flying: a system drawn (the simulation's generator) loses it of its strength
+    // (World::systemStrengths); one that had less fails and the rest goes on to another drawn, up to 16 in all from
+    // FM15 on. Those that failed do so together (fail).
+    void hitSystems(World& world, int32_t damage);
     int32_t update(World& world);
     // The master-mode button (1..6) taken: НАВ again, or another master mode entered.
     void masterModeButton(World& world);

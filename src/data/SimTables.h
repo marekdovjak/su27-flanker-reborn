@@ -27,7 +27,12 @@ inline constexpr uint32_t kSwitchTravelAddress = 0x465948;   // 7 16-bit travels
 inline constexpr uint32_t kSideKindsAddress = 0x465918;      // three tables of 8 words: the kinds of a side's models
 inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0; // the clouds' generator's state before any flight
 inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;     // 8 object kinds a cloud is drawn from
+inline constexpr uint32_t kEngineNozzlesAddress = 0x4638B8;  // the player's two engines' nozzles, 6 bytes each
 inline constexpr uint32_t kSmokeOffsetsAddress = 0x4638C8;   // the T key's two smoke trails' offsets, 8 bytes apart
+inline constexpr uint32_t kCollisionPointsAddress = 0x4638D8; // the player's five collision points, 6 bytes each
+
+// The ejection seat's motion, then (+0x10) its parachute's.
+inline constexpr uint32_t kSeatMotionsAddress = 0x465718;
 
 // The player's flight model's tables and its state before any flight (.claude/docs/flight-model.md).
 inline constexpr uint32_t kSwitchEffectsAddress = 0x463868;  // 4 parts' {drag, lift, pitch moment} at full travel
@@ -385,6 +390,14 @@ struct FrameLevel
     int32_t times = 0;
 };
 
+// How an ejection seat (or its parachute) moves: its rocket's push and steps, then its drag.
+struct SeatMotion
+{
+    int32_t thrust = 0;      // along its up axis, on the velocity << 14 each step
+    int32_t rocketSteps = 0; // the steps the rocket burns
+    int16_t drag = 0;        // of 0x4000 a step
+};
+
 struct SimTables
 {
     std::array<AircraftTypeData, kAircraftTypes> aircraftTypes{};
@@ -400,6 +413,12 @@ struct SimTables
     std::array<uint32_t, kCloudKinds> cloudKinds{};
     // Where the T key's two smoke trails follow the player's aircraft, in its axes (world units: x, y, z of 16 bits).
     std::array<core::fixed::Vector3s, 2> smokeOffsets{};
+    // The player's engines' nozzles in its axes (world units), the left and the right: where a burning engine's trail
+    // is.
+    std::array<core::fixed::Vector3s, 2> engineNozzles{};
+    // The points of the player's aircraft the collision check moves against the other objects' boxes, in its axes.
+    std::array<core::fixed::Vector3s, 5> collisionPoints{};
+    std::array<SeatMotion, 2> seatMotions{}; // the ejection seat's, its parachute's
     FlightModelTables flight{};
     WeatherRecord atmosphere{}; // the atmosphere of a flight without a weather record
     std::array<FrameLevel, kFrameLevels> frameLevels{};
