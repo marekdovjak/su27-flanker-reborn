@@ -9,6 +9,7 @@
 #include "data/Mission.h"
 #include "sim/Events.h"
 #include "sim/MapCells.h"
+#include "sim/ObjectHold.h"
 #include "sim/SimObject.h"
 #include "sim/UnitFire.h"
 
@@ -74,10 +75,19 @@ public:
         return unitClass == GroundClass::Combat || unitClass == GroundClass::SamSite;
     }
 
+    // An attacker's claim on it as its target (.claude/docs/ai.md "A ground target's claim"): when it has none, marked
+    // claimed with no end and its event made, every 0x40 steps, which frees it once it is no target or the attacker
+    // has left the world (`attacker` is the one named: the answer to an attacker on the ground names the object
+    // itself, the original's slip). With no room for the event (this code's limit) it stays claimed.
+    void claim(World& world, SimObject& attacker);
+    // A claim with no end let go after `hold` steps: its end the clock's low 16 bits on by it (0 or -1 there: 1).
+    void releaseClaim(World& world, int16_t hold);
+
     // Its record as read (a flight saved as a mission writes it back, M9).
     data::UnitRecord record{};
-    int32_t heading = 0;  // the record's (14 bits a turn)
-    int16_t claimEnd = 0; // an attacker's claim on it as a target (M6b): 0 free
+    int32_t heading = 0; // the record's (14 bits a turn)
+    // An attacker's claim on it: 0 free, -1 claimed with no end yet, else the clock's low 16 bits it ends at.
+    int16_t claimEnd = 0;
     // Its entry in its map cell (-1: none).
     uint16_t cellZ = 0;
     uint16_t cellX = 0;
@@ -129,6 +139,25 @@ private:
     void link(World& world);
 };
 
+// A claim's event (GroundObject::claim): run every 0x40 steps while its target is one (kObjectTarget) and its attacker
+// in the world: a claim with no end is run again in 0x40 steps, one with an end when it is still to come (the clock
+// against its 16 bits, as the original reads it); else the claim is gone and both are let go.
+class TargetClaim final : public Event
+{
+public:
+    static constexpr uint32_t kPeriod = 0x40;
+
+    uint32_t run(World& world) override;
+    EventType type() const override
+    {
+        return EventType::TargetClaim;
+    }
+
+    ObjectHold attacker;
+    ObjectHold target;  // its ground object
+    bool going = false; // false: the slot is free
+};
+
 // The ground objects of one flight, their units' fire channels and weapon mounts, and the map's cells they are in:
 // this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 4.5 MB, most of it
 // the map's cells).
@@ -142,6 +171,8 @@ struct GroundStore
     static constexpr size_t kMaxPassing = 1024;
     // The reloads waited for at once (a gun fires on while it waits and asks for another).
     static constexpr size_t kMaxReloads = 1024;
+    // The claims on ground targets at once (one an object at most).
+    static constexpr size_t kMaxClaims = 1024;
 
     // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
     void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
@@ -167,6 +198,8 @@ struct GroundStore
     uint32_t passingNotMade = 0;
     std::array<MountReload, kMaxReloads> reloads{};
     uint32_t reloadsNotMade = 0;
+    std::array<TargetClaim, kMaxClaims> claims{};
+    uint32_t claimsNotMade = 0;
     bool full = false; // an object, channel or mount found no room (the load fails)
 };
 

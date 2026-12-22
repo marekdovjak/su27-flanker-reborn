@@ -1164,12 +1164,14 @@ FlightOutcome FlightRun::finish()
                      .view());
     }
     if (const uint32_t lost = world.hitsNotKept + world.destructionsNotMade + world.plumesNotMade + world.seatsNotMade +
-                              p.groundStore->passingNotMade + p.groundStore->reloadsNotMade;
+                              p.groundStore->passingNotMade + p.groundStore->reloadsNotMade +
+                              p.groundStore->claimsNotMade;
         lost != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << lost
-                         << std::string_view(" hits, craters, destructions, smoke plumes or ejection seats (the hits' "
-                                             "store full): the flight is not the original's"))
+                         << std::string_view(" hits, craters, destructions, smoke plumes, ejection seats, passing "
+                                             "ground objects, reloads or claims (their stores full): the flight is not "
+                                             "the original's"))
                      .view());
     }
     if (p.groundStore->cells.lost() != 0)

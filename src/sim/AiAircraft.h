@@ -1,7 +1,7 @@
 // A computer's aircraft (.claude/docs/sim.md "AI aircraft"): made by its flight group's spawn, flown by its own flight
 // model (the speed held between its limits by the indicated speed, the pitch's limit by the corner speed, the rates
 // eased toward the wanted ones) and its two moves, by its mode, with its collision check; its target, its radar's lock
-// and its weapons in the air, a missile evaded (.claude/docs/ai.md). (The attacks on the ground, the AWACS, the tail
+// and its weapons in the air, a missile evaded, its attacks on the ground (.claude/docs/ai.md). (The AWACS, the tail
 // gunner: M6b's later steps.)
 #pragma once
 
@@ -125,7 +125,7 @@ public:
     // looking at nothing yet, the skill shift 2, its group's task; the aircraft's init; the first waypoint's mode; the
     // type's fuel. False when its stations hold a weapon type past the table (the original's fatal error 6).
     bool make(World& world, const core::fixed::Vector3i& position, uint16_t heading, size_t type,
-              const FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader);
+              FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader);
 
     // The 1/16 s step: the speed's limits every 16th step, the air data, the speed and the pitch's limit, the terrain
     // ahead, the mode, the angle of attack and the wanted rates held to their limits, the next waypoint, the collision
@@ -210,6 +210,30 @@ public:
     // Its target while its radar's lock on it lasts.
     SimObject* radarTarget(World& world) override;
 
+    // The attacks on the ground (AiAttack.cpp; ai.md "An AI aircraft's modes that fight"): a bombing or anti-ship run
+    // and a missile's run (modes 5 and 6) at the nearest ground object to its waypoint, its claim, the climb, the run,
+    // the aim and the releases; the rockets' (mode 7) at one object after another, or at one that shoots. -1 at their
+    // end.
+    int32_t modeAttack(World& world);
+    int32_t modeRockets(World& world);
+    // Its distance and angles to another (targetDistance, targetCos, targetRange: the distance >> 8 without
+    // measureAspect's 1, rangeRate).
+    void measure(const SimObject& other);
+    // engage's manoeuvre at an object on the ground.
+    void engageGround(World& world, const SimObject& other);
+    // Its weapon at a ground target (AiAttack.cpp): a guided body launched when its reach (higher, longer) holds the
+    // target in its seeker's cone, after the weapon's delay and its reaction, the wings level; rockets nearly ahead
+    // between their two ranges, from the chosen station and the next in turn, the nose on the lead for the shot.
+    void launchAtGround(World& world);
+    void fireRockets(World& world);
+    // An object on the ground that shoots attacked (mode 7 from its weapon's choice) with its guided body at radars;
+    // without one it attacks the ground no more.
+    void attackGround(World& world, SimObject& object);
+    // Its target dropped: in an attack's run the object at its aim point, whose claim is let go after `hold`.
+    void dropTarget(World& world, int16_t hold);
+    // Its shots kept in its route's point (as it leaves its route for an errand).
+    void keepShots();
+
     Collision collision;
     int32_t skillShift = 0;   // 3 less the pilot's skill: 0 the best
     int32_t reactionTime = 0; // 0x10 << skillShift
@@ -272,7 +296,6 @@ private:
     SimObject* nearestTarget(World& world, int32_t why, int32_t& distance);
     // The time to its decoys drawn, unless it runs.
     void drawDecoys(World& world, int32_t more);
-    void dropTarget();
     // The missile kept in mind, every step: evaded as soon as it can be, its decoys meanwhile.
     void watchThreat(World& world);
     // The defence's manoeuvre chosen, its flight split, its next enemy.
@@ -284,6 +307,8 @@ private:
     void fight(World& world);
     void shareTarget(World& world);
     // An attack on a member of its flight, or one handed on, answered by the members that can fight it.
+    // An attacker on the ground answered for the flight (none when one of it has it as its target already).
+    void answerOnGround(World& world, const Message& message, SimObject& attacker, AiAircraft& first, bool taken);
     void answerForFlight(World& world, const Message& message, SimObject& attacker);
     // An attacker handed on to its wingman (a top leader's that can lead): false when it cannot.
     bool handToWingman(World& world, uint16_t attacker);

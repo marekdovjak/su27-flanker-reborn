@@ -4,10 +4,10 @@
 
 What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a ground unit's targets, fire channels, mounts
 and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
-flight. State (2026-12-22): built are the ground units' fire and, of an AI aircraft, its target and weapons in the air, the
-air combat, the messages and orders of its flight and a missile evaded; **planned**, **read** 2026-12-22 from the analysis
-of the program: the attacks on the ground, the AWACS, the tail gunner, the player's orders and the radio, their places in
-the code marked M6b there.
+flight. State (2026-12-22): built are the ground units' fire and, of an AI aircraft, its target and weapons, the air
+combat, the messages and orders of its flight, a missile evaded and the attacks on the ground with their targets' claims;
+**planned**, **read** 2026-12-22 from the analysis of the program: the AWACS, the tail gunner, the player's orders and the
+radio, their places in the code marked M6b there.
 
 ## Scope
 
@@ -30,12 +30,15 @@ the units' and the turret's state words (`scene.md` "The model's state words").
 - `src/sim/AiAircraft.h`, `src/sim/AiAircraft.cpp`, `src/sim/AiModes.cpp`, `src/sim/AiPursuit.cpp`,
   `src/sim/AiFlight.cpp` — the AI aircraft, its modes, the pursuit, the blocks of its flying.
 - `src/sim/AiWeapons.cpp` (the search, the answer's reach, the lock, the launch, the gun), `src/sim/AiCombat.cpp` (mode
-  3), `src/sim/AiMessages.cpp` (what it answers, a member free again), `src/sim/AiDefence.cpp` (a missile evaded, mode
-  12); `src/sim/Stations.h` — `choose`, `chooseBest`; `src/sim/PlayerMessages.cpp`, `src/sim/PlayerStep.cpp` — what the
+  3), `src/sim/AiMessages.cpp` (what it answers, a member free again, a radar's beam), `src/sim/AiDefence.cpp` (a missile
+  evaded, mode 12), `src/sim/AiAttack.cpp` (modes 5 to 7, the weapons at the ground, an attack on a ground object, a
+  target dropped, the shots kept); `src/sim/GroundObjects.h` — a ground target's claim and its event (`TargetClaim`);
+  `src/sim/Stations.h` — `choose`, `chooseBest`; `src/sim/PlayerMessages.cpp`, `src/sim/PlayerStep.cpp` — what the
   player tells and is told.
 - `tests/unit/sim/AiCombatTests.cpp` — the AI aircraft's part on hand-worked values (every platform);
-  `tests/unit/fsimcode/AiCombatOriginalTests.cpp`, `tests/unit/fsimcode/AiOriginalAircraft.h` — against the original's
-  own routines (Windows x86, with the game).
+  `tests/unit/fsimcode/AiCombatOriginalTests.cpp`, `tests/unit/fsimcode/AiAttackOriginalTests.cpp` (the attacks on the
+  ground), `tests/unit/fsimcode/AiOriginalSky.h` (their random sky, its ground objects and the hooks),
+  `tests/unit/fsimcode/AiOriginalAircraft.h` — against the original's own routines (Windows x86, with the game).
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
 
 Units: 32 world units are a metre, a step 1/16 s, a cosine 2.14, a range `>> 8` 8 m.
@@ -195,12 +198,38 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
   the air combat's step 120,000, the missile defence's 200,000. Replaced on both sides: the line of sight (a drawn
   answer), the ground (flat at 0), the radio.
 
-Only **read**, built or not: what touches an object on the ground (the claims, the shots kept in a waypoint, an attacker on
-the ground answered) — it comes with the attacks; a tail gunner's step.
+Only **read**, built or not: a tail gunner's step (M6b step 8).
+
+### What verifies the attacks on the ground
+
+**Verified** 2026-12-22, all of "The attacks on the ground":
+
+- **by flights that agree with the original's** (`verification.md` "The simulation's gate"): `PGM_1` (`FM11`) whole,
+  22,168 steps: two pairs of attackers and an escort at a defended target, the bombing run (mode 5, phases 1 to 3), the
+  guided bodies' runs (mode 6, phases 1 to 5 and 9, one turned into rockets), the rockets (mode 7, phases 2 to 6, also
+  after `attackGround`), anti-radar (mode 8) and a radar's beam answered, the claims; `OUCH` (`FM11`) to step 3,600: a
+  bomber's run (mode 5, phases 2 to 5 and 7), where the player's attack order ([, M6b step 8) comes. `S_LEAD_LIVE`
+  (`FM15`, 3,200 steps) agrees in everything but its AWACS (mode 9, from step 0) and its side's contacts that the AWACS
+  fills: the runs of modes 5 and 6 to their releases (phase 8) and ends, the rockets; not in the gate, behind the AWACS
+  (M6b step 8);
+- **by the original's own routines over random skies** (x86, `AiAttackOriginalTests.cpp` on the sky of
+  `AiCombatOriginalTests.cpp`, with up to 8 ground objects of random kinds, flags and claims near the first aircraft's
+  waypoint and aim, its weapon one of SCE 1.5's for the ground on a random station; besides the fields of the five, the
+  messages, the launches and the generator: every object's claim, the claims' events made with their delays, the
+  weapons released with their shooter, type and place, a drop body's target, deceleration and position, no difference):
+  the claim, its end and its event 20,000 calls each, the weapon at a waypoint 20,000, the run (modes 5 and 6, phases 1
+  to 9) 80,000, the rockets (mode 7) 80,000, `launchAtGround` and `fireRockets` 40,000 each, `attackGround` and
+  `dropTarget` 20,000 each, the pursuit at a ground object 40,000, the messages 1, 4, 5, 6, 8, `0x11`, `0x12`, `0x13` from
+  the ground 80,000, a missile evaded in an attack 40,000. Replaced on both sides as for the air combat, and: the search
+  for the nearest ground object (this code's, over the sky's objects, by the original's claims at the call), the highest
+  ground along a line (0), the events' memory and their schedule (recorded), the weapons' making (recorded, then made by
+  this code and compared). Left out: a weapon not chosen past an attack's choice (phase 5 or 8 of a run, phase 4 of the
+  rockets): the original reads through no weapon there and faults; this program does nothing (not reached in a flight:
+  without a weapon a run gives up at its search, phase 2, and the rockets end at their choice, phase 3).
 
 ## An AI aircraft's target and weapons
 
-Built and **verified** 2026-12-22 (above); the last point **planned**, **read**.
+Built and **verified** 2026-12-22 (above; the last point: "What verifies the attacks on the ground").
 
 - **The radar modes**: six, a table of `FSIM.LBB` at `0x47BB00` (`0x10` bytes each: the steps between two checks, the
   search's and the track's cone, the search's and the track's range `>> 8`): 0 the MiG-31's radar (`0x2001`), 1 the
@@ -223,15 +252,15 @@ Built and **verified** 2026-12-22 (above); the last point **planned**, **read**.
 - **The gun**: within 800 m, every 4th step a shell along the lead from the gun's place, every 32nd the lock's message
   (with a radar). Its rounds are never counted, and the missile's time creeps to 2, so that the fight begins anew after
   it (the original's).
-- **At the ground**: a missile in its range and cone with the wings level after its delay; rockets nearly ahead between
-  their two ranges, a pair of stations in turn, the nose turned onto the lead for the shot alone. The weapon `0x489`
-  drops decoys with it.
+- **At the ground** (`launchAtGround`, `fireRockets`; "At the ground" below): a guided body in its reach and seeker's
+  cone with the wings level after its delay; rockets nearly ahead between their two ranges, a pair of stations in turn,
+  the nose turned onto the lead for the shot alone. The weapon `0x489` drops decoys with it.
 
 ## An AI aircraft's modes that fight
 
-**Read** 2026-12-22. Built and **verified** the same day (above): air combat, a missile evaded, the messages between
-aircraft in the air, the attack order; **planned**: the modes 5 to 9 and the claims. Every one ends its waypoint as the
-others do (`sim.md` "AI aircraft").
+**Read** 2026-12-22. Built and **verified** the same day (above, and "What verifies the attacks on the ground"): air
+combat, a missile evaded, the messages between aircraft, the attack order, the modes 5 to 8 and the claims;
+**planned**: the AWACS (9, M6b step 8). Every one ends its waypoint as the others do (`sim.md` "AI aircraft").
 
 - **Air combat** (3): phase 1 the route with a search every `0xA0` steps; a target found is taken with an air-to-air
   missile, in a flight offered from its tail up to each member without one (`0xE`, attack). 2 the altitude unlocked, the
@@ -240,20 +269,11 @@ others do (`sim.md` "AI aircraft").
   to the nearest joined wingman with a missile or within 4 km of it. The target gone, beyond 4.5 km without a missile
   or below 7 m: 4 the lock and the target dropped, level off, `0xF` (free) to its top leader; before `FM12` a waypoint
   back. 5 done as the manoeuvre ends.
-- **A bombing or anti-ship attack** (5) **and a missile attack** (6): 1 level off; 2 every `0x70` steps a leader lets
-  its flight go back to the route first (`0xA`); then the nearest ground object to the waypoint within 10 km, claimed,
-  or the waypoint; without a weapon it gives up. 3 the turn to it, 4 the climb to the attack's height (above `FM11` the
-  bombs' aim scattered by the skill), 5 the run, 6 the run once more, 7 the nose on the aim until the release by the
-  bombs' fall, the bay open, 8 the releases, 9 the end: `0xF` to its top leader.
-- **Rockets** (7): 1 the route; 2 the target as above, within 3 km; 3 the weapon; 4 the pursuit and the fire while it
-  lives; 5 and 6 as an attack's end.
-- **Anti-radar** (8): the route; a radar's emission (4) from an enemy ground unit makes it a target of mode 7.
-- **The AWACS** (9): every 128 steps each moving object of kind flag 8 beyond 10 km and within its radar's reach (400 km
-  by the target's size), neither slow (`0x1E`) nor too fast (`0x7D0`), one below it not flying across, is reported to its
-  side's contacts, then the route.
-- **A ground target's claim**: a claimed object is found by no other attacker; an event every `0x40` steps frees it when
-  either is gone, the attack's end after its hold time. The answer to an attacker on the ground claims it for itself
-  (the original's slip).
+- **A bombing or anti-ship attack** (5) **and a guided body's attack** (6), **rockets** (7), **anti-radar** (8) and
+  **a ground target's claim**: "The attacks on the ground" below.
+- **The AWACS** (9, **planned**): every 128 steps each moving object of kind flag 8 beyond 10 km and within its radar's
+  reach (400 km by the target's size), neither slow (`0x1E`) nor too fast (`0x7D0`), one below it not flying across, is
+  reported to its side's contacts, then the route.
 - **A missile evaded**: message 7 (launched), and each step while its threat lives. A leader within 500 m is told in its
   place. It keeps fighting an aircraft while its own missile flies or within 5 km, and a ground unit without a missile of
   its own in flight (above `FM12` not in mode 7, or once locked), then only drops its decoys; above `FM12` one on an errand
@@ -264,10 +284,17 @@ others do (`sim.md` "AI aircraft").
   steps each, with decoys after a drawn delay; the missile gone, the nearest enemy within 10 km is fought (mode 3).
 - **An attack answered** (1 locked, 8 tracked, 6 hit, `0x12`; `0x11` handed on), in `FM10` files by the draw `sim.md`
   has. A wingman's, or one handed on, goes to its flight: a moving attacker to the first joined member with an
-  air-to-air missile and those before it within 4 km of it (`0xE`), one on the ground to the first with an anti-radar
-  missile. Its own is answered with fuel by a type of class 4 or more, not busy: one on the ground attacked (mode 7); a
-  moving one fought (mode 3, phase 2) when it has no target, or an AI of a lower class with no missile of its own
-  flying at it, and a missile or the attacker within 4 km; else a top leader hands it to its wingman (`0x11`).
+  air-to-air missile and those before it within 4 km of it (`0xE`), one on the ground (none of the flight has it as its
+  target) down the wingmen, then up the leaders, past those off their route (flag 2) or not free to attack the ground
+  (flag 1): the first with a guided body at radars (family `0x480`) attacks it (`attackGround`; the flight's first, with
+  no tail, is ordered to, `0xE`), each before it without one is free to attack the ground no more. One handed on
+  (`0x11`) goes on from where the first way ended: the wingmen only. Its own is answered with fuel by a type of class 4
+  or more, not busy: one on the ground attacked when it is free to (flag 1), else by a top leader that can lead handed
+  to its wingman (`0x11`) unless a member has it as its target; a moving one fought (mode 3, phase 2) when it has no
+  target, or an AI of a lower class with no missile of its own flying at it, and a missile or the attacker within 4 km;
+  else a top leader hands it to its wingman (`0x11`). Leaving its route for it (not off it yet, flag 2), its shots are
+  kept in its waypoint's count, as the missile defence's message (`0x13`) keeps them past the first waypoint; read by
+  nothing in the flight.
 - **Free again** (`0xF`): the top leader sends the wingman (`0xE`) at the nearest enemy aircraft within 10 km when it has
   a missile or is within 4 km of it, above `FM10` first at one no member has as its target (in `FM10` files under an AI
   leader at the leader's own target), else back (`0x9`).
@@ -278,6 +305,96 @@ others do (`sim.md` "AI aircraft").
   task `0xD` does not answer); a launch at it, or at a wingman within 400 m of it, sets the launch's warning for `0x50`
   steps unless that has failed (failure `8`); a member of its flight free again is answered as by an AI leader; its
   touchdown at an airfield tells its wingman to land (`0xD`, **read**).
+
+## The attacks on the ground
+
+**Read** 2026-12-22 from the analysis of the program, built the same day (`AiAttack.cpp`); verified: "What verifies the
+attacks on the ground". The weapon's kind: bit `0x200` a drop body (and rockets, `0x3xx`: the original's test), `0x400`
+a guided body; `0x222` the guided drop body (KAB), `0x224` the one with a rocket (BetAB), `0x489` the guided body at
+radars that drops decoys (Kh-31P).
+
+- **The weapon at a waypoint**: the attacks' points choose (`Stations::choose`) a weapon type by its slot: bombing
+  (point 3, mode 5) `0x11` (FAB-250), its shots the chosen station's count and the next station's when it holds the
+  same (none: no shot); a guided body at the ground (point 4, mode 6, a wingman's search `0x100` steps late) `0xA`
+  (Kh-29), with the anti-radar task the target flag `0x100`; at ships (point 5, mode 5) `0xC` (Kh-31A), the target flag
+  `0x200`; rockets (point 6, mode 7) `0x16` (S-13). Another of the family when the type has none.
+- **An attack** (modes 5 and 6), by phase:
+  1. the wings levelled;
+  2. the terrain followed; every `0x70` steps a leader that can lead and is not joined asks its flight back to the
+     route first (`0xA`) while one answers; then: no weapon, it gives up (a wingman waits `0x100` steps in phase 9, a
+     leader takes the route, mode 0); the BetAB aims at the waypoint itself; else the nearest ground object to the
+     waypoint within 10 km (`320,000`) is claimed and its position the aim: a drop body's with kind flag 4 (a warhead of
+     kind 7: without it) and not `0x100` (but for the KAB), a guided body's any; each with the target flag `0x8` and
+     the point's target flags, first one not claimed, then any; none: it gives up. The target dropped;
+  3. the turn to the aim (the terrain followed); then the attack's height: with the altitude locked `0x500`, else 50 m
+     (`0x640`) over the ground's highest on the way (a drop body's also over the region's height at the aim), at least
+     the waypoint's (at most 10 km); the aim at that height, the terrain no more followed;
+  4. the climb to it; above `FM11` a drop body's aim (but the KAB's) moved by two draws of `0x80`: each `0x40 - draw`
+     squared `>> 6` times the skill's shift + 1 times the height `>> 10`, at most `0x2580` — the square is never below
+     0, so the aim only ever moves to +x and +z (the original's slip);
+  5. the flight to the aim; there, the object within 5 m (`0xA0`) of the aim is the target, the aim at height 0. A drop
+     body's: the run-in's length the turn's radius at the wanted speed (`turnFactor x speed >> 14 x speed >> 1`), the
+     fall's way (`bombFall`, the weapon chosen as the step began) and 1,250 m; passed over (-2) with the fall's point
+     ahead: phase 7 at once, lockTime the steps to the aim. A guided body that needs room (its shortest range
+     `0x2EE` or more): passed over and farther than that, phase 7 (lockTime `0x20`), else the waypoint is done (-1). Any
+     other: a type of class 4 or more attacks it as rockets (mode 7, phase 4); else -1 while not passed over, then phase
+     7 (lockTime `0x20`);
+  6. the run-in: at each manoeuvre's end the speed wanted the corner speed + the distance left `>> 11`, the next look
+     after the steps left (at most `0x70`); at its end phase 3 again;
+  7. lockTime counted down to 2 (then phase 8); at each manoeuvre's end the nose set onto the aim with the wings level
+     (both poses; above `FM12` made orthonormal), the steps to the release (a drop body's: from its fall's point to the
+     aim; a guided body's: the distance less its range × 256), lockTime that less half the shots (taken before the steps
+     are held at 0: the original's), under `0xF0` the bay opened (switch `0x40`, busy); the next look within `0x10`;
+  8. the release: a drop body's (with the weapon of the step's start) from the KAB's station at the target (one shot),
+     else from the next station when it holds as many of the same, else from the chosen one (empty: chosen again, none
+     left: the last shot); after the last missileTime the fall's steps + `0xA0`, else lockTime + 1. A guided body's: the
+     target measured and `launchAtGround`. When lockTime is 0: the wait `reactionTime + 0x10` (drop bodies) or `0x80`, a
+     bombed target's claim held for missileTime, the bay closed, the target dropped, phase 9;
+  9. the wait over: off the route and busy no more, `0xF` (free) to its top leader, the waypoint done (-1).
+- **Rockets** (mode 7), every phase but 1 ending with the pursuit of the target (-1 when it is done in phase 6):
+  1. the route until its waypoint; 2. the leader's ask as above, then the target dropped, level off for `0x10` steps; no
+  shots left: phase 5; else the nearest ground object with the target flags to the waypoint within 3 km (`96,000`), one
+  not claimed first: the target, claimed, its position the aim; none: phase 5; 3. the altitude unlocked, the weapon chosen
+  again (none: phase 5), then 4 at once: while the target is one (flag 8) the manoeuvre at it (the pursuit's "engage",
+  below) and the fire (a guided body's `launchAtGround`, else `fireRockets`); its time counted down to -1, then 0 and
+  phase 3 again; the target gone: an errand ends (phase 5), else the next (phase 2, a shot less); 5. phase 6, the target
+  dropped, an errand's target forgotten (before `FM12` a waypoint back), the terrain no more followed, before `FM12` off
+  the route no more and busy; level off for `0x10` steps, `0xF` to its top leader.
+- **Anti-radar** (mode 8): the route; a radar's beam on it (message 4) from an object on the ground of the other side
+  makes it attack that object when it is free to (flag 1).
+- **An attack on an object on the ground** (`attackGround`, from the beam and an attack answered): with fuel and a guided
+  body at radars (`chooseBest(0x480)`; none: not free to attack the ground any more) its shots kept (on its route), its
+  target dropped, its mode reset, the object its target and its target's id, claimed — naming the object itself as the
+  attacker (the original's slip: the claim then lasts while the object is a target) —, mode 7 phase 3, one shot; off its
+  route (flag 2), up to `FM12` busy too.
+- **A target dropped** (`dropTarget(hold)`; an attack answered, a missile evaded, the aircraft destroyed): in an attack
+  past its first phase the object at the aim (`0xA0`) is the target first; a ground target's claim held for `hold` steps;
+  the target cleared.
+- **The pursuit at the ground** (`engage`, rockets): the range (`>> 8`), its cosine and the closing speed measured; every
+  `0x20` steps the manoeuvre: the speed the corner speed + the height `>> 12`; with a weapon of kind `0x300` below 250 m
+  over the ground's cell height the dive (6, the ground no more checked) from above 150 m with the target within 45° and
+  in sight (from it), else the climb-out (`0xC`); else beyond 45° the level pursuit (7) beyond 8 km, level wings (0) or
+  the level-off (`0xD`); within it the dive (6), the ground no more checked over land (the region's height not 0) with
+  the target in sight.
+- **At the ground's weapons**: `launchAtGround` — the reach the weapon's range, without guidance bits `0x208` +
+  `(height × range) >> 19` (16 bits); within it, inside the seeker's cone and beyond 2 km (`0xFA`): busy, lockTime + 1;
+  with nothing of its own in flight, after the weapon's delay and its reaction, the roll rate below `0x66` and the up axis
+  above `0x2923`: the launch at the target from the chosen station, a shot less, missileTime `range >> 2` (at least
+  `0x70`); in mode 7 the target's claim held for that (its flags read without a check: the original's), and one not at
+  radars (bit `0x80`) waits `reactionTime + 0x20` at most (up to `FM11`) or at least (above). Out of reach: lockTime 0,
+  not busy. The weapon `0x489` keeps it busy, its decoys after `reactionTime + 0x20`. `fireRockets` — within the far
+  range, beyond the near one (the tail's second and third words), the target within `0x3FC1` of the nose and the roll
+  rate below `0x66`: lockTime + 1, else 0; past the weapon's delay the nose turned onto the lead (from the gun's place, the
+  weapon's speed) for the release alone: with no salvo running the chosen station (lockTime half the delay), else the
+  next station when the layout has it and it holds the same (lockTime 0); missileTime the delay.
+- **A ground target's claim** (`GroundObject::claim`, the object's 16-bit claim: 0 free, -1 claimed with no end, else the
+  clock's low 16 bits it ends at): only a free object is claimed, with an event that holds the attacker and the object
+  and runs in `0x40` steps (`TargetClaim`, the event type `0x18`; this code: at most 1,024 at once, more stay claimed,
+  counted and logged). `releaseClaim(hold)` gives a claim with no end its end `hold` steps on (0 or -1 there: 1). The event
+  runs while the object is a target (flag 8) and the attacker in the world (`0x8000`): no end, again in `0x40` steps; an
+  end still to come (its 16 bits less the whole clock, as a signed number: past `0xFFFF` steps every end is past, the
+  original's), at it; else the claim is 0 and both let go. A claimed object is found by no search that asks for
+  `0x800`; the map's own objects are never claimed (each search makes them anew).
 
 ## The player's orders, the radio and the tail gunner
 
@@ -298,8 +415,8 @@ others do (`sim.md` "AI aircraft").
 
 ## By the file's version
 
-**Read** 2026-12-22; each is built and verified with its part, those of the planned parts (the attacks, the errands at
-the ground) **planned** (what M6a and M6c ask: `sim.md` "Live flight's branches"):
+**Read** 2026-12-22; each is built and verified with its part (what M6a and M6c ask: `sim.md` "Live flight's
+branches"):
 
 | Where | What changes |
 |---|---|
@@ -308,7 +425,7 @@ the ground) **planned** (what M6a and M6c ask: `sim.md` "Live flight's branches"
 | the search and the answer | the radar mode beyond 10 km (2 in `FM10`); the reach off the nose above `FM11`; 5 km more for the player from `FM15` (its flag) |
 | the lock | the mode chosen by the radar's kind above `FM11`, else 2 |
 | air combat | the flight asked: in `FM10` only the joined; the target gone: a waypoint back before `FM12` |
-| attacks | the bombs' scatter above `FM11`; the rockets' missile time; the waypoint kept by an errand above `FM11` |
+| attacks | the drop bodies' scatter above `FM11`; the aim's axes orthonormal above `FM12`; the rockets' missile time (at most the wait up to `FM11`, at least above); an errand's end: a waypoint back, off the route and busy before `FM12`; `attackGround` busy up to `FM12`; the waypoint an errand leaves kept once above `FM11` (`sim.md` "Live flight's branches") |
 | evade | up to `FM11` a launch only drops decoys; nothing in mode 12 up to `FM12` |
 | attacks answered | the draw in `FM10` alone; an attack on the ground is busy up to `FM12` |
 | free again | the leader's target and stations in `FM10`; the player's top leader known by its flag (`FM15`) |

@@ -93,7 +93,7 @@ public:
     // stations from the group's extra values: false when one holds a weapon type past the table (the original's fatal
     // error 6).
     bool initAircraft(World& world, const core::fixed::Vector3i& position, uint16_t heading, size_t type,
-                      const FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader);
+                      FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader);
 
     // The top of its flight: up the leader links.
     Aircraft* topLeader();
@@ -122,6 +122,9 @@ public:
     // The guided body of the largest range at aircraft (or at `family`) of its stations made its weapon; false for
     // none (Stations::chooseBest).
     bool chooseGuided(World& world, uint32_t family = Stations::kFamilyAtAircraft);
+    // The weapon type `weapon` (its slot; -1 none) made the one chosen among its stations, else one of its family
+    // (Stations::choose); false for none.
+    bool chooseWeapon(World& world, int32_t weapon);
     // An aircraft that can lead takes `target` (0: it leaves its flight; its wingman leads or follows its leader).
     void detach(World& world, uint16_t target);
     // An aircraft that can lead splits its flight: with `target` 0 it and its followers leave (it leads them, or alone
@@ -142,7 +145,7 @@ public:
     data::FlightGroupRecord group{};
     std::array<uint32_t, 12> groupExtra{};
     size_t typeIndex = 0;
-    const Waypoint* route = nullptr;
+    Waypoint* route = nullptr; // its group's (an AI keeps its shots in a point it leaves)
     int16_t waypointCount = 0;
     int16_t waypoint = 0;
     uint8_t number = 0;

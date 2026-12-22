@@ -114,6 +114,9 @@
     <ClCompile Include="..\..\src\sim\AiAircraft.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\sim\AiAttack.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\sim\AiCombat.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>

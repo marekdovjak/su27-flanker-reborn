@@ -1,5 +1,6 @@
 # OUCH: the track OUCH.TRK of the CD's New missions played (FM11): a bomber and its escorts, the player and its wingman
-# against them (M6b step 3); its path in the game folder. The first difference, step 1: the bomber's attack mode (M6b
-# step 7).
+# against them (M6b step 3); its path in the game folder. The bomber's run (mode 5) agrees; the first difference,
+# step 3,600: the player's attack order (the left bracket's key) to its wingman (M6b step 8; a bracket itself would
+# break CMake's list of these lines).
 args --play "New missions/MISSIONS/MISC/OUCH.TRK"
-until 1
+until 3600

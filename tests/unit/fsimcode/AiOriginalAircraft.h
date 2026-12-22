@@ -110,6 +110,7 @@ constexpr uint32_t kTargetId = 0x179;
 constexpr uint32_t kDecoyIn = 0x21A;
 constexpr uint32_t kRadarMode = 0x232; // an address
 constexpr uint32_t kShots = 0x236;
+constexpr uint32_t kTargetFlags = 0x23A;
 constexpr uint32_t kTaskMask = 0x23E;
 constexpr uint32_t kTarget = 0x24A; // addresses
 constexpr uint32_t kTarget2 = 0x24E;
@@ -344,6 +345,7 @@ inline std::vector<Field> fieldsOf(const AiAircraft& a)
     f.push_back({"targetId", "", at::kTargetId, 2, a.targetId});
     f.push_back({"decoyIn", "", at::kDecoyIn, 4, a.decoyIn});
     f.push_back({"shots", "", at::kShots, 4, a.shots});
+    f.push_back({"targetFlags", "", at::kTargetFlags, 4, static_cast<int32_t>(a.targetFlags)});
     f.push_back({"taskMask", "", at::kTaskMask, 4, static_cast<int32_t>(a.taskMask)});
     return f;
 }

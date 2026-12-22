@@ -194,6 +194,20 @@ MountReload* World::newMountReload()
     return nullptr;
 }
 
+TargetClaim* World::newTargetClaim()
+{
+    for (TargetClaim& claim : groundStore->claims)
+    {
+        if (!claim.going)
+        {
+            claim.going = true;
+            return &claim;
+        }
+    }
+    ++groundStore->claimsNotMade;
+    return nullptr;
+}
+
 DestructionEvent* World::newDestruction()
 {
     if (hitStore != nullptr)

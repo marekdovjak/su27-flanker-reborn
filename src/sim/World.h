@@ -384,6 +384,8 @@ public:
         return static_cast<size_t>(&mount - groundStore->mounts.data());
     }
     MountReload* newMountReload();
+    // A free slot for a claim's event (null when every one waits: counted in the store).
+    TargetClaim* newTargetClaim();
     size_t groundObjectCount() const
     {
         return groundStore != nullptr ? groundStore->objectCount : 0;
