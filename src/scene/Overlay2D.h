@@ -1,5 +1,5 @@
 // The 2D overlay of a picture (.claude/docs/scene.md "The 2D overlay"): what the original draws after its 3D world. The
-// cockpit view (F1): the cockpit's pictures at the pan's offset and the HUD (the instruments M6e); the views that
+// cockpit view (F1): the cockpit's pictures at the pan's offset, the HUD and the instruments; the views that
 // follow an object (F2): the status line at the frame's foot. The radio's messages at the top come with the radio.
 #pragma once
 
@@ -29,6 +29,10 @@ struct CockpitShown
 {
     std::array<bool, kCockpitPictureCount> pictures{};
     bool hud = false;
+    InstrumentState instruments{};
+    // The slip balls moved on at every picture, for a window that shows the panel where the frame does not.
+    int32_t sideClimbSlip = 0;
+    int32_t sideAttitudeSlip = 0;
 };
 
 // The overlay of the picture whose view was just placed (Views::frame drew): `start` the drawing state the 3D world

@@ -466,7 +466,8 @@ int32_t PlayerAircraft::update(World& world)
             groundHeight = 0;
         }
     }
-    // The gear down above its pressure: the caution (its lamp of the chute's switch: with the cockpit, M6e).
+    // The gear down above its pressure: the caution. (The original lights the chute's lamp here too, and the caution
+    // puts it out below in the same step.)
     if ((switches.on & Switches::kGear) != 0 && qScaled > kGearWarningAboveQ)
     {
         warnings.set(Warnings::kCaution, Warnings::kCautionSteps);
@@ -510,7 +511,14 @@ int32_t PlayerAircraft::update(World& world)
     radarWarningStep(world);
     if ((world.clock & 3) == 0)
     {
-        // (The g-meter's marks: with the cockpit, M6c.)
+        if (accel.y > mostLoad)
+        {
+            mostLoad = accel.y;
+        }
+        else if (accel.y < leastLoad)
+        {
+            leastLoad = accel.y;
+        }
         if ((world.clock & 7) == 0)
         {
             if (groundProximity() != 0)
@@ -576,7 +584,25 @@ int32_t PlayerAircraft::update(World& world)
             }
         }
     }
-    // (The warning lamps, the chute switch's lamp out during the caution: with the cockpit, M6e.)
+    warningLamps = (failures & kWarningLampFailures) | lamps;
+    if ((failures & kFailFlightControl) != 0)
+    {
+        warningLamps |= kWarningLampFlightControl;
+    }
+    if ((warnings.bits & (1u << Warnings::kMaster | Warnings::kCautionBit | Warnings::kLockedBit)) != 0 &&
+        (world.clock & 8) != 0)
+    {
+        warningLamps |= kWarningLampRound;
+    }
+    if ((warnings.bits & Warnings::kCautionBit) != 0)
+    {
+        // The chute's lamp out; it stays out until a switch's part moves again (as the original's).
+        switchLamps &= ~uint32_t{Switches::kChute};
+    }
+    if ((warnings.bits & Warnings::kLaunchBit) != 0 && (world.clock & 4) != 0)
+    {
+        warningLamps |= kWarningLampLaunch;
+    }
     warnings.countDown();
     // (The enemies told every 128 steps: M6.)
     return 0;

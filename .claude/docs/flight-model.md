@@ -150,7 +150,8 @@ before the objects' step is the clock's (`sim.md` "The time loop"): the 1/16 s s
 ## The warnings
 
 **Read**. Four warnings, bit `1 << n` of the player's `warnings` for warning n, each with its sound (`audio.md`) and
-its lamp (the cockpit's round lamp blinking for 1 to 3, the launch lamp for 4: M6e):
+its lamp (`warningLamps`: the cockpit's round lamp blinking on the clock's 8 for 1 to 3, the launch lamp on its 4 for 4;
+`scene.md` "The instruments"):
 
 | Warning | Set by | Lasts |
 |---|---|---|
@@ -163,7 +164,10 @@ A warning set again sets its steps again. At the end of the step's cockpit part 
 steps of 2, 3 and 4 are counted down while set, each warning cleared when its count reaches 0; the master warning has
 no count. M (the cockpit's key, `sim.md` "The keys") clears them all and their counts. The original takes the
 warning's bit modulo 32 (a warning past 4 would write past its counts; no caller gives one): here only 1 to 4 count.
-The caution also puts out the chute switch's lamp and the gear's warning lights it (the cockpit's lamps: M6e). The
+The switches' lamps (`switchLamps`) are the parts that are out, the moving ones blinking on the clock's 2. The caution
+also puts out the chute's; the gear's warning lights it, but sets the caution in the same step, which puts it out. The
+g-meter's marks (`leastLoad`, `mostLoad`) take the load every 4th step, from 1 g at the placing. Only the picture reads
+these (`scene.md`). The
 warnings are not in the trace (the original's references do not record them; nothing of the flight reads them but
 the sound and the lamps).
 
@@ -219,8 +223,7 @@ and `0x800` off, the seat (`weapons.md` "The ejection seat"), the end code 4, it
 
 ## Not yet
 
-The alerts, the cockpit's shaking drawn (a hit's: M6d step 8) and the g-meter (M6c), the warnings' lamps (M6e), the
-radar warning's lamps drawn (M6e; its messages and lamps: `sim.md` "The radar warning"), the radio.
+The alerts, the cockpit's shaking drawn (a hit's: M6d step 8), the radio.
 
 This code's limits: the tables' rows stop at the tables' ends (the original walks past them; no flight reaches them); a
 division the original faults on (a crash of the program) gives 0.

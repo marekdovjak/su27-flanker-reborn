@@ -5,7 +5,9 @@
 # 9). M5 step 5: the sky's and the ground's bands, the sun, the ground's tiles at the original's reach; M5 step 6: the
 # objects (the list's and the cells', their models with their parts, shadows and marks) at the original's reach and
 # detail.
+# The overlay's shares measured anew with the cockpit's instruments (M6e step 5, Marek 2026-12-22, decisions.md): their
+# needles' and glyphs' edges are antialiased here and not in classic.
 agree 96.7
 average 98.5
-overlay 99.3
-overlay-average 99.3
+overlay 98.75
+overlay-average 98.9

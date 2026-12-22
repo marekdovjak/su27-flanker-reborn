@@ -5,9 +5,10 @@
 // inputs stay; in a window wider than 4:3 the cockpit's pictures beside the panel too, composed with it into one
 // picture (scene's CockpitSides); the lines as antialiased vectors at sub-pixel places; the texts' characters and the
 // symbols as the outlines traced from the original's glyphs (scene's GlyphTrace), drawn once into an atlas at several
-// times their size and sampled through its mipmaps; each item within its clip; the HUD's world-bound parts made again
-// from the attitude given (scene's drawHudWorld), the HUD moved to its anchor; the status line across the width. OpenGL
-// ES 2.0's features only. Holds its buffers (several MB): make it on the heap.
+// times their size and sampled through its mipmaps; the cockpit's lamps as the outlines of the panel's pixels they
+// recolour; the instruments chosen again for the wider window where the sides show; each item within its clip; the
+// HUD's world-bound parts made again from the attitude given (scene's drawHudWorld), the HUD moved to its anchor; the
+// status line across the width. OpenGL ES 2.0's features only. Holds its buffers (several MB): make it on the heap.
 #pragma once
 
 #include "core/Types.h"
@@ -92,7 +93,7 @@ private:
     struct Cell
     {
         const uint8_t* source = nullptr; // the font's or the symbol's bytes
-        uint16_t code = 0;               // the character (a symbol: 0x100)
+        uint32_t code = 0;               // the character (a symbol: 0x100; a lamp: kLampCode and its box's corner)
         bool traced = false;             // false: no outline (nothing drawn)
         int32_t x = 0;                   // the cell in the atlas (texels, its padding included)
         int32_t y = 0;
@@ -148,7 +149,12 @@ private:
     void drawPicture(const scene::OverlayItem& item);
     void quad(float left, float top, float right, float bottom, const Cell& cell);
     void flushGlyphs(const scene::OverlayItem& item);
-    const Cell* cell(const uint8_t* source, uint16_t code, std::span<const uint8_t> bytes);
+    const Cell* cell(const uint8_t* source, uint32_t code, std::span<const uint8_t> bytes,
+                     const scene::OverlayItem* lamp = nullptr);
+    const Cell* lampCell(const scene::OverlayItem& item);
+    bool lampGlyph(const scene::OverlayItem& item);
+    void drawLamp(const scene::OverlayItem& item);
+    void makeSideInstruments(const scene::CockpitRecord& record, const scene::OverlayData& data);
     bool place(Cell& c);
     bool makeKept(Kept& kept, const scene::OverlayItem& item);
     void upload(Kept& kept, const uint8_t* indices, const uint8_t* drawn, int32_t width, int32_t height);
@@ -218,6 +224,14 @@ private:
     std::array<float, kMaxVertices * 6> vertices_{};
     size_t vertexCount_ = 0;
     scene::OverlayList* world_ = nullptr; // the HUD's world-bound parts made at this refresh
+    scene::OverlayList* side_ = nullptr;  // the instruments as a window with the cockpit's sides shows them
+    // The cockpit's front picture, whose pixels are the lamps' shapes; whether pictureIndices_ holds it now.
+    std::span<const uint8_t> front_;
+    bool frontExpanded_ = false;
+    int32_t frontWidth_ = 0;
+    int32_t frontHeight_ = 0;
+    int32_t frontHotX_ = 0;
+    int32_t frontHotY_ = 0;
 };
 
 } // namespace reborn::render::modern

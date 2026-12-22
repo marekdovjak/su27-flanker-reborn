@@ -192,6 +192,12 @@
     <ClCompile Include="..\..\src\data\OverlayTables.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\InstrumentTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\InstrumentTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\Settings.h">
       <Filter>src\data</Filter>
     </ClInclude>

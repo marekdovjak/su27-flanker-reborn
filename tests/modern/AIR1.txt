@@ -4,7 +4,9 @@
 # the same for the overlay's pixels (overlay, overlay-average: the cockpit, the HUD, the status line, M5 step 9). M5
 # step 5: the sky's and the ground's bands, the sun, the ground's tiles at the original's reach; M5 step 6: the objects
 # (the list's and the cells', their models with their parts, shadows and marks) at the original's reach and detail.
+# The overlay's shares measured anew with the cockpit's instruments (M6e step 5, Marek 2026-12-22, decisions.md): their
+# needles' and glyphs' edges are antialiased here and not in classic.
 agree 88.6
 average 94.5
 overlay 94.7
-overlay-average 96.9
+overlay-average 96.7

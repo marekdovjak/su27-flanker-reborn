@@ -161,10 +161,10 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   (`tests/tools/FrameFlight.cmake`): the 3D world inside the view (`--only world --view`) and the final picture
   (`--only frame`), each picture allowed at most the flight's `allow` and `allow-final` differing pixels beyond the
   two runs' noise, and every picture of the recording written. The ratchet is lowered as the steps land (the script
-  says when it can be), never raised. 2026-12-20 (the world with its objects, the cockpit without its instruments):
+  says when it can be), never raised. 2026-12-22 (the cockpit without its radar screen):
   `allow` 0 for all six, every one of the 192 world's pictures the same pixel for pixel (and its primitives the
-  recorded ones in order); `allow-final` `AIR1` 20,157, `T_FTOFF_CLIMB` 19,768, `T_FREEF_TURNS` 19,188 (the cockpit's
-  instruments and the HUD's rest), the outside views 0. Skipped without the game or the frames.
+  recorded ones in order); `allow-final` 17,159 for the cockpit views (the radar screen's box, 17,157 pixels, and 2 at
+  the panel's left edge that no picture covers, where the original keeps an older picture's), the outside views 0. Skipped without the game or the frames.
 - **Recording them again**: the harness's list (`flights.txt`) recorded with two runs each, all at once (the 8 runs
   took 206 s: the live flights' 3,200 steps are 200 s); then `trace-diff` on each pair. A field that differs goes
   into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
@@ -295,10 +295,10 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
   `frame-replay-<flight>` for five of them (not `AIR6`'s cockpit view); the simulation's `sim-<flight>` ("The
   simulation's gate") and the pictures' `frame-<flight>` and `app-frame-<flight>` for the live flights and their
-  outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 0 and 19,768 from M6a step 5, its AI
-  aircraft drawn, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 0 and 0 from M6a step 6; `AIR6_ROUTE`'s outside view
+  outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 0 and 17,159, its world the same from M6a step 5, its AI
+  aircraft drawn, `KVOTCHUR_TURNS` 0 and 17,159, its outside view 0 and 0 from M6a step 6; `AIR6_ROUTE`'s outside view
   950 and 950 until M6a step 9 drew its smoke trails (the frames of steps 1,280 to 2,000), 0 and 0 since 2026-12-22; the
-  cockpit views' final pictures' pixels are the instruments, M6e) at what this program reaches today, lowered as M6a's
+  cockpit views' final pictures' pixels are the radar screen, M6e) at what this program reaches today, lowered as M6a's
   steps land; `modern-agree-<flight>` for the four live flights' views from M6a step 9 ("The modern picture against
   classic flat"). The unit cases that compare the reference frames
   flight by flight (`OverlayFramesGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `ModernObjectsGameTests.cpp`) compare each flight's
@@ -415,14 +415,20 @@ the split 0.
   flight's file in `tests/frames/` may say `until <step>`, and only the frames before it are drawn and compared
   (`tests/tools/FramesUntil.cmake`, a copy of the recording's manifest cut there with its frames). **Verified**
   2026-12-22, the world's pictures of all 38 frames of the six the same pixel for pixel but 3 pixels of one
-  (`CAS_1-outside`, step 560, at the aircraft: open); the final pictures of the outside views the same (but those 3),
-  of the cockpit views up to 20,005 (`CAS_1`) and 19,782 (`PINPOINT`) pixels apart: the instruments and the radar
-  screen (M6e).
+  (`CAS_1-outside`, step 560, at the aircraft: the drawing's random numbers, below); the final pictures of the outside views the same (but those 3),
+  of the cockpit views 17,159 pixels apart: the radar screen (M6e).
 - **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
   `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) up
   to the first release (`until` in `tests/tracks/`, "The simulation's gate"): 8, 2 and 9 steps' frames, the ground
   mode's HUD in them the same as the original's (**verified** 2026-12-22).
+- **`CAS_1-outside`'s 3 pixels**: at the steps 480 and 560 the Su-27 has parts turned by the drawing's random numbers
+  (8 a picture; `scene.md` "The drawing's random numbers"), whose generator goes on with every picture drawn; the
+  original drew about two a step (870 to step 480, 1,032 to 560), this program's headless run only the frames asked for.
+  Eight polygons differ by some pixels at both steps, hidden behind others at 480. **Verified** 2026-12-22: with the
+  generator 3,784 numbers further on at step 480 and 5,080 at 560 (162 pictures of 8 numbers between them) every
+  primitive and pixel of both worlds is the original's. The count of the original's pictures is the recording
+  machine's, so no program can meet it by the flight alone; the two runs drew equally many, so it is not in their noise.
 
 ### The modern picture against classic flat
 
@@ -445,6 +451,26 @@ The overlay the same way (M5 step 9): the modern picture drawn again with the 2D
 world), ratchets `overlay` and `overlay-average`. 2026-12-20: the cockpit flights' F1 frames 99.30 % lowest and
 99.35 % on average (the HUD's lines and the glyphs' edges antialiased, the HUD a pixel nearer its nose); the status
 line of F2 94.3 to 94.8 % (its glyphs' edges).
+
+2026-12-22, M6e step 5 (the instruments and lamps drawn by both renderers; before, by neither, so their pixels were the
+panel's in both): lower in the seven flights with a cockpit's view, whose ratchets were measured anew (Marek,
+`decisions.md`); the world's shares and the other flights' are as they were:
+
+| Flight | Lowest, average | The ratchets before | The ratchets |
+|---|---|---|---|
+| `AIR1` | 94.77 %, 96.75 % | 94.7, 96.9 | 94.7, 96.7 |
+| `T_FTOFF_CLIMB` | 98.81 %, 98.93 % | 99.3, 99.3 | 98.75, 98.9 |
+| `T_FREEF_TURNS` | 98.83 %, 98.90 % | 99.3, 99.3 | 98.8, 98.85 |
+| `AIR6_ROUTE` | 98.81 %, 98.97 % | 99.2, 99.3 | 98.75, 98.9 |
+| `KVOTCHUR_TURNS` | 98.76 %, 98.86 % | 99.2, 99.3 | 98.7, 98.8 |
+| `CAS_1` | 98.21 %, 98.39 % | 98.6, 98.9 | 98.15, 98.35 |
+| `PINPOINT` | 98.33 %, 98.51 % | 98.8, 98.9 | 98.3, 98.45 |
+
+What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
+of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the
+modern one, the rest are the needles' and glyphs' antialiased edges and the attitude ball's tape at its unrounded row
+(0 or 1 pixel from classic's rounded down); 180 to 300 more lie within 2 pixels of them. Every other pixel of the overlay
+is as before (but about 40 a picture on the HUD's lines, at most 6 of 255 apart).
 
 2026-12-20, M5 step 6 (the bands, the sun, the ground and the objects), step 5's shares before it:
 
@@ -766,7 +792,7 @@ The classic renderer's pictures too (M4 step 11; `render-classic.md` "A flight's
 six flights of pictures (`frame-<flight>` on the desktop, `run-flights.sh` on Symbian) and writes every frame at the
 reference frames' steps with its SHA-256; `tools/compare-pictures.sh` compares each build's manifests and digests (and
 the frames against their digests where they are) with Windows x64 Release's, byte for byte, so a platform's
-difference shows also where the ratchet allows pixels (the cockpit's instruments). `tools/check.sh` does it in every
+difference shows also where the ratchet allows pixels (the cockpit's radar screen). `tools/check.sh` does it in every
 part. It compares the flights the frame tests register (those with `tests/frames/<flight>.txt`): a flight one build
 drew and the other did not fails; a flight neither drew (its reference frames not on the machine) is skipped with a
 note; a build folder's frames of a flight no longer registered (left from an older build, as `AIR6`'s from before it

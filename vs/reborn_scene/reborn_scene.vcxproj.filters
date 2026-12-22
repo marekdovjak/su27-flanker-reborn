@@ -81,6 +81,15 @@
     <ClCompile Include="..\..\src\scene\Overlay2D.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\InstrumentInputs.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\scene\Instruments.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Instruments.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\scene\ObjectModels.h">
       <Filter>src\scene</Filter>
     </ClInclude>
