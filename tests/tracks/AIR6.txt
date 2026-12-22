@@ -3,3 +3,9 @@
 # chute dropped as it stops (an effect, M6c step 6); the step fields agree to the end (the track's own quit at 7,789).
 args --play AIR6.TRK
 until 7250
+# frames 4800: the unit cases compare its frames before 4,800 (tests/unit/FrameFlightLimit.h). At 4,800 a palette's
+# colour by 1 follows the time of day's refresh at a step the wall clock picks (the original's own noise, and ours
+# refreshes at another); at 5,440 the outside view's status line is filled with a pattern no recorded polygon of the
+# 3D world set (one drawn as nothing, guess); at 6,160 the view F3, and after it the outside view's camera moved (the
+# views still to build).
+frames 4800

@@ -440,9 +440,12 @@ private:
             }
             return equal;
         };
+        // Each build again from the drawing's generator where the picture's began (a part's flutter draws from it).
         objects_->setMap(files_.get());
+        objects_->repeatDrawSeed();
         objects_->build(s, camera);
         const bool emptied = check() && objects_->report().cellsRead > 0;
+        objects_->repeatDrawSeed();
         objects_->build(s, camera);
         const bool kept = check() && objects_->report().cellsRead == 0;
         ++result_.cacheChecked;

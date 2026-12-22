@@ -1,0 +1,8 @@
+# AIR6: the demo track AIR6.TRK played in its own views (FM10), the AI Su-27's route and landing, the player's
+# navigation (M6c step 3). The pictures' ratchet (verification.md "The pictures' ratchet"), lowered as M6's steps land,
+# never raised. 2026-12-22, M6c step 3: of the 97 frames the same but step 4,000 (108 pixels no recorded primitive
+# draws), 6,160 (the view F3, still to build: 207,915) and after it the outside view's camera moved (the views),
+# 6,880 (the frame's own top row) and from 7,280 the drag chute (M6c step 6); the final pictures' instruments: M6e.
+args --play AIR6.TRK
+allow 207915
+allow-final 208732
