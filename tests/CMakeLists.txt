@@ -114,7 +114,8 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/HitsOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp
+    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/HudDrawOriginalTests.cpp
+    unit/fsimcode/SoundOriginalTests.cpp
     unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp
     unit/fsimcode/FireControlOriginalTests.cpp)
   if(REBORN_GAME_DIR)

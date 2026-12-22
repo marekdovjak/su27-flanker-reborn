@@ -20,6 +20,7 @@ class OverlayData;
 
 // The HUD's place on the cockpit's picture and its box around it (the original's code sets them).
 inline constexpr int16_t kHudCentreX = 0x13F;
+inline constexpr int16_t kHelmetCentreX = 0x140; // the helmet's sight looking ahead (at the HUD's height)
 inline constexpr int16_t kHudBoxLeft = -0x7F;
 inline constexpr int16_t kHudBoxTop = -0x7F;
 inline constexpr int16_t kHudBoxRight = 0x7F;
@@ -28,6 +29,7 @@ inline constexpr int16_t kHudBoxBottom = 0x74;
 // The failure that leaves the HUD dark, the cockpit's flag of the ground's nearness, the HUD's symbols (the fire
 // control's and the navigation's words).
 inline constexpr uint32_t kHudFailure = 0x2000;
+inline constexpr uint32_t kHelmetFailure = 0x400;
 inline constexpr uint16_t kHudNearGround = 0x2000;
 enum HudSymbol : uint32_t
 {
@@ -64,6 +66,11 @@ void drawHudWorld(OverlayList& out, const OverlayData& data, const HudRecord& hu
 // The HUD into the list at the cockpit's view centre (the list's centre is the cockpit picture's offset): the view
 // moved to the HUD's centre and clipped to its box, the HUD's colour, its parts in the original's order.
 void drawHud(OverlayList& list, const OverlayData& data, const HudInputs& in, const core::fixed::TrigTables& trig);
+
+// The helmet's sight (the master mode ШЛЕМ outside the gun mode, without its failure), drawn after the cockpit's items
+// at the cockpit picture's offset: the helmet's glyph where the pilot looks, blinking while the weapon can fire, and a
+// cross round it with a target held (blinking with ПР).
+void drawHelmetSight(OverlayList& list, const OverlayData& data, const HudInputs& in);
 
 // A tape (the heading's) at its place: the view centre moved there, the clip narrowed to the tape's box; when any
 // of it shows, its frame, its ticks slid by the value's part of a step, and its labels each side of the value's step.

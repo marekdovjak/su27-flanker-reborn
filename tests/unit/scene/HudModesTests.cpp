@@ -1,4 +1,5 @@
-// The HUD's parts of the master modes with the fire control (scene's HudModes.cpp, .claude/docs/scene.md "The HUD") on
+// The HUD's parts of the master modes with the fire control and the helmet's sight (scene's HudModes.cpp,
+// .claude/docs/scene.md "The HUD") on
 // a HUD layout the test writes, against values worked by hand: a pixel for each unit of the HUD's angle scale. Every
 // platform.
 #include "core/FixedMath.h"
@@ -52,7 +53,12 @@ struct Layout
     static constexpr uint16_t kRangeBar = 20; // the layout's glyphs outside the list of 16
     static constexpr uint16_t kRangeMark = 21;
 
+    static constexpr size_t kRing = 30; // the range ring n is kRing + n + 1 pixels across, the helmet's glyph 60
+    static constexpr size_t kHelmet = 59;
+
     std::array<uint8_t, kHead + kGlyphs * kGlyph + 4> bytes{};
+    std::array<uint8_t, data::kRangeRings * (2 + kGlyph)> rings{};
+    std::array<uint8_t, kGlyph> helmet{};
     OverlayData* data = new OverlayData();
 
     Layout(const Layout&) = delete;
@@ -86,10 +92,18 @@ struct Layout
         }
         for (size_t n = 0; n < kGlyphs; ++n)
         {
-            bytes[kHead + n * kGlyph] = static_cast<uint8_t>(n + 1);
-            bytes[kHead + n * kGlyph + 2] = 1;
-            bytes[kHead + n * kGlyph + 8] = 8;
+            glyphInto(&bytes[kHead + n * kGlyph], n);
         }
+        for (size_t n = 0; n < data::kRangeRings; ++n)
+        {
+            const size_t at = 2 * data::kRangeRings + n * kGlyph;
+            rings[2 * n] = static_cast<uint8_t>((at + data::kHudOffsetBase) & 0xFF);
+            rings[2 * n + 1] = static_cast<uint8_t>((at + data::kHudOffsetBase) >> 8);
+            glyphInto(&rings[at], kRing + n);
+        }
+        glyphInto(helmet.data(), kHelmet);
+        data->ringBytes = rings;
+        data->helmetGlyph = helmet;
         data->hudBytes = bytes;
         data->loaded = data->hud.open(bytes) == data::HudLayoutError::None;
         data->tables.hudAngleScaleX = 1;
@@ -107,9 +121,21 @@ struct Layout
     {
         delete data;
     }
+
+private:
+    static void glyphInto(uint8_t* at, size_t which)
+    {
+        at[0] = static_cast<uint8_t>(which + 1);
+        at[2] = 1;
+        at[8] = 8;
+    }
 };
 
-// The HUD drawn into a list of its own.
+struct Helmet
+{
+};
+
+// The HUD drawn into a list of its own, or (Helmet) the helmet's sight.
 struct Drawn
 {
     OverlayList* list = new OverlayList();
@@ -120,6 +146,11 @@ struct Drawn
     {
         list->begin(OverlayState{});
         drawHud(*list, *layout.data, in, kTrig);
+    }
+    Drawn(const Layout& layout, const HudInputs& in, Helmet)
+    {
+        list->begin(OverlayState{});
+        drawHelmetSight(*list, *layout.data, in);
     }
     ~Drawn()
     {
@@ -320,4 +351,171 @@ TEST_CASE("HUD modes: the weapon chosen and the time of flight")
     CHECK(Drawn(layout, in).textAt(-60, 90, " 5.7"));
     in.hudSymbols = kHudRangeReadout | kHudLaunchBlink;
     CHECK(!Drawn(layout, in).anyTextAt(-60, 90));
+}
+
+TEST_CASE("HUD modes: the long range search's contacts on the range scale")
+{
+    const Layout layout;
+    layout.data->tables.hudAngleScaleX = kPixel; // the scan's edge at 8 / 25 of it: 364 pixels
+    HudInputs in;
+    in.masterMode = kHudModeLongRange;
+    in.fire.contactCount = 2;
+    in.fire.currentContact = 1;
+    in.fire.contacts[0] = {0x4000, 0x493E}; // the scan's edge, 150 km
+    in.fire.contacts[1] = {-0x2000, 0x249F};
+    in.fire.contacts[2] = {0x1000, 0x1000}; // past the count
+    {
+        const Drawn drawn(layout, in);
+        CHECK(drawn.glyphAt(data::kHudGlyphBlip, 364, -40));
+        CHECK(drawn.glyphAt(data::kHudGlyphBlip, -182, 0, 1));
+        CHECK(drawn.glyph(data::kHudGlyphBlip, 2) == nullptr);
+        CHECK(drawn.glyphAt(data::kHudGlyphContactFrame, -182, 0));
+        CHECK(drawn.glyph(data::kHudGlyphLockedFrame) == nullptr);
+        CHECK(drawn.textAt(-110, -50, "150"));
+        CHECK(drawn.glyph(Layout::kRangeMark) == nullptr);
+        CHECK(drawn.glyph(data::kHudGlyphBoresight) == nullptr);
+        CHECK(drawn.lines() == 0); // no pitch line
+        CHECK(!drawn.anyTextAt(-0x72, -0x1E));
+    }
+    in.fire.radarSearching = true;
+    CHECK(Drawn(layout, in).glyphAt(data::kHudGlyphLockedFrame, -182, 0));
+    // The lock button held: the sensor's letter blinks.
+    in.fire.lockKey = true;
+    CHECK(!Drawn(layout, in).anyTextAt(-0x72, -0x1E));
+    in.simClock = 4;
+    CHECK(Drawn(layout, in).textAt(-0x72, -0x1E, "A"));
+}
+
+TEST_CASE("HUD modes: the close combat's, the helmet's and the boresight's aim circle")
+{
+    const Layout layout;
+    HudInputs in;
+    in.fire.mark = {5 * kPixel, static_cast<int16_t>(-3 * kPixel)};
+    for (const int16_t mode : {int16_t{kHudModeCloseCombat}, int16_t{kHudModeHelmet}})
+    {
+        in.masterMode = mode;
+        in.fire.readyStations = 0;
+        {
+            const Drawn drawn(layout, in);
+            CHECK(drawn.glyph(data::kHudGlyphCircle) == nullptr);
+            CHECK(drawn.textAt(-110, -50, "25"));
+            CHECK(drawn.glyphAt(data::kHudGlyphFixedLines, 0, 0));
+        }
+        in.fire.readyStations = 2;
+        CHECK(Drawn(layout, in).glyphAt(data::kHudGlyphCircle, 5, 6));
+    }
+    in.masterMode = kHudModeBoresight;
+    {
+        const Drawn drawn(layout, in); // another aim mode than the seeker's: nothing of its own
+        CHECK(drawn.glyph(data::kHudGlyphCircle) == nullptr);
+        CHECK(drawn.glyph(data::kHudGlyphBigCircle) == nullptr);
+        CHECK(drawn.glyph(Layout::kRangeBar) == nullptr);
+        CHECK(drawn.glyphAt(data::kHudGlyphBoresight, 0, 0));
+    }
+    in.fire.seekerAim = true;
+    CHECK(Drawn(layout, in).glyphAt(data::kHudGlyphCircle, 5, 6));
+    in.fire.readyStations = 0;
+    CHECK(Drawn(layout, in).glyphAt(data::kHudGlyphBigCircle, 0, 0));
+}
+
+TEST_CASE("HUD modes: a target held, the gun's range ring, the funnel")
+{
+    const Layout layout;
+    layout.data->tables.hudAngleScaleX = kPixel;
+    layout.data->tables.hudAngleScaleY = kPixel;
+    HudInputs in;
+    in.masterMode = kHudModeLongRange;
+    in.fire.radarOn = true;
+    in.fire.mark = {0x4000, 0x2000};
+    in.fire.zone = {-0x2000, 0x4000};
+    in.fire.distance = 0xC35 * 256;
+    in.fire.targetSpeed = 255; // 459 km/h
+    in.fire.targetHeight = 0x140 * 321;
+    {
+        const Drawn drawn(layout, in);
+        CHECK(drawn.glyphAt(data::kHudGlyphCircle, 364, -182));
+        CHECK(drawn.glyphAt(data::kHudGlyphBlip, -182, -364));
+        CHECK(drawn.textAt(-110, -50, "25"));
+        CHECK(drawn.textAt(-70, 50, "450"));
+        CHECK(drawn.textAt(60, 50, "321"));
+        CHECK(drawn.textAt(-0x72, -0x1E, "A"));
+        CHECK(drawn.glyph(data::kHudGlyphFixedLines) == nullptr);
+        CHECK(drawn.lines() == 4); // the pitch line, the aspect arrow
+    }
+    // The gun mode: the target's circle within 500, far off the scale and the time of flight.
+    in.fire.gunMode = true;
+    in.fire.direction = {700, -600};
+    in.fire.gunMark = {-9, 12};
+    in.fire.distance = 0xAF00;
+    in.fire.flightTime = 0x28;
+    {
+        const Drawn drawn(layout, in);
+        CHECK(drawn.glyphAt(data::kHudGlyphCircle, 500, 500));
+        CHECK(drawn.glyph(Layout::kRangeBar) != nullptr);
+        CHECK(drawn.textAt(-60, 90, " 2.5"));
+        CHECK(drawn.glyph(Layout::kRing + 12) == nullptr);
+    }
+    struct Ring
+    {
+        int32_t distance;
+        size_t index;
+    };
+    for (const Ring& ring : {Ring{200 * 32, 0}, Ring{100, 0}, Ring{800 * 32, 6}, Ring{0xAEFF, 12}})
+    {
+        in.fire.distance = ring.distance;
+        const Drawn drawn(layout, in);
+        CHECK(drawn.glyphAt(Layout::kRing + ring.index, -9, -12));
+        CHECK(drawn.glyph(Layout::kRangeBar) == nullptr);
+        CHECK(!drawn.anyTextAt(-60, 90));
+    }
+    // No target: the funnel's two sides of five lines, the pitch line.
+    in.fire.radarOn = false;
+    {
+        const Drawn drawn(layout, in);
+        CHECK(drawn.lines() == 11);
+        CHECK(drawn.glyph(data::kHudGlyphCircle) == nullptr);
+        CHECK(!drawn.anyTextAt(-70, 50));
+    }
+}
+
+TEST_CASE("HUD modes: the helmet's sight where the pilot looks")
+{
+    const Layout layout;
+    HudInputs in;
+    in.masterMode = kHudModeHelmet;
+    in.fire.look = {-0x1555, 0xE8F};
+    {
+        const Drawn drawn(layout, in, Helmet{});
+        REQUIRE(drawn.list->count() == 1);
+        CHECK(drawn.glyphAt(Layout::kHelmet, 0x140 - 0x500, 0xB0 - 0x30C));
+        CHECK(drawn.list->item(0).state.part == OverlayPart::None);
+    }
+    in.fire.look = {};
+    in.fire.eosOn = true;
+    {
+        const Drawn drawn(layout, in, Helmet{});
+        CHECK(drawn.lines() == 8);
+        CHECK(drawn.line(0x15C, 0xB0, 0x188, 0xB0));
+        CHECK(drawn.line(0x124, 0xAF, 0xF8, 0xAF));
+        CHECK(drawn.line(0x140, 0xCC, 0x140, 0xF8));
+        CHECK(drawn.line(0x13F, 0x94, 0x13F, 0x68));
+    }
+    // It may fire: the glyph blinks; with ПР blinking the cross too.
+    in.fire.canFire = true;
+    in.simClock = 4;
+    CHECK(Drawn(layout, in, Helmet{}).glyph(Layout::kHelmet) == nullptr);
+    CHECK(Drawn(layout, in, Helmet{}).lines() == 8);
+    in.hudSymbols = kHudLaunchBlink;
+    CHECK(Drawn(layout, in, Helmet{}).lines() == 0);
+    in.simClock = 3;
+    CHECK(Drawn(layout, in, Helmet{}).list->count() == 9);
+    // Not in the gun mode, with its failure, in another mode.
+    in.fire.gunMode = true;
+    CHECK(Drawn(layout, in, Helmet{}).list->count() == 0);
+    in.fire.gunMode = false;
+    in.failures = kHelmetFailure;
+    CHECK(Drawn(layout, in, Helmet{}).list->count() == 0);
+    in.failures = 0;
+    in.masterMode = kHudModeCloseCombat;
+    CHECK(Drawn(layout, in, Helmet{}).list->count() == 0);
 }

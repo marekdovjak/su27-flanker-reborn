@@ -18,6 +18,11 @@ namespace reborn::data
 inline constexpr std::string_view kHudLayoutName = "hsu27hud.dat";
 // The layout's offsets count from this many bytes before the file's first byte.
 inline constexpr uint32_t kHudOffsetBase = 4;
+// The gun's range rings: 16-bit offsets of the rings' glyphs from 4 bytes before the file's first byte, the glyphs.
+inline constexpr std::string_view kRangeRingsName = "hrdist.dat";
+inline constexpr size_t kRangeRings = 13;
+// The helmet's sight: one glyph.
+inline constexpr std::string_view kHelmetGlyphName = "hhelmet.dat";
 
 #pragma pack(push, 1)
 

@@ -125,7 +125,16 @@ private:
 
     // HudModes.cpp.
     void masterMode();
+    void longRange();
+    void closeCombat();
     void ground();
+    void boresight();
+    void airToAir();
+    void funnel();
+    void lock();
+    void gunLock();
+    void circleAt(int32_t x, int32_t up);
+    void rangeRing(int32_t x, int32_t up, int16_t range);
     void rangeScale();
     void rangeMark(uint16_t mark, int16_t value, int16_t full);
     void targetData();

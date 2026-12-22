@@ -9,7 +9,7 @@ the contacts and the lock, the weapon chosen, the aim modes and the trigger), wi
 from `FSIM.LBB` (`data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the
 navigation, by the reference flights (`AIR6`, `AEROS_D`, `AIR6_NAV`) and its routines against the original's own; the
 fire control up to the choice of the station that fires: "What verifies the fire control" says by what, part by part.
-**Planned**: the store's release itself (M6c step 5), the padlock and what the HUD draws of the fire control (step 9),
+**Planned**: the store's release itself (M6c step 5), the padlock (step 9),
 the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
 weapon does once it leaves its station, and the hits: `weapons.md`.
 

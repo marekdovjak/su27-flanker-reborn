@@ -1,7 +1,11 @@
 // The HUD's parts of the master modes with the fire control (.claude/docs/scene.md "The HUD"): each mode's own symbols
-// and its set of elements, the range scale with the target's and the launch's marks, the target's data, the weapon.
+// and its set of elements, the range scale with the target's and the launch's marks, the target's data, the weapon;
+// and the helmet's sight.
 #include "core/X86.h"
 #include "scene/HudDraw.h"
+#include "scene/Views.h"
+
+#include <array>
 
 namespace reborn::scene::hud
 {
@@ -20,8 +24,23 @@ namespace
 constexpr uint32_t kElementsAim =
     kElementWeapon | kElementPitchLine | kElementAircraft | kElementFixedLines | kElementBoresight;
 
-constexpr int16_t kPointEdge = 500; // the ground radar's point is shown within this angle
+constexpr int16_t kPointEdge = 500; // the ground radar's point and the gun's target are shown within this angle
 constexpr int16_t kScaleEnd = 0x4000;
+constexpr int16_t kCloseCombatKm = 25; // the range scale's length in the close combat
+
+// The funnel: six ranges in metres, a shell's speed over them (metres per second, for a time in 1/16 s), the
+// acceleration of gravity << 11, the target's half width.
+constexpr int32_t kFunnelRanges = 6;
+constexpr int32_t kFunnelNearest = 200;
+constexpr int32_t kFunnelStep = 100;
+constexpr int32_t kShellSpeed = 0x6B8;
+constexpr int32_t kGravity = 0x4E7A;
+constexpr int32_t kTargetHalfWidth = 15;
+
+// The gun's range ring: shown below this distance (1,400 m), its arc none to 200 m, whole 1,200 m further.
+constexpr int32_t kGunMarkFarthest = 0xAF00;
+constexpr int32_t kRingNearest = 200;
+constexpr int32_t kRingLength = 0x4B0;
 
 // The range scale's lengths: the distance >> 8 at its end and its km.
 struct ScaleLength
@@ -58,16 +77,183 @@ int16_t onScale(int32_t value, int32_t full)
 
 void HudDraw::masterMode()
 {
+    // The search's own parts give way to the air-to-air sight with a target held or in the gun mode.
+    const bool searching = sensor_ == Sensor::Off && !fire_.gunMode;
     switch (in_.masterMode)
     {
     case kHudModeNavigation:
         navigation();
-        break;
+        return;
     case kHudModeGround:
         ground();
+        return;
+    case kHudModeLongRange:
+        if (searching)
+        {
+            longRange();
+            return;
+        }
+        break;
+    case kHudModeCloseCombat:
+    case kHudModeHelmet:
+        if (searching)
+        {
+            closeCombat();
+            return;
+        }
+        break;
+    case kHudModeBoresight:
+        if (!fire_.gunMode)
+        {
+            boresight();
+            return;
+        }
         break;
     default:
         break;
+    }
+    airToAir();
+}
+
+void HudDraw::circleAt(int32_t x, int32_t up)
+{
+    glyph(data::kHudGlyphCircle, short16(x), neg(int32_t{short16(up)}));
+}
+
+void HudDraw::longRange()
+{
+    sensor_ = fire_.lockKey ? Sensor::LockKey : Sensor::Off;
+    elements_ = kElementRangeScale | kElementWeapon;
+    scaleKm_ = kScaleLongest.km;
+    const int32_t count =
+        fire_.contactCount < HudFireControl::kMaxContacts ? fire_.contactCount : HudFireControl::kMaxContacts;
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const HudContact& contact = fire_.contacts[static_cast<size_t>(i)];
+        const int16_t x = short16(mulShift14(zoneScaleX(), contact.across));
+        const int16_t range = onScale(contact.range, kScaleLongest.full);
+        const auto mark = [&](data::HudGlyph which)
+        { scaleMark(head_.rangeScaleLayout, head_.glyphs[which], x, head_.rangeScale.y, range); };
+        mark(data::kHudGlyphBlip);
+        if (i == fire_.currentContact)
+        {
+            mark(fire_.radarSearching ? data::kHudGlyphLockedFrame : data::kHudGlyphContactFrame);
+        }
+    }
+}
+
+void HudDraw::closeCombat()
+{
+    sensor_ = fire_.lockKey ? Sensor::LockKey : Sensor::Off;
+    elements_ = kElementRangeScale | kElementsAim;
+    scaleKm_ = kCloseCombatKm;
+    if (fire_.readyStations != 0)
+    {
+        circleAt(toPixelsX(fire_.mark.azimuth), toPixelsY(fire_.mark.elevation));
+    }
+}
+
+void HudDraw::boresight()
+{
+    elements_ = kElementsAim;
+    if (!fire_.seekerAim)
+    {
+        return;
+    }
+    if (fire_.readyStations == 0)
+    {
+        glyph(data::kHudGlyphBigCircle, 0, 0);
+    }
+    else
+    {
+        circleAt(toPixelsX(fire_.mark.azimuth), toPixelsY(fire_.mark.elevation));
+    }
+}
+
+void HudDraw::airToAir()
+{
+    if (sensor_ == Sensor::Off)
+    {
+        funnel();
+    }
+    else if (!fire_.gunMode)
+    {
+        lock();
+    }
+    else
+    {
+        gunLock();
+    }
+}
+
+void HudDraw::funnel()
+{
+    elements_ = kElementWeapon | kElementPitchLine;
+    // At each range where a shell fired now would pass, turning as we turn, and half a target's width either side.
+    struct Station
+    {
+        int16_t right;
+        int16_t left;
+        int16_t y;
+    };
+    std::array<Station, kFunnelRanges> stations{};
+    const int16_t side = short16(sub(mul(int32_t{in_.sideAccel}, 4), int32_t{in_.pathUpZ} >> 5));
+    const int16_t lift = short16(sub(mul(int32_t{in_.liftAccel}, 4), int32_t{in_.flightUpY} >> 5));
+    for (int32_t i = 0; i < kFunnelRanges; ++i)
+    {
+        const int32_t range = kFunnelNearest + i * kFunnelStep;
+        const int16_t time = short16(divide(range << 4, kShellSpeed));
+        const int16_t fall = short16(sar(mul(int32_t{time}, kGravity), 9));
+        const int16_t across =
+            short16(core::fixed::arctangent(trig_, neg(int32_t{short16(mulShift14(side, fall))}), in_.speed));
+        const int16_t up = short16(core::fixed::arctangent(trig_, short16(mulShift14(lift, fall)), in_.speed));
+        const int16_t half = short16(core::fixed::arctangent(trig_, kTargetHalfWidth, range));
+        stations[static_cast<size_t>(i)] = {short16(toPixelsX(across + half)), short16(toPixelsX(across - half)),
+                                            short16(toPixelsY(up))};
+    }
+    for (size_t i = 0; i + 1 < stations.size(); ++i)
+    {
+        const Station& a = stations[i];
+        const Station& b = stations[i + 1];
+        list_.line(a.right, a.y, b.right, b.y);
+        list_.line(a.left, a.y, b.left, b.y);
+    }
+}
+
+void HudDraw::lock()
+{
+    elements_ = kElementRangeScale | kElementWeapon | kElementPitchLine | kElementAircraft | kElementBoresight |
+                kElementAspect | kElementTargetData;
+    circleAt(mulShift14(zoneScaleX(), fire_.mark.azimuth), mulShift14(zoneScaleY(), fire_.mark.elevation));
+    glyph(data::kHudGlyphBlip, short16(mulShift14(zoneScaleX(), fire_.zone.azimuth)),
+          neg(int32_t{short16(mulShift14(zoneScaleY(), fire_.zone.elevation))}));
+}
+
+void HudDraw::gunLock()
+{
+    circleAt(toPixelsX(within(fire_.direction.azimuth, kPointEdge)),
+             toPixelsY(within(fire_.direction.elevation, kPointEdge)));
+    elements_ = kElementWeapon | kElementTargetData;
+    if (fire_.distance >= kGunMarkFarthest)
+    {
+        elements_ |= kElementRangeScale | kElementFlightTime | kElementAspect;
+        return;
+    }
+    const int16_t beyond = short16(sub(int32_t{short16(sar(fire_.distance, 5))}, kRingNearest));
+    rangeRing(toPixelsX(fire_.gunMark.azimuth), toPixelsY(fire_.gunMark.elevation),
+              beyond > 0 ? onScale(beyond, kRingLength) : int16_t{0});
+}
+
+void HudDraw::rangeRing(int32_t x, int32_t up, int16_t range)
+{
+    // The ring's arc grows with the range: one glyph of thirteen.
+    constexpr int32_t kLast = static_cast<int32_t>(data::kRangeRings) - 1;
+    int32_t index = mulShift14(range, static_cast<int32_t>(data::kRangeRings));
+    index = index < 0 ? 0 : index > kLast ? kLast : index;
+    const std::span<uint8_t> bytes = data_.rangeRing(static_cast<size_t>(index));
+    if (!bytes.empty())
+    {
+        list_.symbol(bytes, x, neg(up));
     }
 }
 
@@ -225,3 +411,50 @@ void HudDraw::weapon()
 }
 
 } // namespace reborn::scene::hud
+
+namespace reborn::scene
+{
+
+void drawHelmetSight(OverlayList& list, const OverlayData& data, const HudInputs& in)
+{
+    const HudFireControl& fire = in.fire;
+    if (!data.loaded || in.masterMode != kHudModeHelmet || fire.gunMode || (in.failures & kHelmetFailure) != 0)
+    {
+        return;
+    }
+    // The look's angles in the cockpit picture's pixels, as the pan's.
+    constexpr int32_t kAcross = 0x500;
+    constexpr int32_t kAcrossAngle = 0x1555;
+    constexpr int32_t kUp = 0x30C;
+    constexpr int32_t kUpAngle = 0xE8F;
+    const int32_t x = hud::mulDivInt(fire.look.azimuth, kAcross, kAcrossAngle) + kHelmetCentreX;
+    const int32_t y = kHudCentreY - hud::mulDivInt(fire.look.elevation, kUp, kUpAngle);
+    const bool dark = (in.simClock & 4) != 0;
+    const OverlayPart before = list.state().part;
+    // Not a part of the HUD: the camera is turned by the same angles, so it stays at its place of the screen.
+    list.setPart(OverlayPart::None);
+    list.setColour(static_cast<uint8_t>(data.tables.hudColour + 1));
+    if (!fire.canFire || !dark)
+    {
+        list.symbol(data.helmetGlyph, x, y);
+    }
+    if (fire.sensorOn() && ((in.hudSymbols & kHudLaunchBlink) == 0 || !dark))
+    {
+        // A cross of lines two pixels wide outside the glyph.
+        constexpr int32_t kFrom = 0x1C;
+        constexpr int32_t kTo = 0x48;
+        for (const int32_t row : {y, y - 1})
+        {
+            list.line(x + kFrom, row, x + kTo, row);
+            list.line(x - kFrom, row, x - kTo, row);
+        }
+        for (const int32_t column : {x, x - 1})
+        {
+            list.line(column, y + kFrom, column, y + kTo);
+            list.line(column, y - kFrom, column, y - kTo);
+        }
+    }
+    list.setPart(before);
+}
+
+} // namespace reborn::scene

@@ -78,11 +78,13 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
         }
     }
     list.setPart(OverlayPart::None);
+    const HudInputs inputs = hudInputs(world);
     if (shown.hud)
     {
-        drawHud(list, data, hudInputs(world), world.game.trigTables());
+        drawHud(list, data, inputs, world.game.trigTables());
         list.hud().subjectId = views.subjectId;
     }
+    drawHelmetSight(list, data, inputs);
     list.setCentre(0, 0);
 }
 } // namespace
