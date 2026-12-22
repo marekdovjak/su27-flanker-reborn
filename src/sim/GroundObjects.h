@@ -166,6 +166,10 @@ struct GroundStore
 // has no ground store.
 bool readUnitRecord(World& world, const data::UnitRecord& record);
 
+// A unit's sensor made (GroundSensor_init): its radar type, its antenna at rest at the clock, its first search at once
+// in the FM10 files, else after its radar type's search period and a draw of 0x50 (the simulation's generator).
+void initSensor(World& world, UnitSensor& sensor, uint8_t radarType);
+
 // A ground object into the world (ObjectList::add for an object on the ground): alive, its map cell's entry made or
 // moved (GroundObject_updateCell), then onto its list.
 void addGroundObject(World& world, GroundObject& object);

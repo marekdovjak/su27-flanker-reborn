@@ -83,22 +83,6 @@ void makeUnit(World& world, GroundObject& unit, const data::UnitRecord& record, 
     place(world, unit, static_cast<uint16_t>(type.kind), record);
 }
 
-// GroundSensor_init: the first search at once in the FM10 files, else after the type's period and a draw of 0x50.
-void initSensor(World& world, UnitSensor& sensor, uint8_t radarType)
-{
-    sensor.type = radarType;
-    sensor.antenna = newAntenna(world);
-    if (world.version == data::MissionVersion::FM10)
-    {
-        sensor.countdown = 0;
-        return;
-    }
-    const int32_t period = radarType < world.game.groundUnits.radarTypes.size()
-                               ? world.game.groundUnits.radarTypes[radarType].searchPeriod
-                               : 0;
-    sensor.countdown = x86::add(world.random.draw(kSensorFirstDelay) & 0xFFFF, period);
-}
-
 // FireChannel_init: tracking at once, holding its type's targets (none yet).
 void initChannel(World& world, UnitChannel& channel, uint8_t radarType)
 {
@@ -217,6 +201,22 @@ uint32_t systemOf(const World& world, const GroundObject& unit)
     return world.game.groundUnits.types[unit.type].system;
 }
 } // namespace
+
+// GroundSensor_init: the first search at once in the FM10 files, else after the type's period and a draw of 0x50.
+void initSensor(World& world, UnitSensor& sensor, uint8_t radarType)
+{
+    sensor.type = radarType;
+    sensor.antenna = newAntenna(world);
+    if (world.version == data::MissionVersion::FM10)
+    {
+        sensor.countdown = 0;
+        return;
+    }
+    const int32_t period = radarType < world.game.groundUnits.radarTypes.size()
+                               ? world.game.groundUnits.radarTypes[radarType].searchPeriod
+                               : 0;
+    sensor.countdown = x86::add(world.random.draw(kSensorFirstDelay) & 0xFFFF, period);
+}
 
 void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail)
 {
