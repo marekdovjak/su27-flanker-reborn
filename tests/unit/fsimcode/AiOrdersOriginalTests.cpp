@@ -233,11 +233,16 @@ TEST_CASE("original: a tail gunner's step")
     }
     const std::vector<size_t> types = tailGunnerTypes();
     REQUIRE(!types.empty());
-    // The route and destroyed (no gun): the modes whose steps the sky holds (not the AWACS's reports, nor the air
-    // combat's targets of any kind).
-    static constexpr std::array<int32_t, 4> kModes{kAiRoute, kAiRoute, kAiDestroyed, kAiRoute};
+    // The route, destroyed (no gun) and the air combat: the modes whose steps the sky holds (not the AWACS's reports).
+    // In the air combat its target any of the sky's, a guided body too (now and then a mission's target), or none: its
+    // tail gunner lets a target beyond 1.4 km go, and the next step the original reads through none and faults (ai.md
+    // "An AI aircraft's modes that fight"; those calls are skipped, this code must not fault).
+    static constexpr std::array<int32_t, 4> kModes{kAiRoute, kAiAirCombat, kAiDestroyed, kAiRoute};
     size_t shots = 0;
     size_t searches = 0;
+    size_t fights = 0;
+    size_t fightsAtBodies = 0;
+    size_t withoutTarget = 0;
     compareSkies(
         "step", kStep,
         [&](Random& r, Sky& sky)
@@ -255,6 +260,33 @@ TEST_CASE("original: a tail gunner's step")
             a.collision.countdown = 100;
             a.holdSteps = 0;
             a.modeStep = r.range(1, 2);
+            if (a.mode == kAiAirCombat)
+            {
+                for (GuidedBody& body : sky.bodies)
+                {
+                    body.flags |= r.chance(50) ? uint32_t{kObjectTarget} : 0u;
+                }
+                if (r.chance(30))
+                {
+                    a.target.set(&sky.bodies[static_cast<size_t>(r.range(0, 1))]);
+                }
+                else if (r.chance(10))
+                {
+                    a.target.set(nullptr);
+                }
+                fights += a.phase == 2 || a.phase == 3 ? 1u : 0u;
+                fightsAtBodies += (a.phase == 2 || a.phase == 3) && a.target.get() != nullptr &&
+                                          a.target.get()->weapon() != nullptr &&
+                                          (a.target.get()->flags & kObjectTarget) != 0
+                                      ? 1u
+                                      : 0u;
+                withoutTarget += (a.phase == 2 || a.phase == 3) && a.target.get() == nullptr ? 1u : 0u;
+                // Its end flies the level-off its phase 4 began (another manoeuvre is flown only at a target).
+                if (a.phase == 5)
+                {
+                    a.manoeuvre = kManoeuvreLevelOff;
+                }
+            }
         },
         [](Sky& sky, Arguments&) { std::memset(sky.theirs(0) + kCountdown, 0, 4); },
         [&](Sky& sky)
@@ -267,10 +299,15 @@ TEST_CASE("original: a tail gunner's step")
         },
         [&](Sky& sky, Comparison& c, uint64_t call)
         {
-            // The shell as this code makes it of the original's arguments.
+            // The tail gunner's shell as this code makes it of the original's arguments: the last object made, the
+            // list's first. (The air combat's own gun, ahead, never fires in the same step as the tail gunner, behind:
+            // its shell is compared with the weapons released.)
             const std::vector<AimedShell>& theirs = told().shells;
             SimObject* const head = sky.w.objects.first();
-            Shell* const shell = head != nullptr && head->weapon() != nullptr ? static_cast<Shell*>(head) : nullptr;
+            Shell* const shell =
+                !theirs.empty() && head != nullptr && head->weapon() != nullptr && head->weapon()->shell() != nullptr
+                    ? static_cast<Shell*>(head)
+                    : nullptr;
             c.same(shell != nullptr, !theirs.empty(), "a shell", call);
             if (shell != nullptr && !theirs.empty())
             {
@@ -297,9 +334,13 @@ TEST_CASE("original: a tail gunner's step")
         true, 2 * kCalls);
     original().world->weaponStore = nullptr;
     original().store->reset();
-    MESSAGE("tail gunner: " << shots << " shots, " << searches << " targets changed");
+    MESSAGE("tail gunner: " << shots << " shots, " << searches << " targets changed; air combat's fights " << fights
+                            << " (at a guided body " << fightsAtBodies << ", without a target " << withoutTarget
+                            << ")");
     CHECK(shots > 1000);
     CHECK(searches > 1000);
+    CHECK(fightsAtBodies > 1000);
+    CHECK(withoutTarget > 1000);
 }
 
 TEST_CASE("original: a tail gunner's turret")

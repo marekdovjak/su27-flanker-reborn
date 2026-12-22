@@ -402,6 +402,8 @@ TEST_CASE("original: the weapon chosen at an attack's waypoint")
 
 TEST_CASE("original: an AI aircraft's attack run")
 {
+    size_t climbsDone = 0;
+    size_t scattered = 0;
     compareSkies(
         "modeAttack", kModeAttack,
         [&](Random& r, Sky& sky)
@@ -432,6 +434,24 @@ TEST_CASE("original: an AI aircraft's attack run")
             {
                 armed(r, sky, a);
             }
+            if (a.phase == 4 && r.chance(50))
+            {
+                // At the climb's end (rolled out level at the attack's height): the drop bodies' scatter above FM11.
+                a.turnStep = 4;
+                a.pose.axes = identityAxes();
+                turnHeading(sky.w.game.trigTables(), a.pose.axes, static_cast<int16_t>(r.range(-0x8000, 0x7FFF)));
+                a.poseFine.axes = toFine(a.pose.axes);
+                a.pose.position.y = a.startHeight + r.range(-0x100, 0x100);
+                a.poseFine.position = positionToFine(a.pose.position);
+                a.rates.z = 0;
+                a.wantedRates.z = 0;
+                if (r.chance(60))
+                {
+                    loadWeapon(r, sky, a, oneOf(r, weapons().drops));
+                    armed(r, sky, a);
+                }
+                ++climbsDone;
+            }
             if (a.phase == 8 && a.target.get() == nullptr)
             {
                 if (sky.grounds.empty())
@@ -448,9 +468,20 @@ TEST_CASE("original: an AI aircraft's attack run")
                 a.lockTime = r.range(0, 0x100);
             }
         },
-        [](Sky&, Arguments&) {}, [](Sky& sky) { return static_cast<uint32_t>(sky.ai[0]->modeAttack(sky.w)); },
+        [](Sky&, Arguments&) {},
+        [&](Sky& sky)
+        {
+            AiAircraft& a = *sky.ai[0];
+            const int32_t phase = a.phase;
+            const Vector3i aim = a.aimPoint;
+            const uint32_t result = static_cast<uint32_t>(a.modeAttack(sky.w));
+            scattered += phase == 4 && a.phase == 5 && (aim.x != a.aimPoint.x || aim.z != a.aimPoint.z) ? 1u : 0u;
+            return result;
+        },
         nothingAfter, true, 4 * kGroundCalls);
     afterGround();
+    MESSAGE("attack run: " << climbsDone << " at the climb's end, " << scattered << " drop bodies' aims scattered");
+    CHECK(scattered > 1000);
 }
 
 TEST_CASE("original: an AI aircraft's rockets")

@@ -70,9 +70,11 @@ None.
 | 2026-12-22 | **`AIR6`'s frames 6,160 and 7,280 left out of the pictures' comparison until M6e builds the view F3** (Marek): the original shows F3 in them, this program another view; the other 95 frames are held to 4,287 pixels instead of 207,915 (`verification.md`). |
 | 2026-12-22 | **The views F3, F4, F6 and F8 (M6e step 7) are the next step taken**, before the rest of M6b (Marek): they need only what is built, and with them the frames left out of `AIR6`, `CAS_1` and `GATTACK1` are compared again. The order of M6's other parts stays. Before them the x86 `unit` test is split into parts run at the same time (Marek, the same day; `roadmap-plan.md` "M6"). |
 | 2026-12-22 | **The first ratchets of the views' new recordings** (taken by the orchestrator at night, not yet confirmed by Marek): `GATTACK4`'s frames (F4, F3) at most 1,457 pixels and `SHIP1_LIVE-ship`'s (F8) 11,988, the final pictures the same: every camera is the original's, the difference is the units' antennas and guns, which the original aims and this program keeps at rest until M6b step 10, which lowers them; no frame left out (`verification.md` "M6e's references"). |
+| 2026-12-23 | **Where the original's simulation faults** (taken by the orchestrator at night, not yet confirmed by Marek): the original reads through no object and the game ends; this program goes on as the nearest ending the original has, an attack without a weapon gives up and an air combat without a target ends as for a target gone (M6b steps 7 and 9). No reference reaches either (the original would have ended there); `ai.md` names each as the original's slip. |
 
 ## Waiting for Marek
 
+- To confirm: where the original's simulation faults, this program goes on (2026-12-23, above).
 - To confirm: the first ratchets of `GATTACK4` and `SHIP1_LIVE-ship`'s frames (2026-12-22, above).
 - To decide (2026-12-22, M6b step 8): `T_DSHIP`'s ground radar point. The track agrees to step 7,155, where
   `fc.point_seen` differs (the original computes the point only at the pictures that draw the radar screen, as

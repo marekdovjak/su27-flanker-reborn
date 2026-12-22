@@ -106,12 +106,14 @@ void AiAircraft::shareTarget(World& world)
 
 void AiAircraft::fight(World& world)
 {
-    const SimObject& at = *target.get();
-    if ((at.flags & kObjectTarget) == 0)
+    // No target at all (a tail gunner's search let it go since the last step): the original reads through none and
+    // faults; here it ends as a target gone does (ai.md "An AI aircraft's modes that fight": the original's slip).
+    if (target.get() == nullptr || (target.get()->flags & kObjectTarget) == 0)
     {
         ++phase;
         return;
     }
+    const SimObject& at = *target.get();
     engage(world, at);
     const bool armed = stations.selectedWeapon >= 0;
     if ((targetRange >= kFightRange && !armed) || at.pose.position.y <= kFightLowest)
