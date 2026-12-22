@@ -4,8 +4,8 @@
 
 What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a ground unit's targets, fire channels, mounts
 and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
-flight. State: **planned**, **read** 2026-12-22 from the analysis of the program; the places of the M6a code each part
-joins are marked M6b there.
+flight. State: the ground units' fire is built (2026-12-22); the AI aircraft's part is **planned**, **read** 2026-12-22 from
+the analysis of the program, the places of the M6a code each part joins marked M6b there.
 
 ## Scope
 
@@ -18,7 +18,11 @@ the units' and the turret's state words (`scene.md` "The model's state words").
 
 ## Key Files
 
-- `src/sim/GroundObjects.h`, `src/sim/GroundObjects.cpp` — the ground units, their channels and mounts; their steps.
+- `src/sim/UnitFire.h` — a fire channel with its targets, a weapon mount, a mount's reload; `src/sim/UnitChannel.cpp`,
+  `src/sim/UnitMount.cpp` — what they do.
+- `src/sim/GroundUnitSteps.cpp` — a combat unit's and a SAM site's scan and step (`GroundObject` of
+  `src/sim/GroundObjects.h`).
+- `tests/unit/sim/UnitFireTests.cpp` — their tests on hand-worked values.
 - `src/sim/AiAircraft.h`, `src/sim/AiAircraft.cpp`, `src/sim/AiModes.cpp`, `src/sim/AiPursuit.cpp`,
   `src/sim/AiFlight.cpp` — the AI aircraft, its modes, the pursuit, the blocks of its flying.
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
@@ -27,8 +31,15 @@ Units: 32 world units are a metre, a step 1/16 s, a cosine 2.14, a range `>> 8` 
 
 ## A ground unit's fire
 
-**Planned**, **read** 2026-12-22. A combat unit directs its own mounts by its own fire channels; a SAM site directs the
-launchers of its system by the first fire channel of each of its radars.
+A combat unit directs its own mounts by its own fire channels; a SAM site directs the launchers of its system by the
+first fire channel of each of its radars.
+
+**Read** 2026-12-22, built the same day. **Verified** by `GATTACK4` whole (`FM10`: a SAM site's scan and step, its track
+radar's channel, its launchers chosen, their launches, each step's `unit.*`, the missiles and `random.sim`).
+Only **read**, with tests on hand-worked values (`UnitFireTests.cpp`): a combat unit (its guns, its launchers, the choice
+of a mount), the reload, the cones and the sides, the branches above `FM10`. No test runs the original's own routines
+of this section (x86): open. The first recorded combat unit that fires is `SHIP1`'s ship at step 2,405, past the air
+combat that stops the flight today; M6b's step 3 records others.
 
 ### The targets of a fire channel
 
@@ -50,8 +61,8 @@ channel.
   missile that has gone off is let go.
 - **A contact offered** (`engage`): with a free slot it is taken when the search's numbers see it (elevation asked, the
   jamming counted) and it lies within the beam of the aim, or when the channel has no aim yet. A target already held
-  within 2° of its direction: not taken, and the contact is told of the emission. Taken, it goes into the last free slot.
-  Without a free slot the original writes before the first: this program takes nothing.
+  within 2° of its direction: not taken, and the contact is told of the emission. Taken, it goes into the first free
+  slot. (A channel whose type holds no target: the original writes before its first slot, this program takes nothing.)
 
 ### A combat unit
 
@@ -104,12 +115,16 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   delay and the skill's, which the slot waits.
 - **The gun's aim**: the lead (`weapons.md` "Shells and rockets") from the muzzle, never below the horizon; none above
   the type's highest elevation, on the side the mount is kept off, or within its cone of the nose (for a negative one: of
-  the tail).
+  the tail). The cone is the length of the difference of the two unit vectors in 16 bits: opposite its middle, near twice
+  a unit vector, it wraps below 0 and the gun does not fire there either (the original's slip).
 - **A missile's aim**: at the target's place after `distance >> 13` steps of its velocity (x and z alone), none below that
   distance; held between the type's elevations, off its side and out of its cone.
-- **The reload** is an event after the mount type's time: full again if the unit is still there.
+- **The reload** is an event after the mount type's time: full again if the unit is still there. A gun fires on
+  meanwhile, its rounds below 0, and asks for another after each burst (this code: at most 1,024 waiting at once, more
+  counted and logged at the flight's end).
 - **The picture**: a channel and a mount with a target turn their antennae onto their aims, at most `0x100` a tick of the
-  clock; a missile leaving switches its round's bit, a gun firing sets bit `0x200` (`scene.md`).
+  clock (**planned**, M6b step 10: today they stay at rest); a missile leaving switches its round's bit, a gun firing
+  sets bit `0x200` (`scene.md`), which the original's drawing puts out and here the unit's next step.
 
 ## An AI aircraft's target and weapons
 

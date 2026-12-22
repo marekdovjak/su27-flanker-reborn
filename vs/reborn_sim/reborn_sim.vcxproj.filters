@@ -48,6 +48,18 @@
     <ClCompile Include="..\..\src\sim\GroundObjects.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\UnitFire.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\UnitChannel.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\UnitMount.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\sim\GroundUnitSteps.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\Airfields.h">
       <Filter>src\sim</Filter>
     </ClInclude>

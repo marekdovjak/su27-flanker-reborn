@@ -5,6 +5,7 @@
 #include "sim/Sensors.h"
 #include "sim/World.h"
 
+#include <algorithm>
 #include <new>
 
 namespace reborn::sim
@@ -24,15 +25,9 @@ constexpr uint8_t kUnitTypes = 0x1E;        // the types below it are FSIM.LBB's
 constexpr uint32_t kOwnFlags = 0xF800;     // an object's own flags (bits 11..15), never its kind's
 constexpr uint32_t kPlacingSkips = 0x7000; // the kind's bits 12..14 the placing leaves out
 
-constexpr int32_t kSensorFirstDelay = 0x50;    // a sensor's first search: up to so many steps more than its period
-constexpr int32_t kChannelPeriod = 0x20;       // a fire channel tracks every so many steps
-constexpr int32_t kMountFirstCountdown = 0x18; // a mount's countdown when it is given a target (or none)
+constexpr int32_t kSensorFirstDelay = 0x50; // a sensor's first search: up to so many steps more than its period
 
-constexpr uint16_t kTargetKindFlag = 0x8;    // the kind's flag a SAM site's and a target mark's search asks for
-constexpr int32_t kSearchRadarReach = 0xC80; // a SAM site's search radar is the nearest ground object within it
-constexpr int32_t kSystemReach = 160000;     // its radars and launchers within it
-constexpr int32_t kSiteRadars = 5;           // the original's limits (its lists hold 6 and 12)
-constexpr int32_t kSiteLaunchers = 11;
+constexpr uint16_t kTargetKindFlag = 0x8; // the kind's flag a target mark's search asks for
 
 const data::ObjectKind& kindOf(const World& world, uint32_t kind)
 {
@@ -91,7 +86,8 @@ void initChannel(World& world, UnitChannel& channel, uint8_t radarType)
     channel.countdown = 0;
     channel.antenna = newAntenna(world);
     channel.slots = radarType < world.game.groundUnits.radarTypes.size()
-                        ? world.game.groundUnits.radarTypes[radarType].targetSlots
+                        ? std::min(world.game.groundUnits.radarTypes[radarType].targetSlots,
+                                   static_cast<int32_t>(UnitChannel::kMostTargets))
                         : 0;
 }
 
@@ -102,10 +98,7 @@ void initMount(World& world, UnitMount& mount, uint16_t index)
     mount.mount = index;
     mount.antenna = newAntenna(world);
     mount.rounds = tables.mountTypes[tables.mounts[index].mountType].rounds;
-    mount.countdown = kMountFirstCountdown;
-    mount.wait = 0;
-    mount.burst = 0;
-    mount.target = 0;
+    mount.giveTarget(nullptr);
 }
 
 bool addChannels(World& world, GroundObject& unit, const data::GroundUnitTypeData& type, size_t count)
@@ -146,7 +139,7 @@ bool makeOfClass(World& world, GroundObject& unit, const data::UnitRecord& recor
     switch (type.unitClass())
     {
     case data::GroundUnitClass::Combat:
-        // Skill 0: it takes every contact (M6b).
+        // Skill 0: it takes every contact.
         makeUnit(world, unit, record, GroundClass::Combat, 0);
         initSensor(world, unit.sensor, type.sensor);
         if (!addMounts(world, unit, type, type.mountCount))
@@ -185,22 +178,6 @@ bool makeOfClass(World& world, GroundObject& unit, const data::UnitRecord& recor
     }
     return true;
 }
-
-// FireChannel_track without targets (M6b's aim and targets): the countdown, restarted at 0x20 when it runs out.
-void channelTrack(UnitChannel& channel)
-{
-    channel.countdown = x86::sub(channel.countdown, 1);
-    if (channel.countdown > 0)
-    {
-        return;
-    }
-    channel.countdown = kChannelPeriod;
-}
-
-uint32_t systemOf(const World& world, const GroundObject& unit)
-{
-    return world.game.groundUnits.types[unit.type].system;
-}
 } // namespace
 
 // GroundSensor_init: the first search at once in the FM10 files, else after the type's period and a draw of 0x50.
@@ -232,6 +209,11 @@ void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int
     }
     passingCount = 0;
     passingNotMade = 0;
+    for (MountReload& reload : reloads)
+    {
+        reload.going = false;
+    }
+    reloadsNotMade = 0;
     full = false;
 }
 
@@ -576,251 +558,6 @@ bool readUnitRecord(World& world, const data::UnitRecord& in)
     unit->flags |= kObjectSteps;
     addGroundObject(world, *unit);
     return true;
-}
-
-StepResult GroundObject::step(World& world)
-{
-    switch (unitClass)
-    {
-    case GroundClass::Combat:
-        return combatStep(world);
-    case GroundClass::EarlyWarningRadar:
-    {
-        // Its search whatever its health; an early-warning type's contacts go to its side's table (the 76N6's type has
-        // not the flag: its contacts go nowhere).
-        SensorContacts contacts;
-        sensorScan(world, sensor, *this, contacts);
-        return StepResult::Going;
-    }
-    case GroundClass::SamSite:
-        return samSiteStep(world);
-    default:
-        // A plain ground object takes no step; the launchers and the radars under a SAM site are its.
-        return StepResult::Going;
-    }
-}
-
-StepResult GroundObject::combatStep(World& world)
-{
-    if (health <= 0)
-    {
-        return StepResult::Going;
-    }
-    combatScan(world);
-    for (size_t i = 0; i < channelCount; ++i)
-    {
-        channelTrack(world.unitChannel(firstChannel + i));
-    }
-    if (launchDelay >= 0)
-    {
-        launchDelay = x86::sub(launchDelay, 1);
-    }
-    // (Its channels' targets: the mounts chosen, the launches: M6b.)
-    return StepResult::Going;
-}
-
-void GroundObject::combatScan(World& world)
-{
-    SensorContacts contacts;
-    if (!sensorScan(world, sensor, *this, contacts) || contacts.count == 0)
-    {
-        return;
-    }
-    // (Each slot of its channels whose time ran out freed, a slot's target struck from the contacts: M6b; no slot has a
-    // target before M6b engages one.) Each contact is taken with a chance of 1 in its skill + 1 (a combat unit's skill
-    // is 0: always) by a channel with a free slot that reaches it (the engage: M6b).
-    const int32_t chance = x86::add(skill, 1);
-    for (int32_t i = 0; i < contacts.count; ++i)
-    {
-        if (contacts.contact[static_cast<size_t>(i)].object == nullptr ||
-            static_cast<int16_t>(world.random.draw(chance)) != 0)
-        {
-            continue;
-        }
-        // (The channel chosen and its engage: M6b.)
-    }
-}
-
-void GroundObject::samSiteScan(World& world)
-{
-    SensorContacts contacts;
-    if (searchRadar == nullptr)
-    {
-        // Without a search radar its side's contacts every 128 steps: the enemy aircraft still in the world whose
-        // reported place is within half its sensor's track range and beyond its nearest.
-        const SideContacts* table = world.contacts.peek(side);
-        const uint8_t sensorType = world.game.groundUnits.types[type].sensor;
-        if ((world.clock & 0x7F) != 0 || table == nullptr || sensorType >= world.game.groundUnits.radarTypes.size())
-        {
-            return;
-        }
-        const data::RadarTypeData& radar = world.game.groundUnits.radarTypes[sensorType];
-        const int32_t range = x86::sar(radar.trackRange, 1);
-        int32_t left = table->count;
-        for (size_t i = 0; i < SideContacts::kEntries && left != 0; ++i)
-        {
-            const SideContact& entry = table->entries[i];
-            if (entry.id == 0)
-            {
-                continue;
-            }
-            --left;
-            SimObject* object = world.objects.find(entry.id);
-            if (object == nullptr || object->side == side || (object->flags & kObjectAircraft) == 0)
-            {
-                continue;
-            }
-            const core::fixed::Vector3i to = core::fixed::sub(entry.position, pose.position);
-            const int32_t distance = core::fixed::approxLength3(to.x, to.y, to.z);
-            if (distance < range && radar.trackMinimum < distance)
-            {
-                contacts.contact[static_cast<size_t>(contacts.count++)] = {object, x86::sar(distance, 8),
-                                                                           x86::sar(object->pose.position.y, 8)};
-            }
-            if (contacts.count >= static_cast<int32_t>(SensorContacts::kMost))
-            {
-                break;
-            }
-        }
-    }
-    else
-    {
-        sensorScan(world, searchRadar->sensor, *searchRadar, contacts);
-    }
-    if (contacts.count == 0)
-    {
-        return;
-    }
-    // (Each slot of its radars whose time ran out freed, a slot's target struck from the contacts: M6b.) Each contact
-    // is taken with a chance of 1 in its skill + 1 by the first radar whose channel has a free slot and engages it
-    // (M6b).
-    const int32_t chance = x86::add(skill, 1);
-    for (int32_t i = 0; i < contacts.count; ++i)
-    {
-        if (contacts.contact[static_cast<size_t>(i)].object == nullptr ||
-            static_cast<int16_t>(world.random.draw(chance)) != 0)
-        {
-            continue;
-        }
-        // (The radars' free slots and their engage: M6b.)
-    }
-}
-
-void GroundObject::link(World& world)
-{
-    linked = true;
-    const uint32_t system = systemOf(world, *this);
-    const NearestGround nearest = findNearestGround(world.groundStore->cells, world.game.kinds, pose.position.z,
-                                                    pose.position.x, kSearchRadarReach, kTargetKindFlag, 0);
-    if (GroundObject* found = nearest.object;
-        found != nullptr && found->side == side && systemOf(world, *found) == system)
-    {
-        if (found->unitClass == GroundClass::SearchRadar)
-        {
-            searchRadar = found;
-        }
-        if (found->unitClass == GroundClass::SearchTrackRadar)
-        {
-            searchRadar = found;
-            if (radarCount < kSiteRadars)
-            {
-                radars[static_cast<size_t>(radarCount++)] = found;
-            }
-        }
-    }
-    GroundQuery query(world.groundStore->cells, world.game.kinds, pose.position, kSystemReach, kTargetKindFlag);
-    while (query.next())
-    {
-        GroundObject* unit = query.object();
-        if (unit == nullptr)
-        {
-            continue; // a map's own object: no unit
-        }
-        const GroundClass c = unit->unitClass;
-        if (c != GroundClass::Launcher && c != GroundClass::TrackRadar && c != GroundClass::LauncherRadar)
-        {
-            continue;
-        }
-        if (unit->side != side || systemOf(world, *unit) != system)
-        {
-            continue;
-        }
-        if ((c == GroundClass::Launcher || c == GroundClass::LauncherRadar) && launcherCount < kSiteLaunchers)
-        {
-            launchers[static_cast<size_t>(launcherCount++)] = unit;
-        }
-        if ((c == GroundClass::TrackRadar || c == GroundClass::LauncherRadar) && radarCount < kSiteRadars)
-        {
-            radars[static_cast<size_t>(radarCount++)] = unit;
-        }
-    }
-}
-
-StepResult GroundObject::samSiteStep(World& world)
-{
-    if (!linked)
-    {
-        link(world);
-    }
-    if (launchDelay >= 0)
-    {
-        launchDelay = x86::sub(launchDelay, 1);
-    }
-    if (launcherCount != 0)
-    {
-        samSiteScan(world);
-    }
-    for (int32_t i = 0; i < radarCount; ++i)
-    {
-        if (GroundObject* radar = radars[static_cast<size_t>(i)]; radar != nullptr && radar->channelCount > 0)
-        {
-            channelTrack(world.unitChannel(radar->firstChannel));
-        }
-    }
-    // A radar no longer in the world let go (its slots' launchers freed first: M6b).
-    for (int32_t i = 0; i < radarCount; ++i)
-    {
-        GroundObject*& radar = radars[static_cast<size_t>(i)];
-        if (radar != nullptr && (radar->flags & kObjectAlive) == 0)
-        {
-            radar = nullptr;
-        }
-    }
-    // (The radars' targets: the launchers chosen, the launches: M6b.)
-    if ((world.clock & 0xFF) != 0)
-    {
-        return StepResult::Going;
-    }
-    if (searchRadar != nullptr && (searchRadar->flags & kObjectAlive) == 0)
-    {
-        searchRadar = nullptr;
-    }
-    int32_t empty = 0;
-    for (int32_t i = 0; i < launcherCount; ++i)
-    {
-        empty += launchers[static_cast<size_t>(i)] == nullptr ? 1 : 0;
-    }
-    if (empty == launcherCount)
-    {
-        launcherCount = 0;
-    }
-    empty = 0;
-    for (int32_t i = 0; i < radarCount; ++i)
-    {
-        empty += radars[static_cast<size_t>(i)] == nullptr ? 1 : 0;
-    }
-    if (empty != radarCount)
-    {
-        return StepResult::Going;
-    }
-    // No radar left (or none linked): it lets everything go and is finished.
-    radarCount = 0;
-    searchRadar = nullptr;
-    for (int32_t i = 0; i < launcherCount; ++i)
-    {
-        launchers[static_cast<size_t>(i)] = nullptr;
-    }
-    return StepResult::Finished;
 }
 
 uint32_t TargetMark::run(World& world)

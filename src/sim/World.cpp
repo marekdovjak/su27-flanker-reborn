@@ -180,6 +180,20 @@ GuidedBody* World::newGuidedBody()
     return newWeapon(&WeaponStore::guidedBodies);
 }
 
+MountReload* World::newMountReload()
+{
+    for (MountReload& reload : groundStore->reloads)
+    {
+        if (!reload.going)
+        {
+            reload.going = true;
+            return &reload;
+        }
+    }
+    ++groundStore->reloadsNotMade;
+    return nullptr;
+}
+
 DestructionEvent* World::newDestruction()
 {
     if (hitStore != nullptr)

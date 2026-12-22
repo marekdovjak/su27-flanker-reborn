@@ -536,13 +536,21 @@ void setUnitValues(data::TraceRecordValues& o, const World& world, const SimObje
         const UnitChannel& channel = world.unitChannel(unit->firstChannel);
         o.setInt(kUnitChannelCountdown, channel.countdown);
         o.setInt(kUnitChannelTargets, channel.slots);
+        for (int32_t i = 0; i < channel.slots; ++i)
+        {
+            if (const ChannelTarget& target = channel.targets[static_cast<size_t>(i)]; target.used())
+            {
+                o.setInt(kUnitChannelTarget, target.target.id());
+                break;
+            }
+        }
     }
     if (unit->mountCount > 0)
     {
         const UnitMount& mount = world.unitMount(unit->firstMount);
         o.setInt(kUnitMountRounds, mount.rounds);
         o.setInt(kUnitMountCountdown, mount.countdown);
-        o.setInt(kUnitMountTarget, mount.target);
+        o.setInt(kUnitMountTarget, mount.target.id());
     }
     if (unit->hasLaunchDelay())
     {
