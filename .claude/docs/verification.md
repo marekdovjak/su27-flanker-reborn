@@ -290,9 +290,9 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   6 (the chute at 7,250 is the player's); `AIR6_ROUTE` whole, its smoke trails with it;
   `SHOW_96`'s to the end (M6c step 7's box test, at step 6,645). `AIR6`'s frames were drawn to step 1,920 only (its flight apart from there); with M6c
   step 3's navigation and step 6's drag chutes (2026-12-22) `AIR6` agrees whole and `frame-AIR6` and
-  `frame-AIR6-outside` compare its frames: since M6c step 9 95 of the 97, without the two in the view F3 (6,160 and 7,280: M6e; Marek,
-  `decisions.md`), all the same but five in the outside view from 7,120 on (ratchets 4,287 and 17,223; 207,915 and
-  208,732 with the two); in F2
+  `frame-AIR6-outside` compare its frames: since M6c step 9 95 of the 97, without the two in the view F3 (6,160 and
+  7,280; Marek, `decisions.md`), all 97 since M6e step 7 built F3 (2026-12-22), all the same but five in the outside view
+  from 7,120 on (ratchets 4,287 and 17,223; 207,915 and 208,732 with the two in another view); in F2
   all the same since M6c step 9 (ratchet 0, 1,483 before): the player's open chute at steps 7,120 and 7,200 flutters by
   the drawing's random numbers (**verified** 2026-12-22: with the count found for each, every pixel).
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
@@ -310,10 +310,10 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   are whole, and `KVOTCHUR_TURNS` and `AIR6_ROUTE`; a gate file's line `frames <step>` stops them earlier, where a
   flight's frames show what is still to build: `AIR6`'s at 4,800 (a palette's colour by 1 at the time of day's refresh,
   the pair's own noise that this program's refresh meets at another step, at 5,440 the outside view's status line
-  filled with a pattern no recorded polygon of its world set) until M6c step 9, 6,160 since (the view F3): the palette
-  is now compared at the run's own refresh and fade, the pattern taken from the overlay's own first polygon. The line
-  `frames-without <step> ...` leaves out single frames of the flight itself (not its outside view): `CAS_1`'s and
-  `GATTACK1`'s in views still to build (M6e). Each frame comes in as its flight's gate is raised. A flight line's word `fly` flies a track's file live as
+  filled with a pattern no recorded polygon of its world set) until M6c step 9, 6,160 then (the view F3), whole since M6e
+  step 7: the palette is now compared at the run's own refresh and fade, the pattern taken from the overlay's own first
+  polygon. The line `frames-without <step> ...` leaves out single frames of the flight itself (not its outside view):
+  `CAS_1`'s and `GATTACK1`'s in the views F3 and F6 until M6e step 7; no flight has one now. Each frame comes in as its flight's gate is raised. A flight line's word `fly` flies a track's file live as
   a mission (its step records not read), as `KVOTCHUR_TURNS`'s.
 
 ### M6a's live flights
@@ -417,9 +417,9 @@ the split 0.
   of 309,251 bytes this program does not find among the game's). This program's own pictures of them (`frame-*`)
   are in the pictures' ratchet whole since M6c step 9 (2026-12-22; before, up to the first release): 34 frames of
   `CAS_1-outside`, 27 of `GATTACK1-outside`, 22 of `PINPOINT` and of `PINPOINT-outside`, 26 of `CAS_1` and 15 of
-  `GATTACK1`; these two without the frames in the views F3 and F6 (M6e). **Verified**
-  2026-12-22: the world's picture of all 146 the same pixel for pixel, the final pictures of the outside views too, of
-  the cockpit views 17,159 pixels apart: the radar screen (M6e).
+  `GATTACK1`; these two without the frames in the views F3 and F6 until M6e step 7, 34 and 27 since. **Verified**
+  2026-12-22: the world's picture of all 166 the same pixel for pixel, the final pictures of the outside views and of
+  the views F3 and F6 too, of the cockpit views 17,159 pixels apart: the radar screen (M6e).
 - **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
   `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
   of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
@@ -428,8 +428,9 @@ the split 0.
   `reborn-headless --find-random <most>` beside the recorded frames: it draws the step's world with each count within
   `most` of the expected one and keeps the one whose polygons are the recording's, the craters turned until their
   corners fit (a quarter turn looks the same). They hold for run 1 only, so with `alone world` the world is compared
-  with run 1 alone. The counts are no measure of this program: the views F3 and F6 draw other amounts, so in the
-  cockpit flights they lie up to 100,000 from the expected. Every other pixel of these frames has to come out by
+  with run 1 alone. The counts are no measure of this program: the original draws more pictures between two frames
+  than this program's one a frame, so in the cockpit flights they lie up to about 1,500 from the expected (up to
+  100,000 before M6e step 7, while the views F3 and F6 were not drawn). Every other pixel of these frames has to come out by
   itself.
 - **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
@@ -501,6 +502,28 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
   `SWEEP4_LIVE`, `PGM_1` and `S_LEAD_LIVE` wait behind them.
 - **Not recorded**: a reload to its end, a tail gunner, the rockets' waypoint (6).
 - **The time**: the tracks at 8 times, 14 runs, 4 at once, and `ROCKETS_LIVE`: 922 s; the other live flights, 6 runs: 434 s.
+
+### M6e's references
+
+The views F3, F4, F6 and F8 (M6e step 7), recorded 2026-12-22 by the developer's harness, each twice at the normal
+speed, every frame's inputs and pictures (`frames/GATTACK4`, `frames/SHIP1_LIVE-ship` beside the others):
+
+- **`GATTACK4`**: the track in its own views, a frame every 20th step: the cockpit to step 55, then F4 on a ground unit
+  turned by the numpad (about 150 presses) and F4 again (the next unit, 272), Chase+ F7 (304), the tower F3 (336) and
+  its place found again (432). Chosen as the track whose own keys hold F4 with its commands, the tower and the chase
+  view; its simulation agrees whole (gate 515).
+- **`SHIP1_LIVE-ship`**: `SHIP1.MIS` flown live as `SHIP1_LIVE` (whole in the gate), F8 from step 0 and keys of its own:
+  the ship's camera place by numpad 7 (400, 480, 560), 9 (640, 720), the next ship (F8 at 1,000), 3 (1,200), 1 (1,300),
+  5 (1,800), numpad * four times (2,000 to 2,030). No track holds F8 with its place's keys.
+- **The pairs**: each run's trace equals the flight's reference trace (but `time.ms`); the pictures differ by a
+  polygon's point by 1 in some frames (`GATTACK4` four up to 6 pixels and its smoke at 460, 3,336; `SHIP1_LIVE-ship` 29
+  of 39 up to 32), the frames' `manifest-noise.txt` as `AIR6`'s; `reference-frames-<flight>` compares the pairs.
+- **This program** (**verified** 2026-12-22, `frame-*`, `app-frame-*`, the unit cases on the reference frames): every
+  input of every frame the original's (the cameras through every key above, the palette), the overlay's primitives and
+  pixels the same; the world's picture apart only where the units' and the ships' antennas and guns turn to their
+  targets in the original and rest here (M6b step 10): `GATTACK4` 1,457 pixels at step 260, `SHIP1_LIVE-ship` up to
+  11,988 (its gun turret beside the camera at 2,320); the rest within 3 pixels of the pair's own noise. Those are their
+  ratchets (`tests/frames/`), lowered when M6b step 10 lands.
 
 ### The modern picture against classic flat
 

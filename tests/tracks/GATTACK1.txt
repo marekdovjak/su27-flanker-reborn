@@ -2,6 +2,3 @@
 # track.
 args --play GATTACK1.TRK
 until 2167
-# frames-without: the unit cases compare its frames but those in the views F3 and F6, which M6e builds
-# (tests/unit/FrameFlightLimit.h).
-frames-without 240 320 400 480 560 880 960 1120 1360 1440 1520 2160

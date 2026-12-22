@@ -3,6 +3,3 @@
 # (its own quit), the drag chutes dropped with it, the player's at 7,250 and the AI's at 7,530 (effects, M6c step 6).
 args --play AIR6.TRK
 until 7789
-# frames 6160: the unit cases compare its frames before the view F3 (M6e), after which the outside view's camera is
-# another too (tests/unit/FrameFlightLimit.h).
-frames 6160
