@@ -143,7 +143,9 @@ GroundObject& placeUnit(World& world, uint8_t type, uint8_t side, int32_t x, int
     r.x = x;
     r.z = z;
     r.skill = skill;
-    REQUIRE(readUnitRecord(world, r));
+    // (A record never refused here: the unit is the last ground object.)
+    const bool read = readUnitRecord(world, r);
+    CHECK(read);
     return world.groundObject(world.groundObjectCount() - 1);
 }
 
