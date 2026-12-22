@@ -110,6 +110,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the clouds' kinds, the clouds' generator's first state | `0x47BA80`, `0x47BAA0` | 8 × 32-bit, 32-bit | `readSimTables` |
 | the T key's smoke trails' offsets | `0x4638C8` | 2 × {x, y, z} of 16 bits, 8 bytes apart: where the player's two smoke trails follow its aircraft, in its axes (SCE 1.5: (-185, 0, -464), (-185, 0, 464); `sim.md` "Trails") | `readSimTables` |
 | the pictures' levels, fast time's first advance | `0x462BB0`, `0x462BA4` | 18 × {the period in ms, the spare ms, the times} (32-bit each), 32-bit ms (`sim.md` "The time loop") | `readSimTables` |
+| the player's collision points | `0x4638D8` | 5 × {x, y, z} of 16 bits: the points of the player's aircraft the collision's box test tries, in its axes (`weapons.md` "The collision's box test") | `readSimTables` |
 | the switches' effects | `0x463868` | 4 records of 3 × 32-bit: the drag, the lift and the pitch moment of the gear, the flaps, the air brake and the chute at their whole travel | `readSimTables` |
 | the thrust by Mach | `0x463928` | 8 rows of `0x14` bytes: the Mach number, then the military and the afterburner thrust, each a value and its slope per Mach (32-bit) | `readSimTables` |
 | the drag by Mach | `0x4639C8` | 15 rows of `0x1C` bytes: the Mach number, the zero-lift drag, the lift slope, the induced drag, each a value and its slope | `readSimTables` |

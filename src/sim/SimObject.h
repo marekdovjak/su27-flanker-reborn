@@ -14,6 +14,7 @@ class ObjectList;
 class GroundObject;
 class Trail;
 class Effect;
+class SmokePlume;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -105,6 +106,16 @@ public:
     virtual const Effect* effect() const
     {
         return nullptr;
+    }
+    // A smoke plume (sim/SmokePlume.h), else null.
+    virtual const SmokePlume* plume() const
+    {
+        return nullptr;
+    }
+    // A missile (M6c step 5's): its explosion on the ground and its trail are its own.
+    virtual bool isMissile() const
+    {
+        return false;
     }
 
     // The next object of the object list (null after the last).

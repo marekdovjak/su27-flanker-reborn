@@ -99,6 +99,8 @@ public:
     data::UnitRecord record{};
     int32_t heading = 0;  // the record's (14 bits a turn)
     int16_t claimEnd = 0; // an attacker's claim on it as a target (M6b): 0 free
+    // A passing ground object (GroundStore::passing): how many hold it; 0 for the mission's.
+    uint16_t holds = 0;
     // Its entry in its map cell (-1: none).
     uint16_t cellZ = 0;
     uint16_t cellX = 0;
@@ -135,13 +137,15 @@ private:
 };
 
 // The ground objects of one flight, their units' fire channels and weapon mounts, and the map's cells they are in:
-// this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 1.1 MB).
+// this code's lists, apart from the world (from the host's memory: LoadOptions::groundStore; about 4.5 MB, most of it
+// the map's cells).
 struct GroundStore
 {
     // This code's limits (the game's files at most: 843 ground objects, 216 fire channels, 366 weapon mounts).
     static constexpr size_t kMaxObjects = 2048;
     static constexpr size_t kMaxChannels = 1024;
     static constexpr size_t kMaxMounts = 2048;
+    static constexpr size_t kMaxPassing = 1024;
 
     // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
     void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
@@ -150,6 +154,8 @@ struct GroundStore
     GroundObject* newObject();
     bool newChannels(size_t count, uint16_t& first);
     bool newMounts(size_t count, uint16_t& first);
+    // A free passing ground object's slot (counted in passingNotMade when none is).
+    GroundObject* newPassing();
 
     MapCells cells;
     std::array<GroundObject, kMaxObjects> objects{};
@@ -158,6 +164,11 @@ struct GroundStore
     size_t channelCount = 0;
     std::array<UnitMount, kMaxMounts> mounts{};
     size_t mountCount = 0;
+    // The map's own objects while something looks at them (holdGroundObject): a slot is used again once nothing holds
+    // it; those before passingCount have been used.
+    std::array<GroundObject, kMaxPassing> passing{};
+    size_t passingCount = 0;
+    uint32_t passingNotMade = 0;
     bool full = false; // an object, channel or mount found no room (the load fails)
 };
 
@@ -178,6 +189,23 @@ void addGroundObject(World& world, GroundObject& object);
 // one removed when it moved to another cell), the entry's heading, kind and health its own; the object on its kind's
 // height, its flags' low 11 bits the kind's.
 void updateCell(World& world, GroundObject& object);
+
+// The entry taken out of the object's map cell (GroundObject_leaveCell: a destroyed object without a wreck).
+void leaveCell(World& world, GroundObject& object);
+// The entry stays without the object, which still knows it (GroundObject_detachCell).
+void detachCell(World& world, GroundObject& object);
+
+// The ground object of the query's entry, held until releaseGroundObject: the mission's own, or for a map's object
+// without one a passing ground object made of the entry (side 0, no id, in no list, its health the entry's, its axes
+// as the original leaves them: turned by the heading, then back by it once from FM15 on and twice below) and tied to
+// it. Null when every slot is held (this code's limit).
+GroundObject* holdGroundObject(World& world, const GroundQuery& query);
+// Held once more by something else.
+void holdGroundObject(GroundObject& object);
+// Let go: a passing ground object nothing holds any more leaves its health in its entry and is gone (leaveEntry).
+void releaseGroundObject(World& world, GroundObject& object);
+// The end of a ground object (GroundObject_destruct): its entry, when it has one, keeps its health and no object.
+void leaveEntry(World& world, GroundObject& object);
 
 // A target mark (record 0xC): 3 steps after the load the nearest ground object with the target flag within 96,000 of
 // its point is marked (0x40000) and given a side if it had none.

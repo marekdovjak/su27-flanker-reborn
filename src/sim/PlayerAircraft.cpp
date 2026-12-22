@@ -132,7 +132,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
             x86::Dividend<int32_t>{shl(static_cast<int32_t>(static_cast<uint32_t>(tables.emptyMass) & 0xFFFFF000u), 2)},
             mass)
             .quotient;
-    // (The collision check's state: with the collisions, M6.)
+    collision.init(kCollideTerrain | kCollideCellObjects | kCollideObjects, 1);
     autopilot.reset();
     // (The fire control: M6c.)
     startNavigation(world);

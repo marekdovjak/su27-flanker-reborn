@@ -7,8 +7,9 @@ bombs, missiles, the decoys, the effects (smoke, fire, debris, the drag chute, d
 ground (the explosion, the damage, the destruction of a ground object). State: M6c (with M6d's hits on the ground,
 `.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
 `data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
-jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the rest **planned**, **read**
-2026-12-22 from the analysis of the program.
+jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the hits on the ground built (M6c
+step 7's first half: "The collision's box test", "Hits", "The smoke plume"), waiting for the weapons that make them
+(step 5); the rest **planned**, **read** 2026-12-22 from the analysis of the program.
 
 ## Scope
 
@@ -26,14 +27,23 @@ the tables' places in `FSIM.LBB` (`data.md`).
   layouts, the crash's warhead (`data.md` "The weapons' and the avionics' tables").
 - `src/sim/Effect.h`, `src/sim/Effect.cpp` — the effect object (its three makings, its step and moves), the effects'
   store, the drag chute dropped, an aircraft's decoys, the player's decoys' count ("Effects", "Decoys").
+- `src/sim/Collision.h`, `src/sim/Collision.cpp` — the box test and its segment (`boxTest`, `segmentInBox`), in the
+  collision check's looks ("The collision's box test"; the looks: `sim.md` "The collision check").
+- `src/sim/Hits.h`, `src/sim/Hits.cpp` — a weapon going off (`explode`, the one entry of the weapons and the crash),
+  the damage to one object and around a point, a ground object's destruction, the lists of the map's hits and craters
+  and their store ("Hits").
+- `src/sim/SmokePlume.h`, `src/sim/SmokePlume.cpp` — the smoke plume and its slots ("The smoke plume").
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
   `sim.md` "The player's aircraft").
 - `src/sim/PlayerCommand.cpp` — Q (the decoys), Ctrl+W (`PlayerAircraft::storesKey`: the stores jettisoned or
   reloaded), a store's mass and drag off the player's (`releaseStore`).
 - `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys and the
   jettison (every platform) and the effect's routines against the original's (Windows x86) ("Tests").
+- `tests/unit/sim/HitsTests.cpp`, `tests/unit/fsimcode/HitsOriginalTests.cpp`, `tests/unit/sim/HitsGameTests.cpp` —
+  the box test, the hits and the plume (every platform), against the original's own routines (Windows x86) and against
+  the recorded attack demos (the desktop) ("Tests").
 
-Planned in `src/sim/` (the stations' release, the weapons' objects, the hits) with their tests in `tests/unit/sim/`
+Planned in `src/sim/` (the stations' release, the weapons' objects) with their tests in `tests/unit/sim/`
 and `tests/unit/fsimcode/`.
 
 ## Units
@@ -217,49 +227,113 @@ never moves) and fine velocity (`<< 14`).
   switch is on below the speed `0x32` or above 200 (before the switch is turned off), by the AI's landing when it stops
   below `0x28` (a type with flag `0x80`), and by a glued wingman whose own chute is on when its leader's is off (every
   16 steps, before it takes its leader's switches).
-- **The store** (`EffectStore`, beside the world: `LoadOptions::effectStore`): 512 slots; a slot is used again once its
+- **The store** (`EffectStore`, beside the world: `LoadOptions::effectStore`): 1,024 slots; a slot is used again once its
   effect has left the world (removed: id 0, not alive) and no trail in the world follows it (the original's counted
   reference keeps an object while a trail holds it). One past them, or any without a store, is counted in
   `effectsNotMade` (the headless flight logs it: the flight is not the original's).
-- **Their makers still to come**: the explosions' and the destructions' smoke, fire, debris and splashes (M6c step 7:
-  made along, moving or still by the warhead's kind and the destruction's stages), a crash's and a destroyed aircraft's
-  (M6d). The picture: the effect's two state words (0 and its age) and its scale on the drawn axes, a dropped store's
-  three words of 0 (M6c step 9).
+- **Their other makers**: the explosions and the destructions ("Hits"). Still to come: a crash's and a destroyed
+  aircraft's (M6d). The picture: the effect's two state words (0 and its age) and its scale on the drawn axes, a
+  dropped store's three words of 0 (M6c step 9).
 
 ## The collision's box test
 
+**Read** 2026-12-22; **verified** 2026-12-22 against the original's own routines over random objects (x86, "Tests") and
+by `SHOW_96`: with only the simulation's generator noised its whole track agrees (13,535 steps), the AI aircraft's check
+at step 6,645 with it.
+
 The look of `sim.md` "The collision check" that finds an object within a step: in the object's frame (its pose
-inverted and composed with the mover's) each of the mover's points (the player's five, any other its centre) and the
-same point one step of the relative velocity (× 8) later against the object's box (its kind's half length, height,
-width, indexed by the whole kind: kept); a hit below `0x800` of the step moves the mover that far along its velocity and
-is a hit (0); else the nearest miss `>> 11` (at least 1; `0x4000` with nothing near) as its steps. A map's object tested
-becomes a passing ground object while tested (its axes turned twice below `FM15`). The result: 1 the ground (the object
-put onto it), 2 a map's object, 4 a moving object.
+inverted and composed with the mover's) each of the mover's points (the player's five, `data.md`; any other its centre)
+and the same point one step of the relative velocity (× 8) later against the object's box (its kind's half length,
+height, width, indexed by the whole kind: kept); a hit below `0x800` of the way moves the mover that far along its
+velocity and is a hit (0); else the nearest `>> 11` (at least 1; `0x4000` with nothing near) as its steps.
+
+**A map's object tested** becomes a passing ground object while something holds it: side 0, no id, in no list, its
+health the entry's, tied to the entry; its axes turned by the heading and then back by it, once from `FM15` on and twice
+below it (the original's: so the box stands unturned from `FM15`, turned the wrong way below). Let go by the last holder
+it leaves its health in the entry. This code keeps 1,024 of them (`GroundStore::kMaxPassing`; one past them is counted
+in `passingNotMade`, which the headless flight logs).
+
+The check's result: 1 the ground (the object put onto it), 2 a ground object, 4 a moving object (`Collision::hitObject`,
+its id). The player's own check (flags 7) ends the flight at a hit (`sim.md` "The collision check").
 
 ## Hits
 
-**The explosion** (a weapon going off at a point, the object hit or none): the effects of the warhead's kind (1, 2
-shells: one on the object hit, one more below or above 20 m; 3 air-to-air missiles; 5 bombs and air-to-ground
-missiles, scaled by the damage; 6 rockets, PB-250, OFAB-250, RBK-500; 7 BetAB-500, BRAB-25 (only with a damage of 100
-or less); 8 ZAB-500; 9 OAB-25; 10 the crash's, at the source: M6d), its sound (13..16 by the kind, played when the
-player's distance `>> 15` is below twice the damage), a crater where the source is when low enough (the map's hits'
-and craters' lists, for the debriefing); then a direct hit on an object without `0x800` damages it alone, else the
-damage around (below) and to every aircraft (`0x10000`, health above 0) within the radius + 10 m. The player's own
-weapon on the player does 1000. A runway hit holds the runway for `0xF00` or `0x2580` steps by the damage.
+**Built** 2026-12-22 (M6c step 7's first half), called by nothing of a flight yet: the weapons come with step 5.
+**Verified** 2026-12-22 in two ways ("Tests"): 5,000 scenes of explosions, damage and destructions to the wrecks give the
+same as the original's own routines (every warhead kind), and the recorded attack demos' weapons, given to `explode`
+where they ended, make the recorded effects, plumes, hits and craters.
 
-**The damage to one object**: off its health; at 0 or less destroyed (an aircraft: its destruction's event 2 steps
-later, M6d), its owner told, the debriefing's event (M6d).
+**The entry**: `explode(world, source, at, warhead, hit)`: the source the weapon's object, `at` the point (changed: a
+blast of kind 5 at 100 m (`0xC80`) or lower is put on height 0; usually the source's own position, which then moves with
+it), its type's warhead, the object hit or null. How each weapon calls it (**read**; step 5): a shell or a rocket at its
+own place, `hit` the moving object its check met, else null, null too at its lifetime's end; a bomb always with null, at
+its check's hit or at its burst height or lower; a missile with null at its check's hit, and at the target's position
+with the target when it passes it.
 
-**The damage around a point** (`sim.md` "Ground objects and units" "The query"): the map cells' objects within the
-radius + 200 m, each hit within the radius plus its kind's radius; at 0 or less its **destruction**: an event due in 2
-steps, starting at stage 0 for an incendiary (warhead 8), 1 for kinds with flag `0x400`, else 3. Its run first, for a
-mission's object (an id): out of the world, its record marked destroyed with its wreck's kind, out of its cell entry,
-kept for the debriefing. Then by stage: 0 wait 24 steps; 1 a fire (kind `0x112`) scaled by its radius (below 61),
-20 steps; 2 a smoke plume, on to 3; 3 an explosion (`0x106`, a ship's `0x107`) unless the kind has a detail level, 32
-or 12 steps; 4 the kind its wreck (none: out of its cell), done.
+**The explosion**, nothing with a damage of 0 or less:
 
-**The smoke plume**: the object it rises from, its size, its age (negative: a delay); finished when its object leaves
-the world, or after `0x12C0` steps without one.
+| Warhead kind | Weapons | Effects (life in steps) | Sound |
+|---|---|---|---|
+| 1, 2 | shells | on the object hit a piece `0x10B` (`0x50`); at the point below 20 m (`0x280`) `0x10D` (`0x20`), else `0x104` (4) | 14 |
+| 3, 4 | air-to-air missiles | `0x10A` (`0xB0`); on the object hit `0x136` moving with it (`0x18`) and four pieces `0x10B` (`0xA0`) | 15 |
+| 5 | bombs, air-to-ground missiles | `0x10C`, a missile's `0x106` (`0xD8`), scaled by the damage / 1,500 | 16 |
+| 6 | rockets, PB-250, OFAB-250, RBK-500 | `0x10C` (`0x100`), scaled by the radius / 75 | 14 |
+| 7 | BetAB-500, BRAB-25 | up to a damage of 100 `0x10D` (`0xE0`), above it `0x105` (`0x20`) | 16 |
+| 8 | ZAB-500 | `0x111` on height 0 along the weapon's nose (`0xA0`) | 16 |
+| 9 | OAB-25 | `0x105` (`0x20`), scaled by the radius / 100 | 16 |
+| 10 | an aircraft's crash (M6d) | at the source `0x10A` (`0x130`) and the fire `0x112` (`0x18`) scaled by 4 × its half length, moving with it without health | 14 |
+
+A scale of 1 or more is 0 (the model's own size). A piece has the hit object's velocity and a random part (three draws of
+the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 for a missile) and the drag `0xCCC`. Then:
+
+- **The sound** is queued unless the distance from the player `>> 15` is twice the damage or more; its shift is how often
+  the distance `>> 11` is halved until it is within twice the damage.
+- **A crater** when the point's height `>> 5` is below the warhead's radius and the source's kind has a wreck: an entry
+  of that kind in the map's cell at the source (not at the point: kept), and one in the craters' list. The original
+  leaves its heading what its memory held; here 0. The entry is there for the same explosion's damage.
+- A source of another computer (`0x80000`) stops here.
+- **The object hit**, when not on the ground (`0x800`), takes the damage alone. Else the damage around the point, a
+  hit kept for the map, and the damage to every aircraft (`0x10000`, health above 0) nearer than the radius + 10 m;
+  1,000 to the player when the source is the player's aircraft itself (its crash; not its weapon).
+
+**The damage to one object** (`damageObject`): nothing without health; off its health; its owner told (the message `0x6`
+with the damage, or the one that it is destroyed). An aircraft at 0 or less: its destruction's event 2 steps later
+(M6d: the one place, `aircraftDestroyed` in `Hits.cpp`, does nothing yet).
+
+**The damage around a point** (`damageAround`; `sim.md` "Ground objects and units" "The query"): the map cells'
+objects within the radius + 200 m, each nearer (across, not up) than its kind's radius and the warhead's takes the
+damage, but one destroyed before the mission or without health; a unit is told. A runway (kind `0x148`) hit is busy
+for `0xF00` steps in an `FM10` file, `0x2580` in a later one. At 0 or less its **destruction** (`DestructionEvent`)
+comes 2 steps later, starting at stage 0 for the warhead 8, 1 for kinds with flag `0x400`, else 3. Each of its runs
+first takes a mission's object (an id) out of the world: its record marked destroyed with its wreck's kind, its cell's
+entry left without it (kept: until the wreck the entry has its old kind and health, so another hit finds a whole
+object there). Then the stage, and the steps to the next:
+
+| Stage | Does | Steps |
+|---|---|---|
+| 0 the wait | nothing | 24 |
+| 1 the fire | `0x112` (`0x18`), scaled by the kind's radius `<< 7` | 20 |
+| 2 the plume | a smoke plume at its place, size its radius `<< 5`, age 16, a ship's -128; then stage 3 at once, which comes once more (the original's slip: two explosions) | 32 |
+| 3 the explosion | `0x106`, a ship's `0x107` (`0xD8`), scaled by the radius `<< 8`; none for a kind of a detail level | 32, or 12 |
+| 4 the wreck | the entry its wreck's kind (none: taken out of its cell) | the end |
+
+(A radius above 60: the scale 0.) The original never lets the destroyed object go (a slip, kept): a map's object stays
+its entry's passing ground object, the wreck, so a flight that destroys more than this code's 1,024 of them is not the
+original's (counted, logged).
+
+**This code's store** (`HitStore`, given by `LoadOptions::hitStore`): 4,096 hits and 4,096 craters (the mission's own
+among them), 1,024 destructions at once, 1,024 plumes in the world; what finds no room, or no store, is counted
+(`World::hitsNotKept`, `destructionsNotMade`, `plumesNotMade`) and logged by the headless flight.
+
+**Left out** (M6d): what the original tells the network game (the explosion and the damage) and the debriefing (its
+events, the destroyed units' records), an aircraft's destruction.
+
+## The smoke plume
+
+**Verified** 2026-12-22: made and stepped as the original's own over 200,000 random states (x86), and in the recorded
+attack demos. An object of kind 0 that only steps: at a point, or rising from an object (a burning aircraft's: M6d);
+its size (`>> 2`, 16 bits), its age (below 0 a delay: the picture draws it from 0 on). A step adds 1 to the age; it is
+finished when its object has left the world, or without one at the age `0x12C0` (5 minutes).
 
 ## What M6d adds
 
@@ -271,7 +345,8 @@ the crash's explosion (`KVOTCHUR`'s step 1,857), the ejection seat, the debriefi
 The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): every weapon's,
 effect's and plume's state and every object's ECM byte as object fields, an aircraft's stations, the player's decoys,
 the still objects (their health) and the hits and craters the explosions keep on the map; this program's simulation
-writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6.
+writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6, `still.*`, `map.*` and `plume.*` from
+step 7's first half.
 
 ## Tests
 
@@ -284,4 +359,15 @@ writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6.
 - `tests/unit/fsimcode/EffectOriginalTests.cpp` (Windows x86, with the game): the three makings into a zeroed object
   (the four versions, the generator, random kinds and arguments, vertical and zero directions), the step and the two
   moves against the original's own, 200,000 random states each.
+- `tests/unit/sim/HitsTests.cpp` (every platform): on hand-worked values the way through a box, the box test by the
+  player's points and another's place, the damage and what the object is told, a bomb's and a missile's explosion (the
+  effect, the sound's shift, the crater, the hit, the aircraft near), a building's and a map's house's destruction by
+  their stages, the runway held, the plume's ends, a world without the store.
+- `tests/unit/fsimcode/HitsOriginalTests.cpp` (Windows x86, with the game), against the original's own routines over
+  random states: the way through a box (2,000,000), the box test (75,000), the collision check over cells' and moving
+  objects (36,000), 5,000 scenes of explosions and damage of every warhead kind with their destructions to the wrecks
+  (the effects, plumes, sounds, messages, cells, records, hits, craters, airfields, the generator), the plume (200,000).
+- `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says so):
+  the recorded attack demos' weapons given to `explode` where their recorded flight ends, the effects, plumes, hits and
+  craters compared with the recording at each step (`verification.md` "M6c's references").
 - Planned: the other objects' steps the same way; the reference flights (`verification.md` "M6c's references").

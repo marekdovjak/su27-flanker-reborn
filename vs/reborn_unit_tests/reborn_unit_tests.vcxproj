@@ -223,6 +223,11 @@
     <ClCompile Include="..\..\tests\unit\sim\KeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\TrailTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\EffectTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\HitsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\HitsGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\FlightModelTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TraceKeysTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\ProgramFilesTests.cpp" />
@@ -338,6 +343,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\EffectOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\HitsOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">

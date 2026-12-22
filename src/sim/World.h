@@ -13,6 +13,7 @@
 #include "sim/GameData.h"
 #include "sim/Ground.h"
 #include "sim/GroundObjects.h"
+#include "sim/Hits.h"
 #include "sim/Input.h"
 #include "sim/Keys.h"
 #include "sim/MapCells.h"
@@ -77,6 +78,10 @@ struct LoadOptions
     // The effects' slots (reset by the load; the caller's, while the world is used). None: no effect is made (each
     // counted in World::effectsNotMade).
     EffectStore* effectStore = nullptr;
+    // What the hits keep (reset by the load; the caller's, while the world is used). None: no hit and no crater is
+    // kept, no ground object is destroyed and no smoke plume is made (each counted in World::hitsNotKept,
+    // destructionsNotMade and plumesNotMade).
+    HitStore* hitStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -260,6 +265,8 @@ public:
     TrailStore* trailStore = nullptr;
     // The effects: the load's LoadOptions::effectStore (none: no effect).
     EffectStore* effectStore = nullptr;
+    // What the hits keep: the load's LoadOptions::hitStore (none: nothing).
+    HitStore* hitStore = nullptr;
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
     std::array<Trail*, 2> playerSmoke{};
     MessageQueue messages;
@@ -290,6 +297,9 @@ public:
     uint32_t aiAircraftNotMade = 0;
     uint32_t trailsNotMade = 0;  // trails past TrailStore's limit, or without a store
     uint32_t effectsNotMade = 0; // effects past EffectStore's limit, or without a store
+    uint32_t hitsNotKept = 0;    // hits and craters past HitStore's limits, or without a store; the same below
+    uint32_t destructionsNotMade = 0;
+    uint32_t plumesNotMade = 0;
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -304,6 +314,13 @@ public:
     // A free slot of the effect store's (one whose effect has left the world and that no trail in the world follows),
     // null when all are used or there is no store (counted in effectsNotMade).
     Effect* newEffect();
+    // Called by the hits: a free slot of the hit store's for a destruction (one with no object) or a smoke plume (one
+    // that has left the world), null when all are used or there is no store; a hit or a crater kept as the newest
+    // (each counted when there is no room or no store).
+    DestructionEvent* newDestruction();
+    SmokePlume* newPlume();
+    void keepMapHit(const MapHit& hit);
+    void keepCrater(const Crater& crater);
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no

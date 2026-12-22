@@ -51,10 +51,11 @@ constexpr int32_t cellCentre(uint16_t block)
 class MapCells
 {
 public:
-    // This code's limits: the sub-blocks touched in one flight (the map has 525; a file's load and first steps at most
-    // 96), every cell's entries together (the map: 83,459; a file's load at most 9,452).
-    static constexpr size_t kMaxSubBlocks = 256;
-    static constexpr size_t kMaxEntries = 16384;
+    // This code's limits: the sub-blocks touched in one flight (the map has 525, an absent one asked for counts too),
+    // every cell's entries together (the map: 83,459; a list that grows leaves its old place). A flight low over the
+    // whole map reads it all (the player's collision check).
+    static constexpr size_t kMaxSubBlocks = 1024;
+    static constexpr size_t kMaxEntries = 0x20000;
     static constexpr int16_t kGrowth = 8; // a full list grows by so many free entries
 
     // A new flight: nothing read. The map's blocks come from `files` (none: every sub-block is absent), the entries
@@ -173,6 +174,19 @@ public:
     int32_t distance() const
     {
         return distance_;
+    }
+    // The entry's cell (block coordinates) and its place in the cell's list.
+    uint16_t blockZ() const
+    {
+        return static_cast<uint16_t>(bz_);
+    }
+    uint16_t blockX() const
+    {
+        return static_cast<uint16_t>(bx_);
+    }
+    int32_t index() const
+    {
+        return index_;
     }
     // The entry's world position (as the original makes it for an entry without an object).
     core::fixed::Vector3i entryPosition() const;

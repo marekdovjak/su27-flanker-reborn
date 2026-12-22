@@ -4,7 +4,7 @@
 # the player's radar tracking its lock with the EOS on (M6c, read);
 # with it and the fire control's fields left out the player's state agrees to the end, its navigation's next mode at
 # 6,122 included (M6c step 3). The AI aircraft (the pair's take-off, the
-# four-ship's formation, its wingmen let go, the solo) agree to step 6,645, where one's collision check finds a map
-# cell's object near (guess: the box test, M6d); its looks at the ground's relief agree before.
+# four-ship's formation, its wingmen let go, the solo) agree to the end too, one's collision check with a map cell's
+# object near at 6,645 included (the box test, M6c step 7).
 args --play "New missions/MISSIONS/FLYING/SHOW_96.TRK"
 until 4993

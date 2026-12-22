@@ -91,7 +91,7 @@ private:
 struct EffectStore
 {
     // This code's limit (the original's: its memory).
-    static constexpr size_t kMaxEffects = 512;
+    static constexpr size_t kMaxEffects = 1024;
 
     // A new flight: every slot free.
     void reset();
