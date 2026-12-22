@@ -163,6 +163,8 @@ _Last updated: 2026-12-19_
   go whole; the rest of M6d after it (`decisions.md` 2026-12-22, to be confirmed).
 - **M6c step 2 — the weapons' and the avionics' tables**: ✅ Done (2026-12-22). `data` reads the 68 weapon types whole,
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
+- **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
+  Ctrl+W; `AIR6_LANDING` whole; with step 3 `AIR6` whole, `SWEEP1` to 689; x86 agree. `weapons.md` "Effects".
 
 ## M0: the Symbian question
 

@@ -429,6 +429,10 @@ uint32_t FailureEvent::run(World& world)
         {
             world.player.radarWarning.lamps = 0;
         }
+        if ((added & kFailDecoys) != 0)
+        {
+            world.player.decoys.count = 0;
+        }
         return 0;
     }
     delay -= kLongWait;

@@ -339,7 +339,7 @@ The player's avionics, its stations and decoys, the still objects and the hits o
 sides' contacts; the weapons', the effects' and the smoke plumes' own state, every object's ECM byte and an aircraft's
 stations as object fields after the trails' (M6c step 1). The recorder writes them from M6c step 1 (**verified**
 2026-12-22: every older field of every flight recorded again the same as before), this program's simulation as M6c's
-steps land, named so that `trace-diff` names the player's first wrong avionics value or a weapon's (`avionics.md`,
+steps land (`effect.*` and `player.decoys.*` from M6c step 6), named so that `trace-diff` names the player's first wrong avionics value or a weapon's (`avionics.md`,
 `weapons.md`). The types are the widths the original keeps; the meanings **read**; an object reference is the id it
 holds (0 none); a field of another class's object is 0. A hash is FNV-1a as the sides' contacts' (from `0x811C9DC5`,
 the values one after another, little-endian; `0x811C9DC5` for none).

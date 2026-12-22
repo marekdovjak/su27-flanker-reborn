@@ -13,7 +13,7 @@ namespace
 {
 // The step fields, in this order: the clock and the generators, then the player's (trace.md "The player's fields").
 // The last, time.ms, only in a run whose split the clock gives.
-constexpr std::array<TraceFieldSpec, 145> kStepFields{{
+constexpr std::array<TraceFieldSpec, 147> kStepFields{{
     {"split", TraceType::U8},
     {"clock", TraceType::U32},
     {"random.sim", TraceType::U32},
@@ -159,6 +159,9 @@ constexpr std::array<TraceFieldSpec, 145> kStepFields{{
     {"contacts.6.hash", TraceType::U32},
     {"contacts.7.count", TraceType::I32},
     {"contacts.7.hash", TraceType::U32},
+    // The player's decoys (trace.md "The avionics' and the weapons' fields").
+    {"player.decoys.count", TraceType::I32},
+    {"player.decoys.next_clock", TraceType::I32},
     {"time.ms", TraceType::U64},
 }};
 constexpr size_t kStepFieldsWithoutTime = kStepFields.size() - 1;
@@ -197,7 +200,12 @@ enum ObjectField : size_t
     kTrailObject,
     kTrailHead,
     kTrailPoint, // 3
-    kObjectFieldCount = kTrailPoint + 3,
+    kEffectAge = kTrailPoint + 3,
+    kEffectLifetime,
+    kEffectScale,
+    kEffectDrag,
+    kEffectFine, // 3
+    kObjectFieldCount = kEffectFine + 3,
 };
 
 constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
@@ -335,6 +343,14 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"trail.point.x", TraceType::I16},
     {"trail.point.y", TraceType::I16},
     {"trail.point.z", TraceType::I16},
+    // An effect's (weapons.md "Effects"; 0 for any other object).
+    {"effect.age", TraceType::I32},
+    {"effect.lifetime", TraceType::I32},
+    {"effect.scale", TraceType::I32},
+    {"effect.drag", TraceType::I32},
+    {"effect.fine.x", TraceType::I32},
+    {"effect.fine.y", TraceType::I32},
+    {"effect.fine.z", TraceType::I32},
 }};
 
 // A ground unit's fields: its sensor's, its first fire channel's and weapon mount's, its launch delay.
@@ -563,6 +579,8 @@ void setStepValues(data::TraceRecordValues& s, const World& world, bool timeFiel
     {
         setContactsValues(s, i, world, side);
     }
+    s.setInt(i++, p.decoys.count);
+    s.setInt(i++, p.decoys.nextClock);
     if (timeField)
     {
         s.setInt(i++, world.frameClock.timeMs);
@@ -586,7 +604,7 @@ void setVector(data::TraceRecordValues& values, size_t first, const core::fixed:
 // object.
 void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
 {
-    for (size_t i = kTrailFlags; i < kObjectFieldCount; ++i)
+    for (size_t i = kTrailFlags; i < kEffectAge; ++i)
     {
         o.setInt(i, 0);
     }
@@ -613,6 +631,29 @@ void setTrailValues(data::TraceRecordValues& o, const SimObject& object)
         o.setInt(kTrailPoint, p.x);
         o.setInt(kTrailPoint + 1, p.y);
         o.setInt(kTrailPoint + 2, p.z);
+    }
+}
+
+// An effect's fields: its age, time, scale, drag and fine velocity (0 for one that never moves: the original never
+// sets it); 0 for any other object.
+void setEffectValues(data::TraceRecordValues& o, const SimObject& object)
+{
+    for (size_t i = kEffectAge; i < kObjectFieldCount; ++i)
+    {
+        o.setInt(i, 0);
+    }
+    const Effect* effect = object.effect();
+    if (effect == nullptr)
+    {
+        return;
+    }
+    o.setInt(kEffectAge, effect->age);
+    o.setInt(kEffectLifetime, effect->lifetime);
+    o.setInt(kEffectScale, effect->scale);
+    o.setInt(kEffectDrag, effect->drag);
+    if (effect->drag >= 0)
+    {
+        setVector(o, kEffectFine, effect->velocityFine);
     }
 }
 
@@ -765,6 +806,7 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         setAiValues(o, (object->flags & kObjectAircraft) != 0 ? world.asAiAircraft(object) : nullptr);
         setUnitValues(o, world, *object);
         setTrailValues(o, *object);
+        setEffectValues(o, *object);
         error = writer_.writeObject();
         if (error != data::TraceWriteError::None)
         {

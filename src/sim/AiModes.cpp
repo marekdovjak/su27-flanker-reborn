@@ -538,7 +538,7 @@ int32_t AiAircraft::modeLanding(World& world)
             if ((type.flags & kTypeDragChute) != 0)
             {
                 switches.clear(Switches::kChute, now, travel);
-                // (The chute dropped on the runway as an effect: with the effects, M6d.)
+                dropDragChute(world, *this);
             }
             ++modeStep;
         }
@@ -649,7 +649,11 @@ int32_t AiAircraft::modeFormation(World& world)
                     }
                     flightFlags = static_cast<uint16_t>(flightFlags | kFlightClose);
                 }
-                // (The leader's chute dropped drops ours as an effect: with the effects, M6d.)
+                // The leader's chute dropped: ours dropped too.
+                if ((changed & Switches::kChute) != 0 && (switches.on & Switches::kChute) != 0)
+                {
+                    dropDragChute(world, *this);
+                }
                 switches.toggle(changed, world.clock, world.game.tables.switchTravel);
                 if ((switches.on & Switches::kAfterburner) != 0)
                 {

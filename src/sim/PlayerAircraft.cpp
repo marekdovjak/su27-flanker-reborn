@@ -48,7 +48,8 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
 
     // PlayerAircraft_init's own part before the aircraft's: the aerodynamics' constants and the tables' first rows,
     // no failures, no cockpit flags, the leading edge in; the group's extra values. (The keys' state and the controls'
-    // reader: M3 steps 5 and 8. The decoys: M6c.)
+    // reader: M3 steps 5 and 8.) The decoys filled.
+    decoys.fill(PlayerDecoys::kFull);
     aero = Aerodynamics{};
     aero.betaSideForce = tables.betaSideForce;
     aero.rudderYaw = tables.rudderYaw;

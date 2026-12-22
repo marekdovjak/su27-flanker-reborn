@@ -6,6 +6,7 @@
 #include "data/Mission.h"
 #include "sim/AiAircraft.h"
 #include "sim/Airfields.h"
+#include "sim/Effect.h"
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
 #include "sim/FrameClock.h"
@@ -73,6 +74,9 @@ struct LoadOptions
     // The trails' slots (reset by the load; the caller's, while the world is used). None: no trail is made (each
     // counted in World::trailsNotMade).
     TrailStore* trailStore = nullptr;
+    // The effects' slots (reset by the load; the caller's, while the world is used). None: no effect is made (each
+    // counted in World::effectsNotMade).
+    EffectStore* effectStore = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -254,6 +258,8 @@ public:
     AiStore* aiStore = nullptr;
     // The trails: the load's LoadOptions::trailStore (none: no trail).
     TrailStore* trailStore = nullptr;
+    // The effects: the load's LoadOptions::effectStore (none: no effect).
+    EffectStore* effectStore = nullptr;
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
     std::array<Trail*, 2> playerSmoke{};
     MessageQueue messages;
@@ -282,7 +288,8 @@ public:
     // What the load and the steps could not do (this code's, not the original's): AI aircraft past AiStore's limit,
     // or without a store; the same of the trails.
     uint32_t aiAircraftNotMade = 0;
-    uint32_t trailsNotMade = 0; // trails past TrailStore's limit, or without a store
+    uint32_t trailsNotMade = 0;  // trails past TrailStore's limit, or without a store
+    uint32_t effectsNotMade = 0; // effects past EffectStore's limit, or without a store
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -294,6 +301,9 @@ public:
     // A free slot of the trail store's (one whose trail has left the world and is not the player's smoke), null when
     // all are used or there is no store (counted in trailsNotMade).
     Trail* newTrail();
+    // A free slot of the effect store's (one whose effect has left the world and that no trail in the world follows),
+    // null when all are used or there is no store (counted in effectsNotMade).
+    Effect* newEffect();
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no

@@ -81,8 +81,11 @@ bool commandKey(World& world, uint8_t key, bool mayCommand)
         world.keys.modifiers = 0;
         world.flightEnd = kFlightQuit;
         return true;
-    case kKeyW:
-        // The stores reloaded on the ground after a jettison, jettisoned in the air: with the weapons (M6c).
+    case kKeyW: // the stores reloaded on the ground after a jettison, jettisoned in the air
+        if (mayCommand)
+        {
+            player.storesKey(world);
+        }
         return true;
     case kKeyE:
         if (mayCommand)

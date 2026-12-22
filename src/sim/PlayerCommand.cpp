@@ -6,11 +6,23 @@
 namespace reborn::sim
 {
 
+namespace x86 = core::x86;
+
 namespace
 {
 constexpr int32_t kWheelBrakeFriction = 0x800;
-constexpr int32_t kChuteAboveSpeed = 0x32; // the drag chute opens on the ground above this speed
-constexpr int32_t kGearDownBelowQ = 0x708; // the gear goes down in the air only below this pressure
+constexpr int32_t kChuteAboveSpeed = 0x32;     // the drag chute opens on the ground above this speed
+constexpr int32_t kGearDownBelowQ = 0x708;     // the gear goes down in the air only below this pressure
+constexpr int16_t kJettisonRollBelow = 0xCC;   // the stores are jettisoned only below this roll rate
+constexpr int16_t kJettisonAlphaBelow = 0x38E; // and this angle of attack
+constexpr uint8_t kSoundDecoys = 0xC;
+
+// |value| of a 16-bit value, in 32 bits and back to 16 (as the original compares it: -0x8000 stays negative).
+int16_t magnitude16(int16_t value)
+{
+    const int32_t v = value;
+    return static_cast<int16_t>(v < 0 ? -v : v);
+}
 
 // The autopilot's function started (engage) or released by its key, with its lamp; not while the other's lamp is lit.
 void autopilotKey(PlayerAircraft& player, uint32_t lamp, uint32_t otherLamp)
@@ -108,6 +120,15 @@ void PlayerAircraft::command(World& world, uint8_t key)
     case kKeyDelete: // break off, then back on the route (to the first that answers)
         tellFlight(world, kMessageOrderRoute, 0);
         return;
+    case kKeyQ: // the decoys: a pair every 0x20 steps while any are left and the dispenser works
+        if ((failures & kFailDecoys) == 0 && world.clock >= static_cast<uint32_t>(decoys.nextClock) && decoys.count > 0)
+        {
+            decoys.count -= 1;
+            decoys.nextClock = static_cast<int32_t>(world.clock + PlayerDecoys::kInterval);
+            dropDecoys(world, *this);
+            world.sounds.queue(kSoundDecoys);
+        }
+        return;
     default:
         break;
     }
@@ -135,7 +156,58 @@ void PlayerAircraft::command(World& world, uint8_t key)
             world.keys.masterMode = kMasterNavigation;
         }
     }
-    // In the air also: Q the decoys (the weapons, M6c), [ and ] the flight told to attack (the AI's targets, M6b).
+    // In the air also: [ and ] the flight told to attack (the AI's targets, M6b).
+}
+
+void PlayerAircraft::storesKey(World& world)
+{
+    const data::SimTables& tables = world.game.tables;
+    if (regime == kRegimeGround)
+    {
+        if (speed != 0 || (cockpit & kCockpitReload) == 0)
+        {
+            return;
+        }
+        // Reloaded: the stations from the group's record (its weapon types were checked when it was placed), the mass
+        // and the stores' drag of the layout's stations (the drag onto the drag there), the decoys filled.
+        stations.load(groupExtra, tables);
+        massFine = x86::add(engines.fuel, tables.flight.emptyMass);
+        const size_t count = static_cast<size_t>(tables.aircraftTypes[typeIndex].stationCount);
+        for (size_t i = 0; i < count && i < Stations::kCount; ++i)
+        {
+            const Station& s = stations.station[i];
+            if (s.weapon >= 0)
+            {
+                const data::WeaponTypeData& weapon = tables.weaponTypes[static_cast<size_t>(s.weapon)];
+                const int32_t stores = static_cast<uint16_t>(s.count);
+                massFine = x86::add(massFine, x86::shl(x86::mul(weapon.mass, stores), 10));
+                aero.storesDrag = x86::add(aero.storesDrag, x86::mul(int32_t{weapon.drag}, stores));
+            }
+        }
+        decoys.fill(PlayerDecoys::kFull);
+        mass = x86::sar(massFine, 12);
+        cockpit = static_cast<uint16_t>(cockpit & ~kCockpitReload);
+        emptyMassRatio =
+            x86::idiv(x86::Dividend<int32_t>{x86::shl(
+                          static_cast<int32_t>(static_cast<uint32_t>(tables.flight.emptyMass) & 0xFFFFF000u), 2)},
+                      mass)
+                .quotient;
+        return;
+    }
+    if (magnitude16(rates.x) < kJettisonRollBelow && magnitude16(alpha) < kJettisonAlphaBelow)
+    {
+        int16_t rounds = 0;
+        stations.jettison(world, *this, rounds);
+        cockpit = static_cast<uint16_t>(cockpit | kCockpitReload);
+        // (The fire control's selection loses the stations that went, and its rounds: M6c step 4.)
+    }
+}
+
+void PlayerAircraft::releaseStore(const data::WeaponTypeData& weapon)
+{
+    massFine = x86::sub(massFine, x86::shl(weapon.mass, 10));
+    mass = x86::sar(massFine, 12);
+    aero.storesDrag = x86::sub(aero.storesDrag, int32_t{weapon.drag});
 }
 
 void PlayerAircraft::eject(World& world)

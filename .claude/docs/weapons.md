@@ -4,10 +4,11 @@
 
 The weapons as objects of the world and what they do when they go off: the stations' release, shells and rockets,
 bombs, missiles, the decoys, the effects (smoke, fire, debris, the drag chute, dropped stores) and the hits on the
-ground (the explosion, the damage, the destruction of a ground object). State: **planned** (M6c, with M6d's hits on the
-ground, `.claude/plans/roadmap-plan.md`): everything below is **read** 2026-12-22 from the analysis of the program,
-none of it built or verified yet, but the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2, `data.md`
-"The weapons' and the avionics' tables").
+ground (the explosion, the damage, the destruction of a ground object). State: M6c (with M6d's hits on the ground,
+`.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
+`data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
+jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the rest **planned**, **read**
+2026-12-22 from the analysis of the program.
 
 ## Scope
 
@@ -23,9 +24,17 @@ the tables' places in `FSIM.LBB` (`data.md`).
 
 - `src/data/WeaponTables.h`, `src/data/WeaponTables.cpp` — the weapon types whole, the motor tables, the stations'
   layouts, the crash's warhead (`data.md` "The weapons' and the avionics' tables").
+- `src/sim/Effect.h`, `src/sim/Effect.cpp` — the effect object (its three makings, its step and moves), the effects'
+  store, the drag chute dropped, an aircraft's decoys, the player's decoys' count ("Effects", "Decoys").
+- `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
+  `sim.md` "The player's aircraft").
+- `src/sim/PlayerCommand.cpp` — Q (the decoys), Ctrl+W (`PlayerAircraft::storesKey`: the stores jettisoned or
+  reloaded), a store's mass and drag off the player's (`releaseStore`).
+- `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys and the
+  jettison (every platform) and the effect's routines against the original's (Windows x86) ("Tests").
 
-Planned in `src/sim/` (the stations' release, the weapons' objects, the effects, the hits) with its tests in
-`tests/unit/sim/` and `tests/unit/fsimcode/`.
+Planned in `src/sim/` (the stations' release, the weapons' objects, the hits) with their tests in `tests/unit/sim/`
+and `tests/unit/fsimcode/`.
 
 ## Units
 
@@ -69,10 +78,26 @@ An aircraft's 12 stations (station 0 the gun), the selected weapon and station, 
 the aircraft, `FSIM.LBB`'s by the aircraft type). **The release** (a shell, a rocket or a bomb, at a target for a
 bomb) and **the launch** (a missile, with its trail: colour `0xF`, shift 0, width 0, kind 3): the count less one, the
 store's mass and drag off the aircraft (the player's flight model's mass and stores' drag), the object made at the
-station's place and added to the world; the station emptied (its bit) with its last when its kind says so. A weapon
-fired by the object a view follows becomes the view's weapon (the picture's, M6e). **The jettison** (Ctrl+W in the
-air): each store a dropped store (an effect of the pylon's kind, `0x140` steps, drag `0x23D`), a jammer pod's ECM
-`0xC0`; on the ground the stores reloaded and the decoys refilled.
+station's place and added to the world; the station emptied (its bit) with its last when its kind says so (**planned**).
+A weapon fired by the object a view follows becomes the view's weapon (the picture's, M6e). A store's release takes
+its mass `<< 10` off the player's flight model's mass and its drag off the stores' drag (another aircraft's nothing).
+
+**The jettison** (Ctrl+W, the player's: `PlayerAircraft::storesKey`; **read**, built, tested on hand-worked values;
+`CAS_1_LIVE`'s at step 701 waits for its gate): in the air while the roll rate's and the angle of attack's magnitudes
+(each in 32 bits from 16, compared as 16) are below `0xCC` and `0x38E`, the first loaded pair of the aircraft's
+layout's stations (`Stations::jettison`): from station 1 on, an empty station moves the search's end (station 3) one
+further, a loaded one at or past the end stops it; each loaded one: a jammer pod's (kind `0x1000`) jamming off and to
+send (ECM `& ~0x42 | 0xC0`); its count added to the rounds and 0; a dropped store at the station's place (the layout's
+point turned by the aircraft's axes) moving with the aircraft's velocity less its up axis `>> 10` (an effect made
+moving, of the pylon's kind as 16 bits sign-extended, `0x140` steps, drag `0x23D`, without its kind's flag `0x10`,
+with `0x100`: it is finished when it lands; drawn with three state words of 0); **one** store's mass and drag off the
+player's whatever the count (the original's); the station empty, its bit in the emptied; it stops after an even
+station. Then cockpit `0x1000` (`kCockpitReload`) on; the fire control's selection loses the stations that went and
+their rounds (M6c step 4). **The reload**, on the ground at rest with `0x1000` on: the stations loaded again from the
+group's record, the mass the fuel, the empty mass and each of the layout's stations' stores `<< 10`, the stores' drag
+each station's drag × count **added to the drag there** (the original's slip: each reload after a jettison adds it
+again), the decoys filled (`0x20`), the mass `>> 12`, `0x1000` off, the empty mass ratio again; the jamming is not
+restored.
 
 ## Shells and rockets
 
@@ -135,21 +160,71 @@ flag within ±`0x5780` of the wanted distance in its cone; among equals the last
 
 ## Decoys
 
-The player's: a count from its start (refilled with the stores), Q in the air every `0x20` steps while any are left and
-the decoys have not failed: behind the aircraft a puff (kind `0x7F`) and two decoys (kind `0x14`) to its sides, each
-with a trail (colour 7, shift 4, width `0x10`, kind 3), sound 12. A decoy is an effect whose kind has flag 1 (infrared)
-or 2 (radar): from `FM11` made with flag 2 kept only on a draw of 3 not 0, else flag 1 kept only on a draw of 2 not 0;
-flag 1 goes at age `0x50`, flag 2 at `0x60`; the seekers' picks see them. The AI's decoys: M6b's choice, this code.
+**Read**; built (M6c step 6); **verified** 2026-12-22: `SWEEP1`'s player's pair at step 413 (its puff, decoys and
+trails at every step to 689, with M6c step 3's navigation, which brings the flight there), and the effect's routines
+against the original's ("Tests").
+
+- **The player's** (`PlayerDecoys`): a count `0x20` filled at its placing and at the stores' reload, the clock of the
+  next drop allowed 0. Q in the air (not on the wheels, regime 0) while the dispenser has not failed (failure `0x200`,
+  which also takes the count to 0), the clock not below the next drop's (unsigned) and any are left: the count less 1,
+  the next drop the clock + `0x20`, the decoys dropped, then sound 12 queued (`player.decoys.*` in the trace).
+- **The drop** (`dropDecoys`, any aircraft): the centre a third of its kind's radius `<< 5` behind it (`/ -3`, the
+  32-bit point turned by its pose with 64-bit products), the velocity its own plus its up axis `>> 8` (16 bits); a puff
+  (kind `0x7F`, `0x140` steps, drag `0x2333`) there with it; then the right decoy (kind `0x14`, `0xA0` steps, drag
+  `0x51E`) at the centre plus the right axis `>> 7`, thrown with the velocity plus the right axis `>> 10`, and its trail
+  (colour 7, shift 4, width `0x10`, kind 3: the missile's bit dropped, so 2), then the left one (drag `0x3D7`) the other
+  way and its trail; each made moving and added in that order (the ids in turn). A decoy not made (the store full)
+  still gets its trail, which follows nothing (the original's).
+- **The chances**: a decoy is an effect whose kind has flag 1 (seen by the infrared seekers: the decoy) or 2 (seen by
+  the radar's: the puff); from `FM11` one made moving without a scale keeps flag 2 only on a draw of 3 not 0, else flag 1
+  only on a draw of 2 not 0 (the simulation's generator: `random.sim`); `FM10` keeps them. Flag 1 goes at the age
+  `0x50`, flag 2 at `0x60`; the seekers' picks see them (M6c step 5).
+- **The AI's**: when its decoy countdown (`ai.decoy_in`) set by its missile defence (M6b) runs down to 0 in its step,
+  the same drop (built, waiting for M6b to set the countdown).
 
 ## Effects
 
-Smoke, fire, debris, splashes, decoys, the drag chute, dropped stores: an object with its age, time, scale (`0x4000` 1,
-the drawn axes scaled; 0 not), drag and fine velocity. Made **along** a direction at a speed, **moving** with a
-velocity (with no scale its identity to send; the decoys' chances above), or **still** (identity axes, no velocity, never
-moving). **Its step**: age + 1, finished past its time; the decoy flags' ages; a moving one slowed by its drag, falling,
-resting on the ground (finished there with flag `0x100`). **The drag chute** (the player's in its update, the AI's at
-its landing and in formation): kind `0xAE` lying under the aircraft along its nose, `0x280` steps, never moving (it is
-`AIR6`'s step 7,250 and `AIR6_LANDING`'s 13,648).
+**Read**; built (M6c step 6, `Effect`); **verified** 2026-12-22: the makings, the step and the moves against the
+original's own over random states ("Tests"); the drag chutes of `AIR6_LANDING` (the AI's, step 13,648: the flight
+whole), `AIR6` (the player's at step 7,250, with M6c step 3's navigation; the AI's at 7,530: the track whole),
+`KVOTCHUR`'s landing wingman's at step 7,875 (to the track's end, with the fields M6d's crash and the navigation own
+noised).
+
+Smoke, fire, debris, splashes, decoys, the drag chute, dropped stores: an object with the clock it was made at, its
+age, time (finished past it), scale (`0x4000` 1, the drawn axes scaled; 0 not), drag (of `0x4000` a step; below 0 it
+never moves) and fine velocity (`<< 14`).
+
+- **Made** (each as the original's moving object: the kind's flags, bits 11..15 left out, with `0x7000`; the kind's
+  health as 16 bits unsigned; side 0; the identity at the origin; the clock taken; then): **along** a direction at a
+  speed (`makeAlong`: the nose the direction, the up axis straight up, a vertical direction's up axis along x, a zero
+  direction's nose along x; the velocity the speed's low 16 bits times the nose as made in x and the direction itself in
+  y and z, `>> 14`; the speed kept whole; drag `>> 4`; no scale), **moving** with a velocity (`makeMoving`: the nose along
+  it, the speed its length as 16 bits, drag `>> 4`, the decoys' chances above), or **still** (`makeStill`: the identity
+  axes, no velocity, drag -1; its fine velocity what memory held: nothing reads it). The axes are made orthonormal, the
+  fine pose and the drawn pose taken from the pose.
+- **Its step** (1/16 s): the age + 1; finished when the time is below it; flag 1 off at the age `0x50`, flag 2 at
+  `0x60`; a speed of 0: nothing more; on the ground (the height not above 0): the velocity and speed 0, the height 0,
+  finished when it is a weapon's (`0x100`: a store jettisoned); a drag above 0: the fine velocity's y less gravity
+  (`0x4E7A`), then each part less its product with the drag (64 bits `>> 14`); a drag of 0: gravity only; below 0:
+  nothing; the velocity the fine one `>> 14`; every 4th age the nose the fine velocity brought to 14 bits, the axes made
+  orthonormal, the speed the velocity's length. The pose's position never by the step.
+- **Its moves** (as every moving object of the original): below `FM15` once a step after the objects, the velocity on
+  the position; `FM15` each 128 Hz step, the velocity on the fine position and the position from it (`>> 3`); so a
+  moving effect lands where its 128 Hz moves bring it, and the step's height 0 on the ground is the fine position's
+  again at the next move.
+- **The drag chute** (`dropDragChute`): kind `0xAE` lying on the ground at the aircraft's x and z (height 0), made
+  along its nose at the speed 0, `0x280` steps, drag -1: it never moves. Dropped by the player's update when its chute
+  switch is on below the speed `0x32` or above 200 (before the switch is turned off), by the AI's landing when it stops
+  below `0x28` (a type with flag `0x80`), and by a glued wingman whose own chute is on when its leader's is off (every
+  16 steps, before it takes its leader's switches).
+- **The store** (`EffectStore`, beside the world: `LoadOptions::effectStore`): 512 slots; a slot is used again once its
+  effect has left the world (removed: id 0, not alive) and no trail in the world follows it (the original's counted
+  reference keeps an object while a trail holds it). One past them, or any without a store, is counted in
+  `effectsNotMade` (the headless flight logs it: the flight is not the original's).
+- **Their makers still to come**: the explosions' and the destructions' smoke, fire, debris and splashes (M6c step 7:
+  made along, moving or still by the warhead's kind and the destruction's stages), a crash's and a destroyed aircraft's
+  (M6d). The picture: the effect's two state words (0 and its age) and its scale on the drawn axes, a dropped store's
+  three words of 0 (M6c step 9).
 
 ## The collision's box test
 
@@ -196,9 +271,17 @@ the crash's explosion (`KVOTCHUR`'s step 1,857), the ejection seat, the debriefi
 The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): every weapon's,
 effect's and plume's state and every object's ECM byte as object fields, an aircraft's stations, the player's decoys,
 the still objects (their health) and the hits and craters the explosions keep on the map; this program's simulation
-writes them as M6c's steps land.
+writes them as M6c's steps land: `effect.*` and `player.decoys.*` from step 6.
 
 ## Tests
 
-Planned: each object's step on hand-worked values (every platform) and against the original's own over random states
-(Windows x86); the reference flights (`verification.md` "M6c's references").
+- `tests/unit/sim/EffectTests.cpp` (every platform): the drag chute (its place, flags, time, never moving), Q's puff,
+  decoys and trails (their order, ids, places, velocities, drags, the trails' kind) and when Q does nothing (too soon,
+  failed, none left, on the ground), the chances from `FM11` and the failure taking the count, the step (gravity and
+  drag on hand-worked values, the flags' ages, the nose, the end, on the ground, a weapon's finished there, still,
+  along a vertical), the store's slots (held by a trail), the jettison (a pair, the jammer's ECM, the mass and drag, the
+  dropped store) and the reload.
+- `tests/unit/fsimcode/EffectOriginalTests.cpp` (Windows x86, with the game): the three makings into a zeroed object
+  (the four versions, the generator, random kinds and arguments, vertical and zero directions), the step and the two
+  moves against the original's own, 200,000 random states each.
+- Planned: the other objects' steps the same way; the reference flights (`verification.md` "M6c's references").

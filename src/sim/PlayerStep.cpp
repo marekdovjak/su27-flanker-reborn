@@ -388,7 +388,7 @@ int32_t PlayerAircraft::update(World& world)
     }
     if ((switches.on & Switches::kChute) != 0 && (speed < kChuteSlowest || speed > kChuteFastest))
     {
-        // (The chute's drop as an effect: M6.)
+        dropDragChute(world, *this);
         switches.toggle(Switches::kChute, world.clock, world.game.tables.switchTravel);
     }
     // The navigation (its modes: M6c). On the wheels no pitch or bank is wanted.
