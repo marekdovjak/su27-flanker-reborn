@@ -7,8 +7,6 @@
 #include "sim/UnitFire.h"
 #include "sim/World.h"
 
-#include <algorithm>
-
 namespace reborn::sim
 {
 
@@ -182,7 +180,7 @@ int32_t UnitMount::launch(World& world, GroundObject& owner, int32_t& launchDela
     const Vector3s muzzle = toInner(owner.pose.axes, scaled(direction, type.muzzle));
     const Vector3s offset{low16(muzzle.x + place.x), low16(muzzle.y + place.y), low16(muzzle.z + place.z)};
     countdown = add(add(int32_t{low16(weapon.meanSpeed() >> 5)}, owner.skillDelay), countdown);
-    countdown = std::max(type.delay, countdown);
+    countdown = countdown < type.delay ? type.delay : countdown;
     antenna.bits = static_cast<uint16_t>(antenna.bits ^ static_cast<uint16_t>(1u << (rounds & 0x1F)));
     rounds = sub(rounds, 1);
     if (rounds < 1)

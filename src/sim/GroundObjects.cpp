@@ -5,7 +5,6 @@
 #include "sim/Sensors.h"
 #include "sim/World.h"
 
-#include <algorithm>
 #include <new>
 
 namespace reborn::sim
@@ -85,10 +84,10 @@ void initChannel(World& world, UnitChannel& channel, uint8_t radarType)
     channel.type = radarType;
     channel.countdown = 0;
     channel.antenna = newAntenna(world);
-    channel.slots = radarType < world.game.groundUnits.radarTypes.size()
-                        ? std::min(world.game.groundUnits.radarTypes[radarType].targetSlots,
-                                   static_cast<int32_t>(UnitChannel::kMostTargets))
-                        : 0;
+    constexpr auto kMost = static_cast<int32_t>(UnitChannel::kMostTargets);
+    const auto& types = world.game.groundUnits.radarTypes;
+    const int32_t slots = radarType < types.size() ? types[radarType].targetSlots : 0;
+    channel.slots = slots < kMost ? slots : kMost;
 }
 
 // WeaponMount_init: full, no target (its countdown 0x18).
