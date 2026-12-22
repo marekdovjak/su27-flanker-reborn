@@ -114,6 +114,9 @@
     <ClCompile Include="..\..\tests\unit\sim\WorldTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
@@ -280,6 +283,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\CockpitViewOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\AiOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">

@@ -1,6 +1,7 @@
 #include "sim/FlightGroup.h"
 
 #include "core/X86.h"
+#include "sim/AiAircraft.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -15,7 +16,9 @@ constexpr uint8_t kRecordByChance = 0x40;
 constexpr int32_t kNearestContact = 3840000; // a GAI group's enemy among its side's contacts
 constexpr int32_t kNearestEnemy = 576000;    // else any enemy aircraft this near its point
 constexpr int32_t kTypesInTable = 14;
-constexpr uint32_t kKindAboveTypes = 0x141; // a type past the table: a Su-27 with kind type + this
+constexpr uint32_t kKindAboveTypes = 0x141;  // a type past the table: a Su-27 with kind type + this
+constexpr uint32_t kBareKind = 0xFF;         // the player's kind with the head's "bare kind" flag
+constexpr uint32_t kBareKindWingman = 0x14A; // a wingman of such a leader
 
 // The original's normalizeTo: the vector brought to 14 bits as short (shifted right when it needs more than 14),
 // then normalised.
@@ -69,8 +72,8 @@ void FlightGroup::read(World& world, const data::MissionFlightGroup& group)
         {
             left = 0;
         }
-        record.startTime = x86::add(record.startTime,
-                                    static_cast<int32_t>(static_cast<uint16_t>(world.random.draw(0xF00))));
+        record.startTime =
+            x86::add(record.startTime, static_cast<int32_t>(static_cast<uint16_t>(world.random.draw(0xF00))));
         for (int32_t i = 0; i < left; ++i)
         {
             const size_t p = static_cast<size_t>(i);
@@ -145,8 +148,7 @@ void FlightGroup::read(World& world, const data::MissionFlightGroup& group)
 
     if (world.version <= data::MissionVersion::FM12)
     {
-        world.events.schedule(*this, record.startTime != 0 ? static_cast<uint32_t>(record.startTime) : 1u,
-                              world.clock);
+        world.events.schedule(*this, record.startTime != 0 ? static_cast<uint32_t>(record.startTime) : 1u, world.clock);
     }
     else
     {
@@ -285,21 +287,23 @@ uint32_t FlightGroup::run(World& world)
         }
     }
 
-    // The aircraft the first one follows: the last one made by the run before, if it still flies.
-    bool leader = false;
+    // The aircraft the first one follows: the last one made by the run before, if it still flies and can lead.
+    Aircraft* leader = nullptr;
     if (leaderId != 0)
     {
-        const SimObject* found = world.objects.find(leaderId);
-        leader = found != nullptr && found->health >= 1 && found == &world.player &&
-                 (world.player.flightFlags & 1) != 0;
+        leader = asAircraft(world.objects.find(leaderId));
+        if (leader != nullptr && (leader->health < 1 || (leader->flightFlags & kFlightCanLead) == 0))
+        {
+            leader = nullptr;
+        }
     }
 
-    SimObject* made = nullptr;
-    for (;;)
+    Aircraft* made = nullptr;
+    for (int32_t inRun = 0;; ++inRun)
     {
         record.number = world.groupNumber;
         world.groupNumber = static_cast<uint8_t>((world.groupNumber + 1) & 0xF);
-        if (record.pilots[static_cast<size_t>(index)] == kPilotPlayer)
+        if (pilotByte(index) == kPilotPlayer)
         {
             // The player: the systems' strengths by the head's damage level (0..3), the health too.
             const uint8_t shift = world.head.damageLevel >= 3 ? uint8_t{3} : world.head.damageLevel;
@@ -318,10 +322,43 @@ uint32_t FlightGroup::run(World& world)
         }
         else
         {
-            // An AI aircraft: made with the AI (M6b). Counted as if made, so the group's numbers go on.
-            ++index;
-            ++world.aiAircraftNotMade;
-            made = nullptr;
+            // An AI aircraft: the first of a run joins the leader of the run before after its take-off (joinId), the
+            // next ones follow the one before.
+            AiAircraft* aircraft = world.newAiAircraft();
+            if (aircraft == nullptr)
+            {
+                // More than this code keeps: counted, not made.
+                ++index;
+                ++world.aiAircraftNotMade;
+                made = nullptr;
+            }
+            else
+            {
+                if (!aircraft->make(world, position, heading, typeIndex, *this, waypoint,
+                                    inRun == 0 ? nullptr : leader))
+                {
+                    world.fatal = true;
+                    return 0;
+                }
+                if (inRun == 0)
+                {
+                    aircraft->joinId = leader != nullptr ? leader->id : uint16_t{0};
+                }
+                else if (leader != nullptr && leader->kind == kBareKind)
+                {
+                    aircraft->kind = kBareKindWingman;
+                }
+                const uint8_t pilot = pilotByte(index);
+                ++index;
+                aircraft->skillShift = 3 - (pilot & 3);
+                // Its own copy of the record: its pilot first, then the ones after it.
+                for (int32_t i = 0; i < 3; ++i)
+                {
+                    aircraft->group.pilots[static_cast<size_t>(i)] = pilotByte(index - 1 + i);
+                }
+                // (Its place on the wingmen's radio: with the radio, M6b.)
+                made = aircraft;
+            }
         }
         if (made != nullptr)
         {
@@ -338,19 +375,29 @@ uint32_t FlightGroup::run(World& world)
         {
             break;
         }
-        if (together && made != nullptr)
+        if (together)
         {
-            leader = true;
+            leader = made;
         }
         position = {x86::add(position.x, int32_t{step.x}), x86::add(position.y, int32_t{step.y}),
                     x86::add(position.z, int32_t{step.z})};
     }
-    // (The formation's tail and the next run's leader: with the AI.)
-    if (leader && made != nullptr)
+    // The last one made closes the flight: its top leader's tail, the top leader can lead, and the next run follows it.
+    if (leader != nullptr && made != nullptr)
     {
+        Aircraft* top = made->topLeader();
+        top->tailId = made->id;
+        top->flightFlags = static_cast<uint16_t>(top->flightFlags | kFlightCanLead);
         leaderId = made->id;
     }
     return left != 0 ? kNextAircraft : 0;
+}
+
+uint8_t FlightGroup::pilotByte(int32_t i) const
+{
+    // (Past the eight pilot bytes the original reads the start time's: no group has that many aircraft.)
+    return i >= 0 && i < static_cast<int32_t>(record.pilots.size()) ? record.pilots[static_cast<size_t>(i)]
+                                                                    : uint8_t{0};
 }
 
 void FailureEvent::read(World& world, const data::FailureRecord& failure)

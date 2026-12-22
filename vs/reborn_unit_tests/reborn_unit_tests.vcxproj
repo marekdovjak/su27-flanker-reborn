@@ -209,6 +209,7 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\ObjectKindsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\SensorsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WorldGameTests.cpp">
@@ -321,6 +322,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\CockpitViewOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\AiOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">

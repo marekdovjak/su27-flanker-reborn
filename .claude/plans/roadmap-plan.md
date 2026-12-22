@@ -135,8 +135,11 @@ _Last updated: 2026-12-19_
 - **M6a step 3 — ground objects and units placed**: ✅ Done (2026-12-21). Every class from its record in its map cell,
   wrecks, target marks, map hits, craters, the query; `SWEEP1`, `SHIP1`, `SHOW_96` the same at step 0, `GATTACK4`
   but its first search's draws. `sim.md`.
-- **M6a step 4 — the sensors' search and the sides' contacts**: ✅ Done (2026-12-22). The search, the line of sight,
-  the contacts, the radar warning; `GATTACK4` to 243 (M6b), `SHIP1`/`SWEEP1` to 693/69 with the AI left out. `sim.md`.
+- **M6a step 4 — the sensors' search and the sides' contacts**: ✅ Done (2026-12-22). Search, line of sight, contacts,
+  radar warning; `GATTACK4` to 243 (M6b); `SHIP1`/`SWEEP1` to 693/69 with their AI (step 6) left out. `sim.md`.
+- **M6a step 5 — AI aircraft made and flying**: ✅ Done (2026-12-21). Made by the spawn with the flight's links, their
+  step, both moves (128 Hz included), the route; `AIR6_ROUTE` to the trails (1,201), `AIR6` to 57 (its AI to 1,546); the
+  routines agree with the original's (x86). `sim.md` "AI aircraft".
 
 ## M0: the Symbian question
 

@@ -1,5 +1,5 @@
 # AIR6_ROUTE: the mission AIR6.MIS flown live (FM15, the split forced 0, seed 1234): T_FTOFF_CLIMB's take-off from
-# its runway, T twice (the smoke on and off), the AI Su-27 flying its route at 128 Hz (M6a). 0: the AI aircraft
-# (M6a) is in the object list from step 0; only the heads agree.
+# its runway, T twice (the smoke on and off), the AI Su-27 flying its route at 128 Hz (M6a). 1201: the two smoke
+# trails (M6a step 8) join the object list; the player and the AI aircraft agree in every step to the end.
 args --mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640,T@1200,T@2000
-until 0
+until 1201

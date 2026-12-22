@@ -175,8 +175,10 @@ enum ObjectField : size_t
     kAxes = kPosition + 3, // 9
     kVelocity = kAxes + 9, // 3
     kSpeed = kVelocity + 3,
-    kAircraftVelocity, // 3
-    kUnitSkill = kAircraftVelocity + 3,
+    kAircraftVelocity,           // 3
+    kAi = kAircraftVelocity + 3, // the AI aircraft's fields (kAiFields), 0 for any other object
+    kAiFieldCount = 83,
+    kUnitSkill = kAi + kAiFieldCount,
     kUnitSensorCountdown,
     kUnitChannelCountdown,
     kUnitChannelTargets,
@@ -213,6 +215,90 @@ constexpr std::array<TraceFieldSpec, kObjectFieldCount> kObjectFields{{
     {"aircraft.velocity.x", TraceType::I16},
     {"aircraft.velocity.y", TraceType::I16},
     {"aircraft.velocity.z", TraceType::I16},
+    // The AI aircraft's (trace.md "The other objects' fields"), in setAiValues' order.
+    {"ai.mode", TraceType::I32},
+    {"ai.mode_step", TraceType::I32},
+    {"ai.phase", TraceType::I32},
+    {"ai.manoeuvre", TraceType::I32},
+    {"ai.turn_step", TraceType::I32},
+    {"ai.near_point", TraceType::I32},
+    {"ai.waypoint", TraceType::I16},
+    {"ai.waypoint_count", TraceType::I16},
+    {"ai.leader", TraceType::U16},
+    {"ai.join_id", TraceType::I16},
+    {"ai.tail_id", TraceType::I16},
+    {"ai.target_id", TraceType::I16},
+    {"ai.flight_flags", TraceType::U16},
+    {"ai.flags", TraceType::U32},
+    {"ai.task_mask", TraceType::U32},
+    {"ai.skill_shift", TraceType::I32},
+    {"ai.reaction_time", TraceType::I32},
+    {"ai.alpha", TraceType::I16},
+    {"ai.beta", TraceType::I16},
+    {"ai.indicated_speed", TraceType::I16},
+    {"ai.mach", TraceType::I16},
+    {"ai.rates.x", TraceType::I16},
+    {"ai.rates.y", TraceType::I16},
+    {"ai.rates.z", TraceType::I16},
+    {"ai.wanted_rates.x", TraceType::I16},
+    {"ai.wanted_rates.y", TraceType::I16},
+    {"ai.wanted_rates.z", TraceType::I16},
+    {"ai.trim_alpha", TraceType::I32},
+    {"ai.wanted_speed", TraceType::I32},
+    {"ai.wanted_height", TraceType::I32},
+    {"ai.min_speed", TraceType::I32},
+    {"ai.max_speed", TraceType::I32},
+    {"ai.pitch_limit", TraceType::I32},
+    {"ai.pitch_limit_base", TraceType::I32},
+    {"ai.accel", TraceType::I32},
+    {"ai.fuel", TraceType::I32},
+    {"ai.slow_in", TraceType::I32},
+    {"ai.terrain_in", TraceType::I32},
+    {"ai.to_point.x", TraceType::I16},
+    {"ai.to_point.y", TraceType::I16},
+    {"ai.to_point.z", TraceType::I16},
+    {"ai.wanted_up.x", TraceType::I16},
+    {"ai.wanted_up.y", TraceType::I16},
+    {"ai.wanted_up.z", TraceType::I16},
+    {"ai.start_height", TraceType::I32},
+    {"ai.aim_point.x", TraceType::I32},
+    {"ai.aim_point.y", TraceType::I32},
+    {"ai.aim_point.z", TraceType::I32},
+    {"ai.target_distance", TraceType::I32},
+    {"ai.final_distance", TraceType::I32},
+    {"ai.reaim_in", TraceType::I32},
+    {"ai.manoeuvre_time", TraceType::I32},
+    {"ai.collision.countdown", TraceType::I16},
+    {"ai.collision.flags", TraceType::U8},
+    {"ai.collision.ground_in", TraceType::U8},
+    {"ai.collision.tile_objects_in", TraceType::U8},
+    {"ai.collision.objects_in", TraceType::U8},
+    {"ai.switches.on", TraceType::U16},
+    {"ai.fine.axis0.x", TraceType::I32},
+    {"ai.fine.axis0.y", TraceType::I32},
+    {"ai.fine.axis0.z", TraceType::I32},
+    {"ai.fine.axis1.x", TraceType::I32},
+    {"ai.fine.axis1.y", TraceType::I32},
+    {"ai.fine.axis1.z", TraceType::I32},
+    {"ai.fine.axis2.x", TraceType::I32},
+    {"ai.fine.axis2.y", TraceType::I32},
+    {"ai.fine.axis2.z", TraceType::I32},
+    {"ai.fine.position.x", TraceType::I32},
+    {"ai.fine.position.y", TraceType::I32},
+    {"ai.fine.position.z", TraceType::I32},
+    {"ai.search_in", TraceType::I32},
+    {"ai.radar_in", TraceType::I32},
+    {"ai.lock_time", TraceType::I32},
+    {"ai.missile_time", TraceType::I32},
+    {"ai.decoy_in", TraceType::I32},
+    {"ai.shots", TraceType::I32},
+    {"ai.target", TraceType::U16},
+    {"ai.target2", TraceType::U16},
+    {"ai.threat", TraceType::U16},
+    {"ai.target_range", TraceType::I32},
+    {"ai.range_rate", TraceType::I32},
+    {"ai.target_cos", TraceType::I32},
+    {"ai.aspect_cos", TraceType::I32},
     // A ground unit's (sim.md "Ground objects and units"; 0 for any other object, and for a part its class has not).
     {"unit.skill", TraceType::I32},
     {"unit.sensor.countdown", TraceType::I32},
@@ -470,6 +556,100 @@ void setVector(data::TraceRecordValues& values, size_t first, const core::fixed:
     values.setInt(first + 1, v.y);
     values.setInt(first + 2, v.z);
 }
+// The AI aircraft's fields from kAi on, in kObjectFields' order; every one 0 for any other object.
+void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
+{
+    if (a == nullptr)
+    {
+        for (size_t i = kAi; i < kUnitSkill; ++i)
+        {
+            o.setInt(i, 0);
+        }
+        return;
+    }
+    size_t i = kAi;
+    const auto put = [&o, &i](int64_t value) { o.setInt(i++, value); };
+    put(a->mode);
+    put(a->modeStep);
+    put(a->phase);
+    put(a->manoeuvre);
+    put(a->turnStep);
+    put(a->nearPoint);
+    put(a->waypoint);
+    put(a->waypointCount);
+    put(a->leader != nullptr ? a->leader->id : 0);
+    put(a->joinId);
+    put(a->tailId);
+    put(a->targetId);
+    put(a->flightFlags);
+    put(a->aiFlags);
+    put(a->taskMask);
+    put(a->skillShift);
+    put(a->reactionTime);
+    put(a->alpha);
+    put(a->beta);
+    put(a->indicatedSpeed);
+    put(a->mach);
+    put(a->rates.x);
+    put(a->rates.y);
+    put(a->rates.z);
+    put(a->wantedRates.x);
+    put(a->wantedRates.y);
+    put(a->wantedRates.z);
+    put(a->trimAlpha);
+    put(a->wantedSpeed);
+    put(a->wantedHeight);
+    put(a->minSpeed);
+    put(a->maxSpeed);
+    put(a->pitchLimit);
+    put(a->pitchLimitBase);
+    put(a->accel);
+    put(a->fuel);
+    put(a->slowIn);
+    put(a->terrainIn);
+    put(a->toPoint.x);
+    put(a->toPoint.y);
+    put(a->toPoint.z);
+    put(a->wantedUp.x);
+    put(a->wantedUp.y);
+    put(a->wantedUp.z);
+    put(a->startHeight);
+    put(a->aimPoint.x);
+    put(a->aimPoint.y);
+    put(a->aimPoint.z);
+    put(a->targetDistance);
+    put(a->finalDistance);
+    put(a->reaimIn);
+    put(a->manoeuvreTime);
+    put(a->collision.countdown);
+    put(a->collision.flags);
+    put(a->collision.groundIn);
+    put(a->collision.cellObjectsIn);
+    put(a->collision.objectsIn);
+    put(a->switches.on);
+    for (const core::fixed::Vector3i& axis : a->poseFine.axes.axis)
+    {
+        put(axis.x);
+        put(axis.y);
+        put(axis.z);
+    }
+    put(a->poseFine.position.x);
+    put(a->poseFine.position.y);
+    put(a->poseFine.position.z);
+    put(a->searchIn);
+    put(a->radarIn);
+    put(a->lockTime);
+    put(a->missileTime);
+    put(a->decoyIn);
+    put(a->shots);
+    put(a->target);
+    put(a->target2);
+    put(a->threat);
+    put(a->targetRange);
+    put(a->rangeRate);
+    put(a->targetCos);
+    put(a->aspectCos);
+}
 } // namespace
 
 data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
@@ -490,8 +670,8 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
     head.properties = std::span<const data::TraceProperty>(properties).first(info.rates.empty() ? 8 : 9);
     head.controls = info.controls;
     timeField_ = info.timeField;
-    head.stepFields = std::span<const TraceFieldSpec>(kStepFields).first(timeField_ ? kStepFields.size()
-                                                                                    : kStepFieldsWithoutTime);
+    head.stepFields =
+        std::span<const TraceFieldSpec>(kStepFields).first(timeField_ ? kStepFields.size() : kStepFieldsWithoutTime);
     head.objectFields = kObjectFields;
     return writer_.begin(head);
 }
@@ -522,6 +702,7 @@ data::TraceWriteError TraceRecorder::record(const World& world, uint32_t step)
         setVector(o, kVelocity, object->velocity);
         o.setInt(kSpeed, object->speed);
         setVector(o, kAircraftVelocity, object->aircraftVelocity);
+        setAiValues(o, (object->flags & kObjectAircraft) != 0 ? world.asAiAircraft(object) : nullptr);
         setUnitValues(o, world, *object);
         error = writer_.writeObject();
         if (error != data::TraceWriteError::None)

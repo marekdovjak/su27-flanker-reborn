@@ -4,6 +4,7 @@
 // kept in a small cache; which blocks are kept never changes a result.
 #pragma once
 
+#include "core/Pose.h"
 #include "core/Types.h"
 #include "core/X86.h"
 #include "data/Map.h"
@@ -90,6 +91,10 @@ public:
     // Does the ground leave the segment between the world points from and to free (the original's line of sight:
     // the sub-blocks it crosses, each asked whether its meshes meet the segment)? True where the map has no ground.
     bool lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t toX, int32_t toY, int32_t toZ);
+
+    // The highest coarse height (the 4 km cells' values as the region's table holds them, not clamped, from 0) of the
+    // cells the segment from..to crosses, a cell at a time from from's to to's, in world units.
+    int32_t maxHeightAlong(const core::fixed::Vector3i& from, const core::fixed::Vector3i& to);
 
     // The first damaged block met (taken as absent, where the original ends the game): its error and file name.
     data::MapError error() const

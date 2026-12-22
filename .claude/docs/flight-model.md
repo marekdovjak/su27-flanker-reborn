@@ -21,7 +21,7 @@ atmosphere, the engines, the controls and the autopilot. Does not own: the aircr
 and the keys' commands (`sim.md` "The player's aircraft", "The aircraft's commands"), the pilot's controls as given
 (`sim.md` "The pilot's controls"), the tables' places in `FSIM.LBB` (`data.md` "FSIM.LBB as data"), the ground's
 heights (`map.md`), the fixed-point math (`core.md`), the AI aircraft's own flight model and moves (`sim.md` "AI
-aircraft", **planned** M6a).
+aircraft").
 
 ## Key Files
 

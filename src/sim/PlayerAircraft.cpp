@@ -18,8 +18,7 @@ using x86::sub;
 
 namespace
 {
-constexpr int32_t kOnGroundBelow = 0x140; // a place lower than this stands on the ground
-constexpr int32_t kSmallAlpha = 0xE3;     // below it the nose is pushed, not turned
+constexpr int32_t kSmallAlpha = 0xE3; // below it the nose is pushed, not turned
 constexpr int32_t kAlphaPushDivisor = 0xA2F;
 constexpr int32_t kHighestAltitude = 23000; // metres
 constexpr int32_t kTrimmedAlpha = 0x2EA7C;  // in the air: alpha = this / the scaled pressure
@@ -27,7 +26,6 @@ constexpr int32_t kCobraLeastPressure = 500;
 constexpr int32_t kCobraMostPressure = 0x4B0;
 constexpr int32_t kCobraMostMach = 0xD99;
 constexpr int16_t kMilitaryThrottle = 0xDE8; // in the air the throttle starts at military power
-constexpr uint32_t kJammerPod = 0x28; // the weapon type of the jammer pod (Sorb)
 constexpr int32_t kApproachEntry = 640000;   // the approach's first point out along the runway
 } // namespace
 
@@ -42,98 +40,11 @@ int32_t altitudeOfHeight(int32_t y)
     return metres >= kHighestAltitude ? kHighestAltitude : metres;
 }
 
-void Switches::reset(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
-{
-    moving = 0;
-    on = static_cast<uint16_t>(bits & kParts);
-    clock = static_cast<int32_t>(now);
-    for (size_t i = 0; i < travel.size(); ++i)
-    {
-        travel[i] = (bits & 1) != 0 ? wholeTravel[i] : int16_t{0};
-        bits = static_cast<uint16_t>(bits >> 1);
-    }
-}
-
-void Switches::advance(uint32_t now, const std::array<int16_t, 7>& wholeTravel)
-{
-    const int32_t clockNow = static_cast<int32_t>(now);
-    if ((moving & kParts) != 0)
-    {
-        const int32_t ticks = x86::sub(clockNow, clock);
-        if (ticks == 0)
-        {
-            return;
-        }
-        // The clocks compared signed.
-        if (clockNow < clock || ticks > kLongestTicks)
-        {
-            reset(on, now, wholeTravel);
-            return;
-        }
-        for (size_t i = 0; i < travel.size(); ++i)
-        {
-            const uint16_t bit = static_cast<uint16_t>(1u << i);
-            if ((moving & bit) == 0)
-            {
-                continue;
-            }
-            if ((on & bit) != 0)
-            {
-                travel[i] = static_cast<int16_t>(static_cast<uint16_t>(travel[i] + ticks));
-                if (wholeTravel[i] <= travel[i])
-                {
-                    travel[i] = wholeTravel[i];
-                    moving = static_cast<uint16_t>(moving & ~bit);
-                }
-            }
-            else if (travel[i] > ticks)
-            {
-                travel[i] = static_cast<int16_t>(travel[i] - ticks);
-            }
-            else
-            {
-                travel[i] = 0;
-                moving = static_cast<uint16_t>(moving & ~bit);
-            }
-        }
-    }
-    clock = clockNow;
-}
-
-void Switches::startMoving(uint16_t bits)
-{
-    const uint16_t now = static_cast<uint16_t>((bits & kParts) | moving);
-    moving = (now & kParts) != 0 ? static_cast<uint16_t>(now | kChanged) : now;
-}
-
-void Switches::set(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
-{
-    advance(now, wholeTravel);
-    startMoving(bits);
-    on = static_cast<uint16_t>(on | bits);
-}
-
-void Switches::clear(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
-{
-    advance(now, wholeTravel);
-    startMoving(bits);
-    on = static_cast<uint16_t>(on & ~bits);
-}
-
-void Switches::toggle(uint16_t bits, uint32_t now, const std::array<int16_t, 7>& wholeTravel)
-{
-    advance(now, wholeTravel);
-    startMoving(bits);
-    on = static_cast<uint16_t>(on ^ bits);
-}
-
 bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t startHeading, size_t type,
-                           const FlightGroup& flightGroup, int16_t firstWaypoint, bool leader)
+                           const FlightGroup& flightGroup, int16_t firstWaypoint, Aircraft* flightLeader)
 {
     const GameData& game = world.game;
     const data::FlightModelTables& tables = game.tables.flight;
-    const TrigTables trig = game.trigTables();
-    const data::AircraftTypeData& aircraftType = game.tables.aircraftTypes[type];
 
     // PlayerAircraft_init's own part before the aircraft's: the aerodynamics' constants and the tables' first rows,
     // no failures, no cockpit flags, the leading edge in; the group's extra values. (The keys' state and the controls'
@@ -154,57 +65,9 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     groupExtra = flightGroup.extra;
 
     // Aircraft_init.
-    group = flightGroup.record;
-    typeIndex = type;
-    route = flightGroup.route.data();
-    hasLeader = leader;
-    joinId = 0;
-    flags = (static_cast<uint32_t>(game.kinds[aircraftType.kind & 0x1FF].flags) & ~uint32_t{data::kKindOwnBits}) |
-            kObjectAircraft | kObjectMovingParts;
-    number = flightGroup.record.number;
-    waypointCount = flightGroup.record.waypoints;
-    side = flightGroup.record.side;
-    speed = flightGroup.route[0].speed;
-
-    pose.axes = identityAxes();
-    pose.position = position;
-    turnHeading(trig, pose.axes, static_cast<int16_t>(startHeading));
-    const int32_t along = static_cast<int16_t>(speed);
-    velocity = {static_cast<int16_t>(sar(mul(int32_t{pose.axes.axis[0].x}, along), 14)),
-                static_cast<int16_t>(sar(mul(int32_t{pose.axes.axis[0].y}, along), 14)),
-                static_cast<int16_t>(sar(mul(int32_t{pose.axes.axis[0].z}, along), 14))};
-    alpha = 0;
-    beta = 0;
-    tailId = 0;
-    targetId = 0;
-    flightFlags = 0;
-    rates = {0, 0, 0};
-    if (pose.position.y < kOnGroundBelow)
-    {
-        switches.reset(Switches::kGear, world.clock, game.tables.switchTravel);
-        waypoint = 0;
-        pose.position.y = aircraftType.groundHeight;
-    }
-    else
-    {
-        switches.reset(0, world.clock, game.tables.switchTravel);
-        waypoint = firstWaypoint == 0 ? int16_t{1} : firstWaypoint;
-        if (leader)
-        {
-            waypoint = 0;
-        }
-    }
-    poseFine.position = positionToFine(pose.position);
-    poseFine.axes = toFine(pose.axes);
-    drawn = pose;
-    if (!stations.load(flightGroup.extra, game.tables))
+    if (!initAircraft(world, position, startHeading, type, flightGroup, firstWaypoint, flightLeader))
     {
         return false;
-    }
-    // A jammer pod carried jams (its level 2).
-    if (stations.select(kJammerPod, static_cast<uint16_t>(aircraftType.stationCount), game.tables) >= 0)
-    {
-        ecm = static_cast<uint8_t>(ecm | kEcmPod | kEcmPodChanged);
     }
 
     // PlayerAircraft_init's part after it.

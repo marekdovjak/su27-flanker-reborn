@@ -18,10 +18,11 @@ drawn poses predicted, the view keys and the cursor buttons handed to the views 
 angles back; a flight in reborn's window (M4 step 10): its frames by the wall clock's pacing, the window's keys as the
 original's key messages make them, kept in the trace as its scripted controls; the mission's ground objects and units
 placed in their map cells with their sensors, fire channels and mounts, the target marks, the map's hits and craters
-(M6a step 3); a unit's sensor's search, the sides' contacts and the radar warning to the player (M6a step 4). Not yet:
-the padlock, the ground point and the other values the picture writes ("What the simulation reads from the picture"),
-the AI aircraft flying their routes and the trails (**planned**, M6a: their sections below), the AI's and the air
-defence's decisions (M6b), the weapons and the avionics (M6c), the keys' effects on those.
+(M6a step 3); a unit's sensor's search, the sides' contacts and the radar warning to the player (M6a step 4); the AI
+aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"). Not
+yet: the padlock, the ground point and the other values the picture writes ("What the simulation reads from the
+picture"), the AI's modes beyond the route and the trails (**planned**, M6a: their sections below), the AI's and the
+air defence's decisions (M6b), the weapons and the avionics (M6c), the keys' effects on those.
 
 ## Scope
 
@@ -51,8 +52,14 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — an aircraft's stations loaded from its group's extra values, a
   weapon's station found.
 - `src/sim/FlightGroup.h`, `src/sim/FlightGroup.cpp` — a flight group read and its spawn; the failure event.
-- `src/sim/PlayerAircraft.h`, `src/sim/PlayerAircraft.cpp` — the player's aircraft placed, its pose, its switches and
-  their moves and effects; its flight model's step, regimes and moves are `flight-model.md`'s.
+- `src/sim/Aircraft.h`, `src/sim/Aircraft.cpp` — what every aircraft has, the player's and the AI's: the aircraft's
+  init, the switches and their moves, a flight's links (its top leader, its tail, a wingman, leaving the flight).
+- `src/sim/PlayerAircraft.h`, `src/sim/PlayerAircraft.cpp` — the player's aircraft placed, its pose, its switches'
+  effects; its flight model's step, regimes and moves are `flight-model.md`'s.
+- `src/sim/AiAircraft.h`, `src/sim/AiAircraft.cpp` — an AI aircraft made, its step, its two moves, its waypoints and
+  modes, the terrain ahead ("AI aircraft").
+- `src/sim/AiFlight.cpp` — the AI's flying building blocks and the route ("AI aircraft").
+- `src/sim/Collision.h`, `src/sim/Collision.cpp` — a moving object's collision check ("The collision check").
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
   the keys held, the keyboard's controls each step.
@@ -82,6 +89,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   ("Tests").
 - `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played, the sound's requests and
   the warnings, without the game (every platform).
+- `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
+  (every platform) and its routines against the original's (Windows x86).
 - `tests/tracks/` — the step each reference flight agrees to (`verification.md` "The simulation's gate").
 
 ## The game's data
@@ -519,9 +528,16 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   each next aircraft a quarter behind and an eighth beside. A take-off (point kind 1): at most 2 together, placed on
   the runway of the nearest airfield (below), or again in `0x1F0` steps when it is busy; a task-4 group first needs an
   enemy aircraft near its point (else again in `0x200`): the nearest by its reported place among its side's contacts
-  below 3,840,000, else the first in the object list below 576,000 (**read**; no flight of the references has one). Each aircraft takes the
-  group's running number (4 bits); the player's aircraft is placed (below) and added to the list; an AI aircraft is
-  **planned** (M6a, "AI aircraft") and only counted. Again in `0x1E0` steps while aircraft are left.
+  below 3,840,000, else the first in the object list below 576,000 (**verified** 2026-12-22 by `SHIP1`'s and
+  `SWEEP1`'s ground-alert groups). Each aircraft takes the group's running number (4 bits); the player's aircraft is
+  placed (below), an AI aircraft made ("AI aircraft"), and added to the list. Again in `0x1E0` steps while aircraft
+  are left.
+- **The flight** (**read**; **verified** 2026-12-21 on `SHOW_96`'s pair and solo, `AIR6`, `AIR6_ROUTE`): the
+  aircraft made in one run follow each other, the first after the group's last leader of an earlier run (one still
+  alive, health 1 or more, that can lead); each after the first gets the one before as its leader, the first its join
+  id; a wingman of a leader of the bare kind `0xFF` takes the kind `0x14A`; an AI pilot's skill shift is 3 less its
+  pilot byte's low two bits. After the run the top leader's tail is the last made, it can lead, and the group's leader
+  is the last made. The player's own place in the flight is as an AI's (its leader given to its init).
 
 ## The airfields
 
@@ -567,8 +583,8 @@ field from step 0 on):
 ## Ground objects and units
 
 **Read** 2026-12-21; **verified** 2026-12-21 at step 0 of `SHIP1`, `GATTACK4` and `SWEEP1` against their references
-(the object list, ids, kinds, flags, health, sides, places and the `unit.*` fields; `SHOW_96` too; `GATTACK4` but its
-search radar's first search's draws, M6a step 4), and the query against the original's own routines ("Tests"). The
+(the object list, ids, kinds, flags, health, sides, places and the `unit.*` fields; `SHOW_96` too), `GATTACK4` to its
+step 242 with their searches (2026-12-22), and the query against the original's own routines ("Tests"). The
 original's ground objects, ground units and ships never move: they are made at
 the load and changed only by a hit (M6d). A unit record (`mission.md` "The records", type 2) is handled as the load
 reads it, in the file's order (`readUnitRecord`):
@@ -720,30 +736,92 @@ destroyed before the mission; 1,789 target marks).
 
 ## AI aircraft
 
-**Planned** (M6a, their flight; their decisions M6b); **read** 2026-12-21. Their type's numbers (speeds, rates, climb,
-the take-off's and the landing's, the ceiling, the fuel, the largest speeds by height) are read by `data` with the
-aircraft types (`data.md` "The aircraft types' AI numbers").
+**Read** 2026-12-21; the made aircraft and the route **verified** 2026-12-21 (`AIR6_ROUTE` to its end, `AIR6` to step
+1,546, `SHOW_96`'s solo to its end at step 61, "Tests"); the routines **verified** against the original's own over
+random states (`AiOriginalTests.cpp`). Their type's numbers are read by `data` with the aircraft types (`data.md` "The
+aircraft types' AI numbers"). M6a step 5 builds them made and flying their route; the take-off, the landing, the
+formation and the wingmen let go are M6a step 6's, their extra live-flight branches step 7's, their state words for the
+picture step 9's (they are drawn without them); their decisions M6b's.
 
-- **Made** by their flight group's spawn ("Flight groups") as the player's is, in the air or on a runway: a task-4
-  group (the ground alert) takes off only when its side's contacts hold an enemy aircraft near its point; at most two
-  together on a runway (the approach's place, `0x1F0` steps again when busy). The aircraft of a group are a flight: a
-  leader and its wingmen, each its place in the flight; the player's group makes its wingmen beside the player.
-- **Their step**, at the 1/16 s (an AI aircraft takes the 1/16 s step and the moves): the velocity from the nose and the
-  speed; every 16th step the air data at its height (the Mach number, the indicated speed), the speed held between its
-  least and most, the pitch limit from its type's pitch rate and corner speed, the fuel and the speed's change by the
-  wanted speed within limits; the terrain ahead looked at (a climb to clear it); then its mode, which sets the wanted
-  rates (roll, yaw, pitch) and the angle of attack, both held to limits; a mode that ends its waypoint moves to the next
-  (the route's end: the flight left); then the targets and the threats (M6b).
-- **Their moves**: the older modes once a step after the objects, the position on by the velocity, the rates eased
-  halfway to the wanted ones, the axes turned by them and made orthonormal; live flight (`FM15`) eight times a step on
-  the fine pose and position. Their drawn pose predicted as the others' ("The drawn poses").
-- **The modes** (13), set by the waypoint's kind as it is reached: a turning point flies the route (or, for a task
-  that patrols, air combat; the AWACS's orbit), 1 the take-off, 2 the landing (the approach, the final, the touchdown,
-  the roll-out, the end of its flight), 3..6 an attack with its weapon (M6b), 9 the wingmen on, 10 the wingmen let go;
-  a wingman's take-off, landing and wingmen on become the formation on its leader. M6a builds the route, the take-off,
-  the landing, the formation's keeping of its place and the wingmen let go; air combat, the attacks, the rockets, the
-  AWACS, the missile defence, the formation's engaging and the orders are M6b's, the destroyed mode M6d's.
-- **The fuel**: short of fuel, it says so by the radio and flies to its route's last point.
+- **Made** by their flight group's spawn ("Flight groups") in the AI store's pool of 256 (`AiStore`, beside the world as
+  the ground store: `LoadOptions::aiStore`; one past them, or any without a store, is counted in `aiAircraftNotMade`):
+  the type's kind, its kind's flags (bits 11..15 left out) with the moving parts' and the aircraft's, its kind's health
+  (16 bits); the collision check looking at nothing yet; the skill shift 2 (the spawn sets the pilot's); the task as `1
+  << task`; the aircraft's init as the player's ("The player's aircraft": the side, the speed, the pose and velocity, on
+  the ground below `0x140`, else the switches up and the waypoint given, the stations); Mach 0; the AI's flags 1; the
+  first waypoint's mode (below); the type's fuel.
+- **A new waypoint**: the mode's counters reset (turn step, phase, mode step, near point 1; the timers 0; the terrain's
+  look in 16 steps; the type's speed change; the switches `0x77` cleared; the AI's flags `0x2FE` cleared), the targets
+  dropped, one shot; its speed and height wanted, the height now the start height. A wingman's take-off (glued, phase
+  3), landing (unless let go, flight flag `0x20`) and wingmen on become the formation (13 modes: 0 the route, 1 the
+  take-off, 2 the landing, 3 air combat, 4 the formation, 5 an attack, 6 a missile attack, 7 rockets, 8 anti-radar, 9
+  the AWACS, 10 destroyed, 11 the wingmen let go, 12 the missile defence). A turning point or a loop's ends: the route,
+  air combat for the air-to-air tasks (`0x5E`), anti-radar for task 8, the AWACS for task 11. The take-off sets the gear
+  down at once and the busy flag; the formation takes its leader's switches on the ground, the busy and formation flags,
+  and joins (flight flags 1 and 2 on, `0x20` off).
+- **The step** (the 1/16 s): every 16th step's start (`slowIn` 0) the speed's limits by the height: the least from the
+  ground's (the smaller of the rotation's and the approach's speed) at height `0x100`, linear to `0x500`, then toward
+  the type's least speed up to `0x4000`; the most from the 8 bands of the type's largest speeds (`>> 16` of the height);
+  the fuel less 1 (above 8), 4 more with the afterburner. Then the velocity along the nose at the speed, the steps it
+  only flies on (none yet), and every 16th step the slow part: the reaction time `0x10 << skill shift`; short of fuel
+  (below 10) to the route's last point; the air data at its height (`>> 5`, 20,000 at most): Mach, the indicated speed
+  by the density's root; below the least indicated speed the speed set to it, above the most the wanted speed the most;
+  the pitch limit the type's pitch rate by the air, times the speed over the corner speed (the corner `0xC << skill
+  shift` faster) or the corner over the speed, at least `0x47`; the speed's change toward the wanted between the drag's
+  (`-ias/40 - climb`) and the thrust's (`-ias/70 - climb + accel`) by the climb (the nose's height `>> 10`); the terrain
+  ahead when it follows the terrain and its altitude is not locked: in 16 steps less each slow part, the ground's
+  highest along the nose's next 32 units of it and four samples' climbs (`terrainAhead`, `map.md` "The ground's
+  heights"), its wanted height and the steps to the climb, 0 turning it upright. Then the mode (with the terrain's climb
+  asked: a climb to the wanted height instead), the angle of attack toward twice the pitch rate and the trim (-5..+4 a
+  step), the wanted yaw and pitch rates held to `±0x1E` (the pitch's top the pitch limit). A mode's -1 ends its
+  waypoint: the next (a loop's end with fuel back to its beginning; above `FM11` one flown off the route kept once),
+  past the last the aircraft leaves its flight and is finished. The collision check when its countdown runs out ("The
+  collision check"): a hit leaves the flight and finishes it (its explosion: M6d). The aircraft velocity along the nose.
+- **The moves** (both **verified** against the original's): the older modes once a step after the objects, live flight
+  (`FM15`) eight times a step: the position on by the velocity (live: the fine one, the pose's from it); the roll rate
+  the wanted, the yaw and pitch rates halfway to the wanted (a half of 0 or -1 lands on it); the up axis rolled about
+  axis 2, the nose turned by the yaw about axis 2 and the pitch about the new up; the axes made orthonormal (live: the
+  fine axes, the pose's from them). The drawn pose the pose, on by the aircraft velocity while the flight runs.
+- **The route** (modes 0 and 8): following the terrain; mode step 1 turns to the waypoint (`turnTo`; 1: step 2, the
+  manoeuvre's time 16 steps and the start height the point's; 2: the waypoint done), step 2 flies to it (`flyTo`). A
+  waypoint done that locks the altitude (kind `0xB`) sets the lock and the collision check's ground and cells' objects;
+  one that unlocks it (`0xC`) clears them.
+- **The building blocks**: `levelOff` (the nose's level direction, from the up axis when the nose is vertical above
+  `FM11`; the wanted up straight up when the nose is near level; the pitch to the horizon; done, the axes set level and
+  upright), `rollToWantedUp` (the roll to the wanted up about the nose, `±0x1000`, the roll rate 4 times it within the
+  type's), `climbTo` (level, upright, pitch toward the height left until the vertical speed's pull-out reaches it, then
+  back to level), `turnTo` (level, bank toward the point (above `FM11` none when lined up, a yaw when nearly, the lean
+  halved when near, upright when the point is within 1.5 turns' radius), the level turn at that bank, roll out; 1 the
+  point ahead, 2 not), `flyTo` (straight with a climb to its height while the steps to it run, aimed again at their end:
+  the point behind turns; every 16th step the nose set on a point far ahead). Above `FM12` the axes are made orthonormal
+  after a block sets them.
+- **Not yet** (each where its step comes): the modes other than the route (they fly on as they are: M6a step 6, M6b,
+  M6d), the pursuit's load (M6b), the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the
+  decoys (M6c), the radio (M6b).
+
+### The collision check
+
+**Read**; its counters **verified** 2026-12-21 (`AIR6_ROUTE`, `SHOW_96`). An object's check runs when its countdown
+reaches 0: three looks, each with its own counter of steps, at the end the countdown the nearest of the ground's and of
+those its flags include (2: the cells' objects, 4: the moving objects), and each counter less it.
+
+- **The cells' objects** (every `0x23` steps; moving only): below the height `0x1900` the ground query ("Ground objects
+  and units") within `(speed + 4 x own radius + 600) x 8` of it, any kind (with flag 8 not the kinds of flag `0x2000`);
+  an object's kind and position its ground object's when it has one, else the entry's. Beyond the two radii (the
+  kind's and the player's own) it counts only ahead of the velocity's direction and within the distance less a
+  sixteenth less the radii (the query's distance `>> 5`, the offset's `>> 5`); its steps `((distance - radii) << 5) /
+  speed`, the fewest from 8 the counter; one within a step goes to the box test. Above `0x1900`, the steps until it
+  falls there at half the speed less the climb.
+- **The moving objects** (every `0x70` steps): each other moving object of flag 8: within the two kinds' radii `<< 5` a
+  box test over the step (its hit: M6d); nearer than 30,000 the steps until the gap closes at the closing speed (`0x18`
+  when not closing); else the distance `>> 11`.
+- **The ground** (every `0x23` steps): the sea level, the steps until the height falls to 0 at a quarter of the speed
+  less the climb; reached, the object is put on the height 0 along its velocity and hit. With flag 1 (the AI's locked
+  altitude) the ground's relief along 32 steps of the velocity instead.
+- A look's counter at its end: 2 or less is 1, else 2 less.
+- **Not yet**: the box test and its hits (M6d: an object or a cells' object within a step counts as 1 step; the
+  original also makes a passing ground object for a map's object that has none while it tests it), the relief's test
+  (taken as clear).
 
 ## Trails
 
@@ -832,12 +910,13 @@ from a key's place (the PC keyboard's scan code, `0x100` for an extended key):
 It writes every field the reference recorder writes (`trace.md` "The player's fields"): `split`, `clock`,
 `random.sim`, `random.clouds` and the player's fields (the flight model's, the controls as given and as read, the
 autopilot, the switches, the lamps, the cockpit, the ground below, the positions and both paths); each object's id,
-kind, side, flags, health, position, pose axes, velocity, speed and aircraft velocity, and a ground unit's fields
-(`unit.skill`, `unit.sensor.countdown`, `unit.channel.countdown`, `unit.channel.targets`, `unit.channel.target`,
-`unit.mount.rounds`, `unit.mount.countdown`, `unit.mount.target`, `unit.launch_delay`: a combat unit's first channel
-and mount, any other unit's own; 0 for a part its class has not and for every other object) and each side's contacts
+kind, side, flags, health, position, pose axes, velocity, speed and aircraft velocity, an AI aircraft's `ai.*` fields
+(0 for any other object; `trace.md` "The other objects' fields"), a ground unit's fields (`unit.skill`,
+`unit.sensor.countdown`, `unit.channel.countdown`, `unit.channel.targets`, `unit.channel.target`, `unit.mount.rounds`,
+`unit.mount.countdown`, `unit.mount.target`, `unit.launch_delay`: a combat unit's first channel and mount, any other
+unit's own; 0 for a part its class has not and for every other object) and each side's contacts
 (`contacts.<side>.count` and `.hash`, sides 0..7, as `trace.md` "The other objects' fields" gives them). `trace-diff`
-notes the fields only the reference has and does not compare them: the AI's and the trails' (M6a steps 5, 7).
+notes the fields only the reference has and does not compare them: the trails' (M6a step 8).
 
 ## Tests
 
@@ -860,8 +939,9 @@ notes the fields only the reference has and does not compare them: the AI's and 
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder
   loads over its map and runs 32 steps (345 files, the player placed in 296; the map's cells and the units' lists
   within this code's limits, the most of one file said); every track played with its records to its end (124,
-  9 of them by their own quit; none left empty: the ground objects stay in the world after the player's flight
-  ended against what is not made yet: its stores' release, its damage, the ground, which this test has not).
+  9 of them by their own quit; none left empty: the ground objects and the AI aircraft stay in the world after the
+  player's flight ended against what is not made yet: its stores' release, its damage, the ground, which this test
+  has not).
 - `tests/unit/sim/GroundObjectsTests.cpp` (every platform): a static object and a unit of every class placed (ids,
   flags, health, cell, skill, sensor, channels, mounts, the SAM site), `FM10`'s sensors and the skills' limits, a unit
   by chance, a wreck; the cells (a sub-block read, a list grown and used round, held sub-blocks), the query's order and
@@ -877,6 +957,12 @@ notes the fields only the reference has and does not compare them: the AI's and 
   order and distances); the line of sight's parts (`map.md` "Tests").
 - `tests/unit/fsimcode/SensorsOriginalTests.cpp` (Windows x86 with the game): the radar's reach over 3,000,000 targets
   of any kind, axes, ECM and range against the original's `RadarRange`.
+- `tests/unit/sim/AiAircraftTests.cpp` (every platform): a flight's links (the top leader, the tail, each one's
+  wingman, the tail leaving, one before it telling its wingman, the top leader detached) and the AI's two moves on
+  hand-worked values.
+- `tests/unit/fsimcode/AiOriginalTests.cpp` (Windows x86, with the game): the AI's older and 128 Hz moves, `levelOff`,
+  `rollToWantedUp`, `climbTo`, `turnTo`, `flyTo` and the route against the original's own, 200,000 random states each
+  (the four versions, the 14 types; a division fault of the original's skipped).
 - `tests/unit/sim/FlightModelTests.cpp`, `tests/unit/fsimcode/FlightModelOriginalTests.cpp`: the flight model
   (`flight-model.md` "Tests").
 - The reference flights run and compared: `sim-<flight>` by `reborn-headless` (every desktop build with the game and

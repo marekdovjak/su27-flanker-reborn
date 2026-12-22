@@ -55,17 +55,6 @@ int16_t pointAt(int16_t from, int16_t to, int16_t t)
     return static_cast<int16_t>(x86::add(x86::sar(x86::mul(whole, int32_t{t}), 14), int32_t{from}));
 }
 
-// (a << 14) / b and a * b / c with the 64-bit products; a fault (no flight is known to meet one) gives 0.
-int32_t divFrac14(int32_t a, int32_t b)
-{
-    return x86::idiv<int32_t>(int64_t{a} * 0x4000, b).quotient;
-}
-
-int32_t mulDiv(int32_t a, int32_t b, int32_t c)
-{
-    return x86::idiv<int32_t>(int64_t{a} * b, c).quotient;
-}
-
 core::fixed::Vector3s shortVector(int32_t a, int32_t b, int32_t c)
 {
     return {static_cast<int16_t>(a), static_cast<int16_t>(b), static_cast<int16_t>(c)};
@@ -359,6 +348,76 @@ RegionHeight Ground::regionHeight(int32_t z, int32_t x, RegionDetail detail)
     return result;
 }
 
+int32_t Ground::maxHeightAlong(const core::fixed::Vector3i& from, const core::fixed::Vector3i& to)
+{
+    constexpr int32_t kCellSize = 0x20000;
+    constexpr int32_t kMostCells = 256; // this code's guard: a segment of the callers' crosses a few cells
+    int16_t stepZ = 1;
+    int16_t stepX = 1;
+    int32_t sizeZ = kCellSize;
+    int32_t sizeX = kCellSize;
+    int16_t highest = 0;
+    uint16_t blockZ = data::mapBlockOf(from.z);
+    uint16_t blockX = data::mapBlockOf(from.x);
+    const uint16_t endZ = data::mapBlockOf(to.z);
+    const uint16_t endX = data::mapBlockOf(to.x);
+    // The cell's centre.
+    int32_t edgeZ = x86::add(x86::shl(int32_t{static_cast<int16_t>(blockZ)}, 17), kCellSize >> 1);
+    int32_t edgeX = x86::add(x86::shl(int32_t{static_cast<int16_t>(blockX)}, 17), kCellSize >> 1);
+    if (to.z < from.z)
+    {
+        stepZ = -1;
+        sizeZ = -kCellSize;
+    }
+    if (to.x < from.x)
+    {
+        stepX = -1;
+        sizeX = -kCellSize;
+    }
+    edgeZ = x86::add(edgeZ, x86::sar(sizeZ, 1));
+    edgeX = x86::add(edgeX, x86::sar(sizeX, 1));
+    for (int32_t cells = 0; cells < kMostCells; ++cells)
+    {
+        const data::MapRegion* block = region(blockZ, blockX);
+        if (block != nullptr && block->hasHeights())
+        {
+            const int16_t value = block->heights().cells[cellIndex(blockZ, blockX)];
+            if (highest < value)
+            {
+                highest = value;
+            }
+        }
+        if (endZ == blockZ && endX == blockX)
+        {
+            break;
+        }
+        // The next cell across the edge the segment reaches first (its share of the way, 0x4000 the whole).
+        int16_t alongZ = 0x7FFF;
+        int16_t alongX = 0x7FFF;
+        if (endZ != blockZ)
+        {
+            alongZ = static_cast<int16_t>(
+                core::fixed::divShift14Wide(x86::sub(edgeZ, from.z), x86::sub(to.z, from.z)).value);
+        }
+        if (endX != blockX)
+        {
+            alongX = static_cast<int16_t>(
+                core::fixed::divShift14Wide(x86::sub(edgeX, from.x), x86::sub(to.x, from.x)).value);
+        }
+        if (alongZ < alongX)
+        {
+            blockZ = static_cast<uint16_t>(blockZ + stepZ);
+            edgeZ = x86::add(edgeZ, sizeZ);
+        }
+        else
+        {
+            blockX = static_cast<uint16_t>(blockX + stepX);
+            edgeX = x86::add(edgeX, sizeX);
+        }
+    }
+    return x86::shl(int32_t{highest}, 5);
+}
+
 bool Ground::lineOfSightBlock(uint16_t z, uint16_t x, const std::array<int32_t, 3>& from,
                               const std::array<int32_t, 3>& to)
 {
@@ -437,11 +496,13 @@ bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t to
         int16_t alongX = 0x7FFF;
         if (endZ != blockZ)
         {
-            alongZ = static_cast<int16_t>(divFrac14(x86::sub(edgeZ, start[0]), x86::sub(end[0], start[0])));
+            alongZ = static_cast<int16_t>(
+                core::fixed::divShift14Wide(x86::sub(edgeZ, start[0]), x86::sub(end[0], start[0])).value);
         }
         if (endX != blockX)
         {
-            alongX = static_cast<int16_t>(divFrac14(x86::sub(edgeX, start[1]), x86::sub(end[1], start[1])));
+            alongX = static_cast<int16_t>(
+                core::fixed::divShift14Wide(x86::sub(edgeX, start[1]), x86::sub(end[1], start[1])).value);
         }
         if (endZ == blockZ && endX == blockX)
         {
@@ -453,15 +514,15 @@ bool Ground::lineOfSight(int32_t fromX, int32_t fromY, int32_t fromZ, int32_t to
         {
             const int32_t along = x86::sub(edgeZ, start[0]);
             const int32_t whole = x86::sub(end[0], start[0]);
-            crossing = {edgeZ, x86::add(start[1], mulDiv(along, x86::sub(end[1], start[1]), whole)),
-                        x86::add(start[2], mulDiv(along, x86::sub(end[2], start[2]), whole))};
+            crossing = {edgeZ, x86::add(start[1], core::fixed::mulDiv(along, x86::sub(end[1], start[1]), whole).value),
+                        x86::add(start[2], core::fixed::mulDiv(along, x86::sub(end[2], start[2]), whole).value)};
         }
         else
         {
             const int32_t along = x86::sub(edgeX, start[1]);
             const int32_t whole = x86::sub(end[1], start[1]);
-            crossing = {x86::add(start[0], mulDiv(along, x86::sub(end[0], start[0]), whole)), edgeX,
-                        x86::add(start[2], mulDiv(along, x86::sub(end[2], start[2]), whole))};
+            crossing = {x86::add(start[0], core::fixed::mulDiv(along, x86::sub(end[0], start[0]), whole).value), edgeX,
+                        x86::add(start[2], core::fixed::mulDiv(along, x86::sub(end[2], start[2]), whole).value)};
         }
         if (!lineOfSightBlock(blockZ, blockX, piece, crossing))
         {

@@ -24,6 +24,7 @@
 #include "sim/GameData.h"
 #include "sim/HeadlessFlight.h"
 #include "sim/World.h"
+#include "unit/FrameFlightLimit.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -276,16 +277,18 @@ struct LevelResult
     uint32_t same = 0;          // of those, the same level
     uint32_t cellsChecked = 0;  // the cells' objects: classic's distance through the modern meshes' levels
     uint32_t cellsSame = 0;
-    uint32_t cellsFound = 0; // the modern objects' of the same kind within 2 m of classic's distance
-    std::string first; // the first level that differs
-    std::string missing; // classic's models the modern objects have not
-    uint32_t shades = 0; // the models' shaded colour entries checked (flat and lit)
-    uint32_t outsideRamp = 0; // of them, the smooth look's shade outside its ramp at a facing from away to the sun
-    uint32_t classicTop = 0;  // of them, classic's brightest shade (facing the sun) the ramp's top
-    uint32_t smoothTop = 0;   // of those, the smooth look's within half a shade of the top
-    std::string shadeFirst;   // the first entry that does not
+    uint32_t cellsFound = 0;   // the modern objects' of the same kind within 2 m of classic's distance
+    std::string first;         // the first level that differs
+    std::string missing;       // classic's models the modern objects have not
+    uint32_t shades = 0;       // the models' shaded colour entries checked (flat and lit)
+    uint32_t outsideRamp = 0;  // of them, the smooth look's shade outside its ramp at a facing from away to the sun
+    uint32_t classicTop = 0;   // of them, classic's brightest shade (facing the sun) the ramp's top
+    uint32_t smoothTop = 0;    // of those, the smooth look's within half a shade of the top
+    std::string shadeFirst;    // the first entry that does not
     uint32_t cacheChecked = 0; // pictures built again with the cells' cache emptied and with it kept
     uint32_t cacheSame = 0;    // of them, the same draws and marks each time, the kept cache reading no cell
+    uint32_t agreedSteps = 0;  // the frames compared are those before it (FrameFlightLimit.h)
+    bool notYet = false;       // no frame before it
 };
 
 // A flight's pictures at its manifest's steps drawn by classic flat's world (its levels told) and given to the modern
@@ -315,8 +318,8 @@ public:
         tables_ = *tables;
         files_ = std::make_unique<LibraryMapFiles>(world.demoMap ? world.game.demoMapLibrary : world.game.mapLibrary);
         blocks_ = std::make_unique<scene::TerrainBlocks>(*files_);
-        draw_ = std::make_unique<render::classic::WorldDraw>(tables_, *blocks_, std::span<const uint8_t>(),
-                                                             &game_.models);
+        draw_ =
+            std::make_unique<render::classic::WorldDraw>(tables_, *blocks_, std::span<const uint8_t>(), &game_.models);
         draw_->setLevelFunction(&Levels::told, this);
         const data::Settings settings = data::readSettings(game_.folder.file(data::kSettingsName));
         objectDetail_ = settings.read ? settings.objectDetail : tables_.objectDetail;
@@ -600,8 +603,17 @@ LevelResult runLevels(Game& game, const FlightLine& line, const std::filesystem:
         result.error = "no run1/manifest.txt";
         return result;
     }
+    // Only the frames of the steps the flight's simulation agrees to (FrameFlightLimit.h).
+    result.agreedSteps = reborn::test::agreedSteps(line.name);
+    const std::string manifestText =
+        reborn::test::framesBefore(std::string(manifestBytes->begin(), manifestBytes->end()), result.agreedSteps);
+    if (manifestText.find("\nstep ") == std::string::npos && manifestText.rfind("step ", 0) != 0)
+    {
+        result.notYet = true;
+        return result;
+    }
     auto manifest = std::make_unique<data::FrameManifest>();
-    if (manifest->parse(std::string(manifestBytes->begin(), manifestBytes->end())) != data::FrameManifestError::None)
+    if (manifest->parse(manifestText) != data::FrameManifestError::None)
     {
         result.error = "run1/manifest.txt cannot be read";
         return result;
@@ -659,9 +671,17 @@ TEST_CASE("modern objects: the level of detail at the original's settings is cla
     for (const FlightLine& flight : flights)
     {
         const LevelResult r = runLevels(*g, flight, framesFolder);
-        MESSAGE(r.name, ": ", r.pictures, " pictures, classic drew ", r.classicModels, " objects' models; the object "
-                "list's found ", r.found, ", the same level ", r.same, "; the cells' found ", r.cellsFound,
-                ", their levels the same ", r.cellsSame, " of ", r.cellsChecked, (r.first.empty() ? std::string() : "; first different: " + r.first));
+        if (r.notYet)
+        {
+            MESSAGE(r.name, ": no frame before step ", r.agreedSteps, ", where its simulation stops agreeing");
+            continue;
+        }
+        MESSAGE(r.name, ": ", r.pictures, " pictures, classic drew ", r.classicModels,
+                " objects' models; the object "
+                "list's found ",
+                r.found, ", the same level ", r.same, "; the cells' found ", r.cellsFound, ", their levels the same ",
+                r.cellsSame, " of ", r.cellsChecked,
+                (r.first.empty() ? std::string() : "; first different: " + r.first));
         CHECK_MESSAGE(r.error.empty(), r.name, ": ", r.error);
         CHECK(r.pictures > 0);
         CHECK(r.same == r.found);

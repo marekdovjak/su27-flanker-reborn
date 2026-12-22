@@ -158,6 +158,13 @@
     <ClCompile Include="..\..\src\sim\Engines.cpp" />
     <ClInclude Include="..\..\src\sim\Controls.h" />
     <ClCompile Include="..\..\src\sim\Controls.cpp" />
+    <ClInclude Include="..\..\src\sim\Aircraft.h" />
+    <ClCompile Include="..\..\src\sim\Aircraft.cpp" />
+    <ClInclude Include="..\..\src\sim\Collision.h" />
+    <ClCompile Include="..\..\src\sim\Collision.cpp" />
+    <ClInclude Include="..\..\src\sim\AiAircraft.h" />
+    <ClCompile Include="..\..\src\sim\AiAircraft.cpp" />
+    <ClCompile Include="..\..\src\sim\AiFlight.cpp" />
     <ClInclude Include="..\..\src\sim\PlayerAircraft.h" />
     <ClCompile Include="..\..\src\sim\PlayerAircraft.cpp" />
     <ClCompile Include="..\..\src\sim\PlayerStep.cpp" />

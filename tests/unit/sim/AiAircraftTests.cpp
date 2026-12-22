@@ -1,0 +1,160 @@
+// sim's aircraft without the game: a flight's links (its top leader, its tail, a wingman, leaving the flight) and the
+// AI aircraft's older and 128 Hz moves on hand-worked values; every platform. The AI's routines against the original's
+// own: tests/unit/fsimcode/AiOriginalTests.cpp (Windows x86); its flights against the references: the sim-* tests.
+#include "sim/AiAircraft.h"
+#include "sim/World.h"
+
+#include "unit/Test.h"
+
+#include <cstdint>
+#include <memory>
+#include <new>
+
+using namespace reborn;
+using namespace reborn::core::fixed;
+using namespace reborn::sim;
+
+namespace
+{
+GameData& emptyGame()
+{
+    static GameData game;
+    return game;
+}
+
+// A world of its own with an AI store of its own (the store reset after the world is made again).
+World& freshWorld()
+{
+    static World* world = nullptr;
+    static AiStore* store = nullptr;
+    if (world != nullptr)
+    {
+        world->~World();
+        world = new (world) World(emptyGame());
+    }
+    else
+    {
+        world = new World(emptyGame());
+        store = new AiStore();
+    }
+    store->reset();
+    world->aiStore = store;
+    return *world;
+}
+
+// A flight of three in the world: first leads second, second leads third, the tail the third.
+struct Flight
+{
+    AiAircraft* first = nullptr;
+    AiAircraft* second = nullptr;
+    AiAircraft* third = nullptr;
+};
+
+Flight flightOfThree(World& world)
+{
+    Flight f{world.newAiAircraft(), world.newAiAircraft(), world.newAiAircraft()};
+    for (AiAircraft* a : {f.first, f.second, f.third})
+    {
+        a->flags = kObjectAircraft | kObjectMovingParts;
+        a->flightFlags = kFlightCanLead | kFlightJoined;
+        world.objects.add(*a);
+    }
+    f.second->leader = f.first;
+    f.third->leader = f.second;
+    f.first->tailId = static_cast<int16_t>(f.third->id);
+    return f;
+}
+} // namespace
+
+TEST_CASE("aircraft: a flight's top leader, its tail and each one's wingman")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    CHECK(f.third->topLeader() == f.first);
+    CHECK(f.first->topLeader() == f.first);
+    CHECK(f.second->flightTail(world) == f.third);
+    CHECK(f.first->wingman(world) == f.second);
+    CHECK(f.second->wingman(world) == f.third);
+    CHECK(f.third->wingman(world) == nullptr);
+}
+
+TEST_CASE("aircraft: leaving the flight: the tail goes, one before it tells its wingman to take the lead")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    // The second is not the tail: its wingman is told (the message 0xC), nothing else changes.
+    f.second->leaveFlight(world);
+    REQUIRE(!world.messages.empty());
+    const Message told = world.messages.take();
+    CHECK(told.from == f.second->id);
+    CHECK(told.to == f.third->id);
+    CHECK(told.kind == kMessageTakeTheLead);
+    CHECK(f.third->leader == f.second);
+    // The tail goes: the flight's tail is its leader now.
+    f.third->leaveFlight(world);
+    CHECK(f.third->leader == nullptr);
+    CHECK((f.third->flightFlags & (kFlightCanLead | kFlightJoined)) == 0);
+    CHECK(f.first->tailId == static_cast<int16_t>(f.second->id));
+    // The new tail goes, the one left alone: no tail, no lead.
+    f.second->leaveFlight(world);
+    CHECK(f.second->leader == nullptr);
+    CHECK(f.first->tailId == 0);
+    CHECK((f.first->flightFlags & (kFlightCanLead | kFlightJoined)) == 0);
+}
+
+TEST_CASE("aircraft: the top leader detached: its wingman leads the rest")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    f.first->detach(world, 0);
+    CHECK(f.second->leader == nullptr);
+    CHECK(f.second->tailId == static_cast<int16_t>(f.third->id));
+    CHECK((f.second->flightFlags & kFlightJoined) == 0);
+    CHECK((f.second->flightFlags & kFlightCanLead) != 0);
+    CHECK(f.third->topLeader() == f.second);
+    CHECK((f.first->flightFlags & kFlightCanLead) == 0);
+}
+
+TEST_CASE("AI aircraft: the older move: the position on by the velocity, the rates eased, the nose pitched")
+{
+    World& world = freshWorld();
+    auto a = std::make_unique<AiAircraft>();
+    a->pose.axes = identityAxes();
+    a->pose.position = {1000, 2000, 3000};
+    a->velocity = {10, -20, 30};
+    a->rates = {0, 0, 0};
+    a->wantedRates = {0, 1, 8}; // no roll; the yaw's half 0 takes the wanted at once; the pitch's half 4
+    a->oldStep(world);
+    CHECK(a->pose.position.x == 1010);
+    CHECK(a->pose.position.y == 1980);
+    CHECK(a->pose.position.z == 3030);
+    CHECK(a->rates.x == 0);
+    CHECK(a->rates.y == 1);
+    CHECK(a->rates.z == 4);
+    // The nose: the up axis' 4/0x4000 added (the pitch), the side axis' -1/0x4000 (the yaw); made orthonormal, the
+    // yaw's -1 rounds to -2 (the orthonormalisation agrees with the original's, AiOriginalTests.cpp).
+    CHECK(a->pose.axes.axis[0].y == 4);
+    CHECK(a->pose.axes.axis[0].z == -2);
+}
+
+TEST_CASE("AI aircraft: the 128 Hz move: the fine position on by the velocity, the pose from the fine one")
+{
+    World& world = freshWorld();
+    auto a = std::make_unique<AiAircraft>();
+    a->pose.axes = identityAxes();
+    for (size_t i = 0; i < 3; ++i)
+    {
+        a->poseFine.axes.axis[i] = toFine(a->pose.axes.axis[i]);
+    }
+    a->poseFine.position = positionToFine({1000, 2000, 3000});
+    a->velocity = {8, 16, -24};
+    a->flightModelStep(world);
+    CHECK(a->poseFine.position.x == 8000 + 8);
+    CHECK(a->poseFine.position.y == 16000 + 16);
+    CHECK(a->poseFine.position.z == 24000 - 24);
+    CHECK(a->pose.position.x == 1001);
+    CHECK(a->pose.position.y == 2002);
+    CHECK(a->pose.position.z == 2997);
+    CHECK(a->pose.axes.axis[0].x == kOne14);
+    CHECK(a->pose.axes.axis[1].y == kOne14);
+}

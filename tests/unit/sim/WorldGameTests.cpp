@@ -108,6 +108,7 @@ struct Game
     GameData data;
     GameDataResult result;
     std::unique_ptr<GroundStore> store = std::make_unique<GroundStore>(); // every world's in turn
+    std::unique_ptr<AiStore> aiStore = std::make_unique<AiStore>();       // the same
 };
 
 Game& game()
@@ -198,6 +199,7 @@ TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places
     auto world = std::make_unique<World>(g.data);
     LoadOptions options;
     options.groundStore = g.store.get();
+    options.aiStore = g.aiStore.get();
     const LoadResult result = world->load(mission, options);
     REQUIRE(result.error == LoadError::None);
     CHECK(result.flightGroups == 1);
@@ -279,6 +281,7 @@ TEST_CASE("world (game): AIR1.TRK played: its controls each step, the flaps' key
     LoadOptions options;
     options.track = &steps;
     options.groundStore = g.store.get();
+    options.aiStore = g.aiStore.get();
     REQUIRE(world->load(mission, options).error == LoadError::None);
     REQUIRE(world->track.playing());
 
@@ -337,6 +340,7 @@ TEST_CASE("world (game): every track played to its end with its records")
         LoadOptions options;
         options.track = &steps;
         options.groundStore = g.store.get();
+        options.aiStore = g.aiStore.get();
         const LoadResult loaded = world->load(mission, options);
         if (loaded.error != LoadError::None)
         {
@@ -345,9 +349,9 @@ TEST_CASE("world (game): every track played to its end with its records")
         const uint32_t done = playTrack(*world, steps.lastStep() + 1);
         if (world->flightEnd != kFlightTrackEnded && world->flightEnd != kFlightQuit)
         {
-            // The world was left empty: its AI aircraft are not made yet (M6a step 5), so the clock jumped to the next
-            // flight group past the track's records, which are never read again (none since the ground objects are
-            // made: they stay in the world).
+            // The world was left empty: AI aircraft past the world's pool not made, so the clock jumped to the next
+            // flight group past the track's records, which are never read again (none since the AI aircraft and the
+            // ground objects are made: they stay in the world until their flight's or the track's end).
             CHECK(world->aiAircraftNotMade > 0);
             ++passedBy;
             continue;
@@ -363,7 +367,7 @@ TEST_CASE("world (game): every track played to its end with its records")
         ++played;
     }
     MESSAGE(played, " tracks played to their end, ", quit, " of them by their own quit; ", passedBy,
-            " passed by the clock in a world left empty without its AI");
+            " passed by the clock in a world left empty (AI aircraft past its pool)");
     CHECK(played >= 22);
 }
 
@@ -403,6 +407,7 @@ TEST_CASE("world (game): every mission flown and every track played loads and st
             options.seed = 1234;
             options.mapFiles = usesDemoMap(mission, start) ? &demoMap : &map;
             options.groundStore = g.store.get();
+            options.aiStore = g.aiStore.get();
             const LoadResult result = world->load(mission, options);
             CHECK_MESSAGE(result.error == LoadError::None, loadErrorText(result.error));
             if (result.error != LoadError::None)
