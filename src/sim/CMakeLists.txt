@@ -17,7 +17,7 @@ reborn_add_library(sim
     ObjectHold.h FireControl.h FireControl.cpp FireControlRadar.cpp FireControlAim.cpp
     BombFall.h BombFall.cpp GroundRay.h GroundRay.cpp GunLead.h GunLead.cpp SeekerPick.h SeekerPick.cpp
     PlayerAircraft.h PlayerAircraft.cpp PlayerStep.cpp PlayerRegimes.cpp PlayerCommand.cpp PlayerMessages.cpp
-    SideContacts.h SideContacts.cpp Sensors.h Sensors.cpp
+    SideContacts.h SideContacts.cpp Sensors.h Sensors.cpp Radio.h Radio.cpp
     Input.h Input.cpp Keys.h Keys.cpp TrackPlayer.h TrackPlayer.cpp Rates.h SoundRequests.h FrameClock.h FrameClock.cpp TimeOfDay.h TimeOfDay.cpp World.h World.cpp
     TraceRecorder.h TraceRecorder.cpp HeadlessFlight.h HeadlessFlight.cpp
 )

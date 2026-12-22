@@ -252,7 +252,7 @@ void AiAircraft::launchAtGround(World& world)
         {
             lockTime = 0;
             stations.launch(world, *this, stations.selectedStation, target.get());
-            // (The radio's call: with the radio, M6b step 8.)
+            radioSay(world, *this, kCallGuidedAway);
             shots = sub(shots, 1);
             int32_t flight = sar(targetRange, 2);
             if (flight <= kShortestFlight)
@@ -328,7 +328,7 @@ void AiAircraft::fireRockets(World& world)
     {
         lockTime = weapon.fireInterval >> 1;
         stations.release(world, *this, stations.selectedStation, nullptr);
-        // (The radio's call: with the radio, M6b step 8.)
+        radioSay(world, *this, kCallRocketsAway);
     }
     else
     {
@@ -680,7 +680,7 @@ int32_t AiAircraft::modeAttack(World& world)
         const bool drops = (entryKind & kDropBit) != 0;
         if (drops)
         {
-            // (The radio's call: with the radio, M6b step 8.)
+            radioSay(world, *this, kCallDropAway);
             const int16_t chosen = stations.selectedStation;
             const auto n = static_cast<size_t>(chosen);
             const int32_t atStation = stations.station[n].weapon;

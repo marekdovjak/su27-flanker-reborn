@@ -20,6 +20,7 @@
 #include "sim/MapCells.h"
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/Radio.h"
 #include "sim/Rates.h"
 #include "sim/SideContacts.h"
 #include "sim/SoundRequests.h"
@@ -299,6 +300,8 @@ public:
     SideContactsTables contacts;
     Airfields airfields;
     PlayerAircraft player;
+    // What the player's wingmen say (the picture shows it; ai.md "The player's orders, the radio and the tail gunner").
+    WingmenRadio radio;
     PlayerInput input;
     KeyState keys;
     KeyQueue keyQueue;

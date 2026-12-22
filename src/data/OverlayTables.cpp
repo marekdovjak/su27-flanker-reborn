@@ -123,6 +123,10 @@ std::optional<OverlayTables> readOverlayTables(std::span<const uint8_t> fsim)
          textAt(*image, kFont8x16NameAddress, t.font8x16Name) &&
          textAt(*image, kStatusFontNameAddress, t.statusFontName) &&
          textAt(*image, kCockpitPictureNameAddress, t.cockpitPictureName);
+    for (size_t i = 0; ok && i < kRadioTexts; ++i)
+    {
+        ok = textThrough(*image, kRadioTextsAddress + static_cast<uint32_t>(4 * i), t.radioTexts[i]);
+    }
     if (!ok)
     {
         return std::nullopt;

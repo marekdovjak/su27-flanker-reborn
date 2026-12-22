@@ -62,7 +62,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the cockpit's instruments' tables of `FSIM.LBB` and
   the HSI's file (`scene.md` "The instruments").
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the 2D overlay's texts, formats, names and values of
-  `FSIM.LBB` (`scene.md` "The 2D overlay").
+  `FSIM.LBB` (`scene.md` "The 2D overlay"), the wingmen's radio's texts (`ai.md` "The player's orders, the radio and
+  the tail gunner").
 - `src/data/MapTables.h`, `src/data/MapTables.cpp` — the map's and the clock's tables of `FSIM.LBB`, the fixed palette
   read from the code that writes it (`scene.md` "The map and the clock").
 - `src/data/Settings.h`, `src/data/Settings.cpp` — the player's settings file `su27.ini` ("The settings").

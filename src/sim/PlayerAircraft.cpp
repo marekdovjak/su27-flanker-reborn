@@ -142,6 +142,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     fireControl.reset(world);
     startNavigation(world);
     updateSwitches(world);
+    world.radio.addMember(0);
     world.playerPlaced = true;
     cockpit = static_cast<uint16_t>((cockpit & ~kCockpitEjected) | kCockpitMessages);
     if (world.bareKindFlag && aero.storesDrag == 0)
