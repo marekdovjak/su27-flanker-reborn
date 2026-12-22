@@ -2,6 +2,6 @@
 # and an AI group. 689: its enemy's air combat (M6b); before it every object agrees, the radar's search, its side's
 # contacts, the ground-alert Su-27 made and taking off (M6a steps 3..6), the player's navigation from step 70 (M6c
 # step 3), its decoys (Q) and their trails from 413 (M6c step 6); the player's state agrees to step 859, where it is
-# hit (M6d).
+# hit (M6b's missile; from there its own case: HitsGameTests.cpp).
 args --play SWEEP1.TRK
 until 689

@@ -26,6 +26,7 @@ GameData& smokeGame()
     {
         GameData g;
         g.tables.smokeOffsets = {{{-185, 0, -464}, {-185, 0, 464}}};
+        g.tables.engineNozzles = {{{-400, -32, -80}, {-400, -32, 80}}};
         return g;
     }();
     return game;
@@ -219,6 +220,48 @@ TEST_CASE("trails: a smoke trail is cut below the speed 10 and above 0x294; a tr
     CHECK(again.playerSmoke[1] == &b); // still the player's smoke: T lets it go
     again.handleKey(kKeyT);
     CHECK(again.playerSmoke[1] == nullptr);
+}
+
+TEST_CASE("trails: a failed engine burns with a trail at its nozzle, let go when it has burnt out")
+{
+    World& world = freshWorld();
+    PlayerAircraft& player = world.player;
+    player.autopilot.bankGain = 3;
+    player.autopilot.pitchGain = 6;
+    player.engines.state = {EngineState::Running, EngineState::Stopped};
+    player.engines.temperature = {898, 0};
+    player.engines.rpm = {0, 0};
+    player.engines.spinning = {1, 0};
+    player.engines.burnt = {0, 1};
+    // The left engine, the stopped right one and the autopilot, whose gains grow fourfold once.
+    player.fail(world, kFailEngines | kFailAutopilot);
+    player.fail(world, kFailEngines | kFailAutopilot);
+    CHECK(player.failures == (kFailEngines | kFailAutopilot));
+    CHECK(player.autopilot.bankGain == 12);
+    CHECK(player.autopilot.pitchGain == 24);
+    CHECK(player.engines.state[0] == EngineState::Burning);
+    CHECK(player.engines.state[1] == EngineState::Stopped);
+    CHECK(world.engineTrails[1] == nullptr);
+    CHECK(world.objects.count() == 1);
+    const Trail* trail = trailOf(world.objects.first());
+    REQUIRE(trail != nullptr);
+    CHECK(trail == world.engineTrails[0]);
+    CHECK(trail->followed == &player);
+    CHECK(trail->kindFlags == kTrailOffset);
+    CHECK(trail->colour == 8);
+    CHECK(trail->widthShift == 1);
+    CHECK(trail->width == 9);
+    CHECK(trail->offset.x == -50);
+    CHECK(trail->offset.y == -4);
+    CHECK(trail->offset.z == -10);
+
+    // At 900 degrees it burns out.
+    player.stepEngines(world, {});
+    CHECK(player.engines.state[0] == EngineState::Stopped);
+    CHECK(player.engines.burnt[0] == 1);
+    CHECK(world.engineTrails[0] == nullptr);
+    CHECK(trail->followed == nullptr);
+    CHECK(trail->id != 0);
 }
 
 TEST_CASE("trails: the picture's snapshot has a trail's object and offset while it follows it")

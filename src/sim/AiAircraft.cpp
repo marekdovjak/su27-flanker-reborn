@@ -4,6 +4,7 @@
 #include "core/X86.h"
 #include "sim/Atmosphere.h"
 #include "sim/GameData.h"
+#include "sim/Hits.h"
 #include "sim/World.h"
 
 #include <new>
@@ -554,7 +555,8 @@ StepResult AiAircraft::step(World& world)
     collision.countdown = static_cast<int16_t>(collision.countdown - 1);
     if (collision.countdown <= 0 && collision.check(world, *this) != CollisionHit::None)
     {
-        // (Its explosion: M6d.)
+        // The crash explodes where it is (the check put it onto the ground), then the flight goes on without it.
+        explode(world, *this, pose.position, world.game.weapons.crashWarhead, nullptr);
         leaveFlight(world);
         return StepResult::Finished;
     }

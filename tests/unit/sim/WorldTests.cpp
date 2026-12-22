@@ -554,6 +554,24 @@ TEST_CASE("world: no object left: the clock jumps to the mission's next event, o
     CHECK(empty.flightEnd == kFlightMissionDone);
 }
 
+TEST_CASE("world: a frame's end: a crash or an ejection lets the flight go on, a quit and a track's end do not")
+{
+    World& world = freshWorld(data::MissionVersion::FM10);
+    for (const int32_t code :
+         {kFlightCrashed, kFlightCollided, kFlightEjected, kFlightMidAir, kFlightMissionDone, kFlightEnd9})
+    {
+        world.flightEnd = code;
+        CHECK_FALSE(world.endFrame());
+        CHECK(world.flightEnd == kFlightOn);
+    }
+    for (const int32_t code : {kFlightQuit, kFlightTrackEnded})
+    {
+        world.flightEnd = code;
+        CHECK(world.endFrame());
+        CHECK(world.flightEnd == code);
+    }
+}
+
 TEST_CASE("stations: loaded from the extra values, emptied as their category leaves them")
 {
     data::SimTables tables{};

@@ -54,8 +54,8 @@ public:
     void reset();
     // The engine's step by its state. `lamps` are the status lamps.
     void step(size_t engine, const Inputs& inputs, uint32_t& lamps);
-    // A failed engine starts burning unless it has stopped.
-    void fail(size_t engine);
+    // A failed engine starts burning unless it has stopped (false: nothing burns).
+    bool fail(size_t engine);
     // The thrust table's row moved to `mach`, the military and afterburner thrust there at `altitude` (metres); the
     // fuel the two engines burn taken off and returned (0 and no thrust without fuel).
     int32_t thrustAndFuel(const data::FlightModelTables& tables, const data::WeatherRecord& atmosphere, int16_t mach,

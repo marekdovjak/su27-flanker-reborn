@@ -61,6 +61,7 @@ enum FlightFlag : uint16_t
     kFlightOrderAttack = 0x10,
     kFlightFree = 0x20, // let go from the formation
     kFlightGlued = 0x40,
+    kFlightPilotOut = 0x8000, // its pilot has left it
 };
 
 // The messages between the aircraft of a flight (the AI's answers to them: sim.md "AI aircraft").
@@ -149,5 +150,8 @@ protected:
 
 // The aircraft of an object of the object list, null for any other object (every object with kObjectAircraft is one).
 Aircraft* asAircraft(SimObject* object);
+
+// What an aircraft destroyed loses of its flags: its kind's lowest bits, a mission's target (kObjectTarget) among them.
+inline constexpr uint32_t kDestroyedClears = 0xF;
 
 } // namespace reborn::sim

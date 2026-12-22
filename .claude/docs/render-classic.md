@@ -593,8 +593,8 @@ drawn (thinner than a pixel). Seen 2026-12-22 in this renderer's picture with th
 numpad; the original's own picture from there was not recorded.
 
 Not followed: the end written back (nothing reads it but the next drawings, which find the same end while the trail is
-not followed; a trail wide enough to fade while its object still moves it, M6c's missiles and M6d's effects, will
-need it, as the simulation's shift of the ring leaves the end out: `sim.md` "Trails").
+not followed; a trail wide enough to fade while its object still moves it, M6c's missiles, a destroyed
+aircraft's and its pieces' (made since M6d step 2), needs it (open: M6d step 8), as the simulation's shift of the ring leaves the end out: `sim.md` "Trails").
 
 ### The primitives recorded
 

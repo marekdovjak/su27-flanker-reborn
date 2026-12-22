@@ -94,8 +94,9 @@ Trail* World::newTrail()
         {
             Trail& trail = trailStore->trails[i];
             const bool free =
-                !trailStore->made[i] || (trail.id == 0 && (trail.flags & kObjectAlive) == 0 && trail.holds == 0 &&
-                                         &trail != playerSmoke[0] && &trail != playerSmoke[1]);
+                !trailStore->made[i] ||
+                (trail.id == 0 && (trail.flags & kObjectAlive) == 0 && trail.holds == 0 && &trail != playerSmoke[0] &&
+                 &trail != playerSmoke[1] && &trail != engineTrails[0] && &trail != engineTrails[1]);
             if (free)
             {
                 trailStore->made[i] = true;
@@ -146,6 +147,22 @@ DestructionEvent* World::newDestruction()
         for (DestructionEvent& event : hitStore->destructions)
         {
             if (event.object == nullptr)
+            {
+                return &event;
+            }
+        }
+    }
+    ++destructionsNotMade;
+    return nullptr;
+}
+
+AircraftDestructionEvent* World::newAircraftDestruction()
+{
+    if (hitStore != nullptr)
+    {
+        for (AircraftDestructionEvent& event : hitStore->aircraftDestructions)
+        {
+            if (!event.going)
             {
                 return &event;
             }
@@ -328,6 +345,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         hitStore->reset();
     }
     playerSmoke = {};
+    engineTrails = {};
     applyHeader(missionHead);
 
     data::MissionRecordCursor cursor = mission.records();

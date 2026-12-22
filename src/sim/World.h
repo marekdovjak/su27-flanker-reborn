@@ -269,6 +269,9 @@ public:
     HitStore* hitStore = nullptr;
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
     std::array<Trail*, 2> playerSmoke{};
+    // The trail of each of the player's engines on fire, from its failure to its burning out (one cut by the speed is
+    // still the engine's: it gets no other).
+    std::array<Trail*, 2> engineTrails{};
     MessageQueue messages;
     EventList events;
     // The sides' contacts: a table per side, made as a unit or a flight group of the side is read.
@@ -319,6 +322,7 @@ public:
     // that has left the world), null when all are used or there is no store; a hit or a crater kept as the newest
     // (each counted when there is no room or no store).
     DestructionEvent* newDestruction();
+    AircraftDestructionEvent* newAircraftDestruction();
     SmokePlume* newPlume();
     void keepMapHit(const MapHit& hit);
     void keepCrater(const Crater& crater);

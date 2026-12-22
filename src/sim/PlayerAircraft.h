@@ -243,6 +243,11 @@ public:
     void storesKey(World& world);
     // A store released from a station (the original's ReleaseStore): its mass and drag off the flight model's.
     void releaseStore(const data::WeaponTypeData& weapon);
+    // Systems failed (Failure bits): what each new one does at once (the autopilot's gains, the air brake, an engine on
+    // fire, a sensor off, the lamps, the jammer, the decoys), and the master warning.
+    void fail(World& world, uint32_t systems);
+    // Both engines' steps; one burnt out lets its smoke's trail go.
+    void stepEngines(World& world, const Engines::Inputs& inputs);
     // Destroyed: the wreck rolls and falls.
     void startFalling();
     // The step's last part: the regime's own (the wheels, flight, the departure, the Cobra, destroyed); 2 when the
@@ -319,7 +324,7 @@ public:
     PlayerDecoys decoys;     // the decoys left (Q)
 
     // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
-    // forwarded, a hit, a launch at it, its destruction: M6b..d.)
+    // forwarded, a launch at it: M6b; a hit: M6d.) Destroyed: it falls, its pilot ejects, its wingman is told to lead.
     void receive(World& world, const Message& message) override;
     // The radar warning's lamps put out and its radars forgotten when their time is up (looked at every 0x30 steps or
     // sooner; the player's step calls it).

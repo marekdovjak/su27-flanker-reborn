@@ -839,7 +839,7 @@ void onApproach(Random& random, AiAircraft& a, AiAircraft&)
     {
         a.speed = random.chance(50) ? 0 : random.range(1, 0x40);
     }
-    // (The chute dropped on the runway is an effect, M6d's: the flare and the roll-out run on into its step.)
+    // (The chute dropped on the runway is an effect: the flare and the roll-out run on into its step.)
     if (a.modeStep >= 12 && a.modeStep <= 14 && (type.flags & 0x80) != 0 && a.speed < 0x28)
     {
         a.speed = 0x28;

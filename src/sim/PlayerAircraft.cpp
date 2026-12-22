@@ -94,6 +94,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     mach = air.mach;
     airDensity = air.density;
     engines.reset();
+    world.engineTrails = {};
     engines.maxThrust = tables.thrustRows[0].maxThrust;
     engines.afterburnerThrust = tables.thrustRows[0].afterburnerThrust;
     // The fuel: the group's pilot bytes 4..7 as a 32-bit value, in kg.

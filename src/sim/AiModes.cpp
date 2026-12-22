@@ -22,6 +22,7 @@ using x86::sub;
 namespace
 {
 constexpr int16_t kUp = 0x4000;
+constexpr uint32_t kTypeEjects = 0x10;      // its pilot ejects when it is destroyed
 constexpr uint32_t kTypeAfterburner = 0x20; // the type's flags: it takes off with the afterburner
 constexpr uint32_t kTypeDragChute = 0x80;   // a drag chute after its landing
 constexpr uint32_t kTypeTogether = 0x100;   // its group's aircraft come together; it lands on a lane of its own
@@ -957,7 +958,7 @@ void AiAircraft::receive(World& world, const Message& message)
             return;
         }
         // The oldest files' aircraft answers by chance: the draw is made whatever it then does. (The answer, an attack
-        // on the one that tracks it: M6b; so are the damage's messages, M6d.)
+        // on the one that tracks it: M6b; so is a hit's.)
         if (world.version == data::MissionVersion::FM10)
         {
             world.random.draw(skillShift + 1);
@@ -987,6 +988,19 @@ void AiAircraft::receive(World& world, const Message& message)
         aiFlags &= ~kAiOffRoute;
         return;
     }
+    case kMessageDestroyed:
+        // It falls: no target of the mission any more, no decoys, its last point the destroyed mode's, the flight on
+        // without it. (The radio's call, the target it dropped: M6b. The seat of a type that has one: M6d.)
+        flags &= ~kDestroyedClears;
+        if ((type.flags & kTypeEjects) != 0)
+        {
+            flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
+        }
+        decoyIn = 0;
+        target = 0;
+        setWaypoint(world, kAiPointDestroyed);
+        leaveFlight(world);
+        return;
     case kMessageCloseFormation:
         flightFlags = static_cast<uint16_t>(flightFlags ^ kFlightClose);
         return;

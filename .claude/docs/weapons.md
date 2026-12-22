@@ -4,12 +4,13 @@
 
 The weapons as objects of the world and what they do when they go off: the stations' release, shells and rockets,
 bombs, missiles, the decoys, the effects (smoke, fire, debris, the drag chute, dropped stores) and the hits on the
-ground (the explosion, the damage, the destruction of a ground object). State: M6c (with M6d's hits on the ground,
-`.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
+ground (the explosion, the damage, the destruction of a ground object), an aircraft's crash and destruction. State: M6c
+and M6d (`.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
 `data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
 jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the hits on the ground built (M6c
 step 7's first half: "The collision's box test", "Hits", "The smoke plume"), waiting for the weapons that make them
-(step 5); of the shells, bombs and missiles the routines they share with the fire control's aims built and **verified**
+(step 5); an aircraft's crash and its destruction built (M6d steps 1 and 2: "An aircraft's crash", "An aircraft's
+destruction"); of the shells, bombs and missiles the routines they share with the fire control's aims built and **verified**
 (M6c step 4: the gun's lead, the bombs' fall, the seeker's pick, the ray to the ground); the rest **planned**, **read**
 2026-12-22 from the analysis of the program.
 
@@ -17,10 +18,11 @@ step 7's first half: "The collision's box test", "Hits", "The smoke plume"), wai
 
 Owns: the weapon types as the simulation uses them, an aircraft's stations' release and jettison, the objects of the
 shells and rockets, bombs, missiles, effects and smoke plumes, their steps and collisions (the box test included), the
-explosion, the damage to one object and around a point, a ground object's destruction. Does not own: the fire control
+explosion, the damage to one object and around a point, a ground object's and an aircraft's destruction, the crash. Does not own: the fire control
 that fires the player's (`avionics.md`), the AI's and the units' choice to fire (M6b), the stations' loading
 (`sim.md` "The player's aircraft"), the trail object (`sim.md` "Trails"), the collision check's three looks (`sim.md`
-"The collision check"), an aircraft's damage and destruction, the crash, the ejection seat and the debriefing (M6d),
+"The collision check"), what a system failed does and the player's flight once destroyed (`flight-model.md`), an AI's
+destroyed mode (`sim.md` "AI aircraft"), the player's damage by parts, the ejection seat and the debriefing (M6d),
 the tables' places in `FSIM.LBB` (`data.md`).
 
 ## Key Files
@@ -32,8 +34,8 @@ the tables' places in `FSIM.LBB` (`data.md`).
 - `src/sim/Collision.h`, `src/sim/Collision.cpp` — the box test and its segment (`boxTest`, `segmentInBox`), in the
   collision check's looks ("The collision's box test"; the looks: `sim.md` "The collision check").
 - `src/sim/Hits.h`, `src/sim/Hits.cpp` — a weapon going off (`explode`, the one entry of the weapons and the crash),
-  the damage to one object and around a point, a ground object's destruction, the lists of the map's hits and craters
-  and their store ("Hits").
+  the damage to one object and around a point, a ground object's destruction, an aircraft's ("An aircraft's
+  destruction"), the lists of the map's hits and craters and their store ("Hits").
 - `src/sim/SmokePlume.h`, `src/sim/SmokePlume.cpp` — the smoke plume and its slots ("The smoke plume").
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
   `sim.md` "The player's aircraft").
@@ -206,8 +208,7 @@ against the original's ("Tests").
 **Read**; built (M6c step 6, `Effect`); **verified** 2026-12-22: the makings, the step and the moves against the
 original's own over random states ("Tests"); the drag chutes of `AIR6_LANDING` (the AI's, step 13,648: the flight
 whole), `AIR6` (the player's at step 7,250, with M6c step 3's navigation; the AI's at 7,530: the track whole),
-`KVOTCHUR`'s landing wingman's at step 7,875 (to the track's end, with the fields M6d's crash and the navigation own
-noised).
+`KVOTCHUR`'s landing wingman's at step 7,875 (the track whole).
 
 Smoke, fire, debris, splashes, decoys, the drag chute, dropped stores: an object with the clock it was made at, its
 age, time (finished past it), scale (`0x4000` 1, the drawn axes scaled; 0 not), drag (of `0x4000` a step; below 0 it
@@ -240,8 +241,7 @@ never moves) and fine velocity (`<< 14`).
   effect has left the world (removed: id 0, not alive) and no trail in the world follows it (the original's counted
   reference keeps an object while a trail holds it). One past them, or any without a store, is counted in
   `effectsNotMade` (the headless flight logs it: the flight is not the original's).
-- **Their other makers**: the explosions and the destructions ("Hits"). Still to come: a crash's and a destroyed
-  aircraft's (M6d). The picture: the effect's two state words (0 and its age) and its scale on the drawn axes, a
+- **Their other makers**: the explosions and the destructions ("Hits"), a crash's and a destroyed aircraft's. The picture: the effect's two state words (0 and its age) and its scale on the drawn axes, a
   dropped store's three words of 0 (M6c step 9).
 
 ## The collision's box test
@@ -291,7 +291,7 @@ with the target when it passes it.
 | 7 | BetAB-500, BRAB-25 | up to a damage of 100 `0x10D` (`0xE0`), above it `0x105` (`0x20`) | 16 |
 | 8 | ZAB-500 | `0x111` on height 0 along the weapon's nose (`0xA0`) | 16 |
 | 9 | OAB-25 | `0x105` (`0x20`), scaled by the radius / 100 | 16 |
-| 10 | an aircraft's crash (M6d) | at the source `0x10A` (`0x130`) and the fire `0x112` (`0x18`) scaled by 4 × its half length, moving with it without health | 14 |
+| 10 | an aircraft's crash ("An aircraft's crash") | at the source `0x10A` (`0x130`) and the fire `0x112` (`0x18`) scaled by 4 × its half length, moving with it without health | 14 |
 
 A scale of 1 or more is 0 (the model's own size). A piece has the hit object's velocity and a random part (three draws of
 the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 for a missile) and the drag `0xCCC`. Then:
@@ -308,7 +308,7 @@ the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 fo
 
 **The damage to one object** (`damageObject`): nothing without health; off its health; its owner told (the message `0x6`
 with the damage, or the one that it is destroyed). An aircraft at 0 or less: its destruction's event 2 steps later
-(M6d: the one place, `aircraftDestroyed` in `Hits.cpp`, does nothing yet).
+("An aircraft's destruction").
 
 **The damage around a point** (`damageAround`; `sim.md` "Ground objects and units" "The query"): the map cells'
 objects within the radius + 200 m, each nearer (across, not up) than its kind's radius and the warhead's takes the
@@ -332,23 +332,64 @@ its entry's passing ground object, the wreck, so a flight that destroys more tha
 original's (counted, logged).
 
 **This code's store** (`HitStore`, given by `LoadOptions::hitStore`): 4,096 hits and 4,096 craters (the mission's own
-among them), 1,024 destructions at once, 1,024 plumes in the world; what finds no room, or no store, is counted
+among them), 1,024 destructions at once and one of every aircraft, 1,024 plumes in the world; what finds no room, or no store, is counted
 (`World::hitsNotKept`, `destructionsNotMade`, `plumesNotMade`) and logged by the headless flight.
 
 **Left out** (M6d): what the original tells the network game (the explosion and the damage) and the debriefing (its
-events, the destroyed units' records), an aircraft's destruction.
+events, the destroyed units' records).
+
+## An aircraft's crash
+
+**Built** 2026-12-22 (M6d step 1). **Verified** 2026-12-22: the AI's by `KVOTCHUR` (step 1,857; the whole track
+agrees), the player's by `SWEEP1` (step 1,061, with its hits' failures given to it: "Tests").
+
+- **An AI aircraft** whose collision check meets anything (the ground, an object on it, another aircraft): `explode`
+  with the crash's warhead (`data.md`; SCE 1.5: kind 10, damage 100, radius 25 m) at its own position, where the check
+  put it, with no object hit; then it leaves its flight and is finished. The one it met is damaged only as anything near.
+- **The player**, when its step ends the flight (the result 2): it leaves its flight, and with the end codes 2 (crashed),
+  3 and 6 (collided) and 9 it explodes the same way; the damage to itself is 1,000. Then it is finished too.
+- Both lose their own health by it, so an aircraft's destruction is begun as well: 2 steps later it finds no aircraft of
+  that id and is done.
+
+## An aircraft's destruction
+
+**Built** 2026-12-22 (M6d step 2, `AircraftDestructionEvent`). **Verified** 2026-12-22: every stage against the
+original's own over 5,000 random scenes (x86), the first two by the recordings of `SHIP1`, `GATTACK4` and `CAS_3`
+(the player's; no recording of an AI's, none that lives to the last two) ("Tests").
+
+An aircraft whose health is gone is told (the message 5) and its event (type `0x1B`) comes 2 steps later. The event
+holds the aircraft's id and a stage; each run looks the aircraft up and, when it has left the world (it met the ground),
+is done. It flies on through the stages, the AI in its destroyed mode, the player in its destroyed regime:
+
+| Stage | Does | Steps to the next |
+|---|---|---|
+| 0 the fire | the effect `0x112` moving with its velocity, falling (drag 0; `0x18` steps), scaled by its half length × 2; a smoke plume that follows it, size its half length | 48 |
+| 1 the smoke | a trail that follows it: colour 8, width 4, width's shift 1, short (the original asks for a missile's too, dropped unless its object is one) | 16 × (15 less a draw of 1 - its health; below 3: 2): 32 to 240 |
+| 2 the explosion | `explode` with the crash's warhead where it is; then one more `0x112` with its velocity, never moving, scaled by its half length × 8 (0 above `0x780`) | 20 |
+| 3 the pieces | four effects of its type's four piece kinds (`data.md`, the type's `0x5F`), `0x1E0` steps, drag `0xCCC`, unscaled, with its velocity and 1/256 of its axes: its right, its nose, its left, its tail in this order; after each a trail at the offset 0 that follows it: colour 7, width `0x10`, shift 4, short. Then the aircraft is finished | the end |
+
+**What it does when told** (the message 5; its flags' lowest four bits off: no mission's target any more):
+
+- **An AI** (**read**): no decoys to drop, its target let go, its waypoint the destroyed mode's (`sim.md` "AI aircraft"),
+  it leaves its flight. A type with flag `0x10` marks the pilot out (flight flag `0x8000`).
+- **The player** (**verified** by the same three recordings: its regime, rates, targets and flags): the radio's messages
+  off, the destroyed regime (`flight-model.md`), the ejection as by its command, its wingman told to lead (twice: the
+  ejection's too).
+
+**Left out**: the ejection seat of both (M6d step 4; it takes an object's id and lives as an object, so a whole flight
+past an aircraft shot down is not the original's until then), the radio's call (M6b).
 
 ## The smoke plume
 
 **Verified** 2026-12-22: made and stepped as the original's own over 200,000 random states (x86), and in the recorded
-attack demos. An object of kind 0 that only steps: at a point, or rising from an object (a burning aircraft's: M6d);
+attack demos. An object of kind 0 that only steps: at a point, or rising from an object (a burning aircraft's: "An aircraft's destruction");
 its size (`>> 2`, 16 bits), its age (below 0 a delay: the picture draws it from 0 on). A step adds 1 to the age; it is
 finished when its object has left the world, or without one at the age `0x12C0` (5 minutes).
 
 ## What M6d adds
 
-An aircraft hit: the player's damage by parts and systems (its failures), an AI aircraft's destruction, the pieces and
-the crash's explosion (`KVOTCHUR`'s step 1,857), the ejection seat, the debriefing (`debrf.tmp` byte for byte).
+An aircraft hit: the player's damage by parts and systems (its failures; what each does: `flight-model.md` "The systems
+that fail"), the ejection seat, the debriefing (`debrf.tmp` byte for byte).
 
 ## The trace
 
@@ -372,12 +413,17 @@ step 7's first half.
 - `tests/unit/sim/HitsTests.cpp` (every platform): on hand-worked values the way through a box, the box test by the
   player's points and another's place, the damage and what the object is told, a bomb's and a missile's explosion (the
   effect, the sound's shift, the crater, the hit, the aircraft near), a building's and a map's house's destruction by
-  their stages, the runway held, the plume's ends, a world without the store.
+  their stages, the runway held, an AI aircraft's crash into the sea, an aircraft's destruction by its stages, the
+  plume's ends, a world without the store.
 - `tests/unit/fsimcode/HitsOriginalTests.cpp` (Windows x86, with the game), against the original's own routines over
   random states: the way through a box (2,000,000), the box test (75,000), the collision check over cells' and moving
   objects (36,000), 5,000 scenes of explosions and damage of every warhead kind with their destructions to the wrecks
-  (the effects, plumes, sounds, messages, cells, records, hits, craters, airfields, the generator), the plume (200,000).
+  and the aircraft's to their pieces (the effects, trails, plumes, sounds, messages, cells, records, hits, craters, airfields, the generator), the plume (200,000).
 - `tests/unit/sim/HitsGameTests.cpp` (the desktop, with the game and this machine's recordings; without them it says so):
   the recorded attack demos' weapons given to `explode` where their recorded flight ends, the effects, plumes, hits and
-  craters compared with the recording at each step (`verification.md` "M6c's references").
+  craters compared with the recording at each step (`verification.md` "M6c's references"). `SWEEP1` flown by its track
+  with the failures of its two hits (steps 859 and 983) given to the player: its flight, its engine's fire and trail and
+  its crash at 1,061 are the recording's, its kept state to the recording's end. `SHIP1`, `GATTACK4` and `CAS_3` from the
+  step the player is destroyed in, its place and velocity the recording's: what the message does, the fire, the plume
+  and the trail at each step.
 - Planned: the other objects' steps the same way; the reference flights (`verification.md` "M6c's references").
