@@ -179,6 +179,36 @@ bool symbolGlyph(std::span<const uint8_t> symbol, GlyphBitmap& out, int32_t& hot
     return true;
 }
 
+bool colourGlyph(std::span<const uint8_t> pixels, std::span<const uint8_t> drawn, int32_t width, int32_t height,
+                 int32_t left, int32_t top, int32_t right, int32_t bottom, uint8_t index, GlyphBitmap& out)
+{
+    const int32_t w = right > left ? right - left : 0;
+    const int32_t h = bottom > top ? bottom - top : 0;
+    const size_t size = width > 0 && height > 0 ? static_cast<size_t>(width) * static_cast<size_t>(height) : 0;
+    if (w > GlyphBitmap::kMaxSide || h > GlyphBitmap::kMaxSide || size > pixels.size() || size > drawn.size())
+    {
+        return false;
+    }
+    out.width = w;
+    out.height = h;
+    for (int32_t y = 0; y < h; ++y)
+    {
+        for (int32_t x = 0; x < w; ++x)
+        {
+            const int32_t px = left + x;
+            const int32_t py = top + y;
+            bool set = false;
+            if (size != 0 && px >= 0 && py >= 0 && px < width && py < height)
+            {
+                const size_t at = static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px);
+                set = drawn[at] != 0 && pixels[at] == index;
+            }
+            out.pixels[static_cast<size_t>(y * w + x)] = set ? 1 : 0;
+        }
+    }
+    return true;
+}
+
 bool GlyphTracer::trace(const GlyphBitmap& glyph)
 {
     count_ = 0;

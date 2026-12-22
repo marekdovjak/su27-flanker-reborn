@@ -1,6 +1,7 @@
 // The overlay's glyphs traced into outlines (scene's GlyphTrace, .claude/docs/pictures.md "The glyphs traced") on
 // glyphs the tests draw: an area's outline, a line's pixels, a closed line, a lone pixel, each outline within a pixel
-// of its bitmap; a glyph's bitmap from a converted font and from a symbol. Every platform. The game's own glyphs:
+// of its bitmap; a glyph's bitmap from a converted font, from a symbol and from
+// a picture's pixels of one colour. Every platform. The game's own glyphs:
 // GlyphTraceGameTests.cpp.
 #include "scene/GlyphTrace.h"
 
@@ -206,4 +207,33 @@ TEST_CASE("glyph trace: a glyph's bitmap from a converted font and from a symbol
     CHECK(glyph->at(2, 0));
     CHECK(glyph->at(1, 1));
     delete glyph;
+}
+
+TEST_CASE("glyph trace: a glyph's bitmap from a picture's pixels of one colour")
+{
+    Traced t;
+    // 4 x 3, the colour 7 at (1, 0), (2, 1) and, transparent, (3, 1).
+    const std::array<uint8_t, 12> pixels = {1, 7, 1, 1, 1, 1, 7, 7, 1, 1, 1, 1};
+    std::array<uint8_t, 12> drawn{};
+    drawn.fill(1);
+    drawn[7] = 0;
+    REQUIRE(colourGlyph(pixels, drawn, 4, 3, 1, -1, 5, 2, 7, *t.glyph));
+    CHECK(t.glyph->width == 4);
+    CHECK(t.glyph->height == 3);
+    int32_t set = 0;
+    for (int32_t y = 0; y < 3; ++y)
+    {
+        for (int32_t x = 0; x < 4; ++x)
+        {
+            set += t.glyph->at(x, y) ? 1 : 0;
+        }
+    }
+    CHECK(set == 2);
+    CHECK(t.glyph->at(0, 1)); // the picture's (1, 0)
+    CHECK(t.glyph->at(1, 2)); // (2, 1)
+    // An empty box; a box too large; fewer pixels than the picture's size.
+    CHECK(colourGlyph(pixels, drawn, 4, 3, 2, 2, 2, 2, 7, *t.glyph));
+    CHECK(t.glyph->width == 0);
+    CHECK_FALSE(colourGlyph(pixels, drawn, 4, 3, 0, 0, GlyphBitmap::kMaxSide + 1, 1, 7, *t.glyph));
+    CHECK_FALSE(colourGlyph(pixels, drawn, 4, 4, 0, 0, 1, 1, 7, *t.glyph));
 }

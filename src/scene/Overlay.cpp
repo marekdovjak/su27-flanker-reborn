@@ -55,6 +55,11 @@ void OverlayList::setColour(uint8_t engineColour)
     state_.colour = static_cast<uint8_t>(engineColour + data::kGameColourBase);
 }
 
+void OverlayList::setColour2(uint8_t engineColour)
+{
+    state_.colour2 = static_cast<uint8_t>(engineColour + data::kGameColourBase);
+}
+
 bool OverlayList::narrowClip(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
     using core::x86::add;
@@ -153,6 +158,7 @@ void OverlayList::thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int3
 {
     using core::x86::add;
     using core::x86::sub;
+    const size_t first = count_;
     line(x1, y1, x2, y2);
     if (width <= 1)
     {
@@ -175,6 +181,34 @@ void OverlayList::thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int3
         {
             line(sub(x1, 1), y1, sub(x2, 1), y2);
         }
+    }
+    for (size_t i = first; i < count_; ++i)
+    {
+        items_[i].thick = i == first ? static_cast<uint8_t>(width > 2 ? 3 : 2) : uint8_t{0};
+    }
+    if (width == 2)
+    {
+        // The middle of the two lines.
+        OverlayItem& item = items_[first];
+        float& a = dy < dx ? item.fy1 : item.fx1;
+        float& b = dy < dx ? item.fy2 : item.fx2;
+        a += 0.5f;
+        b += 0.5f;
+    }
+}
+
+void OverlayList::thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width,
+                            const std::array<float, 4>& ends)
+{
+    const size_t first = count_;
+    thickLine(x1, y1, x2, y2, width);
+    if (count_ != first)
+    {
+        OverlayItem& item = items_[first];
+        item.fx1 = ends[0];
+        item.fy1 = ends[1];
+        item.fx2 = ends[2];
+        item.fy2 = ends[3];
     }
 }
 
@@ -230,6 +264,17 @@ void OverlayList::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
         item->y1 = y;
         item->fx1 = static_cast<float>(x);
         item->fy1 = static_cast<float>(y);
+    }
+}
+
+void OverlayList::pictureAt(std::span<const uint8_t> bytes, int32_t x, int32_t y, float fineX, float fineY)
+{
+    const size_t before = count_;
+    picture(bytes, x, y);
+    if (count_ != before)
+    {
+        items_[before].fx1 = fineX;
+        items_[before].fy1 = fineY;
     }
 }
 

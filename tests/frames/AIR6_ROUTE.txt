@@ -3,6 +3,8 @@
 # inside the view, allow-final of the final picture, that may differ from the original's beyond the two recordings'
 # noise; lowered as M6a's steps land (the AI aircraft, the trails and their picture, M6a steps 5 to 9), never raised.
 # 2026-12-21: M6a step 5: the AI aircraft drawn (without its state words), the trails not yet.
+# The final picture lacks the cockpit's radar screen (M6e step 6): its box's 17,157 pixels; and the 2 at the panel's
+# left edge ((0, 368), (1, 368)) that no picture covers, where the original keeps an older picture's.
 args --mission AIR6.MIS --steps 3200 --seed 1234 --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640,T@1200,T@2000
 allow 0
-allow-final 19768
+allow-final 17159

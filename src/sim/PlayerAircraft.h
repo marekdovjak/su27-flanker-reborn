@@ -112,7 +112,7 @@ enum CockpitFlag : uint16_t
 };
 
 // The warnings (.claude/docs/flight-model.md "The warnings"): warning n is bit 1 << n of `bits`, each with its sound
-// (audio) and its lamp (the cockpit's, M6e): 1 the master warning (a failure, the fuel low; it stays), 2 the caution
+// (audio) and its lamp (WarningLamp): 1 the master warning (a failure, the fuel low; it stays), 2 the caution
 // (the gear down too fast, near the ground, a departure, a radar's search seen), 3 a radar locked on (M6b), 4 a
 // missile launched at us (M6c); 2 to 4 end when their steps have run out. M clears them all.
 struct Warnings
@@ -143,6 +143,15 @@ struct Warnings
 
     uint16_t bits = 0;
     std::array<int32_t, 3> steps{}; // the caution's, the lock's, the launch's
+};
+
+// The warning panel's lamps past the failures' (bits 0..5, as Failure's) and the status lamps' (StatusLamp).
+enum WarningLamp : uint32_t
+{
+    kWarningLampFailures = 0x3F,
+    kWarningLampFlightControl = 0x20, // the flight control's failure too
+    kWarningLampLaunch = 0x2000,      // blinking: a missile launched at us
+    kWarningLampRound = 0x4000,       // blinking: the master warning, the caution or a radar locked on
 };
 
 // The radar warning (.claude/docs/sim.md "The radar warning"): its lamps (bit 0 a lock, 1..10 the directions around,
@@ -321,7 +330,13 @@ public:
     int32_t leadingEdgeTarget = 0;
     int32_t cobraPhase = 0;
     int32_t cobraRate = 0;
-    uint32_t lamps = 0;    // the status lamps (StatusLamp)
+    uint32_t lamps = 0; // the status lamps (StatusLamp)
+    // What only the cockpit's instruments show (scene.md "The instruments"): the warning panel's lamps (WarningLamp)
+    // and the switches' (the parts on, the moving ones blinking), the g-meter's marks (the least and the most load).
+    uint32_t warningLamps = 0;
+    uint32_t switchLamps = 0;
+    int32_t leastLoad = 0x80;
+    int32_t mostLoad = 0x80;
     uint32_t failures = 0; // the systems failed (Failure)
     uint16_t cockpit = 0;  // the cockpit's flags (CockpitFlag)
     int16_t ejections = 0; // of the flight (1 at most)

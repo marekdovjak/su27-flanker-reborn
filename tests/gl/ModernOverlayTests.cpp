@@ -3,7 +3,8 @@
 // list drawn on the hidden window's context: at 640 x 480 a rectangle and a level line on classic's pixels, a text's
 // glyphs traced, the parts outside the view black, the status line across a wide target; the cockpit's sides in 16:9
 // and 21:9 (pictures the test writes) the same in every pixel as the three pictures drawn as one, the sides covered,
-// and 4:3 unchanged.
+// and 4:3 unchanged; a lamp recolouring the panel's pixels at the pan's place, in 4:3 and beside the sides; a thick
+// line drawn once over its whole width.
 #include <doctest/doctest.h>
 
 #include "gl/GlTestContext.h"
@@ -12,6 +13,7 @@
 #include "render/modern/OverlayLayout.h"
 #include "render/modern/SkyBackdrop.h"
 #include "scene/FrameSnapshot.h"
+#include "scene/Instruments.h"
 #include "scene/Overlay.h"
 #include "scene/OverlayData.h"
 #include "scene/PoseSmoothing.h"
@@ -490,5 +492,82 @@ TEST_CASE("modern overlay: the cockpit's sides in 16:9 and 21:9 continue the pan
         cockpit.cockpit(*plain.list, false);
         REQUIRE(plain.capture(1440, 1080));
         CHECK(recorded.rgba == plain.rgba);
+    }
+}
+
+TEST_CASE("modern overlay: a lamp recolours the panel's pixels where the pan has it, in 4:3 and with the sides")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    static constexpr std::array<uint16_t, reborn::core::fixed::TrigTables::kSineEntries> kSine{};
+    static constexpr std::array<uint16_t, reborn::core::fixed::TrigTables::kArctangentEntries> kArctangent{};
+    const reborn::core::fixed::TrigTables trig{kSine, kArctangent};
+    const EdgeCockpit cockpit;
+    const data::FramePalette palette = overlayPalette();
+    for (const int32_t width : {1440, 1920})
+    {
+        CAPTURE(width);
+        Overlaid drawn;
+        REQUIRE(drawn.make(*context));
+        // The first warning lamp: columns 100 .. 119 and rows 300 .. 319 of the panel, all of its unlit colour there.
+        drawn.data->instruments.warningLamps[0] = {30, 32, 100, 300, 119, 320};
+        scene::OverlayList& list = *drawn.list;
+        // The panel looked down at: everything 100 rows higher.
+        scene::CockpitRecord& record = list.cockpit();
+        list.setCentre(0, -100);
+        list.setPart(scene::OverlayPart::Cockpit);
+        record.drawn = true;
+        record.start = 0;
+        record.state = list.state();
+        record.pictures = {cockpit.front, cockpit.leftSide, cockpit.rightSide, std::span<const uint8_t>{},
+                           std::span<const uint8_t>{}};
+        list.picture(cockpit.front, 0, 0);
+        list.setPart(scene::OverlayPart::None);
+        record.instrumentsStart = static_cast<uint16_t>(list.count());
+        record.instrumentsState = list.state();
+        record.inputs.warningLamps = 1;
+        record.trig.emplace(trig);
+        scene::InstrumentState state;
+        scene::chooseInstruments(list.state(), false, state);
+        scene::drawInstruments(list, *drawn.data, {}, record.inputs, false, trig, scene::SlipBalls::Stay, state);
+        record.instruments = state;
+        record.instrumentsEnd = static_cast<uint16_t>(list.count());
+        list.setCentre(0, 0);
+        REQUIRE(drawn.capture(width, 1080));
+        CHECK(drawn.renderer->overlayReport().sides == (width == 1920));
+        const modern::OverlayMapping mapping = modern::overlayMapping(width, 1080);
+        const auto at = [&](float x, float y)
+        { return drawn.pixel(static_cast<int32_t>(mapping.x(x)), static_cast<int32_t>(mapping.y(y))); };
+        CHECK(is(at(110.0f, 210.0f), palette[42], 2));
+        CHECK(is(at(101.5f, 201.5f), palette[42], 2));
+        CHECK(is(at(118.5f, 218.5f), palette[42], 2));
+        CHECK(is(at(97.0f, 210.0f), palette[40], 2));
+        CHECK(is(at(123.0f, 210.0f), palette[40], 2));
+        CHECK(is(at(110.0f, 223.0f), palette[40], 2));
+        CHECK(is(at(110.0f, 310.0f), palette[40], 2)); // where it lies without the pan
+    }
+}
+
+TEST_CASE("modern overlay: a thick line drawn once over its whole width")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Overlaid drawn;
+    REQUIRE(drawn.make(*context));
+    scene::OverlayList& list = *drawn.list;
+    list.state().colour = 41;
+    list.thickLine(200, 100, 260, 100, 2); // rows 100 and 101
+    list.thickLine(200, 200, 260, 200, 3); // rows 199 .. 201
+    REQUIRE(drawn.capture(640, 480));
+    const data::FramePalette palette = overlayPalette();
+    for (const int32_t row : {100, 101, 199, 200, 201})
+    {
+        CAPTURE(row);
+        CHECK(is(drawn.pixel(230, row), palette[41], 2));
+    }
+    for (const int32_t row : {99, 102, 198, 202})
+    {
+        CAPTURE(row);
+        CHECK_FALSE(is(drawn.pixel(230, row), palette[41], 30));
     }
 }

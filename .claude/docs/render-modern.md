@@ -401,7 +401,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the cockpit's pictures cover it.
 - **Lines and rectangles** as vectors: a line a quad around its ends' pixel centres, its length plus a pixel, its
   width (1, or the HUD's 2 and 3) a pixel across its run (rows when flatter than 45 degrees, columns when steeper,
-  the rasteriser's), a pixel more round it; the fragment's cover the box filter's on each axis (analytic, no
+  the rasteriser's; an instrument's thick line drawn once over its whole width, from its ends unrounded), a pixel more
+  round it; the fragment's cover the box filter's on each axis (analytic, no
   multisampling needed). A rectangle the box of its corners (columns both included, the last row not), solid. At 640 x
   480 a level line and a rectangle fill exactly classic's pixels.
 - **Texts and symbols** as outlines: each glyph (a font's character, a HUD symbol) traced once (`scene`'s
@@ -418,6 +419,13 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   composited premultiplied. Up to 6 kept, by their bytes, light, place, clip, target size and palette; a picture the
   list gives twice at the same place (the original draws a chosen one again) drawn once. In a window wider than 4:3
   the cockpit's pictures are drawn with their sides instead ("The cockpit's sides").
+  A picture that only moves (the attitude ball's tape) keeps its place among them and its indices, and is drawn into
+  its target again at its unrounded row.
+- **The instruments and the lamps** (`scene.md` "The instruments"; parts `Instrument`, `Lamp`): needles, bars, glyphs and
+  texts as above, at the frame's places (not moved with the HUD's anchor), from the latest step's values (the smooth
+  motion does not turn a needle). A lamp, which classic draws as its box's pixels of the unlit colour recoloured, is
+  that shape traced as a glyph (`colourGlyph` of the front picture, kept in the atlas) and drawn in the lit colour over
+  the smoothed panel; the unlit colours are the same in every light, so a shape is traced once.
 - **The HUD**: anchored at the nose: its items (part `Hud` and the world-bound parts) moved so the HUD's centre pixel's
   centre lies where the subject's axis 0 is projected (`noseOnOverlay`, half a pixel higher as the backdrop draws its
   horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the
@@ -450,8 +458,12 @@ consoles continuing the panel; the world shows above them (beside the canopy's t
 does through the front's. Wider than 8:3,
 beyond them is the world (drawn across the whole window: the view out of the canopy with no frame), and at the bottom
 the far ends' lower pictures where they lie. Looking up or aside, the parts of the sides no picture covers show the
-world, as the original's frame shows it above the panel. The instruments on the side pictures come with the
-instruments (M6e, **planned**: chosen with the widened clip as the pictures are).
+world, as the original's frame shows it above the panel.
+
+The instruments beside the panel: with the sides shown, the list's instruments are left out and drawn again from what
+the cockpit's record holds of them, chosen by the widened clip at the pan's offset (`chooseInstruments`), so a dial
+that the pan has moved past the 4:3 frame's edge shows its needle; the slip balls stand where the pictures so far moved
+them. All of the instruments lie on the front picture; the side pictures have none of their own.
 
 ## Drawing and capturing
 
@@ -521,7 +533,9 @@ line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560
 pitch, the nose's place against the backdrop's elevation 0). `tests/gl/ModernOverlayTests.cpp`: without a context the
 HUD's angles of axes as the simulation's and its attitude moved by a turn (its sine and arctangent tables made with
 `<cmath>`, so desktop only); with the context, at 640 x 480 a rectangle and a level line on
-classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; a picture whose glyphs start the atlas again
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; a lamp recolouring the
+panel's pixels where the pan has it, at 1440 x 1080 and beside the sides at 1920 x 1080; a thick line over its whole
+width once; a picture whose glyphs start the atlas again
 the same in every pixel as one from an empty atlas; the
 cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
 them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the

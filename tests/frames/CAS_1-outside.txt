@@ -1,7 +1,8 @@
 # CAS_1-outside: CAS_1.TRK played in the outside view F2 from step 0 (FM10), compared before step 702, where the
 # rockets leave (the released weapons: M6c step 5; `until` rises with them). The pictures' ratchet (verification.md
 # "The pictures' ratchet"), never raised. 2026-12-22, M6c step 9: 8 frames in the outside view. 3 pixels of the world
-# differ, at the aircraft in step 560's frame (not looked into yet).
+# differ, at the aircraft in step 560's frame: parts turned by the drawing's own random numbers, which go on with every
+# picture drawn, and the original drew other pictures before it (verification.md "M6c's references").
 args --play CAS_1.TRK --view outside
 until 702
 allow 3

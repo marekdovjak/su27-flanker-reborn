@@ -20,7 +20,7 @@ trigger's choice of a station, the keys' effects on them, the jammer's switch, w
 key handler (`sim.md` "The keys"), the autopilot's own step (`flight-model.md` "The controls and the autopilot"), the
 stations' loading (`sim.md` "The player's aircraft"), the weapons' objects and the hits (`weapons.md`), the sensors of
 the ground units and the sides' contacts (`sim.md` "A sensor's search"), the HUD's drawing (`scene.md` "The HUD"), the
-radar screen and the other instruments (M6e), the AI's own weapons and targets (M6b).
+other instruments' (`scene.md` "The instruments"), the radar screen (M6e), the AI's own weapons and targets (M6b).
 
 ## Key Files
 
@@ -124,7 +124,7 @@ route), 2 ВОЗВ (the return home), 3 ПОС (the landing).
 - **The runway lined up** (phase 2): the bank against the side offset (halved, within ±8,000) and the drift across the
   runway (the wind and the speed along the side axis, within ±`0x2580`), a quarter of their sum.
 - **The director**: its pitch half way to the wanted pitch less the aircraft's; its bank the wanted bank. The leg's
-  course (the HSI's pointer, M6e): the route's leg from the previous waypoint, else the runway's.
+  course (the HSI's pointer): the route's leg from the previous waypoint, else the runway's.
 
 The approach speeds are `FSIM.LBB`'s three tables of four (`data.md` "The weapons' and the avionics' tables"): the band
 by the height above the runway (above 350 m, 200 m, 50 m, lower; the flare the last), the table by the aircraft's empty

@@ -327,6 +327,53 @@ TEST_CASE("world (game): AIR1.TRK played: its controls each step, the flaps' key
     CHECK(world->clock == 739200u + 1500u);
 }
 
+TEST_CASE("world (game): the instruments' lamps and the g-meter's marks by the state")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the lamps are not looked at");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    const std::optional<std::vector<uint8_t>> bytes = readFile(gameDir() / "MISSION/AIR1.TRK");
+    REQUIRE(bytes.has_value());
+    data::Mission mission;
+    REQUIRE(mission.open(*bytes, data::MissionStart::Play) == data::MissionError::None);
+    auto world = std::make_unique<World>(g.data);
+    LoadOptions options;
+    options.groundStore = g.store.get();
+    options.aiStore = g.aiStore.get();
+    options.trailStore = g.trailStore.get();
+    REQUIRE(world->load(mission, options).error == LoadError::None);
+    PlayerAircraft& player = world->player;
+    CHECK(player.leastLoad == 0x80);
+    CHECK(player.mostLoad == 0x80);
+    // The failures' lamps and the flight control's; the round lamp blinks on the clock's 8, the launch's on its 4.
+    player.failures = uint32_t{kFailRadar} | kFailFlightControl;
+    player.warnings.set(Warnings::kCaution, 1000);
+    player.warnings.set(Warnings::kLaunch, 1000);
+    player.switches.on |= Switches::kChute;
+    int32_t round = 0;
+    int32_t launch = 0;
+    for (int32_t i = 0; i < 16; ++i)
+    {
+        world->beginFrame();
+        REQUIRE(world->step());
+        const uint32_t lamps = player.warningLamps;
+        CHECK((lamps & kWarningLampFailures) == (uint32_t{kFailRadar} | kWarningLampFlightControl));
+        round += (lamps & kWarningLampRound) != 0 ? 1 : 0;
+        launch += (lamps & kWarningLampLaunch) != 0 ? 1 : 0;
+        CHECK((player.switchLamps & Switches::kGear) != 0);
+        CHECK((player.switchLamps & Switches::kChute) == 0); // out while the caution lasts
+        world->endFrame();
+    }
+    CHECK(round == 8);
+    CHECK(launch == 8);
+    CHECK(player.leastLoad <= 0x80);
+    CHECK(player.mostLoad >= 0x80);
+}
+
 TEST_CASE("world (game): every track played to its end with its records")
 {
     if (kGameDir == nullptr)
