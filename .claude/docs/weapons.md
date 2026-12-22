@@ -291,7 +291,7 @@ with the target when it passes it.
 | 7 | BetAB-500, BRAB-25 | up to a damage of 100 `0x10D` (`0xE0`), above it `0x105` (`0x20`) | 16 |
 | 8 | ZAB-500 | `0x111` on height 0 along the weapon's nose (`0xA0`) | 16 |
 | 9 | OAB-25 | `0x105` (`0x20`), scaled by the radius / 100 | 16 |
-| 10 | an aircraft's crash (M6d) | at the source `0x10A` (`0x130`) and the fire `0x112` (`0x18`) scaled by 4 × its half length, moving with it without health | 14 |
+| 10 | an aircraft's crash ("An aircraft's crash") | at the source `0x10A` (`0x130`) and the fire `0x112` (`0x18`) scaled by 4 × its half length, moving with it without health | 14 |
 
 A scale of 1 or more is 0 (the model's own size). A piece has the hit object's velocity and a random part (three draws of
 the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 for a missile) and the drag `0xCCC`. Then:
@@ -338,6 +338,18 @@ among them), 1,024 destructions at once, 1,024 plumes in the world; what finds n
 **Left out** (M6d): what the original tells the network game (the explosion and the damage) and the debriefing (its
 events, the destroyed units' records), an aircraft's destruction.
 
+## An aircraft's crash
+
+**Built** 2026-12-22 (M6d step 1). **Verified** 2026-12-22: the AI's by `KVOTCHUR` (step 1,857; the whole track agrees).
+
+- **An AI aircraft** whose collision check meets anything (the ground, an object on it, another aircraft): `explode`
+  with the crash's warhead (`data.md`; SCE 1.5: kind 10, damage 100, radius 25 m) at its own position, where the check
+  put it, with no object hit; then it leaves its flight and is finished. The one it met is damaged only as anything near.
+- **The player**, when its step ends the flight (the result 2): it leaves its flight, and with the end codes 2 (crashed),
+  3 and 6 (collided) and 9 it explodes the same way; the damage to itself is 1,000. Then it is finished too.
+- Both lose their own health by it, so an aircraft's destruction is begun as well: 2 steps later it finds no aircraft of
+  that id and is done.
+
 ## The smoke plume
 
 **Verified** 2026-12-22: made and stepped as the original's own over 200,000 random states (x86), and in the recorded
@@ -347,8 +359,7 @@ finished when its object has left the world, or without one at the age `0x12C0` 
 
 ## What M6d adds
 
-An aircraft hit: the player's damage by parts and systems (its failures), an AI aircraft's destruction, the pieces and
-the crash's explosion (`KVOTCHUR`'s step 1,857), the ejection seat, the debriefing (`debrf.tmp` byte for byte).
+An aircraft hit: the player's damage by parts and systems (its failures), an AI aircraft's destruction, the pieces, the ejection seat, the debriefing (`debrf.tmp` byte for byte).
 
 ## The trace
 

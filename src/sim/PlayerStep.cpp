@@ -5,6 +5,7 @@
 #include "sim/Atmosphere.h"
 #include "sim/GameData.h"
 #include "sim/Ground.h"
+#include "sim/Hits.h"
 #include "sim/PlayerAircraft.h"
 #include "sim/World.h"
 
@@ -361,7 +362,16 @@ StepResult PlayerAircraft::step(World& world)
             result = regimeStep(world);
         }
     }
-    // (A flight ended: the outside view, the wreck's explosion: with the picture and the effects.)
+    if (result == 2)
+    {
+        // The flight is over: its wingmen go on without it, and a crash explodes. (The outside view: the picture's.)
+        leaveFlight(world);
+        if (world.flightEnd == kFlightCrashed || world.flightEnd == kFlightCollided ||
+            world.flightEnd == kFlightMidAir || world.flightEnd == kFlightEnd9)
+        {
+            explode(world, *this, pose.position, world.game.weapons.crashWarhead, nullptr);
+        }
+    }
     return result == 2 ? StepResult::FlightOver : result == 1 ? StepResult::Finished : StepResult::Going;
 }
 
@@ -405,7 +415,7 @@ void PlayerAircraft::masterModeButton(World& world)
 int32_t PlayerAircraft::update(World& world)
 {
     // The collision check at its countdown: a moving object met (it is looked for no more), or the ground or an object
-    // on it; the flight is over. (The crash's explosion: M6d.)
+    // on it; the flight is over (its step makes the crash's explosion).
     collision.countdown = static_cast<int16_t>(collision.countdown - 1);
     if (collision.countdown <= 0)
     {

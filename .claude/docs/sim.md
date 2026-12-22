@@ -823,7 +823,8 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   step), the wanted yaw and pitch rates held to `±0x1E` (the pitch's top the pitch limit). A mode's -1 ends its
   waypoint: the next (a loop's end with fuel back to its beginning; above `FM11` one flown off the route kept once),
   past the last the aircraft leaves its flight and is finished. The collision check when its countdown runs out ("The
-  collision check"): a hit leaves the flight and finishes it (its explosion: M6d). The aircraft velocity along the nose.
+  collision check"): a hit explodes with the crash's
+  warhead where it is (`weapons.md` "An aircraft's crash"), leaves the flight and finishes it. The aircraft velocity along the nose.
 - **The moves** (both **verified** against the original's): the older modes once a step after the objects, live flight
   (`FM15`) eight times a step: the position on by the velocity (live: the fine one, the pose's from it); the roll rate
   the wanted, the yaw and pitch rates halfway to the wanted (a half of 0 or -1 lands on it); the up axis rolled about
@@ -927,8 +928,8 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
   met and hit; not met, the count stays.
 - A look's counter at its end: 2 or less is 1, else 2 less.
 - **The player's** (**read**; the flags 7, the first check in its first step): a moving object met ends the flight as a
-  mid-air collision and is looked for no more; the ground or an object on it ends it as a collision. The crash's
-  explosion: M6d. A flight low over the map so reads its cells wherever it goes (`MapCells`'s limits hold the whole map).
+  mid-air collision and is looked for no more; the ground or an object on it ends it as a collision; its
+  step then makes the crash's explosion (`weapons.md` "An aircraft's crash"). A flight low over the map so reads its cells wherever it goes (`MapCells`'s limits hold the whole map).
 
 ## Trails
 

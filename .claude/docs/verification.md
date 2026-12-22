@@ -234,7 +234,7 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 | Flight | File | Mode | Steps | What it holds (**verified** 2026-12-21, read from the traces) |
 |---|---|---|---|---|
 | `AIR6` | `AIR6.TRK` | `FM10` | 7,789 | an AI Su-27 of the player's side (task 0) made at step 1 in the air, its route (waypoints 1..4), from step 1,545 its landing, gone at step 7,707 (its flight's end); the two landings' dropped drag chutes (kind `0xAE`): the player's at step 7,250, the AI's at 7,530; the track quits itself |
-| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player's group of four in the air: three AI wingmen in formation (mode 4) from step 0; at step 1,850 the fourth flies into the ground (mode 10, destroyed; its explosion's effects, M6d), the player's smoke at 5,446..5,854, the other two landing from steps 7,200 and 7,570 |
+| `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player's group of four in the air: three AI wingmen in formation (mode 4) from step 0; at step 1,850 the fourth flies into the ground (mode 10, destroyed; its explosion at 1,857), the player's smoke at 5,446..5,854, the other two landing from steps 7,200 and 7,570 |
 | `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | aerobatics with a wingman in formation from the runway (mode 4), its landing from step 5,030 |
 | `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: two pairs take off at steps 1 and 481 (a leader's take-off, its wingman's formation), the solo AI flies two points and leaves at step 62, the wingmen let go (mode 11) at 6,259; the player's side's Shilka; its two runs the same: a reference |
 | `SHIP1` | `SHIP1.TRK` | `FM10` | 3,624 | two ships, an early-warning radar (its side's contacts from step 0), two ground-alert pairs (task 4) taking off at steps 1 and 497; then M6b..d: the player's first missile at step 694 (M6c), the first air combat (mode 3) at 820, the ship's first target at 2,405 |
@@ -278,7 +278,7 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 - **This program today** (2026-12-22, M6a steps 6 and 8: the AI's take-off, landing, formation and the flight's
   messages; the trails):
   the player's own state agrees with the references wherever M6a's later objects do not touch it: `AIR6_ROUTE` and
-  `KVOTCHUR_TURNS` whole; `KVOTCHUR` to step 1,857, where its destroyed wingman's wreck and explosion are made (M6d);
+  `KVOTCHUR_TURNS` whole, `KVOTCHUR` too since M6d step 1 (its wingman's explosion at step 1,857);
   `AIR6` to step 57 and `AEROS_D` to step 772, where the navigation lets the autopilot's bank and pitch holds in (M6c,
   as `SWEEP1` at step 70): these two tracks are whole only with M6c's navigation. The AI aircraft, with the fields
   their later steps own noised (`trace-diff`'s noise: the player, the effects' kinds, the autopilot's three fields):
@@ -691,7 +691,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `T_FREEF_CLOCK` | the same with `T_FREEF.MIS` | the whole flight (3,200 steps) | none |
 | `T_FTOFF_PICTURES` | `T_FTOFF_CLOCK`'s and `--irregular-pictures 7` | the whole flight (3,200 steps) | none |
 | `AIR6` | `--play AIR6.TRK` | step 7,789 (**verified** 2026-12-22) | the whole track: the player's navigation from step 57 (M6c step 3), its drag chute dropped at step 7,250 and the AI aircraft's at 7,530 (M6c step 6); 7,802 steps against the original's 7,789 (its quit) |
-| `KVOTCHUR` | `--play KVOTCHUR.TRK` | step 1,857 (**verified** 2026-12-22) | step 1,857: the destroyed wingman's wreck and explosion (M6d); with the effects' kinds and the autopilot's fields noised the whole flight, the two landings with it; the player's navigation from step 1,990 (M6c step 3) agrees to the end |
+| `KVOTCHUR` | `--play KVOTCHUR.TRK` | the whole track, 9,766 steps (**verified** 2026-12-22) | none: the wingman that flies into the ground at step 1,850 and its explosion at 1,857 (its wreck, the hit, the fire and the flash: M6d step 1), the player's navigation from step 1,990 (M6c step 3), the other two wingmen's landings |
 | `AEROS_D` | `--play AEROS_D.TRK` | step 5,233 (**verified** 2026-12-22) | the whole track: the player's navigation from step 772 (M6c step 3), the wingman's take-off, formation, breaks and landing |
 | `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | the whole track, 13,535 steps (**verified** 2026-12-22) | none: the player's fire control in ДВБ, БВБ and ШЛЕМ with its radar's lock (M6c step 4), from step 4,993 the locked AI's draw every 33 steps on hearing of it (`sim.md` "AI aircraft", "The flight's messages"), the player's navigation's next mode at 6,122 (M6c step 3), the box test of an AI aircraft's collision check at 6,645 (M6c step 7) |
 | `SHIP1` | `--play SHIP1.TRK` | step 694, the six fields `fc.point*` left out from step 319 (`skip`; **verified** 2026-12-22) | step 694: the player's first missile flies (M6c). Left out: the ground radar's point, which the original computes only at the pictures that draw the radar screen, this program at every one (`avionics.md` "What verifies the fire control", open); before 694 every object (the units, their searches, the sides' contacts, `random.sim`, the two ground-alert pairs made and taking off: M6a steps 3, 4 and 6) and every other field of the fire control |

@@ -1088,14 +1088,15 @@ destruction" and "What M6d adds"):
 The boundary with M6b and M6c is M6c's above: when an aircraft is fired at is M6b's, the weapon M6c's.
 
 **The reference flights**: `KVOTCHUR` (a wingman into the ground at 1,850), `SWEEP1` (the player hit at 859 and 983, an
-engine on fire, its crash at 1,061), `SHIP1` (destroyed at 3,308, the crash at 3,500), `GATTACK4` (an AI destroyed at
-442), `CAS_3` (the player by its own bombs at 1,164). None reaches the destruction's last two stages (the explosion and
+engine on fire, its crash at 1,061), `SHIP1` (destroyed at 3,308, the crash at 3,500), `GATTACK4` (destroyed at
+442), `CAS_3` (destroyed by its own bombs at 1,164): each the player's. None reaches the destruction's last two stages (the explosion and
 the pieces): step 6 records one that does.
 
 The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 
 1. **The crash** (`sim`): the explosion where an AI aircraft or the player meets the ground, an object or an aircraft.
    Checked: `KVOTCHUR` whole; units. Docs: `weapons.md`, `sim.md`.
+   **Done** (2026-12-22): `KVOTCHUR` whole (9,766 steps, before 1,857).
 2. **An aircraft's destruction** (`sim`): its event's four stages (fire and plume, a trail, the explosion, the pieces),
    the AI's answer to it (its destroyed mode), a burning engine's trail. Checked: x86 over random scenes; the recorded
    hits of `SHIP1`, `GATTACK4`, `CAS_3`, `SWEEP1`. Docs: `weapons.md`, `sim.md`, `flight-model.md`.
