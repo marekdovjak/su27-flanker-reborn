@@ -3,11 +3,12 @@ reborn_add_library(sim
   SOURCES Ground.h Ground.cpp
     SimObject.h ObjectList.h ObjectList.cpp Events.h Events.cpp GameData.h GameData.cpp
     MapCells.h MapCells.cpp GroundObjects.h GroundObjects.cpp
+    UnitFire.h UnitChannel.cpp UnitMount.cpp GroundUnitSteps.cpp
     Airfields.h Airfields.cpp Stations.h Stations.cpp FlightGroup.h FlightGroup.cpp
     Atmosphere.h Atmosphere.cpp Engines.h Engines.cpp Controls.h Controls.cpp
     Aircraft.h Aircraft.cpp Collision.h Collision.cpp AiAircraft.h AiAircraft.cpp AiFlight.cpp AiModes.cpp AiPursuit.cpp
     Trail.h Trail.cpp MovingObject.h MovingObject.cpp Effect.h Effect.cpp
-    SmokePlume.h SmokePlume.cpp EjectionSeat.h EjectionSeat.cpp Hits.h Hits.cpp
+    DebriefingLog.h DebriefingLog.cpp SmokePlume.h SmokePlume.cpp EjectionSeat.h EjectionSeat.cpp Hits.h Hits.cpp
     Weapon.h Weapon.cpp Shell.h Shell.cpp DropBody.h DropBody.cpp GuidedBody.h GuidedBody.cpp
     TerrainAhead.h TerrainAhead.cpp WeaponStore.h WeaponStore.cpp
     Navigation.h Navigation.cpp

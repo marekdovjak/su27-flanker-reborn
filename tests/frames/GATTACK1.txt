@@ -1,12 +1,12 @@
 # GATTACK1: GATTACK1.TRK played (FM10), the whole track: the bombs falling in the views the track chooses, their
 # explosions, smoke and craters, the most in the chase view F7 behind each. Without the frames in the views F3 and F6
-# (M6e) and those in the outside view the track enters from them. The pictures' ratchet (verification.md "The pictures'
-# ratchet"), never raised. 2026-12-22, M6c step 9: the 12 frames the same.
+# (M6e). The pictures' ratchet (verification.md "The pictures' ratchet"), never raised. 2026-12-22, M6c step 9: the 15
+# frames the same.
 # `random`, `craters`: what the original's run 1 had before its pictures and its frames do not record, found by
 # reborn-headless --find-random (scene.md "The drawing's random numbers"): the explosions' and the smoke's random
 # corners and the craters' headings then come out the same as in the recording, so its world is compared alone.
 args --play GATTACK1.TRK
-without 240 320 400 480 560 640 720 800 880 960 1120 1360 1440 1520 2160
+without 240 320 400 480 560 880 960 1120 1360 1440 1520 2160
 random 1040 41633
 random 1200 75852
 random 1280 77462

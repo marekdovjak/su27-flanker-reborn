@@ -1,6 +1,5 @@
 # GATTACK4: the demo track GATTACK4.TRK played (FM10): an S-300 site over its search radar, its track radar and five
-# launchers, still objects (M6a's units; their fire M6b). 243: the units placed, the search radar's searches, the SAM
-# site's chances drawn for its contacts and the sides' contacts (M6a step 4); at step 243 the track radar's first
-# target (M6b).
+# launchers, still objects. Whole: the units placed, the searches, the SAM site's chances and the sides' contacts (M6a
+# step 4), its targets tracked, its launchers chosen and their launches at the player (M6b steps 1 and 2).
 args --play GATTACK4.TRK
-until 243
+until 515

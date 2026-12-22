@@ -154,7 +154,11 @@ The flight's first picture places the view before the first step's picture; the 
 
 - F1..F8, F10, F11 (only while the mission allows the view keys): the wanted view becomes the key's (F1 the cockpit
   or, the player gone, the outside view; F2 the outside view; F5 Outside+; F7 Chase+); its key again: the view's next
-  object (the cockpit's: nothing). F3, F4, F6, F8, F10, F11: **planned** (M6e); their keys do nothing yet.
+  object (the cockpit's: nothing). F3, F4, F6, F8, F10, F11: **planned** (M6e); their keys do nothing yet, but in a
+  track played the view keys after them are that view's (`Views::elsewhere`): the last view stays drawn and none of
+  them turns it, until a view this program has is chosen. **Verified** 2026-12-22 on `GATTACK4`: turned in F4, its
+  cockpit's look stays 0, which the seat made at step 442 tells the fire control; and on `GATTACK1`'s three frames in F2
+  after F6 (640, 720, 800), the original's pixel for pixel since.
 - The numpad (7 8 9 4 5 6 1 2 3 .), numpad * and /, NumLock, F9: the current view's command, the wanted view entered
   first.
 - A view key in a played `FM10` track does not switch at once: the next picture enters the wanted view.
@@ -865,7 +869,8 @@ A ground unit (`unitStateWords`; the original's units' `drawState`; **read** 202
 **verified** by the original's `Antenna_turn`): each antenna turned on a copy towards its aim by at most `0x100` a
 step since it last turned (at most `0x7F` steps; the heading the shortest way in 14 bits), its bit 0 set while it
 follows a target and cleared with the gun's `0x200` otherwise, its three words (bits, heading, pitch); without a
-target the aim is heading 0, pitch `0x1C7` (M6a: no unit has a target yet; the aims and the gun's bit come with M6b).
+target the aim is heading 0, pitch `0x1C7`. **Planned** (M6b step 10): the aims at a target; until then a mount with one
+keeps the search's aim with its bit 0 set.
 The side's word is the third of the side's kinds' tables (`data.md` "FSIM.LBB as data") at the unit's side.
 
 | Class | Words |
@@ -895,7 +900,7 @@ What a body in the air gives its model (`bodyStateWords`). **Verified** 2026-12-
 An object destroyed shows it by its kind and its cell's (`weapons.md`); no word of its own.
 
 The original's drawing writes the turned antennae back; the copies give the same words while the aim does not move
-(M6a). With M6b's aims the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
+(as today). With the aims at a target the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
 or the same stateless turn from the last picture's state.
 
 ## Tests

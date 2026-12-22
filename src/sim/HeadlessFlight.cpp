@@ -412,6 +412,8 @@ struct FlightRun::Parts
     Made<EffectStore> effectStore; // the same
     Made<WeaponStore> weaponStore; // the same
     Made<HitStore> hitStore;       // the same
+    // The same; only with FlightSetup::debriefing.
+    Made<DebriefingLog> debriefing;
     Made<World> world;
     LoadResult result;
     Made<KeptMapFiles> mapFiles;
@@ -773,6 +775,16 @@ bool FlightRun::open()
     load.effectStore = &*p.effectStore;
     load.weaponStore = &*p.weaponStore;
     load.hitStore = &*p.hitStore;
+    if (setup.debriefing != nullptr)
+    {
+        if (!p.debriefing.make(host))
+        {
+            logNoMemory(host);
+            p.failed();
+            return false;
+        }
+        load.debriefing = &*p.debriefing;
+    }
     load.seed = setup.seed;
     load.split =
         !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
@@ -1152,7 +1164,7 @@ FlightOutcome FlightRun::finish()
                      .view());
     }
     if (const uint32_t lost = world.hitsNotKept + world.destructionsNotMade + world.plumesNotMade + world.seatsNotMade +
-                              p.groundStore->passingNotMade;
+                              p.groundStore->passingNotMade + p.groundStore->reloadsNotMade;
         lost != 0)
     {
         host.log((Line() << std::string_view("Not made: ") << lost
@@ -1204,6 +1216,20 @@ FlightOutcome FlightRun::finish()
         p.outcome.traceSteps = p.recorder->stepCount();
         if (setup.traceHead != nullptr && !writeHead(p))
         {
+            return failed(p.outcome);
+        }
+    }
+    if (world.debriefing != nullptr)
+    {
+        if (world.debriefing->lost() != 0)
+        {
+            host.log((Line() << std::string_view("The debriefing could not keep ") << world.debriefing->lost()
+                             << std::string_view(" events: it is not the original's"))
+                         .view());
+        }
+        if (!world.debriefing->write(*setup.debriefing))
+        {
+            host.log("The debriefing cannot be written");
             return failed(p.outcome);
         }
     }
@@ -1290,7 +1316,7 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
         }
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
                           word == "--controls-from" || word == "--keys" || word == "--clock-from" ||
-                          word == "--pictures" || word == "--picture-steps";
+                          word == "--pictures" || word == "--picture-steps" || word == "--debriefing";
         const bool number =
             word == "--steps" || word == "--seed" || word == "--split" || word == "--irregular-pictures";
         if (!text && !number)
@@ -1316,6 +1342,7 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
                                        : word == "--clock-from"    ? arguments.clockFrom
                                        : word == "--pictures"      ? arguments.pictures
                                        : word == "--picture-steps" ? arguments.pictureSteps
+                                       : word == "--debriefing"    ? arguments.debriefing
                                                                    : arguments.controlsFrom;
             target = value;
             continue;
@@ -1410,10 +1437,12 @@ std::string_view flightArgumentsUsage()
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
            "both also [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]\n"
+           "    [--debriefing <file>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
+           "  --debriefing <file>  the debriefing (the original's debrf.tmp), written at the flight's end\n"
            "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its trace's)\n"
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"

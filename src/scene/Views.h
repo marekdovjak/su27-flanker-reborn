@@ -187,6 +187,10 @@ public:
     ViewKind f1 = ViewKind::Cockpit; // what F1 shows: the cockpit, or the outside view once the player is gone
     sim::ObjectHold subject;         // the aircraft whose cockpit is shown, or the seat its pilot is in
     bool followedPlayer = false;
+    // A track played is in a view this program does not have yet (F3, F4, F6, F8, F10, F11: M6e) and will be at the
+    // next picture: the last one stays drawn, but the keys are not its own, so they turn nothing.
+    bool elsewhere = false;
+    bool elsewhereWanted = false;
 
     ViewCamera camera{};
     // What the view's drawing writes for the picture's end: the eye's height and the g the palette fades by.
@@ -228,6 +232,7 @@ public:
     // The peek (numpad 0 held): the view and the cockpit's look before it.
     bool peekReady = true;
     ViewKind viewBeforePeek = ViewKind::None;
+    bool elsewhereBeforePeek = false;
     int16_t peekLookX = 0;
     int16_t peekLookY = 0;
     uint8_t peekState = 0;
@@ -237,6 +242,8 @@ private:
     void followPlayer(sim::World& world);
     bool playerGone(sim::World& world);
     void switchToWanted(sim::World& world);
+    // The wanted view is not the current one, or the current one is only still drawn (elsewhere).
+    bool switches() const;
     void enter(sim::World& world, ViewKind view);
     void leave(sim::World& world, ViewKind view);
     void command(sim::World& world, ViewKind view, uint8_t key);

@@ -1,0 +1,234 @@
+# The computer's opponents
+
+## Overview
+
+What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a ground unit's targets, fire channels, mounts
+and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
+flight. State: the ground units' fire is built (2026-12-22); the AI aircraft's part is **planned**, **read** 2026-12-22 from
+the analysis of the program, the places of the M6a code each part joins marked M6b there.
+
+## Scope
+
+Owns: when and at what a ground unit or an AI aircraft fires, the state it keeps for that, the modes 3 and 5 to 9 and 12
+of an AI aircraft, its answers to an attack, the attack orders, the wingmen's radio, the tail gunner. Does not own: a
+unit made, linked and its sensor's search (`sim.md` "Ground objects and units", "A sensor's search"), an AI aircraft's
+flight and its other modes (`sim.md` "AI aircraft"), the tables (`data.md` "The ground unit types", "The aircraft types'
+AI numbers"), the weapons once fired (`weapons.md`), what the player's own avionics do (`avionics.md`), the drawing of
+the units' and the turret's state words (`scene.md` "The model's state words").
+
+## Key Files
+
+- `src/sim/UnitFire.h` — a fire channel with its targets, a weapon mount, a mount's reload; `src/sim/UnitChannel.cpp`,
+  `src/sim/UnitMount.cpp` — what they do.
+- `src/sim/GroundUnitSteps.cpp` — a combat unit's and a SAM site's scan and step (`GroundObject` of
+  `src/sim/GroundObjects.h`).
+- `tests/unit/sim/UnitFireTests.cpp` — their tests on hand-worked values.
+- `src/sim/AiAircraft.h`, `src/sim/AiAircraft.cpp`, `src/sim/AiModes.cpp`, `src/sim/AiPursuit.cpp`,
+  `src/sim/AiFlight.cpp` — the AI aircraft, its modes, the pursuit, the blocks of its flying.
+- `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
+
+Units: 32 world units are a metre, a step 1/16 s, a cosine 2.14, a range `>> 8` 8 m.
+
+## A ground unit's fire
+
+A combat unit directs its own mounts by its own fire channels; a SAM site directs the launchers of its system by the
+first fire channel of each of its radars.
+
+**Read** 2026-12-22, built the same day. **Verified** 2026-12-22 by flights that agree whole with the original's
+(`verification.md` "M6b's references"), each step's `unit.*`, the shells, the missiles and `random.sim`:
+
+- a SAM site: `GATTACK4` (`FM10`, five launchers) and `T_S300` (`FM10`, 9,833 steps: the player and its missiles taken as
+  targets, several slots at once, freed and taken again, four launches, the launcher empty to the end);
+- a combat unit with a gun: `ROCKETS` (`FM11`: its scan, its channel, its mount and its aim, two bursts with their
+  pauses, the target let go) and `ROCKETS_LIVE` (`FM15`: two units' targets taken and let go, no shot).
+
+Only **read**, with tests on hand-worked values (`UnitFireTests.cpp`): a combat unit's launchers, the choice among several
+mounts, the reload, the cones and the sides, a slot of another unit's mount. No test runs the original's own routines of
+this section (x86): open.
+
+### The targets of a fire channel
+
+A channel holds up to its radar type's number of targets (at most 6), each in a **slot**: the target (a counted
+reference), how long it is still held as seen, whether it is tracked, the missile flying to it, the mount or launcher
+that fires at it with that mount's unit's id (its owner), a phase and the phase's timer. The first target aims the
+channel.
+
+- **A slot set** to a target, or freed: its missile, if any, is told that its guide lost it (message 2) and let go; no
+  mount, no owner, phase 0, timer 0, not seen yet.
+- **The aim**: from the unit to the first slot's target; each later target within 60° of that adds the *first* one's
+  direction again, a half of it (a quarter when the target is no longer one, kind flag 8), then made a unit vector: so
+  the aim stays on the first target (the original's slip). Without a target none.
+- **The track**, every `0x20` steps, with an aim: the player's aircraft, alive, of another side, nearer than half the search
+  range of a radar (type flag `0x10`) and within 2° of the aim, is told of the emission (message 4 with the radar's
+  warning kind). Then each slot's target: seen by the track's numbers (no elevation asked, the jamming left out) and
+  within the beam of the aim it is seen for the type's hold time, else that time less `0x20`; while it is above 0 a radar
+  tells the target it is locked (message 1), after it (or for a target no longer one) the slot is no longer tracked. A
+  missile that has gone off is let go.
+- **A contact offered** (`engage`): with a free slot it is taken when the search's numbers see it (elevation asked, the
+  jamming counted) and it lies within the beam of the aim, or when the channel has no aim yet. A target already held
+  within 2° of its direction: not taken, and the contact is told of the emission. Taken, it goes into the first free
+  slot. (A channel whose type holds no target: the original writes before its first slot, this program takes nothing.)
+
+### A combat unit
+
+- **The scan** (after a sensor's search with contacts): each slot whose timer ran below 0 is freed (its mount's target
+  cleared when the mount is its own, or in files before `FM12`), any other strikes its target from the contacts. Each
+  contact left, by the draw of `sim.md`, goes to the first channel with a free slot whose hand-off range (its low bit
+  left out) is beyond the contact's distance (`>> 15`), else to the last channel with a free slot when its radar type is
+  the last channel's and twice that range is beyond it.
+- **The step**, with health: the scan, the channels' tracks, the launch delay counted down to -1, then each slot with a
+  target:
+  - no longer tracked: its mount's target cleared (its own, or before `FM15`), the slot freed;
+  - above `FM12` a slot whose mount another unit owns is left alone;
+  - **phase 0**, a mount chosen: among the mounts this channel's radar type directs, the first ready one (rounds, no
+    target) whose reach (its low bit left out) is beyond the distance `>> 15`, with those of the same reach after it; none:
+    the last ready one within twice its reach, with those of the same reach before it. Of these the nearest to the target
+    by its place on the unit (each candidate's place taken off the same vector, one after another: the original's slip).
+    It is given the target; phase 1. None: the slot freed;
+  - **phase 1**, it fires ("A mount's fire", guided by the unit): fired, phase 2 for the steps the shot says, the slot
+    keeping the missile; else after `0xA0` tries phase 3 with the timer 0;
+  - **phases 2 and 3**: the timer counted down (below 0 the next scan frees the slot).
+
+### A SAM site
+
+As a combat unit with these differences:
+
+- The contacts are its search radar's, or its side's (`sim.md`); each goes to the first radar with a free slot that takes
+  it. A slot's mount is cleared when its own or in files before `FM15`.
+- A radar no longer in the world: all its slots are freed and it is let go.
+- **Phase 0**: the nearest ready launcher to the *radar* (100 km; a launcher no longer in the world is let go).
+  **Phase 1**: the launcher gone: phase 0 again; else it fires guided by the radar. **Phase 2**: after `0x31` steps the
+  launcher's target is cleared, so it can take another while its missile flies; the timer less `0x30`, phase 3.
+
+### A mount's fire
+
+Given a target: its countdown `0x18`. Each try counts it down by 1; the closing speed and the aspect are the target's
+velocity and nose along the line to it. By its type (bit 0 of its reach) a gun or a missile:
+
+- **A missile** leaves only at a clock whose low 4 bits are 0, with the countdown below 0 and the unit's launch delay not
+  above 0, at a target that is still one. Its reach: `shot range - closing x f`, f from the aspect (`|1 - aspect/2|`); for a
+  shot range from `0x753` `(range/3 x f) x 2`, even. The distance (`>> 8`) must lie between the type's shortest range and
+  the reach. Its time of flight is the distance over (the mean speed less the closing); at `0x70` or less it counts
+  `0x50`; longer, no launch while the target is so low that it would be lost before (its height `>> 6` + `0x50` below the
+  time, and the time below the aspect's and the distance's sum).
+  It leaves from the mount's place and its muzzle's length along the aim, straight up for a guidance word with bit 4; with
+  its trail (colour 15, kind 3); a round less, the last one starts the reload; the unit's launch delay `0x10`. The slot
+  then waits: the mean speed `>> 5`, the skill's delay (`skill << 5`) and the time of flight, at least the type's delay.
+- **A gun** fires with the countdown below 0 and an aim: every weapon's interval a shell, 16 to a burst, each a bit
+  higher than the last (the aim's y by `(n % 5) x 4 - 8`), living the time of flight and 3 steps. Beyond the weapon's far
+  range the burst starts over. After a burst: the rounds less the burst's shells, at 0 the reload; the pause the type's
+  delay and the skill's, which the slot waits.
+- **The gun's aim**: the lead (`weapons.md` "Shells and rockets") from the muzzle, never below the horizon; none above
+  the type's highest elevation, on the side the mount is kept off, or within its cone of the nose (for a negative one: of
+  the tail). The cone is the length of the difference of the two unit vectors in 16 bits: opposite its middle, near twice
+  a unit vector, it wraps below 0 and the gun does not fire there either (the original's slip).
+- **A missile's aim**: at the target's place after `distance >> 13` steps of its velocity (x and z alone), none below that
+  distance; held between the type's elevations, off its side and out of its cone.
+- **The reload** is an event after the mount type's time: full again if the unit is still there. A gun fires on
+  meanwhile, its rounds below 0, and asks for another after each burst (this code: at most 1,024 waiting at once, more
+  counted and logged at the flight's end).
+- **The picture**: a channel and a mount with a target turn their antennae onto their aims, at most `0x100` a tick of the
+  clock (**planned**, M6b step 10: today they stay at rest); a missile leaving switches its round's bit, a gun firing
+  sets bit `0x200` (`scene.md`), which the original's drawing puts out and here the unit's next step.
+
+## An AI aircraft's target and weapons
+
+**Planned**, **read** 2026-12-22.
+
+- **The radar modes**: six, a table of `FSIM.LBB` at `0x47BB00` (`0x10` bytes each: the steps between two checks, the
+  search's and the track's cone, the search's and the track's range `>> 8`): 0 the MiG-31's radar (`0x2001`), 1 the
+  fighters' (`0x1001`), 2 the other radars and every radar in `FM10` files, each beyond 10 km; within it 3 (type flag
+  `0x200`) or 4; 5 without a radar.
+- **A search** (`findTarget` without an attacker): the nearest enemy aircraft (kind flags 2 and 8) above 15 m that no
+  member of its flight has as its target: within 100 km for the tasks intercept and ground alert when its side has
+  contacts (70 km without), 25 km for any other task; for one just hit 25 km with contacts, 10 km without. Without
+  contacts one more than about 50° off the nose only within 15 km (above `FM11` with a radar: within the mode's search
+  range taken as world units, so hardly ever: the original's slip); a tail gunner looks all round.
+- **An answer** (with an attacker): its distance and up to 16 km more (none dead astern, all of it ahead) must be at most
+  12 km (14 km handed on, 4 km for a track; 5 km more for the player from `FM15`); a target ordered always.
+- **The lock and an air-to-air missile**, at the radar mode's checks: a target in the search's range and cone, alive,
+  faster than `0x28` and in sight is painted (message 3) or, within the track's range, locked by a draw of the skill's
+  shift + 1; the lock grows by `0x18` every `0x18` steps with the lock's message (1), and is lost (2) outside the
+  track's range, its cone, below 400 m or out of sight. A lock older than `0x20` steps with no missile of its own in
+  flight launches the missile that reaches, `(range / 4) x (3 - aspect) - range rate`, of the shortest range; never
+  station 0 (the original's slip). It then waits its time of flight, `0x70` to `0x3C0` steps.
+- **The gun**: within 800 m, every 4th step a shell along the lead from the gun's place, every 32nd the lock's message.
+- **At the ground**: a missile in its range and cone with the wings level after its delay; rockets nearly ahead between
+  their two ranges, a pair of stations in turn, the nose turned onto the lead for the shot alone. The weapon `0x489`
+  drops decoys with it.
+
+## An AI aircraft's modes that fight
+
+**Planned**, **read** 2026-12-22. Every one ends its waypoint as the others do (`sim.md` "AI aircraft").
+
+- **Air combat** (3): phase 1 the route with a search every `0xA0` steps; a target found is taken with an air-to-air
+  missile, in a flight offered from its tail up to each member without one (`0xE`, attack). 2 the altitude unlocked, the
+  missile selected. 3 while the target lives: the manoeuvre chosen (`sim.md` "The pursuit"), within 800 m the gun, else a
+  missile; its missile's time of flight over, 2 again; every 128 steps a flight's top leader hands a target within 10 km
+  to the nearest joined wingman with a missile or within 4 km of it. The target gone, beyond 4.5 km without a missile
+  or below 7 m: 4 the lock and the target dropped, level off, `0xF` (free) to its top leader; before `FM12` a waypoint
+  back. 5 done as the manoeuvre ends.
+- **A bombing or anti-ship attack** (5) **and a missile attack** (6): 1 level off; 2 every `0x70` steps a leader lets
+  its flight go back to the route first (`0xA`); then the nearest ground object to the waypoint within 10 km, claimed,
+  or the waypoint; without a weapon it gives up. 3 the turn to it, 4 the climb to the attack's height (above `FM11` the
+  bombs' aim scattered by the skill), 5 the run, 6 the run once more, 7 the nose on the aim until the release by the
+  bombs' fall, the bay open, 8 the releases, 9 the end: `0xF` to its top leader.
+- **Rockets** (7): 1 the route; 2 the target as above, within 3 km; 3 the weapon; 4 the pursuit and the fire while it
+  lives; 5 and 6 as an attack's end.
+- **Anti-radar** (8): the route; a radar's emission (4) from an enemy ground unit makes it a target of mode 7.
+- **The AWACS** (9): every 128 steps each moving object of kind flag 8 beyond 10 km and within its radar's reach (400 km
+  by the target's size), neither slow (`0x1E`) nor too fast (`0x7D0`), one below it not flying across, is reported to its
+  side's contacts, then the route.
+- **A ground target's claim**: a claimed object is found by no other attacker; an event every `0x40` steps frees it when
+  either is gone, the attack's end after its hold time. The answer to an attacker on the ground claims it for itself
+  (the original's slip).
+- **A missile evaded**: message 7 (launched), and each step while its threat lives. A leader within 500 m is told in its
+  place. It keeps fighting an aircraft while its own missile flies or within 5 km, and a ground unit without a missile of
+  its own in flight (above `FM12` not in mode 7, or once locked), then only drops its decoys; else the **missile
+  defence** (12): the types below class 4 turn straight away; the others split by their place in the flight into turns
+  across the missile's way, level or climbing, two to each side (alone a drawn one), then drag and beam in turn, `0x140`
+  steps each, with decoys after a drawn delay; the missile gone, the nearest enemy within 10 km is fought (mode 3).
+- **An attack answered** (1 locked, 8 tracked, 6 hit, `0x12`; `0x11` handed on), in `FM10` files by the draw `sim.md`
+  has. A wingman's, or one handed on, goes to its flight: a moving attacker to the first joined member with an
+  air-to-air missile and those before it within 4 km of it (`0xE`), one on the ground to the first with an anti-radar
+  missile. Its own is answered with fuel by a type of class 4 or more, not busy: one on the ground attacked (mode 7); a
+  moving one fought (mode 3, phase 2) when it has no target, or an AI of a lower class with no missile of its own
+  flying at it, and a missile or the attacker within 4 km; else a top leader hands it to its wingman (`0x11`).
+- **Free again** (`0xF`): the top leader sends the wingman (`0xE`) at the nearest enemy aircraft within 10 km when it has
+  a missile or is within 4 km of it (in `FM10` files under an AI leader at the leader's own target), else back (`0x9`).
+  The original asks (`FM10`) and changes the leader's stations in place of the wingman's (its slip).
+- **An attack order in a formation** (its flight flag `0x10`): the formation broken off for `0x60` steps, then its target
+  fought (mode 3, phase 2) or attacked (mode 7, phase 3); without one the route.
+
+## The player's orders, the radio and the tail gunner
+
+**Planned**, **read** 2026-12-22.
+
+- **[ and ]** (with a flight): [ with the radar searching in ДВБ, or either with the EOS searching: its current contact,
+  if an enemy, is given to the flight's last joined member (`0xE`). Else the nearest enemy aircraft its side's radars have
+  seen, above 15 m within 15 km, ahead with [ and behind with ]: first one no member has as its target, then any; the
+  nearest joined member with a missile (or within 4 km of it) is sent. None: Negative.
+- **The radio**: three places for the members of the player's flight; a member's message shown `0x50` pictures, a new one
+  only over an old one or one of no lower number; 17 texts from `FSIM.LBB` (`0x464090`); the picture shows them in three
+  boxes 213 pixels wide at its top, unless M with a modifier turned them off. The messages a wingman passes on to the
+  player say it too: a lock (Spike from the air, Spike Mud from the ground), a launch, a hit, an enemy tracking it (Tally
+  Ho!).
+- **The tail gunner** (type flag `0x40`: four heavy types): it searches with its radar's countdown within 1 km; within
+  800 m and behind (`-0x376C`) it fires its gun, beyond 1.4 km or after `0xA0` steps it searches again. Its turret's words
+  (26, 27) aim at the target when it is behind (below `-0x2923`).
+
+## By the file's version
+
+**Read** 2026-12-22, each **planned** with its part (what M6a and M6c ask: `sim.md` "Live flight's branches"):
+
+| Where | What changes |
+|---|---|
+| a combat unit's slots | another unit's mount cleared: by the scan before `FM12`, by the step before `FM15`; above `FM12` another's slot left alone |
+| a SAM site's slots | another's launcher cleared before `FM15`; above `FM12` another's slot left alone |
+| the search and the answer | the radar mode beyond 10 km (2 in `FM10`); the reach off the nose above `FM11`; 5 km more for the player from `FM15` (its flag) |
+| the lock | the mode chosen by the radar's kind above `FM11`, else 2 |
+| air combat | the flight asked: in `FM10` only the joined; the target gone: a waypoint back before `FM12` |
+| attacks | the bombs' scatter above `FM11`; the rockets' missile time; the waypoint kept by an errand above `FM11` |
+| evade | up to `FM11` a launch only drops decoys; nothing in mode 12 up to `FM12` |
+| attacks answered | the draw in `FM10` alone; an attack on the ground is busy up to `FM12` |
+| free again | the leader's target and stations in `FM10`; the player's top leader known by its flag (`FM15`) |

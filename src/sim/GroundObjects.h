@@ -1,8 +1,8 @@
 // The mission's ground objects and units (.claude/docs/sim.md "Ground objects and units"): a ground object placed
 // from its unit record in its map cell, a ground unit of a type of FSIM.LBB by its class (a combat unit, a launcher, a
 // radar of four kinds, a SAM site over a system's radars and launchers) with its sensor, fire channels and weapon
-// mounts, their steps as far as M6a builds them; the target marks (.claude/docs/sim.md "The mission's targets, hits
-// and craters").
+// mounts (sim/UnitFire.h), their steps (sim/GroundUnitSteps.cpp); the target marks (.claude/docs/sim.md "The mission's
+// targets, hits and craters").
 #pragma once
 
 #include "data/GroundUnitTypes.h"
@@ -10,6 +10,7 @@
 #include "sim/Events.h"
 #include "sim/MapCells.h"
 #include "sim/SimObject.h"
+#include "sim/UnitFire.h"
 
 #include <array>
 #include <cstddef>
@@ -31,42 +32,11 @@ enum class GroundClass : uint8_t
     SamSite,           // no kind, no health: links the radars and launchers of its system and directs them
 };
 
-// The turning part of a unit's model: its state words (bits: tracking 1, a launcher's missiles 0x1FE, a gun firing
-// 0x200; heading; pitch) and the clock it last turned at. The picture turns it (M6a step 9).
-struct Antenna
-{
-    uint16_t bits = 0x1FE;
-    int16_t heading = 0;
-    int16_t pitch = 0;
-    int16_t clock = 0;
-};
-
 // A search radar or sight.
 struct UnitSensor
 {
     uint8_t type = data::kNoRadarType; // its radar type
     int32_t countdown = 0;             // steps to the next search
-    Antenna antenna{};
-};
-
-// A fire channel: a radar that tracks up to its type's targets at once (the targets: M6b).
-struct UnitChannel
-{
-    uint8_t type = data::kNoRadarType;
-    int32_t countdown = 0; // steps to the next track
-    int32_t slots = 0;     // the targets it holds at once (its type's)
-    Antenna antenna{};
-};
-
-// A weapon mount: a launcher or a gun (its targets and fire: M6b).
-struct UnitMount
-{
-    uint16_t mount = 0; // its mount in the tables (data::GroundUnitTables::mounts)
-    int32_t rounds = 0;
-    int32_t countdown = 0; // steps to its next try
-    int32_t wait = 0;
-    int32_t burst = 0;
-    uint16_t target = 0; // its target's id
     Antenna antenna{};
 };
 
@@ -104,7 +74,7 @@ public:
         return unitClass == GroundClass::Combat || unitClass == GroundClass::SamSite;
     }
 
-    // Its record as read (the debriefing writes it back, M6d).
+    // Its record as read (a flight saved as a mission writes it back, M9).
     data::UnitRecord record{};
     int32_t heading = 0;  // the record's (14 bits a turn)
     int16_t claimEnd = 0; // an attacker's claim on it as a target (M6b): 0 free
@@ -120,7 +90,7 @@ public:
     GroundClass unitClass = GroundClass::Object;
     uint8_t type = 0;       // its ground unit type
     int32_t skill = 0;      // the record's skill as the load drew and held it (0 for a combat unit)
-    int32_t skillDelay = 0; // skill << 5 (M6b: added to a mount's countdown after each round)
+    int32_t skillDelay = 0; // skill << 5: added to a mount's countdown after a launch or a burst
     UnitSensor sensor{};
     // Its fire channels and mounts in the world's lists (World::unitChannel, World::unitMount).
     uint16_t firstChannel = 0;
@@ -140,9 +110,22 @@ public:
 private:
     StepResult combatStep(World& world);
     StepResult samSiteStep(World& world);
-    // The search's contacts and the chance each is taken (CombatUnit_scan, SamSite_scan).
+    // The search's contacts: those that are no channel's target yet each given to one, by chance.
     void combatScan(World& world);
     void samSiteScan(World& world);
+    // The channel a contact at `distance` (>> 15) goes to; null: none.
+    UnitChannel* channelFor(World& world, int32_t distance);
+    // A combat unit's mount for its channel's target; false: none ready.
+    bool chooseMount(World& world, uint8_t radarType, ChannelTarget& target);
+    // The target's place emptied, its mount or launcher free again when this one chose it or the file is older than
+    // `sharedBefore`.
+    void freeTarget(World& world, ChannelTarget& target, data::MissionVersion sharedBefore);
+    void combatTargetStep(World& world, const UnitChannel& channel, ChannelTarget& target);
+    // A SAM site's targets, one after another; a radar no longer in the world is let go, its places emptied.
+    template <typename Visit>
+    void eachSiteTarget(World& world, Visit visit);
+    void siteTargetStep(World& world, GroundObject& radar, ChannelTarget& target);
+    bool chooseLauncher(World& world, const GroundObject& radar, ChannelTarget& target);
     void link(World& world);
 };
 
@@ -157,6 +140,8 @@ struct GroundStore
     static constexpr size_t kMaxMounts = 2048;
     // The map's own objects held at once: one of a query's, the aim point's, a missile's target, each destruction's.
     static constexpr size_t kMaxPassing = 1024;
+    // The reloads waited for at once (a gun fires on while it waits and asks for another).
+    static constexpr size_t kMaxReloads = 1024;
 
     // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
     void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
@@ -180,6 +165,8 @@ struct GroundStore
     std::array<GroundObject, kMaxPassing> passing{};
     size_t passingCount = 0;
     uint32_t passingNotMade = 0;
+    std::array<MountReload, kMaxReloads> reloads{};
+    uint32_t reloadsNotMade = 0;
     bool full = false; // an object, channel or mount found no room (the load fails)
 };
 

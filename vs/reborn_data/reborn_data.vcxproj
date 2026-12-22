@@ -168,6 +168,8 @@
     <ClCompile Include="..\..\src\data\FrameManifest.cpp" />
     <ClInclude Include="..\..\src\data\Mission.h" />
     <ClCompile Include="..\..\src\data\Mission.cpp" />
+    <ClInclude Include="..\..\src\data\Debriefing.h" />
+    <ClCompile Include="..\..\src\data\Debriefing.cpp" />
     <ClInclude Include="..\..\src\data\TrackSteps.h" />
     <ClCompile Include="..\..\src\data\TrackSteps.cpp" />
     <ClInclude Include="..\..\src\data\Map.h" />

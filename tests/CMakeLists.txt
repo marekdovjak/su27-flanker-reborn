@@ -50,6 +50,7 @@ add_executable(reborn_unit_tests
   unit/sim/AiAircraftTests.cpp
   unit/sim/GroundObjectsTests.cpp
   unit/sim/SensorsTests.cpp
+  unit/sim/UnitFireTests.cpp
   unit/sim/NavigationTests.cpp unit/sim/FireControlTests.cpp
   unit/sim/WorldGameTests.cpp
   unit/sim/KeysTests.cpp
@@ -58,6 +59,7 @@ add_executable(reborn_unit_tests
   unit/sim/WeaponsTests.cpp
   unit/sim/EjectionSeatTests.cpp
   unit/sim/HitsTests.cpp
+  unit/sim/DebriefingTests.cpp
   unit/sim/HitsGameTests.cpp
   unit/sim/FlightModelTests.cpp
   unit/data/TraceKeysTests.cpp
@@ -238,13 +240,15 @@ if(TARGET trace-diff)
   trace_diff_test(dump-cut 0 "Steps: .*7 steps .0..6., cut short: the game ended the flight" --dump cut.trace)
 
   # M2's gate: the reference flights, each recorded twice by the original, the same under trace-diff and the flight's
-  # noise list (verification.md "The reference flights"); M6a's and M6c's references the same way ("M6a's references",
-  # "M6c's references"). Local material in REBORN_TRACES_DIR, never committed; without the folder each test is reported
-  # as skipped.
+  # noise list (verification.md "The reference flights"); M6a's, M6c's and M6b's references the same way ("M6a's
+  # references", "M6c's references", "M6b's references"). Local material in REBORN_TRACES_DIR, never committed; without
+  # the folder each test is reported as skipped.
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS
       AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
       AIR6_LANDING SHIP1_LIVE
-      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE)
+      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE
+      ROCKETS ROCKETS_LIVE T_S300 SWEEP3 OUCH T_DSHIP PGM_1 T_A2A SWEEP1_LIVE
+      S_LEAD_LIVE SWEEP4_LIVE)
     add_test(NAME reference-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:trace-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferencePair.cmake)
@@ -451,7 +455,9 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   foreach(flight AIR1 SWEEP1 T_FTOFF_CLIMB T_FREEF_TURNS T_FTOFF_CLOCK T_FREEF_CLOCK T_FTOFF_PICTURES
       AIR6 KVOTCHUR AEROS_D SHOW_96 SHIP1 GATTACK4 AIR6_ROUTE KVOTCHUR_TURNS
       AIR6_LANDING SHIP1_LIVE
-      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE)
+      CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT AIR6_NAV CAS_1_LIVE PINPOINT_LIVE
+      ROCKETS ROCKETS_LIVE T_S300 SWEEP3 OUCH T_DSHIP PGM_1 T_A2A SWEEP1_LIVE
+      S_LEAD_LIVE SWEEP4_LIVE)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
@@ -466,6 +472,29 @@ if(TARGET reborn-headless AND TARGET trace-diff)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
       set_tests_properties(app-sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
     endif()
+  endforeach()
+endif()
+
+# The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte; the ones
+# the gate does not hold to their end, the events before its step (debriefing.md "Tests"). Skipped without the files.
+if(TARGET reborn-headless)
+  add_executable(reborn_debriefing_check tools/DebriefingCheck.cpp)
+  target_link_libraries(reborn_debriefing_check PRIVATE reborn::data)
+  reborn_compile_options(reborn_debriefing_check)
+  set(whole AIR1 AIR6 KVOTCHUR AEROS_D SHOW_96 CAS_1 CAS_2 CAS_3 GATTACK1 GATTACK2 GATTACK3 PINPOINT
+      T_FTOFF_CLIMB T_FREEF_TURNS T_FREEF_CLOCK T_FTOFF_CLOCK AIR6_ROUTE KVOTCHUR_TURNS AIR6_LANDING AIR6_NAV
+      CAS_1_LIVE PINPOINT_LIVE)
+  foreach(flight ${whole} SWEEP1 SHIP1 GATTACK4 SHIP1_LIVE)
+    set(part 0)
+    if(NOT flight IN_LIST whole)
+      set(part 1)
+    endif()
+    add_test(NAME debriefing-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DCHECK=$<TARGET_FILE:reborn_debriefing_check>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight} -DPART=${part}
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/debriefing
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/DebriefingFlight.cmake)
+    set_tests_properties(debriefing-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Debriefing skipped:")
   endforeach()
 endif()
 
@@ -573,6 +602,8 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-press-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-trace-no-flight COMMAND reborn --trace a.trace)
   set_tests_properties(app-trace-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
+  add_test(NAME app-debriefing-no-flight COMMAND reborn --debriefing a.tmp)
+  set_tests_properties(app-debriefing-no-flight PROPERTIES PASS_REGULAR_EXPRESSION "need a flight")
   add_test(NAME app-mission-no-steps COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless)
   set_tests_properties(app-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
   add_test(NAME app-play-seed

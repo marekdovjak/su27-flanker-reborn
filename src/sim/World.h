@@ -6,6 +6,7 @@
 #include "data/Mission.h"
 #include "sim/AiAircraft.h"
 #include "sim/Airfields.h"
+#include "sim/DebriefingLog.h"
 #include "sim/Effect.h"
 #include "sim/Events.h"
 #include "sim/FlightGroup.h"
@@ -87,6 +88,9 @@ struct LoadOptions
     // kept, no ground object is destroyed, no smoke plume and no ejection seat is made (each counted in
     // World::hitsNotKept, destructionsNotMade, plumesNotMade and seatsNotMade).
     HitStore* hitStore = nullptr;
+    // What the flight keeps for its debriefing (begun by the load; the caller's, while the world is used). None:
+    // nothing is kept.
+    DebriefingLog* debriefing = nullptr;
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -273,6 +277,15 @@ public:
     // The weapons in the air: the load's LoadOptions::weaponStore (none: no weapon).
     WeaponStore* weaponStore = nullptr;
     WentOff wentOff; // the last weapon that went off (the tests': never read by the steps)
+    // The debriefing's events: the load's LoadOptions::debriefing (none: not kept); written only.
+    DebriefingLog* debriefing = nullptr;
+    void debrief(int what, SimObject& object, uint16_t value = 0)
+    {
+        if (debriefing != nullptr)
+        {
+            debriefing->add(static_cast<uint16_t>(what), object, value);
+        }
+    }
     // What the hits keep: the load's LoadOptions::hitStore (none: nothing).
     HitStore* hitStore = nullptr;
     // The player's two smoke trails while the T key has them on (the first, the second); null when off or let go.
@@ -365,6 +378,12 @@ public:
     {
         return groundStore->mounts[index];
     }
+    // The mount's place in that list; a free slot for a reload (null when all wait: counted in the store).
+    size_t unitMountIndex(const UnitMount& mount) const
+    {
+        return static_cast<size_t>(&mount - groundStore->mounts.data());
+    }
+    MountReload* newMountReload();
     size_t groundObjectCount() const
     {
         return groundStore != nullptr ? groundStore->objectCount : 0;

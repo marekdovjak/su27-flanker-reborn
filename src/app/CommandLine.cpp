@@ -286,7 +286,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         }
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
-                 argument == "--press" || argument == "--frame-times" || argument == "--mouse")
+                 argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
+                 argument == "--debriefing")
         {
             std::string_view text;
             if (!value(text))
@@ -308,6 +309,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--press"       ? options.press
                                   : argument == "--mouse"       ? options.mouse
                                   : argument == "--frame-times" ? options.frameTimes
+                                  : argument == "--debriefing"  ? options.debriefing
                                                                 : options.controlsFrom;
             target = text;
         }
@@ -460,9 +462,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "the window: --play <track> or --mission <file> without --headless";
         return false;
     }
-    if (!flight && (options.headless || !options.trace.empty() || options.steps >= 0 || !options.press.empty()))
+    if (!flight && (options.headless || !options.trace.empty() || !options.debriefing.empty() || options.steps >= 0 ||
+                    !options.press.empty()))
     {
-        error = "--headless, --trace, --steps and --press need a flight: --play <track> or --mission <file>";
+        error =
+            "--headless, --trace, --debriefing, --steps and --press need a flight: --play <track> or --mission <file>";
         return false;
     }
     if (flight && !options.headless && !options.modernPictures &&
@@ -552,6 +556,7 @@ const char* usage()
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
            "              [--gl es2|core] [--size <w>x<h>]\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
+           "              [--debriefing <file>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--view outside] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
@@ -560,6 +565,7 @@ const char* usage()
            "              [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]\n"
            "              [--mouse <script>] [--outside-<setting> <value>]          (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
+           "              [--debriefing <file>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
@@ -595,6 +601,8 @@ const char* usage()
            "                    drag@picture=dx/dy (pixels, the left button), wheel@picture=notches (+ nearer),\n"
            "                    swipe@picture=dx/dy (a finger), pinch@picture=percent (two fingers), reset@picture\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
+           "  --debriefing <file>  the flight's debriefing, written at its end as the original writes its debrf.tmp\n"
+           "                    (in the window without it: debrf.tmp in the user's folder)\n"
            "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its\n"
            "                    trace's steps; in the window: no limit)\n"
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"

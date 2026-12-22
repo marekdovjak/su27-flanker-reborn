@@ -683,7 +683,7 @@ TEST_CASE("original: the state words the drawing reads of every body in the air"
             std::memcpy(&value, item.data() + place, sizeof value);
             return value;
         };
-        core::fixed::Axes axes;
+        core::fixed::Axes axes{};
         for (size_t a = 0; a < 3; ++a)
         {
             axes.axis[a] = {static_cast<int16_t>(r.range(-0x4000, 0x4000)),

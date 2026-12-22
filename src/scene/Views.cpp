@@ -127,8 +127,14 @@ bool Views::playerGone(sim::World& world)
     return false;
 }
 
+bool Views::switches() const
+{
+    return current != wanted || (elsewhere && !elsewhereWanted);
+}
+
 void Views::switchToWanted(sim::World& world)
 {
+    elsewhere = elsewhereWanted;
     leave(world, current);
     current = wanted;
     gLoad = 0;
@@ -211,6 +217,8 @@ void Views::flightOver(sim::World& world)
     leave(world, current);
     gLoad = 0;
     eyeHeight = 0;
+    elsewhere = false;
+    elsewhereWanted = false;
     wanted = ViewKind::Outside;
     current = ViewKind::Outside;
     outsideCommand(world, current, kCommandSubject);
@@ -249,7 +257,7 @@ void Views::viewKey(sim::World& world, uint8_t key)
     // In a played FM10 track the wanted view is left for the picture.
     const auto switchIfWanted = [&]()
     {
-        if (world.version != data::MissionVersion::FM10 && current != wanted)
+        if (world.version != data::MissionVersion::FM10 && switches())
         {
             switchToWanted(world);
         }
@@ -276,7 +284,8 @@ void Views::viewKey(sim::World& world, uint8_t key)
     {
         switchIfWanted();
         wanted = chosen;
-        if (wanted == current)
+        elsewhereWanted = false;
+        if (wanted == current && !elsewhere)
         {
             next(world, current);
         }
@@ -293,16 +302,24 @@ void Views::viewKey(sim::World& world, uint8_t key)
     }
     if (!sim::isViewKey(key, false))
     {
-        // The other views (F3, F4, F6, F8, F10, F11): planned with them (M6e).
+        // The other views (F3, F4, F6, F8, F10, F11): planned with them (M6e). A track goes on in it.
+        if (world.track.playing())
+        {
+            elsewhereWanted = true;
+            elsewhere = elsewhere || world.version != data::MissionVersion::FM10;
+        }
         return;
     }
     switchIfWanted();
-    command(world, current, key);
+    viewCommand(world, key);
 }
 
 void Views::viewCommand(sim::World& world, uint8_t key)
 {
-    command(world, current, key);
+    if (!elsewhere)
+    {
+        command(world, current, key);
+    }
 }
 
 void Views::peek(sim::World& world, uint8_t key)
@@ -317,6 +334,8 @@ void Views::peek(sim::World& world, uint8_t key)
             peekLookY = cockpit.lookY;
             peekState = cockpit.state;
             viewBeforePeek = wanted;
+            elsewhereBeforePeek = elsewhereWanted;
+            elsewhereWanted = false;
             wanted = ViewKind::Cockpit;
             frame(world);
             command(world, current, sim::kKeyNum0);
@@ -328,6 +347,7 @@ void Views::peek(sim::World& world, uint8_t key)
         // Let go: the view before, with its look when that was the cockpit.
         peekReady = true;
         wanted = viewBeforePeek;
+        elsewhereWanted = elsewhereBeforePeek;
         if (viewBeforePeek == ViewKind::Cockpit)
         {
             cockpit.lookX = peekLookX;
@@ -336,7 +356,7 @@ void Views::peek(sim::World& world, uint8_t key)
         }
         // (The outside view keeps its target across the switch: targets with the other aircraft, M6b.)
         frame(world);
-        command(world, current, kCommandEnter);
+        viewCommand(world, kCommandEnter);
     }
 }
 
@@ -351,10 +371,11 @@ bool Views::frame(sim::World& world)
     {
         return false;
     }
-    if (current != wanted)
+    if (switches())
     {
         switchToWanted(world);
     }
+    elsewhere = elsewhereWanted;
     switch (current)
     {
     case ViewKind::Cockpit:

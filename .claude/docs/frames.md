@@ -21,8 +21,7 @@ optional so that a frame of the data viewer or of a later stage can leave them o
 
 Owns: the frame's file and its versions, the inputs' names of version 1, the manifest, the rules of the comparison,
 `tools/frame-diff`, `tools/frame-replay` (what a frame's primitives draw again, how its items name the game's
-symbols, fonts and pictures). Does not own: which flights and steps are recorded and how (`verification.md` "Frames and the
-debriefing", "Recording a reference"), the frame's palette and the game's colours (`pictures.md`), what the
+symbols, fonts and pictures). Does not own: which flights and steps are recorded and how (`verification.md` "Frames", "Recording a reference"), the frame's palette and the game's colours (`pictures.md`), what the
 primitives' fields mean to the rasteriser (`render-classic.md`, M4 step 3), the build of the tool (`build.md`), the
 value types and names shared with the trace (`trace.md`).
 
@@ -247,7 +246,7 @@ step 160 file AIR1-a-00160.bmp
 
 `compareFrames(a, b, options, sink)` gives every difference in order to the sink until it says stop, and counts the
 pixels; `frame-diff` prints them. A is usually the reference; its **pair** is A's second run, and what the two runs
-disagree on is the noise, left out (`verification.md` "Frames and the debriefing").
+disagree on is the noise, left out (`verification.md` "Frames").
 
 1. **The properties** but `writer`, `writer.*` and `note.*`, both ways.
 2. **The size**: another size is a difference, and the pixels are not compared.

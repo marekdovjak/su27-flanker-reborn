@@ -80,6 +80,8 @@ struct FlightSetup
     // keys the window gave (FlightRun::windowKey) at the steps they were read before; the steps and the end into
     // `trace`. Null: the head into `trace` at the start, the window's keys not kept.
     data::TraceSink* traceHead = nullptr;
+    // The flight's debriefing written into it at the end (.claude/docs/debriefing.md); null: none kept.
+    data::TraceSink* debriefing = nullptr;
     bool time = false;                   // every step timed (FlightHost::ticks), the slowest logged
     PictureListener* pictures = nullptr; // told of each picture; none: the pictures' simulation part only
     bool drawnPrediction = true;         // World::drawnPrediction
@@ -151,6 +153,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
 //   [--time] [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <player>+<world>]
+//   [--debriefing <file>]
 // The pictures and the view are the program's (render/classic's FlightPictures; the outside view's key F2 at step 0).
 struct FlightArguments
 {
@@ -163,6 +166,7 @@ struct FlightArguments
     std::string_view clockFrom;
     std::string_view pictures;     // --pictures <folder>: the pictures at the manifest's steps written there
     std::string_view pictureSteps; // --picture-steps <manifest>
+    std::string_view debriefing;   // --debriefing <file>
     bool outsideView = false;      // --view outside
     int64_t irregularPictures = -1;
     int64_t steps = -1;

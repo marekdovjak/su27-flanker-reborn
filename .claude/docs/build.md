@@ -413,10 +413,11 @@ and in desktop GL 3.3 and compares them with `frame-diff --rgb-both` (`tests/too
 `tests/modern-es2/<config>/`; skipped the same way). M3's gate, `sim-AIR1`, `sim-SWEEP1`, `sim-T_FTOFF_CLIMB` and `sim-T_FREEF_TURNS`, runs each flight with
 `reborn-headless --trace` (on every desktop build, the app or not) and compares it with its reference up to the step
 `tests/tracks/` names (`tests/tools/SimFlight.cmake`; skipped without the game or the references); with the app
-`app-sim-<flight>` does the same with `reborn --headless`. `reborn-headless`'s command line: `headless-help`,
+`app-sim-<flight>` does the same with `reborn --headless`, and `debriefing-<flight>` compares the flight's debriefing
+with the original's (`tests/tools/DebriefingFlight.cmake`, `debriefing.md` "Tests"). `reborn-headless`'s command line: `headless-help`,
 `headless-wrong-option`, `headless-no-game`, `headless-mission-no-steps`, `headless-missing`. The flight's command
 line of `reborn`: `app-play-no-game`, `app-window-clock`, `app-press-headless`, `app-press-no-flight`,
-`app-trace-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
+`app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps`, `app-play-seed`, `app-split-range`, `app-pictures-no-steps`,
 `app-pictures-no-flight`, `app-view-flight`, `app-gl-wrong`, `app-size-wrong`, `app-size-headless`,
 `app-irregular-refreshes-no-clock`, `app-outside-wrong`, `app-mouse-headless`; with the game `app-play` and `app-play-missing`, and the flights in the
 window `app-window-keys`, `app-window-press`, `app-window-capture`, `app-window-f12` (`tests/tools/WindowFlight.cmake`,

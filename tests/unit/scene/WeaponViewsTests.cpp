@@ -1,8 +1,9 @@
 // The views that follow a weapon without the game (every platform; .claude/docs/scene.md "The views that follow a
 // weapon", "The chase view", "After an ejection and a crash"): what F5 and F7 look at when the aircraft watched
 // releases a body, how long they stay at its end and where they go back to; the chase camera's lag; the views taken
-// over by the ejection seat and by the flight's end; the cockpit's shake counted down. The recorded flights show the
-// same views (verification.md "The pictures' ratchet").
+// over by the ejection seat and by the flight's end; the cockpit's shake counted down; a track's keys in a view still
+// to build. The recorded flights show the same views (verification.md "The pictures' ratchet").
+#include "data/TrackSteps.h"
 #include "scene/Views.h"
 #include "sim/Keys.h"
 #include "sim/World.h"
@@ -218,6 +219,45 @@ TEST_CASE("weapon views: the pilot's seat takes the views over, the flight's end
     CHECK(g.views.current == ViewKind::Outside);
     CHECK(g.views.wanted == ViewKind::Outside);
     CHECK(g.views.gLoad == 0);
+}
+
+TEST_CASE("weapon views: a track's keys in a view still to build turn no other view")
+{
+    // F3, F4 and the like (M6e) in a track played: the numpad after them is that view's, not the cockpit's; the
+    // cockpit's look is told to the fire control when the seat is made, so it has to be the original's.
+    const uint8_t bytes[] = {200, 0x60};
+    data::TrackSteps steps;
+    REQUIRE(steps.open(bytes, 0) == data::TrackError::None);
+    Flight f;
+    f.world().version = data::MissionVersion::FM10;
+    f.world().track.begin(steps, f.world().clock);
+    f.key(sim::kKeyNum4);
+    CHECK(f.views.cockpit.lookX == -0x140);
+    // (An FM10 track's key is the next picture's: until then the view before takes the keys.)
+    f.views.viewKey(f.world(), 0x3E); // F4
+    f.key(sim::kKeyNum4);
+    CHECK(f.views.cockpit.lookX == -0x280);
+    f.key(sim::kKeyNum4);
+    f.views.viewCommand(f.world(), sim::kKeyNum4);
+    CHECK(f.views.cockpit.lookX == -0x280);
+    CHECK(f.views.current == ViewKind::Cockpit);
+    // The peek is the cockpit's from any view, and goes back to that one.
+    f.key(sim::kKeyNum0);
+    CHECK(f.views.cockpit.lookY == -0xF0);
+    f.key(sim::kKeyNum0 | sim::kKeyReleased);
+    CHECK(f.views.cockpit.lookX == -0x280);
+    f.key(sim::kKeyNum4);
+    CHECK(f.views.cockpit.lookX == -0x280);
+    // Back in the cockpit the keys are its own again.
+    f.key(sim::kKeyF1);
+    f.key(sim::kKeyNum4);
+    CHECK(f.views.cockpit.lookX == -0x3C0);
+
+    // Flown live such a key still does nothing.
+    Flight g;
+    g.key(0x3E);
+    g.key(sim::kKeyNum4);
+    CHECK(g.views.cockpit.lookX == -0x140);
 }
 
 TEST_CASE("weapon views: the cockpit's shake, a pixel lower every other picture until its pictures are out")
