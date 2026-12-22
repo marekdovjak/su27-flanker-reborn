@@ -221,7 +221,7 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
   messages, the launches and the generator: every object's claim, the claims' events made with their delays, the
   weapons released with their shooter, type and place, a drop body's target, deceleration and position, no difference):
   the claim, its end and its event 20,000 calls each, the weapon at a waypoint 20,000, the run (modes 5 and 6, phases 1
-  to 9) 80,000, the rockets (mode 7) 80,000, `launchAtGround` and `fireRockets` 40,000 each, `attackGround` and
+  to 9) 80,000 (since M6b step 9 at the climb's end too: 1,482 drop bodies' aims scattered), the rockets (mode 7) 80,000, `launchAtGround` and `fireRockets` 40,000 each, `attackGround` and
   `dropTarget` 20,000 each, the pursuit at a ground object 40,000, the messages 1, 4, 5, 6, 8, `0x11`, `0x12`, `0x13` from
   the ground 80,000, a missile evaded in an attack 40,000. Replaced on both sides as for the air combat, and: the search
   for the nearest ground object (this code's, over the sky's objects, by the original's claims at the call), the highest
@@ -344,7 +344,8 @@ aircraft").
 - **The player's part**: every 128 steps it tells each enemy aircraft within 5 km that it is seen (`0x12`; one of the
   task `0xD` does not answer); a launch at it, or at a wingman within 400 m of it, sets the launch's warning for `0x50`
   steps unless that has failed (failure `8`); a member of its flight free again is answered as by an AI leader; its
-  touchdown at an airfield tells its wingman to land (`0xD`, **read**).
+  touchdown at an airfield tells its wingman to land (`0xD`; built, reached by no reference: in `AIR6`, `AEROS_D` and
+  `KVOTCHUR` the player has no flight left when it touches down).
 
 ## The attacks on the ground
 
@@ -474,17 +475,43 @@ radars that drops decoys (Kh-31P).
 
 ## By the file's version
 
-**Read** 2026-12-22; each is built and verified with its part (what M6a and M6c ask: `sim.md` "Live flight's
-branches"):
+**Read** 2026-12-22 (M6b step 9, as M6a step 7 did for `sim.md` "Live flight's branches"): every place where the
+original's code of M6b's systems (the ground units' fire, the AI aircraft's target and weapons, the air combat, a
+missile evaded, the attacks on the ground, the messages answered, a member free again, the AWACS, the tail gunner, the
+player's orders and the radio) asks the file's version, or the player's flag (`0x20000`, set from `FM15` on, `sim.md`
+"The player's aircraft"). Every one is built. "x86" is the original's own routine against this code's over random
+scenes in all four versions (`UnitFireOriginalTests.cpp`, `AiCombatOriginalTests.cpp`, `AiAttackOriginalTests.cpp`,
+`AiOrdersOriginalTests.cpp`; "What verifies the AI aircraft's part"), the calls counted where the branch decides
+(each version alike, on 2026-12-22 by a probe of this code); the flights agree with the original's whole ("The
+simulation's gate" of `verification.md`), each named with its version where it reaches the branch.
 
-| Where | What changes |
-|---|---|
-| a combat unit's slots | another unit's mount cleared: by the scan before `FM12`, by the step before `FM15`; above `FM12` another's slot left alone |
-| a SAM site's slots | another's launcher cleared before `FM15`; above `FM12` another's slot left alone |
-| the search and the answer | the radar mode beyond 10 km (2 in `FM10`); the reach off the nose above `FM11`; 5 km more for the player from `FM15` (its flag) |
-| the lock | the mode chosen by the radar's kind above `FM11`, else 2 |
-| air combat | the flight asked: in `FM10` only the joined; the target gone: a waypoint back before `FM12` |
-| attacks | the drop bodies' scatter above `FM11`; the aim's axes orthonormal above `FM12`; the rockets' missile time (at most the wait up to `FM11`, at least above); an errand's end: a waypoint back, off the route and busy before `FM12`; `attackGround` busy up to `FM12`; the waypoint an errand leaves kept once above `FM11` (`sim.md` "Live flight's branches") |
-| evade | up to `FM11` a launch only drops decoys; nothing in mode 12 up to `FM12` |
-| attacks answered | the draw in `FM10` alone; an attack on the ground is busy up to `FM12` |
-| free again | the leader's target and stations in `FM10`; the player's top leader known by its flag (`FM15`) |
+| Where | What the version changes | Checked |
+|---|---|---|
+| a combat unit's scan (`combatScan`, `freeTarget`) | a slot freed clears another unit's mount only below `FM12` | **verified**: x86, 21 to 28 calls a version; no flight has a slot of another unit's mount |
+| a combat unit's step, a slot no longer tracked (`combatTargetStep`) | another unit's mount cleared only below `FM15` | **verified**: x86, 230 to 276 a version |
+| a combat unit's step (`combatTargetStep`) | above `FM12` a slot whose mount another unit owns left alone | **verified**: x86, 851 to 896 a version |
+| a SAM site's scan and step (`samSiteScan`, `siteTargetStep`) | another unit's launcher cleared only below `FM15` | **verified**: x86, 758 to 832 a version |
+| a SAM site's step (`siteTargetStep`) | above `FM12` a slot another unit owns left alone | **verified**: x86, 1,473 to 1,535 a version |
+| the search (`nearestTarget`) | above `FM11` with a radar the reach off the nose the radar mode's search range (the original's slip) | **verified**: x86 (off the nose with a radar 726 to 907 a version, 778 and 785 where the reach decides); `SWEEP1_LIVE`, `S_LEAD_LIVE` (`FM15`), `PGM_1`, `T_A2A` (`FM11`) |
+| the answer (`findTarget` with an attacker) | 5 km more for the player: its flag, from `FM15` | **verified**: x86 (the player the attacker 1,531 to 1,929 a version); `SWEEP3` (`FM10`), `T_A2A` (`FM11`) without the flag |
+| the radar's mode a search sets (`findTarget`) | beyond 10 km mode 2 in `FM10`, else by the radar's kind | **verified**: x86 (1,330 to 1,475 a version); `SHIP1` (`FM10`), `OUCH`, `PGM_1` (`FM11`), `SHIP1_LIVE`, `SWEEP4_LIVE` (`FM15`) |
+| the lock (`lockAndLaunch`) | beyond 10 km the mode by the radar's kind above `FM11`, else 2 | **verified**: x86 (1,651 to 1,726 a version); `SHIP1` (`FM10`), `OUCH`, `T_A2A` (`FM11`), `SWEEP1_LIVE`, `SWEEP4_LIVE` (`FM15`) |
+| the air combat's search (`lookForTarget`) | itself asked though not joined, but in `FM10` | **verified**: x86 (48 to 82 a version); `OUCH`, `PGM_1` (`FM11`), `SWEEP4_LIVE`, `S_LEAD_LIVE` (`FM15`) |
+| the air combat's end (`modeAirCombat`, phase 4) | below `FM12` a waypoint back, busy, on its route again | **verified**: x86 (about 6,000 a version); `SWEEP1`, `SWEEP3`, `SHIP1` (`FM10`), `OUCH`, `PGM_1` (`FM11`), `SHIP1_LIVE`, `SWEEP4_LIVE`, `S_LEAD_LIVE` (`FM15`) |
+| the attack's climb done (`modeAttack`, phase 4) | above `FM11` a drop body's aim (but the KAB's) scattered | **verified** 2026-12-22: x86 (the run's case now at the climb's end too: 1,482 aims scattered, 747 to 778 calls a version); `OUCH` (`FM11`, not scattered) |
+| the attack's aim set (`modeAttack`, phase 7) | above `FM12` its axes made orthonormal | **verified**: x86 (846 to 930 a version); `OUCH` (`FM11`), `S_LEAD_LIVE` (`FM15`) |
+| the rockets' end (`modeRockets`, phase 5) | below `FM12` an errand's waypoint back, and off the route no more and busy | **verified**: x86 (an errand's 1,632 to 1,730, the end's 3,263 to 3,420 a version); `PGM_1` (`FM11`, no errand) |
+| a guided body at the ground (`launchAtGround`) | one not at radars waits its reaction's time at most up to `FM11`, at least above | **verified**: x86 (150 to 161 a version where it decides); `PGM_1` (`FM11`) |
+| an attack on an object on the ground (`attackGround`) | busy up to `FM12` | **verified**: x86 (3,473 to 3,605 a version); `PGM_1` (`FM11`), `S_LEAD_LIVE` (`FM15`) |
+| a launch told (message 7, `receive`) | up to `FM11` only the decoys after a drawn time; above, `evade` | **verified**: x86 (5,006 to 5,137 a version); `SWEEP3` (`FM10`), `OUCH`, `PGM_1`, `T_A2A` (`FM11`), `SWEEP4_LIVE`, `S_LEAD_LIVE` (`FM15`) |
+| a missile evaded (`evade`) | up to `FM12` nothing in mode 12 or busy (out of formation); above, a busy one (but in rockets before its attack or with its missile on the way) keeps the missile in mind and goes on; at an object that shoots with nothing of its own on the way, above `FM12` it keeps the missile in mind (in rockets only with a lock) | **verified**: x86 (busy or in mode 12 about 10,000, at one that shoots 2,225 to 3,621 a version); `SWEEP4_LIVE`, `S_LEAD_LIVE` (`FM15`) |
+| an attack answered (messages 1, 6, 8, `0x12`, `receive`) | in `FM10` only after a draw of the skill's shift + 1 | **verified**: x86 (about 18,000 a version); `SWEEP1`, `SWEEP3` (`FM10`), `OUCH`, `PGM_1`, `T_A2A` (`FM11`), `SWEEP1_LIVE`, `SWEEP4_LIVE`, `S_LEAD_LIVE` (`FM15`) |
+| a member free again (`freeWingman`) | in `FM10` under the player or a leader without a target at the nearest enemy, else at the leader's target, the leader's stations chosen anew (the original's slip); above, the nearest no member has | **verified**: x86 (15,359 to 15,602 a version); `SHIP1`, `SWEEP3` (`FM10`), `OUCH`, `PGM_1` (`FM11`), `SHIP1_LIVE`, `SWEEP4_LIVE`, `S_LEAD_LIVE` (`FM15`) |
+| a member free again, back to its place (`freeWingman`) | above `FM10` the top leader the player by its flag (from `FM15`), or one without a target | **verified**: x86 (the player the top leader 5,501 to 5,525 a version); `OUCH` (`FM11`), `SWEEP4_LIVE` (`FM15`) |
+| the next waypoint (`AiAircraft::step`; `sim.md` "Live flight's branches") | above `FM11` a waypoint flown off the route (an errand's, the missile defence's) kept once | **verified** 2026-12-22: x86 (a tail gunner's whole step, 13 to 21 such ends a version); `S_LEAD_LIVE` (`FM15`, two) |
+
+Asked by none of them: the AWACS, the tail gunner and its turret, the player's [ and ], the radio, a ground unit's
+channels' tracks, offers and mounts' fire, the AI's gun and the lock's messages. What M6b's systems call that asks the
+version elsewhere: the flying's blocks, the formation (the player's flag) and the landing (`sim.md` "Live flight's
+branches"), the aimed shell, the guided bodies made and their seekers, the decoys and a map cell's object a query
+makes, the nearest ground object's search's too (`weapons.md` "Live flight's branches").
