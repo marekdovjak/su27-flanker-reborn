@@ -587,6 +587,11 @@ frame snapshot") is drawn after the ground with the effects, in the object list'
   outline, its pattern `0xE − (m >> 4)` at least 1 (a short trail, kind's flag 2: `0xC − (m >> 3)`, below 1 the trail
   ends), m from the age and growing as the measure; its depth the first corner's z `>> (5 − unit)`.
 
+So the T key's smoke begins ahead of the wingtips, beside the fuselage (its newest place: `sim.md` "Trails"): from near a
+thin patterned line there, as the first piece has almost no width; from the outside view's first distance mostly not
+drawn (thinner than a pixel). Seen 2026-12-22 in this renderer's picture with the outside view brought nearer by the
+numpad; the original's own picture from there was not recorded.
+
 Not followed: the end written back (nothing reads it but the next drawings, which find the same end while the trail is
 not followed; a trail wide enough to fade while its object still moves it, M6c's missiles and M6d's effects, will
 need it, as the simulation's shift of the ring leaves the end out: `sim.md` "Trails").
