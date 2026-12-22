@@ -5,6 +5,7 @@
 #include "app/ModernPictures.h"
 #include "app/Settings.h"
 #include "platform/Platform.h"
+#include "scene/FlightViews.h"
 #include "sim/GameData.h"
 
 #include <array>
@@ -167,6 +168,12 @@ int runHeadlessFlight(const Options& options)
             }
             setup.pictures = modern.get();
         }
+    }
+    // Without them the views alone: what they leave the steps.
+    scene::FlightViews views;
+    if (setup.pictures == nullptr)
+    {
+        setup.pictures = &views;
     }
 
     const sim::FlightOutcome outcome = sim::runFlight(files.files, setup, files.host);
