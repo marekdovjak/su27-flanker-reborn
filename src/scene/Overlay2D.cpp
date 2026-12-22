@@ -22,6 +22,8 @@ constexpr int16_t kStatusBarBottom = 0x1E0;
 constexpr int16_t kStatusTextX = 10;
 constexpr uint8_t kBlack = 0;
 constexpr uint8_t kGrey = 7;
+// A gun's kind (a weapon type's whole kind).
+constexpr uint32_t kGunKind = 0x100;
 
 // A cockpit picture meets the clip around the view centre (the original's test, the sums in 16 bits).
 bool pictureInView(const data::Picture& picture, int16_t centreX, int16_t centreY, const OverlayClip& clip)
@@ -76,14 +78,75 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
         }
     }
     list.setPart(OverlayPart::None);
+    const HudInputs inputs = hudInputs(world);
     if (shown.hud)
     {
-        drawHud(list, data, hudInputs(world), world.game.trigTables());
+        drawHud(list, data, inputs, world.game.trigTables());
         list.hud().subjectId = views.subjectId;
     }
+    drawHelmetSight(list, data, inputs);
     list.setCentre(0, 0);
 }
 } // namespace
+
+HudFireControl hudFireControl(const sim::World& world)
+{
+    using sim::FireControl;
+    static_assert(static_cast<size_t>(HudFireControl::kMaxContacts) == FireControl::kMaxContacts);
+    const sim::PlayerAircraft& p = world.player;
+    const FireControl& f = p.fireControl;
+    const auto flag = [&f](uint16_t bit) { return (f.flags & bit) != 0; };
+    HudFireControl out;
+    out.radarOn = flag(FireControl::kRadarOn);
+    out.eosOn = flag(FireControl::kEosOn);
+    out.radarSearching = flag(FireControl::kRadarSearching);
+    out.eosSearching = flag(FireControl::kEosSearching);
+    out.gunMode = flag(FireControl::kGunMode);
+    out.ripple = flag(FireControl::kRipple);
+    out.lockKey = (world.input.keys & sim::kButtonLock) != 0;
+    out.canFire = f.canFire != 0;
+    out.contactCount = f.contactCount;
+    out.currentContact = f.currentContact;
+    for (size_t i = 0; i < f.contacts.size(); ++i)
+    {
+        out.contacts[i] = {f.contacts[i].blipX, f.contacts[i].blipY};
+    }
+    out.distance = f.distance;
+    out.minRange = f.minRange;
+    out.maxRange = f.maxRange;
+    out.aspect = f.aspect;
+    out.direction = {f.azimuth, f.elevation};
+    out.zone = {f.zoneAzimuth, f.zoneElevation};
+    out.mark = {f.markAzimuth, f.markElevation};
+    out.gunMark = {f.aimMarkX, f.aimMarkY};
+    out.point = {f.pointAzimuth, f.pointElevation};
+    out.look = {world.input.lookAzimuth, world.input.lookElevation};
+    out.seekerAim = f.aimMode == FireControl::kAimSeeker;
+    out.flightTime = static_cast<int16_t>(f.flightTime);
+    out.rounds = f.rounds;
+    out.readyStations = f.readyStations;
+    out.selectedStations = f.selectedStations;
+    out.station = p.stations.selectedStation;
+    const int32_t weapon = p.stations.selectedWeapon;
+    const auto& types = world.game.weapons.types;
+    if (weapon >= 0 && static_cast<size_t>(weapon) < types.size())
+    {
+        const data::WeaponType& type = types[static_cast<size_t>(weapon)];
+        out.gun = type.kind == kGunKind;
+        const std::string_view label = type.labelText();
+        out.labelLength = static_cast<uint8_t>(label.size() < out.label.size() ? label.size() : out.label.size());
+        for (size_t i = 0; i < out.labelLength; ++i)
+        {
+            out.label[i] = label[i];
+        }
+    }
+    if (const sim::SimObject* target = f.target.get())
+    {
+        out.targetSpeed = target->speed;
+        out.targetHeight = target->pose.position.y;
+    }
+    return out;
+}
 
 HudInputs hudInputs(const sim::World& world)
 {
@@ -114,7 +177,11 @@ HudInputs hudInputs(const sim::World& world)
     in.landingPhase = n.landingPhase;
     in.localizer = n.localizer;
     in.glidePath = n.glidePath;
-    in.radarSearching = (world.player.fireControl.flags & sim::FireControl::kRadarSearching) != 0;
+    in.liftAccel = p.accel.y;
+    in.sideAccel = p.accel.z;
+    in.flightUpY = p.fmPose.axes.axis[1].y;
+    in.pathUpZ = p.path.axis[1].z;
+    in.fire = hudFireControl(world);
     return in;
 }
 

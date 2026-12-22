@@ -84,6 +84,9 @@ public:
     // The atlas' side (texels) and how many times a glyph's pixel it holds at most.
     static constexpr int32_t kAtlasSide = 2048;
     static constexpr int32_t kAtlasOversample = 8;
+    // The texels of a glyph's cell at most (a larger glyph at half as many a pixel, or a quarter): the HUD in every
+    // mode and the helmet's sight have room together.
+    static constexpr int32_t kLargestCell = 512 * 512;
 
 private:
     struct Cell
@@ -121,7 +124,7 @@ private:
         int32_t width = 0;
         int32_t height = 0;
         gl::Target target{};
-        gl::GLuint indices = 0; // the picture's indices (red) and where it is drawn (alpha)
+        gl::GLuint indices = 0;              // the picture's indices (red) and where it is drawn (alpha)
         const uint8_t* indexBytes = nullptr; // the bytes, size and light the indices were made from
         size_t indexSize = 0;
         int32_t indexLight = 0;
@@ -163,7 +166,7 @@ private:
     OverlayMapping mapping_{};
     data::FramePalette palette_{};
     uint32_t frame_ = 0;
-    int32_t lightNow_ = 0; // the list's cockpit light
+    int32_t lightNow_ = 0;      // the list's cockpit light
     gl::GLint framebuffer_ = 0; // the target's framebuffer, bound again after drawing off it
     std::array<float, 4> rgba_{};
 
@@ -189,6 +192,7 @@ private:
     gl::GLuint atlas_ = 0;
     gl::GLuint atlasFramebuffer_ = 0;
     int32_t atlasSide_ = kAtlasSide;
+    uint32_t atlasStarts_ = 0; // how many times it was emptied
     std::array<Cell, kMaxCells> cells_{};
     size_t cellCount_ = 0;
     int32_t shelfX_ = 0;

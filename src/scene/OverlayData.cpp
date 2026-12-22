@@ -95,6 +95,22 @@ OverlayDataError loadFont(Fetcher& fetcher, const data::OverlayText& name, std::
     out = drawing;
     return OverlayDataError::None;
 }
+
+// The symbol at a place of a file; empty when it is not whole there.
+std::span<uint8_t> symbolIn(std::span<uint8_t> file, size_t at)
+{
+    if (at >= file.size())
+    {
+        return {};
+    }
+    const std::span<uint8_t> from = file.subspan(at);
+    data::Symbol symbol;
+    if (symbol.open(from) != data::SymbolError::None)
+    {
+        return {};
+    }
+    return from.first(symbol.size());
+}
 } // namespace
 
 std::string_view overlayDataErrorText(OverlayDataError error)
@@ -140,6 +156,31 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
         return OverlayDataError::NoFile;
     }
     if (hud.open(hudBytes) != data::HudLayoutError::None)
+    {
+        return OverlayDataError::HudLayout;
+    }
+
+    file_ = data::kRangeRingsName;
+    ringBytes = fetcher.copy(data::kRangeRingsName);
+    if (ringBytes.empty())
+    {
+        return OverlayDataError::NoFile;
+    }
+    for (size_t i = 0; i < data::kRangeRings; ++i)
+    {
+        if (rangeRing(i).empty())
+        {
+            return OverlayDataError::HudLayout;
+        }
+    }
+    file_ = data::kHelmetGlyphName;
+    helmetGlyph = fetcher.copy(data::kHelmetGlyphName);
+    if (helmetGlyph.empty())
+    {
+        return OverlayDataError::NoFile;
+    }
+    helmetGlyph = symbolIn(helmetGlyph, 0);
+    if (helmetGlyph.empty())
     {
         return OverlayDataError::HudLayout;
     }
@@ -195,17 +236,17 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
 
 std::span<uint8_t> OverlayData::glyph(uint16_t offset) const
 {
-    if (offset < data::kHudOffsetBase || offset - data::kHudOffsetBase >= hudBytes.size())
+    return offset < data::kHudOffsetBase ? std::span<uint8_t>() : symbolIn(hudBytes, offset - data::kHudOffsetBase);
+}
+
+std::span<uint8_t> OverlayData::rangeRing(size_t index) const
+{
+    if (2 * index + 2 > ringBytes.size())
     {
         return {};
     }
-    const std::span<uint8_t> from = hudBytes.subspan(offset - data::kHudOffsetBase);
-    data::Symbol symbol;
-    if (symbol.open(from) != data::SymbolError::None)
-    {
-        return {};
-    }
-    return from.first(symbol.size());
+    const uint32_t offset = static_cast<uint32_t>(ringBytes[2 * index] | ringBytes[2 * index + 1] << 8);
+    return offset < data::kHudOffsetBase ? std::span<uint8_t>() : symbolIn(ringBytes, offset - data::kHudOffsetBase);
 }
 
 std::span<const uint8_t> OverlayData::font(OverlayFont which) const

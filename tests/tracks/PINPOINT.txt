@@ -3,6 +3,3 @@
 # station (M6c step 5).
 args --play PINPOINT.TRK
 until 722
-# frames 87: the unit cases compare its frames before the ground mode (the HUD's ground symbols, the cursor's
-# keys: M6c steps 4 and 9), tests/unit/FrameFlightLimit.h.
-frames 87

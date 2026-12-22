@@ -407,7 +407,10 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
 - **Texts and symbols** as outlines: each glyph (a font's character, a HUD symbol) traced once (`scene`'s
   `GlyphTracer`), its triangles drawn into a 2048 x 2048 atlas at up to 8 texels per pixel with a pixel's border,
   then its mipmaps made; a glyph drawn as a quad of its cell, sampled trilinearly. A symbol's hot spot at its place;
-  a text's characters at the font's width apart. The atlas starts again when full.
+  a text's characters at the font's width apart. The atlas starts again when full; when that happens within a picture,
+  the picture's glyphs are all made again from the empty one, so none is missing. A glyph
+  whose cell would take more than 512 x 512 texels has half as many a pixel (the helmet's sight and the HUD's widest
+  marks 4): at 8 the HUD with the helmet's sight had no room in one atlas.
 - **The cockpit's pictures** (`IMG`, their colours mapped in the cockpit's light): each drawn once into a kept target
   the size of its region on the window (the picture within its clip), through the frame's palette; enlarged, its
   edges smoothed by the shim's `smooth_pixels` shader (ported to GLSL ES 1.00: stairs of an edge made slopes, corners
@@ -518,7 +521,8 @@ line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560
 pitch, the nose's place against the backdrop's elevation 0). `tests/gl/ModernOverlayTests.cpp`: without a context the
 HUD's angles of axes as the simulation's and its attitude moved by a turn (its sine and arctangent tables made with
 `<cmath>`, so desktop only); with the context, at 640 x 480 a rectangle and a level line on
-classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; the
+classic's pixels, outside the view black, a text's glyph traced once, the status line's bar across 1920 x 1080; a picture whose glyphs start the atlas again
+the same in every pixel as one from an empty atlas; the
 cockpit's sides at 1920 x 1080 and 2560 x 1080 (a front and its two neighbours the test writes, an edge slanting across
 them) the same in every pixel as the three drawn as one picture (no seam), the sides covered, and at 1440 x 1080 the
 picture the same with the cockpit's record as without it.

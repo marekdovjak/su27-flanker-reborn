@@ -2,6 +2,3 @@
 # first bomb leaves its station (M6c step 5).
 args --play GATTACK1.TRK
 until 192
-# frames 36: the unit cases compare its frames before the ground mode (the HUD's ground symbols: M6c steps 4
-# and 9), tests/unit/FrameFlightLimit.h.
-frames 36

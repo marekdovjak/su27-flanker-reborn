@@ -80,6 +80,8 @@ add_executable(reborn_unit_tests
   unit/scene/GlyphTraceTests.cpp
   unit/scene/GlyphTraceGameTests.cpp
   unit/scene/HudWorldTests.cpp
+  unit/scene/HudModesTests.cpp
+  unit/scene/PadlockTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp
@@ -114,7 +116,8 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/HitsOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
-    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp
+    unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/HudDrawOriginalTests.cpp unit/fsimcode/PadlockOriginalTests.cpp
+    unit/fsimcode/SoundOriginalTests.cpp
     unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp
     unit/fsimcode/FireControlOriginalTests.cpp)
   if(REBORN_GAME_DIR)
@@ -469,11 +472,12 @@ endif()
 # builds"). Without the game or the reference frames each test is reported as skipped. M6a's live flights' frames
 # (AIR6_ROUTE, KVOTCHUR_TURNS and their outside views) have frame-* and app-frame-* from M6a step 1, their modern-* with
 # M6a step 9; AIR6's and its outside view's from M6c step 3, its player's navigation (verification.md "M6a's
-# references"). M6c's (CAS_1, GATTACK1, PINPOINT) join when this program flies their attacks (verification.md
-# "M6c's references").
+# references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9, up to their first weapon's
+# release (`until` in their files, tools/FramesUntil.cmake; verification.md "M6c's references").
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
-      AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside)
+      AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside
+      CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>

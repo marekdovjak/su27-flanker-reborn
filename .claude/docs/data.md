@@ -123,7 +123,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the default weather | `0x465770` | a weather record (`mission.md`) | `readSimTables` |
 | the picture's tables: the bands, the styles, the colour ramps, the default brightness, the dots, the fill patterns, the models' colours | `0x47BAC8`, `0x464830`, ... | `models.md` "The picture's tables" | `readPictureTables` |
 | the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
-| the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
+| the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the padlock's lowest pan by the pan across (5 points of two), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4631C8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
 
 The weapons' and the avionics' tables (M6c step 2): "The weapons' and the avionics' tables" below.
 

@@ -3,6 +3,3 @@
 # (the player's mass and drag, the rockets as objects: M6c step 5).
 args --play CAS_1.TRK
 until 702
-# frames 38: the unit cases compare its frames before the ground mode (the HUD's ground symbols: M6c steps 4
-# and 9), tests/unit/FrameFlightLimit.h.
-frames 38

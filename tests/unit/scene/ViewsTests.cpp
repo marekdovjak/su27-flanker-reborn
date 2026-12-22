@@ -1,6 +1,6 @@
-// scene's cockpit view (its command and pan, its corners), the palette's fade and blend and the sun's glare, and sim's
-// time of day (the day's time, the cockpit's light, the refreshes' cadence), the drawn poses' shift and the view keys,
-// on values worked out by hand; every platform. Against the original's own routines:
+// scene's cockpit view (its command and pan, its corners; the padlock: PadlockTests.cpp), the palette's fade and blend
+// and the sun's glare, and sim's time of day (the day's time, the cockpit's light, the refreshes' cadence), the drawn
+// poses' shift and the view keys, on values worked out by hand; every platform. Against the original's own routines:
 // tests/unit/fsimcode/CockpitViewOriginalTests.cpp and SunOriginalTests.cpp (Windows x86, with the game); against the
 // recorded reference frames: ReferenceFramesGameTests.cpp (.claude/docs/scene.md "Tests").
 #include "scene/ScreenPalette.h"
@@ -19,12 +19,18 @@ using namespace reborn::scene;
 
 namespace
 {
-constexpr std::array<int16_t, data::kCockpitPanColumns> kBottoms = {368, 580, 662, 704, 724};
+constexpr data::ViewTables viewTables()
+{
+    data::ViewTables tables{};
+    tables.cockpitBottoms = {368, 580, 662, 704, 724};
+    return tables;
+}
+constexpr data::ViewTables kTables = viewTables();
 
 void press(CockpitViewState& cockpit, ViewRect& rect, uint8_t key, CockpitLookOut& out, bool ejected = false)
 {
     CHECK(cockpitLookKey(cockpit, key));
-    out = applyCockpitPan(cockpit, rect, kBottoms, ejected, kHudCentreY);
+    out = applyCockpitPan(cockpit, rect, kTables, ejected, kHudCentreY);
 }
 } // namespace
 
