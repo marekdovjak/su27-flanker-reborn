@@ -381,6 +381,9 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\FireControlOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\UnitFireOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt">
       <Filter>tests</Filter>
     </None>
