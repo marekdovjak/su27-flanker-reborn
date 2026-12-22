@@ -5,14 +5,15 @@
 What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a ground unit's targets, fire channels, mounts
 and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
 flight. State (2026-12-22): built are the ground units' fire and, of an AI aircraft, its target and weapons, the air
-combat, the messages and orders of its flight, a missile evaded and the attacks on the ground with their targets' claims;
-**planned**, **read** 2026-12-22 from the analysis of the program: the AWACS, the tail gunner, the player's orders and the
-radio, their places in the code marked M6b there.
+combat, the messages and orders of its flight, a missile evaded, the attacks on the ground with their targets' claims,
+the AWACS and the tail gunner; the player's attack orders and the wingmen's radio (its state; the radio's boxes and the
+turret's words drawn: **planned**, M6b step 10).
 
 ## Scope
 
 Owns: when and at what a ground unit or an AI aircraft fires, the state it keeps for that, the modes 3 and 5 to 9 and 12
-of an AI aircraft, its answers to an attack, the attack orders, the wingmen's radio, the tail gunner. Does not own: a
+of an AI aircraft, its answers to an attack, the attack orders, the wingmen's radio (what is said and shown when), the
+tail gunner and its turret's aim. Does not own: a
 unit made, linked and its sensor's search (`sim.md` "Ground objects and units", "A sensor's search"), an AI aircraft's
 flight and its other modes (`sim.md` "AI aircraft"), the tables (`data.md` "The ground unit types", "The aircraft types'
 AI numbers"), the weapons once fired (`weapons.md`), what the player's own avionics do (`avionics.md`), the drawing of
@@ -34,10 +35,15 @@ the units' and the turret's state words (`scene.md` "The model's state words").
   evaded, mode 12), `src/sim/AiAttack.cpp` (modes 5 to 7, the weapons at the ground, an attack on a ground object, a
   target dropped, the shots kept); `src/sim/GroundObjects.h` — a ground target's claim and its event (`TargetClaim`);
   `src/sim/Stations.h` — `choose`, `chooseBest`; `src/sim/PlayerMessages.cpp`, `src/sim/PlayerStep.cpp` — what the
-  player tells and is told.
+  player tells and is told; `src/sim/PlayerCommand.cpp` — the player's attack orders (`orderAttack`); `src/sim/AiModes.cpp`
+  — the AWACS (`modeAwacs`); `src/sim/AiAircraft.cpp`, `src/sim/AiWeapons.cpp` — the tail gunner (`tailGunnerStep`,
+  `turretAim`).
+- `src/sim/Radio.h`, `src/sim/Radio.cpp` — the wingmen's radio (`WingmenRadio`, `World::radio`), who gets a place and
+  who says what (`radioJoin`, `radioSay`).
 - `tests/unit/sim/AiCombatTests.cpp` — the AI aircraft's part on hand-worked values (every platform);
   `tests/unit/fsimcode/AiCombatOriginalTests.cpp`, `tests/unit/fsimcode/AiAttackOriginalTests.cpp` (the attacks on the
-  ground), `tests/unit/fsimcode/AiOriginalSky.h` (their random sky, its ground objects and the hooks),
+  ground), `tests/unit/fsimcode/AiOrdersOriginalTests.cpp` (the AWACS, the tail gunner, the orders, the radio),
+  `tests/unit/fsimcode/AiOriginalSky.h` (their random sky, its ground objects, its radio and the hooks),
   `tests/unit/fsimcode/AiOriginalAircraft.h` — against the original's own routines (Windows x86, with the game).
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — what a radar type sees, the messages' kinds.
 
@@ -187,18 +193,16 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
 
 - **by flights that agree whole with the original's** (`verification.md` "The simulation's gate"), every field of every
   object and the generator at each step: `SWEEP1`, `SWEEP3`, `SHIP1` (`FM10`), `T_A2A` (`FM11`), `SWEEP1_LIVE`,
-  `SHIP1_LIVE` (`FM15`). None of them holds a launch evaded above `FM11`, the missile defence (mode 12) or a launch by an
-  AI aircraft in a live file: those are verified by the next point alone (`S_LEAD_LIVE` has the mode from step 267,
-  `SWEEP4_LIVE` from 2,726, behind the planned modes);
+  `SHIP1_LIVE` (`FM15`); since M6b step 8 also `S_LEAD_LIVE` and `SWEEP4_LIVE` (`FM15`), which hold the missile
+  defence (mode 12, from steps 267 and 2,726) and launches by AI aircraft in live files;
 - **by the original's own routines over random skies** (x86, `AiCombatOriginalTests.cpp`: five AI aircraft of random
   flights, the player, two missiles, the four versions, SCE 1.5's types and weapons; every field of the five, the
   messages, what is launched and the generator after each call, no difference): the search and the answer 40,000 calls,
   the lock and the launch 120,000, the gun 40,000, `chooseBest`, `choose` and the member with a target 40,000 each, a
   member free again 120,000, `evade` 120,000, the messages 1, 6, 7, 8, `0xE`, `0xF`, `0x11`, `0x12`, `0x13` 200,000,
   the air combat's step 120,000, the missile defence's 200,000. Replaced on both sides: the line of sight (a drawn
-  answer), the ground (flat at 0), the radio.
-
-Only **read**, built or not: a tail gunner's step (M6b step 8).
+  answer), the ground (flat at 0). Since M6b step 8 the wingmen's radio is compared too after each call (its places,
+  calls and times, the player one of the sky; a message passed on to the player goes to the original's own routine).
 
 ### What verifies the attacks on the ground
 
@@ -207,11 +211,9 @@ Only **read**, built or not: a tail gunner's step (M6b step 8).
 - **by flights that agree with the original's** (`verification.md` "The simulation's gate"): `PGM_1` (`FM11`) whole,
   22,168 steps: two pairs of attackers and an escort at a defended target, the bombing run (mode 5, phases 1 to 3), the
   guided bodies' runs (mode 6, phases 1 to 5 and 9, one turned into rockets), the rockets (mode 7, phases 2 to 6, also
-  after `attackGround`), anti-radar (mode 8) and a radar's beam answered, the claims; `OUCH` (`FM11`) to step 3,600: a
-  bomber's run (mode 5, phases 2 to 5 and 7), where the player's attack order ([, M6b step 8) comes. `S_LEAD_LIVE`
-  (`FM15`, 3,200 steps) agrees in everything but its AWACS (mode 9, from step 0) and its side's contacts that the AWACS
-  fills: the runs of modes 5 and 6 to their releases (phase 8) and ends, the rockets; not in the gate, behind the AWACS
-  (M6b step 8);
+  after `attackGround`), anti-radar (mode 8) and a radar's beam answered, the claims; `OUCH` (`FM11`) whole, 19,901
+  steps: a bomber's run (mode 5, phases 2 to 5 and 7); `S_LEAD_LIVE` (`FM15`) whole, 3,200 steps: the runs of modes 5
+  and 6 to their releases (phase 8) and ends, the rockets;
 - **by the original's own routines over random skies** (x86, `AiAttackOriginalTests.cpp` on the sky of
   `AiCombatOriginalTests.cpp`, with up to 8 ground objects of random kinds, flags and claims near the first aircraft's
   waypoint and aim, its weapon one of SCE 1.5's for the ground on a random station; besides the fields of the five, the
@@ -226,6 +228,30 @@ Only **read**, built or not: a tail gunner's step (M6b step 8).
   this code and compared). Left out: a weapon not chosen past an attack's choice (phase 5 or 8 of a run, phase 4 of the
   rockets): the original reads through no weapon there and faults; this program does nothing (not reached in a flight:
   without a weapon a run gives up at its search, phase 2, and the rockets end at their choice, phase 3).
+
+### What verifies the orders, the radio, the AWACS and the tail gunner
+
+**Verified** 2026-12-22, all of "The player's orders, the radio and the tail gunner" and the AWACS:
+
+- **by flights that agree with the original's** (`verification.md` "The simulation's gate"): `SWEEP4_LIVE` (`FM15`)
+  whole, 3,600 steps: its side's AWACS every 128 steps, the attack orders [ at 2,440 and 2,520 (a wingman sent, its
+  target at 2,441) and ] at 2,960 and 3,040; `S_LEAD_LIVE` (`FM15`) whole, 3,200 steps: its AWACS and four orders that
+  find no enemy; `OUCH` (`FM11`) whole, 19,901 steps: the player's [ to its wingman at 3,600, a bomber with a tail
+  gunner (it never finds a target within 1 km); `T_DSHIP` (`FM11`) to step 7,155: its AWACS to 7,138, the air combat of
+  ten aircraft from 6,550 (the whole track with the six `fc.point*` fields left out, which the picture writes, M6e). The
+  radio is not in the trace: these flights verify who is in the flights and what each one does, the radio's calls are
+  verified by the next point;
+- **by the original's own routines over random skies** (x86, `AiOrdersOriginalTests.cpp` on the sky of
+  `AiCombatOriginalTests.cpp`, its radio compared after every call, no difference): the AWACS's reports 40,000 calls
+  with its side's whole table in the original's layout (every entry, the count, each object's sides it is known to;
+  35,379 entries reported anew); a tail gunner's whole step 80,000 (the route or destroyed, its target dropped, kept or
+  sought anew, 33,276 times changed; its gun 4,069 shots compared by their lead); its turret's words 40,000 (12,428
+  aimed); [ and ] 80,000 through the player's whole command (6,298 orders sent, 6,554 noes on the radio); a wingman's
+  message passed on to the player 40,000 (the four kinds the radio says, from moving objects and not); the radio's own
+  routines (a place taken, a call said, the time counted down, a call's text, an aircraft placed, a member's call) 80,000,
+  the texts this program reads from the file against the original's for 3,988 calls shown. The calls said by the other
+  routines (the gun, a launch, the messages answered, the player's receive) are compared by the air combat's and the
+  attacks' cases since the same day: their sky's radio is compared after each call.
 
 ## An AI aircraft's target and weapons
 
@@ -258,9 +284,10 @@ Built and **verified** 2026-12-22 (above; the last point: "What verifies the att
 
 ## An AI aircraft's modes that fight
 
-**Read** 2026-12-22. Built and **verified** the same day (above, and "What verifies the attacks on the ground"): air
-combat, a missile evaded, the messages between aircraft, the attack order, the modes 5 to 8 and the claims;
-**planned**: the AWACS (9, M6b step 8). Every one ends its waypoint as the others do (`sim.md` "AI aircraft").
+**Read** 2026-12-22. Built and **verified** the same day (above, "What verifies the attacks on the ground" and "What
+verifies the orders, the radio, the AWACS and the tail gunner"): air combat, a missile evaded, the messages between
+aircraft, the attack order, the modes 5 to 9 and the claims. Every one ends its waypoint as the others do (`sim.md` "AI
+aircraft").
 
 - **Air combat** (3): phase 1 the route with a search every `0xA0` steps; a target found is taken with an air-to-air
   missile, in a flight offered from its tail up to each member without one (`0xE`, attack). 2 the altitude unlocked, the
@@ -271,9 +298,14 @@ combat, a missile evaded, the messages between aircraft, the attack order, the m
   back. 5 done as the manoeuvre ends.
 - **A bombing or anti-ship attack** (5) **and a guided body's attack** (6), **rockets** (7), **anti-radar** (8) and
   **a ground target's claim**: "The attacks on the ground" below.
-- **The AWACS** (9, **planned**): every 128 steps each moving object of kind flag 8 beyond 10 km and within its radar's
-  reach (400 km by the target's size), neither slow (`0x1E`) nor too fast (`0x7D0`), one below it not flying across, is
-  reported to its side's contacts, then the route.
+- **The AWACS** (9, `modeAwacs`): every 128 steps (the clock's low 7 bits 0), in the object list's order, each moving
+  object with flag 8 from 10 km out to its radar's reach (400 km by the target's size and aspect less its jamming, as a
+  sensor's, `sim.md` "A sensor's search"), of a speed from `0x1E` to `0x7D0`, in sight (the ground between) and, when
+  it is below the AWACS, not flying across the line to it (its nose's cosine to the line, its magnitude in 16 bits,
+  above `0xB1C`; -`0x8000` stays below: the original's), is reported to its side's contacts with its heading, marked an
+  aircraft of its own side or of another within 150 km; one within `0x3200` of the last one reported and nearly in its
+  direction (cosine above `0x3FFC`: a formation) is not. The direction to each object looked at is kept (`toPoint`).
+  Then the route. (Its side always has a table in the original, which reads it without a check.)
 - **A missile evaded**: message 7 (launched), and each step while its threat lives. A leader within 500 m is told in its
   place. It keeps fighting an aircraft while its own missile flies or within 5 km, and a ground unit without a missile of
   its own in flight (above `FM12` not in mode 7, or once locked), then only drops its decoys; above `FM12` one on an errand
@@ -398,20 +430,39 @@ radars that drops decoys (Kh-31P).
 
 ## The player's orders, the radio and the tail gunner
 
-**Planned**, **read** 2026-12-22.
+**Read** 2026-12-22, built the same day; verified: "What verifies the orders, the radio, the AWACS and the tail gunner".
 
-- **[ and ]** (with a flight): [ with the radar searching in ДВБ, or either with the EOS searching: its current contact,
-  if an enemy, is given to the flight's last joined member (`0xE`). Else the nearest enemy aircraft its side's radars have
-  seen, above 15 m within 15 km, ahead with [ and behind with ]: first one no member has as its target, then any; the
-  nearest joined member with a missile (or within 4 km of it) is sent. None: Negative.
-- **The radio**: three places for the members of the player's flight; a member's message shown `0x50` pictures, a new one
-  only over an old one or one of no lower number; 17 texts from `FSIM.LBB` (`0x464090`); the picture shows them in three
-  boxes 213 pixels wide at its top, unless M with a modifier turned them off. The messages a wingman passes on to the
-  player say it too: a lock (Spike from the air, Spike Mud from the ground), a launch, a hit, an enemy tracking it (Tally
-  Ho!).
-- **The tail gunner** (type flag `0x40`: four heavy types): it searches with its radar's countdown within 1 km; within
-  800 m and behind (`-0x376C`) it fires its gun, beyond 1.4 km or after `0xA0` steps it searches again. Its turret's words
-  (26, 27) aim at the target when it is behind (below `-0x2923`).
+- **[ and ]** (`orderAttack`; in the air, with a flight: a tail): [ with the radar searching in ДВБ (its search mode),
+  or either with the EOS searching, and a current contact: an enemy is given to the flight (`0xE` to its first member
+  from the tail up that answers the flight's calls), one of its own side to nobody. Else the nearest enemy aircraft its
+  side's radars have seen, above 15 m within 15 km, ahead with [ (its cosine to the nose not below 0) and behind with ]
+  (not above 0): first one no member has as its target, then any. For it the members that answer, from the tail up, are
+  asked for a guided body at aircraft (`chooseBest(0x410)`: each one's weapon chosen anew, whatever comes of the order)
+  and the nearest within 25 km that has one or is within 4 km is sent (`0xE` from the player). No enemy in a round: the
+  first member that answers says no on the radio; so twice when there is none at all (the original's second round).
+- **The radio** (`WingmenRadio`, `World::radio`): its time and three places, each a member (its number in its flight +
+  1; one numbered 255 writes 0 into a free place, which stays free: the original's byte), a call and the call's time. A place is taken by an
+  aircraft that can lead (flight flag 1) whose top leader is the player: as its group spawns it and as the last one of a
+  run closes the flight, and with the tail of its flight as it joins after its take-off; the player's placing ends the
+  radio's time. A call (`radioSay`, only of an aircraft whose top leader is the player) takes its member's place when
+  the place's call is no longer shown or is not lower (a lower call wins over a higher one still shown) and is shown
+  `0x50` steps, the radio's time with it; both counted down at the player's update while the radio's time lasts. The
+  player's ejection or destruction ends the radio's time (the places' times stay). Said: by an AI its fuel low, its
+  destruction, an order answered (a rejoin: yes, no or rejoining; the close formation: yes; an attack: no, yes in
+  formation, else the sight call; a release or the route: no, let go or yes), its gun, a guided body launched (at an
+  aircraft or the ground), rockets, drop bodies; by the player of a message a wingman passes on: a lock (from a moving
+  object or from the ground), a hit, a launch, an enemy's sensor tracking it. Two of the 17 calls are never said. Their
+  texts: 17 addresses at `0x464090` of `FSIM.LBB` (`OverlayTables::radioTexts`). **Planned** (M6b step 10): the picture
+  shows them in three boxes 213 pixels wide at its top while the radio's time lasts and the cockpit's flag `0x800` (M
+  with a modifier) is on.
+- **The tail gunner** (type flag `0x40`: four heavy types; `tailGunnerStep`), every step after its waypoint's end:
+  without a target its countdown (`radarIn`) less 1, below 0 a search (`findTarget`: within 1 km; the countdown then the
+  lock's age, at most `0xA0`); a target that does not move: nothing; one no longer a target (flag 8): dropped; else
+  measured: within 800 m (a range below 100) its gun while the target is behind (cosine below -`0x376C`) and it is not
+  destroyed; from 1.4 km (`0xB0`) on, or once the countdown, counted up meanwhile, has passed `0xA0`, a new search.
+  Its turret (`turretAim`, the model's words 26 and 27, drawn with M6b step 10): with rounds at its first station the
+  azimuth and elevation of its gun's lead in its own axes at a target behind (cosine at most -`0x2924`, not itself),
+  else 0 and 0.
 
 ## By the file's version
 

@@ -453,8 +453,10 @@ void AiAircraft::receive(World& world, const Message& message)
         SimObject* const at = world.objects.find(static_cast<uint16_t>(message.arg));
         if (at == nullptr || (flightFlags & kFlightOrderAttack) != 0)
         {
+            radioSay(world, *this, kCallNo);
             return;
         }
+        radioSay(world, *this, mode == kAiFormation ? kCallYes : kCallSighted);
         // The formation broken off first; then its target (modeFormation).
         flightFlags = static_cast<uint16_t>(flightFlags | kFlightOrderAttack);
         resetMode(world);
@@ -476,18 +478,20 @@ void AiAircraft::receive(World& world, const Message& message)
         return;
     case kMessageRejoin:
     {
-        // (Each answer on the wingmen's radio: with the radio, M6b.)
         const uint16_t orders = flightFlags;
         if ((orders & kFlightJoined) != 0)
         {
+            radioSay(world, *this, (orders & (kFlightOrderRoute | kFlightOrderAttack)) != 0 ? kCallNo : kCallYes);
             return;
         }
         if ((orders & kFlightClose) != 0 || ((orders & kFlightFree) == 0 && target.get() != nullptr))
         {
+            radioSay(world, *this, kCallNo);
             return;
         }
         if (type.groundHeight < pose.position.y)
         {
+            radioSay(world, *this, kCallRejoining);
             resetMode(world);
             const uint16_t joined = static_cast<uint16_t>(flightFlags | kFlightJoined);
             flightFlags = joined;
@@ -508,8 +512,9 @@ void AiAircraft::receive(World& world, const Message& message)
         return;
     case kMessageDestroyed:
         // It falls: no target of the mission any more, no decoys, its last point the destroyed mode's, the flight on
-        // without it, its target's claim let go. The pilot of a type that ejects leaves. (The radio's call: M6b.)
+        // without it, its target's claim let go. The pilot of a type that ejects leaves.
         flags &= ~kDestroyedClears;
+        radioSay(world, *this, kCallEjecting);
         if ((type.flags & kTypeEjects) != 0)
         {
             flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
@@ -521,6 +526,7 @@ void AiAircraft::receive(World& world, const Message& message)
         leaveFlight(world);
         return;
     case kMessageCloseFormation:
+        radioSay(world, *this, kCallYes);
         flightFlags = static_cast<uint16_t>(flightFlags ^ kFlightClose);
         return;
     case kMessageTakeTheLead:
@@ -588,8 +594,10 @@ void AiAircraft::receive(World& world, const Message& message)
         const uint16_t orders = flightFlags;
         if ((orders & kFlightJoined) == 0 || (orders & (kFlightOrderRoute | kFlightOrderAttack)) != 0)
         {
+            radioSay(world, *this, kCallNo);
             return;
         }
+        radioSay(world, *this, message.kind == kMessageOrderBugout ? kCallLetGo : kCallYes);
         resetMode(world);
         flightFlags = static_cast<uint16_t>(flightFlags | kFlightOrderRoute);
         phase = kFormationBreak;

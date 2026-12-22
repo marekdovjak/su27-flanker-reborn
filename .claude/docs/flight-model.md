@@ -44,7 +44,8 @@ aircraft").
    of the nose (`Ground::height`), again in 2 steps over land (the original works out 8 to `0x20` by the height, then
    sets 2: its slip, kept), in 16 at sea; on the wheels the autopilot is released and its lamps
    go out, and no pitch or bank is wanted; the drag chute drops below the speed `0x32` or above 200; the controls
-   ("The controls and the autopilot"); every 8th step the cockpit's flags (near the ground, on the wheels, the trims
+   ("The controls and the autopilot"); the wingmen's radio's time (`ai.md` "The player's orders, the radio and the
+   tail gunner"); every 8th step the cockpit's flags (near the ground, on the wheels, the trims
    centred), the afterburner's switch following the left engine's rpm above `0x1004`, refuelling or dumping fuel.
 2. The switches' moving parts on by the clock, and what the parts add ("The switches").
 3. The speed from the fine speed, the altitude (the height `>> 5`, 1..23,000 m), the height above the ground, the

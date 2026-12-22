@@ -22,9 +22,9 @@ placed in their map cells with their sensors, fire channels and mounts, the targ
 aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"); the
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
-hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"). Not yet: the ground point and the other values the
-picture writes ("What the simulation reads from the picture"), of the AI's decisions the AWACS, the tail gunner and the
-player's orders (M6b, `ai.md`).
+hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"); the AI's decisions, the player's attack
+orders and the wingmen's radio (M6b, `ai.md`). Not yet: the ground point and the other values the picture writes ("What
+the simulation reads from the picture").
 
 ## Scope
 
@@ -51,6 +51,8 @@ units and the AI aircraft decide (`ai.md`).
   its contacts, the radar warning's messages ("A sensor's search").
 - `src/sim/SideContacts.h`, `src/sim/SideContacts.cpp` — the sides' contacts tables and their event ("The sides'
   contacts").
+- `src/sim/Radio.h`, `src/sim/Radio.cpp` — the wingmen's radio the picture shows (`ai.md` "The player's orders, the
+  radio and the tail gunner").
 - `src/sim/PlayerMessages.cpp` — the player's aircraft's messages: the radar warning's lamps and their end ("The radar
   warning").
 - `src/sim/Airfields.h`, `src/sim/Airfields.cpp` — the airfields, the nearest one, the runway claimed, a group placed,
@@ -441,8 +443,9 @@ the events:
    searches, the ground radar's step, held to 0..2; at step 2 the cursor's x 0); the arrows, numpad + and -, Z and X
    held (the keyboard's controls); Page Up and Page Down the throttle to its next detent (`0x333`, `0xDE8`, `0xEA6`,
    `0x1000`; down to 0); F (with a Shift only while the flaps are up), B (with a Shift only while the air brake is in)
-   and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands. M clears the
-   warnings (`flight-model.md` "The warnings").
+   and Q W E I O P [ ] A G H K L C Home End Insert Delete, W and L let go: the aircraft's commands ([ and ] in the air
+   the flight's attack orders, `ai.md` "The player's orders, the radio and the tail gunner"). M clears the warnings
+   (`flight-model.md` "The warnings").
 4. **Always**: T the player's two smoke trails on or off ("Trails"), S the pause (the clock's speed: 0,
    or 1 from any other; "The time loop"), the views (F1..F8, F10, F11 only while the mission allows the view keys;
    the numpad, numpad * and /, NumLock, F9, numpad 0 pressed and let go: handed to the views, `ViewKeys`, `scene.md`
@@ -800,7 +803,7 @@ end of its flight, their landings with it, `SHOW_96`'s AI to its end, with the f
 AI numbers"). Built: made, the route, the take-off, the landing, the formation, the wingmen let go, the destroyed dive,
 the flight's messages, their live flight's branches ("Live flight's branches"); their target and weapons, the air combat,
 a missile evaded, the attack ordered (M6b steps 4 to 6), the attacks on the ground, anti-radar and the claims of their
-targets (M6b step 7): `ai.md`.
+targets (M6b step 7), the AWACS, a tail gunner and the radio's calls (M6b step 8): `ai.md`.
 
 - **Made** by their flight group's spawn ("Flight groups") in the AI store's pool of 256 (`AiStore`, beside the world as
   the ground store: `LoadOptions::aiStore`; one past them, or any without a store, is counted in `aiAircraftNotMade`):
@@ -823,7 +826,7 @@ targets (M6b step 7): `ai.md`.
   the type's least speed up to `0x4000`; the most from the 8 bands of the type's largest speeds (`>> 16` of the height);
   the fuel less 1 (above 8), 4 more with the afterburner. Then the velocity along the nose at the speed, the steps it
   only flies on (none yet), and every 16th step the slow part: the reaction time `0x10 << skill shift`; short of fuel
-  (below 10) to the route's last point; the air data at its height (`>> 5`, 20,000 at most): Mach, the indicated speed
+  (below 10) the radio's call and to the route's last point; the air data at its height (`>> 5`, 20,000 at most): Mach, the indicated speed
   by the density's root; below the least indicated speed the speed set to it, above the most the wanted speed the most;
   the pitch limit the type's pitch rate by the air, times the speed over the corner speed (the corner `0xC << skill
   shift` faster) or the corner over the speed, at least `0x47`; the speed's change toward the wanted between the drag's
@@ -834,8 +837,9 @@ targets (M6b step 7): `ai.md`.
   asked: a climb to the wanted height instead), the angle of attack toward twice the pitch rate and the trim (-5..+4 a
   step), the wanted yaw and pitch rates held to `±0x1E` (the pitch's top the pitch limit). A mode's -1 ends its
   waypoint: the next (a loop's end with fuel back to its beginning; above `FM11` one flown off the route kept once),
-  past the last the aircraft leaves its flight and is finished. The collision check when its countdown runs out ("The
-  collision check"): a hit explodes with the crash's
+  past the last the aircraft leaves its flight and is finished. A tail gunner's target and gun (`ai.md` "The player's
+  orders, the radio and the tail gunner"); the decoys due, a missile aimed at it watched. The collision check when its
+  countdown runs out ("The collision check"): a hit explodes with the crash's
   warhead where it is (`weapons.md` "An aircraft's crash"), leaves the flight and finishes it. The aircraft velocity along the nose.
 - **The moves** (both **verified** against the original's): the older modes once a step after the objects, live flight
   (`FM15`) eight times a step: the position on by the velocity (live: the fine one, the pose's from it); the roll rate
@@ -915,7 +919,7 @@ targets (M6b step 7): `ai.md`.
   by the flights of `ai.md`). The answer (an attack on the one that locked it, or on a target it looks for once hit):
   `ai.md` "An AI aircraft's modes that fight". What a
   passed hit does to a leading player: `flight-model.md` "A hit on the player".
-- **Not yet** (M6b step 8): the AWACS (it flies on as it is), a tail gunner, the radio.
+- **The AWACS** (mode 9: its reports, then the route), **a tail gunner** and **the radio's calls**: `ai.md`.
 - **Told it is destroyed** (message 5) it falls: `weapons.md` "An aircraft's destruction".
 
 ### The collision check

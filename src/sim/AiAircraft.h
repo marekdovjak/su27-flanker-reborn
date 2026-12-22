@@ -1,8 +1,8 @@
 // A computer's aircraft (.claude/docs/sim.md "AI aircraft"): made by its flight group's spawn, flown by its own flight
 // model (the speed held between its limits by the indicated speed, the pitch's limit by the corner speed, the rates
 // eased toward the wanted ones) and its two moves, by its mode, with its collision check; its target, its radar's lock
-// and its weapons in the air, a missile evaded, its attacks on the ground (.claude/docs/ai.md). (The AWACS, the tail
-// gunner: M6b's later steps.)
+// and its weapons in the air, a missile evaded, its attacks on the ground, the AWACS's reports, a tail gunner
+// (.claude/docs/ai.md).
 #pragma once
 
 #include "core/FixedMath.h"
@@ -163,6 +163,9 @@ public:
     int32_t modeFormation(World& world);
     int32_t modeWingmenOff(World& world);
     int32_t modeDestroyed(World& world);
+    // The AWACS (mode 9): every 128 steps the moving objects its radar sees reported to its side's contacts, then the
+    // route.
+    int32_t modeAwacs(World& world);
     // The pursuit (AiPursuit.cpp), of its leader in formation: its distance and angles to the other (targetDistance,
     // targetCos, aspectCos, targetRange, rangeRate; in formation to its slot behind its leader; the offset's height
     // >> 8), the manoeuvre and the speed chosen when its time has run out, the manoeuvre flown, the pull-out near
@@ -209,6 +212,11 @@ public:
 
     // Its target while its radar's lock on it lasts.
     SimObject* radarTarget(World& world) override;
+
+    // A tail gunner's turret (the picture's state words 26 and 27 of its model): with rounds at its first station,
+    // turned onto the lead at its target behind it (the azimuth and the elevation in its own axes), else straight back
+    // (0, 0); false for a type without one or with no rounds (the words are not written).
+    bool turretAim(const World& world, int16_t& azimuth, int16_t& elevation) const;
 
     // The attacks on the ground (AiAttack.cpp; ai.md "An AI aircraft's modes that fight"): a bombing or anti-ship run
     // and a missile's run (modes 5 and 6) at the nearest ground object to its waypoint, its claim, the climb, the run,
@@ -291,6 +299,9 @@ private:
     Approach approachPoint(const World& world) const;
     int32_t runMode(World& world);
     void slowPart(World& world);
+    // A tail gunner's step (type flag 0x40): its target followed, its gun at one close behind, a new search when it is
+    // gone, far or waited on, or at the countdown's end without one.
+    void tailGunnerStep(World& world);
     // The nearest enemy in the air within the reach `why` gives, that no member of its flight has as its target; its
     // distance (none: the reach).
     SimObject* nearestTarget(World& world, int32_t why, int32_t& distance);

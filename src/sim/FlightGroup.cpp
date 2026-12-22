@@ -356,7 +356,7 @@ uint32_t FlightGroup::run(World& world)
                 {
                     aircraft->group.pilots[static_cast<size_t>(i)] = pilotByte(index - 1 + i);
                 }
-                // (Its place on the wingmen's radio: with the radio, M6b.)
+                radioJoin(world, *aircraft);
                 made = aircraft;
             }
         }
@@ -388,6 +388,7 @@ uint32_t FlightGroup::run(World& world)
         Aircraft* top = made->topLeader();
         top->tailId = made->id;
         top->flightFlags = static_cast<uint16_t>(top->flightFlags | kFlightCanLead);
+        radioJoin(world, *made);
         leaderId = made->id;
     }
     return left != 0 ? kNextAircraft : 0;

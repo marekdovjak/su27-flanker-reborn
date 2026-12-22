@@ -1,7 +1,7 @@
 // The 2D overlay's tables of the player's FSIM.LBB (.claude/docs/scene.md "The 2D overlay"): the status line's format
 // and its texts (the views' names, the sides'), the HUD's formats, letters and modes' names, its colour and its
-// angles' scale, the fonts' and the cockpit pictures' file names. Nothing of the original is copied: each is read at
-// its place, the formats as the original's C library would get them.
+// angles' scale, the fonts' and the cockpit pictures' file names, the wingmen's radio's calls. Nothing of the original
+// is copied: each is read at its place, the formats as the original's C library would get them.
 #pragma once
 
 #include "core/Types.h"
@@ -29,6 +29,8 @@ inline constexpr uint32_t kFont8x8NameAddress = 0x47E370;
 inline constexpr uint32_t kFont8x16NameAddress = 0x47E360;
 inline constexpr uint32_t kStatusFontNameAddress = 0x462D34;
 inline constexpr uint32_t kCockpitPictureNameAddress = 0x4631E0; // "sw00.img": its two digits count the pictures
+inline constexpr uint32_t kRadioTextsAddress = 0x464090; // 17 addresses: the radio's calls' texts (sim/Radio.h)
+inline constexpr size_t kRadioTexts = 17;
 
 // The HUD's formats by their place after kHudFormatsAddress (4 bytes each).
 enum HudFormat : uint8_t
@@ -94,6 +96,7 @@ struct OverlayTables
     OverlayText font8x16Name;
     OverlayText statusFontName;
     OverlayText cockpitPictureName;
+    std::array<OverlayText, kRadioTexts> radioTexts{}; // by the call (sim::RadioCall)
 };
 
 // The tables from FSIM.LBB's bytes; nothing when a place, or a text's end, is not in the file.

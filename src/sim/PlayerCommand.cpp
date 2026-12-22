@@ -1,12 +1,15 @@
 // The player's aircraft's commands from the keys (.claude/docs/sim.md "The aircraft's commands").
 #include "sim/Keys.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 namespace reborn::sim
 {
 
 namespace x86 = core::x86;
+using core::fixed::Vector3i;
+using core::fixed::Vector3s;
 
 namespace
 {
@@ -16,6 +19,9 @@ constexpr int32_t kGearDownBelowQ = 0x708;     // the gear goes down in the air 
 constexpr int16_t kJettisonRollBelow = 0xCC;   // the stores are jettisoned only below this roll rate
 constexpr int16_t kJettisonAlphaBelow = 0x38E; // and this angle of attack
 constexpr uint8_t kSoundDecoys = 0xC;
+constexpr int32_t kOrderReach = 480000;       // [ and ]: the enemies within 15 km
+constexpr int32_t kOrderMemberReach = 800000; // the members within 25 km of it
+constexpr int32_t kOrderNear = 0x1F400;       // without a guided body at aircraft, only within 4 km
 
 // |value| of a 16-bit value, in 32 bits and back to 16 (as the original compares it: -0x8000 stays negative).
 int16_t magnitude16(int16_t value)
@@ -152,6 +158,10 @@ void PlayerAircraft::command(World& world, uint8_t key)
             world.sounds.queue(kSoundDecoys);
         }
         return;
+    case kKeyLeftBracket:
+    case kKeyRightBracket:
+        orderAttack(world, key);
+        return;
     default:
         break;
     }
@@ -184,7 +194,96 @@ void PlayerAircraft::command(World& world, uint8_t key)
             fireControl.gearLowered();
         }
     }
-    // In the air also: [ and ] the flight told to attack (the AI's targets, M6b).
+}
+
+void PlayerAircraft::orderAttack(World& world, uint8_t key)
+{
+    if (tailId == 0)
+    {
+        return;
+    }
+    const bool ahead = key == kKeyLeftBracket;
+    // The radar searching in ДВБ ([ only) or the EOS searching: their current contact, an enemy, to the flight.
+    const uint16_t sensors = fireControl.flags;
+    if ((ahead && world.keys.masterMode == kMasterLongRange && fireControl.radarMode == FireControl::kRadarSearch &&
+         (sensors & FireControl::kRadarSearching) != 0) ||
+        (sensors & FireControl::kEosSearching) != 0)
+    {
+        const SimObject* const contact = fireControl.contacts[static_cast<size_t>(fireControl.currentContact)].object.get();
+        if (contact != nullptr)
+        {
+            if (contact->side != side)
+            {
+                tellFlight(world, kMessageAttack, static_cast<int16_t>(contact->id));
+            }
+            return;
+        }
+    }
+    // The nearest enemy aircraft its side's radars see within 15 km ahead or behind: first one no member has as its
+    // target, then any. Each round without one: its first member that answers says no (so twice, the original's).
+    for (int32_t round = 0;;)
+    {
+        SimObject* best = nullptr;
+        int32_t nearest = kOrderReach;
+        for (SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+        {
+            if ((object->flags & kObjectMoving) == 0 || !isEnemyInTheAir(*object) ||
+                (round == 0 && memberTargeting(world, object->id) != nullptr))
+            {
+                continue;
+            }
+            Vector3s direction{};
+            const int32_t distance = directionTo(direction, object->pose.position, pose.position);
+            const int32_t along = core::fixed::dot14(pose.axes.axis[0], direction);
+            if ((ahead && along < 0) || (!ahead && along > 0) || distance >= nearest)
+            {
+                continue;
+            }
+            nearest = distance;
+            best = object;
+        }
+        ++round;
+        if (best == nullptr)
+        {
+            for (Aircraft* member = flightTail(world); member != nullptr && member != this; member = member->leader)
+            {
+                if ((member->flightFlags & kFlightJoined) != 0)
+                {
+                    radioSay(world, *member, kCallNo);
+                    break;
+                }
+            }
+        }
+        else
+        {
+            // The nearest member that answers with a guided body at aircraft (each member's choice made) or near it.
+            Aircraft* chosen = nullptr;
+            int32_t closest = kOrderMemberReach;
+            for (Aircraft* member = flightTail(world); member != nullptr && member != this; member = member->leader)
+            {
+                if ((member->flightFlags & kFlightJoined) == 0)
+                {
+                    continue;
+                }
+                const Vector3i apart = core::fixed::sub(member->pose.position, best->pose.position);
+                const int32_t distance = core::fixed::approxLength3(apart.x, apart.y, apart.z);
+                if ((member->chooseGuided(world) || distance <= kOrderNear) && distance < closest)
+                {
+                    closest = distance;
+                    chosen = member;
+                }
+            }
+            if (chosen != nullptr)
+            {
+                world.messages.send({id, chosen->id, kMessageAttack, static_cast<int16_t>(best->id)});
+                return;
+            }
+        }
+        if (round >= 2)
+        {
+            return;
+        }
+    }
 }
 
 void PlayerAircraft::storesKey(World& world)
@@ -245,6 +344,7 @@ void PlayerAircraft::eject(World& world)
         return;
     }
     cockpit = static_cast<uint16_t>((cockpit | kCockpitEjected) & ~kCockpitMessages);
+    world.radio.timer = 0;
     const int16_t throttle = world.input.throttle;
     world.input.clear();
     world.input.throttle = throttle;
