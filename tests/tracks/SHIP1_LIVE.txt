@@ -1,6 +1,6 @@
 # SHIP1_LIVE: the mission SHIP1.MIS flown live (FM15, the split forced 0, seed 1234), H at step 8: the ships' and the
 # early-warning radar's searches after their drawn delays, the sides' contacts, the two ground-alert pairs spawned,
-# taking off and the wingmen's formation at 128 Hz (M6a step 7's live branches). 1328: the first pair's wingman takes
-# the player as its target in its leader's air combat (M6b).
+# taking off and the wingmen's formation at 128 Hz (M6a step 7's live branches). Whole: from 1328 their air combat (M6b
+# steps 4 and 5), the player destroyed at 2304 (M6d).
 args --mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8
-until 1328
+until 3200

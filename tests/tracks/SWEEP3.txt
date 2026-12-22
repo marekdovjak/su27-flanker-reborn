@@ -1,5 +1,5 @@
-# SWEEP3: the demo track SWEEP3.TRK played (FM10): the player against two pairs of fighters (M6b step 3). The first
-# difference, step 486: a missile launched at an AI aircraft, which draws the time to its decoys (M6b step 6); its air
-# combat from 634 (M6b step 5).
+# SWEEP3: the demo track SWEEP3.TRK played (FM10): the player against two pairs of fighters (M6b step 3). Whole: from
+# step 486 a missile launched at an AI aircraft, which drops decoys (M6b step 6), its air combat from 634, targets handed
+# through a flight at 1,152 (M6b steps 4 and 5).
 args --play SWEEP3.TRK
-until 486
+until 2883

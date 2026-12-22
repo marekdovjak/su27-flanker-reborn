@@ -24,6 +24,10 @@ struct Stations
 {
     static constexpr size_t kCount = 12;
     static constexpr uint32_t kMaxWeaponType = 0x45; // a higher index is the original's fatal error 6
+    // A weapon kind's family (its category and guidance), and two of the guided bodies': at aircraft, at radars.
+    static constexpr uint32_t kFamily = 0x7F0;
+    static constexpr uint32_t kFamilyAtAircraft = 0x410;
+    static constexpr uint32_t kFamilyAtRadars = 0x480;
 
     std::array<Station, kCount> station{};
     uint16_t emptied = 0; // a bit per station that holds nothing more to fire or drop
@@ -43,6 +47,11 @@ struct Stations
     // weapon type `weapon` with a count left, else the first holding one of its family (its kind & 0x7F0); -1 for
     // none or a weapon type not in the table. (The fire control's selection it makes: M6c.)
     int32_t select(uint32_t weapon, size_t count, const data::SimTables& tables) const;
+    // The same made the weapon chosen (an AI aircraft's): none first, then what select finds. False for none.
+    bool choose(int32_t weapon, size_t count, const data::SimTables& tables);
+    // The weapon of the family of the largest range (its shot's kind; the first of equals) among the first `count`
+    // stations made the one chosen; none there: false, the choice kept.
+    bool chooseBest(uint32_t family, size_t count, const data::SimTables& tables);
 
     // The drag of the stores of the first `count` stations: each weapon's drag times its count.
     int32_t storesDrag(size_t count, const data::SimTables& tables) const;

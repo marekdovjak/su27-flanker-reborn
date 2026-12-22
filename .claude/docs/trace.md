@@ -318,9 +318,8 @@ faded (the step drops the oldest only when the ring is full). These follow the p
 runs at 8 times the speed (**verified** 2026-12-21: two runs of `AIR6`, `KVOTCHUR`, `AEROS_D`, `SHOW_96`, `SHIP1`,
 `GATTACK4` and `SWEEP1` differed only there); the frames check them.
 
-The fields marked M6b's hold the AI's and the units' decisions (`roadmap-plan.md` M6b), recorded now so that a
-track's first difference in M6b's systems is named (its first target) and M6b needs no new recording of these
-flights.
+The fields marked M6b's hold the AI's and the units' decisions (`ai.md`): a track's first difference in M6b's systems
+is named by them (its first target).
 
 The sides' contacts (`sim.md` "The sides' contacts") are step fields after the player's, for the sides 0..7 (the
 original's eight places; the sides above 4 never have a table):

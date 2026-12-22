@@ -74,9 +74,9 @@ bool AiAircraft::make(World& world, const Vector3i& position, uint16_t heading, 
     health = static_cast<uint16_t>(objectKind.health);
     collision.init(0, 0);
     skillShift = 2;
-    target = 0;
-    target2 = 0;
-    threat = 0;
+    target.set(nullptr);
+    target2.set(nullptr);
+    threat.set(nullptr);
     taskMask = 1u << (flightGroup.record.task & 0x1F);
     if (!initAircraft(world, position, heading, type, flightGroup, firstWaypoint, flightLeader))
     {
@@ -114,9 +114,10 @@ void AiAircraft::resetMode(World& world)
 void AiAircraft::setWaypoint(World& world, int32_t pointKind)
 {
     resetMode(world);
-    target = 0;
-    target2 = 0;
-    // (The weapon selected: with the attacks, M6b.)
+    target.set(nullptr);
+    target2.set(nullptr);
+    stations.selectedWeapon = -1;
+    // (The weapon of an attack's point: with the attacks, M6b.)
     targetFlags = 0;
     const Waypoint& point = route[waypoint];
     shots = 1;
@@ -226,15 +227,18 @@ int32_t AiAircraft::runMode(World& world)
         return modeTakeOff(world);
     case kAiLanding:
         return modeLanding(world);
+    case kAiAirCombat:
+        return modeAirCombat(world);
     case kAiFormation:
         return modeFormation(world);
+    case kAiMissileDefence:
+        return modeDefence(world);
     case kAiWingmenOff:
         return modeWingmenOff(world);
     case kAiDestroyed:
         return modeDestroyed(world);
     default:
-        // Air combat, the attacks, the rockets, the AWACS, the missile defence (M6b): not flown yet; the aircraft
-        // flies on as it is.
+        // The attacks, the rockets, the AWACS (M6b): not flown yet; the aircraft flies on as it is.
         return 0;
     }
 }
@@ -306,7 +310,7 @@ void AiAircraft::slowPart(World& world)
     }
     if ((aiFlags & kAiPursuing) != 0)
     {
-        // The pull's load against the thrust (pursue's, M6b), the fighters of skill 0 and 1 pulling harder.
+        // The pull's load against the thrust, the fighters of skill 0 and 1 pulling harder.
         int32_t load = sub(int32_t{static_cast<int16_t>(sar(int32_t{pose.axes.axis[1].y}, 5))}, 0x200);
         load = sar(mul(load, quotient(kLevelTurnRate, speed)), 10);
         const int16_t pull = static_cast<int16_t>(load + rates.z);
@@ -342,8 +346,7 @@ void AiAircraft::slowPart(World& world)
             fuel = sub(fuel, 2);
         }
     }
-    // (Manoeuvres 2 and 0xC, M6b's, pull at half as much again.)
-    if (manoeuvre == 0xC || manoeuvre == 2)
+    if (manoeuvre == kManoeuvreClimbOut || manoeuvre == kManoeuvreLiftAway)
     {
         pitchLimit = sar(mul(pitchLimitBase, 3), 1);
     }
@@ -542,8 +545,7 @@ StepResult AiAircraft::step(World& world)
         setWaypoint(world, route[waypoint].kind);
     }
 
-    // (A tail gunner's target and gun, M6b.) The decoys its missile defence asked for (M6b's), when their time comes.
-    // (A missile aimed at it evaded, M6b.)
+    // (A tail gunner's target and gun, M6b.) The decoys its missile defence asked for, when their time comes.
     if (decoyIn != 0)
     {
         decoyIn = sub(decoyIn, 1);
@@ -552,6 +554,7 @@ StepResult AiAircraft::step(World& world)
             dropDecoys(world, *this);
         }
     }
+    watchThreat(world);
 
     collision.countdown = static_cast<int16_t>(collision.countdown - 1);
     if (collision.countdown <= 0 && collision.check(world, *this) != CollisionHit::None)
@@ -625,9 +628,9 @@ void AiAircraft::predictDrawn(int32_t aheadMs, bool running)
     }
 }
 
-SimObject* AiAircraft::radarTarget(World& world)
+SimObject* AiAircraft::radarTarget(World&)
 {
-    return lockTime != 0 ? world.objects.find(target) : nullptr;
+    return lockTime != 0 ? target.get() : nullptr;
 }
 
 void AiStore::reset()

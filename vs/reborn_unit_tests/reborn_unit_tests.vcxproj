@@ -216,6 +216,7 @@
     <ClCompile Include="..\..\tests\unit\sim\AiAircraftTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\GroundObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\SensorsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\AiCombatTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\UnitFireTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\NavigationTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\FireControlTests.cpp" />
@@ -346,6 +347,10 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="..\..\tests\unit\fsimcode\AiOriginalAircraft.h" />
+    <ClCompile Include="..\..\tests\unit\fsimcode\AiCombatOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\TrailOriginalTests.cpp">

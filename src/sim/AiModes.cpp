@@ -1,11 +1,9 @@
 // The AI aircraft's modes beside the route (.claude/docs/sim.md "AI aircraft"): the take-off, the landing to the end
-// of its flight with its final approach, the formation on a leader, the wingmen let go, the destroyed aircraft's dive;
-// the messages of a flight it answers.
+// of its flight with its final approach, the formation on a leader, the wingmen let go, the destroyed aircraft's dive.
 #include "core/Pose.h"
 #include "core/X86.h"
 #include "sim/AiAircraft.h"
 #include "sim/GameData.h"
-#include "sim/Sensors.h"
 #include "sim/World.h"
 
 namespace reborn::sim
@@ -22,7 +20,6 @@ using x86::sub;
 namespace
 {
 constexpr int16_t kUp = 0x4000;
-constexpr uint32_t kTypeEjects = 0x10;      // its pilot ejects when it is destroyed
 constexpr uint32_t kTypeAfterburner = 0x20; // the type's flags: it takes off with the afterburner
 constexpr uint32_t kTypeDragChute = 0x80;   // a drag chute after its landing
 constexpr uint32_t kTypeTogether = 0x100;   // its group's aircraft come together; it lands on a lane of its own
@@ -76,15 +73,6 @@ enum LandingStep : int32_t
     kLandingStopped = 15,
     kLandingLeave = 16,
     kLandingGoAround = 0x11,
-};
-
-enum FormationPhase : int32_t
-{
-    kFormationMeasure = 1,
-    kFormationJoin = 2,
-    kFormationGlued = 3,
-    kFormationBreak = 4,
-    kFormationOrder = 5,
 };
 
 int16_t lowWord(int32_t value)
@@ -617,7 +605,7 @@ int32_t AiAircraft::modeFormation(World& world)
         // Into its slot by the pursuit of its leader.
         beta = lowWord(beta - static_cast<int16_t>(beta >> 4));
         engage(world, *lead);
-        pursue(world, *lead);
+        pursue(world, lead);
         return 0;
     case kFormationGlued:
     {
@@ -816,11 +804,36 @@ int32_t AiAircraft::modeFormation(World& world)
         {
             // Turning away from its leader first.
             engage(world, *lead);
-            pursue(world, *lead);
+            pursue(world, lead);
             return 0;
         }
         const uint16_t orders = flightFlags;
-        // (An attack ordered, kFlightOrderAttack: with the orders, M6b.)
+        if ((orders & kFlightOrderAttack) != 0)
+        {
+            // The attack ordered: at its target from its top leader's waypoint; without one the route.
+            flightFlags = static_cast<uint16_t>(orders & ~(kFlightJoined | kFlightOrderRoute | kFlightOrderAttack));
+            followTopLeader(world);
+            const SimObject* const at = target.get();
+            if (at == nullptr)
+            {
+                detach(world, 0);
+                setWaypoint(world, route[waypoint].kind);
+                return 0;
+            }
+            detach(world, at->id);
+            if ((at->flags & kObjectMoving) != 0)
+            {
+                mode = kAiAirCombat;
+                phase = kCombatBegin;
+            }
+            else
+            {
+                mode = kAiRockets;
+                phase = kRocketsWeapon;
+                shots = 1;
+            }
+            return 0;
+        }
         if ((orders & kFlightOrderRoute) == 0)
         {
             phase = kFormationJoin;
@@ -938,150 +951,6 @@ int32_t AiAircraft::modeDestroyed(World& world)
         orthonormalizeFine(poseFine.axes);
     }
     return 0;
-}
-
-void AiAircraft::receive(World& world, const Message& message)
-{
-    const data::AircraftTypeData& type = world.game.tables.aircraftTypes[typeIndex];
-    switch (message.kind)
-    {
-    case kMessageLocked:
-    case kMessageTracked:
-    case kMessageDamaged:
-        // A wingman in formation passes it to its top leader, in the air only. (A top leader is never joined itself: the
-        // original would call itself without end.)
-        if ((flightFlags & kFlightJoined) != 0)
-        {
-            if (Aircraft* first = topLeader(); first != this && type.groundHeight < pose.position.y)
-            {
-                first->receive(world, message);
-            }
-            return;
-        }
-        // The oldest files' aircraft answers by chance: the draw is made whatever it then does. (The answer, an attack
-        // on the one that tracks it, or on a target found after a hit: M6b.)
-        if (world.version == data::MissionVersion::FM10)
-        {
-            world.random.draw(skillShift + 1);
-        }
-        return;
-    case kMessageRejoin:
-    {
-        // (Each answer on the wingmen's radio: with the radio, M6b.)
-        const uint16_t orders = flightFlags;
-        if ((orders & kFlightJoined) != 0)
-        {
-            return;
-        }
-        if ((orders & kFlightClose) != 0 || ((orders & kFlightFree) == 0 && target != 0))
-        {
-            return;
-        }
-        if (type.groundHeight < pose.position.y)
-        {
-            resetMode(world);
-            const uint16_t joined = static_cast<uint16_t>(flightFlags | kFlightJoined);
-            flightFlags = joined;
-            aiFlags |= kAiBusy | kAiInFormation;
-            mode = kAiFormation;
-            flightFlags = static_cast<uint16_t>(joined & ~kFlightFree);
-        }
-        aiFlags &= ~kAiOffRoute;
-        return;
-    }
-    case kMessageDestroyed:
-        // It falls: no target of the mission any more, no decoys, its last point the destroyed mode's, the flight on
-        // without it. The pilot of a type that ejects leaves. (The radio's call, the target it dropped: M6b.)
-        flags &= ~kDestroyedClears;
-        if ((type.flags & kTypeEjects) != 0)
-        {
-            flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
-            ejectSeat(world, *this);
-        }
-        decoyIn = 0;
-        target = 0;
-        setWaypoint(world, kAiPointDestroyed);
-        leaveFlight(world);
-        return;
-    case kMessageCloseFormation:
-        flightFlags = static_cast<uint16_t>(flightFlags ^ kFlightClose);
-        return;
-    case kMessageTakeTheLead:
-    {
-        Aircraft* oldLeader = leader;
-        if (oldLeader == nullptr)
-        {
-            return;
-        }
-        oldLeader->detach(world, 0);
-        if (leader != nullptr || mode != kAiFormation)
-        {
-            return;
-        }
-        // Alone in formation: on along the route from its leader's waypoint (on the ground fast enough it is
-        // destroyed).
-        int16_t first = 1;
-        if (pose.position.y <= type.groundHeight)
-        {
-            if (indicatedSpeed < type.ai.minSpeed)
-            {
-                first = 0;
-            }
-            else
-            {
-                world.messages.send({id, id, kMessageDestroyed, 0});
-            }
-        }
-        const int16_t next = oldLeader->waypoint;
-        if (first > next)
-        {
-            waypoint = first;
-        }
-        else
-        {
-            int32_t last = waypointCount - 1;
-            if (last >= next)
-            {
-                last = next;
-            }
-            waypoint = static_cast<int16_t>(last);
-        }
-        setWaypoint(world, route[waypoint].kind);
-        return;
-    }
-    case kMessageLeaderLanded:
-        // (Without a leader the original faults here: a wingman is told only by its leader.)
-        if (leader != nullptr)
-        {
-            leader->detach(world, 0);
-        }
-        if (mode == kAiFormation && type.groundHeight < pose.position.y)
-        {
-            // Flying: to its own landing.
-            waypoint = static_cast<int16_t>(waypointCount - 1);
-            detach(world, 0);
-            setWaypoint(world, route[waypoint].kind);
-        }
-        return;
-    case kMessageOrderBugout:
-        flightFlags = static_cast<uint16_t>(flightFlags | kFlightFree);
-        [[fallthrough]];
-    case kMessageOrderRoute:
-    {
-        const uint16_t orders = flightFlags;
-        if ((orders & kFlightJoined) == 0 || (orders & (kFlightOrderRoute | kFlightOrderAttack)) != 0)
-        {
-            return;
-        }
-        resetMode(world);
-        flightFlags = static_cast<uint16_t>(flightFlags | kFlightOrderRoute);
-        phase = kFormationBreak;
-        slowIn = 0;
-        return;
-    }
-    default:
-        return;
-    }
 }
 
 } // namespace reborn::sim

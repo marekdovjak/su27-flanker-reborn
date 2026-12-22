@@ -113,6 +113,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the T key's smoke trails' offsets | `0x4638C8` | 2 × {x, y, z} of 16 bits, 8 bytes apart: where the player's two smoke trails follow its aircraft, in its axes (SCE 1.5: (-185, 0, -464), (-185, 0, 464); `sim.md` "Trails") | `readSimTables` |
 | the engines' nozzles | `0x4638B8` | 2 × {x, y, z} of 16 bits: the left and the right engine's in the player's axes, where a burning engine's trail is (SCE 1.5: (-371, -32, -74), (-371, -32, 74); `flight-model.md` "The engines") | `readSimTables` |
 | the pictures' levels, fast time's first advance | `0x462BB0`, `0x462BA4` | 18 × {the period in ms, the spare ms, the times} (32-bit each), 32-bit ms (`sim.md` "The time loop") | `readSimTables` |
+| the AI aircraft's radar modes | `0x47BB00` | 6 of `0x10` bytes: the steps between two looks (32 bits), the search's and the track's cone (cosines 2.14, 16 bits each), the search's and the track's range (the distance `>> 8`, 16 bits each), 4 bytes not read (`ai.md` "An AI aircraft's target and weapons") | `readSimTables` |
 | the ejection seat's motions | `0x465718` | 2 of `0x10` bytes, the seat's and its parachute's: the thrust and the rocket's steps (32 bits each), the drag (16 bits, `+8`; the rest not read) (`weapons.md` "The ejection seat") | `readSimTables` |
 | the player's collision points | `0x4638D8` | 5 × {x, y, z} of 16 bits: the points of the player's aircraft the collision's box test tries, in its axes (`weapons.md` "The collision's box test") | `readSimTables` |
 | the switches' effects | `0x463868` | 4 records of 3 × 32-bit: the drag, the lift and the pitch moment of the gear, the flaps, the air brake and the chute at their whole travel | `readSimTables` |
@@ -230,7 +231,7 @@ weapon a weapon type of its category.
 ## The aircraft types' AI numbers
 
 **Read** 2026-12-21; read by `readSimTables` with the aircraft type (`AircraftAiData`); what an AI aircraft does with
-them: `sim.md` "AI aircraft" (**planned**). Speeds in an AI aircraft's speed's units, sines 2.14:
+them: `sim.md` "AI aircraft", `ai.md`. Speeds in an AI aircraft's speed's units, sines 2.14:
 
 | Offset | Size | What |
 |---|---|---|

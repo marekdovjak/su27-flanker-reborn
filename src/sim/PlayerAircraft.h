@@ -67,11 +67,12 @@ private:
 // The systems that fail (PlayerAircraft::failures) the flight model and the keys look at.
 enum Failure : uint32_t
 {
-    kFailRadar = 0x1,        // the radar: off, I does nothing
-    kFailRadarWarning = 0x2, // the radar warning: no more of its lamps
-    kFailEos = 0x4,          // the EOS: off, O does nothing
-    kFailHydraulics = 0x10,  // no flaps, air brake or gear; the lift at most 0x340
-    kFailAutopilot = 0x20,   // the pitch control's damping left out
+    kFailRadar = 0x1,         // the radar: off, I does nothing
+    kFailRadarWarning = 0x2,  // the radar warning: no more of its lamps
+    kFailEos = 0x4,           // the EOS: off, O does nothing
+    kFailLaunchWarning = 0x8, // no more of the launch's warning
+    kFailHydraulics = 0x10,   // no flaps, air brake or gear; the lift at most 0x340
+    kFailAutopilot = 0x20,    // the pitch control's damping left out
     kFailLeftEngine = 0x40,
     kFailRightEngine = 0x80,
     kFailEngines = 0xC0,
@@ -113,8 +114,8 @@ enum CockpitFlag : uint16_t
 
 // The warnings (.claude/docs/flight-model.md "The warnings"): warning n is bit 1 << n of `bits`, each with its sound
 // (audio) and its lamp (WarningLamp): 1 the master warning (a failure, the fuel low; it stays), 2 the caution
-// (the gear down too fast, near the ground, a departure, a radar's search seen), 3 a radar locked on (M6b), 4 a
-// missile launched at us (M6c); 2 to 4 end when their steps have run out. M clears them all.
+// (the gear down too fast, near the ground, a departure, a radar's search seen), 3 a radar locked on, 4 a
+// missile launched at us; 2 to 4 end when their steps have run out. M clears them all.
 struct Warnings
 {
     enum Warning : int32_t
@@ -352,9 +353,9 @@ public:
     uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
     PlayerDecoys decoys;     // the decoys left (Q)
 
-    // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning). (A wingman's message
-    // forwarded, a launch at it: M6b.) A hit: its systems' damage (hitSystems). Destroyed: it falls, its pilot ejects,
-    // its wingman is told to lead.
+    // A message to the player's aircraft: a radar's lock, paint or beam (the radar warning), a launch at it or at a
+    // wingman near it (the launch's warning), a wingman free again (freeWingman). (The radio's calls: M6b step 8.) A
+    // hit: its systems' damage (hitSystems). Destroyed: it falls, its pilot ejects, its wingman is told to lead.
     void receive(World& world, const Message& message) override;
     // The fire control's lock.
     SimObject* radarTarget(World&) override

@@ -1133,9 +1133,9 @@ void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
     put(a->missileTime);
     put(a->decoyIn);
     put(a->shots);
-    put(a->target);
-    put(a->target2);
-    put(a->threat);
+    put(a->target.id());
+    put(a->target2.id());
+    put(a->threat.id());
     put(a->targetRange);
     put(a->rangeRate);
     put(a->targetCos);

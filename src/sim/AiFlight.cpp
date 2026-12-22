@@ -552,8 +552,7 @@ int32_t AiAircraft::modeRoute(World& world)
         }
         if (point.kind == kAiPointUnlockAltitude)
         {
-            aiFlags &= ~kAiAltitudeLocked;
-            collision.flags = static_cast<uint8_t>(collision.flags & ~(kCollideTerrain | kCollideCellObjects));
+            unlockAltitude();
         }
     }
     return result;

@@ -178,6 +178,8 @@ _Last updated: 2026-12-19_
 - **M6b's steps written** (2026-12-22, below); its facts read, `ai.md`.
 - **M6b steps 1 and 2 — the ground units' targets and fire**: ✅ Done (2026-12-22) but their x86 tests, open: `GATTACK4`
   whole (243 before); a combat unit only by tests on hand-worked values until a recorded one fires. `ai.md`.
+- **M6b steps 4 to 6 — an AI aircraft's target and weapons, air combat, a missile evaded**: ✅ Done (2026-12-22):
+  `SWEEP1`, `SWEEP1_LIVE`, `T_A2A`, `SHIP1`, `SHIP1_LIVE`, `SWEEP3` whole, `PGM_1` to 1,090; x86 the same. `ai.md`.
 
 ## M0: the Symbian question
 
@@ -1025,11 +1027,14 @@ before it; 10 can begin after 2):
    first decision.
 4. **An AI's target and weapons** (`sim`: `AiWeapons`): the radar modes, the search, the answer, the lock, the missile,
    the gun. Checked: x86; with step 5 `T_A2A` from step 1. Docs: `ai.md`.
+   **Done** (2026-12-22).
 5. **Air combat** (`sim`: mode 3, the pursuit's load, the attack order in a formation, the messages 1, 6, 8, `0xE`, `0xF`,
    `0x11`, `0x12`). Checked: `SWEEP1`, `SWEEP1_LIVE`, `T_A2A` whole, `SHIP1`, `SHIP1_LIVE`; x86. Docs: `ai.md`,
    `sim.md`.
+   **Done** (2026-12-22): all five whole (`SHIP1` but `fc.point*`).
 6. **A missile evaded** (`sim`: `AiDefence`, mode 12, the message 7 and `0x13`, the decoys' countdown). Checked:
    `SWEEP3` (its first difference, 486), `SHIP1_LIVE` whole; x86. Docs: `ai.md`.
+   **Done** (2026-12-22): both whole; mode 12 itself by x86 alone until `S_LEAD_LIVE` and `SWEEP4_LIVE` reach it.
 7. **The attacks on the ground** (`sim`: `AiAttack`, modes 5, 6, 7, 8, the claims and their event, the weapon chosen at a
    waypoint, the pursuit's ground branch). Checked: `OUCH`, `PGM_1`; x86. Docs: `ai.md`.
 8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `SWEEP4_LIVE`, `T_DSHIP`; x86.
@@ -1198,7 +1203,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    **Done** (2026-12-22): the five recorded hits by this program's own draws; the shake only asked for (drawn: step 8).
 6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at
    128 Hz (`FM15`); `CAS_3`, `SHIP1`, `SWEEP1`, `GATTACK4` past their hits, up to M6b's. Docs: `verification.md`.
-   **Done** (2026-12-22): `CAS_3` whole; the other three stop at an AI's decision before their hits (M6b), no gate moved.
+   **Done** (2026-12-22): `CAS_3` whole; the other three whole since M6b steps 4 to 6.
    The last two stages the original's in `T_A2A` and, at 128 Hz, `SHIP1_LIVE`.
 7. **The debriefing** (`sim`, `data`): the events kept in flight, `debrf.tmp`. Checked: byte for byte with the
    original's after the same track. Docs: `debriefing.md`.

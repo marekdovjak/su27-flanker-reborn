@@ -534,7 +534,7 @@ int32_t PlayerAircraft::flight(World& world)
             world.flightEnd = kFlightCrashed;
             return 2;
         }
-        // (The wingman told the leader has landed: with the AI, M6b.)
+        tellWingman(world, kMessageLeaderLanded, 0);
     }
     return 0;
 }

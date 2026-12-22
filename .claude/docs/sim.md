@@ -23,8 +23,8 @@ aircraft made by their flight groups and flying their route at both modes of tim
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
 hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"). Not yet: the ground point and the other values the
-picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b,
-`ai.md`) and the keys' effects on those.
+picture writes ("What the simulation reads from the picture"), of the AI's decisions the attacks on the ground, the
+AWACS, the tail gunner and the player's orders (M6b, `ai.md`).
 
 ## Scope
 
@@ -114,7 +114,7 @@ units and the AI aircraft decide (`ai.md`).
 - `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played, the sound's requests and
   the warnings, without the game (every platform).
 - `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
-  (every platform) and its routines against the original's (Windows x86).
+  (every platform) and its routines against the original's (Windows x86); its fight's: `ai.md`.
 - `tests/unit/sim/TrailTests.cpp`, `tests/unit/fsimcode/TrailOriginalTests.cpp` — the trails and the T key's smoke
   (every platform) and their routines against the original's (Windows x86).
 - `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys, the
@@ -796,8 +796,8 @@ end of its flight, their landings with it, `SHOW_96`'s AI to its end, with the f
 `verification.md` "M6a's references"); the routines **verified** against the original's own over random states
 (`AiOriginalTests.cpp`). Their type's numbers are read by `data` with the aircraft types (`data.md` "The aircraft types'
 AI numbers"). Built: made, the route, the take-off, the landing, the formation, the wingmen let go, the destroyed dive,
-the flight's messages, their live flight's branches ("Live flight's branches"); their state words for the picture step
-9's (they are drawn without them); their decisions M6b's.
+the flight's messages, their live flight's branches ("Live flight's branches"); their target and weapons, the air combat,
+a missile evaded, the attack ordered (M6b steps 4 to 6): `ai.md`.
 
 - **Made** by their flight group's spawn ("Flight groups") in the AI store's pool of 256 (`AiStore`, beside the world as
   the ground store: `LoadOptions::aiStore`; one past them, or any without a store, is counted in `aiAircraftNotMade`):
@@ -894,8 +894,8 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   off (`0x10`) and waits `0x80` steps; done, it flies on without the terrain.
 - **Destroyed** (mode 10): the nose pushed aside while near vertical, then lowered by the pitch limit until it points
   below `-0x3106`.
-- **The pursuit** (a formation's join here; air combat's in M6b): the aspect measured (the range `>> 8` + 1, the
-  cosines of its nose and of the other's to the offset, the closing speed; a wingman's offset to its slot 128 m back, 32
+- **The pursuit** (a formation's join, the air combat's and the missile defence's flying): the aspect measured (the
+  range `>> 8` + 1, the cosines of its nose and of the other's to the offset, the closing speed; a wingman's offset to its slot 128 m back, 32
   m low, 64 m aside); every manoeuvre's time a new manoeuvre chosen with the speed wanted, the combat flaps, the
   afterburner and the air brake; flown with its aim and the roll to it; diving within 3.5 km of the ground the pull-out
   checked (the turn's radius and the roll's loss against the height), a climb-out at the corner speed.
@@ -907,12 +907,11 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
 - **A radar's lock and a hit** (messages 1 locked, 8 tracked, 6 hit): a wingman in formation passes it to its top
   leader, in the air only; the others answer, in an `FM10` file by chance: a draw of the skill's shift + 1, made
   whatever comes of it (**verified** 2026-12-22 for the lock: `SHOW_96` every 33 steps from 4,993; the hit's
-  **read**). The answer (an attack on the one that locked it, or on a target it looks for once hit): M6b. What a
+  by the flights of `ai.md`). The answer (an attack on the one that locked it, or on a target it looks for once hit):
+  `ai.md` "An AI aircraft's modes that fight". What a
   passed hit does to a leading player: `flight-model.md` "A hit on the player".
-- **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
-  they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
-  the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its
-  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b).
+- **Not yet** (M6b steps 7 and 8, each where its step comes): the attacks, anti-radar and the AWACS (they fly on as they
+  are), a ground target's pursuit, the weapon chosen at a waypoint, a tail gunner, the radio.
 - **Told it is destroyed** (message 5) it falls: `weapons.md` "An aircraft's destruction".
 
 ### The collision check
@@ -1011,18 +1010,18 @@ is and what checks it.
 | the final approach (`flyFinal`) | above `FM12` the pose's axes made orthonormal after the nose's turn (not the fine ones) | **verified** 2026-12-22: x86 over the four versions; `AIR6_LANDING` (`verification.md` "M6a's live flights") to its drag chute, the whole landing with it noised |
 | the landing (`modeLanding`): the nose held on the entry (step 6), the roll-out (step 13) | above `FM12` both axes made orthonormal (step 6 returns then) | **verified** 2026-12-22: x86 over the four versions (its steps but 1, 2, 11 and 16: the airfields' table, the map's region, the runway's claim, the flight left; those by the `FM10` flights); `AIR6_LANDING`, the entry to the roll-out and the flight left |
 | the formation (`modeFormation`) | a flight whose top leader is the player collides with everything (the collision's flags 7) | **verified**: `KVOTCHUR_TURNS` whole; x86 with the leader now and then the player's (2026-12-22) |
-| the next waypoint (`AiAircraft::step`) | above `FM11` a waypoint flown off the route (the AI's flag 2) kept once | **read**: only the missile defence sets the flag (M6b), so no flight of M6a reaches it |
-| a flight group read (`FlightGroup.cpp`) | the first waypoint the file's (below `FM15`: 1); a start 0 kept (up to `FM12`: 1); a task-4 group's own route of 4 points (`FM10`: 3) | **verified**: the live flights' first waypoints, `SHIP1`'s and `SWEEP1`'s task-4 routes (`FM10`); a live task-4 group: `SHIP1_LIVE`'s two pairs spawned and taking off (to step 1,328, M6b) |
-| a unit's sensor made (`initSensor`) | the first search after its type's period and a draw of `0x50` (`FM10`: at once, no draw) | **verified** 2026-12-22: the original's `GroundSensor_init` over the four versions (x86); `SHIP1_LIVE`: the ships' and the radar's searches after their drawn delays, the sides' contacts (to step 1,328, M6b) |
+| the next waypoint (`AiAircraft::step`) | above `FM11` a waypoint flown off the route (the AI's flag 2) kept once | **read**: the missile defence and an attack answered set the flag (`ai.md`); no reference is known to reach its end with it |
+| a flight group read (`FlightGroup.cpp`) | the first waypoint the file's (below `FM15`: 1); a start 0 kept (up to `FM12`: 1); a task-4 group's own route of 4 points (`FM10`: 3) | **verified**: the live flights' first waypoints, `SHIP1`'s and `SWEEP1`'s task-4 routes (`FM10`); a live task-4 group: `SHIP1_LIVE`'s two pairs spawned and taking off (whole) |
+| a unit's sensor made (`initSensor`) | the first search after its type's period and a draw of `0x50` (`FM10`: at once, no draw) | **verified** 2026-12-22: the original's `GroundSensor_init` over the four versions (x86); `SHIP1_LIVE`: the ships' and the radar's searches after their drawn delays, the sides' contacts (whole) |
 
 Where the original asks the version or the player's flag in what M6a does not build (each with its step): a combat
 unit's and a SAM site's target slots (a slot's mount let go by any of them below `FM12` or `FM15`, by its own owner
 above `FM12`: built with M6b, `ai.md` "A ground unit's fire"); a cell's object a query finds, which the original
 makes a passing ground object whose axes it turns twice below `FM15` (built for the collision's box test and the area
 damage, `weapons.md` "The collision's box test", the original's over the four versions: x86, 2026-12-22; an attack's
-nearest ground object: M6b); the AI's air combat,
-attacks, rockets, missile defence and evasion, its target's choice, launches and answers to attack orders, a free
-wingman's target (the top leader the player's, or without a target: M6b, M6c); an effect made moving keeps its decoy
+nearest ground object: M6b); the AI's air combat, missile defence and evasion, its target's choice, launches and
+answers, a free wingman's target (the top leader the player's, or without a target), built with M6b, and its attacks and
+rockets (M6b step 7): `ai.md` "By the file's version"; an effect made moving keeps its decoy
 flags only by chance from `FM11` (built with M6c step 6, the original's routine over the four versions agrees: x86,
 `weapons.md` "Decoys"); the draws of a hit on the player end at 16 only from `FM15` on (`flight-model.md` "A hit on the
 player"); the view keys (`FM10`, `scene.md`). The sides' contacts, a sensor's search, the early-warning radar, the
@@ -1192,9 +1191,9 @@ gives them).
   The map is not in the original's image there, so the states keep away from the ground's region (the glued
   formation, the climb-out's step 3, a manoeuvre below the type's ceiling, the engagement's break under a target):
   those are checked by the flights (`verification.md` "M6a's references"); the landing's measure and an attack ordered
-  (M6b's) are left out. The final approach and the landing (but its steps 1, 2, 11 and 16) fly on an approach of one
-  of `FSIM.LBB`'s airfields near its runway; the formation's leader is now and then the player's (its flag): "Live
-  flight's branches".
+  are left out (the order by `T_A2A`, `SHIP1` and `SWEEP3`). The final approach and the landing (but its steps 1, 2, 11
+  and 16) fly on an approach of one of `FSIM.LBB`'s airfields near its runway; the formation's leader is now
+  and then the player's (its flag): "Live flight's branches".
 - `tests/unit/sim/FlightModelTests.cpp`, `tests/unit/fsimcode/FlightModelOriginalTests.cpp`: the flight model
   (`flight-model.md` "Tests").
 - The reference flights run and compared: `sim-<flight>` by `reborn-headless` (every desktop build with the game and

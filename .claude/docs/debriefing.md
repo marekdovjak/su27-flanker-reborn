@@ -4,9 +4,9 @@
 
 `debrf.tmp`, the file the original leaves after every flight for its menu's debriefing screen: the mission's head and
 title as the flight started, then one event of 16 bytes for each thing that happened to a target or a weapon. This
-program keeps the events in flight and writes the same file (M6d step 7). State: written, the original's for all 22
-whole reference flights: 9 byte for byte, 13 in all but the events' length, which their recordings lack ("Tests"); the
-screen that shows it is the menu's (M9).
+program keeps the events in flight and writes the same file (M6d step 7). State: written, the original's for all 27
+reference flights with a recorded file: 12 byte for byte, 15 in all but the events' length, which their recordings lack
+("Tests"); the screen that shows it is the menu's (M9).
 
 ## Scope
 
@@ -86,8 +86,9 @@ The log holds 65,536 events; one more is counted, and logged at the end.
 
 - `debriefing-<flight>` (`tests/CMakeLists.txt`): `reborn-headless --debriefing` with the arguments of
   `tests/tracks/<flight>.txt` against the original's `debriefings/<flight>.tmp` beside the references; skipped without
-  the game or that file. The flights the simulation holds to their end are compared byte for byte; `SWEEP1`, `SHIP1`,
-  `GATTACK4` and `SHIP1_LIVE`, whose air combat is M6b's, in the events before their gate's step.
+  the game or that file. All 27 flights with a recorded file, `SWEEP1`, `SHIP1`, `GATTACK4`, `SHIP1_LIVE` and `T_A2A`
+  with opponents among them, are held to their end by the simulation and compared byte for byte (`-DPART=1` of
+  `tests/tools/DebriefingFlight.cmake` would compare only the events before a flight's gate step).
 - **A recording stopped in the end dialog** has no events' length (`AIR1`, `AIR6`, `PINPOINT` quit by their own key; the
   missions flown live end at the script's step): the harness ends the game there, before the flight is closed. The check
   takes those events to the file's end and compares all else.

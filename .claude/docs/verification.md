@@ -238,7 +238,7 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
 | `KVOTCHUR` | `KVOTCHUR.TRK` | `FM10` | 9,766 | the player's group of four in the air: three AI wingmen in formation (mode 4) from step 0; at step 1,850 the fourth flies into the ground (mode 10, destroyed; its explosion at 1,857), the player's smoke at 5,446..5,854, the other two landing from steps 7,200 and 7,570 |
 | `AEROS_D` | `AEROS_D.TRK` | `FM10` | 5,233 | aerobatics with a wingman in formation from the runway (mode 4), its landing from step 5,030 |
 | `SHOW_96` | `New missions/MISSIONS/FLYING/SHOW_96.TRK` | `FM10` | 13,535 | an airshow: two pairs take off at steps 1 and 481 (a leader's take-off, its wingman's formation), the solo AI flies two points and leaves at step 62, the wingmen let go (mode 11) at 6,259; the player's side's Shilka; its two runs the same: a reference |
-| `SHIP1` | `SHIP1.TRK` | `FM10` | 3,624 | two ships, an early-warning radar (its side's contacts from step 0), two ground-alert pairs (task 4) taking off at steps 1 and 497; then M6b..d: the player's first missile at step 694 (M6c), the first air combat (mode 3) at 820, the ship's first target at 2,405 |
+| `SHIP1` | `SHIP1.TRK` | `FM10` | 3,624 | two ships, an early-warning radar (its side's contacts from step 0), two ground-alert pairs (task 4) taking off at steps 1 and 497; then M6b..d: the player's first missile at step 694, the first air combat (mode 3) at 820, the ship's first target at 2,405 |
 | `GATTACK4` | `GATTACK4.TRK` | `FM10` | 515 | an S-300 site (a SAM site over its search radar, its track radar and five launchers) and still objects; then M6b..d: the track radar's first target at step 243, its first missile at 272, the player's first weapon at 288 (M6c) |
 | `AIR6_ROUTE` | `AIR6.MIS` flown live | `FM15` | 3,200 | `T_FTOFF_CLIMB`'s keys from AIR6's runway (it leaves the ground at about step 350 and levels off at about 480 m) and T at steps 1,200 and 2,000 (the two smoke trails from step 1,201, let go at 2,001, gone at 2,240); the AI Su-27 in the air from step 0 flying its route at 128 Hz (waypoints 1..7) |
 | `KVOTCHUR_TURNS` | `KVOTCHUR.TRK` flown live | `FM15` | 3,200 | `T_FREEF_TURNS`'s keys (the altitude held, four turns) from KVOTCHUR's start in the air at 1,000 m; the three wingmen in formation (mode 4) through the turns (a track's file flown is its mission: its steps are not read, `mission.md`) |
@@ -255,7 +255,8 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   its newest point before its first step held what memory held.
 - **The first differences past M6a**: `SWEEP1` (recorded again with the new fields): the player's navigation at step
   70 (M6c, "The simulation's gate"), the player's decoys dropped at step 413 (Q: a puff, two decoys and their trails,
-  `player.decoys.count` 31; M6c step 6), its enemy's air combat at 688 and its first target at 689 (M6b); `SHIP1` and `GATTACK4` as the table says;
+  `player.decoys.count` 31; M6c step 6), its enemy's air combat at 688 and its first target at 689 (M6b); `SHIP1` and `GATTACK4` as the table
+  says; all three whole today ("The simulation's gate");
   `KVOTCHUR`'s wingman destroyed at step 1,850 and its explosion at 1,857 (M6d step 1).
 - **The frames** (as "The reference frames"): `AIR6` (at the normal speed), `AIR6_ROUTE` and `KVOTCHUR_TURNS`, every
   80th step, in the views they fly in and as `<flight>-outside` with F2 at step 0, twice each, the original as shipped
@@ -326,7 +327,7 @@ references" (lanes 2 at once):
   2026-12-22). Each flight's noise list is `field time.ms`.
 - **The time**: 4 runs, 2 at once, 1,088 s: `AIR6_LANDING` 861 s a run, `SHIP1_LIVE` 198 s.
 - **This program today** (2026-12-22, after M6c step 6): `AIR6_LANDING` whole, the AI's drag chute dropped at step
-  13,648 as it stops (an effect) with it, the AI aircraft gone at the same step. `SHIP1_LIVE` agrees to step 1,328 (M6b's targets), the leader's air combat mode entered at 1,327 with it.
+  13,648 as it stops (an effect) with it, the AI aircraft gone at the same step. `SHIP1_LIVE` agrees whole since M6b steps 4 and 5.
 - **The tests**: `reference-<flight>` and the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); no frames.
 
@@ -353,8 +354,9 @@ the split 0.
 | `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | in the air at its start: the ground mode, eight trigger presses (the rockets from step 36, 6 hits at 74..79), the pull-up, H, the gun (C) and its trigger (8 hits from 414), two decoys (Q), the ECM (E), the stores jettisoned (Ctrl+W) |
 | `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | H, the ground mode, the cursor's buttons, the lock (Tab) at 508, the trigger through the KAB-500's window (released at 688), the next weapon twice, a dive, the lock and the trigger (the Kh-29 at 907), the pull-up: hits at 1,016 and 1,044 |
 
-- **Object by object** (**verified** 2026-12-22, `HitsGameTests.cpp`): the seven attack demos flown whole with this
-  program's own weapons, the effects, the plumes, the hits and the craters the recording's at every step, `CAS_3`'s
+- **Object by object** (**verified** 2026-12-22, `HitsGameTests.cpp`): the seven attack demos (and five flights with
+  opponents, `weapons.md` "Tests") flown whole with this program's own weapons, the effects, the plumes, the hits and
+  the craters the recording's at every step, `CAS_3`'s
   player destroyed by its own bombs at step 1,164 and burning to the end among them (`weapons.md` "Tests").
 - **The keys of the live flights** (their file: the harness's list, `flights.txt`): found by trial at 8 times the
   speed (19 runs), so that the weapons leave and hit and the aircraft does not meet the ground.
@@ -431,8 +433,8 @@ the split 0.
 ### The destructions in the air
 
 Recordings of an aircraft destroyed in the air that lives to its destruction's last two stages, the explosion and the
-pieces (`weapons.md` "An aircraft's destruction"), found 2026-12-22 (M6d step 6): not gate flights (this program's own
-flight leaves them earlier, in the AI's air combat: M6b), the material of `HitsGameTests.cpp`.
+pieces (`weapons.md` "An aircraft's destruction"), found 2026-12-22 (M6d step 6): flown whole by
+this program (`T_A2A` also a gate flight), the material of `HitsGameTests.cpp`.
 
 | Recording | File | Mode | Steps | What it holds (**verified** 2026-12-22, read from the traces) |
 |---|---|---|---|---|
@@ -445,8 +447,8 @@ flight leaves them earlier, in the AI's air combat: M6b), the material of `HitsG
   (`1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `MISSILEB`, `NOECM`, `T_A2A`); all but `T_A2A`'s explode 290 steps after
   the hit, the longest wait. `T_A2A` is the shortest and its two waits differ.
 - **Their noise**: each step's `time.ms` alone, in both runs of each.
-- **Checked** (**verified** 2026-12-22): each aircraft alone in this program's world, its place, axes and velocity the
-  recording's: everything its destruction makes, with its id, the same at every step to the recording's end.
+- **Checked** (**verified** 2026-12-22): both flown whole by this program, every object with what its class keeps the
+  same at every step to the recording's end.
 
 ### M6b's references
 
@@ -480,8 +482,9 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
     agree with each other and with this program at every impact but those two; at 49 the four have three places and this
     program a fourth. **Guess** as at `CAS_1_LIVE`: the ground read as the drawing paged it.
 - **This program today** (2026-12-22): "The simulation's gate". `T_S300`, `ROCKETS` and `ROCKETS_LIVE` agree whole: a SAM
-  site and a gun unit. The others stop at the first decision of an AI aircraft; the attack orders and the units'
-  launchers in `SWEEP4_LIVE`, `PGM_1` and `S_LEAD_LIVE` wait behind it.
+  site and a gun unit; `T_A2A`, `SWEEP3` and `SWEEP1_LIVE` since M6b steps 4 to 6: the air combat. The others stop at the
+  first attack on the ground or at the AWACS; the attack orders, the missile defence and the units' launchers in
+  `SWEEP4_LIVE`, `PGM_1` and `S_LEAD_LIVE` wait behind them.
 - **Not recorded**: a reload to its end, a tail gunner, the rockets' waypoint (6).
 - **The time**: the tracks at 8 times, 14 runs, 4 at once, and `ROCKETS_LIVE`: 922 s; the other live flights, 6 runs: 434 s.
 
@@ -773,7 +776,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|
 | `AIR1` | `--play AIR1.TRK` | the whole flight (1,500 steps) | none |
-| `SWEEP1` | `--play SWEEP1.TRK` | step 689 (**verified** 2026-12-22) | step 689: its enemy's air combat (M6b); the player's decoys (Q) and their trails from step 413 (M6c step 6); the player's state agrees to step 859, where it is hit (with its two hits' damage given to it, to its crash at 1,061 and the track's end: `weapons.md` "Tests"); the player's navigation from step 70 (M6c step 3); before it every object (the radar's search and its side's contacts, the ground-alert Su-27 made at the original's step and taking off: M6a steps 4 and 6); the count of steps (1,488), the end (the track's) and `player.input.*` at every step |
+| `SWEEP1` | `--play SWEEP1.TRK` | the whole track, 1,488 steps (**verified** 2026-12-22) | none: the radar's search and its side's contacts, the ground-alert Su-27 made at the original's step and taking off (M6a steps 4 and 6), the player's navigation from step 70 (M6c step 3), its decoys (Q) from 413 (M6c step 6), its enemy's air combat from 689 (M6b steps 4 and 5), whose missiles hit it at 859 and 983, its crash at 1,061 |
 | `T_FTOFF_CLIMB` | `--mission T_FTOFF.MIS --seed 1234 --split 0 --steps 3200 --controls-from @reference` | the whole flight (3,200 steps) | none |
 | `T_FREEF_TURNS` | `--mission T_FREEF.MIS --seed 1234 --split 0 --steps 3200 --keys H@8,Left@300+10,...` (the recorder's script) | the whole flight (3,200 steps) | none |
 | `T_FTOFF_CLOCK` | `--mission T_FTOFF.MIS --seed 1234 --steps 3200 --controls-from @reference --clock-from @reference` | the whole flight (3,200 steps) | none |
@@ -783,19 +786,21 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `KVOTCHUR` | `--play KVOTCHUR.TRK` | the whole track, 9,766 steps (**verified** 2026-12-22) | none: the wingman that flies into the ground at step 1,850 and its explosion at 1,857 (its wreck, the hit, the fire and the flash: M6d step 1), the player's navigation from step 1,990 (M6c step 3), the other two wingmen's landings |
 | `AEROS_D` | `--play AEROS_D.TRK` | step 5,233 (**verified** 2026-12-22) | the whole track: the player's navigation from step 772 (M6c step 3), the wingman's take-off, formation, breaks and landing |
 | `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | the whole track, 13,535 steps (**verified** 2026-12-22) | none: the player's fire control in ДВБ, БВБ and ШЛЕМ with its radar's lock (M6c step 4), from step 4,993 the locked AI's draw every 33 steps on hearing of it (`sim.md` "AI aircraft", "The flight's messages"), the player's navigation's next mode at 6,122 (M6c step 3), the box test of an AI aircraft's collision check at 6,645 (M6c step 7) |
-| `SHIP1` | `--play SHIP1.TRK` | step 821, the six fields `fc.point*` left out from step 319 (`skip`; **verified** 2026-12-22) | step 821: the ground-alert pair's air combat (M6b); the player's first missile, from 694, the same. Left out: the ground radar's point, which the original computes only at the pictures that draw the radar screen, this program at every one (`avionics.md` "What verifies the fire control", open); before 821 every object (the units, their searches, the sides' contacts, `random.sim`, the two ground-alert pairs made and taking off: M6a steps 3, 4 and 6) and every other field of the fire control |
+| `SHIP1` | `--play SHIP1.TRK` | the whole track, 3,624 steps, the six fields `fc.point*` left out from step 319 (`skip`; **verified** 2026-12-22) | none: the two ground-alert pairs' air combat from 821 (M6b steps 4 and 5), the player destroyed at 3,308, its crash at 3,500. Left out: the ground radar's point, which the original computes only at the pictures that draw the radar screen, this program at every one (`avionics.md` "What verifies the fire control", open) |
 | `GATTACK4` | `--play GATTACK4.TRK` | the whole track, 515 steps (**verified** 2026-12-22) | none: the track radar's targets from step 243, the launchers' missiles at the player (M6b steps 1 and 2) |
 | `T_S300` | `--play "New missions/MISSIONS/Antiradar/T_S300.TRK"` | the whole track, 9,833 steps (**verified** 2026-12-22), the ground radar's point from 5,441 the original's own noise | none: a SAM site's targets and four missiles (M6b steps 1 and 2) |
 | `ROCKETS` | `--play "New missions/MISSIONS/CAS/ROCKETS.TRK"` | the whole track, 1,061 steps (**verified** 2026-12-22), two impacts' places the original's own noise | none: a gun unit's target and two bursts (M6b steps 1 and 2) |
 | `ROCKETS_LIVE` | `--mission "New missions/MISSIONS/CAS/ROCKETS.TRK" --seed 1234 --split 0 --steps 3200 --keys H@8` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: two gun units' targets in a live file |
-| `SWEEP3` | `--play SWEEP3.TRK` | step 486 (**verified** 2026-12-22) | step 486: an AI aircraft told of a missile draws the time to its decoys (M6b step 6); its air combat from 634 (step 5) |
-| `SWEEP1_LIVE` | `--mission SWEEP1.TRK --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,184 (**verified** 2026-12-22) | step 1,184: air combat (M6b step 5) |
-| `T_A2A`, `OUCH`, `T_DSHIP`, `PGM_1` | `--play` with each one's path ("M6b's references") | step 1 (**verified** 2026-12-22): step 0 alone | step 1: air combat; a bomber's attack; the AWACS; air combat (M6b steps 5, 7, 8, 5) |
-| `S_LEAD_LIVE`, `SWEEP4_LIVE` | `--mission` with each one's file and keys ("M6b's references") | step 0: nothing but the head | step 0: the attack and air combat modes; the AWACS's contacts, air combat (M6b steps 5, 7, 8) |
+| `SWEEP3` | `--play SWEEP3.TRK` | the whole track, 2,883 steps (**verified** 2026-12-22) | none: an AI aircraft told of a missile at 486 (M6b step 6), two pairs' air combat from 634, a target handed through a flight at 1,152 (M6b steps 4 and 5) |
+| `SWEEP1_LIVE` | `--mission SWEEP1.TRK --seed 1234 --split 0 --steps 3200 --keys H@8` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: one fighter's air combat from 1,184 at 128 Hz (M6b steps 4 and 5) |
+| `T_A2A` | `--play "New missions/MISSIONS/DOGFIGHT/T_A2A.TRK"` | the whole track, 765 steps (**verified** 2026-12-22) | none: a target handed through a flight of three from step 1 (M6b steps 4 and 5), all three destroyed |
+| `PGM_1` | `--play` with its path ("M6b's references") | step 1,090 (**verified** 2026-12-22) | step 1,090: an attacker's run at its target with a missile (mode 6, M6b step 7) |
+| `OUCH`, `T_DSHIP` | `--play` with each one's path ("M6b's references") | step 1 (**verified** 2026-12-22): step 0 alone | step 1: a bomber's attack (mode 5, M6b step 7); the AWACS (mode 9, step 8) |
+| `S_LEAD_LIVE`, `SWEEP4_LIVE` | `--mission` with each one's file and keys ("M6b's references") | step 0: nothing but the head | step 0: the attack modes (M6b step 7); the AWACS's contacts (step 8) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
 | `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | the whole flight (14,000 steps; **verified** 2026-12-22) | none: the AI's route, landing and roll-out at 128 Hz, its drag chute dropped as it stops at step 13,648 (M6c step 6) |
-| `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,328 (**verified** 2026-12-22) | step 1,328: the first pair's wingman takes the player as its target (M6b); before it every object (the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, the leader's air combat mode) |
+| `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, their air combat from 1,328 (M6b steps 4 and 5), the player destroyed at 2,304; with M6c's fields too, against `SHIP1_LIVE_HIT` |
 | `CAS_1` | `--play CAS_1.TRK` | the whole flight (2,760 steps; **verified** 2026-12-22) | none: 30 S-13 rockets and their hits (M6c step 5) |
 | `CAS_2` | `--play CAS_2.TRK` | the whole flight (1,168 steps; **verified** 2026-12-22) | none: six PB-250 under their parachutes (M6c step 5) |
 | `CAS_3` | `--play CAS_3.TRK` | the whole flight (1,195 steps; **verified** 2026-12-22) | none: four RBK-500, the player destroyed by their explosions at 1,164 (M6c step 5) |

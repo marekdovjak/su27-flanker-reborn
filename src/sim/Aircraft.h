@@ -74,7 +74,12 @@ enum AircraftMessage : int16_t
     kMessageCloseFormation = 0xB, // the close formation toggled
     kMessageTakeTheLead = 0xC,    // the flight's member that leaves tells its wingman to lead
     kMessageLeaderLanded = 0xD,   // the leader stands on the runway
+    kMessageAttack = 0xE,         // the leader's order: attack the object (its id)
+    kMessageFree = 0xF,           // a member of the flight (its id) has no target any more
     kMessageOrderBugout = 0x10,   // as kMessageOrderRoute, the wingman let go
+    kMessageHandedOn = 0x11,      // an attack handed on to a wingman, named by the attacker as its sender
+    kMessageSighted = 0x12,       // the player within 5 km of an enemy aircraft
+    kMessageDefend = 0x13,        // break off, defend against the missile (its id)
 };
 
 class Aircraft : public SimObject
@@ -107,6 +112,16 @@ public:
     int32_t flightPosition() const;
     // It leaves its flight: one that is not the flight's tail tells its wingman to lead, the tail detaches itself.
     void leaveFlight(World& world);
+    // The member of its flight that has the object as its target (from the tail up), null when none.
+    Aircraft* memberTargeting(World& world, uint16_t object);
+    // Its flight's member that is free again: sent at the nearest enemy aircraft it can fight (in FM10 files under an
+    // AI leader at the leader's own target), else back into the formation (AiMessages.cpp).
+    void freeWingman(World& world, uint16_t memberId);
+    // An aircraft of another side its radars see, off the ground (above 15 m).
+    bool isEnemyInTheAir(const SimObject& object) const;
+    // The guided body of the largest range at aircraft (or at `family`) of its stations made its weapon; false for
+    // none (Stations::chooseBest).
+    bool chooseGuided(World& world, uint32_t family = Stations::kFamilyAtAircraft);
     // An aircraft that can lead takes `target` (0: it leaves its flight; its wingman leads or follows its leader).
     void detach(World& world, uint16_t target);
     // An aircraft that can lead splits its flight: with `target` 0 it and its followers leave (it leads them, or alone

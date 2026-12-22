@@ -106,7 +106,6 @@ int32_t Stations::storesMass(size_t count, const data::SimTables& tables) const
 
 int32_t Stations::select(uint32_t weapon, size_t count, const data::SimTables& tables) const
 {
-    constexpr uint32_t kFamily = 0x7F0; // a weapon kind's category and guidance
     if (weapon >= tables.weaponTypes.size() || !tables.weaponTypes[weapon].present)
     {
         return -1;
@@ -130,6 +129,46 @@ int32_t Stations::select(uint32_t weapon, size_t count, const data::SimTables& t
         }
     }
     return -1;
+}
+
+bool Stations::choose(int32_t weapon, size_t count, const data::SimTables& tables)
+{
+    selectedWeapon = -1;
+    const int32_t n = weapon >= 0 ? select(static_cast<uint32_t>(weapon), count, tables) : -1;
+    if (n < 0)
+    {
+        return false;
+    }
+    selectedStation = static_cast<int16_t>(n);
+    selectedWeapon = station[static_cast<size_t>(n)].weapon;
+    return true;
+}
+
+bool Stations::chooseBest(uint32_t family, size_t count, const data::SimTables& tables)
+{
+    int32_t best = -1;
+    int16_t range = 0;
+    for (size_t n = 0; n < count && n < kCount; ++n)
+    {
+        const Station& s = station[n];
+        if (s.weapon < 0 || s.count == 0)
+        {
+            continue;
+        }
+        const data::WeaponTypeData& weapon = tables.weaponTypes[static_cast<size_t>(s.weapon)];
+        if ((weapon.kind & kFamily) == family && (best < 0 || range < weapon.shotKind))
+        {
+            best = static_cast<int32_t>(n);
+            range = weapon.shotKind;
+        }
+    }
+    if (best < 0)
+    {
+        return false;
+    }
+    selectedStation = static_cast<int16_t>(best);
+    selectedWeapon = station[static_cast<size_t>(best)].weapon;
+    return true;
 }
 
 namespace

@@ -1,6 +1,6 @@
 # PGM_1: the track PGM_1.TRK of the CD's New missions played (FM11): the player's pair, two pairs of attackers and an
 # escort against a defended target and two fighters: the bombing, missile, rocket and anti-radar modes, 17 units that
-# shoot back (M6b step 3); its path in the game folder. The first difference, step 1: a fighter's air combat mode (M6b
-# step 5).
+# shoot back (M6b step 3); its path in the game folder. The first difference, step 1,090: an attacker's run at its target
+# with a missile (mode 6, M6b step 7).
 args --play "New missions/MISSIONS/PINPOINT/PGM_1.TRK"
-until 1
+until 1090

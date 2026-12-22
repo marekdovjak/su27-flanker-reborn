@@ -297,7 +297,7 @@ and station; this program's simulation writes them all.
 The navigation (M6c step 3): `NavigationTests.cpp` on hand-worked values (every platform);
 `NavigationOriginalTests.cpp` against the original's own routines over random states (Windows x86, as
 `AiOriginalTests.cpp`); the reference flights (`verification.md` "The simulation's gate": `AIR6`,
-`AEROS_D` and `AIR6_NAV` whole, `SWEEP1` past its next-mode key to 689 (M6b), `SHOW_96` and `KVOTCHUR` with their
+`AEROS_D`, `AIR6_NAV` and `SWEEP1` with its next-mode key whole, `SHOW_96` and `KVOTCHUR` with their
 navigation agreeing to their ends).
 
 The fire control: `FireControlTests.cpp` on hand-worked values (every platform), for what no reference flight reaches;

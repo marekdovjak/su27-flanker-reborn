@@ -168,9 +168,13 @@
     <ClCompile Include="..\..\src\sim\Collision.cpp" />
     <ClInclude Include="..\..\src\sim\AiAircraft.h" />
     <ClCompile Include="..\..\src\sim\AiAircraft.cpp" />
+    <ClCompile Include="..\..\src\sim\AiCombat.cpp" />
+    <ClCompile Include="..\..\src\sim\AiDefence.cpp" />
     <ClCompile Include="..\..\src\sim\AiFlight.cpp" />
+    <ClCompile Include="..\..\src\sim\AiMessages.cpp" />
     <ClCompile Include="..\..\src\sim\AiModes.cpp" />
     <ClCompile Include="..\..\src\sim\AiPursuit.cpp" />
+    <ClCompile Include="..\..\src\sim\AiWeapons.cpp" />
     <ClInclude Include="..\..\src\sim\Trail.h" />
     <ClCompile Include="..\..\src\sim\Trail.cpp" />
     <ClInclude Include="..\..\src\sim\MovingObject.h" />
