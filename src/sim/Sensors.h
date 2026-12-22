@@ -22,10 +22,12 @@ struct UnitSensor;
 // come with M6b..d).
 enum MessageKind : int16_t
 {
-    kMessageLocked = 0x1,   // a radar tracks it (the argument: the radar warning's kind)
-    kMessageSearched = 0x3, // a search radar paints it
-    kMessageEmission = 0x4, // it is in a radar's beam
-    kMessageTracked = 0x8,  // the player's EOS tracks it
+    kMessageLocked = 0x1,       // a radar tracks it (the argument: the radar warning's kind)
+    kMessageGuidanceLost = 0x2, // to a guided body: its guide holds its target no more
+    kMessageSearched = 0x3,     // a search radar paints it
+    kMessageEmission = 0x4,     // it is in a radar's beam
+    kMessageLaunched = 0x7,     // a guided body goes for it (the argument: its id, from FM12)
+    kMessageTracked = 0x8,      // the player's EOS tracks it
 };
 
 // A contact of a search: the object, its distance >> 8 (16 bits) and its height >> 8.

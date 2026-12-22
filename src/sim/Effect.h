@@ -5,7 +5,7 @@
 #pragma once
 
 #include "core/Pose.h"
-#include "sim/SimObject.h"
+#include "sim/MovingObject.h"
 
 #include <array>
 #include <cstddef>
@@ -32,7 +32,7 @@ enum DecoyFlag : uint32_t
     kObjectSeenByRadar = 0x2,
 };
 
-class Effect final : public SimObject
+class Effect final : public MovingObject
 {
 public:
     // The fine velocity's y less this each step (9.81 m/s^2 in velocity << 14).
@@ -63,16 +63,12 @@ public:
     // ground (y not above 0) stops there (finished when it is a weapon's, a store jettisoned); else gravity and its
     // drag on the fine velocity, the velocity from it, every 4th step its nose along it and the speed its length.
     StepResult step(World& world) override;
-    // Its velocity on its position once a step (below FM15), or on its fine position each 128 Hz step (FM15).
-    void oldStep(World& world) override;
-    void flightModelStep(World& world) override;
 
     const Effect* effect() const override
     {
         return this;
     }
 
-    uint32_t created = 0; // the clock it was made at
     int32_t age = 0;
     int32_t lifetime = 0;                 // finished past it
     int32_t scale = 0;                    // 0x4000 = 1: its drawn axes scaled (0: not)
@@ -81,8 +77,7 @@ public:
     bool droppedStore = false;            // a store jettisoned (drawn with three state words of 0)
 
 private:
-    // The object of `effectKind` as the original's construction of a moving object makes one: the kind's flags (bits
-    // 11..15 left out) with kObjectMovingParts, the kind's health, side 0, still at the origin, the clock taken.
+    // The moving object of `effectKind` with every field of an effect 0.
     void construct(const World& world, uint32_t effectKind);
 };
 

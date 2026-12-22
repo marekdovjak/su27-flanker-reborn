@@ -1,4 +1,4 @@
 # CAS_2: the demo track CAS_2.TRK played (FM10): the ground mode at step 64, six PB-250 parachute bombs, the ripple
-# (Ctrl+V), the contact button, Ctrl+Q at its end (M6c). 269: the first bombs leave their stations (M6c step 5).
+# (Ctrl+V), the contact button, Ctrl+Q at its end (M6c). The whole track.
 args --play CAS_2.TRK
-until 269
+until 1168

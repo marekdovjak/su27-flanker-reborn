@@ -339,9 +339,9 @@ The player's avionics, its stations and decoys, the still objects and the hits o
 sides' contacts; the weapons', the effects' and the smoke plumes' own state, every object's ECM byte and an aircraft's
 stations as object fields after the trails' (M6c step 1). The recorder writes them from M6c step 1 (**verified**
 2026-12-22: every older field of every flight recorded again the same as before), this program's simulation as M6c's
-steps land: every `nav.*` field, `player.decoys.*`, `still.*`, `map.hits.*`, `map.craters.*`, every `fc.*` field,
-`player.stations.*` and `player.ecm` after the sides' contacts, the object fields `effect.*` and `plume.*`; not yet the
-stores' and the weapons' (M6c step 5); named so that `trace-diff` names the player's first wrong avionics value or a
+steps land: every `fc.*` and `nav.*` field, `player.stations.*`, `player.ecm`, `player.decoys.*`, `still.*`,
+`map.hits.*` and `map.craters.*` after the sides' contacts, the object fields `effect.*`, `plume.*`, `ecm`, `stores.*`
+and `weapon.*`; named so that `trace-diff` names the player's first wrong avionics value or a
 weapon's (`avionics.md`, `weapons.md`). The types are the widths the original keeps; the meanings **read**; an object reference is the id it
 holds (0 none); a field of another class's object is 0. A hash is FNV-1a as the sides' contacts' (from `0x811C9DC5`,
 the values one after another, little-endian; `0x811C9DC5` for none).
@@ -467,8 +467,9 @@ per entry; `#` starts a comment; blank lines are skipped. A line is words with t
 | `field` | a field's name | that field's values (a step field or an object field) |
 | `where` | `NAME=NUMBER` | objects whose field `NAME` has that value (decimal, negative, or `0x` hexadecimal; compared as the field's type reads it, sign- or zero-extended) |
 | `steps` | `A`, `A-B` or `A-` | those step numbers |
+| `within` | a number from 1 | with `field`: its values are still compared, an integer's difference up to that much taken as none |
 
-- With `field`: those values are not compared (with `where`: of objects either trace's object matches).
+- With `field` and no `within`: those values are not compared (with `where`: of objects either trace's object matches).
 - With `where` and no `field`: the matching objects are taken out of both lists before the lists are compared, so the
   lists may differ in them, in count and in order (effects and projectiles that come and go).
 - With only `steps`: those steps are not compared at all; their numbers and count still are.

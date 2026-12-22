@@ -357,7 +357,7 @@ the split 0.
   flown yet, so the test takes each recorded weapon as its last step holds it, lets the collision check meet it and
   gives it to `explode`; the effects, the plumes, the hits and the craters agree with the recording at every step:
   `GATTACK1`, `GATTACK2`, `GATTACK3`, `CAS_1`, `CAS_2` to their ends, `CAS_3` to step 1,166 (the player, destroyed by
-  its own bombs, burns: compared from there by its own case, `weapons.md` "Tests"), `PINPOINT` to 1,595 (its missile: step 5).
+  its own bombs, burns: compared from there by its own case, `weapons.md` "Tests"), `PINPOINT` to 1,595.
 - **The keys of the live flights** (their file: the harness's list, `flights.txt`): found by trial at 8 times the
   speed (19 runs), so that the weapons leave and hit and the aircraft does not meet the ground.
   - `AIR6_NAV`: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,Capital@640,A@660,Capital@2400`.
@@ -702,22 +702,22 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `KVOTCHUR` | `--play KVOTCHUR.TRK` | the whole track, 9,766 steps (**verified** 2026-12-22) | none: the wingman that flies into the ground at step 1,850 and its explosion at 1,857 (its wreck, the hit, the fire and the flash: M6d step 1), the player's navigation from step 1,990 (M6c step 3), the other two wingmen's landings |
 | `AEROS_D` | `--play AEROS_D.TRK` | step 5,233 (**verified** 2026-12-22) | the whole track: the player's navigation from step 772 (M6c step 3), the wingman's take-off, formation, breaks and landing |
 | `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | the whole track, 13,535 steps (**verified** 2026-12-22) | none: the player's fire control in ДВБ, БВБ and ШЛЕМ with its radar's lock (M6c step 4), from step 4,993 the locked AI's draw every 33 steps on hearing of it (`sim.md` "AI aircraft", "The flight's messages"), the player's navigation's next mode at 6,122 (M6c step 3), the box test of an AI aircraft's collision check at 6,645 (M6c step 7) |
-| `SHIP1` | `--play SHIP1.TRK` | step 694, the six fields `fc.point*` left out from step 319 (`skip`; **verified** 2026-12-22) | step 694: the player's first missile flies (M6c). Left out: the ground radar's point, which the original computes only at the pictures that draw the radar screen, this program at every one (`avionics.md` "What verifies the fire control", open); before 694 every object (the units, their searches, the sides' contacts, `random.sim`, the two ground-alert pairs made and taking off: M6a steps 3, 4 and 6) and every other field of the fire control |
+| `SHIP1` | `--play SHIP1.TRK` | step 821, the six fields `fc.point*` left out from step 319 (`skip`; **verified** 2026-12-22) | step 821: the ground-alert pair's air combat (M6b); the player's first missile, from 694, the same. Left out: the ground radar's point, which the original computes only at the pictures that draw the radar screen, this program at every one (`avionics.md` "What verifies the fire control", open); before 821 every object (the units, their searches, the sides' contacts, `random.sim`, the two ground-alert pairs made and taking off: M6a steps 3, 4 and 6) and every other field of the fire control |
 | `GATTACK4` | `--play GATTACK4.TRK` | step 243 (**verified** 2026-12-22) | step 243: the track radar's first target (M6b) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
 | `AIR6_LANDING` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,...,H@640` | the whole flight (14,000 steps; **verified** 2026-12-22) | none: the AI's route, landing and roll-out at 128 Hz, its drag chute dropped as it stops at step 13,648 (M6c step 6) |
 | `SHIP1_LIVE` | `--mission SHIP1.MIS --seed 1234 --split 0 --steps 3200 --keys H@8` | step 1,328 (**verified** 2026-12-22) | step 1,328: the first pair's wingman takes the player as its target (M6b); before it every object (the searches after their drawn delays, the contacts, both ground-alert pairs spawned and taking off, the leader's air combat mode) |
-| `CAS_1` | `--play CAS_1.TRK` | step 702 (**verified** 2026-12-22) | step 702: the first rockets leave their pods (the player's mass and drag, the rockets as objects: M6c) |
-| `CAS_2` | `--play CAS_2.TRK` | step 269 (**verified** 2026-12-22) | step 269: the first PB-250 released (M6c) |
-| `CAS_3` | `--play CAS_3.TRK` | step 356 (**verified** 2026-12-22) | step 356: the first RBK-500 released (M6c) |
-| `GATTACK1` | `--play GATTACK1.TRK` | step 192 (**verified** 2026-12-22) | step 192: the first FAB-500 released (M6c) |
-| `GATTACK2` | `--play GATTACK2.TRK` | step 220 (**verified** 2026-12-22) | step 220: the first ZAB-500 released (M6c) |
-| `GATTACK3` | `--play GATTACK3.TRK` | step 1,142 (**verified** 2026-12-22) | step 1,142: the first BRAB-25 released (M6c) |
-| `PINPOINT` | `--play PINPOINT.TRK` | step 722 (**verified** 2026-12-22) | step 722: the KAB-500 released (M6c) |
+| `CAS_1` | `--play CAS_1.TRK` | the whole flight (2,760 steps; **verified** 2026-12-22) | none: 30 S-13 rockets and their hits (M6c step 5) |
+| `CAS_2` | `--play CAS_2.TRK` | the whole flight (1,168 steps; **verified** 2026-12-22) | none: six PB-250 under their parachutes (M6c step 5) |
+| `CAS_3` | `--play CAS_3.TRK` | the whole flight (1,195 steps; **verified** 2026-12-22) | none: four RBK-500, the player destroyed by their explosions at 1,164 (M6c step 5) |
+| `GATTACK1` | `--play GATTACK1.TRK` | the whole flight (2,167 steps; **verified** 2026-12-22) | none: six FAB-500 (M6c step 5) |
+| `GATTACK2` | `--play GATTACK2.TRK` | the whole flight (1,330 steps; **verified** 2026-12-22) | none: six ZAB-500 (M6c step 5) |
+| `GATTACK3` | `--play GATTACK3.TRK` | the whole flight (5,314 steps; **verified** 2026-12-22) | none: 60 BRAB-25, a landing (M6c step 5) |
+| `PINPOINT` | `--play PINPOINT.TRK` | the whole flight (1,789 steps; **verified** 2026-12-22) | none: a KAB-500 and a Kh-29 (M6c step 5) |
 | `AIR6_NAV` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 4900 --keys PageUp@16,...,Capital@640,A@660,Capital@2400` | step 4,900 (**verified** 2026-12-22) | the whole flight: the navigation's route, return and landing modes at 128 Hz (M6c step 3) |
-| `CAS_1_LIVE` | `--mission CAS_1.TRK --seed 1234 --split 0 --steps 3200 --keys D4@4,Space@16+2,...` | step 36 (**verified** 2026-12-22) | step 36: the first rockets fired (M6c) |
-| `PINPOINT_LIVE` | `--mission PINPOINT.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,D4@20,...` | step 688 (**verified** 2026-12-22) | step 688: the KAB-500 released (M6c) |
+| `CAS_1_LIVE` | `--mission CAS_1.TRK --seed 1234 --split 0 --steps 3200 --keys D4@4,Space@16+2,...` | the whole flight (3,200 steps; **verified** 2026-12-22), one crater's x and z within 1 (`skip` with `within`) | none: the rockets, the gun, the decoys, the jettison. The third salvo's crater lies 1 unit off from step 79, as in the original's own run at 8 times (above); `map.hits.hash` and `map.craters.hash`, which hold its position, are left out from there, their counts are not |
+| `PINPOINT_LIVE` | `--mission PINPOINT.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,D4@20,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: a KAB-500 and a Kh-29, `FM15` (M6c step 5) |
 
 The `*_CLOCK` flights (**verified** 2026-12-19) are the original's live flights with the split its clock gave (the
 harness at the normal speed, the same seed and keys as `T_FTOFF_CLIMB` and `T_FREEF_TURNS`, each step's `time.ms`

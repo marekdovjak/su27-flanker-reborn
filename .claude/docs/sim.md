@@ -22,10 +22,9 @@ placed in their map cells with their sensors, fire channels and mounts, the targ
 aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"); the
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
 jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
-hits on the ground and the smoke plumes (M6c step 7's first half: `weapons.md` "Hits"; the weapons that make them come
-with step 5). Not yet: the ground point and the other values the
-picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b), the
-weapons and the avionics (M6c), the keys' effects on those.
+hits on the ground and the smoke plumes (M6c step 7: `weapons.md` "Hits"). Not yet: the ground point and the other values the
+picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b)
+and the keys' effects on those.
 
 ## Scope
 
@@ -78,6 +77,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   key's smoke ("Trails").
 - `src/sim/Effect.h`, `src/sim/Effect.cpp` — an effect: its makings, step and moves; the effects' store; the drag chute
   and the decoys dropped; the player's decoys (`weapons.md` "Effects", "Decoys").
+- `src/sim/MovingObject.h`, `src/sim/MovingObject.cpp` — a moving object that is no aircraft: its construction and its
+  two moves, the effects' and the weapons' (`weapons.md`).
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
 - `src/sim/EjectionSeat.h`, `src/sim/EjectionSeat.cpp` — the ejection seat and its parachute (`weapons.md` "The ejection
   seat").
@@ -954,7 +955,8 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
   room for 80), its newest place (`head`, from 39 down) and the ring's end past its oldest (`tail`).
 - **Made** (`make`, `makeAt`): the kind without its offset flag, or with it and the offset (in its object's axes) `>> 3`;
   then begun: `head` and `tail` 39, the flags `0xA000`, `steps` `0xFFFE`, the age 0, the missile flag dropped when its
-  object is no missile (none is yet: M6c), the pose the identity at 0, the origin moved.
+  object is no missile (`GuidedBody`, `weapons.md` "Missiles"; its trail only goes along until the motor burns and is let go
+  when it has burnt out), the pose the identity at 0, the origin moved.
 - **The origin moved** (`moveOrigin`): to its object's position plus its nose axis × 8 (32-bit sums); the places from
   `head` up to `tail` shifted by the old origin less the new `>> 3` (each 16-bit) while `head` is below `tail` (when
   it is not, nothing: the step moves the origin only with `head` at 0); the fine position and the drawn pose from it.

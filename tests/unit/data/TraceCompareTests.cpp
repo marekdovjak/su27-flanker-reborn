@@ -323,6 +323,36 @@ TEST_CASE("trace compare: noise leaves a difference out")
     CHECK(result.records == 10);
 }
 
+TEST_CASE("trace compare: a difference within what the noise tolerates")
+{
+    for (const int32_t by : {1, -1, 2, -3})
+    {
+        SampleFlight changed{};
+        changed.changeStep = 6;
+        changed.changeObject = 1;
+        changed.changeBy = by;
+        const Opened a{SampleFlight()};
+        const Opened b{changed};
+        REQUIRE(a.ok);
+        REQUIRE(b.ok);
+        const auto differs = [&](std::string_view noise)
+        {
+            Differences differences;
+            const TraceComparison result = compareTraces(a.reader, b.reader, noiseOf(noise), differences);
+            CHECK(result.leftOut == 0); // still compared
+            CHECK(result.tolerated == (differences.count() == 0 ? 1u : 0u));
+            return differences.count() != 0;
+        };
+        const bool one = by == 1 || by == -1;
+        CHECK(differs("field position.x where id=11 steps 6 within 1") == !one);
+        CHECK(differs("field position.x within 2\nfield position.x within 1") == (by == -3));
+        CHECK_FALSE(differs("field position.x within 3"));
+        CHECK(differs("field position.x where id=12 within 3")); // another object's
+        CHECK(differs("field position.x steps 7- within 3"));    // other steps'
+        CHECK(differs("field position.z within 3"));             // another field's
+    }
+}
+
 TEST_CASE("trace compare: the noise list's text")
 {
     TraceNoise noise;
@@ -355,7 +385,7 @@ TEST_CASE("trace compare: the noise list's text")
         TraceNoiseError error;
         uint32_t line;
     };
-    const std::array<Bad, 15> bad = {{
+    const std::array<Bad, 20> bad = {{
         {"fields x", TraceNoiseError::UnknownWord, 1},
         {"field x\nobject 5", TraceNoiseError::UnknownWord, 2},
         {"field", TraceNoiseError::NoValue, 1},
@@ -368,6 +398,11 @@ TEST_CASE("trace compare: the noise list's text")
         {"steps x", TraceNoiseError::BadSteps, 1},
         {"steps 5-4", TraceNoiseError::BadSteps, 1},
         {"steps 4294967296", TraceNoiseError::BadSteps, 1},
+        {"field x within", TraceNoiseError::NoValue, 1},
+        {"field x within 0", TraceNoiseError::BadWithin, 1},
+        {"field x within -1", TraceNoiseError::BadWithin, 1},
+        {"where id=1 within 1", TraceNoiseError::BadWithin, 1},
+        {"field x within 1 within 2", TraceNoiseError::Twice, 1},
         {"field x field y", TraceNoiseError::Twice, 1},
         {"\n\nsteps 1 steps 2", TraceNoiseError::Twice, 3},
         {"where id=1 where id=2", TraceNoiseError::Twice, 1},

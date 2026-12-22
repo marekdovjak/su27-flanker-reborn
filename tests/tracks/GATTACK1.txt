@@ -1,4 +1,7 @@
-# GATTACK1: the demo track GATTACK1.TRK played (FM10): the ground mode at step 36, six FAB-500 bombs (M6c). 192: the
-# first bomb leaves its station (M6c step 5).
+# GATTACK1: the demo track GATTACK1.TRK played (FM10): the ground mode at step 36, six FAB-500 bombs (M6c). The whole
+# track.
 args --play GATTACK1.TRK
-until 192
+until 2167
+# frames 240: the unit cases compare its frames before the views of a falling body (M6c step 9),
+# tests/unit/FrameFlightLimit.h.
+frames 240

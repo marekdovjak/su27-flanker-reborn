@@ -14,23 +14,24 @@ class ObjectList;
 class GroundObject;
 class Trail;
 class Effect;
+class Weapon;
 class SmokePlume;
 class EjectionSeat;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
 {
-    kObjectTarget = 0x8,           // a mission's target: the debriefing reports it
-    kObjectWeapon = 0x100,         // a weapon
-    kObjectOnGround = 0x800,       // a ground object: kept in its map cell
-    kObjectMoving = 0x1000,        // it moves
-    kObjectSteps = 0x2000,         // it takes the 1/16 s step
-    kObjectFlightModel = 0x4000,   // it takes the 128 Hz step (FM15), the older step below FM15, the drawn prediction
-    kObjectAlive = 0x8000,         // in the world (set when added)
-    kObjectAircraft = 0x10000,     // an aircraft
-    kObjectPlayer = 0x20000,       // the player's aircraft (set from FM15 on)
-    kObjectMarked = 0x40000,       // a mission's target marked for a side (a target mark)
-    kObjectRemote = 0x80000,       // another computer's object (the network game)
+    kObjectTarget = 0x8,            // a mission's target: the debriefing reports it
+    kObjectWeapon = 0x100,          // a weapon
+    kObjectOnGround = 0x800,        // a ground object: kept in its map cell
+    kObjectMoving = 0x1000,         // it moves
+    kObjectSteps = 0x2000,          // it takes the 1/16 s step
+    kObjectFlightModel = 0x4000,    // it takes the 128 Hz step (FM15), the older step below FM15, the drawn prediction
+    kObjectAlive = 0x8000,          // in the world (set when added)
+    kObjectAircraft = 0x10000,      // an aircraft
+    kObjectPlayer = 0x20000,        // the player's aircraft (set from FM15 on)
+    kObjectMarked = 0x40000,        // a mission's target marked for a side (a target mark)
+    kObjectRemote = 0x80000,        // another computer's object (the network game)
     kObjectNotRemovable = 0x200000, // removing it does nothing
 };
 
@@ -109,6 +110,11 @@ public:
     {
         return nullptr;
     }
+    // A shell, a rocket, a bomb or a missile (sim/Weapon.h), else null.
+    virtual const Weapon* weapon() const
+    {
+        return nullptr;
+    }
     // A smoke plume (sim/SmokePlume.h), else null.
     virtual const SmokePlume* plume() const
     {
@@ -124,6 +130,11 @@ public:
     {
         return false;
     }
+    // What its radar guides a body of its own to (sim/GuidedBody.h; only whether there is one is read), else null.
+    virtual SimObject* radarTarget(World&)
+    {
+        return nullptr;
+    }
     // The last counted reference to it is gone (sim/ObjectHold.h).
     virtual void released() {}
 
@@ -133,13 +144,13 @@ public:
         return next_;
     }
 
-    uint16_t id = 0;    // given when added; objects refer to each other by it
-    uint8_t side = 0;   // 0..4
-    uint32_t kind = 0;  // its low 9 bits index the kinds
-    uint32_t flags = 0; // ObjectFlag
-    int32_t health = 0; // a hit takes the warhead's damage off; at 0 or less it is destroyed
-    uint8_t reportedTo = 0; // the sides whose contacts hold it, a bit each (sim/SideContacts.h)
-    uint8_t ecm = 0;        // its jamming: the level in the low 6 bits (EcmBit); the radars see it less far
+    uint16_t id = 0;                  // given when added; objects refer to each other by it
+    uint8_t side = 0;                 // 0..4
+    uint32_t kind = 0;                // its low 9 bits index the kinds
+    uint32_t flags = 0;               // ObjectFlag
+    int32_t health = 0;               // a hit takes the warhead's damage off; at 0 or less it is destroyed
+    uint8_t reportedTo = 0;           // the sides whose contacts hold it, a bit each (sim/SideContacts.h)
+    uint8_t ecm = 0;                  // its jamming: the level in the low 6 bits (EcmBit); the radars see it less far
     core::fixed::Pose pose{};         // where the simulation has it (1.14 axes, world units)
     core::fixed::PoseFine poseFine{}; // the same << 3
     core::fixed::Vector3s velocity{}; // 1/8 unit per 128 Hz step (the older modes add it once a 1/16 s step)
@@ -154,8 +165,8 @@ protected:
 
 private:
     friend class ObjectList;
-    SimObject* next_ = nullptr;       // the object list, or the list of the objects that never step
-    SimObject* idNext_ = nullptr;     // the chain of its bucket of ids
+    SimObject* next_ = nullptr;   // the object list, or the list of the objects that never step
+    SimObject* idNext_ = nullptr; // the chain of its bucket of ids
 };
 
 } // namespace reborn::sim

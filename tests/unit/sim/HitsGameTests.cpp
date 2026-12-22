@@ -180,7 +180,7 @@ uint32_t cratersHash(const HitStore& store)
     return hash.value();
 }
 
-class Weapon final : public SimObject
+class RecordedBody final : public SimObject
 {
 };
 
@@ -382,7 +382,7 @@ TEST_CASE("hits (game): the recorded ground attacks' hits, effects, plumes and c
                 {
                     continue;
                 }
-                Weapon weapon;
+                RecordedBody weapon;
                 weapon.id = static_cast<uint16_t>(id);
                 weapon.kind = kind;
                 weapon.side = static_cast<uint8_t>(objects.number(record, "side"));
@@ -618,7 +618,7 @@ void compareTrail(const Fields& objects, std::span<const uint8_t> record, const 
 // The world's next id the one after `last`.
 void giveIdsUpTo(World& world, int32_t last)
 {
-    Weapon object;
+    RecordedBody object;
     object.flags = kObjectSteps;
     while (world.objects.lastId() < last)
     {

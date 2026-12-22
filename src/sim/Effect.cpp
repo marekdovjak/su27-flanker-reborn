@@ -61,21 +61,7 @@ void noseAlong(fixed::Axes& axes, const Vector3s& direction)
 
 void Effect::construct(const World& world, uint32_t effectKind)
 {
-    const data::ObjectKind& objectKind = world.game.kinds[effectKind & 0x1FF];
-    id = 0;
-    side = 0;
-    kind = effectKind;
-    flags = (static_cast<uint32_t>(objectKind.flags) & ~uint32_t{data::kKindOwnBits}) | kObjectMovingParts;
-    health = static_cast<uint16_t>(objectKind.health);
-    reportedTo = 0;
-    ecm = 0;
-    pose = {fixed::identityAxes(), {0, 0, 0}};
-    drawn = pose;
-    poseFine = fixed::identityPoseFine();
-    velocity = {0, 0, 0};
-    speed = 0;
-    aircraftVelocity = {0, 0, 0};
-    created = world.clock;
+    constructMoving(world, effectKind);
     age = 0;
     lifetime = 0;
     scale = 0;
@@ -100,9 +86,7 @@ void Effect::makeAlong(const World& world, uint32_t effectKind, const Vector3i& 
     pose.position = position;
     velocityFine = fine14(velocity);
     fixed::orthonormalize(pose.axes);
-    poseFine.axes = fixed::toFine(pose.axes);
-    poseFine.position = fixed::positionToFine(pose.position);
-    drawn = pose;
+    placed();
 }
 
 void Effect::makeMoving(World& world, uint32_t effectKind, const Vector3i& position, const Vector3s& moving,
@@ -137,9 +121,7 @@ void Effect::makeMoving(World& world, uint32_t effectKind, const Vector3i& posit
     velocityFine = fine14(velocity);
     fixed::orthonormalize(pose.axes);
     flags |= kObjectSteps | kObjectFlightModel;
-    poseFine.axes = fixed::toFine(pose.axes);
-    poseFine.position = fixed::positionToFine(pose.position);
-    drawn = pose;
+    placed();
 }
 
 void Effect::makeStill(const World& world, uint32_t effectKind, const Vector3i& position, int32_t steps,
@@ -154,9 +136,7 @@ void Effect::makeStill(const World& world, uint32_t effectKind, const Vector3i& 
     speed = 0;
     flags |= kObjectSteps | kObjectFlightModel;
     // (Its fine velocity is what the original's memory held: nothing reads it while it stands.)
-    poseFine.axes = fixed::toFine(pose.axes);
-    poseFine.position = fixed::positionToFine(pose.position);
-    drawn = pose;
+    placed();
 }
 
 StepResult Effect::step(World&)
@@ -210,20 +190,6 @@ StepResult Effect::step(World&)
         speed = static_cast<int16_t>(fixed::length(velocity));
     }
     return StepResult::Going;
-}
-
-void Effect::oldStep(World&)
-{
-    pose.position = {x86::add(pose.position.x, int32_t{velocity.x}), x86::add(pose.position.y, int32_t{velocity.y}),
-                     x86::add(pose.position.z, int32_t{velocity.z})};
-}
-
-void Effect::flightModelStep(World&)
-{
-    poseFine.position = {x86::add(poseFine.position.x, int32_t{velocity.x}),
-                         x86::add(poseFine.position.y, int32_t{velocity.y}),
-                         x86::add(poseFine.position.z, int32_t{velocity.z})};
-    pose.position = fixed::positionFromFine(poseFine.position);
 }
 
 void EffectStore::reset()

@@ -165,12 +165,14 @@ _Last updated: 2026-12-19_
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
 - **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` whole with step 7's box test; open: in `SHIP1` from 319
   (left out of its test), the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
+- **M6c step 5 — the weapons released and flying**: ✅ Done (2026-12-22). The attack demos and `PINPOINT_LIVE` whole,
+  `SHIP1` to 821 (M6b), `CAS_1_LIVE` whole (one crater within 1 unit). `weapons.md`.
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
-- **M6c step 7 — the hits on the ground**: the first half done (2026-12-22): the box test, the explosion, the damage,
-  the destruction, the plume, checked by themselves. Waits for step 5: its weapons calling it, the attack demos whole.
+- **M6c step 7 — the hits on the ground**: ✅ Done (2026-12-22). The box test, the explosion, the damage,
+  the destruction, the plume; called by step 5's weapons, the attack demos whole.
 - **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
-  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Waits for step 5: the weapons' pictures, sounds.
+  sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
 
 ## M0: the Symbian question
 

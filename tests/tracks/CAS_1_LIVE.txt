@@ -1,6 +1,12 @@
 # CAS_1_LIVE: the track's file CAS_1.TRK flown live as a mission (FM15, the split forced 0, seed 1234, its step records
 # not read): the ground mode (4), eight trigger presses at the targets (S-13 rockets), the pull-up, H, the gun (C) and
 # its trigger, two decoys (Q), the ECM (E), the stores jettisoned (Ctrl+W) (M6c, the hits on the ground M6d).
-# 36: the first rockets fired (M6c).
+# The whole flight. The third salvo's crater (object 21, steps 79 to 334) lies 1 unit off in x and z, as in the
+# original's own run at 8 times (verification.md "M6c's references"): tolerated within 1 (Marek, 2026-12-22); the two
+# hashes that hold its position cannot be compared from there on, their counts are.
 args --mission CAS_1.TRK --seed 1234 --split 0 --steps 3200 --keys D4@4,Space@16+2,Space@22+2,Space@28+2,Space@34+2,Space@40+2,Space@46+2,Space@52+2,Space@58+2,Down@62+14,Up@110+10,H@250,C@260,Space@270+16,Q@400,Q@440,E@500,ControlKey@700+3,W@701
-until 36
+skip field position.x where id=21 steps 79-334 within 1
+skip field position.z where id=21 steps 79-334 within 1
+skip field map.hits.hash steps 79-
+skip field map.craters.hash steps 79-
+until 3200

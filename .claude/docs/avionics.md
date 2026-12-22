@@ -9,7 +9,7 @@ the contacts and the lock, the weapon chosen, the aim modes and the trigger), wi
 from `FSIM.LBB` (`data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the
 navigation, by the reference flights (`AIR6`, `AEROS_D`, `AIR6_NAV`) and its routines against the original's own; the
 fire control up to the choice of the station that fires: "What verifies the fire control" says by what, part by part.
-**Planned**: the store's release itself (M6c step 5), the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
+**Planned**: the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
 weapon does once it leaves its station, and the hits: `weapons.md`.
 
 ## Scope
@@ -159,9 +159,10 @@ one the ready ones. The original's slips, kept: those bits are toggled, not clea
 past the last station.
 
 **The seam to the released weapons**: the trigger hands the station to `Stations::release` (the gun, rockets, bombs,
-with the aim point's object for a bomb) or `Stations::launch` (missiles, with their target). Both do nothing until M6c
-step 5; what the original does before and after them (the interval, the rounds, the neighbours, the sounds asked for, the
-selection) is the trigger's. So a station keeps its store here, and only the gun's count goes down.
+with the aim point's object for a bomb) or `Stations::launch` (missiles, with their target). What they
+do: `weapons.md` "Stations and their release". What the original does before and after them (the interval, the rounds, the neighbours, the sounds asked for, the
+selection) is the trigger's. The gun's count goes down twice a shot, by the release and by the trigger, so an odd one
+passes 0 (the original's).
 
 **After Ctrl+W** the stations that went leave the selected and the ready ones and their rounds the selection's, when any
 of them was selected; the weapon chosen stays. **A reload** on the ground leaves the selection as it was: the stations
@@ -265,7 +266,7 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 | Aim mode 8 | yes | `CAS_2`, `CAS_3`, `GATTACK1` to `GATTACK4` | |
 | Aim mode 9 | yes | none before its first bomb | |
 | Aim mode 10 | yes, but its ground object | `PINPOINT`, `PINPOINT_LIVE` | |
-| The trigger up to the release | yes | the first shot of `CAS_1` to `CAS_3`, `GATTACK1` to `GATTACK3`, `PINPOINT`, `SHIP1`, `CAS_1_LIVE` and `PINPOINT_LIVE`: its step, the rounds and the shot's clock the same; the ready and selected stations only where the release empties none (M6c step 5) | the neighbour, the ripple, the KAB alone, out of rounds |
+| The trigger up to the release | yes | the first shot of `CAS_1` to `CAS_3`, `GATTACK1` to `GATTACK3`, `PINPOINT`, `SHIP1`, `CAS_1_LIVE` and `PINPOINT_LIVE`: its step, the rounds, the shot's clock, the ready and selected stations the same; every shot of the attack demos | the neighbour, the ripple, the KAB alone, out of rounds |
 | Ctrl+W's selection, a reload's, the failures, the jammer's key, the joystick's buttons | no: **read** | `AEROS_D`'s button for C (step 4,933) | yes |
 
 **Open**: this program computes the ground radar's point at every picture in ЗЕМЛЯ with the ground radar searching; the

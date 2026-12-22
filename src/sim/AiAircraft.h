@@ -69,26 +69,26 @@ enum AiWaypointKind : int16_t
 // The manoeuvres of the pursuit (AiAircraft::manoeuvre; flyTo counts its own steps in the same field).
 enum AiManoeuvre : int32_t
 {
-    kManoeuvreTurnAway = 1,         // the wanted up away horizontally
-    kManoeuvreLiftAway = 2,         // the lift away from the other (an overshoot)
-    kManoeuvreLiftCross = 3,        // the lift across the line to it
-    kManoeuvreBehind = 4,           // aimed behind it
-    kManoeuvrePursuitOffAngle = 5,  // flown as the pursuit
-    kManoeuvrePursuit = 6,          // aimed at it (raised when far)
-    kManoeuvrePursuitLevel = 7,     // the same, the turn kept level
-    kManoeuvreUnder = 8,            // aimed 3 km under it
+    kManoeuvreTurnAway = 1,        // the wanted up away horizontally
+    kManoeuvreLiftAway = 2,        // the lift away from the other (an overshoot)
+    kManoeuvreLiftCross = 3,       // the lift across the line to it
+    kManoeuvreBehind = 4,          // aimed behind it
+    kManoeuvrePursuitOffAngle = 5, // flown as the pursuit
+    kManoeuvrePursuit = 6,         // aimed at it (raised when far)
+    kManoeuvrePursuitLevel = 7,    // the same, the turn kept level
+    kManoeuvreUnder = 8,           // aimed 3 km under it
     kManoeuvreStraightUp = 9,
-    kManoeuvreMirrorX = 0xA,        // the aim mirrored in x
-    kManoeuvreMirrorZ = 0xB,        // in z
-    kManoeuvreClimbOut = 0xC,       // the wings level, pull up, climb, level off
+    kManoeuvreMirrorX = 0xA,  // the aim mirrored in x
+    kManoeuvreMirrorZ = 0xB,  // in z
+    kManoeuvreClimbOut = 0xC, // the wings level, pull up, climb, level off
     kManoeuvreLevelOff = 0xD,
-    kManoeuvreBeamNoseSide = 0xE,   // across the line from a missile, to the nose's side, climbing
-    kManoeuvreBeamPure = 0xF,       // straight across it
-    kManoeuvreBeamLevelA = 0x10,    // across, to one side, level
-    kManoeuvreBeamLevelB = 0x11,    // to the other side
-    kManoeuvreBeamClimbA = 0x12,    // to one side, climbing
-    kManoeuvreBeamClimbB = 0x13,    // to the other side
-    kManoeuvreBeam14 = 0x14,        // counted with them, no aim of its own
+    kManoeuvreBeamNoseSide = 0xE, // across the line from a missile, to the nose's side, climbing
+    kManoeuvreBeamPure = 0xF,     // straight across it
+    kManoeuvreBeamLevelA = 0x10,  // across, to one side, level
+    kManoeuvreBeamLevelB = 0x11,  // to the other side
+    kManoeuvreBeamClimbA = 0x12,  // to one side, climbing
+    kManoeuvreBeamClimbB = 0x13,  // to the other side
+    kManoeuvreBeam14 = 0x14,      // counted with them, no aim of its own
     kManoeuvreStraightAway = 0x15,
 };
 
@@ -157,9 +157,8 @@ public:
     // The messages of its flight: rejoin, the close formation, the leader left or landed, the orders to break off.
     void receive(World& world, const Message& message) override;
 
-    // The terrain ahead (along the nose's next 32 units): the steps until it climbs (0: now, 0x50: near it), and the
-    // height it wants.
-    int32_t terrainAhead(World& world, int32_t steepest, int32_t& height, int32_t floor, int32_t ground);
+    // Its target while its radar's lock on it lasts.
+    SimObject* radarTarget(World& world) override;
 
     Collision collision;
     int32_t skillShift = 0;   // 3 less the pilot's skill: 0 the best

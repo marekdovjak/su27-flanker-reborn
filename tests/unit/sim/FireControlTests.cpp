@@ -419,7 +419,8 @@ TEST_CASE("fire control: the last round fired chooses the master mode's first we
     CHECK(sky.player().stations.selectedWeapon == kHeatMissile);
     CHECK(f.selectedStations == 0x2);
     CHECK(f.rounds == 2);
-    CHECK(sky.player().stations.station[0].count == 0);
+    // One round by the release, one by the trigger: past 0 (a gun loaded with an odd count; the original's).
+    CHECK(sky.player().stations.station[0].count == -1);
 }
 
 TEST_CASE("fire control: Ctrl+W takes the stations that went and their rounds off the selection; a reload gives none")

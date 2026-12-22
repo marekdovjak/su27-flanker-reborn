@@ -1,7 +1,8 @@
 // A trail (.claude/docs/sim.md "Trails"): an object that follows another and keeps its last places, a new one every
 // 4th step, in a ring relative to itself; let go (its object gone, or the T key's smoke cut), it ages and is finished.
-// The T key's two smoke trails on the player's aircraft are made here; a missile's (M6c), a burning engine's
-// (PlayerMessages.cpp) and an aircraft's destruction's (Hits.cpp) are the same object, made by those.
+// The T key's two smoke trails on the player's aircraft are made here; a guided body's (Stations.cpp, GuidedBody.cpp),
+// a burning engine's (PlayerMessages.cpp) and an aircraft's destruction's (Hits.cpp) are the same object, made by
+// those.
 #pragma once
 
 #include "core/Pose.h"
@@ -18,7 +19,7 @@ class World;
 // A trail's kind (Trail::kind).
 enum TrailFlag : uint8_t
 {
-    kTrailMissile = 0x1, // follows a missile (kept only when its object is one: M6c)
+    kTrailMissile = 0x1, // follows a guided body (sim/GuidedBody.h; kept only when its object is one)
     kTrailShort = 0x2,   // drawn short (the picture's)
     kTrailOffset = 0x4,  // at an offset in its object's axes, cut by its object's speed
 };
@@ -59,7 +60,7 @@ public:
     }
 
     // Its first state (as the original's init): the ring empty at its last place, the step flags alone, the steps at
-    // kFirstSteps, the age 0, the kind's missile flag kept only for a missile (none yet: M6c), the pose the identity at
+    // kFirstSteps, the age 0, the kind's missile flag kept only for a guided body, the pose the identity at
     // 0, then its origin moved to its object.
     void begin();
     // Its origin moved to 8 units ahead of its object's nose (the object's axis 0 << 3): the places from the newest to

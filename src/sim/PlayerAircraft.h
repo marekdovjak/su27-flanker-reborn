@@ -70,8 +70,8 @@ enum Failure : uint32_t
     kFailRadar = 0x1,        // the radar: off, I does nothing
     kFailRadarWarning = 0x2, // the radar warning: no more of its lamps
     kFailEos = 0x4,          // the EOS: off, O does nothing
-    kFailHydraulics = 0x10, // no flaps, air brake or gear; the lift at most 0x340
-    kFailAutopilot = 0x20,  // the pitch control's damping left out
+    kFailHydraulics = 0x10,  // no flaps, air brake or gear; the lift at most 0x340
+    kFailAutopilot = 0x20,   // the pitch control's damping left out
     kFailLeftEngine = 0x40,
     kFailRightEngine = 0x80,
     kFailEngines = 0xC0,
@@ -321,18 +321,18 @@ public:
     int32_t leadingEdgeTarget = 0;
     int32_t cobraPhase = 0;
     int32_t cobraRate = 0;
-    uint32_t lamps = 0;     // the status lamps (StatusLamp)
-    uint32_t failures = 0;  // the systems failed (Failure)
-    uint16_t cockpit = 0;   // the cockpit's flags (CockpitFlag)
-    int16_t ejections = 0;  // of the flight (1 at most)
+    uint32_t lamps = 0;    // the status lamps (StatusLamp)
+    uint32_t failures = 0; // the systems failed (Failure)
+    uint16_t cockpit = 0;  // the cockpit's flags (CockpitFlag)
+    int16_t ejections = 0; // of the flight (1 at most)
     HitShake hitShake;
-    Warnings warnings;      // the warnings (their sounds: audio)
+    Warnings warnings; // the warnings (their sounds: audio)
     RadarWarning radarWarning;
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
     Autopilot autopilot;
     Controls controls;
-    Collision collision;   // what it meets: another object, the ground, an object on it
-    Navigation navigation; // the master mode НАВ's computer (avionics.md "The navigation")
+    Collision collision;     // what it meets: another object, the ground, an object on it
+    Navigation navigation;   // the master mode НАВ's computer (avionics.md "The navigation")
     FireControl fireControl; // the other master modes' (avionics.md "The fire control")
     uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
     PlayerDecoys decoys;     // the decoys left (Q)
@@ -341,6 +341,11 @@ public:
     // forwarded, a launch at it: M6b.) A hit: its systems' damage (hitSystems). Destroyed: it falls, its pilot ejects,
     // its wingman is told to lead.
     void receive(World& world, const Message& message) override;
+    // The fire control's lock.
+    SimObject* radarTarget(World&) override
+    {
+        return fireControl.target.get();
+    }
     // The radar warning's lamps put out and its radars forgotten when their time is up (looked at every 0x30 steps or
     // sooner; the player's step calls it).
     void radarWarningStep(const World& world);

@@ -115,21 +115,7 @@ Effect* World::newEffect()
         for (size_t i = 0; i < effectStore->effects.size(); ++i)
         {
             Effect& effect = effectStore->effects[i];
-            if (effectStore->made[i] && (effect.id != 0 || (effect.flags & kObjectAlive) != 0 || effect.holds != 0))
-            {
-                continue;
-            }
-            // A trail in the world that follows it holds it (the original's counted reference keeps the object).
-            bool held = false;
-            if (effectStore->made[i] && trailStore != nullptr)
-            {
-                for (size_t t = 0; t < trailStore->trails.size() && !held; ++t)
-                {
-                    const Trail& trail = trailStore->trails[t];
-                    held = trailStore->made[t] && trail.followed == &effect && (trail.flags & kObjectAlive) != 0;
-                }
-            }
-            if (!held)
+            if (!effectStore->made[i] || isFree(effect))
             {
                 effectStore->made[i] = true;
                 return &effect;
@@ -138,6 +124,60 @@ Effect* World::newEffect()
     }
     ++effectsNotMade;
     return nullptr;
+}
+
+bool World::isFree(const SimObject& object) const
+{
+    if (object.id != 0 || (object.flags & kObjectAlive) != 0 || object.holds != 0)
+    {
+        return false;
+    }
+    if (trailStore != nullptr)
+    {
+        for (size_t t = 0; t < trailStore->trails.size(); ++t)
+        {
+            const Trail& trail = trailStore->trails[t];
+            if (trailStore->made[t] && trail.followed == &object && (trail.flags & kObjectAlive) != 0)
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+template <typename T, size_t kCount>
+T* World::newWeapon(WeaponSlots<T, kCount> WeaponStore::* kindSlots)
+{
+    if (weaponStore != nullptr)
+    {
+        WeaponSlots<T, kCount>& slots = weaponStore->*kindSlots;
+        for (size_t i = 0; i < kCount; ++i)
+        {
+            if (!slots.made[i] || isFree(slots.slots[i]))
+            {
+                slots.made[i] = true;
+                return &slots.slots[i];
+            }
+        }
+    }
+    ++weaponsNotMade;
+    return nullptr;
+}
+
+Shell* World::newShell()
+{
+    return newWeapon(&WeaponStore::shells);
+}
+
+DropBody* World::newDropBody()
+{
+    return newWeapon(&WeaponStore::dropBodies);
+}
+
+GuidedBody* World::newGuidedBody()
+{
+    return newWeapon(&WeaponStore::guidedBodies);
 }
 
 DestructionEvent* World::newDestruction()
@@ -358,6 +398,12 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         effectStore->reset();
     }
+    weaponStore = options.weaponStore;
+    if (weaponStore != nullptr)
+    {
+        weaponStore->reset();
+    }
+    wentOff = {};
     hitStore = options.hitStore;
     if (hitStore != nullptr)
     {

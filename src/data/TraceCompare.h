@@ -17,7 +17,8 @@ namespace reborn::data
 
 // A line of a noise list: what it leaves out. A line with a field leaves out that field's values (of the objects
 // `where` matches, at the steps given); a line with `where` and no field takes the matching objects out of both
-// lists; a line with only steps leaves those steps out.
+// lists; a line with only steps leaves those steps out. A field's line with `within` compares its values still, a
+// difference up to that much taken as none.
 struct TraceNoiseEntry
 {
     std::string_view field;      // empty: no field
@@ -25,6 +26,7 @@ struct TraceNoiseEntry
     uint64_t whereValue = 0;     // as the field's type reads it, sign- or zero-extended, in 64 bits
     uint32_t firstStep = 0;
     uint32_t lastStep = UINT32_MAX;
+    uint32_t within = 0; // an integer field's difference tolerated; 0: the values are left out
     uint32_t line = 0;
 
     bool hasSteps() const
@@ -40,11 +42,12 @@ struct TraceNoiseEntry
 enum class TraceNoiseError : uint8_t
 {
     None,
-    UnknownWord, // a word that is not field, where or steps
+    UnknownWord, // a word that is not field, where, steps or within
     NoValue,     // a word without its value
     BadName,     // a field's name that is no name
     BadWhere,    // where without NAME=VALUE, or a value that is no number
     BadSteps,    // steps that are no A, A-B or A-
+    BadWithin,   // within that is no number from 1, or in a line without a field
     Twice,       // a word twice in a line
     TooMany,     // more lines than TraceNoise::kMaxEntries
 };
@@ -139,6 +142,7 @@ struct TraceComparison
     uint32_t records = 0;         // compared (those of both traces)
     uint64_t values = 0;          // compared
     uint64_t leftOut = 0;         // values the noise left out
+    uint64_t tolerated = 0;       // values compared that differ by no more than the noise's `within`
     uint64_t objectsTakenOut = 0; // objects the noise took out of their lists
     uint32_t stepsLeftOut = 0;    // records the noise left out whole
     uint32_t differences = 0;     // given to the sink
