@@ -35,6 +35,11 @@ constexpr int32_t kCockpitCornerDistance = 0x43A8;
 // The status line's top: the outside views' view rectangle ends above it.
 constexpr int16_t kStatusLineTop = 0x1CD;
 
+// A ship's camera place: a key's step and its limit (1.14), the distance up to which the eye is kept out of the box.
+constexpr int16_t kShipPlaceStep = 0x3FF;
+constexpr int16_t kShipPlaceMost = 0x2000;
+constexpr int16_t kShipNear = 0x40;
+
 // a * b / c as the original's MulDivInt: a 32-bit product, divided signed.
 int32_t mulDivInt(int32_t a, int32_t b, int32_t c)
 {
@@ -102,10 +107,14 @@ void Views::followPlayer(sim::World& world)
     f1 = ViewKind::Cockpit;
     wanted = ViewKind::Cockpit;
     subject.set(&world.player);
-    // A view that follows an object looks at the player too (the original's: not the cockpit, not Outside).
-    if (current == ViewKind::OutsidePlus || current == ViewKind::ChasePlus)
+    // A view that follows an object looks at the player too (the original's: not the cockpit, not Outside; the
+    // tower's reference is set and never read).
+    if (current != ViewKind::Outside)
     {
-        objectView(current)->object.set(&world.player);
+        if (OutsideViewState* const state = objectView(current))
+        {
+            state->object.set(&world.player);
+        }
     }
 }
 
@@ -149,9 +158,15 @@ void Views::enter(sim::World& world, ViewKind view)
     case ViewKind::Cockpit:
         cockpitEnter(world);
         break;
+    case ViewKind::Tower:
+        towerEnter(world);
+        break;
     case ViewKind::Outside:
+    case ViewKind::Ground:
     case ViewKind::OutsidePlus:
+    case ViewKind::Chase:
     case ViewKind::ChasePlus:
+    case ViewKind::Ship:
         objectEnter(world, view);
         break;
     case ViewKind::None:
@@ -179,12 +194,19 @@ OutsideViewState* Views::objectView(ViewKind view)
     {
     case ViewKind::Outside:
         return &outside;
+    case ViewKind::Ground:
+        return &ground;
     case ViewKind::OutsidePlus:
         return &outsidePlus;
+    case ViewKind::Chase:
+        return &chase;
     case ViewKind::ChasePlus:
         return &chasePlus;
+    case ViewKind::Ship:
+        return &ship;
     case ViewKind::None:
     case ViewKind::Cockpit:
+    case ViewKind::Tower:
         break;
     }
     return nullptr;
@@ -206,7 +228,10 @@ void Views::seatMade(sim::World& world, const sim::SimObject& from, sim::SimObje
         return;
     }
     subject.set(&seat);
-    for (const ViewKind view : {ViewKind::Cockpit, ViewKind::Outside, ViewKind::OutsidePlus, ViewKind::ChasePlus})
+    // Every view of the original's table up to F9's empty slot: F1's (the cockpit, or the outside view once the player
+    // is gone), F2 to F8.
+    for (const ViewKind view : {f1, ViewKind::Outside, ViewKind::Tower, ViewKind::Ground, ViewKind::OutsidePlus,
+                                ViewKind::Chase, ViewKind::ChasePlus, ViewKind::Ship})
     {
         command(world, view, kCommandLetGo);
     }
@@ -231,10 +256,16 @@ void Views::command(sim::World& world, ViewKind view, uint8_t key)
     case ViewKind::Cockpit:
         cockpitCommand(world, key);
         break;
+    case ViewKind::Tower:
+        towerCommand(key);
+        break;
     case ViewKind::Outside:
+    case ViewKind::Ground:
     case ViewKind::OutsidePlus:
+    case ViewKind::Ship:
         outsideCommand(world, view, key);
         break;
+    case ViewKind::Chase:
     case ViewKind::ChasePlus:
         chaseCommand(world, view, key);
         break;
@@ -245,7 +276,11 @@ void Views::command(sim::World& world, ViewKind view, uint8_t key)
 
 void Views::next(sim::World& world, ViewKind view)
 {
-    if (objectView(view) != nullptr)
+    if (view == ViewKind::Tower)
+    {
+        towerNext(world);
+    }
+    else if (objectView(view) != nullptr)
     {
         objectNext(world, view);
     }
@@ -271,11 +306,23 @@ void Views::viewKey(sim::World& world, uint8_t key)
     case sim::kKeyF2:
         chosen = ViewKind::Outside;
         break;
+    case sim::kKeyF3:
+        chosen = ViewKind::Tower;
+        break;
+    case sim::kKeyF4:
+        chosen = ViewKind::Ground;
+        break;
     case sim::kKeyF5:
         chosen = ViewKind::OutsidePlus;
         break;
+    case sim::kKeyF6:
+        chosen = ViewKind::Chase;
+        break;
     case sim::kKeyF7:
         chosen = ViewKind::ChasePlus;
+        break;
+    case sim::kKeyF8:
+        chosen = ViewKind::Ship;
         break;
     default:
         break;
@@ -302,7 +349,7 @@ void Views::viewKey(sim::World& world, uint8_t key)
     }
     if (!sim::isViewKey(key, false))
     {
-        // The other views (F3, F4, F6, F8, F10, F11): planned with them (M6e). A track goes on in it.
+        // The map and the clock (F10, F11): planned with them (M6e). A track goes on in it.
         if (world.track.playing())
         {
             elsewhereWanted = true;
@@ -381,10 +428,16 @@ bool Views::frame(sim::World& world)
     case ViewKind::Cockpit:
         cockpitDraw(world);
         break;
+    case ViewKind::Tower:
+        towerDraw();
+        break;
     case ViewKind::Outside:
+    case ViewKind::Ground:
     case ViewKind::OutsidePlus:
+    case ViewKind::Ship:
         outsideDraw(world, current);
         break;
+    case ViewKind::Chase:
     case ViewKind::ChasePlus:
         chaseDraw(world, current);
         break;
@@ -841,6 +894,15 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
     OutsideViewState& state = *objectView(view);
     const uint16_t mods = world.keys.modifiers;
     const bool faster = (mods & kModNotShift) != 0;
+    // A ship's camera place moves only while the object is a ship.
+    const bool onShip = state.object.get() != nullptr && (state.object.get()->flags & kFlagShip) != 0;
+    const auto movePlace = [onShip](int16_t& part, int16_t by)
+    {
+        if (onShip && (by > 0 ? part < kShipPlaceMost : part > -kShipPlaceMost))
+        {
+            part = static_cast<int16_t>(part + by);
+        }
+    };
     switch (key)
     {
     case kCommandEnter:
@@ -884,11 +946,22 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
         }
         break;
     case sim::kKeyNum7:
-    case sim::kKeyNum9:
-    case sim::kKeyNum5:
+        movePlace(shipPlace.along, kShipPlaceStep);
+        break;
     case sim::kKeyNum1:
+        movePlace(shipPlace.along, -kShipPlaceStep);
+        break;
+    case sim::kKeyNum9:
+        movePlace(shipPlace.up, kShipPlaceStep);
+        break;
     case sim::kKeyNum3:
-        // A ship's camera place: planned with the ships (M6a).
+        movePlace(shipPlace.up, -kShipPlaceStep);
+        break;
+    case sim::kKeyNum5:
+        if (onShip)
+        {
+            shipPlace = ShipPlace{};
+        }
         break;
     case sim::kKeyNumSlash:
         state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, int32_t{0x5000}), 14));
@@ -986,17 +1059,52 @@ void Views::outsidePlace(sim::World& world, OutsideViewState& state, const sim::
                           : (watched.flags & sim::kObjectOnGround) != 0 ? int16_t{0x80}
                                                                         : int16_t{0x20};
     const int16_t radius = kindRadius(world, watched.kind);
-    const OutsideGeometry g = placeOutside(world.game.trigTables(), state, outsideLook, radius, least);
-    outsideDirection = g.direction;
-    outsideDistance = g.distance;
-    outsideOffset = g.offset;
-    outsidePlacement = g.placement;
-    if ((watched.flags & kFlagShip) == 0 && (watched.flags & sim::kObjectOnGround) != 0)
+    for (;;)
+    {
+        const OutsideGeometry g = placeOutside(world.game.trigTables(), state, outsideLook, radius, least);
+        outsideDirection = g.direction;
+        outsideDistance = g.distance;
+        outsideOffset = g.offset;
+        outsidePlacement = g.placement;
+        if ((watched.flags & kFlagShip) == 0)
+        {
+            break;
+        }
+        // A ship: the camera at its place along, up and across the ship, raised with the distance; while near, moved
+        // out until the eye is outside the ship's box (a step of the distance at a time).
+        const data::ObjectKind* const kind =
+            watched.kind < world.game.kinds.size() ? &world.game.kinds[watched.kind] : nullptr;
+        const int32_t halfLength = kind != nullptr ? kind->halfLength : 0;
+        const int32_t halfHeight = kind != nullptr ? kind->halfHeight : 0;
+        const int32_t halfWidth = kind != nullptr ? kind->halfWidth : 0;
+        outsideShift.x = static_cast<int16_t>(x86::sar(x86::mul(halfLength, int32_t{shipPlace.along}), 14));
+        outsideShift.y = static_cast<int16_t>(
+            x86::add(static_cast<int32_t>(static_cast<int16_t>(x86::sar(x86::mul(halfHeight, int32_t{shipPlace.up}), 14))),
+                     x86::mul(int32_t{state.distance} / 6, int32_t{radius})));
+        outsideShift.z = static_cast<int16_t>(x86::sar(x86::mul(halfWidth, int32_t{shipPlace.across}), 14));
+        if (state.distance > kShipNear)
+        {
+            return;
+        }
+        const Vector3s back{static_cast<int16_t>(x86::neg(outsideOffset.x)), static_cast<int16_t>(x86::neg(outsideOffset.y)),
+                            static_cast<int16_t>(x86::neg(outsideOffset.z))};
+        const Vector3s local = fixed::toInner(watched.drawn.axes, back);
+        const int16_t alongShip = abs16(static_cast<int16_t>(local.x + outsideShift.x));
+        const int16_t upShip = abs16(static_cast<int16_t>(local.y + outsideShift.y));
+        const int16_t acrossShip = abs16(static_cast<int16_t>(local.z + outsideShift.z));
+        if (int32_t{static_cast<int16_t>(halfLength) >> 4} + static_cast<int16_t>(halfLength) <= alongShip ||
+            x86::mul(int32_t{static_cast<int16_t>(halfHeight)}, 3) <= upShip ||
+            static_cast<int16_t>(static_cast<int16_t>(halfLength) / 2) <= acrossShip)
+        {
+            return;
+        }
+        state.distance = static_cast<int16_t>(state.distance + 1);
+    }
+    if ((watched.flags & sim::kObjectOnGround) != 0)
     {
         const int16_t above = static_cast<int16_t>(state.distance / 6 - 8);
         outsideShift = {0, above < 0 ? int16_t{0} : static_cast<int16_t>(radius * above), 0};
     }
-    // (A ship's camera place and its way out of the ship's box: planned with the ships, M6a.)
 }
 
 int32_t Views::outsideFloor(const Vector3i& eye)
@@ -1005,8 +1113,8 @@ int32_t Views::outsideFloor(const Vector3i& eye)
     {
         return kOutsideLowest;
     }
-    const sim::GroundHeight ground = lookGround->height(eye.z, eye.x);
-    const int32_t above = ground.fault == x86::DivisionFault::None ? x86::add(ground.height, kLookAboveGround) : 0;
+    const sim::GroundHeight under = lookGround->height(eye.z, eye.x);
+    const int32_t above = under.fault == x86::DivisionFault::None ? x86::add(under.height, kLookAboveGround) : 0;
     return above > kOutsideLowest ? above : kOutsideLowest;
 }
 

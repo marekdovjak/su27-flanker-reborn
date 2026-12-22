@@ -272,6 +272,7 @@
     <ClCompile Include="..\..\tests\unit\scene\InstrumentsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\PadlockTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\WeaponViewsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\OtherViewsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\SmoothingTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\ReferenceFramesGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>

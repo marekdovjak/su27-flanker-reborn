@@ -40,7 +40,7 @@ struct Options
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
     std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)
-    bool outsideView = false; // --view outside with a flight: the outside view chosen at the first step (F2@0)
+    std::string viewKeys; // --view <view> with a flight: the view's key at the first step ("F2@0"; sim::startViewKeys)
     std::string press;        // --press <script>: the window's keys given (Name@picture[+pictures],...)
     // --mouse <script>: the window's mouse and fingers given (kind@picture[=values],...: drag, wheel, swipe, pinch,
     // reset; app.md "The command line")

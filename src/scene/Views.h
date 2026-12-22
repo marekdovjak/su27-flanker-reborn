@@ -1,10 +1,11 @@
 // The views and their cameras (.claude/docs/scene.md "The views"): which view is shown and what its camera is each
 // picture, as the original's views place its view camera: the cockpit view F1 (the camera at the player's drawn pose
-// and eye, turned by the cockpit's pan; its view rectangle and corners) and the outside view F2 (the object followed,
-// its distance and direction, the numpad's commands, the camera kept above the ground); the two that follow the weapons
-// of the aircraft they watch: Outside+ F5 (the outside view's camera) and Chase+ F7 (a camera behind the object that
-// lags after it). The other views are planned (M6e). The renderer's camera takes the pose, the view rectangle and the
-// corners given here. The outside view takes the picture's own look over it (the mouse's and touch's turn and zoom,
+// and eye, turned by the cockpit's pan; its view rectangle and corners) and the outside views (the object followed,
+// its distance and direction, the numpad's commands, the camera kept above the ground): F2 the aircraft, F4 the ground
+// units, F8 the ships (a ship's camera place along, up and across it); the tower F3 (from the nearest tower, looking at
+// the subject); the chase view F6 (a camera behind the object that lags after it); the two that follow the weapons of
+// the aircraft they watch: Outside+ F5 (the outside view's camera) and Chase+ F7 (the chase view's). The map F10 and
+// the clock F11 are planned (M6e). The renderer's camera takes the pose, the view rectangle and the corners given here. The outside view takes the picture's own look over it (the mouse's and touch's turn and zoom,
 // scene.md "The outside view by the mouse and touch"), none by default.
 #pragma once
 
@@ -32,8 +33,12 @@ enum class ViewKind : uint8_t
     None = 0,
     Cockpit = 1,     // F1
     Outside = 2,     // F2
+    Tower = 3,       // F3
+    Ground = 4,      // F4
     OutsidePlus = 5, // F5
+    Chase = 6,       // F6
     ChasePlus = 7,   // F7
+    Ship = 8,        // F8
 };
 
 // The view on the screen as the camera keeps it: its rectangle (right = left + width - 1, bottom = top + height - 1
@@ -63,7 +68,8 @@ struct ViewCorners
 // The camera relative to the object it follows (scene.md "The views"), so a renderer that draws the objects between
 // the simulation's steps composes the camera each refresh from its subject's smoothed pose (render-modern.md
 // "Smooth motion"): the cockpit view's eye and look turned in the subject's axes, the outside view's offset in the
-// world's (its axes its own).
+// world's (its axes its own); the tower's eye at its place (or the way from it to the subject shortened), looking at
+// the subject.
 struct CameraSubject
 {
     uint16_t id = 0;                // the object (0: none; the camera drawn as it is)
@@ -71,6 +77,12 @@ struct CameraSubject
     core::fixed::Vector3i offset{}; // the eye from the subject's position (the cockpit: in the subject's axes)
     core::fixed::Axes look{};       // the camera's axes (rows, 1.14): in the subject's axes, or the world's
     bool lags = false;              // the chase camera: `offset` and `look` move from step to step
+    // The tower: the eye at `place` in the world, brought nearer the subject by `nearer` halvings of the way left
+    // (the eye the subject's position less the way >> nearer; 0: at the place), its look along the line to the subject
+    // with the world's down as the camera's.
+    bool watches = false;
+    core::fixed::Vector3i place{};
+    int16_t nearer = 0;
 };
 
 // What a view gives the renderer's camera each picture.
@@ -121,6 +133,23 @@ struct OutsideViewState
     {
         return (mustHave & kFollowWeapons) != 0;
     }
+};
+
+// The tower view (F3, the original's TowerView): its place, at the nearest tower's top or beside the subject's path,
+// and its zoom (the way to the subject halved so many times; -1 before it was first entered).
+struct TowerViewState
+{
+    core::fixed::Vector3i place{};
+    int16_t zoom = -1;
+};
+
+// A ship's camera place (the original's globals, every outside view's): along, up and across the ship in fractions of
+// its half length, height and width (1.14 of +-1; the numpad's 7 and 1, 9 and 3 by 0x3FF; 5 back to 0).
+struct ShipPlace
+{
+    int16_t along = 0;
+    int16_t up = 0;
+    int16_t across = 0;
 };
 
 // The chase view's camera as it lags after the object, in 1/8 units and axes << 3 (the original's).
@@ -187,8 +216,8 @@ public:
     ViewKind f1 = ViewKind::Cockpit; // what F1 shows: the cockpit, or the outside view once the player is gone
     sim::ObjectHold subject;         // the aircraft whose cockpit is shown, or the seat its pilot is in
     bool followedPlayer = false;
-    // A track played is in a view this program does not have yet (F3, F4, F6, F8, F10, F11: M6e) and will be at the
-    // next picture: the last one stays drawn, but the keys are not its own, so they turn nothing.
+    // A track played is in a view this program does not have yet (F10, F11: M6e) and will be at the next picture: the
+    // last one stays drawn, but the keys are not its own, so they turn nothing.
     bool elsewhere = false;
     bool elsewhereWanted = false;
 
@@ -203,8 +232,13 @@ public:
     CockpitViewState cockpit{};
     CockpitPadlock padlock{};
     OutsideViewState outside{};
+    TowerViewState tower{};
+    OutsideViewState ground{0x810, 0x200, {}, 0x40, -0x555, 0x1C7};
     OutsideViewState outsidePlus{0x1110, 0, {}, 0x40, -0x555, 0x1C7};
+    OutsideViewState chase{0x1010, 0x100, {}, 0x40, 0, 0};
     OutsideViewState chasePlus{0x1110, 0, {}, 0x40, 0, 0};
+    OutsideViewState ship{0xA10, 0, {}, 0x40, -0x555, 0x1C7};
+    ShipPlace shipPlace{};
     // The two that follow weapons: the aircraft whose weapons are followed, the weapon it released since the last
     // picture, the distance the view had before it took one.
     sim::ObjectHold weaponsOf;
@@ -272,6 +306,12 @@ private:
     void outsidePlace(sim::World& world, OutsideViewState& state, const sim::SimObject& watched);
     int32_t outsideFloor(const core::fixed::Vector3i& eye);
     void outsideDraw(sim::World& world, ViewKind view);
+
+    // TowerView.cpp: the tower view (F3).
+    void towerEnter(sim::World& world);
+    void towerNext(sim::World& world);
+    void towerCommand(uint8_t key);
+    void towerDraw();
 
     // ChaseView.cpp
     void chaseCommand(sim::World& world, ViewKind view, uint8_t key);

@@ -1307,11 +1307,11 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             {
                 return {"a value is missing after ", word};
             }
-            if (words[++i] != "outside")
+            arguments.viewKeys = startViewKeys(words[++i]);
+            if (arguments.viewKeys.empty())
             {
-                return {"--view with a flight takes only outside: ", words[i]};
+                return {"--view with a flight takes outside, tower, ground, chase or ship: ", words[i]};
             }
-            arguments.outsideView = true;
             continue;
         }
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
@@ -1430,13 +1430,32 @@ bool readRates(std::string_view text, SimRates& rates)
     return true;
 }
 
+std::string_view startViewKeys(std::string_view view)
+{
+    struct StartView
+    {
+        std::string_view word;
+        std::string_view keys;
+    };
+    static constexpr StartView kViews[] = {
+        {"outside", "F2@0"}, {"tower", "F3@0"}, {"ground", "F4@0"}, {"chase", "F6@0"}, {"ship", "F8@0"}};
+    for (const StartView& known : kViews)
+    {
+        if (known.word == view)
+        {
+            return known.keys;
+        }
+    }
+    return {};
+}
+
 std::string_view flightArgumentsUsage()
 {
     return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--time]\n"
            "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>]\n"
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
-           "both also [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]\n"
+           "both also [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]\n"
            "    [--debriefing <file>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
@@ -1453,7 +1472,8 @@ std::string_view flightArgumentsUsage()
            "  --time            every step timed, the slowest logged (with --pictures their drawing too)\n"
            "  --pictures <folder>  the classic renderer's pictures written there as frames, with their digests\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
-           "  --view outside    the outside view (F2) from the first step\n"
+           "  --view <view>     the view from the first step: outside (F2), tower (F3), ground (F4), chase (F6),\n"
+           "                    ship (F8)\n"
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";

@@ -152,9 +152,10 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 // The command line of a headless flight (reborn-headless and the Symbian program; reborn's own takes the same):
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
-//   [--time] [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <player>+<world>]
+//   [--time] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <player>+<world>]
 //   [--debriefing <file>]
-// The pictures and the view are the program's (render/classic's FlightPictures; the outside view's key F2 at step 0).
+// The pictures and the view are the program's (render/classic's FlightPictures; the view's key at step 0:
+// startViewKeys).
 struct FlightArguments
 {
     std::string_view game;
@@ -167,7 +168,7 @@ struct FlightArguments
     std::string_view pictures;     // --pictures <folder>: the pictures at the manifest's steps written there
     std::string_view pictureSteps; // --picture-steps <manifest>
     std::string_view debriefing;   // --debriefing <file>
-    bool outsideView = false;      // --view outside
+    std::string_view viewKeys;     // --view <view>: its key at step 0 (startViewKeys), empty: none
     int64_t irregularPictures = -1;
     int64_t steps = -1;
     uint32_t seed = 0;
@@ -194,6 +195,10 @@ struct FlightArgumentsError
 
 // The words after the program's name.
 FlightArgumentsError parseFlightArguments(std::span<const std::string_view> words, FlightArguments& arguments);
+
+// The key script of a view chosen at a flight's first step by its word (--view <view>): outside F2, tower F3, ground
+// F4, chase F6, ship F8 ("F2@0"); empty for another word.
+std::string_view startViewKeys(std::string_view view);
 
 // The usage of that command line after the program's name, lines ending with '\n'.
 std::string_view flightArgumentsUsage();

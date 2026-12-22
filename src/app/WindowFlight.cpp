@@ -521,7 +521,7 @@ int runWindowFlight(const Options& options)
     const auto pointer = [&](const platform::Event& e)
     {
         const bool on = (mode == Mode::Modern ? settings.outsideMouse : settings.outsideMouseClassic) &&
-                        pictures.snapshot().camera.outside.placed; // Outside and Outside+
+                        pictures.snapshot().camera.outside.placed; // the outside views (F2, F4, F5, F8)
         int32_t width = 0;
         int32_t height = 0;
         display.window.pixelSize(width, height);

@@ -223,8 +223,8 @@ TEST_CASE("weapon views: the pilot's seat takes the views over, the flight's end
 
 TEST_CASE("weapon views: a track's keys in a view still to build turn no other view")
 {
-    // F3, F4 and the like (M6e) in a track played: the numpad after them is that view's, not the cockpit's; the
-    // cockpit's look is told to the fire control when the seat is made, so it has to be the original's.
+    // The map F10 (M6e step 8) in a track played: the numpad after it is that view's, not the cockpit's; the cockpit's
+    // look is told to the fire control when the seat is made, so it has to be the original's.
     const uint8_t bytes[] = {200, 0x60};
     data::TrackSteps steps;
     REQUIRE(steps.open(bytes, 0) == data::TrackError::None);
@@ -234,7 +234,7 @@ TEST_CASE("weapon views: a track's keys in a view still to build turn no other v
     f.key(sim::kKeyNum4);
     CHECK(f.views.cockpit.lookX == -0x140);
     // (An FM10 track's key is the next picture's: until then the view before takes the keys.)
-    f.views.viewKey(f.world(), 0x3E); // F4
+    f.views.viewKey(f.world(), sim::kKeyF10);
     f.key(sim::kKeyNum4);
     CHECK(f.views.cockpit.lookX == -0x280);
     f.key(sim::kKeyNum4);
@@ -255,7 +255,7 @@ TEST_CASE("weapon views: a track's keys in a view still to build turn no other v
 
     // Flown live such a key still does nothing.
     Flight g;
-    g.key(0x3E);
+    g.key(sim::kKeyF10);
     g.key(sim::kKeyNum4);
     CHECK(g.views.cockpit.lookX == -0x140);
 }

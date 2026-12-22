@@ -99,11 +99,11 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
         log(io, message.view());
         return 1;
     }
-    // --view outside: the outside view's key at the first step, before the script's own keys.
+    // --view <view>: the view's key at the first step, before the script's own keys.
     Path keys;
-    if (arguments.outsideView)
+    if (!arguments.viewKeys.empty())
     {
-        keys.add("F2@0");
+        keys.add(arguments.viewKeys);
         if (!arguments.keys.empty())
         {
             keys.add(",").add(arguments.keys);
@@ -137,7 +137,7 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
     setup.file = file;
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
-    setup.keys = arguments.outsideView ? keys.view() : arguments.keys;
+    setup.keys = !arguments.viewKeys.empty() ? keys.view() : arguments.keys;
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = arguments.irregularPictures;
