@@ -54,7 +54,7 @@ constexpr int32_t kAwacsRange = 12800000; // 400 km
 constexpr int32_t kAwacsNearest = 320000; // 10 km
 constexpr int32_t kAwacsSlowest = 0x1E;
 constexpr int32_t kAwacsFastest = 0x7D0;
-constexpr int16_t kAwacsAcross = 0xB1C; // a target below it whose nose is this near across the line is not seen
+constexpr int16_t kAwacsAcross = 0xB1C;     // a target below it whose nose is this near across the line is not seen
 constexpr int32_t kAwacsSameApart = 0x3200; // one this near the last reported, in its direction, is the same
 constexpr int32_t kAwacsSameDirection = 0x3FFC;
 

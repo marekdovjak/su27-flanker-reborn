@@ -209,7 +209,8 @@ void PlayerAircraft::orderAttack(World& world, uint8_t key)
          (sensors & FireControl::kRadarSearching) != 0) ||
         (sensors & FireControl::kEosSearching) != 0)
     {
-        const SimObject* const contact = fireControl.contacts[static_cast<size_t>(fireControl.currentContact)].object.get();
+        const SimObject* const contact =
+            fireControl.contacts[static_cast<size_t>(fireControl.currentContact)].object.get();
         if (contact != nullptr)
         {
             if (contact->side != side)

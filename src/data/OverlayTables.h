@@ -29,7 +29,7 @@ inline constexpr uint32_t kFont8x8NameAddress = 0x47E370;
 inline constexpr uint32_t kFont8x16NameAddress = 0x47E360;
 inline constexpr uint32_t kStatusFontNameAddress = 0x462D34;
 inline constexpr uint32_t kCockpitPictureNameAddress = 0x4631E0; // "sw00.img": its two digits count the pictures
-inline constexpr uint32_t kRadioTextsAddress = 0x464090; // 17 addresses: the radio's calls' texts (sim/Radio.h)
+inline constexpr uint32_t kRadioTextsAddress = 0x464090;         // 17 addresses: the radio's calls' texts (sim/Radio.h)
 inline constexpr size_t kRadioTexts = 17;
 
 // The HUD's formats by their place after kHudFormatsAddress (4 bytes each).

@@ -369,8 +369,8 @@ bool AiAircraft::turretAim(const World& world, int16_t& azimuth, int16_t& elevat
     const Vector3s inner = toInner(pose.axes, along);
     const TrigTables& trig = world.game.trigTables();
     azimuth = static_cast<int16_t>(arctangent(trig, inner.z, -int32_t{inner.x}));
-    elevation = static_cast<int16_t>(arctangent(trig, -int32_t{inner.y},
-                                                static_cast<int32_t>(length2(inner.x, inner.z))));
+    elevation =
+        static_cast<int16_t>(arctangent(trig, -int32_t{inner.y}, static_cast<int32_t>(length2(inner.x, inner.z))));
     return true;
 }
 
