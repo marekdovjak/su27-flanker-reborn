@@ -3,6 +3,7 @@
 // hand-worked values; every platform. The AI's routines against the original's
 // own: tests/unit/fsimcode/AiOriginalTests.cpp (Windows x86); its flights against the references: the sim-* tests.
 #include "sim/AiAircraft.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 #include "unit/Test.h"
@@ -246,4 +247,37 @@ TEST_CASE("AI aircraft: the 128 Hz move: the fine position on by the velocity, t
     CHECK(a->pose.position.z == 2997);
     CHECK(a->pose.axes.axis[0].x == kOne14);
     CHECK(a->pose.axes.axis[1].y == kOne14);
+}
+
+TEST_CASE("AI aircraft: a radar's lock: an FM10 file draws its answer's chance, a wingman passes it to its leader")
+{
+    World& world = freshWorld();
+    const Flight f = flightOfThree(world);
+    f.first->pose.position.y = 10000;
+    f.second->pose.position.y = 10000;
+    f.first->skillShift = 0;
+    f.first->flightFlags = kFlightCanLead; // a top leader is not joined
+    const Message locked{500, 1, kMessageLocked, 0};
+    world.random.seed(0x1234);
+    const uint32_t before = world.random.state();
+
+    world.version = data::MissionVersion::FM15;
+    f.first->receive(world, locked);
+    CHECK(world.random.state() == before);
+
+    // One draw, the leader's, whoever of the flight is locked.
+    world.version = data::MissionVersion::FM10;
+    core::random::SimRandom expected(0x1234);
+    expected.draw(1);
+    f.first->receive(world, locked);
+    CHECK(world.random.state() == expected.state());
+    expected.draw(1);
+    f.second->flightFlags = static_cast<uint16_t>(f.second->flightFlags | kFlightJoined);
+    f.second->receive(world, locked);
+    CHECK(world.random.state() == expected.state());
+
+    // On the ground a wingman passes nothing on.
+    f.second->pose.position.y = -100000;
+    f.second->receive(world, locked);
+    CHECK(world.random.state() == expected.state());
 }

@@ -15,6 +15,12 @@
     <ClCompile Include="..\..\src\scene\Views.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\FlightViews.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\FlightViews.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\scene\ScreenPalette.h">
       <Filter>src\scene</Filter>
     </ClInclude>

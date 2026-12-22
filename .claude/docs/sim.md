@@ -885,6 +885,9 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
   target: the formation, joined), `0xB` close formation on or off, `0xC` take the lead (its leader detached; alone in
   formation it goes on along the route from its leader's waypoint), `0xD` its leader landed (to its own landing),
   `0x10` break off and go free, `0xA` back on the route (joined and not yet ordered: the formation's break).
+- **A radar's lock** (messages 1 locked, 8 tracked): a wingman in formation passes it to its top leader, in the air
+  only; the others answer, in an `FM10` file by chance: a draw of the skill's shift + 1, made whatever comes of it
+  (**verified** 2026-12-22: `SHOW_96` every 33 steps from 4,993). The answer (an attack on the one that locked it): M6b.
 - **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
   they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
   the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its

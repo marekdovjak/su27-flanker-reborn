@@ -247,7 +247,8 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 
 **Verified** 2026-12-22. "x86": the original's own routine over random states, the same result every time
 (`FireControlOriginalTests.cpp`); a flight: every field the same at every step up to where its comparison ends
-(`verification.md` "The simulation's gate").
+(`verification.md` "The simulation's gate"). The older recordings hold no `fc.*` and compare none of it: `AIR6_ROUTE`,
+`KVOTCHUR_TURNS`, `SHIP1_LIVE`, `T_FTOFF_*`, `T_FREEF_*`.
 
 | Part | x86 | Flights | Hand-worked values |
 |---|---|---|---|
@@ -259,13 +260,13 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 | Aim mode 2 | yes | none | ФИ0 |
 | Aim mode 3 | yes, but its ground object | none | |
 | Aim mode 4 | yes | `GATTACK4`, without a radar heard | with one |
-| Aim mode 5 | yes | `SHIP1`'s, not reached by its comparison now | |
+| Aim mode 5 | yes | `SHIP1` with the ground point's fields noised (below) | |
 | Aim mode 6 | yes | `AEROS_D` chooses it, in НАВ | |
 | Aim mode 7 | yes | `CAS_1`, `CAS_1_LIVE` | |
 | Aim mode 8 | yes | `CAS_2`, `CAS_3`, `GATTACK1` to `GATTACK4` | |
 | Aim mode 9 | yes | none before its first bomb | |
 | Aim mode 10 | yes, but its ground object | `PINPOINT`, `PINPOINT_LIVE` | |
-| The trigger up to the release | yes | the first shot of each attack demo | the neighbour, the ripple, the KAB alone, out of rounds |
+| The trigger up to the release | yes | the first shot of `CAS_1` to `CAS_3`, `GATTACK1` to `GATTACK3`, `PINPOINT`, `SHIP1`, `CAS_1_LIVE` and `PINPOINT_LIVE`: its step, the rounds and the shot's clock the same; the ready and selected stations only where the release empties none (M6c step 5) | the neighbour, the ripple, the KAB alone, out of rounds |
 | Ctrl+W's selection, a reload's, the failures, the jammer's key, the joystick's buttons | no: **read** | `AEROS_D`'s button for C (step 4,933) | yes |
 
 **Open**: this program computes the ground radar's point at every picture in ЗЕМЛЯ with the ground radar searching; the

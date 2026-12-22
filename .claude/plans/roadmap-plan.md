@@ -163,6 +163,8 @@ _Last updated: 2026-12-19_
   go whole; the rest of M6d after it (`decisions.md` 2026-12-22).
 - **M6c step 2 — the weapons' and the avionics' tables**: ✅ Done (2026-12-22). `data` reads the 68 weapon types whole,
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
+- **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` to 6,645; open: `SHIP1` stops at 319,
+  the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 
@@ -1034,8 +1036,9 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    decoy, step 6), `SHOW_96`'s and `KVOTCHUR`'s navigation to their ends; `frame-AIR6` registered; x86 the same.
 4. **The fire control and its sensors** (`sim`, the ground point's part of `scene`): the master modes, radar, EOS,
    contacts, the keys, the weapon chosen, the aim modes. Checked: `SHOW_96` past 4,993; x86. Docs: `avionics.md`.
-5. **The weapons released and flying** (`sim`): the trigger, the stations' release, shells, rockets, bombs, missiles,
-   their trails and collisions. Checked: each attack demo to its first hit, `SWEEP1`'s missile; x86. Docs: `weapons.md`.
+   **Built** (2026-12-22), the trigger to the choice of the station with it; open: `SHIP1`'s ground point (319).
+5. **The weapons released and flying** (`sim`): the stations' release (`Stations::release`, `launch`), shells, rockets,
+   bombs, missiles, their trails and collisions. Checked: each attack demo to its first hit, `SWEEP1`'s missile; x86. Docs: `weapons.md`.
 6. **The effects and the decoys** (`sim`, M6d's object): the effect's three makings and its step, the decoys (Q), the
    drag chute, the stores jettisoned. Checked: `AIR6`, `AIR6_LANDING` whole, `SWEEP1`'s decoys; x86. Docs: `weapons.md`.
 7. **The hits on the ground** (`sim`, M6d's part): the explosion, the damage to an object and around, the
