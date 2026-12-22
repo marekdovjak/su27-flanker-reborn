@@ -838,7 +838,7 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 - M6b: AI: aircraft, air defence, their decisions.
 - M6c: avionics and weapons: radar, EOS, fire control, missiles, guns, bombs.
 - M6d: hits, damage, crashes, the end of the flight, the debriefing byte for byte.
-- M6e: the cockpit and its instruments, the views F1..F11, the map; whole frames compared.
+- M6e: the cockpit and its instruments, the views F3..F11, the map; whole frames compared (below).
 - M6f: sound (the engine's and the warnings' earlier, after M5), joystick, classic smooth.
 - M6h (to be judged first, Marek 2026-12-20: whether it is done at all): the world's rate, the player and the world at
   128+128 or 256+256 steps a second, every quantity a step scaled to the step's length (`sim.md` "The rates"), the
@@ -1122,6 +1122,48 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 
 Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the
 debriefing's file is the original's byte for byte, and every flight that was whole stays whole.
+
+### M6e: the cockpit's instruments, the views F3 to F11, the map; whole frames compared
+
+What is there: the cockpit's pictures and their choice by the pan, the HUD in every mode, the views F1, F2 and the
+padlock, the overlay list both renderers draw, the frames' comparison with a ratchet a flight. Missing: every other item
+of the cockpit (about 20,000 pixels of a cockpit view's final picture), the views F3 to F8, F10 and F11.
+
+What M6e needs from the original (**read** 2026-12-22; the facts in `scene.md` "The instruments"): the cockpit's items
+in their order with their places and tables, three values only the instruments show (the warning panel's and the
+switches' lamps, the g-meter's marks). The views and the map are read with their steps.
+
+What needs something not built yet: the lamps of the stations, the decoys' counter and the radar screen's marks **in a
+whole flight past the first release** (M6c step 5; to there they are compared now); the views that follow a weapon (F5, F7); the shake
+of a hit (M6d step 5). Everything else needs only what is built.
+
+The steps:
+
+1. **The items' tables and their choice** (`data`, `scene`, `sim`): the tables from the player's `FSIM.LBB`, the items
+   that show by the pan and the clip, the three values. Checked: units, the frames' first items. Docs: `scene.md`,
+   `data.md`, `flight-model.md`.
+2. **The dials, counters and bars** (`scene`): the needles by their tables, the clocks' two needles, the Mach number, the
+   fuel and the leading edge's bars, the decoys and the range. Checked: the recorded primitives item by item; x86.
+3. **The attitude ball, the HSI, the variometer, the compass and the readouts far off the front** (`scene`). Checked: as
+   2.
+4. **The lamps** (`scene`): the switches', the gear's and the flaps', the warnings', the radar warning's, the stations',
+   blinking. Checked: as 2; every bit lit by x86.
+5. **The modern picture of 2 to 4** (`render/modern`): the lines as vectors, the glyphs traced, the ball's tape smoothed,
+   the lamps on the smoothed panel, the instruments of the side pictures in a wide window. Checked: `modern-agree-*`'s
+   `overlay` raised; captures at 4:3 and 16:9. Docs: `render-modern.md`.
+6. **The radar screen** (`scene`, both renderers) with the fire control's points it draws (`fc.point*`). Checked: as 2;
+   then a cockpit view's `allow-final` is 0. Docs: `scene.md`, `avionics.md`.
+7. **The views F3 to F8** (`scene`): the tower (F3), the ground units (F4), the chase (F6), the ships (F8); the
+   two that follow a weapon (F5, F7) with M6c step 5. Checked: `frame-*` of `AIR6`'s step 6,160 (F3) and of
+   new recordings, a view each; what of a view the simulation reads by the trace. Docs: `scene.md`.
+8. **The map (F10) and the clock (F11)** (`scene`): their fixed palette, the object picked on the map that the views
+   follow, the clock's faster time. Checked: as 7, the palette of each frame. Docs: `scene.md`, `app.md`.
+9. **Whole frames compared** (`tests`): every `allow-final` 0 or its reason named; the attack flights past their first
+   release once M6c step 5 is in. Docs: `frames.md`, `verification.md`.
+10. **Everywhere, and the phones' budget**, as M6c step 10.
+
+Done when every recorded frame of every view, its final picture with it, is the original's pixel for pixel in the
+classic renderer, and the modern one shows the same instruments at the window's resolution.
 
 ## Later, each with its own plan
 
