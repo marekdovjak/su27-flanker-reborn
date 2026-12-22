@@ -1066,6 +1066,58 @@ flight that was whole stays whole; the new frames have the original's 3D world p
 the HUD's weapon modes in the final picture; the same on every platform; the worst step on the E7 fits the budget
 (M6c's gate).
 
+### M6d: aircraft hit, crashed and destroyed, the flight's end, the debriefing
+
+What is there: the hits on the ground (M6c step 7: the explosion with the crash's warhead, the damage, a ground
+object's destruction, the plume, `weapons.md` "Hits"), the effects, the trails, the AI's destroyed mode, the player's
+falling and destroyed regimes and its failures' effects on the flight, the flight's end codes. Missing: every sender and
+receiver between them.
+
+What M6d needs from the original (**read** 2026-12-22; the facts in `weapons.md` "An aircraft's crash", "An aircraft's
+destruction" and "What M6d adds"):
+
+- **Without a weapon**: the crash's explosion (the ground, an object, another aircraft), the destruction's event and its
+  stages, the messages of an aircraft destroyed, a burning engine's trail (a failure set by the mission is enough), the
+  flight's end, the ejection by its command.
+- **With the released weapons** (M6c step 5) in a whole flight: every hit on an aircraft (`SWEEP1` 859, `SHIP1` 3,308,
+  `GATTACK4` 442, `CAS_3` 1,164). Their code needs no weapon; until step 5 it is checked by the recorded hits given to
+  this program's (`HitsGameTests`) and by x86.
+- **Order between them**: the ejected seat takes an object's id before the burning's effects, so a whole flight past an
+  aircraft shot down needs the seat too.
+
+The boundary with M6b and M6c is M6c's above: when an aircraft is fired at is M6b's, the weapon M6c's.
+
+**The reference flights**: `KVOTCHUR` (a wingman into the ground at 1,850), `SWEEP1` (the player hit at 859 and 983, an
+engine on fire, its crash at 1,061), `SHIP1` (destroyed at 3,308, the crash at 3,500), `GATTACK4` (an AI destroyed at
+442), `CAS_3` (the player by its own bombs at 1,164). None reaches the destruction's last two stages (the explosion and
+the pieces): step 6 records one that does.
+
+The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
+
+1. **The crash** (`sim`): the explosion where an AI aircraft or the player meets the ground, an object or an aircraft.
+   Checked: `KVOTCHUR` whole; units. Docs: `weapons.md`, `sim.md`.
+2. **An aircraft's destruction** (`sim`): its event's four stages (fire and plume, a trail, the explosion, the pieces),
+   the AI's answer to it (its destroyed mode), a burning engine's trail. Checked: x86 over random scenes; the recorded
+   hits of `SHIP1`, `GATTACK4`, `CAS_3`, `SWEEP1`. Docs: `weapons.md`, `sim.md`, `flight-model.md`.
+3. **The flight's end after a crash** (`sim`): what still runs, what ends the program's loop. Checked: units, the
+   tracks that end so. Docs: `sim.md`.
+4. **The player destroyed and ejected** (`sim`): its answer to the destruction (falling, the wingman told), the ejection
+   by its command and by the destruction, the seat and its parachute as an object, the AI's seat. Checked: `CAS_3`'s,
+   `SHIP1`'s recorded ends; x86. Docs: `weapons.md`, `flight-model.md`.
+5. **The player's damage by parts and systems** (`sim`): what a hit fails (draws of the simulation's generator), the
+   engines' fire, the warnings, a hit's shake. Checked: `SWEEP1`'s recorded hits; x86. Docs: `flight-model.md`.
+6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at
+   128 Hz (`FM15`); `CAS_3`, `SHIP1`, `SWEEP1`, `GATTACK4` past their hits, up to M6b's. Docs: `verification.md`.
+7. **The debriefing** (`sim`, `data`): the events, targets, units and losses kept in flight, `debrf.tmp`. Checked: byte
+   for byte with the original's after the same track. Docs: a new one.
+8. **The picture and the sound** (`scene`, both renderers, `audio`): the outside view after a crash, the seat, the
+   pieces' and effects' state words, the wide trails' fading, the shake, the sounds 14 to 16. Checked: `frame-*`,
+   `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.
+9. **Everywhere, and the phones' budget**, as M6c step 10.
+
+Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the
+debriefing's file is the original's byte for byte, and every flight that was whole stays whole.
+
 ## Later, each with its own plan
 
 - M7: macOS, iPadOS, iOS (the remote build on a Mac, ANGLE, touch and gamepad, the data through the Files app).
