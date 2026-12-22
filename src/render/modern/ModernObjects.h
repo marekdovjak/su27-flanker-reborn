@@ -151,6 +151,11 @@ public:
     static constexpr float kTrailReach = 524288.0f;
     // The cells' objects are looked for at most this far (world units: 64 km), the map's blocks a renderer keeps.
     static constexpr int32_t kMaxCellReach = 64000 * 32;
+    // How far the original's tiles' tree has lowered a cell's tile when it measures its distance: 0x200 at level 0,
+    // a quarter of it at level 2.
+    static constexpr int32_t kTileLowered = 0x200 + 0x80;
+    // A cell's object at the original's draw distance may measure 1 farther here than there (its eye's rounding).
+    static constexpr float kCellDistanceSlack = 1.0f;
     // The cells' cache: a cell's kept objects read once from the map, their reach and their sphere; the slots a ring
     // of cells (more than the widest reach's cells across), the objects a pool emptied when full.
     static constexpr int32_t kCellSlotsSide = 64;

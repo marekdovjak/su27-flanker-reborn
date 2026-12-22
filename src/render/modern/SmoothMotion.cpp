@@ -462,6 +462,34 @@ void SmoothMotion::composeCamera(const scene::FrameSnapshot& snapshot)
     {
         lagCamera(subject, offset, look);
     }
+    if (subject.watches)
+    {
+        // The tower: the eye at its place, or the way to the subject shortened by its halvings, looking at the
+        // subject as it moves between the steps, the world's down the camera's.
+        const sm::Vec3d from = positionOf(subject.place);
+        double left = 1.0;
+        for (int16_t i = 0; i < subject.nearer; ++i)
+        {
+            left *= 0.5;
+        }
+        const sm::Vec3d eye = from + (1.0 - left) * (s.position - from);
+        const sm::Vec3d ahead = s.position - eye;
+        const double aheadLength = sm::length(ahead);
+        const sm::Vec3d down{0.0, -1.0, 0.0};
+        if (aheadLength > 0.0)
+        {
+            const sm::Vec3d forward = (1.0 / aheadLength) * ahead;
+            const sm::Vec3d square = down - sm::dot(down, forward) * forward;
+            const double squareLength = sm::length(square);
+            if (squareLength > 0.0)
+            {
+                look[2] = forward;
+                look[1] = (1.0 / squareLength) * square;
+                look[0] = sm::cross(look[1], look[2]);
+            }
+        }
+        offset = eye - s.position;
+    }
     if (subject.turnsWithIt)
     {
         // The eye and the look in the subject's axes.
