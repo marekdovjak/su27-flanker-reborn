@@ -1103,6 +1103,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    **Done** (2026-12-22), with the player's answer to it and what a failed system does at once; no seat (step 4).
 3. **The flight's end after a crash** (`sim`): what still runs, what ends the program's loop. Checked: units, the
    tracks that end so. Docs: `sim.md`.
+   **Done** (2026-12-22): nothing was missing but the player's leaving its flight; `SWEEP1` to its end after the crash.
 4. **The ejection seat** (`sim`): the player's by its command and by the destruction, the AI's, with its parachute as an
    object, the count of ejections. Checked: `CAS_3`'s,
    `SHIP1`'s recorded ends; x86. Docs: `weapons.md`, `flight-model.md`.

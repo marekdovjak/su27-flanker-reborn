@@ -382,6 +382,11 @@ end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end 
 and the flight goes on, the view outside after a crash. (A network game keeps 7 and 10 for its session: with the
 network.) Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
 
+**After a crash** (2, 3, 6, 9) the player has left the world at that step's end: its state stays as its last step left
+it (the failures, the lamps, the switches), the track's records, the controls and the keys are read on, the other
+objects fly on, to the quit, the track's end or an empty world (8) (**verified** 2026-12-22: `SWEEP1`'s 427 steps after
+its crash at 1,061).
+
 ## A track played
 
 **Read**, and **verified** 2026-12-19 against `AIR1`'s and `SWEEP1`'s references (their counts of steps, their ends,
