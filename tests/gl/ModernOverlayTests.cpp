@@ -276,6 +276,80 @@ TEST_CASE("modern overlay: a text's glyphs traced and drawn, the status line acr
 
 namespace
 {
+// A HUD symbol of the file's form, 120 x 120, a frame around it: a cell of 488 x 488 texels (4 a pixel), so the atlas
+// holds 15 beside a text.
+std::array<uint8_t, 10 + 120 * 15> largeSymbol()
+{
+    std::array<uint8_t, 10 + 120 * 15> bytes{};
+    bytes[0] = 120;
+    bytes[2] = 120;
+    bytes[4] = 60;
+    bytes[6] = 60;
+    bytes[8] = 15; // bytes a row
+    for (size_t row = 0; row < 120; ++row)
+    {
+        for (size_t i = 0; i < 15; ++i)
+        {
+            const bool edge = row < 2 || row >= 118;
+            bytes[10 + row * 15 + i] = static_cast<uint8_t>(edge ? 0xFF : i == 0 ? 0xC0 : i == 14 ? 0x03 : 0);
+        }
+    }
+    return bytes;
+}
+} // namespace
+
+TEST_CASE("modern overlay: every glyph of a picture drawn when the atlas starts again within it")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    std::array<uint8_t, 6 + 256 * 8> font{};
+    font[0] = 1;
+    font[2] = 8;
+    font[4] = 8;
+    for (size_t row = 1; row <= 6; ++row)
+    {
+        font[6 + 'A' * 8 + row] = 0x7E;
+        font[6 + 'B' * 8 + row] = 0x7E;
+    }
+    std::vector<std::array<uint8_t, 10 + 120 * 15>> symbols(16, largeSymbol());
+    const std::array<char, 2> text = {'A', 'B'};
+    const auto fill = [&](scene::OverlayList& list, size_t from, size_t to)
+    {
+        list.begin(scene::OverlayState{});
+        list.state().colour = 41;
+        list.setFont(scene::OverlayFont::Font8x8, font);
+        list.text(300, 300, text, 2);
+        for (size_t i = from; i < to; ++i)
+        {
+            list.symbol(symbols[i], 80 + 30 * static_cast<int32_t>(i), 100);
+        }
+    };
+    Overlaid drawn;
+    REQUIRE(drawn.make(*context));
+    fill(*drawn.list, 0, 15); // full but for a little
+    REQUIRE(drawn.capture(640, 480));
+    CHECK(drawn.renderer->overlayReport().glyphsMissing == 0);
+    fill(*drawn.list, 15, 16); // the text is there, the symbol has no room any more
+    REQUIRE(drawn.capture(640, 480));
+    CHECK(drawn.renderer->overlayReport().glyphsMissing == 0);
+    const data::FramePalette palette = overlayPalette();
+    CHECK(is(drawn.pixel(303, 303), palette[41], 8)); // 'A'
+    CHECK(is(drawn.pixel(311, 303), palette[41], 8)); // 'B'
+    // The whole picture as one that began with an empty atlas.
+    Overlaid fresh;
+    REQUIRE(fresh.make(*context));
+    fill(*fresh.list, 15, 16);
+    REQUIRE(fresh.capture(640, 480));
+    size_t different = 0;
+    for (size_t i = 0; i < fresh.rgba.size(); ++i)
+    {
+        different += fresh.rgba[i] != drawn.rgba[i] ? 1u : 0u;
+    }
+    CHECK(different == 0);
+}
+
+namespace
+{
 // A cockpit picture of form 1 written by the test: `width` x 480 from the frame's column `left` (its hot spot so), its
 // pixels a slanted edge continuous over the frame's columns (red below it, green above), a staircase to smooth.
 std::vector<uint8_t> edgePicture(int32_t left, int32_t width)
