@@ -156,6 +156,9 @@ _Last updated: 2026-12-19_
 - **M6a step 10 — everywhere, and the phones' budget**: ✅ Done but the E7 and the Mac (2026-12-22, both off the network
   that night: the next `check.sh --phone` E7 `--mac`). The 14 flights and 348 frames the same on MSVC, Linux, A and B in
   EKA2L1 and on the 808; `TB_VS_MB` whole, 808's own worst step < 5 ms (`verification.md` "Performance").
+- **M6a is done** (2026-12-22): its gate holds on every platform run, but for three things: the E7 and the Mac (off the
+  network that night), and `SHOW_96` whole, whose first difference at 4,993 is the player's radar: it moves to M6c's
+  gate. Next: M6c.
 - **M6c's steps written** (2026-12-22, below): with M6d's hits on the ground in its steps 6 and 7, so the attack demos
   go whole; the rest of M6d after it (`decisions.md` 2026-12-22, to be confirmed).
 
