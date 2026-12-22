@@ -296,6 +296,19 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   the case. Each frame comes in as its flight's gate is raised. A flight line's word `fly` flies a track's file live as
   a mission (its step records not read), as `KVOTCHUR_TURNS`'s.
 
+### Planned: the live flights of M6a step 7
+
+**Planned** 2026-12-22 (M6a step 7; not recorded): what no reference flies live (`FM15`) of M6a's live branches
+(`sim.md` "Live flight's branches"). Each of them is checked against the original's own routine already (x86); these
+two flights would check them in a whole flight. Both as M6a's live references are recorded (the harness at the
+normal speed, the seed 1234, the split 0, twice each, "Recording a reference"); where this program's simulation puts
+their events today (its own flights, not the original's):
+
+| Flight | File | Mode | Steps | Keys | What it would check |
+|---|---|---|---|---|---|
+| `AIR6_LANDING` | `AIR6.MIS` flown live | `FM15` | 14,000 | `AIR6_ROUTE`'s without the T: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640` | the AI Su-27's whole flight at 128 Hz: its route to waypoint 10, its landing from about step 6,400 (the climb, the nose held on the entry from about 7,300 to 9,900, the final from about 10,300, the runway claimed at about 13,190, the touchdown and the roll-out at about 13,440, stopped at about 13,650, gone at about 13,830): the landing's and the final's live branches; the player holds 480 m over the sea to the end. 875 s a run |
+| `SHIP1_LIVE` | `SHIP1.MIS` flown live | `FM15` | 3,200, compared to its first M6b difference | `H@8` | the ships' and the early-warning radar's first searches after their drawn delays (116 to 162 steps: `FM15`'s draws), the sides' contacts, the two ground-alert pairs (task 4) spawned at about steps 512 and 1,008 with their own route of 4 points, their take-offs and the wingmen's formation on the runway at 128 Hz; the first leader's air combat at about step 1,327 (M6b) is its first difference past M6a |
+
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
