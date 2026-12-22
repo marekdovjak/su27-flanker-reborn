@@ -163,8 +163,8 @@ _Last updated: 2026-12-19_
   go whole; the rest of M6d after it (`decisions.md` 2026-12-22).
 - **M6c step 2 — the weapons' and the avionics' tables**: ✅ Done (2026-12-22). `data` reads the 68 weapon types whole,
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
-- **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` whole with step 7's box test; open: `SHIP1` stops at 319,
-  the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
+- **M6c step 4 — the fire control and its sensors**: built (2026-12-22), `SHOW_96` whole with step 7's box test; open: in `SHIP1` from 319
+  (left out of its test), the ground radar's point waits for the radar screen's pictures. x86 the same. `avionics.md` "What verifies the fire control".
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 - **M6c step 7 — the hits on the ground**: the first half done (2026-12-22): the box test, the explosion, the damage,

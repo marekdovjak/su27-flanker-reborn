@@ -60,7 +60,9 @@ None.
 | 2026-12-22 | **M6c's references** (the same, confirmed): the live `AIR6_NAV`, `CAS_1_LIVE`, `PINPOINT_LIVE` (keys found by trial at 8 times); each new track twice at 8 times and once at the normal speed, the normal speed the reference where they differ (the radar screen's ground point and the sun are the picture's); M6c's steps 1 and 2 beside M6a's last steps, its `sim` steps after M6a step 10 (`verification.md` "M6c's references"). |
 | 2026-12-22 | **Symbian never limits the game.** If Symbian's memory or speed would limit the game (its world, its features, the engine's design), Symbian is dropped (or left at what it can run) rather than the engine changed for it. What is built today for it costs the other platforms nothing (the stores beside the world, the phones' runs in the check); nothing new is bent to fit the phones. |
 | 2026-12-22 | **Shorter checks** (replaces when 2026-12-18's local check runs): after a step only Windows, x64 Release with its `ctest`, and x86 when the step has routines compared with the original's; the whole `tools/check.sh` (Debug, the VS solution, Linux, Symbian, the Mac) only after a larger whole (a milestone, a group of steps) or when Marek asks (`verification.md` "Local checks"). |
+| 2026-12-22 | **`SHIP1`'s ground radar point left out of its test** (Marek): the six fields `fc.point*` from step 319 on, in this flight alone, until the program knows when the radar screen is drawn; every other field stays compared to step 694, no gate lowered (`verification.md` "The simulation's gate", `skip`). |
 
 ## Waiting for Marek
 
-Nothing at the moment.
+1. **How M6c step 5 (the weapons released and flying) goes on**: it stopped on 2026-12-22 with a part of it begun and not
+   reviewed. The second half of step 7 and most of steps 8 to 10 wait for it.

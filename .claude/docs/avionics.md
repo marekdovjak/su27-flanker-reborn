@@ -272,7 +272,8 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 **Open**: this program computes the ground radar's point at every picture in ЗЕМЛЯ with the ground radar searching; the
 original only at the pictures that draw the radar screen. In `SHIP1`'s recording the point stands still while the cursor
 does (steps 318..336 and 418..443) and follows the aircraft from 444, so the two differ from step 319; every other field
-agrees to its first weapon (694). It waits for the radar screen's own rules of when it is drawn.
+agrees to its first weapon (694). It waits for the radar screen's own rules of when it is drawn; until then `SHIP1`'s
+test leaves the six fields `fc.point*` out from step 319 on (`tests/tracks/SHIP1.txt`, `decisions.md` 2026-12-22).
 
 ## What the picture writes
 
