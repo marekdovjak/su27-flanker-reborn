@@ -59,8 +59,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   headless").
 - `tools/smooth-measure/CMakeLists.txt` — the desktop tool's target, on `render_modern`'s portable smooth motion
   (`verification.md` "Performance").
-- `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, M3's flights run
-  by it in EKA2L1 or on a phone and compared here ("Building for Symbian").
+- `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, the reference
+  flights run by it in EKA2L1 or on a phone and compared here, the budget's flights timed ("Building for Symbian").
 - `tools/symbian/player/` — the demo-track player on Symbian (`player.md`); `tools/symbian/shared/` — the Symbian
   code the programs share (the bridge between a program's two parts, files and log, the window).
 - `tests/unit/Test.h`, `tests/unit/TestRunner.h`, `tests/unit/TestRunner.cpp` — the portable tests' macros: doctest on
@@ -231,23 +231,35 @@ with M8.
   the runner's lines (with `--time` the slowest step), `headless.result=` with the heap's size, then
   `headless.flights=`, `headless.failures=`, `headless.end=ok` (`headless.panic=` when the thread died). It ends with
   the number of flights that failed.
-- **M3's flights on Symbian**: `tools/symbian/headless/run-flights.sh emulator <gcc14|clang>` or `phone HOST:PORT
-  NAME [TAG ...]` (in WSL; `REBORN_GAME_DIR`, `REBORN_TRACES_DIR`, trace-diff of the Linux GCC build or
-  `REBORN_TRACE_DIFF`): `E:\Data\Su27FlankerReborn\` staged (the five libraries and the flights' files in `Game\`;
-  in `Test\` the flights' list from `tests/tracks/` and each reference's head, its blocks before the first step, as
-  `Controls\<flight>.trace`: the scripted controls, not the recorded steps), the program run (EKA2L1:
+- **The reference flights on Symbian**: `tools/symbian/headless/run-flights.sh emulator <gcc14|clang>` or `phone
+  HOST:PORT NAME [TAG ...]` (in WSL; `REBORN_GAME_DIR`, `REBORN_TRACES_DIR`, trace-diff of the Linux GCC build or
+  `REBORN_TRACE_DIFF`): every flight of `tests/tracks/` whose reference the references' `manifest.txt` names (M3's
+  three and M6a's eleven; the clock's flights, recorded once beside them, stay on the desktop; `REBORN_FLIGHTS` names
+  fewer), a track flown only to its gate step (`--steps` its `until`, so the traces stay small: about 60 MB in all).
+  `E:\Data\Su27FlankerReborn\` staged (the five libraries in `Game\`, the flights' files in `Game\MISSION\` by their
+  own names, `SHOW_96.TRK` of the New missions too: the program splits its line at spaces and takes no quotes; in
+  `Test\` the flights' list and, for a flight that takes `@reference`, the reference's head, its blocks before the
+  first step, as `Controls\<flight>.trace`: the scripted controls, not the recorded steps), the program run (EKA2L1:
   `run-in-emulator.sh` with the staged folder put on drive E:, ended as soon as the log's last line is written; a
   phone: the files put through CODA, the game's only when missing or of another size, both packages installed, each
   run without questions for its first 15 s, since asking stalls the phone and would show in the steps' times), the
   log and the traces fetched into `build/headless/<emulator|NAME>/<tag>/` and each compared with its reference by
   `tests/tools/SimFlight.cmake -DTRACE=` (`verification.md` "Determinism across builds"). With the reference frames
-  it also flies M4's six flights of pictures (`tests/frames/<flight>.txt`'s arguments, the reference's run 1
+  it also flies the registered flights of pictures (every `tests/frames/<flight>.txt` with reference frames on the
+  machine: M4's six, M6a's `AIR6_ROUTE` and `KVOTCHUR_TURNS` in both views; its arguments, the reference's run 1
   manifest as `Test\Frames\<flight>.txt`, `--pictures Pictures\<flight> --time`; the cockpit's `SW0*.IMG` and
   `su27.ini` staged in `Game\` with the libraries), and compares each flight's `manifest.txt` and `digests.txt` with
   Windows x64 Release's (`REBORN_PICTURES_BASE`, else `build/windows-msvc-x64/tests/frames/Release`) by
   `tools/compare-pictures.sh`: from EKA2L1 the frames come back too (and are checked against their digests), from a
-  phone only the two lists (the frames, about 130 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Ends
-  with 1 unless every flight of every build ran and equals its reference, and every picture the base's.
+  phone only the two lists (the frames, about 200 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Last
+  the budget's flights (`verification.md` "Performance"): the seven tracks of the New missions' `TB_VS_MB` (736 units,
+  115,000 to 128,000 steps each) played whole with `--time` and no trace, each required to end by its track's end
+  (`REBORN_BUDGET=0` leaves them out; so does a game folder without them). The run's limit: 1,800 s (EKA2L1 and the
+  phone). On a phone CODA is asked nothing for the first `REBORN_PHONE_QUIET` seconds (15), then every 10 s; each
+  question stalls the phone for about 16 ms, which a longer run shows as its slowest step: for the budget measure the
+  budget's flights alone (`REBORN_FLIGHTS=- REBORN_PICTURES=0`) with a quiet time longer than the run (420 s on the
+  808, under 250 s each build), under another NAME so the full run's results stay. Ends with 1 unless every flight of every build ran and equals its reference, every picture the base's, and
+  every budget flight played to its end.
 - **The demo-track player** (`tools/symbian/player/`, `player.md`; UIDs 0xE527000E for A, 0xE527000F for B): the
   Symbian part (`PlayerSymbian.cpp`: the window, the flight's thread, the exit keys) and the portable part
   (`PlayerRun.cpp`), joined by `PlayerBridge.h` as the headless program's are. `tools/symbian/player/run-player.sh
@@ -262,8 +274,8 @@ with M8.
 `tools/check.sh`, from Git Bash in the repository, before every commit that changes code (`verification.md` "Local
 checks"; there is no CI). The game folder is `REBORN_GAME_DIR`, else the one `build/windows-msvc-x64` was configured
 with; the reference traces `.claude/local/traces/reference/` when its `manifest.txt` exists (in a worktree, the main
-checkout's). With both, each part also flies M3's reference flights (the `sim-*` tests, or `run-flights.sh` on
-Symbian); without them those are skipped. Run from a worktree, the shared build folders (WSL's `~/reborn-build`, the
+checkout's). With both, each part also flies the reference flights (the `sim-*` tests, or `run-flights.sh` on
+Symbian: M3's and M6a's, and the budget's); without them those are skipped. Run from a worktree, the shared build folders (WSL's `~/reborn-build`, the
 VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 
 | Part | What it does |

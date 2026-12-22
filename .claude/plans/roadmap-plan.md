@@ -153,6 +153,9 @@ _Last updated: 2026-12-19_
 - **M6a step 9 — the picture of the world**: ✅ Done (2026-12-22). The AI's and the units' state words (x86 agree), the
   trails (classic exact: `frame-AIR6_ROUTE-outside` 950 → 0), the mission's ground units from the flight's cells in
   both renderers; `modern-agree-*` for the four live views; prediction stays (AI 0.03 m). `scene.md`, `render-*.md`.
+- **M6a step 10 — everywhere, and the phones' budget**: ✅ Done but the E7 and the Mac (2026-12-22, both off the network
+  that night: the next `check.sh --phone` E7 `--mac`). The 14 flights and 348 frames the same on MSVC, Linux, A and B in
+  EKA2L1 and on the 808; `TB_VS_MB` whole, 808's own worst step < 5 ms (`verification.md` "Performance").
 - **M6c's steps written** (2026-12-22, below): with M6d's hits on the ground in its steps 6 and 7, so the attack demos
   go whole; the rest of M6d after it (`decisions.md` 2026-12-22, to be confirmed).
 

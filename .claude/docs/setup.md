@@ -120,8 +120,9 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
    eight hex digits; one not installed is skipped); the checks install what they run again.
 5. **The game's files on the memory card** (allowed by Marek, 2026-12-19, `decisions.md`): in
    `E:\Data\Su27FlankerReborn\Game\`, laid out as the PC's game folder (`architecture.md` "Data": the program's
-   folders on Symbian). `tools/symbian/headless/run-flights.sh phone` puts there only what M3's flights need (the five
-   libraries and the flights' files in `MISSION\`), when missing or of another size, through CODA (which makes the
+   folders on Symbian). `tools/symbian/headless/run-flights.sh phone` puts there only what the flights need (the five
+   libraries, the cockpit's pictures and `su27.ini`, the flights' files in `MISSION\`, the budget's `TB_VS_MB`
+   tracks among them, by their own names), when missing or of another size, through CODA (which makes the
    folders); nothing else on the card is touched. Never into the repository.
 
 ## A Mac
