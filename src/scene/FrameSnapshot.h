@@ -11,17 +11,23 @@
 #include "sim/TimeOfDay.h"
 
 #include <array>
+#include <span>
 
 namespace reborn::sim
 {
 class World;
-}
+class AiAircraft;
+class GroundObject;
+struct Antenna;
+} // namespace reborn::sim
 
 namespace reborn::scene
 {
 
-// The most state words an object gives its model (an aircraft's).
+// The most state words an object of the object list gives its model (an aircraft's).
 inline constexpr size_t kModelStateWords = 0x1C;
+// The most a ground unit gives (the original's model item has room for 128).
+inline constexpr size_t kUnitStateWords = 128;
 
 // An object as the picture draws it: its drawn pose, and the state words its model's parts and colours read (the
 // original's drawState: an aircraft's gear, flaps and controls, its side's kinds, its stores).
@@ -39,10 +45,70 @@ struct DrawnObject
     bool afterGround = false; // the smoke, the trails and the effects: drawn after the ground
     uint8_t stateCount = 0;   // 0: the model's own colours
     std::array<int16_t, kModelStateWords> states{};
+    // The model turned in the camera's frame after its pose is composed (an AI aircraft's: by its sideslip about its
+    // up axis, then by its angle of attack about its wing): turnHeading, then turnPitch.
+    bool modelTurned = false;
+    int16_t turnHeading = 0;
+    int16_t turnPitch = 0;
+    int16_t trail = -1; // a trail: its place in FrameSnapshot::trails (-1: none)
+};
+
+// A trail as its drawing reads it (sim.md "Trails"): its position, kind, colour, width and age, its steps, its ring's
+// newest place and its end, the ring's places (relative to the position, >> 3).
+struct DrawnTrail
+{
+    static constexpr size_t kPoints = 40;
+    core::fixed::Vector3i position{};
+    uint8_t kind = 0; // sim::TrailFlag
+    uint8_t widthShift = 0;
+    uint8_t colour = 0;
+    uint32_t steps = 0;
+    uint32_t age = 0;
+    int32_t width = 0;
+    int16_t head = 0;
+    int16_t tail = 0;
+    std::array<core::fixed::Vector3s, kPoints> points{};
+};
+
+// A map cell's objects as the flight changed them (the mission's ground objects added, hits, craters): the picture
+// draws these instead of the map's own list of the cell. Its block coordinates (a position >> 17 each way) and its
+// entries in FrameSnapshot::cellEntries.
+struct DrawnCell
+{
+    uint16_t z = 0;
+    uint16_t x = 0;
+    uint32_t first = 0;
+    uint32_t count = 0;
+};
+
+// A cell's object: its place from the cell's centre and its height (world units >> 3), its kind, its heading, and the
+// state words a ground unit gives its model (FrameSnapshot::unitWords from `firstState`; none: the model's own).
+struct DrawnCellEntry
+{
+    int16_t z = 0;
+    int16_t x = 0;
+    int16_t y = 0;
+    uint16_t kind = 0;
+    int16_t heading = 0;
+    uint16_t stateCount = 0;
+    uint32_t firstState = 0;
 };
 
 // The state words of the player's aircraft (PlayerAircraft's drawState).
 uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStateWords>& states);
+// The state words of an AI aircraft (AiAircraft's drawState): its switches' parts moved on to the step's clock as the
+// drawing moves them (on a copy: the simulation never reads what the drawing writes there), the aircraft's words,
+// then its lamps, rates, flaps, afterburner, angle of attack and Mach; its model's turn by the sideslip and the angle
+// of attack into `object`.
+void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, DrawnObject& object);
+// The state words of a ground unit (its class's drawState): its mounts', sensor's and fire channels' antennae turned
+// to where they look (on copies: their turn is the picture's), then its side's word; at most kUnitStateWords. The
+// count written (0: a plain ground object, its model's own colours).
+size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states);
+// Antenna_turn on a copy of a unit's antenna at the simulation's clock: turned towards the heading and pitch by at most
+// 0x100 a step since it last turned (at most 0x7F steps), its bit 0 `on`; its three words (bits, heading, pitch).
+std::array<int16_t, 3> antennaWords(uint32_t clock, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch,
+                                    bool on);
 
 struct FrameSnapshot
 {
@@ -79,6 +145,28 @@ struct FrameSnapshot
     std::array<DrawnObject, kMaxObjects> objects{};
     size_t objectCount = 0;
     size_t objectsLeftOut = 0;
+
+    // The trails of the object list (DrawnObject::trail); more are counted in `trailsLeftOut`.
+    static constexpr size_t kMaxTrails = 64;
+    std::array<DrawnTrail, kMaxTrails> trails{};
+    size_t trailCount = 0;
+    size_t trailsLeftOut = 0;
+
+    // The map's cells the flight changed, their objects and the units' state words; what does not fit is counted in
+    // `cellsLeftOut` (a cell left out is drawn as the map has it).
+    static constexpr size_t kMaxCells = 512;
+    static constexpr size_t kMaxCellEntries = 4096;
+    static constexpr size_t kMaxUnitWords = 8192;
+    std::array<DrawnCell, kMaxCells> cells{};
+    size_t cellCount = 0;
+    std::array<DrawnCellEntry, kMaxCellEntries> cellEntries{};
+    size_t cellEntryCount = 0;
+    std::array<int16_t, kMaxUnitWords> unitWords{};
+    size_t unitWordCount = 0;
+    size_t cellsLeftOut = 0;
+
+    // The flight's version of a cell (null: the map's own list).
+    const DrawnCell* changedCell(uint16_t z, uint16_t x) const;
 };
 
 // The latest step's moment in microseconds of the flight's day (stepClock / stepsPerSecond s); and a step's length.

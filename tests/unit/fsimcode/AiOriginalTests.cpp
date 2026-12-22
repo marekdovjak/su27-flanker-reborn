@@ -1,12 +1,14 @@
 // sim's AI aircraft against the original's own routines, run from the player's FSIM.LBB (Windows x86, with the game
 // folder given to CMake as REBORN_GAME_DIR; without it the cases say so and pass): the two moves (the older one and the
 // 128 Hz one), the flying's building blocks (level the wings, roll to the wanted up, climb to a height, turn to a
-// point, fly to a point) and the route over random states (.claude/docs/sim.md "AI aircraft"). The original's routines
+// point, fly to a point) and the route over random states (.claude/docs/sim.md "AI aircraft"); the picture's state
+// words of an AI aircraft (scene's aiStateWords, scene.md "The model's state words"). The original's routines
 // take the aircraft as their object: the tests write the same state into an object of the original's layout and into
 // this code's aircraft, run both and compare every field.
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/SimTables.h"
+#include "scene/FrameSnapshot.h"
 #include "sim/AiAircraft.h"
 #include "sim/GameData.h"
 #include "sim/World.h"
@@ -971,4 +973,170 @@ TEST_CASE("original: the AI aircraft's formation")
     compareWithOther(
         "modeFormation", kModeFormation,
         [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeFormation(world); }, false, true, notGlued);
+}
+
+// ---- the picture's state words (scene's aiStateWords against AiAircraft_drawState) ----
+
+namespace
+{
+constexpr uint32_t kDrawState = 0x449580; // thiscall (item*)
+constexpr uint32_t kSimClock = 0x462B70;
+constexpr uint32_t kWeaponTypeTable = 0x467D30; // 70 addresses (0: none)
+constexpr uint32_t kTypeStationLayout = 0x5B;    // in a type's record: the stations' layout's address
+constexpr size_t kWeaponTypeCount = 70;
+namespace at
+{
+constexpr uint32_t kSide = 0x12;
+constexpr uint32_t kNumber = 0xEA;
+constexpr uint32_t kModelFlags = 0xF9;
+constexpr uint32_t kSwitchesMoving = 0x109;
+constexpr uint32_t kSwitchesClock = 0x10B;
+constexpr uint32_t kSwitchesTravel = 0x10F;
+constexpr uint32_t kStationsLayout = 0x125; // the stations (0x11D) + 8
+constexpr uint32_t kStation = 0x129;        // the stations + 0xC: 12 of {count 16 bits, weapon's address}
+} // namespace at
+// The original's model item: its pose at 0xA (axes, then the position), its count of state words at 0x28, the words
+// from 0x2A (room for 128).
+constexpr size_t kItemPose = 0xA;
+constexpr size_t kItemStateCount = 0x28;
+constexpr size_t kItemStates = 0x2A;
+constexpr size_t kItemSize = kItemStates + 2 * 128;
+} // namespace
+
+TEST_CASE("original: the AI aircraft's state words for its model")
+{
+    if (!available())
+    {
+        return;
+    }
+    FpuAsTheGame fpu;
+    Original& o = original();
+    World& world = *o.world;
+    const TrigTables& trig = world.game.trigTables();
+    const data::SimTables& tables = world.game.tables;
+    Random random;
+    Comparison comparison("drawState");
+    auto aircraft = std::make_unique<AiAircraft>();
+    OriginalAircraft theirs;
+    std::array<Waypoint, 1> route{};
+    std::array<OriginalWaypoint, 1> theirRoute{};
+    auto drawn = std::make_unique<scene::DrawnObject>();
+    for (uint64_t call = 0; call < kCalls; ++call)
+    {
+        AiAircraft& a = *aircraft;
+        const State s = randomState(random, a);
+        a.route = route.data();
+        a.number = static_cast<uint8_t>(random.range(0, 255));
+        a.side = static_cast<uint8_t>(random.range(0, 7));
+        a.flags = random.chance(70) ? (a.flags | kObjectTarget) : (a.flags & ~uint32_t{kObjectTarget});
+        if (random.chance(10))
+        {
+            a.speed = 0;
+        }
+        // The switches somewhere on their way, the clock some ticks on.
+        Switches& sw = a.switches;
+        sw.on = static_cast<uint16_t>(random.range(0, 0x7F) | (random.chance(20) ? 0x100 : 0));
+        sw.moving = static_cast<uint16_t>(random.chance(30) ? 0 : random.range(0, 0x7F));
+        sw.clock = random.range(0, 100000);
+        for (size_t i = 0; i < sw.travel.size(); ++i)
+        {
+            sw.travel[i] = static_cast<int16_t>(random.range(0, tables.switchTravel[i]));
+        }
+        const int32_t ticks = random.chance(5) ? random.range(-3, 0) : random.range(0, 0x60);
+        world.clock = static_cast<uint32_t>(sw.clock + ticks);
+        // The stores: some stations empty, others a weapon type of the table.
+        for (size_t n = 0; n < a.stations.station.size(); ++n)
+        {
+            Station& station = a.stations.station[n];
+            station.weapon = -1;
+            station.count = static_cast<int16_t>(random.range(0, 4));
+            if (random.chance(60))
+            {
+                const int32_t weapon = random.range(0, static_cast<int32_t>(kWeaponTypeCount) - 1);
+                if (tables.weaponTypes[static_cast<size_t>(weapon)].present)
+                {
+                    station.weapon = weapon;
+                }
+            }
+        }
+        theirs.from(a, s.type, theirRoute.data());
+        uint8_t* object = theirs.bytes.data();
+        object[at::kSide] = a.side;
+        object[at::kNumber] = a.number;
+        object[at::kModelFlags] = 0;
+        object[at::kModelFlags + 1] = 0;
+        std::memcpy(object + at::kSwitchesMoving, &sw.moving, 2);
+        std::memcpy(object + at::kSwitchesClock, &sw.clock, 4);
+        std::memcpy(object + at::kSwitchesTravel, sw.travel.data(), 14);
+        uint32_t layout = 0;
+        std::memcpy(&layout, o.image.bytesAt(kAircraftTypes + static_cast<uint32_t>(s.type) * kAircraftTypeSize +
+                                             kTypeStationLayout),
+                    4);
+        std::memcpy(object + at::kStationsLayout, &layout, 4);
+        for (size_t n = 0; n < a.stations.station.size(); ++n)
+        {
+            const Station& station = a.stations.station[n];
+            uint32_t weapon = 0;
+            if (station.weapon >= 0)
+            {
+                std::memcpy(&weapon, o.image.bytesAt(kWeaponTypeTable + 4 * static_cast<uint32_t>(station.weapon)), 4);
+            }
+            std::memcpy(object + at::kStation + 6 * n, &station.count, 2);
+            std::memcpy(object + at::kStation + 6 * n + 2, &weapon, 4);
+        }
+        o.put<int32_t>(kSimClock, static_cast<int32_t>(world.clock));
+        // The item: the composed pose's axes some turn, no words yet.
+        alignas(8) std::array<uint8_t, kItemSize> item{};
+        const Axes axes = randomAxes(random, trig);
+        std::memcpy(item.data() + kItemPose, &axes, sizeof(Axes));
+        const uint32_t itemAt = address(item.data());
+
+        comparison.call();
+        const OriginalResult result = o.image.callThis(kDrawState, theirs.self(), &itemAt, 1);
+        if (result.exception != 0)
+        {
+            comparison.skip();
+            continue;
+        }
+        *drawn = scene::DrawnObject{};
+        scene::aiStateWords(world, a, *drawn);
+        int16_t count = 0;
+        std::memcpy(&count, item.data() + kItemStateCount, 2);
+        comparison.same(drawn->stateCount, count, "the words' count", call);
+        for (size_t i = 0; i < scene::kModelStateWords; ++i)
+        {
+            int16_t word = 0;
+            std::memcpy(&word, item.data() + kItemStates + 2 * i, 2);
+            comparison.same(drawn->states[i], word, ("word " + std::to_string(i)).c_str(), call);
+        }
+        // The model's turn.
+        Axes turned = axes;
+        CHECK(drawn->modelTurned);
+        turnHeading(trig, turned, drawn->turnHeading);
+        turnPitch(trig, turned, drawn->turnPitch);
+        Axes theirAxes{};
+        std::memcpy(&theirAxes, item.data() + kItemPose, sizeof(Axes));
+        for (size_t k = 0; k < 3; ++k)
+        {
+            comparison.same(turned.axis[k].x, theirAxes.axis[k].x, "the item's axes", call);
+            comparison.same(turned.axis[k].y, theirAxes.axis[k].y, "the item's axes", call);
+            comparison.same(turned.axis[k].z, theirAxes.axis[k].z, "the item's axes", call);
+        }
+        // What the drawing wrote into the aircraft: its switches moved on as sim's Switches::advance moves them.
+        Switches advanced = sw;
+        advanced.advance(world.clock, tables.switchTravel);
+        uint16_t theirMoving = 0;
+        int32_t theirClock = 0;
+        std::array<int16_t, 7> theirTravel{};
+        std::memcpy(&theirMoving, object + at::kSwitchesMoving, 2);
+        std::memcpy(&theirClock, object + at::kSwitchesClock, 4);
+        std::memcpy(theirTravel.data(), object + at::kSwitchesTravel, 14);
+        comparison.same(advanced.moving, theirMoving, "switches.moving", call);
+        comparison.same(advanced.clock, theirClock, "switches.clock", call);
+        for (size_t i = 0; i < theirTravel.size(); ++i)
+        {
+            comparison.same(advanced.travel[i], theirTravel[i], "switches.travel", call);
+        }
+    }
+    comparison.check();
 }

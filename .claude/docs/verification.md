@@ -265,8 +265,12 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   whose canopy flutters by the drawing's own random generator (steps 7,360, 7,440 and 7,520, up to 7,103 pixels). The
   frames' `manifest.txt` compares `AIR6`'s other frames whole (each run's `manifest-agree.txt`) and these within their
   noise (`manifest-noise.txt`, `--allow`). This program's rasteriser draws them all again from their primitives
-  (`frame-replay`) but three of `AIR6`'s cockpit frames (steps 4,000 and 6,880: pixels not drawn; 4,400: 28 pixels of
-  the cockpit apart), left for the picture's step (M6a step 9).
+  (`frame-replay`) but three of `AIR6`'s cockpit frames, looked at in M6a step 9 (2026-12-22) and left: steps 4,000
+  and 6,880 have pixels no recorded primitive draws (108 from 2,0 in a world as large as the frame; 640, the view's
+  top row), **guess**: what the original's earlier picture left where its world does not cover the view, which no
+  replay of one frame's primitives can draw; step 4,400's 28 pixels are the cockpit's picture (item 96) in one colour
+  mapped 225 where the replay maps 228, **guess**: the cockpit light's remap of another time of day's refresh, as the
+  frames' own noise. All three lie past `AIR6`'s gate (57) and its frames drawn by the flight (to step 1,920).
 - **The time**: the eight tracks (`AIR1` and `SWEEP1` among them), 16 runs, 4 at once: 197 s; the four live flights
   (M2's two among them), 8 runs, 4 at once: 409 s; the frames, 12 runs, 4 at once: 902 s (`AIR6` at the normal speed
   is 490 s).
@@ -285,10 +289,11 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   `frame-replay-<flight>` for five of them (not `AIR6`'s cockpit view); the simulation's `sim-<flight>` ("The
   simulation's gate") and the pictures' `frame-<flight>` and `app-frame-<flight>` for the live flights and their
   outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 0 and 19,768 from M6a step 5, its AI
-  aircraft drawn, its outside view 950 and 950, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 0 and 0 from M6a step
-  6; `AIR6_ROUTE`'s outside view's 950 are its smoke trails, which the original draws and this program not yet: the
-  frames of steps 1,280 to 2,000, 10 to 950 pixels each, the most at step 1,520; its cockpit view sees none) at
-  what this program reaches today, raised as M6a's steps land. The unit cases that compare the reference frames
+  aircraft drawn, `KVOTCHUR_TURNS` 0 and 19,171, its outside view 0 and 0 from M6a step 6; `AIR6_ROUTE`'s outside view
+  950 and 950 until M6a step 9 drew its smoke trails (the frames of steps 1,280 to 2,000), 0 and 0 since 2026-12-22; the
+  cockpit views' final pictures' pixels are the instruments, M6e) at what this program reaches today, lowered as M6a's
+  steps land; `modern-agree-<flight>` for the four live flights' views from M6a step 9 ("The modern picture against
+  classic flat"). The unit cases that compare the reference frames
   flight by flight (`OverlayFramesGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `ModernObjectsGameTests.cpp`) compare each flight's
   frames of the steps its simulation agrees to: those before the step of its gate (`tests/tracks/<flight>.txt`'s
   `until`, an outside view its flight's; `tests/unit/FrameFlightLimit.h`), all of a flight without one. M4's flights
@@ -806,6 +811,16 @@ code.
   time a second of the flight at 128+16, 75 µs at 128+128, 160 µs at 256+256; the slowest step 0.1 to 0.2 ms. The
   phones (an estimate): the E7's 0.13 ms a step at 16 Hz (M3 above) gives about 2 ms a second; the world's own work a
   step (the AI, M6) is multiplied by 8 at 128 Hz and by 16 at 256 Hz.
+- **M6a step 9, the smooth motion on the AI aircraft** (2026-12-22, this PC, Release; the decision of 2026-12-20 for
+  prediction stands). `tools/smooth-measure` as above, `--pacing aligned` (the window's frames by the steps), on the
+  original's live flights with AI aircraft (FM15: theirs a 128 Hz move too): `KVOTCHUR_TURNS` (three wingmen in
+  formation through four turns) and `AIR6_ROUTE` (the AI Su-27 on its route, within 3 km of the player at times); a
+  trail left out of the pair (`kind` 0: its place jumps as its ring's origin moves, and it is drawn at its step's
+  places). The other aircraft's place relative to the player against the truth at the picture's moment, m (60 / 144 /
+  240 Hz alike): off 0.13 and 8.9, interpolation 0.25 and 18.0, prediction 0.19 and 0.03; the player's own columns as
+  M5's (prediction no delay, its correction at most 0.17 m and 0.6 to 0.7 degrees, 9 pixels, in `KVOTCHUR_TURNS`'
+  rolls, 0.12 m and 4 pixels in `AIR6_ROUTE`; interpolation 63 ms behind). The wingmen in close formation stay within
+  a fifth of a metre every way; the AI on its own route is drawn where it is only by prediction.
 - **M5 step 11, the modern picture's frame times** (2026-12-21, the desktop PC: 24 threads, an AMD Radeon RX 6800
   (GL 3.3 core), the display 2560 x 1440 at 144 Hz; Release, `--frame-times`; the flights flown by the references'
   controls, `--controls-from` `T_FREEF_TURNS` and `T_FTOFF_CLIMB`, 3,200 steps (200 s) each, the views F1, then F2

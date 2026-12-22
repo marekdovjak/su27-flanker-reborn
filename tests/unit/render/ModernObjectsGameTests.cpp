@@ -5,9 +5,11 @@
 // multipliers 1) is the one classic flat's drawing chose, and the shades the modern objects' colours give (the
 // smooth look's, render-modern.md "The objects") stay within classic's ramps at the frame's light, the brightest
 // faces (the Su-27's white) at the ramp's top where classic's are.
+// The mission's ground units (SHIP1.MIS), which live in the flight's cells, drawn by both renderers near a unit.
 #define _CRT_SECURE_NO_WARNINGS // std::fopen, as the other platforms have it
 #include <doctest/doctest.h>
 
+#include "core/Pose.h"
 #include "core/X86.h"
 #include "data/FrameManifest.h"
 #include "data/Library.h"
@@ -478,6 +480,10 @@ private:
         view.cloudLayer = s.cloudLayer;
         view.cloudHeight = s.cloudHeight;
         view.objects = std::span<const scene::DrawnObject>(s.objects.data(), s.objectCount);
+        view.trails = std::span<const scene::DrawnTrail>(s.trails.data(), s.trailCount);
+        view.cells = std::span<const scene::DrawnCell>(s.cells.data(), s.cellCount);
+        view.cellEntries = std::span<const scene::DrawnCellEntry>(s.cellEntries.data(), s.cellEntryCount);
+        view.unitWords = std::span<const int16_t>(s.unitWords.data(), s.unitWordCount);
         view.hiddenId = s.view == scene::ViewKind::Cockpit ? s.camera.subject.id : uint16_t{0};
         view.clock = s.stepClock;
         view.objectDetail = objectDetail_;
@@ -703,4 +709,232 @@ TEST_CASE("modern objects: the level of detail at the original's settings is cla
     }
     // The Su-27's white faces lit by day reach the top in the reference flights.
     CHECK(classicTop > 0);
+}
+
+namespace
+{
+// The mission's ground units, which live in the flight's cells and not in the map's file: SHIP1.MIS flown headless,
+// at one picture a camera placed near a unit with antennae (its state words) and both renderers' objects built with
+// the flight's changed cells and without them.
+struct UnitsResult
+{
+    std::string error;
+    uint32_t cells = 0;       // the snapshot's changed cells
+    uint32_t entries = 0;     // their objects
+    uint32_t units = 0;       // of them, with state words
+    uint32_t classicWith = 0; // classic's models with the flight's cells, and without them
+    uint32_t classicWithout = 0;
+    uint32_t modernWith = 0; // the modern objects' cells' models, with and without
+    uint32_t modernWithout = 0;
+    bool checked = false;
+};
+
+class UnitsDrawn final : public sim::PictureListener
+{
+public:
+    UnitsDrawn(Game& game, uint32_t step, UnitsResult& result) : game_(game), step_(step), result_(result)
+    {
+        snapshot_ = std::make_unique<scene::FrameSnapshot>();
+        objects_ = std::make_unique<modern::ModernObjects>();
+        meshes_ = std::make_unique<modern::ModelMeshes>();
+        meshes_->build(game_.models, nullptr, nullptr);
+    }
+    void firstPicture(sim::World& world) override
+    {
+        scene_.attach(world, snapshot_.get());
+        scene_.firstPicture(world);
+        const std::optional<data::PictureTables> tables = data::readPictureTables(game_.folder.file("FSIM.LBB"));
+        if (!tables)
+        {
+            result_.error = "no picture's tables";
+            return;
+        }
+        tables_ = *tables;
+        files_ = std::make_unique<LibraryMapFiles>(world.demoMap ? world.game.demoMapLibrary : world.game.mapLibrary);
+        blocks_ = std::make_unique<scene::TerrainBlocks>(*files_);
+        draw_ =
+            std::make_unique<render::classic::WorldDraw>(tables_, *blocks_, std::span<const uint8_t>(), &game_.models);
+        draw_->setLevelFunction(&UnitsDrawn::told, this);
+        objects_->setModels(&game_.models, meshes_.get(), &tables_);
+        objects_->setMap(files_.get());
+        objects_->setSettings(modern::ObjectSettings{1, 1, 3});
+        target_.assign(640 * 480, 0);
+    }
+    void picture(sim::World& world) override
+    {
+        scene_.picture(world);
+    }
+    void pictureEnd(sim::World& world, bool coloursChanged) override
+    {
+        scene_.pictureEnd(world, coloursChanged);
+        if (draw_ && snapshot_->viewDrawn && snapshot_->step >= step_ && !result_.checked)
+        {
+            result_.checked = true;
+            check();
+        }
+    }
+
+private:
+    static void told(void* context, const render::classic::ModelLevelChoice&)
+    {
+        ++static_cast<UnitsDrawn*>(context)->told_;
+    }
+
+    uint32_t classic(const scene::FrameSnapshot& s, const core::fixed::Pose& pose, bool withCells)
+    {
+        const scene::ViewCamera& c = s.camera;
+        const sim::TimeOfDayState& t = s.timeOfDay;
+        render::classic::WorldView view;
+        view.pose = pose;
+        view.left = c.rect.left;
+        view.top = c.rect.top;
+        view.width = c.rect.width;
+        view.height = c.rect.height;
+        view.right = c.rect.right;
+        view.bottom = c.rect.bottom;
+        view.cornerLeft = c.corners.left;
+        view.cornerTop = c.corners.top;
+        view.cornerRight = c.corners.right;
+        view.cornerBottom = c.corners.bottom;
+        view.cornerDistance = c.corners.distance;
+        view.cameraFlags = t.cameraFlags;
+        view.sunDirection = t.sunDirection;
+        view.sunLight = t.sunLight;
+        view.ambient = t.ambient;
+        view.sunHeight = t.sunHeight;
+        view.cloudLayer = s.cloudLayer;
+        view.cloudHeight = s.cloudHeight;
+        if (withCells)
+        {
+            view.cells = std::span<const scene::DrawnCell>(s.cells.data(), s.cellCount);
+            view.cellEntries = std::span<const scene::DrawnCellEntry>(s.cellEntries.data(), s.cellEntryCount);
+            view.unitWords = std::span<const int16_t>(s.unitWords.data(), s.unitWordCount);
+        }
+        view.clock = s.stepClock;
+        view.objectDetail = 3;
+        told_ = 0;
+        render::classic::Rasteriser raster;
+        raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), 640});
+        render::classic::Painter painter(raster, nullptr);
+        (void)draw_->draw(view, painter);
+        return told_;
+    }
+
+    void check()
+    {
+        scene::FrameSnapshot& s = *snapshot_;
+        result_.cells = static_cast<uint32_t>(s.cellCount);
+        result_.entries = static_cast<uint32_t>(s.cellEntryCount);
+        const scene::DrawnCell* unitCell = nullptr;
+        const scene::DrawnCellEntry* unit = nullptr;
+        for (size_t i = 0; i < s.cellCount; ++i)
+        {
+            const scene::DrawnCell& cell = s.cells[i];
+            for (uint32_t k = 0; k < cell.count; ++k)
+            {
+                const scene::DrawnCellEntry& entry = s.cellEntries[size_t{cell.first} + k];
+                if (entry.stateCount == 0)
+                {
+                    continue;
+                }
+                ++result_.units;
+                if (unit == nullptr)
+                {
+                    unit = &entry;
+                    unitCell = &cell;
+                }
+            }
+        }
+        if (unit == nullptr)
+        {
+            result_.error = "no unit with state words in the flight's cells";
+            return;
+        }
+        // The camera 600 m behind and 150 m above the unit, looking at it.
+        const core::fixed::Vector3i at{(int32_t{unitCell->x} << 17) + 0x10000 + int32_t{unit->x} * 8,
+                                       int32_t{unit->y} * 8,
+                                       (int32_t{unitCell->z} << 17) + 0x10000 + int32_t{unit->z} * 8};
+        core::fixed::Pose pose;
+        pose.position = {at.x, at.y + 4800, at.z - 19200};
+        pose.axes = core::fixed::lookAlong(core::fixed::Vector3s{0, -4800 / 4, 19200 / 4},
+                                           core::fixed::Vector3s{0, -0x4000, 0}, 0xFF, core::fixed::Vector3s{});
+        result_.classicWith = classic(s, pose, true);
+        result_.classicWithout = classic(s, pose, false);
+
+        scene::ViewCamera camera = s.camera;
+        camera.pose = pose;
+        modern::ModernCamera modernCamera;
+        if (!modernCamera.place(camera, modern::CameraTarget{640, 480, modern::kFieldOfViewOriginal}))
+        {
+            result_.error = "the modern camera cannot be placed";
+            return;
+        }
+        const scene::ViewCamera kept = s.camera;
+        s.camera = camera;
+        objects_->build(s, modernCamera);
+        result_.modernWith = objects_->report().cellObjects;
+        const size_t cells = s.cellCount;
+        s.cellCount = 0;
+        objects_->build(s, modernCamera);
+        result_.modernWithout = objects_->report().cellObjects;
+        s.cellCount = cells;
+        s.camera = kept;
+    }
+
+    Game& game_;
+    uint32_t step_;
+    UnitsResult& result_;
+    scene::Scene scene_;
+    std::unique_ptr<scene::FrameSnapshot> snapshot_;
+    data::PictureTables tables_{};
+    std::unique_ptr<LibraryMapFiles> files_;
+    std::unique_ptr<scene::TerrainBlocks> blocks_;
+    std::unique_ptr<render::classic::WorldDraw> draw_;
+    std::unique_ptr<modern::ModelMeshes> meshes_;
+    std::unique_ptr<modern::ModernObjects> objects_;
+    std::vector<uint8_t> target_;
+    uint32_t told_ = 0;
+};
+} // namespace
+
+TEST_CASE("objects: the mission's ground units drawn from the flight's cells by both renderers")
+{
+    Game* g = game();
+    if (g == nullptr)
+    {
+        MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
+        return;
+    }
+    REQUIRE(g->loaded.error == scene::ObjectModelsError::None);
+    const std::optional<std::vector<uint8_t>> file = readFile(gameDir() / "MISSION" / "SHIP1.MIS");
+    if (!file)
+    {
+        MESSAGE("skipped: no MISSION/SHIP1.MIS");
+        return;
+    }
+    UnitsResult result;
+    Folder files;
+    Host host;
+    UnitsDrawn units(*g, 40, result);
+    sim::FlightSetup setup;
+    setup.path = "SHIP1.MIS";
+    setup.file = *file;
+    setup.steps = 60;
+    setup.seed = 1234;
+    setup.split = 0;
+    setup.writer = "reborn-tests 1";
+    setup.pictures = &units;
+    setup.drawnPrediction = false;
+    const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
+    REQUIRE_MESSAGE(outcome.exitCode == 0, host.lines);
+    REQUIRE(result.checked);
+    REQUIRE_MESSAGE(result.error.empty(), result.error);
+    MESSAGE("SHIP1: ", result.cells, " changed cells, ", result.entries, " objects, ", result.units,
+            " with state words; classic's models ", result.classicWith, " (without the flight's cells ",
+            result.classicWithout, "), the modern cells' models ", result.modernWith, " (without ",
+            result.modernWithout, ")");
+    CHECK(result.cells > 0);
+    CHECK(result.units > 0);
+    CHECK(result.classicWith > result.classicWithout);
+    CHECK(result.modernWith > result.modernWithout);
 }

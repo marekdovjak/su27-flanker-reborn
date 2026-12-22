@@ -25,6 +25,8 @@ namespace reborn::scene
 {
 struct FrameSnapshot;
 struct DrawnObject;
+struct DrawnTrail;
+struct DrawnCell;
 struct ObjectModels;
 } // namespace reborn::scene
 
@@ -106,6 +108,16 @@ struct LevelChoice
     bool cell = false;
 };
 
+// A corner of a trail's ribbon: its place relative to the camera, its colour (a frame index), its share of the
+// pattern's set bits (the smooth look's opacity) and its piece's pattern (the flat look's).
+struct TrailVertex
+{
+    Vec3 at{};
+    float colour = 0.0f;
+    float share = 0.0f;
+    float pattern = 0.0f;
+};
+
 struct ObjectsReport
 {
     uint32_t listObjects = 0; // of the object list, drawn as models
@@ -116,6 +128,7 @@ struct ObjectsReport
     uint32_t cells = 0;   // the cells looked at
     uint32_t cellsOut = 0; // of them, skipped whole: their objects' sphere out of the view
     uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
+    uint32_t trails = 0;  // trails drawn
     uint32_t leftOut = 0; // past the tables' room
 };
 
@@ -126,6 +139,9 @@ public:
     static constexpr size_t kMaxMarks = 16384;
     static constexpr size_t kMaxEntries = 131072;
     static constexpr size_t kMaxLevelChoices = 4096;
+    static constexpr size_t kMaxTrailVertices = 6 * 40 * 64; // every piece of 64 trails
+    // A trail is drawn within this of the camera (world units: the original's, about 16 km) times the multiplier.
+    static constexpr float kTrailReach = 524288.0f;
     // The cells' objects are looked for at most this far (world units: 64 km), the map's blocks a renderer keeps.
     static constexpr int32_t kMaxCellReach = 64000 * 32;
     // The cells' cache: a cell's kept objects read once from the map, their reach and their sphere; the slots a ring
@@ -172,6 +188,11 @@ public:
     {
         return {entries_.data(), entryCount_};
     }
+    // The trails' ribbons: triangles, three corners each.
+    std::span<const TrailVertex> trailVertices() const
+    {
+        return {trailVertices_.data(), trailVertexCount_};
+    }
     std::span<const LevelChoice> levels() const
     {
         return {levels_.data(), levelCount_};
@@ -210,6 +231,8 @@ private:
     };
 
     void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
+    void trail(const scene::DrawnTrail& trail, const ModernCamera& camera);
+    float patternShare(size_t pattern) const;
     void cellObjects(const ModernCamera& camera);
     struct CellObject
     {
@@ -236,7 +259,10 @@ private:
     // A cell's objects read from the map (its kept ones with a model), each given to `visit`.
     template <typename Visit>
     void readCell(int32_t bz, int32_t bx, const data::MapSubBlock& sub, Visit&& visit);
-    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier);
+    void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier,
+                    std::span<const int16_t> stateWords = {});
+    void changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ,
+                            int64_t centreX, float fullMultiplier);
     void forgetCells();
     float reachOf(const data::ObjectKind& type, int32_t mesh) const;
     bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
@@ -312,6 +338,9 @@ private:
     size_t lastEntryCount_ = 0;
     std::array<LevelChoice, kMaxLevelChoices> levels_{};
     size_t levelCount_ = 0;
+    // Default-initialised (each vertex its own defaults): MSVC x86 runs out of heap on a value-initialised one.
+    std::array<TrailVertex, kMaxTrailVertices> trailVertices_;
+    size_t trailVertexCount_ = 0;
 
     // The cells' cache (kept from picture to picture).
     // Its slots and pool a block of its own on the heap, made with the map (build.md "Traps": Symbian B's large

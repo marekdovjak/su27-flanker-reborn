@@ -12,6 +12,7 @@
 #include "sim/SimObject.h"
 
 
+
 namespace reborn::render::classic
 {
 
@@ -143,6 +144,14 @@ void WorldDraw::drawObjects(bool afterGround)
 // model in the drawn pose, with the object's state words.
 void WorldDraw::drawObject(const scene::DrawnObject& object)
 {
+    if (object.trail >= 0)
+    {
+        if (static_cast<size_t>(object.trail) < view_->trails.size())
+        {
+            drawTrail(view_->trails[static_cast<size_t>(object.trail)]);
+        }
+        return;
+    }
     Camera& c = camera_;
     const uint32_t kind = view_->hiddenId != 0 && object.id == view_->hiddenId ? 0 : object.kind;
     const data::ModelShape* shape = models_->shape(kind);
@@ -212,6 +221,12 @@ void WorldDraw::drawObject(const scene::DrawnObject& object)
     const int16_t near = x86::sub(low16(distance), low16(x86::sar(distance, 2)));
     model.lodDistance = low16(x86::shl(int32_t{near}, tables_.modelLodShift & 0x1F));
     model.pose = fixed::compose(c.current->pose, object.drawn);
+    // The object's drawState: its state words, and an AI aircraft's model turned by its sideslip and angle of attack.
+    if (object.modelTurned && models_->trig != nullptr)
+    {
+        fixed::turnHeading(models_->trig->tables(), model.pose.axes, int32_t{object.turnHeading});
+        fixed::turnPitch(models_->trig->tables(), model.pose.axes, int32_t{object.turnPitch});
+    }
     model.stateCount = object.stateCount;
     for (size_t i = 0; i < object.states.size() && i < object.stateCount; ++i)
     {
@@ -231,19 +246,40 @@ void WorldDraw::drawObject(const scene::DrawnObject& object)
 
 // CellObjects_draw: each kept object whose kind has a model, within its draw distance and in view: its model while
 // its radius is at least 1/128 of the distance (the camera's axes turned by its heading, at its place), farther a
-// glyph and farthest a pixel; the flat kinds and the craters at their fixed depths.
-void WorldDraw::drawCellObjects(const data::MapCell& cell)
+// glyph and farthest a pixel; the flat kinds and the craters at their fixed depths. A cell the flight changed (the
+// mission's ground objects, hits, craters) is drawn from the flight's list, each entry with a unit's state words.
+void WorldDraw::drawCellObjects(const data::MapCell& cell, const scene::DrawnCell* changed)
 {
-    if (models_ == nullptr || !cell.hasObjects)
+    if (models_ == nullptr)
     {
         return;
     }
-    Camera& c = camera_;
-    const Transform& view = *c.current;
-    const int16_t radiusShift = static_cast<int16_t>(5 - view.unit);
-    const uint16_t kindMask =
-        (static_cast<uint16_t>(c.flags) & kFlagRadarMap) != 0 ? static_cast<uint16_t>(~kKindOnGround) : uint16_t{0};
-    const core::fixed::Axes axes = {{view.pose.axes.axis[1], view.pose.axes.axis[2], view.pose.axes.axis[0]}};
+    if (changed != nullptr)
+    {
+        for (uint32_t i = 0; i < changed->count; ++i)
+        {
+            const size_t index = size_t{changed->first} + i;
+            if (index >= view_->cellEntries.size())
+            {
+                return;
+            }
+            const scene::DrawnCellEntry& entry = view_->cellEntries[index];
+            std::span<const int16_t> states{};
+            if (entry.stateCount != 0 && size_t{entry.firstState} + entry.stateCount <= view_->unitWords.size())
+            {
+                states = view_->unitWords.subspan(entry.firstState, entry.stateCount);
+            }
+            if (!drawCellObject(entry.z, entry.x, entry.y, entry.kind, entry.heading, states))
+            {
+                return;
+            }
+        }
+        return;
+    }
+    if (!cell.hasObjects)
+    {
+        return;
+    }
     const data::CellObjectList list = cell.objectList();
     for (int32_t i = 0; i < list.count(); ++i)
     {
@@ -252,96 +288,123 @@ void WorldDraw::drawCellObjects(const data::MapCell& cell)
         {
             continue;
         }
-        const uint32_t kind = entry.kind & 0x1FF;
-        const data::ObjectKind& type = models_->kinds[kind];
-        if (models_->shape(kind) == nullptr || (kindMask != 0 && (kindMask & type.flags) == 0))
+        if (!drawCellObject(entry.z, entry.x, entry.y, entry.kind, entry.heading, {}))
         {
-            continue;
+            return;
         }
-        const Vector3s at = {entry.z, entry.x, entry.y};
-        const int16_t distance = low16(view.distanceTo(at));
-        if (distance > type.drawDistance)
+    }
+}
+
+// One object of a cell (CellObjects_draw's loop): false when the rest of the cell is left out (the pool full when a
+// model is due, a dot's division fault).
+bool WorldDraw::drawCellObject(int16_t z, int16_t x, int16_t y, uint16_t entryKind, int16_t heading,
+                               std::span<const int16_t> states)
+{
+    Camera& c = camera_;
+    const Transform& view = *c.current;
+    const int16_t radiusShift = static_cast<int16_t>(5 - view.unit);
+    const uint16_t kindMask =
+        (static_cast<uint16_t>(c.flags) & kFlagRadarMap) != 0 ? static_cast<uint16_t>(~kKindOnGround) : uint16_t{0};
+    const uint32_t kind = entryKind & 0x1FF;
+    const data::ObjectKind& type = models_->kinds[kind];
+    if (models_->shape(kind) == nullptr || (kindMask != 0 && (kindMask & type.flags) == 0))
+    {
+        return true;
+    }
+    const Vector3s at = {z, x, y};
+    const int16_t distance = low16(view.distanceTo(at));
+    if (distance > type.drawDistance)
+    {
+        return true;
+    }
+    int16_t radius = type.radius;
+    if (radiusShift > 0)
+    {
+        radius = low16(x86::shl(int32_t{radius}, radiusShift));
+    }
+    else if (radiusShift < 0)
+    {
+        radius = low16(x86::sar(int32_t{radius}, -radiusShift));
+    }
+    Vector3s screen{};
+    const int16_t clip = low16(c.sphereInView(screen, at, radius));
+    if (clip < 0)
+    {
+        return true;
+    }
+    Item item;
+    int16_t stateCount = 0;
+    if (type.radius >= low16(x86::sar(int32_t{distance}, 7)))
+    {
+        if (!list_.allocate(kAskModel) || modelItemCount_ >= modelItems_.size())
         {
-            continue;
+            return false; // the pool is full: the rest of the cell is not drawn
         }
-        int16_t radius = type.radius;
-        if (radiusShift > 0)
+        ModelItem& model = modelItems_[modelItemCount_];
+        model = ModelItem{};
+        model.kind = kind;
+        model.clip = clip;
+        model.lodDistance = low16(x86::shl(int32_t{distance}, tables_.modelLodShift & 0x1F));
+        // The model's axes: the camera's, in the map's z, x, y order (its axes 1, 2, 0).
+        model.pose.axes = {{view.pose.axes.axis[1], view.pose.axes.axis[2], view.pose.axes.axis[0]}};
+        const Vector3i offset = {x86::shl(int32_t{z}, 3), x86::shl(int32_t{x}, 3), x86::shl(int32_t{y}, 3)};
+        model.pose.position = fixed::toOuter(view.pose, offset);
+        if (heading != 0)
         {
-            radius = low16(x86::shl(int32_t{radius}, radiusShift));
+            fixed::turnHeading(models_->trig->tables(), model.pose.axes, x86::neg(int32_t{heading}));
         }
-        else if (radiusShift < 0)
+        // A unit's state words (its drawState), at most the item's room.
+        const size_t room = model.states.size() / 2;
+        const size_t words = states.size() < room ? states.size() : room;
+        for (size_t i = 0; i < words; ++i)
         {
-            radius = low16(x86::sar(int32_t{radius}, -radiusShift));
+            model.states[2 * i] = static_cast<uint8_t>(states[i]);
+            model.states[2 * i + 1] = static_cast<uint8_t>(static_cast<uint16_t>(states[i]) >> 8);
         }
-        Vector3s screen{};
-        const int16_t clip = low16(c.sphereInView(screen, at, radius));
-        if (clip < 0)
+        model.stateCount = static_cast<int16_t>(words);
+        stateCount = model.stateCount;
+        item.kind = DrawItemKind::Model;
+        item.first = static_cast<uint32_t>(modelItemCount_);
+    }
+    else
+    {
+        const auto px = x86::idiv(int64_t{x86::mul(int32_t{c.halfWidth}, int32_t{screen.x})}, int32_t{screen.z});
+        const auto py = x86::idiv(int64_t{x86::mul(int32_t{c.halfHeight}, int32_t{screen.y})}, int32_t{screen.z});
+        if (px.faulted() || py.faulted())
         {
-            continue;
+            report(WorldAnomaly::ObjectFault, "a cell's object's dot: a division fault (the rest of the cell)");
+            return false;
         }
-        Item item;
-        if (type.radius >= low16(x86::sar(int32_t{distance}, 7)))
+        item.x = low16(px.quotient);
+        item.y = low16(py.quotient);
+        item.colour = kFarColour;
+        if (low16(x86::sar(int32_t{distance}, 8)) > type.drawDistance)
         {
-            if (!list_.allocate(kAskModel) || modelItemCount_ >= modelItems_.size())
+            item.kind = DrawItemKind::Pixel;
+            if (!list_.allocate(kAskPixel))
             {
-                return; // the pool is full: the rest of the cell is not drawn
+                return true;
             }
-            ModelItem& model = modelItems_[modelItemCount_];
-            model = ModelItem{};
-            model.kind = kind;
-            model.clip = clip;
-            model.lodDistance = low16(x86::shl(int32_t{distance}, tables_.modelLodShift & 0x1F));
-            model.pose.axes = axes;
-            const Vector3i offset = {x86::shl(int32_t{entry.z}, 3), x86::shl(int32_t{entry.x}, 3),
-                                     x86::shl(int32_t{entry.y}, 3)};
-            model.pose.position = fixed::toOuter(view.pose, offset);
-            if (entry.heading != 0)
-            {
-                fixed::turnHeading(models_->trig->tables(), model.pose.axes, x86::neg(int32_t{entry.heading}));
-            }
-            item.kind = DrawItemKind::Model;
-            item.first = static_cast<uint32_t>(modelItemCount_);
         }
         else
         {
-            const auto x = x86::idiv(int64_t{x86::mul(int32_t{c.halfWidth}, int32_t{screen.x})}, int32_t{screen.z});
-            const auto y = x86::idiv(int64_t{x86::mul(int32_t{c.halfHeight}, int32_t{screen.y})}, int32_t{screen.z});
-            if (x.faulted() || y.faulted())
+            item.kind = DrawItemKind::Glyph;
+            if (!list_.allocate(kAskGlyph))
             {
-                report(WorldAnomaly::ObjectFault, "a cell's object's dot: a division fault (the rest of the cell)");
-                return;
+                return true;
             }
-            item.x = low16(x.quotient);
-            item.y = low16(y.quotient);
-            item.colour = kFarColour;
-            if (low16(x86::sar(int32_t{distance}, 8)) > type.drawDistance)
-            {
-                item.kind = DrawItemKind::Pixel;
-                if (!list_.allocate(kAskPixel))
-                {
-                    continue;
-                }
-            }
-            else
-            {
-                item.kind = DrawItemKind::Glyph;
-                if (!list_.allocate(kAskGlyph))
-                {
-                    continue;
-                }
-            }
-        }
-        int32_t depth = distance;
-        if ((type.flags & (kKindFlat | kKindCrater)) != 0)
-        {
-            depth = (type.flags & kKindFlat) != 0 ? kDepthFlat : kDepthCrater;
-        }
-        const int16_t states = 0;
-        if (add(item, drawItemBytes(item.kind, states), depth, {}) && item.kind == DrawItemKind::Model)
-        {
-            ++modelItemCount_;
         }
     }
+    int32_t depth = distance;
+    if ((type.flags & (kKindFlat | kKindCrater)) != 0)
+    {
+        depth = (type.flags & kKindFlat) != 0 ? kDepthFlat : kDepthCrater;
+    }
+    if (add(item, drawItemBytes(item.kind, stateCount), depth, {}) && item.kind == DrawItemKind::Model)
+    {
+        ++modelItemCount_;
+    }
+    return true;
 }
 
 // ---- a model's item ----

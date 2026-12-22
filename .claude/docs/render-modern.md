@@ -278,8 +278,25 @@ here is how they are drawn and the multipliers.
   the pass's first shadow clears it, every shadow fragment that passes the depth test (`LEQUAL`, no depth written)
   marks its pixel and none passes a marked one; without a stencil the shadows write depth and test `LESS`, which keeps
   most overlaps in one plane to once (their depths differ only by the rounding). The palette is the frame's (a texture; the frame index looked up in the shader).
+- **The flight's cells** (M6a step 9): a cell the flight changed (the mission's ground objects, `scene.md` "The frame
+  snapshot") is drawn from the snapshot instead of the map or the cache, all its objects, a unit's model with its
+  state words (its antennae turned, its side's markings); the cache keeps the map's cells.
+- **An AI aircraft's model** is turned by its sideslip and its angle of attack after its pose, as classic's
+  (`render-classic.md` "The objects"; the snapshot's `modelTurned`), in floats with the game's sine table.
+- **The trails** (M6a step 9; `render-classic.md` "The trails"): within the original's reach (its unit below 5, about
+  16 km: `kTrailReach`) times the objects' multiplier, the same places from the newest to where classic's measure
+  fades (`0xF0`) and the same widths (the measure `>>` the width's shift, in world units), as a ribbon of two triangles
+  between neighbouring places, each place's across the trail's own direction there crossed with the eye's (classic
+  takes one across for the whole trail) so it faces the eye along its bends, at least a pixel wide at its distance (a
+  thinner ribbon falls between the pixels' centres and breaks into dashes where classic's rasteriser draws a line; the
+  smooth look's share thinned by as much as it was widened); in the trail's flat shade (`scene`'s
+  `trailShade` through the colour entries' arithmetic). The smooth look translucent by its pattern's share (the
+  pattern's set bits over 16, varying along the ribbon as classic's pattern steps), the flat look classic's 4 x 4
+  pattern by the target's pixels; a short trail ends where its pattern runs out. Drawn after the marks with depth
+  tested, none written (`ObjectPainter`'s trail program), at most 64 trails' vertices a picture.
 - **With the smooth motion** the object list's objects are drawn at its poses (their distances from the position
-  rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects do not move.
+  rounded to the integers), the scene's slots and the time of day at its moment; the cells' objects and the trails (at
+  their step's places) do not move.
 - **Settings** (`app.md` "The settings file"): `object-distance` multiplies the reach, `detail` the size factor,
   `object-detail` keeps the cells' objects (0 to 3 or `game`). `ObjectsReport` counts what a picture drew.
 
@@ -478,7 +495,10 @@ flights flown headless and at each frame's step classic flat's world drawn (its 
 among the modern objects (the list's by kind and distance, the cells' within 2 m) at the same level; every model's
 shaded colour at the frame's light within its ramp in the smooth look from facing away to facing the sun, and where
 classic's facing the sun is the ramp's top (the Su-27's white by day: hundreds in the outside flights) the smooth
-look's within half a shade of it.
+look's within half a shade of it. Its third case (M6a step 9): `SHIP1.MIS` flown headless to step 40 and a camera
+placed 600 m from a unit with state words: the snapshot holds the flight's changed cells (5, 174 objects, 3 units with
+state words), and classic's world and the modern objects each draw more models with them than without (20 and 17
+each, **verified** 2026-12-22): the mission's ground units drawn by both.
 
 `tests/unit/render/OverlayLayoutTests.cpp`: the overlay's mapping (centred, the status line across), the HUD's pitch
 line at 0 on the drawn horizon within a pixel at 640 x 480, 1920 x 1080 and 2560 x 1080 (computed: the cockpit's look

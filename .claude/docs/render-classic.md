@@ -16,8 +16,10 @@ original's do (M4 step 7), and the objects too, the object list's and the cells'
 pixels, the models' levels of detail, faces, shading, shadows and parts): in every reference frame of the six flights,
 both views, the world's primitives are the original's in their order and its 3D world is the original's pixel for
 pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it item by item (M4 step 9; "The 2D
-overlay"). **Planned**: the smoke, the trails and the effects (with their simulation), the cloud layer and the radar
-screen's map (M6), classic smooth (M6f).
+overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
+pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
+cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
+(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth (M6f).
 
 ## Scope
 
@@ -49,8 +51,10 @@ window (`platform.md`), the views that place the camera and the time of day that
   draw items' kinds and sizes.
 - `src/render/classic/WorldDraw.h`, `src/render/classic/WorldDraw.cpp` — `WorldDraw` (the world's scene: the sky, the
   sun, the tiles' tree and items, the ground's dots, drawn), `terrainOutcode`, the anomalies.
-- `src/render/classic/WorldObjects.cpp` — the objects: the object list's and the cells' items, a model's item drawn
-  (its model, its parts' poses from scene's decoded commands, the shading of its colours).
+- `src/render/classic/WorldObjects.cpp` — the objects: the object list's and the cells' items (the map's or the
+  flight's), a model's item drawn (its model, its parts' poses from scene's decoded commands, the shading of its
+  colours).
+- `src/render/classic/WorldTrails.cpp` — a trail drawn ("The trails").
 - `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
   a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
@@ -515,14 +519,19 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
 
 - **An object of the list** (`drawObject`): its kind without a model: nothing. Its distance from the camera (the
   camera's units) beyond the kind's draw distance: nothing. Its place in camera space (64-bit, times the camera's
-  scale `>> 14`) and the kind's sphere (radius `<< 5`) out of view: nothing. A kind drawn nearer than 20,000 is, beyond
+  scale `>> 14`) and the kind's sphere (radius `<< 5`) out of view: nothing. A trail: "The trails". A kind drawn nearer than 20,000 is, beyond
   half its draw distance, a dot, for an aircraft (`0x10000`) only: beyond three quarters a pixel, else the far glyph
   (the dots' fifth symbol), both in colour 8, at the place `half × x / z` (each `>> 5`). Else a model's item: the kind,
   the sphere test's result, the level of detail's distance (`distance - distance / 4`, 16 bits, `<<` the models'
-  distance shift), its pose (the camera's composed with the drawn pose), its state words (`scene.md` "The model's state
-  words"). The item's depth is the distance. The pool asks 0x12A bytes for a model, 0xD for a glyph, 9 for a pixel.
+  distance shift), its pose (the camera's composed with the drawn pose; an AI aircraft's then turned by its sideslip's
+  heading and its angle of attack's pitch, as its drawing turns the item), its state words (`scene.md` "The model's
+  state words"). The item's depth is the distance. The pool asks 0x12A bytes for a model, 0xD for a glyph, 9 for a
+  pixel.
 - **A cell's objects** (`drawCellObjects`, the ground's transform at level 4): the kept entries (`map.md` "The cells'
-  objects", the object detail of `data.md` "The settings"), each: no model: nothing; its distance (16 bits) beyond the
+  objects", the object detail of `data.md` "The settings"); a cell the flight changed (`scene.md` "The frame
+  snapshot": the mission's ground objects live there, `sim.md` "The map's cells") is drawn from the snapshot instead,
+  all its entries (the original's cells hold only those kept), a unit's with its state words (at most 128), and a
+  sub-block the map has not but the flight has is drawn as an empty one with them. Each: no model: nothing; its distance (16 bits) beyond the
   draw distance: nothing; its sphere (radius shifted by `5 - unit`) out of view: nothing. While the kind's radius is at
   least the distance `>> 7` a model's item: the distance `<<` the shift, the ground's axes reordered (1, 2, 0) turned by
   the entry's heading (negated), at its place `<< 3` (64-bit); a full pool ends the cell. Else a dot: a pixel when
@@ -556,6 +565,31 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   `scene`'s `PartCommands`, `scene.md` "The picture's shared data"; their turns, moves and scales composed here in 16
   bits), the random numbers from the drawing's seed (`models.md` "The picture's tables"); an axis flipped toggles the mirrored
   flag; then its model: the nested one (detail 0), the kind's (below 363, detail 1) or the kind a colour slot names.
+
+### The trails
+
+**Read** from the original's `Trail_draw`; **verified** 2026-12-22 by `AIR6_ROUTE`'s outside frames (the T key's smoke,
+steps 1,280 to 2,000: 0 pixels apart, "Tests"). A trail (`sim.md` "Trails", its ring in the snapshot: `scene.md` "The
+frame snapshot") is drawn after the ground with the effects, in the object list's order:
+
+- A transform from the camera's at the trail's position (`toOuter`), clip `0x1F`, prepared at shift 3 (the ring's
+  places are world units `>> 3`); drawn only while its unit is below 5. No steps or an empty ring: nothing.
+- Its colour: the trail's colour as a flat shade (`0xF` and 7 → `0xF0F`, `0xC` → `0xE04`, 9 → `0xE01`, 8 → `0xB0F`,
+  else the colour itself; `scene`'s `trailShade`) at the ambient, as a frame index less the colour base.
+- Across the line of sight: `half` = (the end's place − the newest's) `>> 1` (16 bits); the way from the eye =
+  (position − camera) `>> 3` + `half`, scaled to 14 bits; across = that × `half`, normalised.
+- From the newest place along the ring (40 places, wrapping): each place two vertices, ± across × (measure `>>` the
+  width's shift) `>> 14`; the measure starts at width + age and grows by the steps' low 2 bits + 1 after the newest,
+  by 4 after the others; the place where it reaches `0xF0` is the ring's end (the original writes it back into the
+  trail, "Not followed").
+- The corners through the transform (all outside one plane: nothing). Every two neighbouring places a polygon (the
+  pool asks `0x100D`; none: the trail ends) of the quad (0, 1, 3, 2) clipped, in fill 2, no second colour and no
+  outline, its pattern `0xE − (m >> 4)` at least 1 (a short trail, kind's flag 2: `0xC − (m >> 3)`, below 1 the trail
+  ends), m from the age and growing as the measure; its depth the first corner's z `>> (5 − unit)`.
+
+Not followed: the end written back (nothing reads it but the next drawings, which find the same end while the trail is
+not followed; a trail wide enough to fade while its object still moves it, M6c's missiles and M6d's effects, will
+need it, as the simulation's shift of the ring leaves the end out: `sim.md` "Trails").
 
 ### The primitives recorded
 

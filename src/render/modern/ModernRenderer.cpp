@@ -305,7 +305,8 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     objects_.build(snapshot, camera, &motion_);
     lap(report_.objectsUs);
     report_.objects = objects_.report();
-    const bool objects = !objects_.draws().empty() || !objects_.marks().empty();
+    const bool objects =
+        !objects_.draws().empty() || !objects_.marks().empty() || !objects_.trailVertices().empty();
     if (objects)
     {
         setPalette(snapshot.palette);
