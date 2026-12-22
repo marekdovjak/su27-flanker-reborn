@@ -1,8 +1,9 @@
 // sim's sensors against the original's own routines, run from the player's FSIM.LBB (Windows x86, with the game folder
 // given to CMake as REBORN_GAME_DIR; without it the case says so and passes): a radar's reach by the target's size,
-// aspect and jamming over millions of targets (.claude/docs/sim.md "A sensor's search"). The target is passed as the
-// original's object: its kind at 0x7F, its axes at 0x13, its ECM at 0x8C; the kinds' half lengths in its table. A
-// unit's antenna turned for its model (scene's antennaWords, scene.md "The model's state words").
+// aspect and jamming over millions of targets (.claude/docs/sim.md "A sensor's search"); a unit's sensor made, by the
+// file's version (.claude/docs/sim.md "Ground objects and units"); a unit's antenna turned for its model (scene's
+// antennaWords, scene.md "The model's state words"). The target is passed as the original's object: its kind at 0x7F,
+// its axes at 0x13, its ECM at 0x8C; the kinds' half lengths in its table.
 #include "scene/FrameSnapshot.h"
 #include "sim/GroundObjects.h"
 #include "sim/Sensors.h"
@@ -25,8 +26,16 @@ using reborn::test::OriginalResult;
 
 namespace
 {
-constexpr uint32_t kRadarRange = 0x445650;     // cdecl (target*, range, direction Vec3s*, ignore jamming)
-constexpr uint32_t kKindHalfLength = 0x480330; // the kinds' half lengths, 16 bits each
+constexpr uint32_t kRadarRange = 0x445650;       // cdecl (target*, range, direction Vec3s*, ignore jamming)
+constexpr uint32_t kKindHalfLength = 0x480330;   // the kinds' half lengths, 16 bits each
+constexpr uint32_t kGroundSensorInit = 0x44A3E0; // thiscall (sensor, radar type*, its unit*)
+constexpr uint32_t kRadarTypes = 0x467E48;       // 14 of 0x40 bytes, the search period at +0x26
+constexpr uint32_t kRadarTypeSize = 0x40;
+constexpr uint32_t kSearchPeriod = 0x26;
+constexpr uint32_t kFormatVersion = 0x4643F8;
+constexpr uint32_t kRandomSeed = 0x465768;
+constexpr uint32_t kSimClock = 0x462B70;
+constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 0x35314D46}; // "FM10".."FM15"
 
 struct Original
 {
@@ -153,6 +162,80 @@ TEST_CASE("original: a radar's reach by the target's size, aspect and jamming")
     CHECK(differences == 0);
 }
 
+TEST_CASE("original: a unit's sensor made, by the file's version")
+{
+    if (!original().error.empty())
+    {
+        MESSAGE("skipped: " << original().error);
+        return;
+    }
+    OriginalImage& image = original().image;
+    auto game = std::make_unique<GameData>();
+    auto world = std::make_unique<World>(*game);
+    std::array<uint8_t, data::kRadarTypes * kRadarTypeSize> saved{};
+    std::memcpy(saved.data(), image.bytesAt(kRadarTypes), saved.size());
+    const uint32_t savedVersion = *reinterpret_cast<const uint32_t*>(image.bytesAt(kFormatVersion));
+    Random random;
+    // The sensor as the original holds it (its unit, its antenna at +4, the countdown at +0xC, its type at +0x10).
+    std::array<uint8_t, 0x14> sensor{};
+    std::array<uint8_t, 0x100> unit{};
+    uint64_t differences = 0;
+    uint64_t calls = 0;
+    for (int n = 0; n < 200000; ++n)
+    {
+        const size_t version = random.next() % 4;
+        world->version = static_cast<data::MissionVersion>(version);
+        std::memcpy(image.bytesAt(kFormatVersion), &kVersions[version], 4);
+        const uint32_t seed = random.next();
+        world->random.seed(seed);
+        std::memcpy(image.bytesAt(kRandomSeed), &seed, 4);
+        world->clock = random.next();
+        std::memcpy(image.bytesAt(kSimClock), &world->clock, 4);
+        const uint8_t type = static_cast<uint8_t>(random.next() % data::kRadarTypes);
+        const uint32_t typeAt = kRadarTypes + type * kRadarTypeSize;
+        int32_t period = 0;
+        std::memcpy(&period, image.bytesAt(typeAt + kSearchPeriod), 4);
+        if (n % 2 == 0)
+        {
+            period = random.next() % 4 == 0 ? static_cast<int32_t>(random.next())
+                                            : static_cast<int32_t>(random.next() % 0x400);
+            std::memcpy(image.bytesAt(typeAt + kSearchPeriod), &period, 4);
+        }
+        game->groundUnits.radarTypes[type].searchPeriod = period;
+        sensor.fill(0xCC);
+        const uint32_t args[2] = {address(image.bytesAt(typeAt)), address(unit.data())};
+        const OriginalResult r = image.callThis(kGroundSensorInit, address(sensor.data()), args, 2);
+        UnitSensor ours;
+        ours.countdown = static_cast<int32_t>(0xCCCCCCCCu);
+        initSensor(*world, ours, type);
+        ++calls;
+        int32_t countdown = 0;
+        Antenna antenna;
+        std::memcpy(&countdown, sensor.data() + 0xC, 4);
+        std::memcpy(&antenna.bits, sensor.data() + 4, 2);
+        std::memcpy(&antenna.heading, sensor.data() + 6, 2);
+        std::memcpy(&antenna.pitch, sensor.data() + 8, 2);
+        std::memcpy(&antenna.clock, sensor.data() + 10, 2);
+        uint32_t seedAfter = 0;
+        std::memcpy(&seedAfter, image.bytesAt(kRandomSeed), 4);
+        if (r.exception != 0 || countdown != ours.countdown || antenna.bits != ours.antenna.bits ||
+            antenna.heading != ours.antenna.heading || antenna.pitch != ours.antenna.pitch ||
+            antenna.clock != ours.antenna.clock || seedAfter != world->random.state() || ours.type != type)
+        {
+            if (differences++ == 0)
+            {
+                MESSAGE("first difference: version " << version << " type " << int{type} << " countdown " << countdown
+                                                     << " ours " << ours.countdown << " seed " << seedAfter << " ours "
+                                                     << world->random.state());
+            }
+        }
+    }
+    std::memcpy(image.bytesAt(kRadarTypes), saved.data(), saved.size());
+    std::memcpy(image.bytesAt(kFormatVersion), &savedVersion, 4);
+    MESSAGE("sensors made: " << calls << " calls, " << differences << " differences");
+    CHECK(differences == 0);
+}
+
 // A unit's antenna turned for its model (scene's antennaWords against Antenna_turn): the antenna, its target's heading
 // and pitch, on or off, the simulation's clock some steps on (wrapping at 16 bits); its three words in the item, the
 // count moved on by 3, the antenna left turned with the gun's bit cleared.
@@ -164,7 +247,6 @@ TEST_CASE("original: a unit's antenna turned for its model")
         return;
     }
     constexpr uint32_t kAntennaTurn = 0x457800; // thiscall (item*, heading, pitch, on)
-    constexpr uint32_t kSimClock = 0x462B70;
     constexpr size_t kItemStateCount = 0x28;
     constexpr size_t kItemStates = 0x2A;
     OriginalImage& image = original().image;

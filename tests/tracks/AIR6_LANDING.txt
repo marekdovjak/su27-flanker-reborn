@@ -1,0 +1,6 @@
+# AIR6_LANDING: the mission AIR6.MIS flown live (FM15, the split forced 0, seed 1234) for 14,000 steps, AIR6_ROUTE's
+# keys without the T: the player holds 480 m over the sea; the AI Su-27's whole flight at 128 Hz, its route and its
+# landing (the entry, the final, the runway claimed, the touchdown, the roll-out, gone): M6a step 7's live branches.
+# 13648: its drag chute dropped as it stops (an effect, M6d); with that effect noised the whole flight agrees.
+args --mission AIR6.MIS --seed 1234 --split 0 --steps 14000 --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640
+until 13648

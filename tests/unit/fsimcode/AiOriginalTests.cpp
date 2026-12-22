@@ -1,15 +1,17 @@
 // sim's AI aircraft against the original's own routines, run from the player's FSIM.LBB (Windows x86, with the game
 // folder given to CMake as REBORN_GAME_DIR; without it the cases say so and pass): the two moves (the older one and the
 // 128 Hz one), the flying's building blocks (level the wings, roll to the wanted up, climb to a height, turn to a
-// point, fly to a point) and the route over random states (.claude/docs/sim.md "AI aircraft"); the picture's state
-// words of an AI aircraft (scene's aiStateWords, scene.md "The model's state words"). The original's routines
-// take the aircraft as their object: the tests write the same state into an object of the original's layout and into
-// this code's aircraft, run both and compare every field.
+// point, fly to a point), the route, the pursuit and the modes (the take-off, the landing and its final approach, the
+// formation, ...) over random states of the four versions (.claude/docs/sim.md "AI aircraft", "Live flight's
+// branches"); the picture's state words of an AI aircraft (scene's aiStateWords, scene.md "The model's state
+// words"). The original's routines take the aircraft as their object: the tests write the same state into an object
+// of the original's layout and into this code's aircraft, run both and compare every field.
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/SimTables.h"
 #include "scene/FrameSnapshot.h"
 #include "sim/AiAircraft.h"
+#include "sim/Airfields.h"
 #include "sim/GameData.h"
 #include "sim/World.h"
 #include "unit/fsimcode/OriginalImage.h"
@@ -56,6 +58,8 @@ constexpr uint32_t kFlyManoeuvre = 0x437320;  // (object*)
 constexpr uint32_t kLowPullUp = 0x437B30;     // (ground)
 constexpr uint32_t kClimbOut = 0x437C20;
 constexpr uint32_t kModeTakeOff = 0x443200;
+constexpr uint32_t kFlyFinal = 0x443460;
+constexpr uint32_t kModeLanding = 0x443750;
 constexpr uint32_t kModeDestroyed = 0x443F80;
 constexpr uint32_t kModeWingmenOff = 0x444010;
 constexpr uint32_t kModeFormation = 0x451430;
@@ -103,6 +107,7 @@ constexpr uint32_t kManoeuvreTime = 0x198;
 constexpr uint32_t kFuel = 0x19C;
 constexpr uint32_t kTerrainIn = 0x1A0;
 constexpr uint32_t kWantedHeight = 0x1A4;
+constexpr uint32_t kApproach = 0x1A8; // a pointer: the approach it lands on
 constexpr uint32_t kTargetRange = 0x1AC;
 constexpr uint32_t kRangeRate = 0x1B0;
 constexpr uint32_t kTargetCos = 0x1B4;
@@ -133,6 +138,17 @@ constexpr uint32_t kLockTime = 0x22A;
 constexpr uint32_t kMissileTime = 0x22E;
 constexpr uint32_t kMode = 0x242;
 } // namespace at
+
+// The original's approach of an airfield (a part of its airfield's record): the places the landing and its final read.
+namespace approachAt
+{
+constexpr size_t kSize = 0x70;
+constexpr uint32_t kEntry = 0x1C;     // 3 x 32 bits
+constexpr uint32_t kThreshold = 0x2C; // 3 x 32 bits
+constexpr uint32_t kTouchdown = 0x56; // 3 x 32 bits
+constexpr uint32_t kAlong = 0x62;     // 3 x 16 bits
+constexpr uint32_t kAcross = 0x68;    // 3 x 16 bits
+} // namespace approachAt
 
 class Random
 {
@@ -459,6 +475,8 @@ void writeField(uint8_t* object, const Field& field)
 // The original's own object of this code's aircraft: its fields, its type and route as pointers.
 struct OriginalAircraft
 {
+    // The approach of an aircraft that lands (approachSlot not -1), as the original's airfield holds it.
+    alignas(8) std::array<uint8_t, approachAt::kSize> approach{};
     alignas(8) std::array<uint8_t, kObjectSize + 16> bytes{};
 
     void from(const AiAircraft& a, size_t type, const void* route)
@@ -476,6 +494,28 @@ struct OriginalAircraft
         for (const Field& field : fieldsOf(a))
         {
             writeField(bytes.data(), field);
+        }
+        if (a.approachSlot >= 0)
+        {
+            const Approach ap =
+                o.world->airfields.approach(static_cast<size_t>(a.approachSlot), o.world->game.trigTables());
+            approach.fill(0);
+            const auto put = [this](uint32_t place, const auto& v)
+            {
+                const auto x = v.x;
+                const auto y = v.y;
+                const auto z = v.z;
+                std::memcpy(approach.data() + place, &x, sizeof x);
+                std::memcpy(approach.data() + place + sizeof x, &y, sizeof y);
+                std::memcpy(approach.data() + place + 2 * sizeof x, &z, sizeof z);
+            };
+            put(approachAt::kEntry, ap.entry);
+            put(approachAt::kThreshold, ap.threshold);
+            put(approachAt::kTouchdown, ap.touchdown);
+            put(approachAt::kAlong, ap.along);
+            put(approachAt::kAcross, ap.across);
+            const uint32_t approachAddress = address(approach.data());
+            std::memcpy(bytes.data() + at::kApproach, &approachAddress, 4);
         }
     }
     uint32_t self() const
@@ -702,6 +742,7 @@ void randomModeState(Random& random, AiAircraft& a)
     a.missileTime = random.chance(50) ? 0 : random.range(1, 20);
     a.waypointCount = 2;
     a.leader = nullptr;
+    a.approachSlot = -1;
 }
 
 // The map's region is not in the original's image here (its call faults past the guard): the states keep away from
@@ -750,7 +791,59 @@ void notGlued(Random& random, AiAircraft& a, AiAircraft& b)
     }
     a.mode = kAiFormation;
     a.flightFlags = static_cast<uint16_t>(a.flightFlags & ~kFlightOrderAttack);
+    // Now and then a flight the player leads (the player's flag, set in the files above FM12 only).
+    if (random.chance(30))
+    {
+        b.flags |= kObjectPlayer;
+    }
     aboveTheCeiling(random, a, b);
+}
+
+// The landing's steps that need neither the map's region (2, the turn to the entry; 11, the runway claimed and the
+// go-around's height), the airfields' table (1, the nearest approach), the object list (11) nor its flight left (16):
+// the aircraft on an approach of one of FSIM.LBB's airfields, near its runway, now and then lined up with it.
+void onApproach(Random& random, AiAircraft& a, AiAircraft&)
+{
+    static constexpr std::array<int32_t, 13> kSteps{3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 0x11};
+    Original& o = original();
+    World& world = *o.world;
+    const TrigTables& trig = world.game.trigTables();
+    const data::AircraftTypeData& type = world.game.tables.aircraftTypes[a.typeIndex];
+    a.mode = kAiLanding;
+    a.modeStep = kSteps[static_cast<size_t>(random.range(0, static_cast<int32_t>(kSteps.size()) - 1))];
+    a.approachSlot = random.range(0, 5);
+    const Approach ap = world.airfields.approach(static_cast<size_t>(a.approachSlot), trig);
+    // Short of the touchdown (or a little past it) along the runway's line, off it to either side.
+    const int64_t back = random.chance(20) ? random.range(-3000, 0x9600) : random.range(-3000, 800000);
+    const int64_t aside = random.chance(30) ? random.range(-400, 400) : random.range(-40000, 40000);
+    a.pose.position.x =
+        static_cast<int32_t>(ap.touchdown.x - ((ap.along.x * back) >> 14) + ((ap.across.x * aside) >> 14));
+    a.pose.position.z =
+        static_cast<int32_t>(ap.touchdown.z - ((ap.along.z * back) >> 14) + ((ap.across.z * aside) >> 14));
+    a.pose.position.y = random.chance(30) ? type.groundHeight + random.range(-40, 40) : random.range(0, 0x9000);
+    if (random.chance(50))
+    {
+        // Lined up with the runway, a little off its heading.
+        a.pose.axes = identityAxes();
+        turnHeading(trig, a.pose.axes,
+                    -world.airfields.slot(static_cast<size_t>(a.approachSlot)).heading + random.range(-0x300, 0x300));
+        turnPitch(trig, a.pose.axes, random.range(-0x200, 0x100));
+        turnRoll(trig, a.pose.axes, random.range(-0x800, 0x800));
+        for (size_t i = 0; i < 3; ++i)
+        {
+            a.poseFine.axes.axis[i] = toFine(a.pose.axes.axis[i]);
+        }
+    }
+    a.poseFine.position = positionToFine(a.pose.position);
+    if (random.chance(10))
+    {
+        a.speed = random.chance(50) ? 0 : random.range(1, 0x40);
+    }
+    // (The chute dropped on the runway is an effect, M6d's: the flare and the roll-out run on into its step.)
+    if (a.modeStep >= 12 && a.modeStep <= 14 && (type.flags & 0x80) != 0 && a.speed < 0x28)
+    {
+        a.speed = 0x28;
+    }
 }
 
 // Runs one routine that takes another aircraft (or none) over random states: the other one random too, in
@@ -973,6 +1066,21 @@ TEST_CASE("original: the AI aircraft's formation")
     compareWithOther(
         "modeFormation", kModeFormation,
         [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeFormation(world); }, false, true, notGlued);
+}
+
+TEST_CASE("original: the AI aircraft's landing and its final approach")
+{
+    compareWithOther(
+        "flyFinal", kFlyFinal,
+        [](World& world, AiAircraft& a, const AiAircraft&)
+        {
+            a.flyFinal(world);
+            return 0;
+        },
+        false, false, onApproach);
+    compareWithOther(
+        "modeLanding", kModeLanding,
+        [](World& world, AiAircraft& a, const AiAircraft&) { return a.modeLanding(world); }, false, true, onApproach);
 }
 
 // ---- the picture's state words (scene's aiStateWords against AiAircraft_drawState) ----
