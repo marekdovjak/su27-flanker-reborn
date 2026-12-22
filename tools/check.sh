@@ -12,9 +12,10 @@
 # The Windows part also checks the Visual Studio solution: vs/ regenerated (tools/vs/generate.py) must equal the
 # committed one, and the solution builds (x64 Debug) with the newest Visual Studio's MSBuild.
 # With the game folder (REBORN_GAME_DIR, else the Windows x64 build folder's) and the reference traces, every part
-# also flies M3's reference flights (sim-* on the desktop, tools/symbian/headless/run-flights.sh on Symbian) and, with
-# the reference frames, M4's pictures (frame-*), each build's frames compared byte for byte with Windows x64
-# Release's (tools/compare-pictures.sh; verification.md "Determinism across builds").
+# also flies the reference flights (sim-* on the desktop, tools/symbian/headless/run-flights.sh on Symbian, there also
+# the budget's TB_VS_MB tracks timed) and, with the reference frames, the registered flights of pictures (frame-*),
+# each build's frames compared byte for byte with Windows x64 Release's (tools/compare-pictures.sh; verification.md
+# "Determinism across builds").
 # The flights in the window (app-window-*, the independence tests: M5's gate) run in the Windows part's ctest only:
 # the Linux and Mac parts build no app.
 # Each part's output goes to build/check/<part>.log; the end is a table of the parts. Ends with 1 if any failed.
