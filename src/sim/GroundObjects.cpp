@@ -225,6 +225,15 @@ void GroundStore::reset(MapFiles* files, const data::ObjectKindTable* kinds, int
     channelCount = 0;
     mountCount = 0;
     full = false;
+    mapObjectsNotHeld = 0;
+    for (GroundObject& object : mapObjects)
+    {
+        if (object.borrowedFrom != nullptr)
+        {
+            object.~GroundObject();
+            new (&object) GroundObject();
+        }
+    }
 }
 
 GroundObject* GroundStore::newObject()
@@ -237,6 +246,63 @@ GroundObject* GroundStore::newObject()
     GroundObject* object = &objects[objectCount++];
     object->~GroundObject();
     return new (object) GroundObject();
+}
+
+void GroundObject::released()
+{
+    if (borrowedFrom == nullptr)
+    {
+        return;
+    }
+    if (CellList* list = borrowedFrom->cell(cellZ, cellX, false); list != nullptr && cellIndex >= 0)
+    {
+        CellEntry& e = borrowedFrom->entry(*list, cellIndex);
+        e.object = nullptr;
+        e.health = static_cast<int16_t>(health);
+    }
+    borrowedFrom = nullptr;
+}
+
+GroundObject* heldGroundObject(World& world, const NearestGround& nearest)
+{
+    if (nearest.object != nullptr || nearest.entry == nullptr)
+    {
+        return nearest.object;
+    }
+    for (GroundObject& slot : world.groundStore->mapObjects)
+    {
+        if (slot.borrowedFrom != nullptr)
+        {
+            continue;
+        }
+        slot.~GroundObject();
+        GroundObject* object = new (&slot) GroundObject();
+        CellEntry& e = *nearest.entry;
+        data::UnitRecord record{};
+        record.type = kUnitStaticObject;
+        record.x = nearest.position.x;
+        record.y = nearest.position.y;
+        record.z = nearest.position.z;
+        record.heading = static_cast<uint16_t>(e.heading);
+        place(world, *object, e.kind, record);
+        object->flags = (uint32_t{kindOf(world, e.kind).flags} & ~kOwnFlags) | kObjectOnGround | kObjectAlive;
+        object->health = e.health;
+        object->heading = e.heading;
+        const int32_t back = x86::neg(int32_t{e.heading});
+        turnHeading(world.game.trigTables(), object->pose.axes, back);
+        if (world.version < data::MissionVersion::FM15)
+        {
+            turnHeading(world.game.trigTables(), object->pose.axes, back);
+        }
+        object->cellZ = nearest.cellZ;
+        object->cellX = nearest.cellX;
+        object->cellIndex = nearest.index;
+        object->borrowedFrom = &world.groundStore->cells;
+        e.object = object;
+        return object;
+    }
+    ++world.groundStore->mapObjectsNotHeld;
+    return nullptr;
 }
 
 bool GroundStore::newChannels(size_t count, uint16_t& first)

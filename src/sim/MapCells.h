@@ -176,6 +176,19 @@ public:
     }
     // The entry's world position (as the original makes it for an entry without an object).
     core::fixed::Vector3i entryPosition() const;
+    // The entry's cell (block coordinates) and its place in the cell's list.
+    uint16_t cellZ() const
+    {
+        return static_cast<uint16_t>(bz_);
+    }
+    uint16_t cellX() const
+    {
+        return static_cast<uint16_t>(bx_);
+    }
+    int32_t index() const
+    {
+        return index_;
+    }
 
 private:
     MapCells& cells_;
@@ -198,11 +211,16 @@ private:
 };
 
 // FindNearestGroundObject's answer: the nearest entry's ground object, or a map's object with none (`entry` set,
-// `object` null: what the original makes of it lives only while it is held, so nothing done to it stays).
+// `object` null: what the original makes of it lives only while it is held: heldGroundObject), with the entry's cell,
+// its place in the cell's list and its world position.
 struct NearestGround
 {
     GroundObject* object = nullptr;
     CellEntry* entry = nullptr;
+    uint16_t cellZ = 0;
+    uint16_t cellX = 0;
+    int32_t index = -1;
+    core::fixed::Vector3i position{};
 };
 
 // The nearest ground object to (z, x) (height 0) within `radius` with the kind flags `flags` (without 0x800), and

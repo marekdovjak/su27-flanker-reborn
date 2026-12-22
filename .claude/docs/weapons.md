@@ -7,8 +7,9 @@ bombs, missiles, the decoys, the effects (smoke, fire, debris, the drag chute, d
 ground (the explosion, the damage, the destruction of a ground object). State: M6c (with M6d's hits on the ground,
 `.claude/plans/roadmap-plan.md`) in progress: the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2,
 `data.md` "The weapons' and the avionics' tables"); the effect object, the drag chute, the decoys and the stores
-jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); the rest **planned**, **read**
-2026-12-22 from the analysis of the program.
+jettisoned built (M6c step 6: "Effects", "Decoys", "Stations and their release"); of the shells, bombs and missiles the
+routines they share with the fire control's aims built and **verified** (M6c step 4: the gun's lead, the bombs' fall, the
+seeker's pick, the ray to the ground); the rest **planned**, **read** 2026-12-22 from the analysis of the program.
 
 ## Scope
 
@@ -28,6 +29,11 @@ the tables' places in `FSIM.LBB` (`data.md`).
   store, the drag chute dropped, an aircraft's decoys, the player's decoys' count ("Effects", "Decoys").
 - `src/sim/Stations.h`, `src/sim/Stations.cpp` — the stores jettisoned (`Stations::jettison`; the stations' loading:
   `sim.md` "The player's aircraft").
+- `src/sim/GunLead.h`, `src/sim/GunLead.cpp` — the gun's lead ("Shells and rockets").
+- `src/sim/GroundRay.h`, `src/sim/GroundRay.cpp` — a ray to the ground, a shot's time to it and its drop.
+- `src/sim/BombFall.h`, `src/sim/BombFall.cpp` — where and when a bomb lands ("Bombs").
+- `src/sim/SeekerPick.h`, `src/sim/SeekerPick.cpp` — the seeker's pick and the infrared range ("Missiles",
+  `avionics.md` "The radar and the EOS").
 - `src/sim/PlayerCommand.cpp` — Q (the decoys), Ctrl+W (`PlayerAircraft::storesKey`: the stores jettisoned or
   reloaded), a store's mass and drag off the player's (`releaseStore`).
 - `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys and the

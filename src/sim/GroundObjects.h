@@ -73,6 +73,8 @@ struct UnitMount
 class GroundObject final : public SimObject
 {
 public:
+    // A map's own object let go (GroundStore::holdMapObject): its cell's entry gets its health back and has no object.
+    void released() override;
     // The 1/16 s step of a unit (a plain ground object takes none): sim.md "Ground objects and units".
     StepResult step(World& world) override;
     GroundObject* groundObject() override
@@ -103,6 +105,9 @@ public:
     uint16_t cellZ = 0;
     uint16_t cellX = 0;
     int32_t cellIndex = -1;
+    // A map's own object while something holds it: the cells its entry is in (null: an object of the mission, or a
+    // free place of GroundStore::mapObjects).
+    MapCells* borrowedFrom = nullptr;
 
     // A unit.
     GroundClass unitClass = GroundClass::Object;
@@ -142,6 +147,8 @@ struct GroundStore
     static constexpr size_t kMaxObjects = 2048;
     static constexpr size_t kMaxChannels = 1024;
     static constexpr size_t kMaxMounts = 2048;
+    // The map's own objects held at once (the fire control's aim point, a missile's target each hold one).
+    static constexpr size_t kMaxMapObjects = 32;
 
     // A new flight over the map's blocks of `files` (MapCells::reset): every list empty.
     void reset(MapFiles* files, const data::ObjectKindTable* kinds, int32_t objectDetail);
@@ -159,12 +166,20 @@ struct GroundStore
     std::array<UnitMount, kMaxMounts> mounts{};
     size_t mountCount = 0;
     bool full = false; // an object, channel or mount found no room (the load fails)
+    std::array<GroundObject, kMaxMapObjects> mapObjects{};
+    uint32_t mapObjectsNotHeld = 0; // those that found no room (none in the game's flights)
 };
 
 // A unit record read as the load reads it (World::load): a wreck, a static object or a unit of its type's class,
 // each added in the file's order (its id) and into its map cell. False when this code's lists are full or the world
 // has no ground store.
 bool readUnitRecord(World& world, const data::UnitRecord& record);
+
+// The ground object of the nearest one found, for a counted reference (sim/ObjectHold.h): its own, or for a map's own
+// object one made for as long as it is held, as the original's query makes one: no id, no side, alive, its entry's kind,
+// health and heading at the entry's place (turned once more against its heading below FM15). Null for none found, or
+// with every place of GroundStore::mapObjects held (this code's limit).
+GroundObject* heldGroundObject(World& world, const NearestGround& nearest);
 
 // A unit's sensor made (GroundSensor_init): its radar type, its antenna at rest at the clock, its first search at once
 // in the FM10 files, else after its radar type's search period and a draw of 0x50 (the simulation's generator).

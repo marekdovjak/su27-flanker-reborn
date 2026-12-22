@@ -36,11 +36,12 @@ enum ObjectFlag : uint32_t
 // change to send (the network game).
 enum EcmBit : uint8_t
 {
-    kEcmKey = 0x1, // the player's jammer key (M6c)
+    kEcmKey = 0x1, // the player's jammer key
     kEcmPod = 0x2, // a jammer pod carried
     kEcmLevel = 0x3F,
     kEcmPodChanged = 0x40,
     kEcmKeyChanged = 0x80,
+    kEcmByKey = 0x81, // what the player's key turns over
 };
 
 // What a moving object's construction sets: moving, steps, a flight model.
@@ -106,6 +107,8 @@ public:
     {
         return nullptr;
     }
+    // The last counted reference to it is gone (sim/ObjectHold.h).
+    virtual void released() {}
 
     // The next object of the object list (null after the last).
     SimObject* next() const
@@ -126,6 +129,7 @@ public:
     int32_t speed = 0;
     core::fixed::Vector3s aircraftVelocity{}; // an aircraft's velocity in units per 1/16 s
     core::fixed::Pose drawn{};                // where the picture draws it (predictDrawn)
+    uint16_t holds = 0;                       // the counted references to it (sim/ObjectHold.h)
 
 protected:
     // Never destroyed through a SimObject (the world owns its objects by their own types).

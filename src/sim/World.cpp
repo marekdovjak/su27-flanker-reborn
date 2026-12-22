@@ -93,8 +93,9 @@ Trail* World::newTrail()
         for (size_t i = 0; i < trailStore->trails.size(); ++i)
         {
             Trail& trail = trailStore->trails[i];
-            const bool free = !trailStore->made[i] || (trail.id == 0 && (trail.flags & kObjectAlive) == 0 &&
-                                                       &trail != playerSmoke[0] && &trail != playerSmoke[1]);
+            const bool free =
+                !trailStore->made[i] || (trail.id == 0 && (trail.flags & kObjectAlive) == 0 && trail.holds == 0 &&
+                                         &trail != playerSmoke[0] && &trail != playerSmoke[1]);
             if (free)
             {
                 trailStore->made[i] = true;
@@ -113,7 +114,7 @@ Effect* World::newEffect()
         for (size_t i = 0; i < effectStore->effects.size(); ++i)
         {
             Effect& effect = effectStore->effects[i];
-            if (effectStore->made[i] && (effect.id != 0 || (effect.flags & kObjectAlive) != 0))
+            if (effectStore->made[i] && (effect.id != 0 || (effect.flags & kObjectAlive) != 0 || effect.holds != 0))
             {
                 continue;
             }
