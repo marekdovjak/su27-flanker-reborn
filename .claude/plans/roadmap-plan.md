@@ -417,7 +417,7 @@ flights meet: all three by day with the player alone; `AIR1` over `MAP0.LBB` in 
 original predicts up to 20 ms ahead by the wall clock (so its frames are recorded with the prediction off); the live
 flights over `MAP.LBB`, `T_FTOFF_CLIMB` from a runway among the airfield's buildings.
 
-How the frames are compared (`verification.md` "Frames and the debriefing"): 8-bit frames index for index at chosen
+How the frames are compared (`verification.md` "Frames"): 8-bit frames index for index at chosen
 steps, each reference frame recorded twice and the pixels the two runs disagree on left out (the frame's noise); in M4
 the 3D world inside the view's rectangle, not the cockpit, the HUD and the status line drawn over it; the frame's
 palette on its own. Two layers place a difference: the 2D primitives the 3D pipeline gives the rasteriser (the
@@ -440,7 +440,7 @@ needs 2 and 4; 7 needs 3, 5 and 6; 8 needs 7; 9 needs 3, 4 and 5 and can go besi
    the pixels that differ inside a rectangle and beyond the pair's noise, their count, the first, a picture of them;
    and two primitive lists item by item (the first that differs, with both). Tests: frames and lists written by the
    tests (equal, a pixel changed, a corner moved, an item missing, cut short, a wrong version, damaged). Docs:
-   `frames.md` (new, its line in `docs-index.md`), `verification.md` "Frames and the debriefing", `data.md`, `build.md`.
+   `frames.md` (new, its line in `docs-index.md`), `verification.md` "Frames", `data.md`, `build.md`.
 2. **The reference frames** (the harness on this machine, not in this repository; what it records is Marek's choice,
    `decisions.md` once made): the recorder writes step 1's frames at the steps a manifest gives, the original as
    shipped in its software driver (classic flat, none of the shim's changes to the picture), the trace beside them as
@@ -1078,7 +1078,7 @@ falling and destroyed regimes and its failures' effects on the flight, the fligh
 receiver between them.
 
 What M6d needs from the original (**read** 2026-12-22; the facts in `weapons.md` "An aircraft's crash", "An aircraft's
-destruction" and "What M6d adds"):
+destruction", and `debriefing.md`):
 
 - **Without a weapon**: the crash's explosion (the ground, an object, another aircraft), the destruction's event and its
   stages, the messages of an aircraft destroyed, a burning engine's trail (a failure set by the mission is enough), the
@@ -1093,8 +1093,8 @@ The boundary with M6b and M6c is M6c's above: when an aircraft is fired at is M6
 
 **The reference flights**: `KVOTCHUR` (a wingman into the ground at 1,850), `SWEEP1` (the player hit at 859 and 983, an
 engine on fire, its crash at 1,061), `SHIP1` (destroyed at 3,308, the crash at 3,500), `GATTACK4` (destroyed at
-442), `CAS_3` (destroyed by its own bombs at 1,164): each the player's. None reaches the destruction's last two stages (the explosion and
-the pieces): step 6 records one that does.
+442), `CAS_3` (destroyed by its own bombs at 1,164): each the player's. The destruction's last two stages (the explosion
+and the pieces) are in `SHIP1_LIVE` (128 Hz) and in `T_A2A` (`verification.md` "The destructions in the air").
 
 The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 
@@ -1117,8 +1117,11 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    **Done** (2026-12-22): the five recorded hits by this program's own draws; the shake only asked for (drawn: step 8).
 6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at
    128 Hz (`FM15`); `CAS_3`, `SHIP1`, `SWEEP1`, `GATTACK4` past their hits, up to M6b's. Docs: `verification.md`.
-7. **The debriefing** (`sim`, `data`): the events, targets, units and losses kept in flight, `debrf.tmp`. Checked: byte
-   for byte with the original's after the same track. Docs: a new one.
+   **Done** (2026-12-22): `CAS_3` whole; the other three stop at an AI's decision before their hits (M6b), no gate moved.
+   The last two stages the original's in `T_A2A` and, at 128 Hz, `SHIP1_LIVE`.
+7. **The debriefing** (`sim`, `data`): the events kept in flight, `debrf.tmp`. Checked: byte for byte with the
+   original's after the same track. Docs: `debriefing.md`.
+   **Done** (2026-12-22): the original's file for every whole flight (13 recordings lack its length); the targets, units and map's hits kept are not its (M9).
 8. **The picture and the sound** (`scene`, both renderers, `audio`): the outside view after a crash, the seat, the
    pieces' and effects' state words, the wide trails' fading, the shake, the sounds 14 to 16. Checked: `frame-*`,
    `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.

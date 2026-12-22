@@ -64,6 +64,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>] [--gl es2|core]
        [--size <w>x<h>]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
+       [--debriefing <file>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view outside] [--capture <file>]
        [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
@@ -74,7 +75,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
-both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]
+both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view outside] [--rates <p>+<w>]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
                                                      (the modern pictures beside the classic frames)
@@ -127,6 +128,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   as the file reads its line, a wrong one: its reason, exit 2. With `--mouse`: only with a flight in the window (not
   headless, not the modern pictures), else exit 2.
 - `--trace <file>`: the flight's state trace (`trace.md`) written there at the end.
+- `--debriefing <file>`: the flight's debriefing (`debriefing.md`) written there at the end. Without it a flight in the
+  window writes `debrf.tmp` into the user's folder, a headless one none.
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
   flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
   a pilot has no end of its own); in the window a mission has no limit without it. At the limit the next step's keys
@@ -560,7 +563,7 @@ The game folder is only read; a capture goes into the user's folder (`architectu
 In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong-option` (must fail),
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
-file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-mission-no-steps` (headless),
+file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps` (headless),
 `app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
@@ -578,7 +581,7 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   (by `reborn-headless`: `frame-<flight>`; `verification.md` "The pictures' ratchet").
 - A flight in the window, each a few seconds, run one at a time, its window hidden (`--hidden-window`) and its own
   user's folder (`--user`, so the settings' defaults) (`tests/tools/WindowFlight.cmake`; skipped where no window
-  opens): `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
+  opens), the window's `debrf.tmp` in that folder compared with the headless one: `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
   the way: the window's trace and the headless one the same), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
   the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Escape;
   its trace replayed headless from its own controls: the same), `app-window-capture` (`T_FREEF.MIS`'s last picture

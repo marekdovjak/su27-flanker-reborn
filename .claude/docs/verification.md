@@ -12,7 +12,7 @@ reference frames are recorded and accepted (`reference-frames-*`, "The reference
 ## Scope
 
 Owns: the original's two modes of time as far as checking goes, the reference flights, the oracle (its trace's format
-and `tools/trace-diff`: `trace.md`), frames and the debriefing (the frame's format and `tools/frame-diff`:
+and `tools/trace-diff`: `trace.md`), frames (the frame's format and `tools/frame-diff`:
 `frames.md`), the independence of the simulation, record and replay, the gate by stage, determinism
 across builds, CI and local tests, performance. Does not own: what the simulation computes (the area docs), the
 libraries and the time loop's design (`architecture.md`).
@@ -353,11 +353,9 @@ the split 0.
 | `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | in the air at its start: the ground mode, eight trigger presses (the rockets from step 36, 6 hits at 74..79), the pull-up, H, the gun (C) and its trigger (8 hits from 414), two decoys (Q), the ECM (E), the stores jettisoned (Ctrl+W) |
 | `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | H, the ground mode, the cursor's buttons, the lock (Tab) at 508, the trigger through the KAB-500's window (released at 688), the next weapon twice, a dive, the lock and the trigger (the Kh-29 at 907), the pull-up: hits at 1,016 and 1,044 |
 
-- **Their hits without their weapons** (2026-12-22, M6c step 7's first half; `HitsGameTests.cpp`): the weapons are not
-  flown yet, so the test takes each recorded weapon as its last step holds it, lets the collision check meet it and
-  gives it to `explode`; the effects, the plumes, the hits and the craters agree with the recording at every step:
-  `GATTACK1`, `GATTACK2`, `GATTACK3`, `CAS_1`, `CAS_2` to their ends, `CAS_3` to step 1,166 (the player, destroyed by
-  its own bombs, burns: compared from there by its own case, `weapons.md` "Tests"), `PINPOINT` to 1,595.
+- **Object by object** (**verified** 2026-12-22, `HitsGameTests.cpp`): the seven attack demos flown whole with this
+  program's own weapons, the effects, the plumes, the hits and the craters the recording's at every step, `CAS_3`'s
+  player destroyed by its own bombs at step 1,164 and burning to the end among them (`weapons.md` "Tests").
 - **The keys of the live flights** (their file: the harness's list, `flights.txt`): found by trial at 8 times the
   speed (19 runs), so that the weapons leave and hit and the aircraft does not meet the ground.
   - `AIR6_NAV`: `PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,Capital@640,A@660,Capital@2400`.
@@ -429,6 +427,26 @@ the split 0.
   generator 3,784 numbers further on at step 480 and 5,080 at 560 (162 pictures of 8 numbers between them) every
   primitive and pixel of both worlds is the original's. The count of the original's pictures is the recording
   machine's, so no program can meet it by the flight alone; the two runs drew equally many, so it is not in their noise.
+
+### The destructions in the air
+
+Recordings of an aircraft destroyed in the air that lives to its destruction's last two stages, the explosion and the
+pieces (`weapons.md` "An aircraft's destruction"), found 2026-12-22 (M6d step 6): not gate flights (this program's own
+flight leaves them earlier, in the AI's air combat: M6b), the material of `HitsGameTests.cpp`.
+
+| Recording | File | Mode | Steps | What it holds (**verified** 2026-12-22, read from the traces) |
+|---|---|---|---|---|
+| `T_A2A` | `New missions/MISSIONS/DOGFIGHT/T_A2A.TRK` | `FM11` | 765 | the player's missiles destroy three AI aircraft: one at step 292 strikes the ground at 423; one at 425 burns, explodes at 619 and leaves its pieces at 639; one at 551 explodes at 665, its pieces at 685; the pilots' seats, two parachutes (449, 641) |
+| `SHIP1_LIVE_HIT` | `SHIP1.MIS` flown live | `FM15` | 3,200 | `SHIP1_LIVE` again with M6c's fields: the player hit at 2,304 burns, explodes at 2,482, its pieces at 2,502, its parachute from 2,467 |
+
+- **Where they are**: none of the game's 22 demo tracks has one: every aircraft destroyed there strikes the ground
+  first (`SWEEP2`'s and `SWEEP3`'s AI aircraft about 80 to 100 steps after, `SHIP1`'s player 192). Of 12 `FM11` tracks of
+  `New missions/MISSIONS/DOGFIGHT` flown once each, seven have one by the time from the hit to the explosion
+  (`1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `MISSILEB`, `NOECM`, `T_A2A`); all but `T_A2A`'s explode 290 steps after
+  the hit, the longest wait. `T_A2A` is the shortest and its two waits differ.
+- **Their noise**: each step's `time.ms` alone, in both runs of each.
+- **Checked** (**verified** 2026-12-22): each aircraft alone in this program's world, its place, axes and velocity the
+  recording's: everything its destruction makes, with its id, the same at every step to the recording's end.
 
 ### The modern picture against classic flat
 
@@ -606,7 +624,7 @@ the track quits itself). A run cut short is marked so: `AIR1` stopped after 600 
 and differs from the whole flight at step 600. The time: all 22 demos and the two live flights, twice each (48 runs,
 12 at once), 163 s; `AIR1` alone about 20 s; a live flight takes its own length (1,600 steps: 100 s).
 
-## Frames and the debriefing
+## Frames
 
 **The reference frames** (M4 step 2, accepted 2026-12-20): `AIR1`, `T_FTOFF_CLIMB` and `T_FREEF_TURNS` every 80th
 step, in their views and in F2, twice each, the original as shipped; each pair the same in every final picture,
@@ -632,7 +650,7 @@ primitives the scene makes.
   originals agree.
 - What is compared grows with the milestones: in M4 the 3D world (terrain, models, sky) with the cockpit and the HUD
   masked; whole frames once M6 has drawn everything.
-- The debriefing (`debrf.tmp`) is compared byte by byte.
+- The debriefing (`debrf.tmp`) is compared byte by byte by its own tests (`debriefing.md` "Tests").
 - The first frames compared (M2, by hand, `pictures.md`): the original's 8-bit frame with its start picture and with
   the cockpit by day against the data viewer's pages; in `ctest` the viewer's capture is compared pixel by pixel with
   the converted picture (`app.md` "Tests").

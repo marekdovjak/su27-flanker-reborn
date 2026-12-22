@@ -357,6 +357,8 @@ int runWindowFlight(const Options& options)
     {
         setup.traceHead = &files.traceHead;
     }
+    // The debriefing, as the original leaves its debrf.tmp after every flight.
+    setup.debriefing = &files.debriefing;
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
     Mode mode = settings.renderer == data::RendererSetting::Classic ? Mode::Classic : Mode::Modern;
@@ -1040,7 +1042,18 @@ int runWindowFlight(const Options& options)
     {
         return kExitFailed;
     }
-    return writeFlightTrace(options, files, outcome.traceSteps) ? 0 : kExitFailed;
+    const bool traced = writeFlightTrace(options, files, outcome.traceSteps);
+    std::string debriefing = options.debriefing;
+    if (debriefing.empty())
+    {
+        std::string user;
+        if (!userFolder(options, user))
+        {
+            return kExitFailed;
+        }
+        debriefing = pathIn(user, "debrf.tmp");
+    }
+    return writeFlightDebriefing(debriefing, files) && traced ? 0 : kExitFailed;
 }
 
 } // namespace reborn::app

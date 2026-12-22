@@ -39,7 +39,7 @@ private:
     std::vector<std::unique_ptr<uint8_t[]>> blocks_;
 };
 
-// A trace (or its head) written into memory, then into its file at the end.
+// A trace, its head or a debriefing written into memory, then into its file at the end.
 class MemorySink final : public data::TraceSink
 {
 public:
@@ -71,6 +71,7 @@ struct FlightFiles
     std::string keys;
     std::string writer;
     MemorySink trace;
+    MemorySink debriefing;
     MemorySink traceHead; // a window's flight: the trace's head, written at its end
 };
 
@@ -81,6 +82,9 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
 // The trace written at the flight's end (with a head of its own: the head, then the steps); false when it cannot be
 // (logged).
 bool writeFlightTrace(const Options& options, const FlightFiles& files, uint32_t steps);
+
+// The debriefing of the flight written into `path`; false when it cannot be (logged).
+bool writeFlightDebriefing(const std::string& path, const FlightFiles& files);
 
 // The flight of the options without a window; the exit code (0 run, 1 a file or the game's data that cannot be had
 // or loaded).

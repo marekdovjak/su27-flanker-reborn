@@ -104,6 +104,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     setup.rates = options.rates;
     setup.writer = files.writer;
     setup.trace = options.trace.empty() ? nullptr : &files.trace;
+    setup.debriefing = options.debriefing.empty() ? nullptr : &files.debriefing;
     return true;
 }
 
@@ -122,6 +123,18 @@ bool writeFlightTrace(const Options& options, const FlightFiles& files, uint32_t
         return false;
     }
     platform::log(("Wrote " + options.trace + ": " + std::to_string(steps) + " steps").c_str());
+    return true;
+}
+
+bool writeFlightDebriefing(const std::string& path, const FlightFiles& files)
+{
+    std::string error;
+    if (!writeWholeFile(path, files.debriefing.bytes(), error))
+    {
+        platform::log(error.c_str());
+        return false;
+    }
+    platform::log(("Wrote " + path + ": the flight's debriefing").c_str());
     return true;
 }
 
@@ -203,7 +216,9 @@ int runHeadlessFlight(const Options& options)
                               .c_str());
         }
     }
-    return writeFlightTrace(options, files, outcome.traceSteps) ? 0 : kExitFailed;
+    const bool traced = writeFlightTrace(options, files, outcome.traceSteps);
+    const bool debriefed = options.debriefing.empty() || writeFlightDebriefing(options.debriefing, files);
+    return traced && debriefed ? 0 : kExitFailed;
 }
 
 } // namespace reborn::app

@@ -31,6 +31,9 @@ struct Options
     // --rates <player>+<world>: the player's flight model's and the world's steps a second, 128+16 (the original's,
     // the default), 128+128 or 256+256: a deliberate deviation for measurements (sim.md "The rates")
     sim::SimRates rates{};
+    // --debriefing <file>: the flight's debriefing written there; empty: a window's flight writes debrf.tmp into the
+    // user's folder, a headless one none.
+    std::string debriefing;
     std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
     std::string clockFrom;    // --clock-from <trace>: each step's frame at the time that trace's time.ms gives

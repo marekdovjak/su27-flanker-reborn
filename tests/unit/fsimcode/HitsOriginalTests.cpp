@@ -6,18 +6,25 @@
 // the ground's objects around and to the aircraft near, and the destructions run by the events: a ground object's to
 // its wreck, an aircraft's to its pieces (.claude/docs/weapons.md "Tests"). A scene is made twice from the same
 // numbers, in the original's layouts (its objects by its own construction) and in this code's world, and compared whole
-// after every step. The original's allocation, its sound's queue and its ground's height are led to the tests' own.
+// after every step, the debriefing's events among them; and the routine that writes those alone, over objects of every
+// class added, hit and removed. The original's allocation, its sound's queue and its ground's height are led to the
+// tests' own.
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/SimTables.h"
 #include "data/ViewTables.h"
 #include "data/WeaponTables.h"
+#include "sim/AiAircraft.h"
 #include "sim/Collision.h"
+#include "sim/DebriefingLog.h"
+#include "sim/DropBody.h"
 #include "sim/Effect.h"
 #include "sim/EjectionSeat.h"
 #include "sim/GameData.h"
 #include "sim/GroundObjects.h"
+#include "sim/GuidedBody.h"
 #include "sim/Hits.h"
+#include "sim/Shell.h"
 #include "sim/Trail.h"
 #include "sim/World.h"
 #include "unit/fsimcode/OriginalImage.h"
@@ -50,6 +57,8 @@ constexpr uint32_t kCollisionCheck = 0x411A90;   // this (the check's 6 bytes; t
 constexpr uint32_t kGroundObjectMake = 0x403570; // this (kind, record*)
 constexpr uint32_t kPlaceFromRecord = 0x4181E0;  // cdecl (object, record*)
 constexpr uint32_t kAddObject = 0x42E120;        // cdecl (object)
+constexpr uint32_t kRemoveObject = 0x42E4F0;     // cdecl (object)
+constexpr uint32_t kDebriefingEvent = 0x431E80;  // cdecl (what, object, value)
 constexpr uint32_t kExplode = 0x42FA60;          // cdecl (source, point*, warhead*, object hit)
 constexpr uint32_t kRunDueEvents = 0x4567B0;     // cdecl ()
 constexpr uint32_t kPlumeFollowing = 0x454A37;   // this (object, size)
@@ -89,6 +98,7 @@ constexpr uint32_t kFinishedCount = 0x4645F8;
 constexpr uint32_t kOwnIdBase = 0x4645E8;
 constexpr uint32_t kMessages = 0x4645F0;
 constexpr uint32_t kEvents = 0x47E270;
+constexpr uint32_t kDebriefing = 0x4650A4; // the debriefing's open file: an object, its fourth virtual the write
 constexpr uint32_t kMapHits = 0x465760;
 constexpr uint32_t kCraters = 0x465764;
 constexpr uint32_t kCollisionHit = 0x47E988;
@@ -111,6 +121,9 @@ constexpr uint32_t kPlumeVtable = 0x45EC58;
 constexpr uint32_t kDestructionVtable = 0x45E610;
 constexpr uint32_t kTrailVtable = 0x45E000;
 constexpr uint32_t kSeatVtable = 0x45E808;
+constexpr uint32_t kAiAircraftVtable = 0x45E710;
+constexpr uint32_t kBombVtable = 0x45E1E8;
+constexpr uint32_t kDroppedStoreVtable = 0x45E6C0;
 
 // An object's fields.
 namespace at
@@ -153,6 +166,11 @@ constexpr uint32_t kTrailWidth = 0xB3;
 constexpr uint32_t kTrailObject = 0xB7;
 constexpr uint32_t kTrailHead = 0xBB;
 constexpr uint32_t kTrailTail = 0xBD;
+constexpr uint32_t kCreated = 0xA2; // a moving object's: the clock it was made at
+constexpr uint32_t kMissileShooter = 0xCE;
+constexpr uint32_t kBombShooter = 0xDC;
+constexpr uint32_t kProjectileShooter = 0xC0;
+constexpr uint32_t kLeader = 0x171;      // an aircraft's
 constexpr uint32_t kAircraftType = 0xFB; // an aircraft's: its type's record
 constexpr uint32_t kTypePieces = 0x5F;   // a type's: its four pieces' kinds
 } // namespace at
@@ -324,6 +342,23 @@ extern "C" void __cdecl hitsTestSound(uint32_t sound, int32_t shift)
     theirSounds().push_back({static_cast<uint8_t>(sound), static_cast<uint8_t>(shift)});
 }
 
+std::vector<data::DebriefingEvent>& theirDebriefing()
+{
+    static std::vector<data::DebriefingEvent> all;
+    return all;
+}
+
+// The debriefing's file's write, a member routine: its two arguments taken off the stack.
+extern "C" int32_t __fastcall hitsTestDebriefing(uint32_t, uint32_t, const void* data, uint32_t size)
+{
+    if (size == sizeof(data::DebriefingEvent))
+    {
+        theirDebriefing().emplace_back();
+        std::memcpy(&theirDebriefing().back(), data, size);
+    }
+    return static_cast<int32_t>(size);
+}
+
 extern "C" int32_t __cdecl hitsTestHeight(int32_t, int32_t)
 {
     return 0;
@@ -362,7 +397,21 @@ struct Original
     std::unique_ptr<EffectStore> effects = std::make_unique<EffectStore>();
     std::unique_ptr<HitStore> hits = std::make_unique<HitStore>();
     std::unique_ptr<TrailStore> trails = std::make_unique<TrailStore>();
+    std::unique_ptr<DebriefingLog> debriefing = std::make_unique<DebriefingLog>();
+    // The original's open file of the debriefing: its virtuals, and the object.
+    std::array<uint32_t, 8> fileVirtuals{};
+    uint32_t file = 0;
     std::string error;
+
+    // Both keep the debriefing's events from here on.
+    void beginDebriefing()
+    {
+        theirDebriefing().clear();
+        debriefing->begin(*world, {}, "");
+        world->debriefing = debriefing.get();
+        world->objects.setDebriefing(debriefing.get());
+        put<uint32_t>(kDebriefing, address(&file));
+    }
 
     uint32_t place(uint32_t global)
     {
@@ -425,6 +474,8 @@ Original& original()
         redirect(o->image, kSoundQueue, hitsTestSound);
         redirect(o->image, kTerrainHeight, hitsTestHeight);
         redirect(o->image, kPlayerFail, hitsTestFail);
+        o->fileVirtuals.fill(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&hitsTestDebriefing)));
+        o->file = address(o->fileVirtuals.data());
         return o;
     }();
     return *loaded;
@@ -606,6 +657,7 @@ public:
         makeGroundObjects();
         makeMovers();
         placeAirfields();
+        o.beginDebriefing();
     }
 
     Vector3i near(int32_t spread, int32_t lowY, int32_t highY)
@@ -631,6 +683,7 @@ public:
     {
         c.same(w_.random.state(), o_.get<uint32_t>(kSimRandom), "the generator");
         c.same(w_.finishedCount, o_.get<uint32_t>(kFinishedCount), "the finished objects");
+        compareDebriefing(c);
         compareObjects(c);
         compareStill(c);
         compareDestroyed(c);
@@ -642,6 +695,34 @@ public:
             c.same(w_.airfields.slot(i).busyUntil, read<int32_t>(o_.get<uint32_t>(kAirfields + 4 * i) + 6),
                    "an airfield's time");
         }
+    }
+
+    void compareDebriefing(Comparison& c)
+    {
+        const std::span<const data::DebriefingEvent> ours = o_.debriefing->events();
+        if (!c.same(static_cast<int64_t>(ours.size()), static_cast<int64_t>(theirDebriefing().size()),
+                    "the debriefing's count"))
+        {
+            return;
+        }
+        for (size_t i = 0; i < ours.size(); ++i)
+        {
+            const data::DebriefingEvent& theirs = theirDebriefing()[i];
+            c.same(ours[i].clock, theirs.clock, "a debriefing's event's clock");
+            c.same(ours[i].what, theirs.what, "a debriefing's event");
+            c.same(ours[i].side, theirs.side, "a debriefing's event's side");
+            c.same(ours[i].kind, theirs.kind, "a debriefing's event's kind");
+            c.same(ours[i].id, theirs.id, "a debriefing's event's id");
+            c.same(ours[i].value, theirs.value, "a debriefing's event's value");
+            // The scene's movers are of any class of the original's.
+            if (ours[i].objectClass != data::kDebriefAiAircraft && ours[i].objectClass != data::kDebriefObject)
+            {
+                c.same(ours[i].objectClass, theirs.objectClass, "a debriefing's event's class");
+            }
+            ++debriefed;
+            whatDebriefed |= ours[i].what;
+        }
+        o_.beginDebriefing();
     }
 
     void compareObjects(Comparison& c)
@@ -693,6 +774,8 @@ public:
     std::array<Mover, kMovers> movers{};
     std::vector<GroundObject*> units;
     std::vector<uint32_t> theirUnits;
+    int64_t debriefed = 0;      // the debriefing's events compared
+    uint32_t whatDebriefed = 0; // the bits of what they told
 
 private:
     void clearWorld()
@@ -993,7 +1076,7 @@ private:
         c.same(ours == nullptr, node == 0, "the still objects' count");
     }
 
-    // The records of the destroyed, which the original also keeps for its debriefing (the record, then the next).
+    // The records of the destroyed, which the original also keeps for a flight saved (the record, then the next).
     void compareDestroyed(Comparison& c)
     {
         int32_t theirs = 0;
@@ -1266,6 +1349,8 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
     int64_t destructions = 0;
     int64_t aircraftDestroyed = 0;
     std::array<int64_t, 4> aircraftStages{};
+    int64_t debriefed = 0;
+    uint32_t whatDebriefed = 0;
     for (int s = 0; s < 5000; ++s)
     {
         Scene scene(o, r);
@@ -1357,9 +1442,15 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
             }
         }
         scene.compare(c);
+        debriefed += scene.debriefed;
+        whatDebriefed |= scene.whatDebriefed;
         c.where.clear();
     }
     c.check();
+    MESSAGE("the debriefing's events: " << debriefed);
+    CHECK(debriefed > 10000);
+    // Every bit but those of an object that comes or leaves and a mission's mark.
+    CHECK((whatDebriefed & 0x53F) == 0x53F);
     CHECK(destructions > 1000);
     CHECK(aircraftDestroyed > 100);
     for (const int64_t stage : aircraftStages)
@@ -1372,6 +1463,184 @@ TEST_CASE("original: the explosions, the damage and the destructions to their wr
     CHECK(o.world->effectsNotMade == 0);
     CHECK(o.world->trailsNotMade == 0);
     CHECK(o.ground->passingNotMade == 0);
+}
+
+TEST_CASE("original: the debriefing's events of every class, added, hit and removed")
+{
+    if (!available())
+    {
+        return;
+    }
+    Original& o = original();
+    World& w = *o.world;
+    Random r;
+    Comparison c("the debriefing's events");
+    // Every class of this program's beside the original's of the same.
+    struct Classes
+    {
+        AiAircraft wingman;
+        AiAircraft lead;
+        GuidedBody missile;
+        DropBody bomb;
+        Shell shell;
+        Effect effect;
+        Effect store;
+        EjectionSeat seat;
+        SmokePlume plume;
+        std::array<GroundObject, 9> units;
+    };
+    const std::unique_ptr<Classes> all = std::make_unique<Classes>();
+    all->store.droppedStore = true;
+    struct Pair
+    {
+        SimObject* ours;
+        uint32_t vtable;
+        uint32_t shooter; // where the original's keeps its shooter, else 0
+    };
+    std::vector<Pair> pairs{{&w.player, kPlayerVtable, 0},
+                            {&all->wingman, kAiAircraftVtable, 0},
+                            {&all->lead, kAiAircraftVtable, 0},
+                            {&all->missile, kMissileVtable, at::kMissileShooter},
+                            {&all->bomb, kBombVtable, at::kBombShooter},
+                            {&all->shell, kProjectileVtable, at::kProjectileShooter},
+                            {&all->effect, kEffectVtable, 0},
+                            {&all->store, kDroppedStoreVtable, 0},
+                            {&all->seat, kSeatVtable, 0},
+                            {&all->plume, kPlumeVtable, 0}};
+    constexpr std::array<uint32_t, 9> kUnitVtables{0x45E068, 0x45E2F8, 0x45E8C0, 0x45E960, 0x45E9B0,
+                                                   0x45E910, 0x45EA50, 0x45EA00, 0x45EAA0}; // in GroundClass's order
+    for (size_t i = 0; i < all->units.size(); ++i)
+    {
+        all->units[i].unitClass = static_cast<GroundClass>(i);
+        pairs.push_back({&all->units[i], kUnitVtables[i], 0});
+    }
+    std::vector<std::array<uint8_t, kObjectBytes>> memory(pairs.size());
+    const Aircraft* const oldLeader = w.player.leader;
+    std::array<int64_t, 3> written{};
+    for (int n = 0; n < 200000; ++n)
+    {
+        c.call();
+        const size_t i = static_cast<size_t>(r.range(0, static_cast<int32_t>(pairs.size()) - 1));
+        SimObject& ours = *pairs[i].ours;
+        const uint32_t theirs = address(memory[i].data());
+        if (n % 50 == 0)
+        {
+            // A new world of nothing.
+            w.objects.clear();
+            for (const uint32_t global : {kObjectListHead, kStillObjects, kObjectsAdded, kLastObjectId, kOwnIdBase})
+            {
+                o.put<uint32_t>(global, 0);
+            }
+            std::memset(o.image.bytesAt(kObjectIds), 0, 256 * 4);
+            o.put<uint32_t>(kObjectIdStep, 1);
+            o.beginDebriefing();
+            for (size_t k = 0; k < pairs.size(); ++k)
+            {
+                pairs[k].ours->id = 0;
+                memory[k].fill(0);
+            }
+            w.player.leader = nullptr;
+            all->wingman.leader = nullptr;
+            all->lead.leader = nullptr;
+        }
+        w.clock = r.next();
+        o.put<uint32_t>(kSimClock, w.clock);
+        const bool in = ours.id != 0;
+        const uint16_t id = ours.id;
+        const bool aircraft = i < 3;
+        const bool moving = i < 9;
+        if (!in)
+        {
+            ours.side = static_cast<uint8_t>(r.range(0, 4));
+            ours.kind = r.next() & 0x1FF;
+            ours.health = r.range(-3, 5);
+            ours.flags = (r.next() & 0x1FF) | (r.chance(70) ? uint32_t{kObjectSteps} : 0u) |
+                         (moving ? uint32_t{kObjectMoving} : 0u) | (aircraft ? uint32_t{kObjectAircraft} : 0u) |
+                         (r.chance(10) ? uint32_t{kObjectNotRemovable} : 0u);
+            const uint32_t next = read<uint32_t>(theirs + at::kNext);
+            writeObject(theirs, ours, o.place(pairs[i].vtable));
+            write<uint32_t>(theirs + at::kNext, next);
+            // Made now: as every object of a flight but the player's aircraft, made once with the clock 0.
+            if (moving)
+            {
+                write<uint32_t>(theirs + at::kCreated, i == 0 ? 0 : w.clock);
+            }
+            if (pairs[i].shooter != 0)
+            {
+                const uint16_t shooter = static_cast<uint16_t>(r.next());
+                write<uint16_t>(theirs + pairs[i].shooter, shooter);
+                (i == 3 ? all->missile.shooterId : i == 4 ? all->bomb.shooterId : all->shell.shooterId) = shooter;
+            }
+            if (aircraft)
+            {
+                // The wingman follows the player or the lead, which follows nobody or the player.
+                Aircraft& own = i == 0 ? static_cast<Aircraft&>(w.player) : i == 1 ? all->wingman : all->lead;
+                own.leader = i == 0 || r.chance(30)   ? nullptr
+                             : i == 1 && r.chance(50) ? static_cast<Aircraft*>(&all->lead)
+                                                      : static_cast<Aircraft*>(&w.player);
+                write<uint32_t>(theirs + at::kLeader, own.leader == nullptr      ? 0
+                                                      : own.leader == &all->lead ? address(memory[2].data())
+                                                                                 : address(memory[0].data()));
+            }
+            w.objects.add(ours);
+            const OriginalResult result = o.image.callStack(kAddObject, &theirs, 1);
+            c.same(0, result.exception, "an exception of the adding");
+            c.same(ours.id, read<uint16_t>(theirs + at::kId), "an id");
+            ++written[0];
+        }
+        else if (r.chance(60))
+        {
+            // An event of any other kind, now.
+            const uint16_t what = static_cast<uint16_t>(r.next() & 0x7BF);
+            const uint16_t value = static_cast<uint16_t>(r.next());
+            const std::array<uint32_t, 3> args{what, theirs, value};
+            const OriginalResult result = o.image.callStack(kDebriefingEvent, args.data(), 3);
+            c.same(0, result.exception, "an exception of the event");
+            w.debrief(what, ours, value);
+            ++written[1];
+        }
+        else
+        {
+            const int32_t health = r.range(-2, 3);
+            ours.health = health;
+            write<int32_t>(theirs + at::kHealth, health);
+            // The object stays the test's: the original only unlinks it.
+            write<int32_t>(theirs + at::kReferences, 1000);
+            w.objects.remove(ours);
+            const OriginalResult result = o.image.callStack(kRemoveObject, &theirs, 1);
+            c.same(0, result.exception, "an exception of the removing");
+            c.same(ours.id, read<uint16_t>(theirs + at::kId), "an id removed");
+            ++written[2];
+        }
+        c.where = text(", class %d, id %u", static_cast<int>(i), unsigned{id});
+        const std::span<const data::DebriefingEvent> events = o.debriefing->events();
+        if (c.same(static_cast<int64_t>(events.size()), static_cast<int64_t>(theirDebriefing().size()), "the count") &&
+            !events.empty())
+        {
+            const data::DebriefingEvent& a = events.back();
+            const data::DebriefingEvent& b = theirDebriefing().back();
+            c.same(a.clock, b.clock, "the clock");
+            c.same(a.what, b.what, "what");
+            c.same(a.side, b.side, "the side");
+            c.same(a.objectClass, b.objectClass, "the class");
+            c.same(a.kind, b.kind, "the kind");
+            c.same(a.id, b.id, "the id");
+            c.same(a.value, b.value, "the value");
+        }
+        c.where.clear();
+    }
+    c.check();
+    for (const int64_t count : written)
+    {
+        CHECK(count > 10000);
+    }
+    // The objects are this case's own: out of the world before they go.
+    w.objects.clear();
+    o.put<uint32_t>(kObjectListHead, 0);
+    o.put<uint32_t>(kStillObjects, 0);
+    std::memset(o.image.bytesAt(kObjectIds), 0, 256 * 4);
+    w.player.leader = const_cast<Aircraft*>(oldLeader);
+    w.player.id = 0;
 }
 
 TEST_CASE("original: the smoke plume made and its step")

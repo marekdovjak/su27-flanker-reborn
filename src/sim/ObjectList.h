@@ -10,6 +10,8 @@
 namespace reborn::sim
 {
 
+class DebriefingLog;
+
 class ObjectList
 {
 public:
@@ -50,6 +52,12 @@ public:
         return lastId_;
     }
 
+    // Every target and weapon added, and every target removed with health left, is told to `log` (null: to none).
+    void setDebriefing(DebriefingLog* log)
+    {
+        debriefing_ = log;
+    }
+
     // The bucket of an id: ((id >> 8) + id) & 0xFF, the shift arithmetic on 16 bits.
     static size_t bucketOf(uint16_t id);
 
@@ -59,6 +67,7 @@ private:
     SimObject* head_ = nullptr;
     SimObject* stillHead_ = nullptr;
     std::array<SimObject*, kBuckets> buckets_{};
+    DebriefingLog* debriefing_ = nullptr;
     uint32_t added_ = 0;
     uint16_t lastId_ = 0;
     uint16_t idStep_ = 1;    // what the next id adds (a network game's own)

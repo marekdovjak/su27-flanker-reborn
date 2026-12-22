@@ -4,6 +4,7 @@
 #               headless: the two traces the same
 #   MODE press  the window's flight given keys as the window's own (--press, by picture: the keys a pilot presses),
 #               its trace written; then headless from that trace's controls (--controls-from): the same trace
+#               (keys, press and report: the window's debrf.tmp in its user's folder the headless --debriefing's too)
 #   MODE headless  not a window: the flight headless with ARGS (its --irregular-pictures among them), then without
 #               --irregular-pictures: the two traces the same (the independence tests' headless way)
 #   MODE report  as press, the report key among the keys (--press prtscn@picture): each report's three files in the
@@ -227,8 +228,10 @@ if(MODE STREQUAL "report")
     endif()
   endforeach()
 endif()
+set(headless_debriefing "${OUT}/${NAME}-headless-debrf.tmp")
+file(REMOVE "${headless_debriefing}")
 execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission "${MISSION}" ${headless_arguments} --headless
-    --trace "${headless_trace}"
+    --trace "${headless_trace}" --debriefing "${headless_debriefing}"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
 if(NOT result STREQUAL "0")
   message("${output}${errors}")
@@ -241,6 +244,11 @@ execute_process(COMMAND "${DIFF}" "${window_trace}" "${headless_trace}"
 message("${output}${errors}")
 if(NOT result STREQUAL "0")
   message(FATAL_ERROR "The window's trace and the headless one differ (trace-diff ${result})")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${OUT}/${NAME}-user/debrf.tmp" "${headless_debriefing}"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+if(NOT result STREQUAL "0")
+  message(FATAL_ERROR "The window's debriefing in its user's folder and the headless one differ: ${output}${errors}")
 endif()
 
 # The frame times read back.

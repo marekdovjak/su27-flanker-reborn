@@ -215,7 +215,18 @@ int main(int argc, char** argv)
             return 1;
         }
     }
+    std::FILE* debriefingFile = nullptr;
+    if (!arguments.debriefing.empty())
+    {
+        debriefingFile = std::fopen(std::string(arguments.debriefing).c_str(), "wb");
+        if (debriefingFile == nullptr)
+        {
+            logLine(std::string(arguments.debriefing) + ": cannot be written");
+            return 1;
+        }
+    }
     FileSink sink(traceFile);
+    FileSink debriefingSink(debriefingFile);
     FolderFiles files(arguments.game);
     Host host;
     const std::string writer = std::string("reborn-headless ") + REBORN_VERSION;
@@ -239,6 +250,7 @@ int main(int argc, char** argv)
     setup.rates = arguments.rates;
     setup.writer = writer;
     setup.trace = traceFile != nullptr ? &sink : nullptr;
+    setup.debriefing = debriefingFile != nullptr ? &debriefingSink : nullptr;
     setup.time = arguments.time;
 
     // --pictures: the classic renderer's pictures at the manifest's steps, drawn as the reference frames are recorded
@@ -286,6 +298,19 @@ int main(int argc, char** argv)
         }
         logLine("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " +
                 std::string(arguments.pictures));
+    }
+    if (debriefingFile != nullptr)
+    {
+        const bool closed = std::fclose(debriefingFile) == 0;
+        if (outcome.exitCode == 0 && !closed)
+        {
+            logLine(std::string(arguments.debriefing) + ": cannot be written");
+            return 1;
+        }
+        if (outcome.exitCode == 0)
+        {
+            logLine("Wrote " + std::string(arguments.debriefing) + ": the flight's debriefing");
+        }
     }
     if (traceFile != nullptr)
     {

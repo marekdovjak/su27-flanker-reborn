@@ -49,7 +49,7 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
 - **The extra head**: the original keeps the name as a C string and finds the title its length up to the first 0 byte
   + 6 bytes further than without one. No file of the game has one.
 - **The title and the briefing** are kept up to their first 0 byte and cut to 128 and 16,000 characters. The
-  simulator shows neither; it carries them into tracks and the debriefing.
+  simulator shows neither; it carries them into tracks, the title into the debriefing (`debriefing.md`).
 - **Played or flown**: a track played (the original's `p` option) reads its records as its own version. A mission flown
   live (`m`) is `FM15` from before its records: an older file's flight groups then take a starting waypoint from the 2
   bytes after their record (the next record's length, or the 0 that ends the records). `T_FREEF.MIS` and

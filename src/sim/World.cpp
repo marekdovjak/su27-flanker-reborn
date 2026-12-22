@@ -412,6 +412,12 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     playerSmoke = {};
     engineTrails = {};
     applyHeader(missionHead);
+    debriefing = options.debriefing;
+    if (debriefing != nullptr)
+    {
+        debriefing->begin(*this, missionHead, mission.title());
+    }
+    objects.setDebriefing(debriefing);
 
     data::MissionRecordCursor cursor = mission.records();
     data::MissionRecord record;
@@ -472,7 +478,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
         case data::MissionRecordType::TargetMark:
         {
-            // Read, kept for the debriefing (M6d), and run when the mission's objects are in place.
+            // Read, kept (for a flight saved as a mission: M9), and run when the mission's objects are in place.
             if (groundStore == nullptr)
             {
                 result.error = LoadError::TooManyGroundObjects;
@@ -491,7 +497,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
         case data::MissionRecordType::MapHit:
         {
-            // Applied as it is read, and kept (the debriefing writes the list back: M6d).
+            // Applied as it is read, and kept (a flight saved as a mission writes the list back: M9).
             const data::MapHitRecord hit = record.as<data::MapHitRecord>();
             if (groundStore == nullptr)
             {
@@ -519,7 +525,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             break;
         }
         case data::MissionRecordType::Callsign:
-            // The callsign (the debriefing, the network).
+            // The callsign (the network game's).
             ++result.otherRecords;
             break;
         default:

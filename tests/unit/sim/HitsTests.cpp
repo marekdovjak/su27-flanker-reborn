@@ -188,19 +188,19 @@ TEST_CASE("hits: the damage to an object and what it is told")
     target.flags = kObjectMovingParts;
     world.objects.add(target);
     target.health = 100;
-    damageObject(world, target, 40);
+    damageObject(world, target, 40, 0);
     CHECK(target.health == 60);
     Message told = world.messages.take();
     CHECK(told.to == target.id);
     CHECK(told.from == 0);
     CHECK(told.kind == 6);
     CHECK(told.arg == 40);
-    damageObject(world, target, 60);
+    damageObject(world, target, 60, 0);
     CHECK(target.health == 0);
     told = world.messages.take();
     CHECK(told.kind == 5);
     CHECK(told.arg == 0);
-    damageObject(world, target, 60); // nothing more
+    damageObject(world, target, 60, 0); // nothing more
     CHECK(target.health == 0);
     CHECK(world.messages.empty());
 }
@@ -452,10 +452,10 @@ TEST_CASE("hits: an aircraft's destruction: the fire and the plume, the trail, t
     jet.pose.position = {0x10000, 0x8000, 0x20000};
     jet.velocity = {100, -20, 30};
     world.objects.add(jet);
-    damageObject(world, jet, 80);
+    damageObject(world, jet, 80, 0);
     CHECK(jet.health == -30);
     CHECK(world.messages.take().kind == kMessageDestroyed);
-    damageObject(world, jet, 80); // no more: it is destroyed once
+    damageObject(world, jet, 80, 0); // no more: it is destroyed once
     CHECK(world.messages.empty());
     CHECK(jet.health == -30);
     const auto runNext = [&world]
@@ -726,7 +726,7 @@ TEST_CASE("hits: a world without the hits' store counts what it does not keep")
     AiAircraft& jet = *world.newAiAircraft();
     jet.flags = kObjectAircraft;
     jet.health = 1;
-    damageObject(world, jet, 1);
+    damageObject(world, jet, 1, 0);
     CHECK(world.destructionsNotMade == 2);
     CHECK(world.events.first() == nullptr);
 }
