@@ -21,7 +21,9 @@ placed in their map cells with their sensors, fire channels and mounts, the targ
 (M6a step 3); a unit's sensor's search, the sides' contacts and the radar warning to the player (M6a step 4); the AI
 aircraft made by their flight groups and flying their route at both modes of time (M6a step 5: "AI aircraft"); the
 trails and the T key's smoke (M6a step 8: "Trails"); the effects, the drag chutes, the decoys and the stores
-jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"). Not yet: the padlock, the ground point and the other values the
+jettisoned (M6c step 6: `weapons.md` "Effects", "Decoys", "Stations and their release"); the collision's box test, the
+hits on the ground and the smoke plumes (M6c step 7's first half: `weapons.md` "Hits"; the weapons that make them come
+with step 5). Not yet: the padlock, the ground point and the other values the
 picture writes ("What the simulation reads from the picture"), the AI's and the air defence's decisions (M6b), the
 weapons and the avionics (M6c), the keys' effects on those.
 
@@ -68,7 +70,10 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   destroyed aircraft's dive, the flight's messages answered ("AI aircraft").
 - `src/sim/AiPursuit.cpp` — the pursuit of another aircraft: the aspect measured, the manoeuvre chosen and flown, the
   pull-out near the ground ("AI aircraft").
-- `src/sim/Collision.h`, `src/sim/Collision.cpp` — a moving object's collision check ("The collision check").
+- `src/sim/Collision.h`, `src/sim/Collision.cpp` — a moving object's collision check ("The collision check") and the
+  box test it ends in (`weapons.md` "The collision's box test").
+- `src/sim/Hits.h`, `src/sim/Hits.cpp`, `src/sim/SmokePlume.h`, `src/sim/SmokePlume.cpp` — the explosions, the damage,
+  a ground object's destruction, the map's hits and craters, the smoke plumes; their store (`weapons.md` "Hits").
 - `src/sim/Trail.h`, `src/sim/Trail.cpp` — a trail: made, begun, its step and its origin moved; the trails' store; the T
   key's smoke ("Trails").
 - `src/sim/Effect.h`, `src/sim/Effect.cpp` — an effect: its makings, step and moves; the effects' store; the drag chute
@@ -110,6 +115,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
   (every platform) and their routines against the original's (Windows x86).
 - `tests/unit/sim/EffectTests.cpp`, `tests/unit/fsimcode/EffectOriginalTests.cpp` — the effects, the decoys, the
   jettison (every platform) and the effect's routines against the original's (Windows x86) (`weapons.md` "Tests").
+- `tests/unit/sim/HitsTests.cpp`, `tests/unit/fsimcode/HitsOriginalTests.cpp`, `tests/unit/sim/HitsGameTests.cpp` — the
+  box test, the hits and the plumes (`weapons.md` "Tests").
 - `tests/tracks/` — the step each reference flight agrees to (`verification.md` "The simulation's gate").
 
 ## The game's data
@@ -527,7 +534,7 @@ has not read after each frame. Nothing of the steps reads them, so no trace depe
   | `0x1E` | the callsign: counted (the debriefing's, M6d) |
 
   The ground objects, their units' parts and the map's cells live in the caller's `GroundStore`
-  (`LoadOptions::groundStore`, about 1.1 MB in 32 bits, apart from the world's 0.2 MB; without one a file with ground
+  (`LoadOptions::groundStore`, about 4.5 MB in 32 bits, apart from the world's 0.2 MB; without one a file with ground
   objects, target marks, map hits or craters does not load). The map's cells start empty and each sub-block is read
   when first asked for (`LoadOptions::mapFiles`: the map in the map's slot, `usesDemoMap`); the ground
   (`LoadOptions::ground`) gives a crater its height. `LoadResult` counts the
@@ -617,8 +624,8 @@ field from step 0 on):
 (the object list, ids, kinds, flags, health, sides, places and the `unit.*` fields; `SHOW_96` too), `GATTACK4` to its
 step 242 with their searches (2026-12-22), and the query against the original's own routines ("Tests"). The
 original's ground objects, ground units and ships never move: they are made at
-the load and changed only by a hit (M6d). A unit record (`mission.md` "The records", type 2) is handled as the load
-reads it, in the file's order (`readUnitRecord`):
+the load and changed only by a hit (`weapons.md` "Hits"). A unit record (`mission.md` "The records", type 2) is
+handled as the load reads it, in the file's order (`readUnitRecord`):
 
 - **Destroyed before the mission** (`0x80`): its record kept for the debriefing (M6d), and a ground object of the
   record's kind placed and put into its map cell with health 0, out of the world (`0x8000` cleared, no id). The object
@@ -663,15 +670,16 @@ reads it, in the file's order (`readUnitRecord`):
   sub-block read from the map when first asked for, the original's whether its cache held it or not (a sub-block the
   map has not is none, unless an add holds it: an empty one then). A list adds into the first free entry from the
   last one added on, round; full, it grows by 8 entries. This code keeps every sub-block it read for the flight (the
-  original's cache of 1,200 evicts: "What the simulation reads from the picture"), at most 256 sub-blocks and
-  16,384 entries (the map: 525 and 83,459; a game's file at its load and first 32 steps at most 96 and 9,452); more is
-  logged and ends the run. The units' lists (`GroundStore`): at most 2,048 ground objects, 1,024 fire channels and
-  2,048 weapon mounts (the game's files: 843, 216, 366); more fails the load.
+  original's cache of 1,200 evicts: "What the simulation reads from the picture"), at most 1,024 sub-blocks and
+  131,072 entries (the map: 525 and 83,459, which a flight low over it reads all of: "The collision check"; a game's
+  file at its load and first 32 steps at most 96 and 9,452); more is logged and ends the run. The units' lists (`GroundStore`): at most 2,048 ground objects, 1,024 fire channels and
+  2,048 weapon mounts (the game's files: 843, 216, 366); more fails the load. The passing ground objects: `weapons.md`
+  "The collision's box test".
 - **The query** (`GroundQuery`): the cells of the square of the radius around a point, x outer, z inner, each list in
   its order; an entry of a kind with every flag asked (the flags sign-extended against the kind's), whose distance
   (`ApproxLength3` of the z and x differences and the point's height, each `>> 3`) is below the radius `>> 3`; the
   distance `<< 3`. A cell's object (the map's own) found becomes a ground object of its entry for the while: in the
-  world, never added, let go by its finder, so nothing done to it stays. **The nearest** (`findNearestGround`, the
+  world, never added, let go by its finder, its health left in the entry. **The nearest** (`findNearestGround`, the
   point's height 0): an entry strictly nearer than the last, with `0x800` among the flags one no attacker has claimed,
   with no kind flag of those left out.
 - **A SAM site**, at its first step, links: the nearest ground object with the target flag (`0x8`) within `0xC80`, if
@@ -765,13 +773,14 @@ destroyed before the mission; 1,789 target marks).
   of the square of the hit's radius is read from the map as it is asked for.
 - **A crater** (record `0x16`), placed as it is read: a cell's object of its kind (1..`0x16A`, else nothing) at its
   place and heading, its height its kind's above the ground's under it (`>> 3`), its sub-block held.
+- A map hit and a crater read are also kept in the lists the flight's own hits go on with (`weapons.md` "Hits").
 
 ## AI aircraft
 
 **Read** 2026-12-21; the made aircraft and the route **verified** 2026-12-21 (`AIR6_ROUTE` to its end, `AIR6` to step
 1,546, `SHOW_96`'s solo to its end at step 61, "Tests"); the modes of M6a step 6 **verified** 2026-12-22 (`KVOTCHUR_TURNS`
 whole: three wingmen joining and glued through the turns; `AEROS_D`'s wingman, `KVOTCHUR`'s and `AIR6`'s AI each to the
-end of its flight, their landings with it, `SHOW_96`'s AI to step 6,645, with the fields the AI does not own noised,
+end of its flight, their landings with it, `SHOW_96`'s AI to its end, with the fields the AI does not own noised,
 `verification.md` "M6a's references"); the routines **verified** against the original's own over random states
 (`AiOriginalTests.cpp`). Their type's numbers are read by `data` with the aircraft types (`data.md` "The aircraft types'
 AI numbers"). Built: made, the route, the take-off, the landing, the formation, the wingmen let go, the destroyed dive,
@@ -889,7 +898,9 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
 
 ### The collision check
 
-**Read**; its counters **verified** 2026-12-21 (`AIR6_ROUTE`, `SHOW_96`). An object's check runs when its countdown
+**Read**; its counters **verified** 2026-12-21 (`AIR6_ROUTE`, `SHOW_96`), the looks at the cells' and the moving objects
+with their box test 2026-12-22 (against the original's routine, x86; `SHOW_96` whole: `weapons.md` "The collision's box
+test"). An object's check runs when its countdown
 reaches 0: three looks, each with its own counter of steps, at the end the countdown the nearest of the ground's and of
 those its flags include (2: the cells' objects, 4: the moving objects), and each counter less it.
 
@@ -901,7 +912,7 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
   speed`, the fewest from 8 the counter; one within a step goes to the box test. Above `0x1900`, the steps until it
   falls there at half the speed less the climb.
 - **The moving objects** (every `0x70` steps): each other moving object of flag 8: within the two kinds' radii `<< 5` a
-  box test over the step (its hit: M6d); nearer than 30,000 the steps until the gap closes at the closing speed (`0x18`
+  box test over the step; nearer than 30,000 the steps until the gap closes at the closing speed (`0x18`
   when not closing); else the distance `>> 11`.
 - **The ground** (every `0x23` steps): the sea level, the steps until the height falls to 0 at a quarter of the speed
   less the climb; reached, the object is put on the height 0 along its velocity and hit. With flag 1 (the AI's locked
@@ -909,9 +920,9 @@ those its flags include (2: the cells' objects, 4: the moving objects), and each
   2026-12-22 against the original's routine): met, its steps the fraction `>> 9`; at 0 the object is put on the point
   met and hit; not met, the count stays.
 - A look's counter at its end: 2 or less is 1, else 2 less.
-- **Not yet**: the box test and its hits (M6d: an object or a cells' object within a step counts as 1 step; the
-  original also makes a passing ground object for a map's object that has none while it tests it; `SHOW_96`'s AI at
-  step 6,645, a cells' object's).
+- **The player's** (**read**; the flags 7, the first check in its first step): a moving object met ends the flight as a
+  mid-air collision and is looked for no more; the ground or an object on it ends it as a collision. The crash's
+  explosion: M6d. A flight low over the map so reads its cells wherever it goes (`MapCells`'s limits hold the whole map).
 
 ## Trails
 
@@ -985,8 +996,9 @@ is and what checks it.
 Where the original asks the version or the player's flag in what M6a does not build (each with its step): a combat
 unit's and a SAM site's target slots (a slot's mount let go by any of them below `FM12` or `FM15`, by its own owner
 above `FM12`; a slot holds a mount only once it engages: M6b); a cell's object a query finds, which the original
-makes a passing ground object whose axes it turns twice below `FM15` (its finders are the collision's box test and
-the area damage, M6d, and an attack's nearest ground object, M6b; this code makes none yet); the AI's air combat,
+makes a passing ground object whose axes it turns twice below `FM15` (built for the collision's box test and the area
+damage, `weapons.md` "The collision's box test", the original's over the four versions: x86, 2026-12-22; an attack's
+nearest ground object: M6b); the AI's air combat,
 attacks, rockets, missile defence and evasion, its target's choice, launches and answers to attack orders, a free
 wingman's target (the top leader the player's, or without a target: M6b, M6c); an effect made moving keeps its decoy
 flags only by chance from `FM11` (built with M6c step 6, the original's routine over the four versions agrees: x86,

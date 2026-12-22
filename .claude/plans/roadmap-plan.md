@@ -165,6 +165,8 @@ _Last updated: 2026-12-19_
   the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
 - **M6c step 6 — the effects and the decoys**: ✅ Done (2026-12-22). The effect object, the drag chutes, Q's decoys,
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
+- **M6c step 7 — the hits on the ground**: the first half done (2026-12-22): the box test, the explosion, the damage,
+  the destruction, the plume, checked by themselves. Waits for step 5: its weapons calling it, the attack demos whole.
 
 ## M0: the Symbian question
 

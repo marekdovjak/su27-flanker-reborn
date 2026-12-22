@@ -171,6 +171,10 @@
     <ClCompile Include="..\..\src\sim\Trail.cpp" />
     <ClInclude Include="..\..\src\sim\Effect.h" />
     <ClCompile Include="..\..\src\sim\Effect.cpp" />
+    <ClInclude Include="..\..\src\sim\SmokePlume.h" />
+    <ClCompile Include="..\..\src\sim\SmokePlume.cpp" />
+    <ClInclude Include="..\..\src\sim\Hits.h" />
+    <ClCompile Include="..\..\src\sim\Hits.cpp" />
     <ClInclude Include="..\..\src\sim\Navigation.h" />
     <ClCompile Include="..\..\src\sim\Navigation.cpp" />
     <ClInclude Include="..\..\src\sim\PlayerAircraft.h" />

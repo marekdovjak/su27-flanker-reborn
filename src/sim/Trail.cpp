@@ -21,12 +21,6 @@ constexpr uint8_t kSmokeColourB = 9;
 constexpr uint8_t kSmokeWidthShift = 2;
 constexpr int32_t kSmokeWidth = 0;
 
-// Whether an object is a missile (a trail of kTrailMissile keeps its flag only then): none is made yet (M6c).
-bool isMissile(const SimObject*)
-{
-    return false;
-}
-
 int16_t low16(int32_t value)
 {
     return static_cast<int16_t>(value);
@@ -77,7 +71,7 @@ void Trail::begin()
     flags = kTrailObjectFlags;
     steps = kFirstSteps;
     age = 0;
-    if ((kindFlags & kTrailMissile) != 0 && !isMissile(followed))
+    if ((kindFlags & kTrailMissile) != 0 && (followed == nullptr || !followed->isMissile()))
     {
         kindFlags = static_cast<uint8_t>(kindFlags & ~kTrailMissile);
     }

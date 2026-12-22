@@ -138,6 +138,61 @@ Effect* World::newEffect()
     return nullptr;
 }
 
+DestructionEvent* World::newDestruction()
+{
+    if (hitStore != nullptr)
+    {
+        for (DestructionEvent& event : hitStore->destructions)
+        {
+            if (event.object == nullptr)
+            {
+                return &event;
+            }
+        }
+    }
+    ++destructionsNotMade;
+    return nullptr;
+}
+
+SmokePlume* World::newPlume()
+{
+    if (hitStore != nullptr)
+    {
+        PlumeStore& store = hitStore->plumes;
+        for (size_t i = 0; i < store.plumes.size(); ++i)
+        {
+            SmokePlume& plume = store.plumes[i];
+            if (!store.made[i] || (plume.id == 0 && (plume.flags & kObjectAlive) == 0))
+            {
+                store.made[i] = true;
+                return &plume;
+            }
+        }
+    }
+    ++plumesNotMade;
+    return nullptr;
+}
+
+void World::keepMapHit(const MapHit& hit)
+{
+    if (hitStore == nullptr || hitStore->mapHitCount == hitStore->mapHits.size())
+    {
+        ++hitsNotKept;
+        return;
+    }
+    hitStore->mapHits[hitStore->mapHitCount++] = hit;
+}
+
+void World::keepCrater(const Crater& crater)
+{
+    if (hitStore == nullptr || hitStore->craterCount == hitStore->craters.size())
+    {
+        ++hitsNotKept;
+        return;
+    }
+    hitStore->craters[hitStore->craterCount++] = crater;
+}
+
 const AiAircraft* World::asAiAircraft(const SimObject* object) const
 {
     return aiStore != nullptr ? aiStore->find(object) : nullptr;
@@ -266,6 +321,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         effectStore->reset();
     }
+    hitStore = options.hitStore;
+    if (hitStore != nullptr)
+    {
+        hitStore->reset();
+    }
     playerSmoke = {};
     applyHeader(missionHead);
 
@@ -347,7 +407,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
         }
         case data::MissionRecordType::MapHit:
         {
-            // Applied as it is read (kept for the debriefing: M6d).
+            // Applied as it is read, and kept (the debriefing writes the list back: M6d).
             const data::MapHitRecord hit = record.as<data::MapHitRecord>();
             if (groundStore == nullptr)
             {
@@ -355,12 +415,13 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
                 return result;
             }
             groundStore->cells.applyHit({hit.x, hit.y, hit.z}, hit.damage, hit.radius);
+            keepMapHit({{hit.x, hit.y, hit.z}, hit.damage, hit.radius, hit.clock});
             ++result.mapHits;
             break;
         }
         case data::MissionRecordType::Crater:
         {
-            // Placed as it is read, on the ground (kept for the debriefing: M6d).
+            // Placed as it is read, on the ground, and kept.
             const data::CraterRecord crater = record.as<data::CraterRecord>();
             if (groundStore == nullptr)
             {
@@ -369,6 +430,7 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             }
             const int32_t height = ground != nullptr ? ground->height(crater.z, crater.x).height : 0;
             groundStore->cells.addObject(crater.kind, {crater.x, crater.y, crater.z}, crater.heading, height);
+            keepCrater({crater.kind, {crater.x, crater.y, crater.z}, crater.heading, crater.clock});
             ++result.craters;
             break;
         }

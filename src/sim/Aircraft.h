@@ -67,6 +67,7 @@ enum FlightFlag : uint16_t
 enum AircraftMessage : int16_t
 {
     kMessageDestroyed = 0x5,
+    kMessageDamaged = 0x6,        // a hit's (sim/Hits.h): the damage
     kMessageRejoin = 0x9,         // the leader's order: rejoin the formation
     kMessageOrderRoute = 0xA,     // the leader's order: break off, then back on the route
     kMessageCloseFormation = 0xB, // the close formation toggled

@@ -1,6 +1,6 @@
 // What the steps ask of the sound, in their order (.claude/docs/sim.md "The sound's requests"): a sound queued by its
-// number as the original queues one (the gear, the flaps, the air brake, the drag chute, the touchdown; later the
-// weapons' and the hits') and the sound key (Ctrl+S). The simulation only writes them; the sound (audio) reads those
+// number as the original queues one (the gear, the flaps, the air brake, the drag chute, the touchdown, the hits; later
+// the weapons') and the sound key (Ctrl+S). The simulation only writes them; the sound (audio) reads those
 // it has not read yet. Nothing the steps compute reads them, so no trace depends on them.
 #pragma once
 
@@ -17,7 +17,7 @@ struct SoundRequest
 {
     // The sound by its number (data's kSoundCount), or kSoundKey.
     uint8_t sound = 0;
-    // The sound's samples shifted right by this when mixed (quieter): the hits' halvings (M6d), else 0.
+    // The sound's samples shifted right by this when mixed (quieter): the hits' halvings, else 0.
     uint8_t shift = 0;
 };
 
@@ -61,6 +61,9 @@ enum QueuedSound : uint8_t
     kSoundAirbrake = 7,
     kSoundChute = 8,
     kSoundTouchdown = 9,
+    kSoundSmallHit = 14,   // a shell's or a rocket's hit, an aircraft's crash
+    kSoundMissileHit = 15, // a missile's at an aircraft
+    kSoundBlast = 16,      // a bomb's
 };
 
 } // namespace reborn::sim

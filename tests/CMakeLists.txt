@@ -55,6 +55,8 @@ add_executable(reborn_unit_tests
   unit/sim/KeysTests.cpp
   unit/sim/TrailTests.cpp
   unit/sim/EffectTests.cpp
+  unit/sim/HitsTests.cpp
+  unit/sim/HitsGameTests.cpp
   unit/sim/FlightModelTests.cpp
   unit/data/TraceKeysTests.cpp
   unit/data/ProgramFilesTests.cpp
@@ -108,6 +110,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/CockpitViewOriginalTests.cpp unit/fsimcode/AiOriginalTests.cpp
     unit/fsimcode/TrailOriginalTests.cpp
     unit/fsimcode/EffectOriginalTests.cpp
+    unit/fsimcode/HitsOriginalTests.cpp
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
     unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp
@@ -122,6 +125,7 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
+    unit/sim/HitsGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
@@ -131,8 +135,8 @@ if(REBORN_GAME_DIR)
 endif()
 # The game's tracks are also compared with the reference traces when REBORN_TRACES_DIR names their folder.
 if(REBORN_TRACES_DIR)
-  set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp unit/scene/ReferenceFramesGameTests.cpp
-    unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GroundMeshesGameTests.cpp
+  set_property(SOURCE unit/data/MissionGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/HitsGameTests.cpp
+    unit/scene/ReferenceFramesGameTests.cpp unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GroundMeshesGameTests.cpp
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()

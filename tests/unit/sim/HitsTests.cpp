@@ -1,0 +1,420 @@
+// sim's hits without the game: the way through a box and the box test of two objects (the player's points among them),
+// an explosion's effect, sound and crater, the damage to an object, to the aircraft near and to a runway, a building's
+// destruction by its stages to its wreck, the smoke plume's ends, a world without the hits' store; every platform
+// (.claude/docs/weapons.md "The collision's box test", "Hits", "The smoke plume").
+#include "sim/Collision.h"
+#include "sim/Hits.h"
+#include "sim/World.h"
+
+#include "unit/Test.h"
+
+#include <cstdint>
+#include <new>
+
+using namespace reborn;
+using namespace reborn::sim;
+using reborn::core::fixed::Vector3i;
+
+namespace
+{
+constexpr uint32_t kBuilding = 0x20; // burns before it explodes, leaves kRuin
+constexpr uint32_t kHouse = 0x21;    // only explodes, leaves nothing
+constexpr uint32_t kRuin = 0x22;
+constexpr uint32_t kBox = 0x23;
+constexpr uint32_t kBomb = 0x24; // leaves kHole
+constexpr uint32_t kHole = 0x25;
+constexpr uint32_t kRunway = 0x148;
+
+GameData& hitsGame()
+{
+    static GameData game = []
+    {
+        GameData g;
+        g.kinds[kBuilding].radius = 50;
+        g.kinds[kBuilding].health = 100;
+        g.kinds[kBuilding].flags = 0x400;
+        g.kinds[kBuilding].wreck = kRuin;
+        g.kinds[kHouse].radius = 10;
+        g.kinds[kHouse].health = 100;
+        g.kinds[kRuin].health = 1;
+        g.kinds[kBox].halfLength = 50;
+        g.kinds[kBox].halfHeight = 50;
+        g.kinds[kBox].halfWidth = 50;
+        g.kinds[kBomb].wreck = kHole;
+        g.kinds[kHole].health = 0; // no damage reaches it
+        g.kinds[kRunway].radius = 100;
+        g.kinds[kRunway].health = 5000;
+        g.tables.collisionPoints[0] = {100, 0, 0};
+        return g;
+    }();
+    return game;
+}
+
+struct Stores
+{
+    GroundStore ground;
+    EffectStore effects;
+    HitStore hits;
+};
+
+Stores& stores()
+{
+    static Stores* all = new Stores();
+    return *all;
+}
+
+// A world of nothing with the stores, its map every cell empty.
+World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
+{
+    static World* world = nullptr;
+    if (world != nullptr)
+    {
+        world->~World();
+        world = new (world) World(hitsGame());
+    }
+    else
+    {
+        world = new World(hitsGame());
+    }
+    stores().ground.reset(nullptr, &hitsGame().kinds, 3);
+    stores().effects.reset();
+    stores().hits.reset();
+    world->groundStore = &stores().ground;
+    world->effectStore = &stores().effects;
+    world->hitStore = &stores().hits;
+    world->version = version;
+    world->clock = 1000;
+    return *world;
+}
+
+class Mover final : public SimObject
+{
+public:
+    bool isMissile() const override
+    {
+        return missile;
+    }
+    bool missile = false;
+};
+
+// A building of the mission at (x, z), in the world.
+GroundObject& build(World& world, uint32_t kind, int32_t x, int32_t z)
+{
+    data::UnitRecord record{};
+    record.type = 0xFF;
+    record.kind = static_cast<uint16_t>(kind);
+    record.x = x;
+    record.z = z;
+    readUnitRecord(world, record);
+    return stores().ground.objects[stores().ground.objectCount - 1];
+}
+
+CellEntry& entryOf(const GroundObject& object)
+{
+    MapCells& cells = stores().ground.cells;
+    return cells.entry(*cells.cell(object.cellZ, object.cellX, true), object.cellIndex);
+}
+
+const Effect* firstEffect(const World& world)
+{
+    return world.objects.first() != nullptr ? world.objects.first()->effect() : nullptr;
+}
+} // namespace
+
+TEST_CASE("hits: a way through a box")
+{
+    const Vector3i half{100, 50, 50};
+    CHECK(segmentInBox(half, {0, 0, 0}, {900, 0, 0}) == 0); // from inside
+    // Half the way to the near side, both ends' other coordinates within.
+    CHECK(segmentInBox(half, {-300, 0, 0}, {100, 0, 0}) == 0x2000);
+    // Both ends past the same side.
+    CHECK(segmentInBox(half, {-300, 60, 0}, {100, 70, 0}) == -0x4000);
+    // It crosses the box's height only after it has passed its length: less the way of the first side crossed.
+    CHECK(segmentInBox(half, {-200, 850, 0}, {600, -750, 0}) == -0x800);
+}
+
+TEST_CASE("hits: the box test, by the player's points and by another's place")
+{
+    World& world = freshWorld();
+    Mover box;
+    box.kind = kBox;
+    box.pose.axes = core::fixed::identityAxes();
+    box.pose.position = {200, 0, 0};
+    world.player.pose.axes = core::fixed::identityAxes();
+    world.player.pose.position = {0, 0, 0};
+    world.player.velocity = {80, 0, 0};
+    // The point 100 ahead of the player is 50 from the box: within a step of 80, the player put 50 on.
+    CHECK(boxTest(world, world.player, box) == 0);
+    CHECK(world.player.pose.position.x == 50);
+    CHECK(world.player.poseFine.position.x == 50 * 8);
+
+    // Another object's own place is 150 from it: more than a step, less than two.
+    Mover other;
+    other.pose.axes = core::fixed::identityAxes();
+    other.velocity = {80, 0, 0};
+    CHECK(boxTest(world, other, box) == 1);
+    CHECK(other.pose.position.x == 0);
+    // Slower: 150 of the 160 it goes in 8 steps.
+    other.velocity = {20, 0, 0};
+    CHECK(boxTest(world, other, box) == 7);
+    // Beside it at its own speed: never.
+    box.velocity = {20, 0, 0};
+    CHECK(boxTest(world, other, box) == 8);
+}
+
+TEST_CASE("hits: the damage to an object and what it is told")
+{
+    World& world = freshWorld();
+    Mover target;
+    target.flags = kObjectMovingParts;
+    world.objects.add(target);
+    target.health = 100;
+    damageObject(world, target, 40);
+    CHECK(target.health == 60);
+    Message told = world.messages.take();
+    CHECK(told.to == target.id);
+    CHECK(told.from == 0);
+    CHECK(told.kind == 6);
+    CHECK(told.arg == 40);
+    damageObject(world, target, 60);
+    CHECK(target.health == 0);
+    told = world.messages.take();
+    CHECK(told.kind == 5);
+    CHECK(told.arg == 0);
+    damageObject(world, target, 60); // nothing more
+    CHECK(target.health == 0);
+    CHECK(world.messages.empty());
+}
+
+TEST_CASE("hits: a bomb's explosion: its effect, sound and crater, the aircraft near")
+{
+    World& world = freshWorld();
+    world.player.flags = kObjectMovingParts | kObjectAircraft;
+    world.player.health = 640;
+    world.player.pose.position = {0, 0, 100 << 11};
+    world.objects.add(world.player);
+    Mover near;
+    near.flags = kObjectMovingParts | kObjectAircraft;
+    near.pose.position = {5000, 0, 1000}; // within (30 + 10) x 32 of the bomb
+    world.objects.add(near);
+    near.health = 500;
+
+    Mover bomb;
+    bomb.id = 77;
+    bomb.kind = kBomb;
+    bomb.pose.position = {5000, 0x100, 0};
+    const data::Warhead warhead{kWarheadBlast, 15, 30};
+    explode(world, bomb, bomb.pose.position, warhead, nullptr);
+
+    CHECK(bomb.pose.position.y == 0); // low: put on the ground
+    const Effect* blast = firstEffect(world);
+    REQUIRE(blast != nullptr);
+    CHECK(blast->kind == 0x10C);
+    CHECK(blast->lifetime == 0xD8);
+    CHECK(blast->scale == (15 << 14) / 1500);
+    CHECK(blast->next() == &near); // nothing else made
+
+    // 100 (>> 11 the units) away with twice the damage 30: halved to 25.
+    REQUIRE(world.sounds.written() == 1);
+    CHECK(world.sounds.at(0).sound == kSoundBlast);
+    CHECK(world.sounds.at(0).shift == 2);
+
+    const HitStore& hits = stores().hits;
+    REQUIRE(hits.craterCount == 1);
+    CHECK(hits.craters[0].kind == kHole);
+    CHECK(hits.craters[0].position.x == 5000);
+    CHECK(hits.craters[0].clock == 1000);
+    REQUIRE(hits.mapHitCount == 1);
+    CHECK(hits.mapHits[0].damage == 15);
+    CHECK(hits.mapHits[0].radius == 30);
+    CHECK(hits.mapHits[0].position.x == 5000);
+    CHECK(near.health == 485);
+    CHECK(world.player.health == 640); // too far
+
+    // The same of a missile, in the air: another effect, no crater above its radius, and the object hit alone.
+    bomb.missile = true;
+    bomb.pose.position = {5000, 0xC81, 0}; // above the ground's blasts
+    explode(world, bomb, bomb.pose.position, warhead, &world.player);
+    REQUIRE(firstEffect(world) != nullptr);
+    CHECK(firstEffect(world)->kind == 0x106);
+    CHECK(hits.craterCount == 1);
+    CHECK(hits.mapHitCount == 1);
+    CHECK(near.health == 485);
+    CHECK(world.player.health == 625);
+
+    // The player's own aircraft as the source.
+    world.player.pose.position = {5000, 0, 0};
+    const data::Warhead own{kWarheadBomblet, 1, 1};
+    explode(world, world.player, world.player.pose.position, own, nullptr);
+    CHECK(world.player.health == 625 - 1000);
+
+    // Nothing at all without damage.
+    const uint32_t made = world.objects.added();
+    const data::Warhead none{kWarheadBlast, 0, 100};
+    explode(world, bomb, bomb.pose.position, none, nullptr);
+    CHECK(world.objects.added() == made);
+    CHECK(hits.mapHitCount == 2);
+}
+
+TEST_CASE("hits: a building's destruction by its stages")
+{
+    World& world = freshWorld();
+    GroundObject& building = build(world, kBuilding, 1000, 2000);
+    GroundObject& far = build(world, kBuilding, 1000 + (50 + 20) * 0x20, 2000); // at the radii: not reached
+    const uint16_t id = building.id;
+    REQUIRE(world.objects.find(id) == &building);
+
+    Mover bomb;
+    bomb.pose.position = {1000, 0, 2000};
+    const data::Warhead warhead{kWarheadPenetrating, 60, 20};
+    explode(world, bomb, bomb.pose.position, warhead, nullptr);
+    CHECK(building.health == 40);
+    CHECK(world.events.first() == nullptr);
+    explode(world, bomb, bomb.pose.position, warhead, nullptr);
+    CHECK(building.health == -20);
+    CHECK(far.health == 100);
+    CHECK(world.messages.empty()); // a building is not told
+
+    const auto runTo = [&world](uint32_t steps)
+    {
+        world.clock = 1000 + steps;
+        world.events.runDue(world);
+    };
+    uint32_t made = world.objects.added();
+    const auto newOnes = [&world, &made]
+    {
+        const uint32_t before = made;
+        made = world.objects.added();
+        return made - before;
+    };
+    runTo(1);
+    CHECK(newOnes() == 0);
+    CHECK(world.objects.find(id) == &building);
+
+    // The fire: the building out of the world, its record destroyed with its wreck's kind; its entry stays.
+    runTo(2);
+    CHECK(newOnes() == 1);
+    REQUIRE(firstEffect(world) != nullptr);
+    CHECK(firstEffect(world)->kind == 0x112);
+    CHECK(firstEffect(world)->lifetime == 0x18);
+    CHECK(firstEffect(world)->scale == 50 << 7);
+    CHECK(world.objects.find(id) == nullptr);
+    CHECK(building.id == 0);
+    CHECK((building.record.flags & 0x80) != 0);
+    CHECK(building.record.kind == kRuin);
+    CHECK(entryOf(building).kind == kBuilding);
+    CHECK(entryOf(building).object == nullptr);
+
+    // 20 steps on the plume and the explosion, 32 on the explosion once more (the original's slip).
+    runTo(21);
+    CHECK(newOnes() == 0);
+    runTo(22);
+    CHECK(newOnes() == 2);
+    REQUIRE(firstEffect(world) != nullptr);
+    CHECK(firstEffect(world)->kind == 0x106);
+    CHECK(firstEffect(world)->scale == 50 << 8);
+    const SmokePlume* plume = world.objects.first()->next()->plume();
+    REQUIRE(plume != nullptr);
+    CHECK(plume->size == (50 << 5) >> 2);
+    CHECK(plume->age == 0x10);
+    CHECK(plume->pose.position.x == 1000);
+    runTo(54);
+    CHECK(newOnes() == 1);
+    CHECK(firstEffect(world)->kind == 0x106);
+
+    // 32 on the wreck; then nothing more.
+    CHECK(entryOf(building).kind == kBuilding);
+    runTo(86);
+    CHECK(newOnes() == 0);
+    CHECK(entryOf(building).kind == kRuin);
+    CHECK(world.events.first() == nullptr);
+    CHECK(stores().ground.passingCount == 0);
+}
+
+TEST_CASE("hits: the map's own house, without a wreck, and an incendiary's wait")
+{
+    World& world = freshWorld();
+    MapCells& cells = stores().ground.cells;
+    cells.addObject(kHouse, {1000, 0, 2000}, 0, 0);
+    CellList& list = *cells.cell(0, 0, true);
+    REQUIRE(list.count == 1);
+
+    Mover bomb;
+    bomb.pose.position = {1000, 0, 2000};
+    bomb.pose.axes = core::fixed::identityAxes();
+    explode(world, bomb, bomb.pose.position, {kWarheadIncendiary, 300, 50}, nullptr);
+    CHECK(firstEffect(world)->kind == 0x111);
+    REQUIRE(world.events.first() != nullptr);
+    // A ground object of its own while its destruction runs.
+    CHECK(cells.entry(list, 0).object != nullptr);
+    CHECK(cells.entry(list, 0).object->health == -200);
+    CHECK(static_cast<const DestructionEvent*>(world.events.first())->stage == DestructionEvent::kWait);
+    // 24 steps, the fire, 20, the plume and the explosion, 32, the explosion, 32: gone.
+    world.clock = 1000 + 2 + 24 + 20 + 32 + 31;
+    for (int i = 0; i < 5; ++i)
+    {
+        world.events.runDue(world);
+        ++world.clock;
+    }
+    world.clock += 200;
+    for (int i = 0; i < 5; ++i)
+    {
+        world.events.runDue(world);
+        world.clock += 40;
+    }
+    CHECK(world.events.first() == nullptr);
+    CHECK(list.count == 0);
+    CHECK(stores().ground.passing[0].holds == 0); // its slot free again
+}
+
+TEST_CASE("hits: a runway hit is busy for a while")
+{
+    for (const data::MissionVersion version : {data::MissionVersion::FM10, data::MissionVersion::FM15})
+    {
+        World& world = freshWorld(version);
+        GroundObject& runway = build(world, kRunway, 0, 0);
+        const int32_t slot = world.airfields.nearest(runway.pose.position);
+        REQUIRE(slot >= 0);
+        Mover bomb;
+        explode(world, bomb, bomb.pose.position, {kWarheadPenetrating, 200, 20}, nullptr);
+        CHECK(runway.health == 4800);
+        CHECK(world.airfields.slot(static_cast<size_t>(slot)).busyUntil ==
+              1000 + (version == data::MissionVersion::FM10 ? 0xF00 : 0x2580));
+    }
+}
+
+TEST_CASE("hits: the smoke plume's ends")
+{
+    World& world = freshWorld();
+    SmokePlume plume;
+    plume.makeAt(world, {1, 2, 3}, 400, SmokePlume::kAgeEnd - 2);
+    CHECK(plume.size == 100);
+    CHECK(plume.pose.position.z == 3);
+    CHECK(plume.flags == kObjectSteps);
+    CHECK(plume.step(world) == StepResult::Going);
+    CHECK(plume.step(world) == StepResult::Finished);
+
+    // One that follows an object: as long as it is in the world.
+    Mover aircraft;
+    aircraft.flags = kObjectAlive;
+    plume.makeFollowing(world, &aircraft, -8);
+    CHECK(plume.size == -2);
+    CHECK(plume.age == 0);
+    CHECK(plume.step(world) == StepResult::Going);
+    aircraft.flags = 0;
+    CHECK(plume.step(world) == StepResult::Finished);
+}
+
+TEST_CASE("hits: a world without the hits' store counts what it does not keep")
+{
+    World& world = freshWorld();
+    world.hitStore = nullptr;
+    GroundObject& house = build(world, kHouse, 0, 0);
+    Mover bomb;
+    bomb.kind = kBomb;
+    explode(world, bomb, bomb.pose.position, {kWarheadBlast, 500, 20}, nullptr);
+    CHECK(house.health == -400);
+    CHECK(world.hitsNotKept == 2);
+    CHECK(world.destructionsNotMade == 1);
+    CHECK(world.events.first() == nullptr);
+}

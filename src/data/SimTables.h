@@ -28,6 +28,7 @@ inline constexpr uint32_t kSideKindsAddress = 0x465918;      // three tables of 
 inline constexpr uint32_t kCloudGeneratorAddress = 0x47BAA0; // the clouds' generator's state before any flight
 inline constexpr uint32_t kCloudKindsAddress = 0x47BA80;     // 8 object kinds a cloud is drawn from
 inline constexpr uint32_t kSmokeOffsetsAddress = 0x4638C8;   // the T key's two smoke trails' offsets, 8 bytes apart
+inline constexpr uint32_t kCollisionPointsAddress = 0x4638D8; // the player's five collision points, 6 bytes each
 
 // The player's flight model's tables and its state before any flight (.claude/docs/flight-model.md).
 inline constexpr uint32_t kSwitchEffectsAddress = 0x463868;  // 4 parts' {drag, lift, pitch moment} at full travel
@@ -400,6 +401,8 @@ struct SimTables
     std::array<uint32_t, kCloudKinds> cloudKinds{};
     // Where the T key's two smoke trails follow the player's aircraft, in its axes (world units: x, y, z of 16 bits).
     std::array<core::fixed::Vector3s, 2> smokeOffsets{};
+    // The points of the player's aircraft the collision check moves against the other objects' boxes, in its axes.
+    std::array<core::fixed::Vector3s, 5> collisionPoints{};
     FlightModelTables flight{};
     WeatherRecord atmosphere{}; // the atmosphere of a flight without a weather record
     std::array<FrameLevel, kFrameLevels> frameLevels{};

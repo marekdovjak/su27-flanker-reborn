@@ -7,6 +7,7 @@
 #include "core/Pose.h"
 #include "data/Mission.h"
 #include "sim/Aircraft.h"
+#include "sim/Collision.h"
 #include "sim/Controls.h"
 #include "sim/Effect.h"
 #include "sim/Engines.h"
@@ -306,6 +307,7 @@ public:
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held
     Autopilot autopilot;
     Controls controls;
+    Collision collision;   // what it meets: another object, the ground, an object on it
     Navigation navigation; // the master mode НАВ's computer (avionics.md "The navigation")
     uint32_t hudSymbols = 0; // what the avionics ask the HUD to show (HudSymbol)
     PlayerDecoys decoys;     // the decoys left (Q)

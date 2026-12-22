@@ -391,7 +391,24 @@ void PlayerAircraft::masterModeButton(World& world)
 
 int32_t PlayerAircraft::update(World& world)
 {
-    // (The collision check: with the collisions, M6.)
+    // The collision check at its countdown: a moving object met (it is looked for no more), or the ground or an object
+    // on it; the flight is over. (The crash's explosion: M6d.)
+    collision.countdown = static_cast<int16_t>(collision.countdown - 1);
+    if (collision.countdown <= 0)
+    {
+        const CollisionHit hit = collision.check(world, *this);
+        if (hit == CollisionHit::Object)
+        {
+            collision.flags = static_cast<uint8_t>(collision.flags & ~kCollideObjects);
+            world.flightEnd = kFlightMidAir;
+            return 2;
+        }
+        if (hit != CollisionHit::None)
+        {
+            world.flightEnd = kFlightCollided;
+            return 2;
+        }
+    }
     const int32_t checkIn = groundCheckIn;
     groundCheckIn = sub(groundCheckIn, 1);
     if (checkIn <= 0)

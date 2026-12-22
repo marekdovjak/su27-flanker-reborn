@@ -57,6 +57,8 @@ public:
     // The slot's runway claimed for `steps` steps when its time has come and no moving object is within kRunwayClear
     // of its touchdown below kRunwayClearHeight; false while it is busy.
     bool claimRunway(World& world, size_t slot, int32_t steps);
+    // The slot's runway hit: busy for `steps` steps from `clock`, whatever it was before.
+    void holdRunway(size_t slot, uint32_t clock, int32_t steps);
     // The slot of the airfield nearest to the point when the point is nearer to it than kNearEnough, else -1.
     int32_t nearestWithin(const core::fixed::Vector3i& point) const;
 
