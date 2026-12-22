@@ -1,0 +1,4 @@
+# GATTACK2: the demo track GATTACK2.TRK played (FM10): the ground mode at step 28, six ZAB-500 incendiaries, the lock
+# (M6c). 220: the first bomb leaves its station (M6c step 5).
+args --play GATTACK2.TRK
+until 220

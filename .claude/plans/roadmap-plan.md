@@ -992,11 +992,11 @@ channels and mounts, the AI's missile defence); M6d an aircraft hit (the player'
 destruction, the pieces, the crash, the ejection seat) and the debriefing. A track's first difference in M6c's systems
 is a `fc.*` or `nav.*` field, a weapon's or an effect's.
 
-**The reference flights** (`verification.md` "M6c's references", planned). New recordings by the developer's harness
-("Recording a reference") with the fields of `trace.md` "The avionics' and the weapons' fields" (planned), each twice;
-the tracks at 8 times the speed and once more at the normal speed (the ground point the radar screen writes and the
-sun are the picture's: the normal speed's run is the reference where 8 times differs), the live flights at the normal
-speed with the seed 1234 and the split 0:
+**The reference flights** (`verification.md` "M6c's references", recorded in step 1). New recordings by the
+developer's harness ("Recording a reference") with the fields of `trace.md` "The avionics' and the weapons' fields",
+each twice; the tracks at 8 times the speed and twice at the normal speed (the ground point the radar screen writes
+and the sun are the picture's: the normal speed's run is the reference where 8 times differs), the live flights at
+the normal speed with the seed 1234 and the split 0:
 
 | Flight | File | Mode | Steps | What it checks |
 |---|---|---|---|---|
@@ -1007,7 +1007,7 @@ speed with the seed 1234 and the split 0:
 | `GATTACK2` | `GATTACK2.TRK` | `FM10` | about 1,330 | ZAB-500 incendiaries (the destruction's stage 0), the lock |
 | `GATTACK3` | `GATTACK3.TRK` | `FM10` | about 5,310 | BRAB-25 in tens, then НАВ, the next-mode key and a landing |
 | `PINPOINT` | `PINPOINT.TRK` | `FM10` | about 1,790 | the ground radar's cursor and lock, KAB-500 and Kh-29 (aim modes 10, 3), jammer pods, an early-warning radar; quits itself |
-| `AIR6_NAV` | `AIR6.MIS` flown live | `FM15` | about 8,000 | `AIR6_ROUTE`'s take-off without the T, then the next-mode key and A: the route, the return and the landing flown by the navigation at 128 Hz |
+| `AIR6_NAV` | `AIR6.MIS` flown live | `FM15` | 4,900 | `AIR6_ROUTE`'s take-off without H and T, then the next-mode key and A: the route, the return and the landing mode's approach flown by the navigation at 128 Hz |
 | `CAS_1_LIVE` | `CAS_1.TRK` flown live | `FM15` | 3,200 | 4, the trigger at the targets (rockets, the gun), Q, E, then Ctrl+W: the weapons' 128 Hz moves |
 | `PINPOINT_LIVE` | `PINPOINT.TRK` flown live | `FM15` | 3,200 | 4, the cursor, Tab, the next weapon, the trigger: the ground radar, a KAB and a Kh-29 at 128 Hz |
 
@@ -1022,6 +1022,8 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
 
 1. **The references for M6c recorded** (the harness): the recorder writes the avionics', the stations', the weapons',
    the effects' fields and the still objects; the table's flights. Docs: `verification.md`, `trace.md`.
+   **Done** (2026-12-22): every flight twice, its pair the same but `time.ms`; the old fields unchanged; this program
+   agrees to each one's first M6c step (`verification.md` "M6c's references").
 2. **The weapons' and the avionics' tables** (`data`): the weapon types whole, warheads, motor tables, the stations'
    layouts, the radar's numbers, the approach speeds, the explosions' effects. Docs: `data.md`.
 3. **The navigation** (`sim`): НАВ's submodes, the next-mode key, the director, the autopilot's targets. Checked:

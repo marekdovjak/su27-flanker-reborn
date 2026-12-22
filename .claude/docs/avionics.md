@@ -210,8 +210,9 @@ so the scene computes them headless too (M6c step 4 for the ground point, step 9
 
 ## The trace
 
-The fields the recorder writes (`trace.md` "The avionics' and the weapons' fields", planned): every field of the
-state above under `fc.*` and `nav.*`, the master mode, the HUD's symbols.
+The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): the fire
+control's and the navigation's state under `fc.*` and `nav.*`, the master mode, the HUD's symbols, the selected weapon
+and station; this program's simulation writes them as M6c's steps land.
 
 ## Tests
 

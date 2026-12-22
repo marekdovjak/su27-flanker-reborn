@@ -193,8 +193,10 @@ the crash's explosion (`KVOTCHUR`'s step 1,857), the ejection seat, the debriefi
 
 ## The trace
 
-The fields the recorder writes (`trace.md` "The avionics' and the weapons' fields", planned): every weapon's,
-effect's and plume's state as object fields, the stations, the decoys, the still objects' health.
+The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): every weapon's,
+effect's and plume's state and every object's ECM byte as object fields, an aircraft's stations, the player's decoys,
+the still objects (their health) and the hits and craters the explosions keep on the map; this program's simulation
+writes them as M6c's steps land.
 
 ## Tests
 
