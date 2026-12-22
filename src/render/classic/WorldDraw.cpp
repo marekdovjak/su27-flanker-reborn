@@ -267,6 +267,35 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
     return result;
 }
 
+// ---- the cells the flight changed ----
+
+const scene::DrawnCell* WorldDraw::changedCell(uint16_t z, uint16_t x) const
+{
+    for (const scene::DrawnCell& cell : view_->cells)
+    {
+        if (cell.z == z && cell.x == x)
+        {
+            return &cell;
+        }
+    }
+    return nullptr;
+}
+
+bool WorldDraw::changedInSubBlock(uint16_t z, uint16_t x) const
+{
+    const uint16_t cornerZ = data::mapBlockCorner(z, data::MapLevel::SubBlock);
+    const uint16_t cornerX = data::mapBlockCorner(x, data::MapLevel::SubBlock);
+    for (const scene::DrawnCell& cell : view_->cells)
+    {
+        if (data::mapBlockCorner(cell.z, data::MapLevel::SubBlock) == cornerZ &&
+            data::mapBlockCorner(cell.x, data::MapLevel::SubBlock) == cornerX)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ---- the sky ----
 
 void WorldDraw::drawSky()
@@ -665,7 +694,13 @@ void WorldDraw::drawTileTree(int32_t visible)
         subBlock_ = blocks_.subBlock(blockZ_, blockX_);
         if (subBlock_ == nullptr)
         {
-            return;
+            // A sub-block the map has not, but where the flight put an object, is held as an empty one (the
+            // original shares its blocks' cache with the simulation).
+            if (!changedInSubBlock(blockZ_, blockX_))
+            {
+                return;
+            }
+            subBlock_ = &emptySubBlock_;
         }
         if (!subBlock_->tile().present())
         {
@@ -689,7 +724,7 @@ void WorldDraw::drawTileTree(int32_t visible)
         // The cell's tile, then its objects (one catch around both: a fault in the tile leaves the objects out).
         if (!here.tile.present() || drawTile(here.tile))
         {
-            drawCellObjects(here);
+            drawCellObjects(here, changedCell(blockZ_, blockX_));
         }
         if ((static_cast<uint16_t>(c.flags) & kFlagGroundDots) == 0)
         {

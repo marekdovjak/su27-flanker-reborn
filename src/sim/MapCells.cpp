@@ -194,6 +194,7 @@ int32_t MapCells::add(CellList& list, uint16_t kind, int16_t z, int16_t x, int16
     e.object = nullptr;
     e.health = kinds_ != nullptr ? kindOf(*kinds_, kind).health : int16_t{0};
     list.count = static_cast<int16_t>(list.count + 1);
+    list.changed = true;
     return list.next;
 }
 
@@ -205,6 +206,7 @@ void MapCells::remove(CellList& list, int32_t index)
         e.kind = 0;
         e.object = nullptr;
         list.count = static_cast<int16_t>(list.count - 1);
+        list.changed = true;
     }
 }
 
@@ -265,6 +267,7 @@ void MapCells::applyHit(const fixed::Vector3i& at, int16_t damage, int16_t radiu
                     continue;
                 }
                 e.health = static_cast<int16_t>(e.health - damage);
+                list->changed = true;
                 if (e.health > 0)
                 {
                     continue;

@@ -192,6 +192,48 @@ constexpr const char* kMarkFragment = REBORN_FRAGMENT_PRECISION "uniform sampler
                                                                 "vec2((floor(index + 0.5) + 0.5) / 256.0, 0.5));\n"
                                                                 "}\n";
 
+// A trail's ribbon: its colour a frame index; the smooth look translucent by the pattern's share (continuous along
+// the trail), the flat look the piece's pattern by the target's pixels (4 x 4, clear bits transparent).
+constexpr const char* kTrailAttributes[] = {"position", "info"};
+constexpr const char* kTrailVertex = "attribute vec3 position;\n"
+                                     "attribute vec3 info;\n" // the colour, the share, the pattern
+                                     "uniform mat4 projection;\n"
+                                     "uniform vec4 patterns[17];\n"
+                                     "varying float colour;\n"
+                                     "varying float share;\n"
+                                     "varying vec4 rows;\n"
+                                     "void main()\n"
+                                     "{\n"
+                                     "    gl_Position = projection * vec4(position, 1.0);\n"
+                                     "    colour = info.x;\n"
+                                     "    share = info.y;\n"
+                                     "    rows = patterns[int(info.z + 0.5)];\n"
+                                     "}\n";
+constexpr const char* kTrailFragment =
+    REBORN_FRAGMENT_PRECISION "uniform sampler2D palette;\n"
+                              "uniform vec4 look;\n" // smooth (1) or flat (0), the target's height
+                              "varying float colour;\n"
+                              "varying float share;\n"
+                              "varying vec4 rows;\n"
+                              "void main()\n"
+                              "{\n"
+                              "    vec3 c = texture2D(palette, vec2((floor(colour + 0.5) + 0.5) / 256.0, 0.5)).rgb;\n"
+                              "    float alpha = share;\n"
+                              "    if (look.x < 0.5)\n"
+                              "    {\n"
+                              "        float column = mod(floor(gl_FragCoord.x), 4.0);\n"
+                              "        float row = mod(look.y - 1.0 - floor(gl_FragCoord.y), 4.0);\n"
+                              "        vec4 at = vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)));\n"
+                              "        float bits = floor(dot(rows, at) + 0.5);\n"
+                              "        if (mod(floor(bits / exp2(column)), 2.0) < 0.5)\n"
+                              "        {\n"
+                              "            discard;\n"
+                              "        }\n"
+                              "        alpha = 1.0;\n"
+                              "    }\n"
+                              "    fragmentColour = vec4(c, alpha);\n"
+                              "}\n";
+
 #undef REBORN_FRAGMENT_PRECISION
 
 // Desktop GL's switch for gl_PointSize (OpenGL ES always has it).
@@ -200,6 +242,7 @@ constexpr GLenum kProgramPointSize = 0x8642;
 constexpr float kLayerShare = 1.0f / 2048.0f;
 constexpr float kShadowLayers = 3.0f;
 constexpr size_t kMarkFloats = 5;
+constexpr size_t kTrailFloats = 6;
 
 const void* offsetPointer(size_t bytes)
 {
@@ -214,7 +257,9 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     const Functions& f = functions;
     program_ = makeProgram(f, kModelVertex, kModelFragment, kModelAttributes, 5, log, logSize);
     markProgram_ = program_ == 0 ? 0 : makeProgram(f, kMarkVertex, kMarkFragment, kMarkAttributes, 2, log, logSize);
-    if (program_ == 0 || markProgram_ == 0)
+    trailProgram_ =
+        markProgram_ == 0 ? 0 : makeProgram(f, kTrailVertex, kTrailFragment, kTrailAttributes, 2, log, logSize);
+    if (program_ == 0 || markProgram_ == 0 || trailProgram_ == 0)
     {
         destroy();
         return false;
@@ -235,6 +280,11 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     markProjection_ = f.getUniformLocation(markProgram_, "projection");
     f.useProgram(markProgram_);
     f.uniform1i(f.getUniformLocation(markProgram_, "palette"), 1);
+    trailProjection_ = f.getUniformLocation(trailProgram_, "projection");
+    trailPatterns_ = f.getUniformLocation(trailProgram_, "patterns");
+    trailLook_ = f.getUniformLocation(trailProgram_, "look");
+    f.useProgram(trailProgram_);
+    f.uniform1i(f.getUniformLocation(trailProgram_, "palette"), 1);
     f.genBuffers(1, &markBuffer_);
     return true;
 }
@@ -255,11 +305,15 @@ void ObjectPainter::destroy()
     {
         f.deleteProgram(markProgram_);
     }
+    if (trailProgram_ != 0)
+    {
+        f.deleteProgram(trailProgram_);
+    }
     if (markBuffer_ != 0)
     {
         f.deleteBuffers(1, &markBuffer_);
     }
-    program_ = markProgram_ = markBuffer_ = 0;
+    program_ = markProgram_ = trailProgram_ = markBuffer_ = 0;
     meshes_.clear();
     gl_ = nullptr;
 }
@@ -340,7 +394,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                          const Light& light, GLuint paletteTexture, bool stencil)
 {
     drawn_ = 0;
-    if (gl_ == nullptr || (objects.draws().empty() && objects.marks().empty()))
+    if (gl_ == nullptr || (objects.draws().empty() && objects.marks().empty() && objects.trailVertices().empty()))
     {
         return;
     }
@@ -453,6 +507,48 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         }
     }
     flush();
+
+    // The trails, translucent: tested against the depth, not written.
+    if (!objects.trailVertices().empty())
+    {
+        f.useProgram(trailProgram_);
+        f.uniformMatrix4fv(trailProjection_, 1, kFalse, projection.data());
+        f.uniform4fv(trailPatterns_, static_cast<GLsizei>(data::kFillPatterns), patternValues_.data());
+        f.uniform4f(trailLook_, look == Look::Smooth ? 1.0f : 0.0f, static_cast<float>(camera.height), 0.0f, 0.0f);
+        f.depthMask(kFalse);
+        size_t vertices = 0;
+        const auto flushTrails = [&]()
+        {
+            if (vertices == 0)
+            {
+                return;
+            }
+            streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(vertices * kTrailFloats * sizeof(float)),
+                       markVertices_.data());
+            f.vertexAttribPointer(0, 3, kFloat, kFalse, kTrailFloats * sizeof(float), nullptr);
+            f.vertexAttribPointer(1, 3, kFloat, kFalse, kTrailFloats * sizeof(float),
+                                  offsetPointer(3 * sizeof(float)));
+            f.drawArrays(kTriangles, 0, static_cast<GLsizei>(vertices));
+            vertices = 0;
+        };
+        for (const TrailVertex& t : objects.trailVertices())
+        {
+            float* v = &markVertices_[vertices * kTrailFloats];
+            v[0] = t.at.x;
+            v[1] = t.at.y;
+            v[2] = t.at.z;
+            v[3] = t.colour;
+            v[4] = t.share;
+            v[5] = t.pattern;
+            // Whole triangles in a batch.
+            if (++vertices % 3 == 0 && (vertices + 3) * kTrailFloats > markVertices_.size())
+            {
+                flushTrails();
+            }
+        }
+        flushTrails();
+        f.depthMask(kTrue);
+    }
     f.disableVertexAttribArray(0);
     f.disableVertexAttribArray(1);
     f.bindBuffer(kArrayBuffer, 0);

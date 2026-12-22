@@ -60,6 +60,9 @@
     <ClCompile Include="..\..\src\render\classic\WorldObjects.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\render\classic\WorldTrails.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\Shading.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

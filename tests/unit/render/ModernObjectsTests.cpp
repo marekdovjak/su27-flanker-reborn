@@ -264,7 +264,7 @@ struct Shared
     // Blocks of their own (build.md "Traps": Symbian B's large blocks).
     modern::ModelMeshes& meshes = *new modern::ModelMeshes();
     modern::ModernObjects& objects = *new modern::ModernObjects();
-    scene::FrameSnapshot snapshot;
+    scene::FrameSnapshot& snapshot = *new scene::FrameSnapshot();
 };
 
 // The cases' objects on the heap, made once (their tables are large).

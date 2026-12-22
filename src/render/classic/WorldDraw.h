@@ -60,6 +60,12 @@ struct WorldView
     // The objects of the object list in its order with their drawn poses and state words; the one whose cockpit is
     // shown is not drawn (its kind 0 while the cockpit's scene is drawn).
     std::span<const scene::DrawnObject> objects{};
+    // The trails the objects name (DrawnObject::trail), the cells the flight changed with their objects and the
+    // units' state words (FrameSnapshot's).
+    std::span<const scene::DrawnTrail> trails{};
+    std::span<const scene::DrawnCell> cells{};
+    std::span<const scene::DrawnCellEntry> cellEntries{};
+    std::span<const int16_t> unitWords{};
     uint16_t hiddenId = 0;    // 0: none
     uint32_t clock = 0;       // the simulation's steps (the scene's blink slots)
     int32_t objectDetail = 3; // the cells' objects kept: the settings' (su27.ini), else FSIM.LBB's
@@ -199,7 +205,13 @@ private:
     // The objects (WorldObjects.cpp).
     void drawObjects(bool afterGround);
     void drawObject(const scene::DrawnObject& object);
-    void drawCellObjects(const data::MapCell& cell);
+    void drawCellObjects(const data::MapCell& cell, const scene::DrawnCell* changed);
+    bool drawCellObject(int16_t z, int16_t x, int16_t y, uint16_t entryKind, int16_t heading,
+                        std::span<const int16_t> states);
+    const scene::DrawnCell* changedCell(uint16_t z, uint16_t x) const;
+    bool changedInSubBlock(uint16_t z, uint16_t x) const;
+    // Trail_draw (WorldTrails.cpp).
+    void drawTrail(const scene::DrawnTrail& trail);
     void drawModelItem(const ModelItem& item, Painter& painter);
     void drawModel(const data::ModelShape& shape, const ColourSlots* colours, int32_t lod);
     void drawParts(const data::ModelShape& shape, const data::ModelFace& part, ColourSlots colours);
@@ -243,6 +255,7 @@ private:
     core::fixed::Vector3i edgeX_{};
     core::fixed::Vector3i drop_{}; // 0x200 units along the up axis
     const data::MapSubBlock* subBlock_ = nullptr;
+    data::MapSubBlock emptySubBlock_{}; // a sub-block the map has not, held by the flight's objects
 
     // Scratch.
     std::array<ScreenPoint, kClipPoints> clip_{};

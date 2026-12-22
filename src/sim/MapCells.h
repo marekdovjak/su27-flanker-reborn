@@ -31,13 +31,15 @@ struct CellEntry
     GroundObject* object = nullptr;
 };
 
-// A cell's list: its entries in the pool (`capacity` of them), those in use (`count`), where an add looks first.
+// A cell's list: its entries in the pool (`capacity` of them), those in use (`count`), where an add looks first;
+// whether the flight changed it (an add, a remove, a hit): the picture draws such a list instead of the map's.
 struct CellList
 {
     uint32_t first = 0;
     int16_t capacity = 0;
     int16_t count = 0;
     int16_t next = 0;
+    bool changed = false;
 };
 
 // The world point of a cell's centre (block coordinates z or x): the original's origin of a level-4 block.
@@ -66,6 +68,30 @@ public:
     CellEntry& entry(const CellList& list, int32_t index)
     {
         return entries_[list.first + static_cast<uint32_t>(index)];
+    }
+    const CellEntry& entry(const CellList& list, int32_t index) const
+    {
+        return entries_[list.first + static_cast<uint32_t>(index)];
+    }
+
+    // The lists the flight changed (CellList::changed), each given to `visit(blockZ, blockX, list)` with its cell's
+    // block coordinates: the sub-blocks in the order they were first asked for, a sub-block's cells in their order.
+    template <typename Visit>
+    void forEachChanged(Visit&& visit) const
+    {
+        for (size_t b = 0; b < subBlockCount_; ++b)
+        {
+            const SubBlock& block = subBlocks_[b];
+            for (size_t c = 0; c < block.cells.size(); ++c)
+            {
+                if (block.cells[c].changed)
+                {
+                    // The cell's index is (x & 3) << 2 | (z & 3) within the sub-block's corner.
+                    visit(static_cast<uint16_t>(block.z + (c & 3)), static_cast<uint16_t>(block.x + (c >> 2)),
+                          block.cells[c]);
+                }
+            }
+        }
     }
 
     // CellObjects_add: an entry of `kind` at (z, x, y) facing `heading`, its health the kind's, in the first free

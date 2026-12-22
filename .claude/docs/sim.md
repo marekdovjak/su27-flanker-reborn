@@ -39,7 +39,9 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Events.h`, `src/sim/Events.cpp` — the events by their time.
 - `src/sim/GameData.h`, `src/sim/GameData.cpp` — the game's data a flight needs, loaded once.
 - `src/sim/MapCells.h`, `src/sim/MapCells.cpp` — the map's cells and their objects as the simulation keeps them, the
-  query of the ground's objects and the nearest one, a hit on the map's objects, a crater.
+  query of the ground's objects and the nearest one, a hit on the map's objects, a crater; the cells the flight
+  changed (`CellList::changed`, `forEachChanged`: the picture draws them instead of the map's, `scene.md` "The frame
+  snapshot").
 - `src/sim/GroundObjects.h`, `src/sim/GroundObjects.cpp` — the mission's ground objects and units made from their
   records, their map cells, their steps so far, the SAM site, the target mark; the ground store that holds them.
 - `src/sim/Sensors.h`, `src/sim/Sensors.cpp` — a radar's reach, what a radar type sees, a unit's sensor's search and
@@ -268,13 +270,15 @@ a picture after each step: the original at the normal speed, where every step is
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others (1,200 slots) | a block evicted loses its cells' changes (the hits, the craters, the units' entries); a block asked for is read again from the map whether the picture had it or not | long flights over much ground; this code keeps every sub-block it read for the flight: not followed yet |
-| a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on); nothing here moves it yet (the trails drawn: M6a step 9) |
+| a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on); the pictures here draw the trails without moving it (M6a step 9, "Trails") |
 
 The drawing also writes state the steps never read (**read** 2026-12-21; **verified** 2026-12-21 that two runs at 8
 times differ there and nowhere else, `trace.md` "The other objects' fields"): an AI aircraft's drawing moves its
 switches' parts on (their travel, the clock they last moved at, the parts still moving; its modes' changes move them
 too, but read only the switches set), and a ground unit's drawing turns its antennae (its sensor's, its channels', its
-mounts': the steps only flip a launcher's missile bits and the gun's firing bit). The trace leaves these out.
+mounts': the steps only flip a launcher's missile bits and the gun's firing bit). The trace leaves these out. This
+program's pictures move copies (`scene.md` "The model's state words"): the switches' parts give the same, the
+antennae the same while their aim does not move (M6a).
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
 cockpit's needles and the sound are the picture's own, as is the outside view's camera with the mouse's look over it
@@ -673,7 +677,8 @@ reads it, in the file's order (`readUnitRecord`):
   waits its period again. **A channel's track**: its countdown counted down; at 0 or
   less (the targets, M6b) it waits `0x20` again.
 - **The picture**: a unit's state words (its sensor's antenna, its channels and mounts) for its model
-  (`scene.md` "The model's state words", M6a step 9); a ship's places for the outside view's numpad (`scene.md` "The
+  (`scene.md` "The model's state words", M6a step 9), its cell's objects taken from the flight's cells (not the map's
+  file: a mission's units are only there); a ship's places for the outside view's numpad (`scene.md` "The
   views").
 
 ## The sides' contacts
@@ -933,9 +938,11 @@ and gone), the routines against the original's over random states ("Tests"). `Tr
   trail has left the world (removed: id 0, not alive) and is not the player's smoke. One past them, or any without a
   store, is counted in `trailsNotMade` (the headless flight logs it: the flight is not the original's).
 - **The picture** (M6a step 9): drawn by the original from the ring (its width growing with the age and the place),
-  which also moves `tail` up to where it has faded ("What the simulation reads from the picture"): the snapshot will
-  need a trail's places, `head`, `tail`, its width, age, colour, width's shift, kind and `steps`' low 2 bits. Until
-  then a trail is in the snapshot as an object of kind 0, which has no model: nothing is drawn.
+  which also moves `tail` up to where it has faded ("What the simulation reads from the picture"). The snapshot takes
+  the ring read-only (`scene.md` "The frame snapshot") and the renderers draw it (`render-classic.md` "The trails");
+  the `tail` is not written back: while the trail is let go the next drawings find the same end, and the step's shift
+  of the ring (which leaves the oldest out) only runs while it is followed, when a trail as narrow as the T key's smoke
+  has not faded anywhere (a wider one, M6c's missiles' and M6d's effects', will need it).
 
 ## Live flight's branches
 

@@ -1,9 +1,204 @@
 #include "scene/FrameSnapshot.h"
 
+#include "sim/AiAircraft.h"
+#include "sim/GroundObjects.h"
+#include "sim/Trail.h"
 #include "sim/World.h"
 
 namespace reborn::scene
 {
+
+namespace
+{
+namespace x86 = core::x86;
+
+// The model's state word 0 (an aircraft's lamps): the bits its parts' visibility tests.
+constexpr uint16_t kLampChute = 0x4;
+constexpr uint16_t kLampIntact = 0x1;
+constexpr uint16_t kLampMoving = 0x10;
+constexpr uint16_t kLampDown = 0x102; // destroyed, or the pilot ejected
+// An AI aircraft's angle of attack shows (word 14) above this speed.
+constexpr int32_t kAiAlphaSpeed = 0x5A;
+// The afterburner's word: 4000 + 500 x its part's share of its travel.
+constexpr int32_t kAfterburnerWordBase = 4000;
+constexpr int32_t kAfterburnerWordRange = 500;
+// An aircraft type with a tail gunner (its turret's words 26 and 27).
+constexpr uint32_t kTypeTailGunner = 0x40;
+
+// A ground unit's antenna (Antenna_turn): it turns at most 0x100 a step since it last turned (at most 0x7F steps)
+// towards where it looks; bit 0 tracking (on), off also clears the gun's firing bit 0x200.
+constexpr uint16_t kAntennaTracking = 0x1;
+constexpr uint16_t kAntennaGunFiring = 0x200;
+constexpr uint16_t kAntennaMostSteps = 0x7F;
+constexpr int32_t kAntennaTurn = 0x100;
+constexpr int16_t kAntennaSearchPitch = 0x1C7; // where an antenna without a target looks: heading 0, this pitch
+
+// The part's travel as a share of its whole (<< 14).
+int16_t travelShare(const sim::Switches& switches, const data::SimTables& tables, size_t part)
+{
+    const int32_t whole = tables.switchTravel[part];
+    const auto q = x86::idiv(int64_t{x86::shl(int32_t{switches.travel[part]}, 14)}, whole);
+    return static_cast<int16_t>(q.quotient);
+}
+
+// Aircraft_drawState: word 0 the chute's lamp, words 4, 5, 6 and 9 the parts 0, 1, 2 and 6 as shares of their travel,
+// word 12 its number + 0x68, words 10 and 11 its side's kinds, from word 18 the stores' pylons of stations 1 on.
+void aircraftWords(const sim::World& world, const sim::Aircraft& aircraft, const sim::Switches& switches,
+                   std::array<int16_t, kModelStateWords>& states)
+{
+    const data::SimTables& tables = world.game.tables;
+    states = {};
+    states[0] = static_cast<int16_t>((switches.on & sim::Switches::kChute) != 0 ? kLampChute : 0);
+    states[4] = travelShare(switches, tables, 0);
+    states[5] = travelShare(switches, tables, 1);
+    states[6] = travelShare(switches, tables, 2);
+    states[9] = travelShare(switches, tables, 6);
+    states[12] = static_cast<int16_t>(aircraft.number + 0x68);
+    const size_t side = aircraft.side < 8 ? aircraft.side : 0;
+    states[10] = tables.sideKinds[0][side];
+    states[11] = tables.sideKinds[1][side];
+    const int16_t stations = aircraft.typeIndex < tables.aircraftTypes.size()
+                                 ? tables.aircraftTypes[aircraft.typeIndex].stationCount
+                                 : int16_t{0};
+    for (int32_t n = 1; n < stations && n < static_cast<int32_t>(aircraft.stations.station.size()) &&
+                        static_cast<size_t>(17 + n) < states.size();
+         ++n)
+    {
+        const int32_t weapon = aircraft.stations.station[static_cast<size_t>(n)].weapon;
+        const bool known = weapon >= 0 && static_cast<size_t>(weapon) < tables.weaponTypes.size() &&
+                           tables.weaponTypes[static_cast<size_t>(weapon)].present;
+        states[static_cast<size_t>(17 + n)] =
+            known ? static_cast<int16_t>(tables.weaponTypes[static_cast<size_t>(weapon)].pylonKind) : int16_t{0};
+    }
+}
+
+// |a| of a 16-bit difference as the original computes it (in 32 bits, then cut to 16).
+int32_t abs16(uint16_t a)
+{
+    const int16_t s = static_cast<int16_t>(a);
+    const int16_t sign = static_cast<int16_t>(s >> 15);
+    return static_cast<int16_t>((a ^ static_cast<uint16_t>(sign)) - static_cast<uint16_t>(sign));
+}
+
+int16_t turnTowards(int16_t from, uint16_t difference, uint16_t steps, uint16_t most)
+{
+    if (abs16(difference) < static_cast<int32_t>(most))
+    {
+        return static_cast<int16_t>(from + static_cast<int16_t>(difference));
+    }
+    if (static_cast<int16_t>(difference) < 0)
+    {
+        return static_cast<int16_t>(from + steps * -kAntennaTurn);
+    }
+    return static_cast<int16_t>(from + most);
+}
+
+// The antenna's three words written at `count`; false when they do not fit.
+bool turnAntenna(const sim::World& world, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch, bool on,
+                 std::span<int16_t> states, size_t& count)
+{
+    if (count + 3 > states.size())
+    {
+        return false;
+    }
+    const std::array<int16_t, 3> words = antennaWords(world.clock, antenna, toHeading, toPitch, on);
+    for (const int16_t word : words)
+    {
+        states[count++] = word;
+    }
+    return true;
+}
+
+// A mount's antenna (WeaponMount_drawState): with a target the aim of its gun or launcher (M6b: not yet, so it looks
+// where it searches) and on; without one heading 0, the search's pitch, off.
+bool mountWords(const sim::World& world, const sim::UnitMount& mount, std::span<int16_t> states, size_t& count)
+{
+    return turnAntenna(world, mount.antenna, 0, kAntennaSearchPitch, mount.target != 0, states, count);
+}
+
+// A fire channel's antenna (FireChannel_drawState): to its targets' aim (M6b), without them where it searches; off.
+bool channelWords(const sim::World& world, const sim::UnitChannel& channel, std::span<int16_t> states, size_t& count)
+{
+    return turnAntenna(world, channel.antenna, 0, kAntennaSearchPitch, false, states, count);
+}
+
+// A sensor's antenna (GroundSensor_drawState): where it searches, off.
+bool sensorWords(const sim::World& world, const sim::UnitSensor& sensor, std::span<int16_t> states, size_t& count)
+{
+    return turnAntenna(world, sensor.antenna, 0, kAntennaSearchPitch, false, states, count);
+}
+
+bool sideWord(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states, size_t& count)
+{
+    if (count >= states.size())
+    {
+        return false;
+    }
+    states[count++] = world.game.tables.sideKinds[2][object.side < 8 ? object.side : 0];
+    return true;
+}
+} // namespace
+
+namespace
+{
+// The map's cells the flight changed: their lists as the picture draws them (CellObjects_draw: the list's used
+// entries in order, a unit's state words by its drawState).
+void takeCells(const sim::World& world, FrameSnapshot& snapshot)
+{
+    snapshot.cellCount = 0;
+    snapshot.cellEntryCount = 0;
+    snapshot.unitWordCount = 0;
+    snapshot.cellsLeftOut = 0;
+    if (world.groundStore == nullptr)
+    {
+        return;
+    }
+    const sim::MapCells& cells = world.groundStore->cells;
+    cells.forEachChanged(
+        [&](uint16_t z, uint16_t x, const sim::CellList& list)
+        {
+            if (snapshot.cellCount == FrameSnapshot::kMaxCells ||
+                snapshot.cellEntryCount + static_cast<size_t>(list.count < 0 ? 0 : list.count) >
+                    FrameSnapshot::kMaxCellEntries)
+            {
+                ++snapshot.cellsLeftOut;
+                return;
+            }
+            DrawnCell& cell = snapshot.cells[snapshot.cellCount++];
+            cell.z = z;
+            cell.x = x;
+            cell.first = static_cast<uint32_t>(snapshot.cellEntryCount);
+            cell.count = 0;
+            int32_t left = list.count;
+            for (int32_t i = 0; i < list.capacity && left > 0; ++i)
+            {
+                const sim::CellEntry& entry = cells.entry(list, i);
+                if (entry.kind == 0)
+                {
+                    continue;
+                }
+                --left;
+                DrawnCellEntry& out = snapshot.cellEntries[snapshot.cellEntryCount++];
+                ++cell.count;
+                out.z = entry.z;
+                out.x = entry.x;
+                out.y = entry.y;
+                out.kind = entry.kind;
+                out.heading = entry.heading;
+                out.stateCount = 0;
+                out.firstState = static_cast<uint32_t>(snapshot.unitWordCount);
+                if (entry.object != nullptr)
+                {
+                    const std::span<int16_t> room(snapshot.unitWords.data() + snapshot.unitWordCount,
+                                                  snapshot.unitWords.size() - snapshot.unitWordCount);
+                    const size_t words = unitStateWords(world, *entry.object, room);
+                    out.stateCount = static_cast<uint16_t>(words);
+                    snapshot.unitWordCount += words;
+                }
+            }
+        });
+}
+} // namespace
 
 void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
                   FrameSnapshot& snapshot)
@@ -28,6 +223,8 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
     snapshot.cloudHeight = world.atmosphere.cloudHeight;
     snapshot.objectCount = 0;
     snapshot.objectsLeftOut = 0;
+    snapshot.trailCount = 0;
+    snapshot.trailsLeftOut = 0;
     for (const sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
         if (snapshot.objectCount == FrameSnapshot::kMaxObjects)
@@ -48,8 +245,55 @@ void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, ui
         out.velocity = object == &world.player ? world.player.aircraftVelocity : object->velocity;
         out.afterGround = false;
         out.states = {};
-        out.stateCount = object == &world.player ? playerStateWords(world, out.states) : uint8_t{0};
+        out.stateCount = 0;
+        out.modelTurned = false;
+        out.turnHeading = 0;
+        out.turnPitch = 0;
+        out.trail = -1;
+        if (object == &world.player)
+        {
+            out.stateCount = playerStateWords(world, out.states);
+        }
+        else if (const sim::AiAircraft* aircraft = world.asAiAircraft(object))
+        {
+            aiStateWords(world, *aircraft, out);
+        }
+        else if (const sim::Trail* trail = object->trail())
+        {
+            // A trail is drawn after the ground (World_draw's last objects: the smoke, the trails, the effects).
+            out.afterGround = true;
+            if (snapshot.trailCount == FrameSnapshot::kMaxTrails)
+            {
+                ++snapshot.trailsLeftOut;
+                continue;
+            }
+            DrawnTrail& t = snapshot.trails[snapshot.trailCount];
+            out.trail = static_cast<int16_t>(snapshot.trailCount++);
+            t.position = trail->pose.position;
+            t.kind = trail->kindFlags;
+            t.widthShift = trail->widthShift;
+            t.colour = trail->colour;
+            t.steps = trail->steps;
+            t.age = trail->age;
+            t.width = trail->width;
+            t.head = trail->head;
+            t.tail = trail->tail;
+            t.points = trail->points;
+        }
     }
+    takeCells(world, snapshot);
+}
+
+const DrawnCell* FrameSnapshot::changedCell(uint16_t z, uint16_t x) const
+{
+    for (size_t i = 0; i < cellCount; ++i)
+    {
+        if (cells[i].z == z && cells[i].x == x)
+        {
+            return &cells[i];
+        }
+    }
+    return nullptr;
 }
 
 double stepTimeUs(const FrameSnapshot& snapshot)
@@ -66,45 +310,11 @@ double stepLengthUs(const FrameSnapshot& snapshot)
 
 uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStateWords>& states)
 {
-    namespace x86 = core::x86;
     const sim::PlayerAircraft& p = world.player;
-    const data::SimTables& tables = world.game.tables;
-    const auto fraction = [&](size_t part)
-    {
-        const int32_t whole = tables.switchTravel[part];
-        const auto q = x86::idiv(int64_t{x86::shl(int32_t{p.switches.travel[part]}, 14)}, whole);
-        return static_cast<int16_t>(q.quotient);
-    };
-    states = {};
-    // The aircraft's: word 0 its lamps (the chute out: 4), the switches' parts 0, 1, 2 and 6 as fractions of their
-    // travel, its number, its side's two kinds, the stores' kinds from station 1 on.
-    uint16_t lamps = 0;
-    if ((p.switches.on & sim::Switches::kChute) != 0)
-    {
-        lamps |= 4;
-    }
-    states[4] = fraction(0);
-    states[5] = fraction(1);
-    states[6] = fraction(2);
-    states[9] = fraction(6);
-    states[12] = static_cast<int16_t>(p.number + 0x68);
-    const size_t side = p.side < 8 ? p.side : 0;
-    states[10] = tables.sideKinds[0][side];
-    states[11] = tables.sideKinds[1][side];
-    const int16_t stations =
-        p.typeIndex < tables.aircraftTypes.size() ? tables.aircraftTypes[p.typeIndex].stationCount : int16_t{0};
-    for (int32_t n = 1; n < stations && n < static_cast<int32_t>(p.stations.station.size()) &&
-                        static_cast<size_t>(17 + n) < states.size();
-         ++n)
-    {
-        const int32_t weapon = p.stations.station[static_cast<size_t>(n)].weapon;
-        const bool known = weapon >= 0 && static_cast<size_t>(weapon) < tables.weaponTypes.size() &&
-                           tables.weaponTypes[static_cast<size_t>(weapon)].present;
-        states[static_cast<size_t>(17 + n)] =
-            known ? static_cast<int16_t>(tables.weaponTypes[static_cast<size_t>(weapon)].pylonKind) : int16_t{0};
-    }
+    aircraftWords(world, p, p.switches, states);
     // The player's: moving and intact (ejected: moving and down), the controls, the leading edge, the engine, the
     // angle of attack, the Mach number.
+    uint16_t lamps = static_cast<uint16_t>(states[0]);
     if ((p.cockpit & sim::kCockpitEjected) != 0)
     {
         lamps |= 0x112;
@@ -123,6 +333,152 @@ uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStat
     states[15] = p.regime == 0 ? p.alpha : int16_t{0x400};
     states[17] = p.mach;
     return static_cast<uint8_t>(kModelStateWords);
+}
+
+void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, DrawnObject& object)
+{
+    const data::SimTables& tables = world.game.tables;
+    // The drawing moves the switches' parts on to the clock (Switches_advance) before it reads them.
+    sim::Switches switches = aircraft.switches;
+    switches.advance(world.clock, tables.switchTravel);
+    std::array<int16_t, kModelStateWords>& states = object.states;
+    aircraftWords(world, aircraft, switches, states);
+    uint16_t lamps = static_cast<uint16_t>(states[0]);
+    if (aircraft.speed != 0)
+    {
+        lamps = static_cast<uint16_t>(lamps | kLampMoving); // its low byte
+    }
+    if ((aircraft.flags & sim::kObjectTarget) != 0)
+    {
+        lamps = static_cast<uint16_t>(lamps | kLampIntact);
+    }
+    else
+    {
+        lamps = static_cast<uint16_t>(lamps | kLampDown);
+    }
+    states[0] = static_cast<int16_t>(lamps);
+    states[1] = static_cast<int16_t>(-static_cast<int16_t>(x86::shl(int32_t{aircraft.rates.x}, 3)));
+    states[2] = static_cast<int16_t>(
+        -static_cast<int16_t>(static_cast<int16_t>(x86::shl(int32_t{aircraft.rates.z}, 5)) + aircraft.alpha));
+    states[3] = static_cast<int16_t>(x86::shl(int32_t{aircraft.rates.y}, 6));
+    const int32_t burnerTravel = x86::mul(int32_t{switches.travel[5]}, kAfterburnerWordRange);
+    const auto burner = x86::idiv(int64_t{burnerTravel}, int32_t{tables.switchTravel[5]});
+    states[13] = static_cast<int16_t>(static_cast<int16_t>(burner.quotient) + kAfterburnerWordBase);
+    states[16] = travelShare(switches, tables, 4);
+    states[14] = aircraft.speed > kAiAlphaSpeed ? aircraft.alpha : int16_t{0};
+    states[15] = aircraft.alpha;
+    states[17] = aircraft.mach;
+    // A tail gunner with rounds: its turret turned to a target behind it (M6b: none yet), else straight back.
+    const uint32_t typeFlags =
+        aircraft.typeIndex < tables.aircraftTypes.size() ? tables.aircraftTypes[aircraft.typeIndex].flags : 0u;
+    if ((typeFlags & kTypeTailGunner) != 0 && static_cast<uint16_t>(aircraft.stations.station[0].count) != 0)
+    {
+        states[26] = 0;
+        states[27] = 0;
+    }
+    object.stateCount = static_cast<uint8_t>(kModelStateWords);
+    // The model turned by the sideslip, then the angle of attack.
+    object.modelTurned = true;
+    object.turnHeading = aircraft.beta;
+    object.turnPitch = aircraft.alpha;
+}
+
+std::array<int16_t, 3> antennaWords(uint32_t clock, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch,
+                                    bool on)
+{
+    sim::Antenna turned = antenna;
+    uint16_t steps = static_cast<uint16_t>(static_cast<int16_t>(clock) - turned.clock);
+    if (steps > kAntennaMostSteps - 1)
+    {
+        steps = kAntennaMostSteps;
+    }
+    const uint16_t most = static_cast<uint16_t>(steps * kAntennaTurn);
+    uint16_t d = static_cast<uint16_t>((toHeading - turned.heading) & 0x3FFF);
+    if (d > 0x2000)
+    {
+        d = static_cast<uint16_t>(d + 0xC000);
+    }
+    turned.heading = turnTowards(turned.heading, d, steps, most);
+    d = static_cast<uint16_t>(toPitch - turned.pitch);
+    turned.pitch = turnTowards(turned.pitch, d, steps, most);
+    if (on)
+    {
+        turned.bits = static_cast<uint16_t>(turned.bits | kAntennaTracking);
+    }
+    else
+    {
+        turned.bits = static_cast<uint16_t>(turned.bits & ~(kAntennaTracking | kAntennaGunFiring));
+    }
+    return {static_cast<int16_t>(turned.bits), turned.heading, turned.pitch};
+}
+
+size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states)
+{
+    using sim::GroundClass;
+    size_t count = 0;
+    bool fits = true;
+    switch (object.unitClass)
+    {
+    case GroundClass::Combat:
+        // Every mount's, the sensor's, every channel's that holds more than one target, the side's, three zeros.
+        for (uint16_t i = 0; i < object.mountCount && fits; ++i)
+        {
+            fits = mountWords(world, world.unitMount(object.firstMount + i), states, count);
+        }
+        fits = fits && sensorWords(world, object.sensor, states, count);
+        for (uint16_t i = 0; i < object.channelCount && fits; ++i)
+        {
+            const sim::UnitChannel& channel = world.unitChannel(object.firstChannel + i);
+            if (channel.slots > 1)
+            {
+                fits = channelWords(world, channel, states, count);
+            }
+        }
+        fits = fits && sideWord(world, object, states, count);
+        for (int i = 0; i < 3 && fits; ++i)
+        {
+            fits = count < states.size();
+            if (fits)
+            {
+                states[count++] = 0;
+            }
+        }
+        break;
+    case GroundClass::Launcher:
+        fits = object.mountCount > 0 && mountWords(world, world.unitMount(object.firstMount), states, count) &&
+               sideWord(world, object, states, count);
+        break;
+    case GroundClass::LauncherRadar:
+    {
+        // The mount's words, then the channel's in their place but the first, which stays the mount's.
+        const size_t start = count;
+        fits = object.mountCount > 0 && object.channelCount > 0 &&
+               mountWords(world, world.unitMount(object.firstMount), states, count);
+        if (fits)
+        {
+            const int16_t first = states[start];
+            count = start;
+            fits = channelWords(world, world.unitChannel(object.firstChannel), states, count);
+            states[start] = first;
+        }
+        fits = fits && sideWord(world, object, states, count);
+        break;
+    }
+    case GroundClass::SearchRadar:
+    case GroundClass::EarlyWarningRadar:
+        fits = sensorWords(world, object.sensor, states, count) && sideWord(world, object, states, count);
+        break;
+    case GroundClass::TrackRadar:
+    case GroundClass::SearchTrackRadar:
+        // (A search-and-track radar's sensor gives no words.)
+        fits = object.channelCount > 0 && channelWords(world, world.unitChannel(object.firstChannel), states, count) &&
+               sideWord(world, object, states, count);
+        break;
+    case GroundClass::Object:
+    case GroundClass::SamSite:
+        break;
+    }
+    return fits ? count : 0;
 }
 
 bool addFrameInputs(const FrameSnapshot& s, data::FrameInputs& inputs)

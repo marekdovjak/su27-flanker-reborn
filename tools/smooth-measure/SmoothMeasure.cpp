@@ -40,6 +40,7 @@ constexpr double kUnitsPerMetre = 32.0;
 struct ObjectState
 {
     uint16_t id = 0;
+    uint32_t kind = 0; // 0: no model (a trail, drawn at its step's places, not smoothed)
     int32_t position[3] = {};
     int16_t axes[9] = {};
     int16_t velocity[3] = {}; // world units a step (an aircraft's own velocity where it has one)
@@ -95,6 +96,7 @@ bool readFlight(const std::string& path, Flight& flight, std::string& error)
         }
         index[i] = *found;
     }
+    const std::optional<size_t> kindField = field("kind");
     data::TraceCursor cursor = reader.steps();
     data::TraceStep step;
     while (cursor.next(step))
@@ -106,6 +108,8 @@ bool readFlight(const std::string& path, Flight& flight, std::string& error)
             const auto value = [&](size_t i) { return data::traceValue(fields.field(index[i]), record).asInt(); };
             ObjectState& object = objects[o];
             object.id = static_cast<uint16_t>(value(0));
+            object.kind =
+                kindField ? static_cast<uint32_t>(data::traceValue(fields.field(*kindField), record).asInt()) : 1u;
             for (size_t k = 0; k < 3; ++k)
             {
                 object.position[k] = static_cast<int32_t>(value(1 + k));
@@ -523,6 +527,7 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
             {
                 scene::DrawnObject& d = snapshot->objects[i];
                 d.id = objects[i].id;
+                d.kind = static_cast<uint16_t>(objects[i].kind);
                 d.pose = fixedPose(objects[i]);
                 d.drawn = d.pose;
                 d.velocity = {objects[i].velocity[0], objects[i].velocity[1], objects[i].velocity[2]};
@@ -628,7 +633,7 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
             previousTrueHorizon[k] = trueHorizon[k];
         }
         // Another object: its place on the screen from the subject's cockpit against the truth's (gunsight), its
-        // place relative to the subject (formation); within 3 km.
+        // place relative to the subject (formation); within 3 km; an object with a model (not a trail).
         for (size_t i = 0; i < snapshot->objectCount; ++i)
         {
             if (i == subjectIndex)
@@ -636,6 +641,10 @@ void runConfig(const Flight& flight, const std::vector<std::vector<ObjectState>>
                 continue;
             }
             const uint16_t id = snapshot->objects[i].id;
+            if (snapshot->objects[i].kind == 0)
+            {
+                continue; // a trail: its place jumps as its ring's origin moves, and it is drawn unsmoothed
+            }
             const TruePose other = truthAt(flight, id, momentSteps);
             const TruePose otherDrawn = truthAt(flight, id, drawnSteps);
             if (!other.found || !otherDrawn.found)

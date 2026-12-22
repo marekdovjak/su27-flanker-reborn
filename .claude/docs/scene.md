@@ -99,6 +99,8 @@ layout"), the frames' file (`frames.md`).
   view's command and the original's once-a-picture sun and palette against the original's own routines (Windows x86).
 - `tests/unit/fsimcode/HudOriginalTests.cpp` — the symbol's turn, the tape's label and the texts against the
   original's routines and its C library (Windows x86).
+- `tests/unit/fsimcode/AiOriginalTests.cpp` (its last case), `tests/unit/fsimcode/SensorsOriginalTests.cpp` (its last
+  case) — an AI aircraft's state words and a unit's antenna's words against the original's drawing (Windows x86).
 
 ## A picture
 
@@ -525,11 +527,19 @@ flags, the sun's height) as the picture drew with it, its refresh's step and cou
 end (**verified** 2026-12-20: the original's frames record them so). The camera's scale, half sizes and the world's
 items are the renderer's.
 
-A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0, which has no model, so nothing draws it yet.
-**Planned** (M6a step 9): the snapshot takes each trail's ring (its places, `head`, `tail`), its width, age, colour,
-width's shift, kind and its steps' low 2 bits for its drawing, which moves the trail's `tail` back in the world where
-it has faded (the simulation's ring then depends on the pictures, as the original's: `sim.md` "What the simulation
-reads from the picture").
+A trail (`sim.md` "Trails") is in the snapshot as an object of kind 0 (no model) with `trail` the index of its
+`DrawnTrail` (at most 64 a picture; more counted in `trailsLeftOut`): its position, kind, width's shift, colour, its
+steps, age and width, `head`, `tail` and its 40 places, copied as they are at the picture (`render-classic.md` "The
+trails"). The original's drawing writes the trail's `tail` back where it has faded; the snapshot keeps it read-only and
+the renderers find the same cut again (**read** 2026-12-22: the measure at a place only grows, so the latest picture's
+cut is the one found again; `sim.md` "What the simulation reads from the picture").
+
+The flight's cells (`sim.md` "The map's cells"): the cells whose object lists the flight changed (the mission's ground
+objects added, a hit, a crater; `CellList::changed`) are copied with their objects in their order (`DrawnCell`,
+`DrawnCellEntry`: the place in the cell, the kind, the heading; at most 512 cells and 4,096 objects, more counted in
+`cellsLeftOut`), a ground unit's with its state words (`unitWords`, at most 8,192 words, "The model's state words").
+The renderers draw a changed cell's objects from the snapshot instead of the map's file (`changedCell`), all of them
+as the original's cells do (the map's own cells keep the original's object detail's choice).
 
 ### The model's state words
 
@@ -551,9 +561,47 @@ object gives its model 0x1C state words, read as its colour slots by its colour 
 | 17 | the Mach number |
 | 18.. | the pylons' kinds of the stations 1 to the type's count of stations less one (0: empty) |
 
-Other objects give no words yet: theirs come with their simulation (**planned**: an AI aircraft's from its own state
-and a ground unit's from its sensor's antenna, its channels and mounts in M6a, `sim.md` "AI aircraft", "Ground objects
-and units"; the weapons' in M6c, the effects' in M6d).
+An AI aircraft (`aiStateWords`; the original's `AiAircraft_drawState`; **verified** 2026-12-22 by the original's own
+routine, "Tests"): its switches' parts first moved on to the step's clock (a copy: the simulation's own are moved on
+the same way at its next switch, and no travel is longer than the 0x50 steps a move holds, so the copy gives what the
+original's drawing leaves), then the player's words 0, 4, 5, 6, 9 to 12 and 18.. from it, and:
+
+| Word | Value |
+|---|---|
+| 0 | the chute's 4, then `0x10` when its speed is not 0, `1` when it is a target (`kObjectTarget`), else `0x102` |
+| 1 | `-(roll rate << 3)` |
+| 2 | `-((pitch rate << 5) + angle of attack)` |
+| 3 | `yaw rate << 6` |
+| 13 | the afterburner's part (5) as `travel * 500 / whole + 4000` |
+| 14 | the angle of attack when the speed is above `0x5A`, else 0 |
+| 15 | the angle of attack |
+| 16 | the part 4 `<< 14 / whole` |
+| 17 | the Mach number |
+| 26, 27 | a tail gunner's turret (its type's flag `0x40`, rounds at station 0): 0, 0 without a target (its aim at a target in M6b) |
+
+Its model is drawn turned by its sideslip (a heading's turn) and then its angle of attack (a pitch's turn) after the
+pose's composition (`modelTurned`, `turnHeading`, `turnPitch`). Not followed (M6c): the model's flag `0x20` the
+drawing clears (the stations changed, sent over the network).
+
+A ground unit (`unitStateWords`; the original's units' `drawState`; **read** 2026-12-22, each antenna's turn
+**verified** by the original's `Antenna_turn`): each antenna turned on a copy towards its aim by at most `0x100` a
+step since it last turned (at most `0x7F` steps; the heading the shortest way in 14 bits), its bit 0 set while it
+follows a target and cleared with the gun's `0x200` otherwise, its three words (bits, heading, pitch); without a
+target the aim is heading 0, pitch `0x1C7` (M6a: no unit has a target yet; the aims and the gun's bit come with M6b).
+The side's word is the third of the side's kinds' tables (`data.md` "FSIM.LBB as data") at the unit's side.
+
+| Class | Words |
+|---|---|
+| combat | every mount's antenna, the sensor's, every channel's holding more than one target, the side's, three 0 |
+| launcher | its first mount's, the side's |
+| launcher with a radar | its first channel's, the first word kept the mount's, the side's |
+| search radar, early warning | the sensor's, the side's |
+| track radar, search and track | its first channel's, the side's |
+| SAM site, plain object | none |
+
+The original's drawing writes the turned antennae back; the copies give the same words while the aim does not move
+(M6a). With M6b's aims the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
+or the same stateless turn from the last picture's state.
 
 ## Tests
 
@@ -583,6 +631,16 @@ and units"; the weapons' in M6c, the effects' in M6d).
   places, every pixel of the canvas the cockpit's at its place (the edges between them continuing, a picture's gap
   undrawn, the world above the sides); moved with the pan; nothing without a cockpit, with a damaged picture or too
   little room.
+- `tests/unit/fsimcode/AiOriginalTests.cpp` "the AI aircraft's state words for its model" (Windows x86, with the
+  game): 200,000 random AI aircraft (every type and version, switches on their way and the clock up to 0x60 steps on
+  or a little back, random stores, speed, rates, flags, number and side) drawn by the original's
+  `AiAircraft_drawState` into an item with random axes: the count and all 0x1C words, the item's axes after the
+  model's turn and the switches the drawing moved on the same as `aiStateWords` and `Switches::advance` (**verified**
+  2026-12-22).
+- `tests/unit/fsimcode/SensorsOriginalTests.cpp` "a unit's antenna turned for its model" (Windows x86, with the game):
+  1,000,000 calls of the original's `Antenna_turn` (random antennae, aims, clocks within and past the 0x7F steps and
+  wrapping, on and off): the three words, the item's count and the antenna left turned the same as `antennaWords`
+  (**verified** 2026-12-22).
 - `tests/unit/fsimcode/SunOriginalTests.cpp` (Windows x86, with the game): 1,000,000 calls of the original's
   `UpdateSunNow` (random keys, clocks, countdowns, camera flags, fades, glares, cockpit lights, game colours), the
   palette's routines captured: the time of day's results, the cockpit's light and its pictures' remaps, the fade, the

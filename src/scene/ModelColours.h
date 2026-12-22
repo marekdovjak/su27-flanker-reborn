@@ -95,4 +95,24 @@ inline bool colourLit(uint16_t colour, uint8_t levelFlags)
 // >> 15 (signed).
 int32_t drawRandom(uint32_t& seed, int32_t range);
 
+// The colour word a trail of the colour is shaded as (flat, Trail_draw): 7 and 15 a white, 12 and 9 the T key's
+// smoke's two, 8 a grey; any other the colour itself.
+inline uint16_t trailShade(uint8_t colour)
+{
+    switch (colour)
+    {
+    case 0xF:
+    case 7:
+        return 0xF0F;
+    case 0xC:
+        return 0xE04;
+    case 9:
+        return 0xE01;
+    case 8:
+        return 0xB0F;
+    default:
+        return colour;
+    }
+}
+
 } // namespace reborn::scene

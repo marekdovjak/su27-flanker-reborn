@@ -149,6 +149,7 @@
     <ClInclude Include="..\..\src\render\classic\WorldDraw.h" />
     <ClCompile Include="..\..\src\render\classic\WorldDraw.cpp" />
     <ClCompile Include="..\..\src\render\classic\WorldObjects.cpp" />
+    <ClCompile Include="..\..\src\render\classic\WorldTrails.cpp" />
     <ClInclude Include="..\..\src\render\classic\Shading.h" />
     <ClCompile Include="..\..\src\render\classic\Shading.cpp" />
     <ClInclude Include="..\..\src\render\classic\OverlayDraw.h" />

@@ -2,7 +2,7 @@
 // mesh in buffers of its own (built once), and each picture's draws (ModernObjects) in a depth pass: the faces with
 // the z-buffer, each corner's shade from the draw's colour entries and the frame's palette (continuous between a
 // ramp's shades in the smooth look, its steps in the flat one), the patterns, the lines, the light points, the
-// shadows (translucent, or the original's pattern in the flat look), the marks.
+// shadows (translucent, or the original's pattern in the flat look), the marks, the trails.
 #pragma once
 
 #include "data/PictureTables.h"
@@ -73,6 +73,8 @@ private:
     gl::GLuint markProgram_ = 0;
     gl::GLint markProjection_ = -1;
     gl::GLuint markBuffer_ = 0;
+    gl::GLuint trailProgram_ = 0;
+    gl::GLint trailProjection_ = -1, trailPatterns_ = -1, trailLook_ = -1;
     std::array<float, 4 * data::kFillPatterns> patternValues_{};
     ModelMeshes meshes_;
     std::array<Buffers, kMaxBuffers> buffers_{};

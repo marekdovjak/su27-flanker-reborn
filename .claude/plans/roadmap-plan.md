@@ -150,6 +150,9 @@ _Last updated: 2026-12-19_
 - **M6a step 8 — trails**: ✅ Done (2026-12-22). The trail object, its step and origin, its store; the T key's smoke;
   `AIR6_ROUTE` whole; x86 agree. Missiles' and engines' trails with M6c, M6d; drawn in step 9. `sim.md` "Trails".
   With step 4 merged `SHIP1` agrees to 694 and `SWEEP1` to 70, their AI aircraft included (M6c's first).
+- **M6a step 9 — the picture of the world**: ✅ Done (2026-12-22). The AI's and the units' state words (x86 agree), the
+  trails (classic exact: `frame-AIR6_ROUTE-outside` 950 → 0), the mission's ground units from the flight's cells in
+  both renderers; `modern-agree-*` for the four live views; prediction stays (AI 0.03 m). `scene.md`, `render-*.md`.
 
 ## M0: the Symbian question
 

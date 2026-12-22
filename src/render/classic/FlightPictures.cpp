@@ -614,6 +614,10 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
     view.cloudLayer = world.cloudLayer;
     view.cloudHeight = world.atmosphere.cloudHeight;
     view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
+    view.trails = std::span<const scene::DrawnTrail>(snapshot_->trails.data(), snapshot_->trailCount);
+    view.cells = std::span<const scene::DrawnCell>(snapshot_->cells.data(), snapshot_->cellCount);
+    view.cellEntries = std::span<const scene::DrawnCellEntry>(snapshot_->cellEntries.data(), snapshot_->cellEntryCount);
+    view.unitWords = std::span<const int16_t>(snapshot_->unitWords.data(), snapshot_->unitWordCount);
     view.hiddenId = snapshot_->view == scene::ViewKind::Cockpit ? scene_->views.subjectId : uint16_t{0};
     view.clock = world.clock;
     view.objectDetail = objectDetail_;

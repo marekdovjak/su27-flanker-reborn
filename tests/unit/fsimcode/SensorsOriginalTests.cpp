@@ -1,8 +1,10 @@
 // sim's sensors against the original's own routines, run from the player's FSIM.LBB (Windows x86, with the game folder
 // given to CMake as REBORN_GAME_DIR; without it the case says so and passes): a radar's reach by the target's size,
 // aspect and jamming over millions of targets (.claude/docs/sim.md "A sensor's search"); a unit's sensor made, by the
-// file's version (.claude/docs/sim.md "Ground objects and units"). The target is passed as the original's object: its
-// kind at 0x7F, its axes at 0x13, its ECM at 0x8C; the kinds' half lengths in its table.
+// file's version (.claude/docs/sim.md "Ground objects and units"); a unit's antenna turned for its model (scene's
+// antennaWords, scene.md "The model's state words"). The target is passed as the original's object: its kind at 0x7F,
+// its axes at 0x13, its ECM at 0x8C; the kinds' half lengths in its table.
+#include "scene/FrameSnapshot.h"
 #include "sim/GroundObjects.h"
 #include "sim/Sensors.h"
 #include "sim/World.h"
@@ -231,5 +233,82 @@ TEST_CASE("original: a unit's sensor made, by the file's version")
     std::memcpy(image.bytesAt(kRadarTypes), saved.data(), saved.size());
     std::memcpy(image.bytesAt(kFormatVersion), &savedVersion, 4);
     MESSAGE("sensors made: " << calls << " calls, " << differences << " differences");
+    CHECK(differences == 0);
+}
+
+// A unit's antenna turned for its model (scene's antennaWords against Antenna_turn): the antenna, its target's heading
+// and pitch, on or off, the simulation's clock some steps on (wrapping at 16 bits); its three words in the item, the
+// count moved on by 3, the antenna left turned with the gun's bit cleared.
+TEST_CASE("original: a unit's antenna turned for its model")
+{
+    if (!original().error.empty())
+    {
+        MESSAGE("skipped: " << original().error);
+        return;
+    }
+    constexpr uint32_t kAntennaTurn = 0x457800; // thiscall (item*, heading, pitch, on)
+    constexpr size_t kItemStateCount = 0x28;
+    constexpr size_t kItemStates = 0x2A;
+    OriginalImage& image = original().image;
+    Random random;
+    uint64_t differences = 0;
+    uint64_t calls = 0;
+    for (int n = 0; n < 1000000; ++n)
+    {
+        sim::Antenna antenna;
+        antenna.bits = static_cast<uint16_t>(random.next());
+        antenna.heading = n % 3 == 0 ? static_cast<int16_t>(random.next() & 0x3FFF) : random.anyShort();
+        antenna.pitch = n % 3 == 0 ? static_cast<int16_t>(random.next() % 0x800) : random.anyShort();
+        antenna.clock = random.anyShort();
+        const int32_t later = antenna.clock + static_cast<int32_t>(random.next() % 300);
+        const uint32_t clock = n % 4 == 0 ? random.next() : static_cast<uint32_t>(later);
+        const int16_t toHeading = n % 2 == 0 ? int16_t{0} : random.anyShort();
+        const int16_t toPitch = n % 2 == 0 ? int16_t{0x1C7} : random.anyShort();
+        const bool on = random.next() % 2 == 0;
+        // The original's antenna and an item with some words already in it.
+        alignas(8) std::array<uint8_t, 8> theirs{};
+        std::memcpy(theirs.data(), &antenna.bits, 2);
+        std::memcpy(theirs.data() + 2, &antenna.heading, 2);
+        std::memcpy(theirs.data() + 4, &antenna.pitch, 2);
+        std::memcpy(theirs.data() + 6, &antenna.clock, 2);
+        alignas(8) std::array<uint8_t, kItemStates + 256> item{};
+        const int16_t before = static_cast<int16_t>(random.next() % 40);
+        std::memcpy(item.data() + kItemStateCount, &before, 2);
+        const int32_t simClock = static_cast<int32_t>(clock);
+        std::memcpy(image.bytesAt(kSimClock), &simClock, 4);
+        const std::array<uint32_t, 4> args = {static_cast<uint32_t>(reinterpret_cast<uintptr_t>(item.data())),
+                                              static_cast<uint32_t>(static_cast<int32_t>(toHeading)),
+                                              static_cast<uint32_t>(static_cast<int32_t>(toPitch)), on ? 1u : 0u};
+        const uint32_t self = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(theirs.data()));
+        const OriginalResult result = image.callThis(kAntennaTurn, self, args.data(), 4);
+        ++calls;
+        const std::array<int16_t, 3> ours = scene::antennaWords(clock, antenna, toHeading, toPitch, on);
+        int16_t count = 0;
+        std::memcpy(&count, item.data() + kItemStateCount, 2);
+        std::array<int16_t, 3> words{};
+        std::memcpy(words.data(), item.data() + kItemStates + 2 * static_cast<size_t>(before), 6);
+        uint16_t bitsAfter = 0;
+        int16_t headingAfter = 0;
+        int16_t pitchAfter = 0;
+        int16_t clockAfter = 0;
+        std::memcpy(&bitsAfter, theirs.data(), 2);
+        std::memcpy(&headingAfter, theirs.data() + 2, 2);
+        std::memcpy(&pitchAfter, theirs.data() + 4, 2);
+        std::memcpy(&clockAfter, theirs.data() + 6, 2);
+        const bool same = result.exception == 0 && words == ours && count == before + 3 &&
+                          bitsAfter == static_cast<uint16_t>(static_cast<uint16_t>(ours[0]) & ~0x200u) &&
+                          headingAfter == ours[1] && pitchAfter == ours[2] && clockAfter == static_cast<int16_t>(clock);
+        if (!same)
+        {
+            if (differences == 0)
+            {
+                MESSAGE("first difference: call " << n << ", ours " << ours[0] << " " << ours[1] << " " << ours[2]
+                                                  << ", the original's " << words[0] << " " << words[1] << " "
+                                                  << words[2]);
+            }
+            ++differences;
+        }
+    }
+    MESSAGE("antenna: " << calls << " calls, " << differences << " differences");
     CHECK(differences == 0);
 }

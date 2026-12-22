@@ -6,6 +6,7 @@
 #include "scene/ModelParts.h"
 #include "scene/ObjectModels.h"
 #include "sim/SimObject.h"
+#include "sim/Trail.h"
 
 #include <new>
 
@@ -291,9 +292,16 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     lightSizes_ = {side(0), side(data::kTerrainPointSymbol), side(kFarGlyph)};
     markSize_ = side(kFarGlyph);
 
+    trailVertexCount_ = 0;
     for (size_t i = 0; i < snapshot.objectCount; ++i)
     {
-        listObject(snapshot.objects[i], smoothed ? &motion->object(i) : nullptr, camera);
+        const scene::DrawnObject& object = snapshot.objects[i];
+        if (object.trail >= 0 && static_cast<size_t>(object.trail) < snapshot.trailCount)
+        {
+            trail(snapshot.trails[static_cast<size_t>(object.trail)], camera);
+            continue;
+        }
+        listObject(object, smoothed ? &motion->object(i) : nullptr, camera);
     }
     cellObjects(camera);
     report_.draws = static_cast<uint32_t>(drawCount_);
@@ -455,6 +463,23 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
             frame.axes[i] = Vec3{a.x / kOne, a.y / kOne, a.z / kOne};
         }
     }
+    if (object.modelTurned)
+    {
+        // An AI aircraft's model turned by its sideslip about its up axis, then by its angle of attack about its wing
+        // (its drawState, as classic's after the pose is composed).
+        const float sh = sine(object.turnHeading);
+        const float ch = cosine(object.turnHeading);
+        const Vec3 a0 = frame.axes[0];
+        const Vec3 a2 = frame.axes[2];
+        frame.axes[0] = Vec3{ch * a0.x - sh * a2.x, ch * a0.y - sh * a2.y, ch * a0.z - sh * a2.z};
+        frame.axes[2] = Vec3{ch * a2.x + sh * a0.x, ch * a2.y + sh * a0.y, ch * a2.z + sh * a0.z};
+        const float sp = sine(object.turnPitch);
+        const float cp = cosine(object.turnPitch);
+        const Vec3 b0 = frame.axes[0];
+        const Vec3 b1 = frame.axes[1];
+        frame.axes[0] = Vec3{cp * b0.x + sp * b1.x, cp * b0.y + sp * b1.y, cp * b0.z + sp * b1.z};
+        frame.axes[1] = Vec3{cp * b1.x - sp * b0.x, cp * b1.y - sp * b0.y, cp * b1.z - sp * b0.z};
+    }
     frame.origin = at;
     std::array<uint8_t, 2 * scene::kModelStateWords> bytes{};
     scene::ColourWords states;
@@ -471,6 +496,156 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     rootLod_ = lodInt;
     model(meshIndex, frame, object.stateCount == 0 ? nullptr : &states, false, item, 0);
     (void)before;
+}
+
+// A trail in this renderer's own way (render-modern.md "The trails"): the original's ribbon along the ring from its
+// newest place to where it faded (classic's end, the same widths along it), turned across the line of sight at every
+// place (not once for the whole trail), its colour the original's flat shade; in the smooth look translucent by its
+// pattern's share, continuous along it, in the flat look the original's pattern by the target's pixels per piece.
+void ModernObjects::trail(const scene::DrawnTrail& t, const ModernCamera& camera)
+{
+    constexpr int16_t kLast = static_cast<int16_t>(scene::DrawnTrail::kPoints - 1);
+    if (t.steps == 0 || t.tail == t.head || t.head < 0 || t.head > kLast || t.tail < 0 || t.tail > kLast)
+    {
+        return;
+    }
+    // Drawn within the original's reach (its transform's unit below 5: about 16 km) times the objects' multiplier.
+    const Vec3 origin = camera.relative(t.position);
+    const float reach = kTrailReach * static_cast<float>(settings_.distance == 0 ? 1u : settings_.distance);
+    if (dot(origin, origin) > reach * reach)
+    {
+        return;
+    }
+    // The places from the newest to the end, each its width's and its pattern's measures (classic's arithmetic).
+    struct Place
+    {
+        Vec3 at;
+        float half = 0.0f; // world units
+        float share = 1.0f;
+        float pattern = 0.0f;
+        bool ends = false; // a short trail's pattern ran out before it
+    };
+    std::array<Place, scene::DrawnTrail::kPoints> places{};
+    size_t count = 0;
+    const int16_t first = static_cast<int16_t>((t.steps & 3) + 1);
+    int16_t width = static_cast<int16_t>(static_cast<int16_t>(t.width) + static_cast<int16_t>(t.age));
+    int16_t measure = static_cast<int16_t>(t.age);
+    int16_t tail = t.tail;
+    const bool shortTrail = (t.kind & sim::kTrailShort) != 0;
+    for (int16_t i = t.head;;)
+    {
+        Place& place = places[count++];
+        const core::fixed::Vector3s& p = t.points[static_cast<size_t>(i)];
+        place.at = Vec3{origin.x + 8.0f * p.x, origin.y + 8.0f * p.y, origin.z + 8.0f * p.z};
+        place.half = 8.0f * static_cast<float>(static_cast<int32_t>(width) >> (t.widthShift & 0x1F));
+        int32_t pattern = shortTrail ? 0xC - (measure >> 3) : 0xE - (measure >> 4);
+        if (pattern < 1)
+        {
+            place.ends = shortTrail;
+            pattern = 1;
+        }
+        place.pattern = static_cast<float>(pattern < static_cast<int32_t>(data::kFillPatterns)
+                                               ? pattern
+                                               : static_cast<int32_t>(data::kFillPatterns) - 1);
+        place.share = patternShare(static_cast<size_t>(place.pattern));
+        const int16_t step = i == t.head ? first : int16_t{4};
+        width = static_cast<int16_t>(width + step);
+        measure = static_cast<int16_t>(measure + step);
+        if (width >= 0xF0)
+        {
+            tail = i;
+        }
+        if (tail == i || count == places.size())
+        {
+            break;
+        }
+        i = static_cast<int16_t>(i == kLast ? 0 : i + 1);
+    }
+    if (count < 2)
+    {
+        return;
+    }
+    // At least a pixel wide at its distance (a thinner ribbon falls between the pixels' centres and breaks into
+    // dashes), the smooth look's share thinned by as much as it was widened.
+    for (size_t k = 0; k < count; ++k)
+    {
+        Place& place = places[k];
+        const float depth = dot(camera.axes[2], place.at);
+        const float least = camera.pixelsY > 0.0f && depth > 0.0f ? 0.5f * depth / camera.pixelsY : 0.0f;
+        if (place.half < least)
+        {
+            place.share *= place.half / least;
+            place.half = least;
+        }
+    }
+    // The original's flat shade (classic's frame index).
+    const ShadeEntry shade = shadeEntry(*tables_, scene::trailShade(t.colour), false, static_cast<int16_t>(ambient_));
+    const float colour = entryShade(shade, ambient_, sunLight_, 0.0f, false);
+    // Across the line of sight at each place: the ribbon's direction there crossed with the way from the eye.
+    std::array<Vec3, scene::DrawnTrail::kPoints> across{};
+    for (size_t k = 0; k < count; ++k)
+    {
+        const Vec3& before = places[k == 0 ? 0 : k - 1].at;
+        const Vec3& after = places[k + 1 < count ? k + 1 : k].at;
+        const Vec3 along{after.x - before.x, after.y - before.y, after.z - before.z};
+        const Vec3& eye = places[k].at;
+        Vec3 side{along.y * eye.z - along.z * eye.y, along.z * eye.x - along.x * eye.z,
+                  along.x * eye.y - along.y * eye.x};
+        const float length = squareRoot(dot(side, side));
+        across[k] = length > 0.0f ? Vec3{side.x / length, side.y / length, side.z / length} : Vec3{};
+    }
+    for (size_t k = 0; k + 1 < count; ++k)
+    {
+        if (places[k].ends)
+        {
+            break;
+        }
+        if (trailVertexCount_ + 6 > trailVertices_.size())
+        {
+            ++report_.leftOut;
+            return;
+        }
+        const auto corner = [&](size_t at, float sign, float pattern) -> TrailVertex
+        {
+            const Place& place = places[at];
+            const Vec3& a = across[at];
+            return TrailVertex{Vec3{place.at.x + sign * place.half * a.x, place.at.y + sign * place.half * a.y,
+                                    place.at.z + sign * place.half * a.z},
+                               colour, place.share, pattern};
+        };
+        // The piece's pattern (the flat look) its first place's, as classic's.
+        const float pattern = places[k].pattern;
+        const TrailVertex a = corner(k, 1.0f, pattern);
+        const TrailVertex b = corner(k, -1.0f, pattern);
+        const TrailVertex c = corner(k + 1, -1.0f, pattern);
+        const TrailVertex d = corner(k + 1, 1.0f, pattern);
+        TrailVertex* v = &trailVertices_[trailVertexCount_];
+        v[0] = a;
+        v[1] = b;
+        v[2] = c;
+        v[3] = a;
+        v[4] = c;
+        v[5] = d;
+        trailVertexCount_ += 6;
+    }
+    ++report_.trails;
+}
+
+float ModernObjects::patternShare(size_t pattern) const
+{
+    if (tables_ == nullptr || pattern >= tables_->fillPatterns.size())
+    {
+        return 1.0f;
+    }
+    uint32_t bits = 0;
+    for (size_t r = 0; r < 4; ++r)
+    {
+        for (uint32_t b = tables_->fillPatterns[pattern][r] & 0xFu; b != 0; b >>= 1)
+        {
+            bits += b & 1u;
+        }
+    }
+    return static_cast<float>(bits) / 16.0f;
 }
 
 void ModernObjects::forgetCells()
@@ -634,6 +809,15 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             {
                 continue;
             }
+            // A cell the flight changed (the mission's ground objects, hits, craters): its objects as the flight has
+            // them, a unit's with its state words.
+            if (const scene::DrawnCell* changed =
+                    snapshot_->changedCell(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx)))
+            {
+                ++report_.cells;
+                changedCellObjects(camera, *changed, centreZ, centreX, fullMultiplier);
+                continue;
+            }
             const CellSlot& slot = cellSlot(bz, bx);
             if (!slot.present)
             {
@@ -670,7 +854,41 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
     }
 }
 
-void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier)
+void ModernObjects::changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ,
+                                       int64_t centreX, float fullMultiplier)
+{
+    for (uint32_t i = 0; i < cell.count; ++i)
+    {
+        const size_t index = size_t{cell.first} + i;
+        if (index >= snapshot_->cellEntryCount)
+        {
+            return;
+        }
+        const scene::DrawnCellEntry& entry = snapshot_->cellEntries[index];
+        const uint32_t kind = entry.kind & 0x1FF;
+        const int32_t meshIndex = meshes_->kindMesh(kind);
+        if (models_->shape(kind) == nullptr || meshIndex < 0)
+        {
+            continue;
+        }
+        CellObject object;
+        object.at = {static_cast<int32_t>(centreX + int64_t{entry.x} * 8), int32_t{entry.y} * 8,
+                     static_cast<int32_t>(centreZ + int64_t{entry.z} * 8)};
+        object.mesh = meshIndex;
+        object.kind = static_cast<uint16_t>(kind);
+        object.heading = entry.heading;
+        object.reach = reachOf(models_->kinds[kind], meshIndex);
+        std::span<const int16_t> states{};
+        if (entry.stateCount != 0 && size_t{entry.firstState} + entry.stateCount <= snapshot_->unitWordCount)
+        {
+            states = std::span<const int16_t>(snapshot_->unitWords.data() + entry.firstState, entry.stateCount);
+        }
+        cellObject(camera, object, fullMultiplier, states);
+    }
+}
+
+void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier,
+                               std::span<const int16_t> stateWords)
 {
     const core::fixed::Vector3i& c = cameraAt_;
     const uint32_t kind = object.kind;
@@ -719,7 +937,17 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     rootKind_ = kind;
     rootCell_ = true;
     rootLod_ = lodInt;
-    model(meshIndex, frame, nullptr, false, item, 0);
+    // A unit's state words (its drawState: its antennae, its side), at most the original's item's room.
+    std::array<uint8_t, 2 * scene::kUnitStateWords> bytes{};
+    scene::ColourWords states;
+    const size_t words = stateWords.size() < scene::kUnitStateWords ? stateWords.size() : scene::kUnitStateWords;
+    for (size_t i = 0; i < words; ++i)
+    {
+        bytes[2 * i] = static_cast<uint8_t>(stateWords[i]);
+        bytes[2 * i + 1] = static_cast<uint8_t>(static_cast<uint16_t>(stateWords[i]) >> 8);
+    }
+    states.bytes = std::span<const uint8_t>(bytes.data(), 2 * words);
+    model(meshIndex, frame, words == 0 ? nullptr : &states, false, item, 0);
 }
 
 ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& item)
