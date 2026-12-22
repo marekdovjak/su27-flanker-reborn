@@ -79,6 +79,7 @@ add_executable(reborn_unit_tests
   unit/scene/GlyphTraceTests.cpp
   unit/scene/GlyphTraceGameTests.cpp
   unit/scene/HudWorldTests.cpp
+  unit/scene/HudModesTests.cpp
   unit/scene/SmoothingTests.cpp
   unit/scene/ReferenceFramesGameTests.cpp
   unit/scene/OverlayFramesGameTests.cpp

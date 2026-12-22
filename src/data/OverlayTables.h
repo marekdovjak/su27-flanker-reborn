@@ -39,9 +39,22 @@ enum HudFormat : uint8_t
     kHudFormatSpeed = 4,             // the speed (km/h)
     kHudFormatHeight = 5,            // the height above the ground (below 600 m)
     kHudFormatAltitude = 7,          // the altitude
+    kHudLetterSensor = 8,            // А: a sensor on
+    kHudLetterRadarSearch = 9,       // И
+    kHudLetterEosSearch = 10,        // Т
+    kHudLetterC = 11,                // С
+    kHudLetterLaunchBlink = 12,      // ПР, blinking while the weapon can fire
+    kHudLetterLaunch = 13,           // ПР
+    kHudLetterBreakAway = 14,        // ОТВ
     kHudFormatPitch = 15,            // the pitch line's degrees
+    kHudFormatRangeScale = 16,       // the range scale's length (km)
+    kHudFormatTargetSpeed = 17,      // the target's speed (km/h)
+    kHudFormatTargetAltitude = 18,   // the target's altitude (tens of metres)
+    kHudFormatFlightTime = 20,       // the time of flight (seconds and tenths)
     kHudFormatWaypointDistance = 22, // the waypoint's distance (km and tenths)
-    kHudFormats = 23,
+    kHudFormatGunRounds = 24,        // the gun's rounds
+    kHudFormatStationRounds = 25,    // a station's weapon: its rounds and its label
+    kHudFormats = 26,
 };
 
 inline constexpr size_t kViewNames = 12;

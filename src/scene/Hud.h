@@ -1,9 +1,8 @@
 // The HUD (.claude/docs/scene.md "The HUD"): the original's head-up display drawn into the overlay as its HUD draws
 // it from hsu27hud.dat: the navigation mode's elements (the mode's name, the heading tape, the speed, the altitude or
 // the height above the ground, the pitch line, the aircraft symbol turned by the bank, the fixed symbols, the
-// waypoint's circle and distance, the route's speed and altitude, the landing's scale and cross), the letters, the
-// cross near the ground; nothing with the HUD's failure. The other master modes' own elements come with the fire
-// control (M6c): in them only the speed, the altitude, the tape and the mode's name are drawn.
+// waypoint's circle and distance, the route's speed and altitude, the landing's scale and cross), the other master
+// modes' with the fire control (HudModes.cpp), the letters, the cross near the ground; nothing with the HUD's failure.
 #pragma once
 
 #include "core/FixedMath.h"

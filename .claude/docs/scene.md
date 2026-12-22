@@ -14,8 +14,7 @@ view turned and zoomed by the mouse and by touch, the picture's own look over th
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). Not yet: the other views F3..F11 (M6e), the padlock
-and the targets (M6b, M6c), the cockpit's instruments (M6e), the HUD's weapon modes and the navigation computer's
-waypoint (M6c), the radio's messages, the drawing itself (`render-classic.md`).
+and the targets (M6b, M6c), the cockpit's instruments (M6e), the HUD's air-to-air modes (M6c), the radio's messages, the drawing itself (`render-classic.md`).
 
 ## Scope
 
@@ -54,6 +53,8 @@ layout"), the frames' file (`frames.md`).
   the HUD's inputs from the world.
 - `src/scene/Hud.h`, `src/scene/Hud.cpp` — the HUD, its tape, the aircraft symbol's turn, the heading's label; its
   world-bound parts made again from an attitude (`drawHudWorld`).
+- `src/scene/HudModes.cpp` — the HUD's parts of the master modes with the fire control, the range scale, the target's
+  data, the weapon; `src/scene/HudDraw.h` — what the HUD's two files share.
 - `src/scene/HudInputs.h` — the HUD's inputs (what the HUD's record keeps).
 - `src/scene/GlyphTrace.h`, `src/scene/GlyphTrace.cpp` — a glyph's bitmap from a font or a symbol, its outline traced
   (`pictures.md` "The glyphs traced").
@@ -83,6 +84,8 @@ layout"), the frames' file (`frames.md`).
   flight with the scene (the desktop, with the game and the frames).
 - `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
   list drawn (every platform).
+- `tests/unit/scene/HudModesTests.cpp` — the HUD's parts of the master modes on a layout the test writes (every
+  platform).
 - `tests/unit/scene/PictureDataTests.cpp` — the scene's slots, the colour words and shades, the random numbers, a
   part's visibility and commands, the bands' levels and the styles (every platform).
 - `tests/unit/scene/SmoothingTests.cpp` — the smooth motion's math on poses the tests give, the scene's slots between
@@ -346,11 +349,8 @@ original chooses.
 HUD's failure (`0x2000` of the failures). The centre moves to the HUD's `(0x13F, 0xB0)` and the clip to its box cut by
 the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In order:
 
-1. **The master mode's part** (the navigation's, mode 0; the others': **planned**, M6c step 9): the mode's
-   name from the navigation mode's (`НАВ`, `МАРШ`, `ВОЗВ`, `ПОС`); in the landing mode the sink rate's scale and its
-   mark; the aircraft symbol, the fixed lines, the boresight and, but in mode 0, the waypoint's distance; the
-   waypoint's circle at the director's bank and pitch when the symbols ask for it; the route's speed and altitude
-   when asked; the pitch line, or in the landing's last phase the landing cross (the localizer and the glide path).
+1. **The master mode's part**, and its name (`НАВ`, `МАРШ`, `ВОЗВ`, `ПОС` in the navigation mode's modes, else the master
+   mode's), below "The master modes' parts".
 2. The cross near the ground (the cockpit's flag `0x2000`).
 3. **The speed** (font 8×16, `%4d`): in the air no less than the speed of the least dynamic pressure at the air's
    density (`isqrt((0x1E << 18) / density)`), then `× 9 / 5` (km/h), less its last digit. **The altitude**: below 600
@@ -363,17 +363,43 @@ the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In o
    kept).
 5. The boresight, the fixed lines; **the aircraft symbol**: its points turned by the bank with the screen's aspect
    (below `0x2D` of angle a copy), a thick line of its width from each point to the next.
-6. The letters (font 8×16): the sensor's (blinking while locked), the radar's or the optical search's, `С`, `ПР`
-   (blinking while the weapon can fire) or `ПР` and `ОТВ`: the fire control's, none in the reference flights.
+6. **The letters** (font 8×16) at the left edge: `А` while the radar or the EOS holds a target; `И` while the radar
+   searches, else `Т` while the EOS does; `С` with the symbol `0x800`; below the centre, with the symbol `0x1000`, `ПР`
+   blinking (4 of 8 steps) while the weapon can fire outside the gun mode, else `ПР` with `0x10` and `ОТВ` with `0x100`.
 7. **The pitch line** (font 8×8): `pitch >> 5` (16 bits), the line at `y = 70 × p >> 7` and its number
    `|p| × 0x5A >> 7` (`%2d`) beside it.
-8. The weapon's time of flight (M6c); the waypoint's distance in tenths (`/ 0xC80`, `%3d.%1d`); the mode's name, its
-   five bytes drawn (the last a zero, a glyph of the font).
+8. **The range scale** (the modes with it): its bar; then, unless the mode set its length, the length chosen by the
+   distance `>> 8` (16 bits): up to 625, 1,250, 3,125, 6,250, 12,500 a scale of 5, 10, 25, 50, 100 km that long, beyond
+   them 150 km (18,750); the distance's mark on it (a value `v` at `(v << 14) / full`), the weapon's least and most range each a
+   mark while above 0, the least one beyond the scale at its end, the most one beyond it left out (the original's slip:
+   its test before keeps it from its own branch for the end). While `ПР` blinks (`0x1000`) 50 km and no distance's
+   mark. Its length in km last.
+9. **The target's data**, none while `ПР` blinks: the aspect arrow (the modes with it), a line from its place along the
+   target's aspect, its height by the screen's aspect, two short lines back from its end; the locked target's speed
+   (`× 9 / 5`, less its last digit) and altitude (`/ 0x140`, tens of metres); with the symbol `0x80` or the mode's
+   element the weapon's time of flight (`%2d.%d`, seconds and tenths).
+10. The waypoint's distance in tenths (`/ 0xC80`, `%3d.%1d`, the navigation mode); the mode's name, its five bytes
+    drawn (the last a zero, a glyph of the font).
+11. **The weapon** (every mode but the navigation) while a station is selected: a gun's rounds; else, when the station
+    it was chosen at is not 0, the rounds and the weapon's short name (`%2d %s`) 12 pixels further left, in a frame of
+    four lines with the ripple on. (The original then draws a glyph per station, which the file has not.)
+
+**The master modes' parts.** An angle is drawn at `angle × scale / 0x472`, the scale 246 pixels both ways for 6.25
+degrees. The modes but the navigation's draw from the fire control's state (`avionics.md`), copied by `hudInputs`.
+
+| Mode | What it draws of its own | Also |
+|---|---|---|
+| 0 `НАВ` | in the landing mode the sink rate's scale and its mark; the waypoint's circle at the director's bank and pitch and the route's speed and altitude when the symbols ask for them; in the landing's last phase the landing cross (the localizer and the glide path) instead of the pitch line | the aircraft symbol, the fixed lines, the boresight; the waypoint's distance but in the navigation's mode 0 |
+| 3 `ЗЕМЛЯ` | the dotted circle at the aim mark; while the radar searches a diamond at the ground radar's point, or, when either angle is beyond 500, the crossed one with each angle kept within 500 | the range scale by the distance, the weapon, the pitch line, the aircraft symbol, the fixed lines, the boresight |
+| 1 `ДВБ`, 2 `БВБ`, 4 `ФИ0`, 5 `ШЛЕМ` | **planned** (M6c step 9's next part) | |
+
+The ground mode is **verified** (2026-12-22) by every recorded cockpit frame of `CAS_1` and `PINPOINT` before their
+first releases (steps 702, 192, 722): the primitives and the pixels the same.
 
 The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation computer
 (`sim.md` "The navigation": its mode, the HUD's symbols, the director's bank and pitch, the route's speed and altitude,
-the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames);
-the fire control's but the radar searching are 0 until its modes are drawn (M6c step 9). The route's speed and altitude are written in the font the picture before
+the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames)
+and the fire control (`hudFireControl`: the sensors, the contacts, the marks, the zone, the weapon). The route's speed and altitude are written in the font the picture before
 left set: the original sets none for them, and every picture ends with the 8×8 font (the pitch line's, the status
 line's), so the overlay's list starts with it (**verified**: `AIR6`'s frame of step 80).
 

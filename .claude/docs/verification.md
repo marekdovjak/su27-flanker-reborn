@@ -413,8 +413,9 @@ the split 0.
   and its pictures end there): they join the pictures' ratchet when it flies the attacks.
 - **The tests**: `reference-<flight>`, the simulation's `sim-<flight>` and `app-sim-<flight>` ("The simulation's
   gate"); `reference-frames-<flight>` for the six frame flights, `frame-replay-<flight>` for the four above; the
-  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) only
-  before the ground mode (`frames` in `tests/tracks/`, "The simulation's gate"): only `PINPOINT`'s first frame, at step 80.
+  `unit` cases on the reference frames (the views' cameras, the 2D overlay, the modern objects' level of detail) up
+  to the first release (`until` in `tests/tracks/`, "The simulation's gate"): 8, 2 and 9 steps' frames, the ground
+  mode's HUD in them the same as the original's (**verified** 2026-12-22).
 
 ### The modern picture against classic flat
 
@@ -676,8 +677,8 @@ list) in place of the manifest's. A line `skip <a line of a noise list>` leaves 
 the original yet, beside the original's own noise; the test prints what it left out. Only with Marek's yes
 (`decisions.md`), only from its first difference on, and gone once the part is built (today `SHIP1`'s alone). A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
 inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) compare only the frames before it
-where the picture's own parts still to build come before the simulation's first difference (`CAS_1` 38, `GATTACK1` 36,
-`PINPOINT` 87: the ground mode's HUD and cursor, M6c); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
+where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 4,800
+alone); without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 

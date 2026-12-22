@@ -63,7 +63,13 @@
     <ClInclude Include="..\..\src\scene\Hud.h">
       <Filter>src\scene</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\scene\HudDraw.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
     <ClCompile Include="..\..\src\scene\Hud.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\scene\HudModes.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\scene\Overlay2D.h">
