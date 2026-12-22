@@ -459,6 +459,33 @@ attack demos. An object of kind 0 that only steps: at a point, or rising from an
 its size (`>> 2`, 16 bits), its age (below 0 a delay: the picture draws it from 0 on). A step adds 1 to the age; it is
 finished when its object has left the world, or without one at the age `0x12C0` (5 minutes).
 
+## Live flight's branches
+
+M6c step 8's audit (2026-12-22), as `sim.md` "Live flight's branches" for M6a: every place where the original's code of
+M6c's and M6d's systems (the avionics, the weapons, the effects, the hits, the destructions, the seat) asks the file's
+version. Every one was built by the steps before; none asks the player's flag (`0x20000`).
+
+| Where | What the version changes | Checked |
+|---|---|---|
+| an effect made moving without a scale ("Decoys") | from `FM11` it keeps its decoy flags only by chance | **verified**: x86 over the four versions |
+| the radar's lock taken (`avionics.md` "The radar and the EOS") | above `FM12` the direction set at once | **verified**: x86 over the four versions |
+| the radar's track (there) | above `FM11` a target beam-on puts the radar out | **verified**: x86 over the four versions; `SHOW_96` (`FM10`) |
+| a missile made ("Missiles") | above `FM12` the later motor table for two types | **verified**: x86 over the four versions |
+| a missile's target replaced by its seeker; its launch told | above `FM11` the new one told too; the message's argument the missile's id | **verified**: x86 over the four versions |
+| an aimed shell ("Shells and rockets") | from `FM11` it looks at the terrain too | **verified**: x86 over the four versions |
+| a runway hit ("Hits") | held `0xF00` steps in `FM10`, `0x2580` later | **verified**: x86 over the four versions, `HitsTests.cpp` |
+| a map cell's object in the box test and the area damage ("The collision's box test") | below `FM15` its axes turned twice | **verified**: x86 over the four versions |
+| a hit on the player (`flight-model.md` "A hit on the player") | above `FM12` its draws end at 16 | **verified**: x86 over the four versions |
+| the departure's sideslip (`flight-model.md`) | its sign from `FM11` | **verified**: x86, `FM10` and `FM15` |
+| the padlock and the view keys (`scene.md`) | the picture's alone | **verified**: the padlock by x86 over the four versions; the keys **read** |
+
+**The 128 Hz moves**: shells and rockets, bombs, missiles and effects move by the two moves of `MovingObject`, the seat
+by its own ("The ejection seat"); below `FM15` once a step after the objects, in `FM15` each 128 Hz step on the fine
+position. **Verified**: a shell's, an effect's and the seat's against the original's (x86); `CAS_1_LIVE` (rockets, the
+gun) and `PINPOINT_LIVE` (KAB-500, Kh-29) whole, the player's destruction, its pieces and seat in `SHIP1_LIVE_HIT`,
+`AIR6_NAV` whole for the navigation, which asks no version. What asks it in the opponents' choice to fire: `ai.md` "By
+the file's version".
+
 ## The trace
 
 The fields the recorder writes from M6c step 1 (`trace.md` "The avionics' and the weapons' fields"): every weapon's,

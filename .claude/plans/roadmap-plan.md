@@ -171,6 +171,8 @@ _Last updated: 2026-12-19_
   Ctrl+W; `AIR6_LANDING` and `AIR6` whole, `SWEEP1` to 689 (M6b); x86 the same. `weapons.md` "Effects".
 - **M6c step 7 — the hits on the ground**: ✅ Done (2026-12-22). The box test, the explosion, the damage,
   the destruction, the plume; called by step 5's weapons, the attack demos whole.
+- **M6c step 8 — M6c in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version was built, x86
+  the same; the three live flights whole. `weapons.md` "Live flight's branches".
 - **M6c step 9 — the picture of the weapons**: the first half done (2026-12-22): the HUD in every master mode, the helmet's
   sight, the padlock; x86 the same. `scene.md` "The HUD", "The padlock". Open: the weapons' pictures and views, sounds.
 - **M6b's steps written** (2026-12-22, below); its facts read, `ai.md`.
@@ -1120,6 +1122,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    destruction's stages, the smoke plume, the box test. Checked: the seven attack demos whole; x86. Docs: `weapons.md`.
 8. **M6c in live flight** (`sim`): its branches by the file's version and the weapons' 128 Hz moves, an audit as M6a
    step 7. Checked: `AIR6_NAV`, `CAS_1_LIVE`, `PINPOINT_LIVE` whole. Docs: `avionics.md`, `weapons.md`.
+   **Done** (2026-12-22): every branch was built, each checked by x86 but the view keys; `weapons.md` "Live flight's branches".
 9. **The picture and the sound of the weapons** (`scene`, both renderers, `audio`): the HUD's master modes, the
    helmet sight, the padlock, the weapons' and effects' state words, the sounds 10..16. Checked: the new `frame-*`,
    `modern-agree-*`, the independence tests. Docs: `scene.md`, `render-*.md`, `audio.md`.
