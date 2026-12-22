@@ -190,11 +190,11 @@ and the master warning for any of `0x76FF` ("The warnings"). What a failed syste
 **Verified** 2026-12-22 (`SHIP1` 3,308, `GATTACK4` 442, `CAS_3` 1,164: the state of that step): told that it is destroyed
 (`weapons.md` "An aircraft's destruction") the player goes into the regime 6 (`startFalling`: a roll rate of `0xCC`, no
 acceleration, alpha's and beta's targets 0) and is ejected: the controls but the throttle cleared, cockpit `0x8000` on
-and `0x800` off, the end code 4, its flight told. The regime flies it to the ground, where it crashes as any other.
+and `0x800` off, the seat (`weapons.md` "The ejection seat"), the end code 4, its flight told. The regime flies it to the ground, where it crashes as any other.
 
 ## Not yet
 
-The player's damage by parts (M6d), the ejection seat (M6d), the alerts, the cockpit's shaking
+The player's damage by parts (M6d), the alerts, the cockpit's shaking
 and the g-meter (M6c), the warnings' lamps (M6e), the radar warning's lamps drawn (M6e; its messages and lamps:
 `sim.md` "The radar warning"), the radio.
 

@@ -15,6 +15,7 @@ class GroundObject;
 class Trail;
 class Effect;
 class SmokePlume;
+class EjectionSeat;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -110,6 +111,11 @@ public:
     }
     // A smoke plume (sim/SmokePlume.h), else null.
     virtual const SmokePlume* plume() const
+    {
+        return nullptr;
+    }
+    // An ejection seat or its parachute (sim/EjectionSeat.h), else null.
+    virtual const EjectionSeat* ejectionSeat() const
     {
         return nullptr;
     }

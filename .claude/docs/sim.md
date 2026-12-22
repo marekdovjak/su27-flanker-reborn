@@ -79,6 +79,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Effect.h`, `src/sim/Effect.cpp` — an effect: its makings, step and moves; the effects' store; the drag chute
   and the decoys dropped; the player's decoys (`weapons.md` "Effects", "Decoys").
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
+- `src/sim/EjectionSeat.h`, `src/sim/EjectionSeat.cpp` — the ejection seat and its parachute (`weapons.md` "The ejection
+  seat").
 - `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer of the master mode НАВ (`avionics.md` "The
   navigation"); `src/sim/PlayerStep.cpp` runs its buttons and step in the player's update.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
@@ -498,8 +500,8 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 | Q, in the air | the decoys: a pair every `0x20` steps while any are left and the dispenser works, sound 12 after (`weapons.md` "Decoys") |
 | [, ] | the flight's attack orders (M6b) |
 
-The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the end code 4
-and its wingman told to lead (the seat: **planned**, M6d).
+The ejection (Ctrl+E): cockpit `0x8000` on and `0x800` off, the controls cleared but the throttle, the seat made
+(`weapons.md` "The ejection seat"), its wingman told to lead, the end code 4, the ejections counted.
 
 **The switches' moves**: a part's switch set, cleared or turned the other way first moves the moving parts by the
 clock's ticks since they last moved (none moving: the clock only taken; the clock gone back, or more than `0x50`
@@ -906,7 +908,7 @@ the flight's messages, their live flight's branches ("Live flight's branches"); 
 - **Not yet** (each where its step comes): air combat, the attacks, anti-radar, the AWACS and the missile defence (M6b;
   they fly on as they are), a formation's attack order and a ground target's pursuit (M6b), the pursuit's load (M6b),
   the weapon chosen at a waypoint (M6b), a tail gunner, a missile evaded (M6b), the decoy countdown set (M6b: its
-  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b), its pilot's ejection seat (M6d).
+  decoys are dropped when it runs out, `weapons.md` "Decoys"), the radio (M6b).
 - **Told it is destroyed** (message 5) it falls: `weapons.md` "An aircraft's destruction".
 
 ### The collision check

@@ -1,6 +1,7 @@
 // sim's hits against the original's own routines, run from the player's FSIM.LBB (Windows x86, with the game folder
 // given to CMake as REBORN_GAME_DIR; without it the cases say so and pass): the way through a box, the box test of two
-// objects, the whole collision check over the map cells' objects and the moving ones, the smoke plume, and whole scenes
+// objects, the whole collision check over the map cells' objects and the moving ones, the smoke plume, the ejection
+// seat and its parachute from their making to the ground, and whole scenes
 // of explosions: every warhead's effects, the sound asked for, the crater, the hits kept, the damage to an object, to
 // the ground's objects around and to the aircraft near, and the destructions run by the events: a ground object's to
 // its wreck, an aircraft's to its pieces (.claude/docs/weapons.md "Tests"). A scene is made twice from the same
@@ -9,9 +10,11 @@
 #include "core/Pose.h"
 #include "data/FsimTables.h"
 #include "data/SimTables.h"
+#include "data/ViewTables.h"
 #include "data/WeaponTables.h"
 #include "sim/Collision.h"
 #include "sim/Effect.h"
+#include "sim/EjectionSeat.h"
 #include "sim/GameData.h"
 #include "sim/GroundObjects.h"
 #include "sim/Hits.h"
@@ -52,6 +55,10 @@ constexpr uint32_t kRunDueEvents = 0x4567B0;     // cdecl ()
 constexpr uint32_t kPlumeFollowing = 0x454A37;   // this (object, size)
 constexpr uint32_t kPlumeAt = 0x454B08;          // this (position*, size, age)
 constexpr uint32_t kPlumeStep = 0x4553FA;        // this ()
+constexpr uint32_t kEject = 0x4409F0;            // cdecl (from, 0 the seat or the parachute's kind)
+constexpr uint32_t kSeatStep = 0x440DF0;         // this ()
+constexpr uint32_t kMovingOldStep = 0x434CD0;    // this ()
+constexpr uint32_t kMovingFineStep = 0x434D00;   // this ()
 // Those led to the tests' own.
 constexpr uint32_t kOperatorNew = 0x432030;
 constexpr uint32_t kOperatorDelete = 0x432040;
@@ -85,6 +92,8 @@ constexpr uint32_t kCraters = 0x465764;
 constexpr uint32_t kCollisionHit = 0x47E988;
 constexpr uint32_t kAirfields = 0x463708;
 constexpr uint32_t kPlayer = 0x481D50;
+constexpr uint32_t kViewSubject = 0x51AE7C;                                                  // a counted reference
+constexpr uint32_t kViews = 0x465978;                                                        // 11 addresses
 constexpr std::array<uint32_t, 4> kVersions{0x30314D46, 0x31314D46, 0x32314D46, 0x35314D46}; // "FM10".."FM15"
 // The classes' vtables.
 constexpr uint32_t kPlayerVtable = 0x45E0E8;
@@ -95,6 +104,7 @@ constexpr uint32_t kEffectVtable = 0x45E670;
 constexpr uint32_t kPlumeVtable = 0x45EC58;
 constexpr uint32_t kDestructionVtable = 0x45E610;
 constexpr uint32_t kTrailVtable = 0x45E000;
+constexpr uint32_t kSeatVtable = 0x45E808;
 
 // An object's fields.
 namespace at
@@ -122,6 +132,11 @@ constexpr uint32_t kEffectFine = 0xB6;
 constexpr uint32_t kPlumeObject = 0xA2;
 constexpr uint32_t kPlumeSize = 0xA6;
 constexpr uint32_t kPlumeAge = 0xA8;
+constexpr uint32_t kSeatCreated = 0xA2;
+constexpr uint32_t kSeatState = 0xA6; // 16 bits: bit 0 a parachute to come
+constexpr uint32_t kSeatPhase = 0xA8;
+constexpr uint32_t kSeatAge = 0xA9;
+constexpr uint32_t kSeatFine = 0xAD;
 constexpr uint32_t kTrailFlags = 0xA2;
 constexpr uint32_t kTrailWidthShift = 0xA3;
 constexpr uint32_t kTrailColour = 0xA4;
@@ -370,7 +385,8 @@ Original& original()
         const std::optional<data::TrigTableData> trig = bytes ? data::readTrigTables(*bytes) : std::nullopt;
         const std::optional<data::SimTables> tables = bytes ? data::readSimTables(*bytes) : std::nullopt;
         const std::optional<data::WeaponTables> weapons = bytes ? data::readWeaponTables(*bytes) : std::nullopt;
-        if (!trig || !tables || !weapons)
+        const std::optional<data::ViewTables> views = bytes ? data::readViewTables(*bytes) : std::nullopt;
+        if (!trig || !tables || !weapons || !views)
         {
             o->error = path + ": the tables cannot be read";
             return o;
@@ -378,6 +394,7 @@ Original& original()
         o->game.trig = *trig;
         o->game.tables = *tables;
         o->game.weapons = *weapons;
+        o->game.views = *views;
         o->world = std::make_unique<World>(o->game);
         o->world->groundStore = o->ground.get();
         o->world->effectStore = o->effects.get();
@@ -606,6 +623,18 @@ public:
             c.same(w_.airfields.slot(i).busyUntil, read<int32_t>(o_.get<uint32_t>(kAirfields + 4 * i) + 6),
                    "an airfield's time");
         }
+    }
+
+    void compareObjects(Comparison& c)
+    {
+        uint32_t theirs = o_.get<uint32_t>(kObjectListHead);
+        const SimObject* ours = w_.objects.first();
+        for (; ours != nullptr && theirs != 0; ours = ours->next())
+        {
+            compareObject(c, *ours, theirs);
+            theirs = read<uint32_t>(theirs + at::kNext);
+        }
+        c.same(ours == nullptr, theirs == 0, "the objects' count");
     }
 
     void compareMessages(Comparison& c)
@@ -897,6 +926,15 @@ private:
             c.same(plume->size, read<int16_t>(theirs + at::kPlumeSize), "a plume's size");
             c.same(plume->age, read<int32_t>(theirs + at::kPlumeAge), "a plume's age");
         }
+        if (const EjectionSeat* seat = object.ejectionSeat())
+        {
+            c.same(o_.place(kSeatVtable), read<uint32_t>(theirs), "a seat's class");
+            c.same(seat->created, read<uint32_t>(theirs + at::kSeatCreated), "a seat's clock");
+            c.same(seat->parachuteToCome ? 1 : 0, read<uint16_t>(theirs + at::kSeatState), "a seat's state");
+            c.same(seat->phase, read<uint8_t>(theirs + at::kSeatPhase), "a seat's phase");
+            c.same(seat->age, read<int32_t>(theirs + at::kSeatAge), "a seat's age");
+            sameVector(c, seat->velocityFine, theirs + at::kSeatFine, "a seat's fine velocity");
+        }
         if (const Trail* trail = object.trail())
         {
             c.same(o_.place(kTrailVtable), read<uint32_t>(theirs), "a trail's class");
@@ -922,18 +960,6 @@ private:
     {
         const uint32_t object = read<uint32_t>(reference);
         return object != 0 ? read<uint16_t>(object + at::kId) : 0;
-    }
-
-    void compareObjects(Comparison& c)
-    {
-        uint32_t theirs = o_.get<uint32_t>(kObjectListHead);
-        const SimObject* ours = w_.objects.first();
-        for (; ours != nullptr && theirs != 0; ours = ours->next())
-        {
-            compareObject(c, *ours, theirs);
-            theirs = read<uint32_t>(theirs + at::kNext);
-        }
-        c.same(ours == nullptr, theirs == 0, "the objects' count");
     }
 
     void compareStill(Comparison& c)
@@ -1393,4 +1419,143 @@ TEST_CASE("original: the smoke plume made and its step")
         compare();
     }
     c.check();
+}
+
+// The pilots of a scene's movers (as an AI aircraft's destruction ejects them) and of the player: each seat made,
+// stepped and moved to its end with the parachute it makes on the way, now and then thrown into another state.
+TEST_CASE("original: the ejection seat and its parachute, made and stepped to their end")
+{
+    if (!available())
+    {
+        return;
+    }
+    Original& o = original();
+    World& w = *o.world;
+    Random r;
+    Comparison c("scenes of ejections");
+    o.put<uint32_t>(kViews, 0);
+    int64_t parachutes = 0;
+    int64_t steady = 0;
+    int64_t aged = 0;
+    int64_t landed = 0;
+    int64_t steps = 0;
+    for (int s = 0; s < 1500; ++s)
+    {
+        o.put<uint32_t>(kViewSubject, 0);
+        Scene scene(o, r);
+        c.where.clear();
+        c.call();
+        const bool own = r.chance(40);
+        const size_t from = static_cast<size_t>(r.range(0, Scene::kMovers - 1));
+        SimObject& source = own ? static_cast<SimObject&>(w.player) : scene.movers[from];
+        const uint32_t theirSource = own ? scene.theirPlayer() : scene.theirMover(from);
+        source.pose.position.y = r.chance(80) ? r.range(0, 30000) : r.range(0, 200000);
+        writePose(theirSource + at::kPose, source.pose);
+        const std::array<uint32_t, 2> args{theirSource, 0};
+        c.same(0, o.image.callStack(kEject, args.data(), 2).exception, "an exception");
+        ejectSeat(w, source);
+        scene.compare(c);
+
+        struct Pair
+        {
+            EjectionSeat* ours;
+            uint32_t theirs;
+            bool going;
+        };
+        std::vector<Pair> seats;
+        const auto findNew = [&]
+        {
+            uint32_t theirs = o.get<uint32_t>(kObjectListHead);
+            for (SimObject* object = w.objects.first(); object != nullptr && theirs != 0; object = object->next())
+            {
+                if (object->ejectionSeat() != nullptr)
+                {
+                    bool known = false;
+                    for (const Pair& pair : seats)
+                    {
+                        known = known || pair.ours == object;
+                    }
+                    if (!known)
+                    {
+                        seats.push_back({static_cast<EjectionSeat*>(object), theirs, true});
+                    }
+                }
+                theirs = read<uint32_t>(theirs + at::kNext);
+            }
+        };
+        findNew();
+        REQUIRE(seats.size() == 1);
+        const bool thrown = r.chance(40);
+        const bool fine = r.chance(50);
+        for (int32_t step = 0; step < 1100; ++step)
+        {
+            c.where = text(", step %d", step);
+            bool going = false;
+            for (size_t i = 0; i < seats.size(); ++i)
+            {
+                Pair& pair = seats[i];
+                if (!pair.going)
+                {
+                    continue;
+                }
+                EjectionSeat& seat = *pair.ours;
+                if (thrown && r.chance(2))
+                {
+                    seat.phase = static_cast<uint8_t>(r.range(1, 5));
+                    seat.age = r.chance(50) ? r.range(0x3B8, 0x3C4) : r.range(0, 0x3C0);
+                    seat.pose.axes = r.chance(80) ? randomAxes(r, o.game)
+                                                  : Axes{{{{anyShort(r), anyShort(r), anyShort(r)},
+                                                           {anyShort(r), anyShort(r), anyShort(r)},
+                                                           {anyShort(r), anyShort(r), anyShort(r)}}}};
+                    const int32_t most = r.chance(70) ? 0x400000 : 0x10000000;
+                    seat.velocityFine = {r.range(-most, most), r.range(-most, most), r.range(-most, most)};
+                    if (r.chance(10))
+                    {
+                        seat.velocityFine = {0, 0, 0};
+                    }
+                    writePose(pair.theirs + at::kPose, seat.pose);
+                    write<uint8_t>(pair.theirs + at::kSeatPhase, seat.phase);
+                    write<int32_t>(pair.theirs + at::kSeatAge, seat.age);
+                    writeVector(pair.theirs + at::kSeatFine, seat.velocityFine);
+                }
+                const OriginalResult result = o.image.callThis(kSeatStep, pair.theirs);
+                c.same(0, result.exception, "an exception of the step");
+                const StepResult ours = seat.step(w);
+                ++steps;
+                c.same(static_cast<int64_t>(ours), static_cast<int32_t>(result.eax), "the step's result");
+                pair.going = ours == StepResult::Going;
+                if (!pair.going)
+                {
+                    (seat.pose.position.y < EjectionSeat::kGroundHeight ? landed : aged) += 1;
+                    continue;
+                }
+                going = true;
+                steady += seat.phase == EjectionSeat::kSteady ? 1 : 0;
+                for (int32_t n = 0; n < (fine ? 8 : 1); ++n)
+                {
+                    o.image.callThis(fine ? kMovingFineStep : kMovingOldStep, pair.theirs);
+                    fine ? seat.flightModelStep(w) : seat.oldStep(w);
+                }
+                const size_t before = seats.size();
+                findNew();
+                parachutes += static_cast<int64_t>(seats.size() - before);
+            }
+            if (!going)
+            {
+                break;
+            }
+            scene.compareObjects(c);
+        }
+        scene.compare(c);
+    }
+    o.put<uint32_t>(kViewSubject, 0);
+    c.where.clear();
+    c.check();
+    MESSAGE(steps, " steps, ", parachutes, " parachutes, ", steady, " steps steady, ", landed, " ends on the ground, ",
+            aged, " by the age");
+    CHECK(parachutes > 300);
+    CHECK(steady > 1000);
+    CHECK(landed > 300);
+    CHECK(aged > 50);
+    CHECK(w.seatsNotMade == 0);
 }

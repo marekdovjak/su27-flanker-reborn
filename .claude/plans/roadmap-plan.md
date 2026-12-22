@@ -1107,6 +1107,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
 4. **The ejection seat** (`sim`): the player's by its command and by the destruction, the AI's, with its parachute as an
    object, the count of ejections. Checked: `CAS_3`'s,
    `SHIP1`'s recorded ends; x86. Docs: `weapons.md`, `flight-model.md`.
+   **Done** (2026-12-22): the four recorded seats and their parachutes whole, at 128 Hz too.
 5. **The player's damage by parts and systems** (`sim`): what a hit fails (draws of the simulation's generator), the
    engines' fire, the warnings, a hit's shake. Checked: `SWEEP1`'s recorded hits; x86. Docs: `flight-model.md`.
 6. **The whole flights, live flight too** (the harness, `sim`): a recording with a destruction to its pieces and one at

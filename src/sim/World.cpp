@@ -191,6 +191,25 @@ SmokePlume* World::newPlume()
     return nullptr;
 }
 
+EjectionSeat* World::newSeat()
+{
+    if (hitStore != nullptr)
+    {
+        SeatStore& store = hitStore->seats;
+        for (size_t i = 0; i < store.seats.size(); ++i)
+        {
+            EjectionSeat& seat = store.seats[i];
+            if (!store.made[i] || (seat.id == 0 && (seat.flags & kObjectAlive) == 0 && seat.holds == 0))
+            {
+                store.made[i] = true;
+                return &seat;
+            }
+        }
+    }
+    ++seatsNotMade;
+    return nullptr;
+}
+
 void World::keepMapHit(const MapHit& hit)
 {
     if (hitStore == nullptr || hitStore->mapHitCount == hitStore->mapHits.size())

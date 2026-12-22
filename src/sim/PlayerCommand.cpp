@@ -249,9 +249,10 @@ void PlayerAircraft::eject(World& world)
     world.input.clear();
     world.input.throttle = throttle;
     flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
-    // (The seat and the count of ejections: M6d.)
+    ejectSeat(world, *this);
     tellWingman(world, kMessageTakeTheLead, 0);
     world.flightEnd = kFlightEjected;
+    ++ejections;
 }
 
 } // namespace reborn::sim

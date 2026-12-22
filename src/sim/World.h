@@ -79,8 +79,8 @@ struct LoadOptions
     // counted in World::effectsNotMade).
     EffectStore* effectStore = nullptr;
     // What the hits keep (reset by the load; the caller's, while the world is used). None: no hit and no crater is
-    // kept, no ground object is destroyed and no smoke plume is made (each counted in World::hitsNotKept,
-    // destructionsNotMade and plumesNotMade).
+    // kept, no ground object is destroyed, no smoke plume and no ejection seat is made (each counted in
+    // World::hitsNotKept, destructionsNotMade, plumesNotMade and seatsNotMade).
     HitStore* hitStore = nullptr;
 };
 
@@ -303,6 +303,7 @@ public:
     uint32_t hitsNotKept = 0;    // hits and craters past HitStore's limits, or without a store; the same below
     uint32_t destructionsNotMade = 0;
     uint32_t plumesNotMade = 0;
+    uint32_t seatsNotMade = 0;
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -318,12 +319,13 @@ public:
     // no counted reference holds),
     // null when all are used or there is no store (counted in effectsNotMade).
     Effect* newEffect();
-    // Called by the hits: a free slot of the hit store's for a destruction (one with no object) or a smoke plume (one
-    // that has left the world), null when all are used or there is no store; a hit or a crater kept as the newest
-    // (each counted when there is no room or no store).
+    // Called by the hits and the ejections: a free slot of the hit store's for a destruction (one with no object), a
+    // smoke plume or an ejection seat (one that has left the world), null when all are used or there is no store; a hit
+    // or a crater kept as the newest (each counted when there is no room or no store).
     DestructionEvent* newDestruction();
     AircraftDestructionEvent* newAircraftDestruction();
     SmokePlume* newPlume();
+    EjectionSeat* newSeat();
     void keepMapHit(const MapHit& hit);
     void keepCrater(const Crater& crater);
     // The AI aircraft an object is, null for any other object.

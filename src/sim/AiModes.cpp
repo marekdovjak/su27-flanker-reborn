@@ -990,11 +990,12 @@ void AiAircraft::receive(World& world, const Message& message)
     }
     case kMessageDestroyed:
         // It falls: no target of the mission any more, no decoys, its last point the destroyed mode's, the flight on
-        // without it. (The radio's call, the target it dropped: M6b. The seat of a type that has one: M6d.)
+        // without it. The pilot of a type that ejects leaves. (The radio's call, the target it dropped: M6b.)
         flags &= ~kDestroyedClears;
         if ((type.flags & kTypeEjects) != 0)
         {
             flightFlags = static_cast<uint16_t>(flightFlags | kFlightPilotOut);
+            ejectSeat(world, *this);
         }
         decoyIn = 0;
         target = 0;

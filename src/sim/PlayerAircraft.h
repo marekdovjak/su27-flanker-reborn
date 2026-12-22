@@ -312,6 +312,7 @@ public:
     uint32_t lamps = 0;     // the status lamps (StatusLamp)
     uint32_t failures = 0;  // the systems failed (Failure)
     uint16_t cockpit = 0;   // the cockpit's flags (CockpitFlag)
+    int16_t ejections = 0;  // of the flight (1 at most)
     Warnings warnings;      // the warnings (their sounds: audio)
     RadarWarning radarWarning;
     int32_t wheelBrake = 0; // the wheel brakes' friction: W held

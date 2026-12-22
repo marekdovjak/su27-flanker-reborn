@@ -271,6 +271,7 @@ void HitStore::reset()
         event.going = false;
     }
     plumes.reset();
+    seats.reset();
 }
 
 void explode(World& world, SimObject& source, Vector3i& at, const data::Warhead& warhead, SimObject* hit)

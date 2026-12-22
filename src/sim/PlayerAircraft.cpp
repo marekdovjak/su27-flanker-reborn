@@ -60,6 +60,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     world.input.clear();
     failures = 0;
     cockpit = 0;
+    ejections = 0;
     leadingEdge = 0;
     leadingEdgeTarget = 0;
     groupExtra = flightGroup.extra;
