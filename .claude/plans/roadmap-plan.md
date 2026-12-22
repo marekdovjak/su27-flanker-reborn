@@ -858,7 +858,7 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 
 The order (Marek, 2026-12-21, `decisions.md`): M6a, then M6c and M6d on the demos where the player attacks still targets alone
 (`CAS_*`, `GATTACK1..3`, `PINPOINT`: weapons and hits without AI), then M6b on the demos with AI (`SWEEP*`, `SHIP*`),
-then M6e, M6f, M6g; M6h judged after.
+then M6e, M6f, M6g; M6h judged after. Since 2026-12-22 M6e's step 7 (F3, F4, F6, F8) goes before the rest of M6b (Marek).
 
 ### M6a: the world, its objects and events, the AI aircraft flying their routes
 

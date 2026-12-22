@@ -68,6 +68,7 @@ None.
 | 2026-12-22 | **`CAS_1_LIVE`'s crater tolerated by 1 unit** (Marek): its x and z within 1 of the original's (`within`, `trace.md` "The noise list"), the two hashes that hold its position left out from step 79; the whole flight is compared. |
 | 2026-12-22 | **The modern picture's overlay ratchets measured anew with the instruments** (Marek): the needles and glyphs both renderers now draw are antialiased in one and not in the other, so the overlay's share that agrees with classic's fell by 0.2 to 0.6 % in the seven flights with a cockpit's view; `tests/modern/` holds the new values, from here on raised, never lowered (`verification.md` "The modern picture against classic flat"). |
 | 2026-12-22 | **`AIR6`'s frames 6,160 and 7,280 left out of the pictures' comparison until M6e builds the view F3** (Marek): the original shows F3 in them, this program another view; the other 95 frames are held to 4,287 pixels instead of 207,915 (`verification.md`). |
+| 2026-12-22 | **The views F3, F4, F6 and F8 (M6e step 7) are the next step taken**, before the rest of M6b (Marek): they need only what is built, and with them the frames left out of `AIR6`, `CAS_1` and `GATTACK1` are compared again. The order of M6's other parts stays. |
 
 ## Waiting for Marek
 
