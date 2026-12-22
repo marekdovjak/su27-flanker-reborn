@@ -272,7 +272,7 @@ pictures in the original's 640×480 coordinates, each relative to the view centr
 state of its call (centre, clip, colours, fill mode and pattern, bitmap mode, font), so a renderer draws it alone
 (`render-classic.md` "The 2D overlay"). The list starts from the state the 3D world left (`Scene::overlayStart`: the
 second colour, the fill mode, the pattern and the bitmap mode are not set again by the overlay; the centre is `(0, 0)`
-and the clip the whole frame). Colours are given in the engine's numbers, the frame's index 10 above them. Nothing is
+and the clip the whole frame; the font the 8×8, as every picture before left it). Colours are given in the engine's numbers, the frame's index 10 above them. Nothing is
 drawn while no view is drawn. The app's written pictures (`app.md` "The flight's pictures") leave the scene's `overlay` unset and call
 `buildOverlay` themselves at every picture, after the world of a picture they write is drawn, from the state its last
 primitives left.
@@ -367,9 +367,12 @@ the clip as it was; bitmap mode 0, the HUD's colour (`0xD5` in `FSIM.LBB`). In o
 8. The weapon's time of flight (M6c); the waypoint's distance in tenths (`/ 0xC80`, `%3d.%1d`); the mode's name, its
    five bytes drawn (the last a zero, a glyph of the font).
 
-The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation's mode; the
-fire control's and the navigation computer's (the director, the route, the waypoint's distance, the landing) are 0
-until M6c.
+The HUD's inputs (`hudInputs`) come from the player's state, the keys' master mode and the navigation computer
+(`sim.md` "The navigation": its mode, the HUD's symbols, the director's bank and pitch, the route's speed and altitude,
+the waypoint's distance, the landing's phase, localizer and glide path; **verified** 2026-12-22 by `AIR6`'s frames);
+the fire control's are 0 until M6c step 4. The route's speed and altitude are written in the font the picture before
+left set: the original sets none for them, and every picture ends with the 8×8 font (the pitch line's, the status
+line's), so the overlay's list starts with it (**verified**: `AIR6`'s frame of step 80).
 
 ### The status line
 
@@ -377,7 +380,8 @@ The outside views' status line, at the frame's bottom (**read**; **verified** in
 rule from `(0, 0x1CE)` to `(0x27F, 0x1CE)`, colour 7 a filled rectangle `(0, 0x1CF)`..`(0x27F, 0x1E0)`, colour 0 the
 text at `(10, 0x1CF)` in the status font (`fint8x16.fnt`), then the font 8×8 set again. The text is the original's
 format with: the view's name; the object's name (the player's aircraft unnamed in every reference: **guess**, its
-callsign from the settings, none set); its side (`Me`, `Friend` for the player's side, `Enemy`); its speed
+callsign from the settings, none set; another aircraft its own name, none set, else its type's name from the type's
+table, **verified** by `AIR6`'s frames, `Su-27`; other objects' names: planned); its side (`Me`, `Friend` for the player's side, `Enemy`); its speed
 `((speed × 9) & 0xFFFF) / 50 × 10`; its heading in degrees from its velocity (standing: its nose) as
 `(-atan2(-v.z, v.x)) & 0x3FFF` × 45 / 2048; its altitude `y / 0x140 × 10`; its climb `v.y >> 1`; the time of day from
 the steps' clock (`steps >> 4` seconds) as `hh:mm:ss`. No object, or one not alive: no name, no side, zeros.

@@ -26,7 +26,6 @@ constexpr int32_t kCobraLeastPressure = 500;
 constexpr int32_t kCobraMostPressure = 0x4B0;
 constexpr int32_t kCobraMostMach = 0xD99;
 constexpr int16_t kMilitaryThrottle = 0xDE8; // in the air the throttle starts at military power
-constexpr int32_t kApproachEntry = 640000;   // the approach's first point out along the runway
 } // namespace
 
 // The altitude in metres of a height in world units, 1..23,000.
@@ -135,7 +134,7 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     // (The collision check's state: with the collisions, M6.)
     autopilot.reset();
     // (The fire control: M6c.)
-    initNavigation(world);
+    startNavigation(world);
     updateSwitches(world);
     world.playerPlaced = true;
     cockpit = static_cast<uint16_t>((cockpit & ~kCockpitEjected) | kCockpitMessages);
@@ -146,22 +145,10 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     return true;
 }
 
-void PlayerAircraft::initNavigation(const World& world)
+// The navigation's start (Navigation_init's part of the aircraft): the airfield it stands at on the ground.
+void PlayerAircraft::startNavigation(const World& world)
 {
-    navigation.mode = 0;
-    // The route's last point (a route of no points: its first, where the original reads before the route).
-    const int32_t home = world.airfields.nearest(route[waypointCount == 0 ? 0 : waypointCount - 1].position);
-    navigation.home = home;
-    if (home >= 0)
-    {
-        const data::AirfieldData& homeField = world.airfields.slot(static_cast<size_t>(home));
-        const TrigTables trig = world.game.trigTables();
-        const int32_t sin = static_cast<int16_t>(sine(trig, homeField.heading));
-        const int32_t cos = static_cast<int16_t>(cosine(trig, homeField.heading));
-        navigation.approachEntry = {sub(homeField.position.x, mulShift14Wide(kApproachEntry, cos)),
-                                    homeField.position.y,
-                                    sub(homeField.position.z, mulShift14Wide(kApproachEntry, sin))};
-    }
+    navigation.start(*this, world);
     airfield = (switches.on & Switches::kGear) == 0 ? -1 : world.airfields.nearest(pose.position);
 }
 

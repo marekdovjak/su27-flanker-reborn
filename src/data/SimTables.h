@@ -276,6 +276,7 @@ struct AircraftTypeData
 {
     uint32_t kind = 0;
     uint32_t flags = 0;
+    std::array<char, 8> name{}; // up to its first 0 byte (the status line names its aircraft by it)
     int32_t groundHeight = 0;
     int16_t stationCount = 0; // its stations' layout's count (the picture's state words name their stores)
     AircraftAiData ai{};

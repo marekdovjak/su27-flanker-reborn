@@ -239,6 +239,7 @@ float ModernObjects::groundUnder(int32_t x, int32_t z)
 
 void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion)
 {
+    buildSeed_ = seed_;
     drawCount_ = 0;
     markCount_ = 0;
     entryCount_ = 0;

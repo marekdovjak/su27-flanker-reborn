@@ -1028,6 +1028,8 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    layouts, the radar's numbers, the approach speeds, the explosions' effects. Docs: `data.md`.
 3. **The navigation** (`sim`): НАВ's submodes, the next-mode key, the director, the autopilot's targets. Checked:
    `AIR6`, `AEROS_D` whole, `SWEEP1`, `SHOW_96`, `KVOTCHUR` past their keys; x86. Docs: `avionics.md`.
+   **Done** (2026-12-22): `AEROS_D`, `AIR6_NAV` whole, `AIR6` to 7,250 (its drag chute, step 6), `SWEEP1` to 413 (its
+   decoy, step 6), `SHOW_96`'s and `KVOTCHUR`'s navigation to their ends; `frame-AIR6` registered; x86 the same.
 4. **The fire control and its sensors** (`sim`, the ground point's part of `scene`): the master modes, radar, EOS,
    contacts, the keys, the weapon chosen, the aim modes. Checked: `SHOW_96` past 4,993; x86. Docs: `avionics.md`.
 5. **The weapons released and flying** (`sim`): the trigger, the stations' release, shells, rockets, bombs, missiles,

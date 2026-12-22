@@ -172,6 +172,7 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         AircraftTypeData& type = tables.aircraftTypes[i];
         type.kind = record->kind;
         type.flags = record->flags;
+        type.name = record->name;
         type.groundHeight = record->groundHeight;
         type.stationCount = stations ? *stations : int16_t{0};
         AircraftAiData& ai = type.ai;

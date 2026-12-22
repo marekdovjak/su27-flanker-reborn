@@ -50,6 +50,7 @@ add_executable(reborn_unit_tests
   unit/sim/AiAircraftTests.cpp
   unit/sim/GroundObjectsTests.cpp
   unit/sim/SensorsTests.cpp
+  unit/sim/NavigationTests.cpp
   unit/sim/WorldGameTests.cpp
   unit/sim/KeysTests.cpp
   unit/sim/TrailTests.cpp
@@ -108,7 +109,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     unit/fsimcode/RasteriserOriginalTests.cpp
     unit/fsimcode/PipelineOriginalTests.cpp unit/fsimcode/ShadingOriginalTests.cpp
     unit/fsimcode/HudOriginalTests.cpp unit/fsimcode/SoundOriginalTests.cpp
-    unit/fsimcode/SensorsOriginalTests.cpp)
+    unit/fsimcode/SensorsOriginalTests.cpp unit/fsimcode/NavigationOriginalTests.cpp)
   if(REBORN_GAME_DIR)
     set_source_files_properties(unit/fsimcode/OriginalImage.cpp PROPERTIES
       COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
@@ -459,12 +460,12 @@ endif()
 # frames/<config>/<flight>, compared across builds by tools/compare-pictures.sh (verification.md "Determinism across
 # builds"). Without the game or the reference frames each test is reported as skipped. M6a's live flights' frames
 # (AIR6_ROUTE, KVOTCHUR_TURNS and their outside views) have frame-* and app-frame-* from M6a step 1, their modern-* with
-# M6a step 9; AIR6's join when this program draws all of them (its player's navigation, M6c: verification.md "M6a's
+# M6a step 9; AIR6's and its outside view's from M6c step 3, its player's navigation (verification.md "M6a's
 # references"). M6c's (CAS_1, GATTACK1, PINPOINT) join when this program flies their attacks (verification.md
 # "M6c's references").
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
-      AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside)
+      AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>

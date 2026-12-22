@@ -71,6 +71,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 - `src/sim/Trail.h`, `src/sim/Trail.cpp` — a trail: made, begun, its step and its origin moved; the trails' store; the T
   key's smoke ("Trails").
 - `src/sim/PlayerCommand.cpp` — the aircraft's commands from the keys, the ejection.
+- `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer of the master mode НАВ (`avionics.md` "The
+  navigation"); `src/sim/PlayerStep.cpp` runs its buttons and step in the player's update.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
   the keys held, the keyboard's controls each step.
 - `src/sim/Keys.h`, `src/sim/Keys.cpp` — the key codes and the key handler, the key state beside the controls; the
@@ -469,7 +471,7 @@ What the flight model makes of them (the autopilot's trims added, clamped; the p
 | P | the drag chute (switch 8) once, on the ground faster than `0x32`; its sound queued first |
 | F, B | the flaps (2), the air brake (4) moved the other way, not with the hydraulics failed; its sound queued first |
 | A, H | the autopilot's bank and pitch hold (lamp `0x80`), its altitude hold (lamp `0x100`): engaged (active 1) and the lamp lit, or released (active 2) and the lamp out; neither while the other's lamp is lit |
-| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation (its landing mode, the fire control's stations: M6c); either way its sound queued after the move |
+| G, in the air only | the gear up (not with the hydraulics failed); down only below the pressure `0x708`, then cockpit `0x1000` and the master mode back to the navigation: its landing mode, the director's pitch 0, its next mode (`avionics.md`; the fire control's stations and radar: M6c step 4); either way its sound queued after the move |
 | K | the Cobra, in flight within its limits (`flight-model.md` "The regimes") |
 | E, I, O, C, V | the jammer, the radar's and the EOS's search, the gun mode, the ripple: the avionics' (M6c) |
 | Home, End, Insert, Delete, in the air | the player's flight told (**read**): Home its followers to rejoin (9), End the whole flight to break off and go free (`0x10`), Insert its followers to close or open the formation (`0xB`), Delete the whole flight back to the route (`0xA`) ("AI aircraft", "The flight's messages") |
@@ -598,8 +600,8 @@ field from step 0 on):
   `(alpha << 14) / 0xA2F` and the axes made orthonormal, else turned); on the ground the path's height is the gear's
   contact height (162) and the pose's position the path's less the contact point turned, at the pose's height (32).
 - The older step's position the path's `<< 2`, live flight's that `<< 3`; the mass from the fuel, the empty mass and
-  the stores' masses, the stores' drag of the record's stations; the autopilot reset; the home airfield (the nearest
-  to the route's last point) and its approach's entry 20 km out along its runway; on the ground the airfield it stands
+  the stores' masses, the stores' drag of the record's stations; the autopilot reset; the navigation started (`avionics.md` "The
+  navigation": НАВ, the home airfield nearest to the route's last point and its approach); on the ground the airfield it stands
   at; the switches' effects; with the head's "bare kind" flag and no stores' drag the kind becomes `0xFF`.
 
 ## Ground objects and units
@@ -979,7 +981,8 @@ the moves above.
 
 ## The avionics and the weapons
 
-**Planned** (M6c, `.claude/plans/roadmap-plan.md`; **read** 2026-12-22). The player's update runs the master-mode
+M6c (`.claude/plans/roadmap-plan.md`; **read** 2026-12-22; the buttons and the navigation built and **verified**
+2026-12-22, M6c step 3; the rest **planned**). The player's update runs the master-mode
 and "next" buttons, then the navigation's step in НАВ or the fire control's in the other master modes, before the
 controls with the autopilot (`avionics.md` "Where it runs"); the fire control's trigger releases the stations' stores
 as objects of the list. The shells, rockets, bombs, missiles, effects and smoke plumes are objects that step as any
