@@ -12,7 +12,8 @@ into the form the original draws text from (`pictures.md`); this project's state
 the mission and track files read with their records and a track's step records (`mission.md`); the map's blocks read
 with their heights, tiles, meshes and cells' objects (`map.md`); the simulation's tables of `FSIM.LBB` (aircraft types,
 airfields, weapon types, the gear's contact, the moving parts, the clouds) and the object kinds of `SHPLIB.LBB`'s
-`shplib.bin` (M3 step 4); the aircraft types' AI numbers and the ground units' tables (M6a step 2); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
+`shplib.bin` (M3 step 4); the aircraft types' AI numbers and the ground units' tables (M6a step 2); the weapons' and
+the avionics' tables (M6c step 2); the picture's data: the models, the symbols, the picture's and the time of day's tables, the
 keys of the time of day and the HUD's layout (`models.md`, M4 step 4); the player's settings file `su27.ini`, its object
 detail (M4 step 8, "The settings"). It reads no file itself: the program reads them
 through the platform and gives `data` the bytes.
@@ -52,6 +53,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/ObjectKinds.h`, `src/data/ObjectKinds.cpp` — the object kinds of `shplib.bin` ("The object kinds").
 - `src/data/GroundUnitTypes.h`, `src/data/GroundUnitTypes.cpp` — the ground unit types, the radar types and the mount
   types of `FSIM.LBB` ("The ground unit types").
+- `src/data/WeaponTables.h`, `src/data/WeaponTables.cpp` — the weapon types whole, the motor tables, the stations'
+  layouts, the crash's warhead, the player's radar and the approach speeds ("The weapons' and the avionics' tables").
 - `src/data/Model.h`, `src/data/Model.cpp`, `src/data/Symbol.h`, `src/data/Symbol.cpp`, `src/data/PictureTables.h`,
   `src/data/PictureTables.cpp`, `src/data/TimeOfDay.h`, `src/data/TimeOfDay.cpp`, `src/data/HudLayout.h`,
   `src/data/HudLayout.cpp` — the picture's data (`models.md`).
@@ -98,7 +101,9 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the sixth airfield of the files below `FM15` | `0x463608` | one such record | `readSimTables` |
 | the ground unit types | `0x468B90` | 30 records of `0x24` bytes: the kind (16 bits, `+0`), the name (`+2`), the class (`+0x12`, "The ground unit types"), the sensor's radar type (`+0x14`, an address), the weapon mounts (a count `+0x18`, an address `+0x1A`), the fire channels' radar types (a count `+0x1E`, an address `+0x20`) | `readGroundUnitTables` |
 | the radar types, the mount types | `0x467E48`, `0x4681C8` | 14 records of `0x40` bytes, 19 of `0x28` ("The ground unit types") | `readGroundUnitTables` |
-| the weapon types | `0x467D30` | 70 addresses (0: none) of records: the category in the kind's bits 8..15 (`+1`), the mass (`+0x1E`), the drag (`+0x22`, a byte), the pylon's kind (`+0x23`), the shot's kind (`+0x2D`) | `readSimTables` |
+| the weapon types | `0x467D30` | 70 addresses (0: none) of records: the category in the kind's bits 8..15 (`+1`), the mass (`+0x1E`), the drag (`+0x22`, a byte), the pylon's kind (`+0x23`), the shot's kind (`+0x2D`); whole: "The weapons' and the avionics' tables" | `readSimTables` (the stations' loading's part), `readWeaponTables` |
+| the missiles' motor tables, the later one | `0x466950`, `0x466AB0` | `0x258` bytes of entries of 6 bytes, up to the first weapon type's record | `readWeaponTables` |
+| the crash's warhead, the player's radar, the approach speeds | `0x4663C8`, `0x4638F8`, `0x462B58` | 3 × 16-bit; a record of `0x2C` bytes; 3 × 4 × 16-bit | `readWeaponTables` |
 | the gear's contact | `0x463B84` | the flight path's height on the ground, the drawn pose's height (32-bit), the contact point (3 × 16-bit) | `readSimTables` |
 | the moving parts' travel | `0x465948` | 7 × 16-bit | `readSimTables` |
 | the sides' kinds | `0x465918` | three tables of 8 × 16-bit, by an object's side: the object kinds an aircraft's model's state words 10 and 11 name (its markings; SCE 1.5: 0, 324, 326, 327, 325 and 0, 120, 121, 308, 321) and a ground unit's word after its antennae (the third, at `0x465938`; SCE 1.5 the same as the first; **read** 2026-12-22); read where they lie, 0 past the image | `readSimTables` |
@@ -117,12 +122,7 @@ the file (the smaller of its virtual and raw sizes), otherwise nothing. No secti
 | the time of day's keys and windows, the cockpit's light times | `0x463D30`, `0x463E60`, `0x463284` | `models.md` "The time of day" | `readTimeOfDayTables` |
 | the views' tables: the cockpit view's rectangle (`0, 0, 640, 480`), the screen's aspect (`100, 100`), the cockpit's view bottom per pan column (5), the pilot's eye (`561, 74, 0`) | `0x463198`, `0x47E29A`, `0x4631B8`, `0x4638B0` | `scene.md` "The views" | `readViewTables` |
 
-**Planned** (M6c step 2, `avionics.md`, `weapons.md`; **read** 2026-12-22): the weapon types whole (the head and the
-tails by category: the guns' and rockets' muzzle speed and ranges, the bombs' burst height, the missiles' ranges,
-speeds, flight time, turn limit, seeker, guidance word, collision flags and motor table; the warheads), the stations'
-layouts (the aircraft type's `+0x5B`), the player's radar's numbers (`0x4638F8`..`0x463922`), the approach speeds
-(`0x462B58`), the master modes' preferred weapons, the explosions'
-effects by the warhead's kind, the crash's warhead (`0x4663C8`), the R-27s' later motor table (`0x466AB0`).
+The weapons' and the avionics' tables (M6c step 2): "The weapons' and the avionics' tables" below.
 
 What the tables hold and how they are used: `core.md` "The fixed-point math" (**verified** 2026-12-18 there: the
 original's own routines read them and give the same results as `core` given what `readTrigTables` read).
@@ -251,6 +251,88 @@ them: `sim.md` "AI aircraft" (**planned**). Speeds in an AI aircraft's speed's u
 A file whose type's speeds or pieces do not read is refused. Tests: `tests/unit/data/SimTablesTests.cpp` (every field
 at its place, the speeds or the pieces outside the image) and, with the game, `GroundUnitTypesGameTests.cpp` (every
 type's numbers in their ranges, its pieces' kinds kept).
+
+## The weapons' and the avionics' tables
+
+**Read** 2026-12-22; SCE 1.5's tables read whole by `readWeaponTables` (`WeaponTables`, in `sim`'s `GameData` as
+`weapons`); what the simulation does with them: `weapons.md`, `avionics.md` (M6c). A file whose tables do not all read
+is refused.
+
+**A weapon type** (`WeaponRecord`; a missile's record is `0x48` bytes, a gun's and a bomb's `0x40`, a rocket's `0x38`, a
+fuel tank's and a jammer's `0x30`, one after another in the file). The head:
+
+| Offset | Size | What |
+|---|---|---|
+| `0x00` | 8 | its slot, written by the program's start (0 in the file) |
+| `0x01` | 32 | the kind: the guidance in the low byte, the category in the next (1 gun, 2 bomb, 3 rocket, 4 missile, 8 fuel tank, `0x10` jammer) |
+| `0x05`, `0x11` | 12 bytes each | the HUD's short name in the game's font, the name (each up to its 0 byte, or all 12) |
+| `0x1D` | 8 | the steps at least between two shots |
+| `0x1E` | 32 | the mass (kg) |
+| `0x22` | 8 | the drag a store of it adds |
+| `0x23` | 32 | the object kind of the store on its pylon (a missile flies as it) |
+| `0x27` | 3 × 16 | the warhead: its kind (the explosion's effects and sound), its damage, its radius (m) |
+| `0x2D` | 16 | guns, rockets, bombs: the kind of what it fires or drops (a bomb's read as 32 bits: the 2 bytes after it its high half); missiles: the range `>> 8` |
+
+The tail from `0x2F` is the category's, and the program reads it by the views of one union, so this program reads every
+view of every type (where a record is shorter than a view, the bytes of the next record) and only the category's mean
+anything:
+
+| Offset | Size | Guns and rockets | Bombs | Missiles |
+|---|---|---|---|---|
+| `0x2F` | 16 | the muzzle speed (along the nose) | read by nothing found (the shot kind's high half) | the shortest range `>> 8` |
+| `0x31` | 16 | the far range `>> 8` (a gun's in the air, the rockets') | the burst height (32 bits, `0x31`..`0x34`; 0 none) | the launch's cone (a cosine) |
+| `0x33` | 16 | the near range `>> 8` | | the seeker's cone (a cosine) |
+| `0x35` | 16 | a gun's far range at the ground | read by nothing found | the mean speed (the time of flight's) |
+| `0x37` | 16 | a gun's near range at the ground (it runs past a rocket's record) | | the largest speed |
+| `0x39` | 8 | | | the steps it flies straight before it guides |
+| `0x3A` | 32 | | | the flight time (steps until it goes off by itself) |
+| `0x3E` | 16 | | | the turn limit (/`0x4000` of the difference a step) |
+| `0x40` | 32 | | | its motor table's address |
+| `0x44` | 16 | | | the guidance word |
+| `0x46` | 8 | | | its collision's flags |
+| `0x47` | 8 | | | read by nothing found |
+
+**The motor tables** (`0x466950`, `0x258` bytes up to the first weapon type's record; `MotorTables`): entries of 6 bytes,
+from an age in steps (32 bits) the speed's change each step (16 bits). Each missile's table starts with age 0, ends
+with an entry whose age is about its flight time, and the tables lie one after another with 2 bytes between some. A
+missile walks its table entry by entry (`weapons.md` "Missiles"), so its walk may go on into the next table's bytes, on
+or off their entries' grid: this program keeps the bytes as the file holds them and a type's table as its byte offset
+(`MotorTables::at`), and refuses a missile whose table leaves no room there for two entries. SCE 1.5 (**read**
+2026-12-22 by reading the developer's file; every walk of every missile stays inside the tables): the 9K33M's table
+ends at age 364 of its 400, so from then it slows by 3 a step (the next table's entry); the 4K60's at 920 of its 928,
+so it gains 32 a step at its end (bytes off the next table's grid); the R-40TD flying at the sun walks one entry on
+(-1); the 9M38M and the 3M9M3 walk on to a change of 0, as their own last. **The later motor table**
+(`0x466AB0`, inside them): the two types whose records lie at `0x467070` and `0x4670B8` (SCE 1.5: the two Kh-15s, slots 26
+and 49) fly with it in tracks newer than `FM12` (their motor burns longer); `laterMotorTypes` names their slots.
+
+**The stations' layout** (an aircraft type's `+0x5B`, an address; 0 none): the count of its stations (16 bits, the one
+the picture reads), then twelve places (x, y, z of 16 bits, in the aircraft's axes), all twelve kept as the file holds
+them; station 0 is the gun. SCE 1.5: every type has one, of at most 12 stations, the Su-27's 11.
+
+**The player's radar and EOS** (`0x4638F8`, `0x2C` bytes; `PlayerRadar`): its kind (16 bits; the radar warning's kind
+it shows as), the search's and the track's reach (32 bits each), the search zone's half width and half height and the
+scan bar's (the EOS's) half height (16 bits each), the steps from one search to the next (32), the close combat's reach
+(32), its cone's half width, top and bottom (16 each), the steps from one of its looks to the next (32), the helmet
+sight's lock cone and look limit, the ground radar's cursor limits across and up (16 each), the contacts used of ten
+(16). Their values and use: `avionics.md` "The radar and the EOS".
+
+**The approach speeds** (`0x462B58`): three tables of four speeds (16 bits), by the height above the runway (above 350
+m, 200 m, 50 m, lower); the landing takes one table by the aircraft's mass (`avionics.md` "The navigation").
+
+**The crash's warhead** (`0x4663C8`): the warhead of an aircraft's crash or destruction (SCE 1.5: kind 10, damage 100,
+radius 25; `weapons.md` "Hits").
+
+Not tables of the file: the explosions' effects by the warhead's kind and the master modes' preferred weapons are the
+program's code (`weapons.md` "Hits", `avionics.md` "The master modes").
+
+Tests (`tests/unit/data/WeaponTablesTests.cpp`, every platform): a PE file written by the test with the tables where
+SCE 1.5 has them; every field at its place, each category's tail, the motor tables' entries off the grid and outside
+them, a missile's table outside them or without room for two entries, a type that is no missile, the later types not
+found, a slot, a record or a layout outside the image, a file cut short. With the game
+(`tests/unit/data/WeaponTablesGameTests.cpp`): every type of SCE 1.5 read, each category's numbers in their ranges,
+the stations' loading's part the same as `readSimTables`', every missile's walk through its table at every age it flies
+at inside the tables, the later table's types, the crash's warhead, every layout, the radar's numbers, the approach
+speeds falling band by band.
 
 ## The settings
 

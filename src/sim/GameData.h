@@ -11,6 +11,7 @@
 #include "data/SimTables.h"
 #include "data/TimeOfDay.h"
 #include "data/ViewTables.h"
+#include "data/WeaponTables.h"
 
 #include <array>
 #include <span>
@@ -51,6 +52,7 @@ struct GameData
     data::SimTables tables{};
     data::ObjectKindTable kinds{};
     data::GroundUnitTables groundUnits{}; // the ground unit types, their radar types and mounts
+    data::WeaponTables weapons{};         // the weapon types whole, the motor tables, the radar, the approach
     // The cells' objects kept (0..3): su27.ini's object detail when the game folder has it, else FSIM.LBB's.
     int32_t objectDetail = 3;
     // What the picture's part of the simulation's frame reads (the time of day, the views).

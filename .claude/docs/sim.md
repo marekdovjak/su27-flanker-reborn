@@ -111,7 +111,8 @@ order of a step, which fields of the trace the simulation writes. Does not own: 
 data"), the libraries `MAP.LBB`, `MAP0.LBB`, `FS.LBB` and `SHPLIB.LBB` (a missing one finds nothing; `SHPLIB.LBB`
 must open), the object kinds of `shplib.bin`, each model found as the original's loader finds it with `SHPLIB.LBB`
 in the map's slot and `FS.LBB` in the second (`data.md` "The object kinds"), the ground unit types and their radars,
-mounts and fire channels (`data.md` "The ground unit types"), the object detail that keeps the map cells' objects
+mounts and fire channels (`data.md` "The ground unit types"), the weapons' and the avionics' tables (`data.md` "The
+weapons' and the avionics' tables"; read, not used before M6c's next steps), the object detail that keeps the map cells' objects
 (`su27.ini`'s, else `FSIM.LBB`'s default: `data.md`); the picture's part of the frame: the
 game's palette, the time of day's tables and its 19 keys (found the same way), the views' tables (`data.md`). The caller gives the files' bytes
 (`GameFiles`) and keeps them while the data are used.

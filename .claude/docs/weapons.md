@@ -6,7 +6,8 @@ The weapons as objects of the world and what they do when they go off: the stati
 bombs, missiles, the decoys, the effects (smoke, fire, debris, the drag chute, dropped stores) and the hits on the
 ground (the explosion, the damage, the destruction of a ground object). State: **planned** (M6c, with M6d's hits on the
 ground, `.claude/plans/roadmap-plan.md`): everything below is **read** 2026-12-22 from the analysis of the program,
-none of it built or verified yet.
+none of it built or verified yet, but the weapon types' tables, read whole from `FSIM.LBB` (M6c step 2, `data.md`
+"The weapons' and the avionics' tables").
 
 ## Scope
 
@@ -20,7 +21,10 @@ the tables' places in `FSIM.LBB` (`data.md`).
 
 ## Key Files
 
-None yet; planned in `src/sim/` (the stations' release, the weapons' objects, the effects, the hits) with its tests in
+- `src/data/WeaponTables.h`, `src/data/WeaponTables.cpp` — the weapon types whole, the motor tables, the stations'
+  layouts, the crash's warhead (`data.md` "The weapons' and the avionics' tables").
+
+Planned in `src/sim/` (the stations' release, the weapons' objects, the effects, the hits) with its tests in
 `tests/unit/sim/` and `tests/unit/fsimcode/`.
 
 ## Units
@@ -41,9 +45,9 @@ lose `0x4E7A` of its y each 1/16 s step (9.81 m/s²).
 | pylon kind | the store's kind on the pylon (the model's state words); a missile flies as it |
 | warhead | its kind, damage and radius ("Hits") |
 | shot kind | guns, rockets, bombs: the kind of the object fired; the station empties with its last when it equals the pylon kind (or the pylon is `0xCE`); missiles: the range `>> 8` |
-| gun, rockets | the muzzle speed; the near and far ranges for the aim |
+| gun, rockets | the muzzle speed; the far and near ranges for the aim (a gun's in the air, the rockets'); a gun's far and near ranges at the ground |
 | bomb | the burst height |
-| missile | the shortest range, the seeker's cosine, the steps it flies straight before it guides, the mean and the largest speed, the flight time, the turn limit, the motor table (steps from, acceleration), the guidance word, the collision's flags |
+| missile | the shortest range, the launch's cone (the fire control's and the AI's, a cosine), the seeker's cone, the steps it flies straight before it guides, the mean and the largest speed, the flight time, the turn limit, the motor table (steps from, acceleration), the guidance word, the collision's flags |
 
 **The guidance word**: 2 dropped from an aircraft (down its up axis `>> 11`) rather than pushed ahead (`axis 0 >> 6`);
 4 launched from the ground straight up at `0x3C`; 8 cruise (beyond 1.5 km a held height); `0x10` lead the target, go
@@ -55,7 +59,9 @@ jamming); `0x100` with 8 the terrain ahead + 100 m; `0x200` climbs 1.5 times as 
 (infrared), `0x13` R-27R, R-33E, R-23, the large SAMs (semi-active), `0x14` R-77, AIM-120 (active), `0x20` unguided,
 `0x21` PB-250, `0x22` KAB, `0x23` RBK-500, `0x24` BetAB-500, `0x25` Kh-29, Kh-59, `0x26` Kh-25T, `0x28` the command
 SAMs, `0x67` Kh-31A, Kh-35, Kh-65, Kh-15, `0x89` Kh-31P, Kh-25P. In tracks newer than `FM12` the first launch of an
-R-27R or R-27T writes another motor table into its type, so every R-27R and R-27T of such a flight flies with it.
+Kh-15 (either of its two types, slots 26 and 49) writes the later motor table into its type, so every Kh-15 of that
+type in such a flight flies with it (its motor burns longer; `data.md` "The weapons' and the avionics' tables"). A
+flight's weapon types are therefore its own copy, changed as the flight goes.
 
 ## Stations and their release
 
@@ -118,8 +124,9 @@ at the launcher, along its aim at speed 10 or straight up at `0x3C` (guidance 4)
    (`(|nose · target's nose| + 0xCCC) / 0x4000`); `0x20`, `0x40` climbing paths; 8 the held height (40 m, 7 m within
    50 km), with `0x100` the terrain ahead + 100 m every so many steps.
 5. The nose turned toward the aim point by the turn limit (onto it when nearer), the velocity the speed along the
-   nose; `0x80` weaves while more than 400 m off; the speed by the motor table (above the largest speed less a
-   sixteenth instead); `0x200` a dive held by the height.
+   nose; `0x80` weaves while more than 400 m off; the speed by the motor table (walked entry by entry: back while
+   the age is below the entry's, on while the next entry's is, a few past their table's end: `data.md` "The weapons'
+   and the avionics' tables"; above the largest speed less a sixteenth instead); `0x200` a dive held by the height.
 
 At its flight time or with health 0 it goes off (the explosion), leaves a trail at a point (colour 7, shift 4, width
 `0x10`, kind 2), becomes kind `0x49` in state 8 (its motor past the burning entries) and stays a while. A message 2 to a

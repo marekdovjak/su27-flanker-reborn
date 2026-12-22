@@ -129,13 +129,15 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     const std::optional<data::TrigTableData> trig = data::readTrigTables(fsim);
     const std::optional<data::SimTables> tables = data::readSimTables(fsim);
     const std::optional<data::GroundUnitTables> groundUnits = data::readGroundUnitTables(fsim);
-    if (!trig || !tables || !groundUnits)
+    const std::optional<data::WeaponTables> weapons = data::readWeaponTables(fsim);
+    if (!trig || !tables || !groundUnits || !weapons)
     {
         return fail(GameDataError::FsimTables, kFsimName);
     }
     game.trig = *trig;
     game.tables = *tables;
     game.groundUnits = *groundUnits;
+    game.weapons = *weapons;
     const std::optional<data::GamePalette> palette = data::readGamePalette(fsim);
     const std::optional<data::TimeOfDayTables> timeOfDay = data::readTimeOfDayTables(fsim);
     const std::optional<data::ViewTables> views = data::readViewTables(fsim);

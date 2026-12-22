@@ -144,6 +144,12 @@
     <ClCompile Include="..\..\src\data\GroundUnitTypes.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\WeaponTables.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\WeaponTables.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\Model.h">
       <Filter>src\data</Filter>
     </ClInclude>

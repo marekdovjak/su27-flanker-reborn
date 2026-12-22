@@ -161,6 +161,8 @@ _Last updated: 2026-12-19_
   gate. Next: M6c.
 - **M6c's steps written** (2026-12-22, below): with M6d's hits on the ground in its steps 6 and 7, so the attack demos
   go whole; the rest of M6d after it (`decisions.md` 2026-12-22, to be confirmed).
+- **M6c step 2 — the weapons' and the avionics' tables**: ✅ Done (2026-12-22). `data` reads the 68 weapon types whole,
+  the motor tables, the layouts, the radar, the approach speeds, the crash's warhead; in `GameData`. `data.md`.
 
 ## M0: the Symbian question
 
