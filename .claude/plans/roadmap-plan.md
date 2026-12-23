@@ -196,7 +196,7 @@ _Last updated: 2026-12-19_
 - **M6f's steps written** (2026-12-23, below); the joystick's and the OpenGL driver's facts read (`sim.md` "The
   joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
 - **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
-  original's, a script's and a window's flight replayed); the real device and Marek's choices left (`decisions.md`).
+  original's, a script's and a window's flight replayed); tried with Marek's stick the same day (`platform.md` "The joystick").
 - **M6f step 4 — an axis turned round**: ✅ Done (2026-12-23): `joystick-invert`, none by default; the rest of the
   modern devices with the menu (M9). `app.md`.
 - **M6f step 5 — classic smooth's primitives**: ✅ Done (2026-12-23): the scene's choices under the OpenGL driver and
@@ -1348,8 +1348,8 @@ The steps:
 3. **The device** (`platform`, `app`): SDL's first joystick, its axes made the original's readings, the settings
    `joystick` and `joystick-axes`, the window's readings into the trace. Checked: units of the mapping, a window's
    flight by its readings replayed byte for byte (`JoystickGameTests`), `app-window-joystick`. Docs: `platform.md`,
-   `app.md`. **Done** (2026-12-23) but **with a real device** (Marek): a stick's axes and buttons as SDL numbers them,
-   the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back.
+   `app.md`. **Done** (2026-12-23), tried with Marek's stick the same day: his axes `0 1 3 2`, the throttle and the
+   rudder the right way, Ctrl+C's centring, the joystick pulled out and back.
 4. **Modern devices** (`platform`, `app`): an axis turned round, the setting `joystick-invert` (Marek, 2026-12-23).
    Checked: units. Docs: `platform.md`, `app.md`. **Done** (2026-12-23); the gamepad, the hat, the buttons past four
    and a calibration of the program's own moved to M9.

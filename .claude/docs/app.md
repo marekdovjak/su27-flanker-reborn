@@ -448,8 +448,8 @@ the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--fra
 else the user's folder's `joywin.ini`, else the default. Logged: "The joystick: <name>, <n> axes, <n> buttons" (and
 whether it is not used for want of the stick's two axes, the calibration's path), then whether it flies the aircraft
 by the setting and `su27.ini`. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into
-the trace's controls; a joystick gone keeps its last readings until it is back. Ctrl+C centres it where it is. What
-is left to try with a real device (none here at night): `platform.md` "The joystick", `roadmap-plan.md` M6f.
+the trace's controls; a joystick gone keeps its last readings until it is back. Ctrl+C centres it where it is. Tried
+with a real device: `platform.md` "The joystick".
 
 ### The sound
 
