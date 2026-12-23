@@ -268,12 +268,25 @@ struct Shared
     modern::ModelMeshes& meshes = *new modern::ModelMeshes();
     modern::ModernObjects& objects = *new modern::ModernObjects();
     scene::FrameSnapshot& snapshot = *new scene::FrameSnapshot();
+
+    Shared() = default;
+    Shared(const Shared&) = delete;
+    Shared& operator=(const Shared&) = delete;
+    ~Shared()
+    {
+        delete &snapshot;
+        delete &objects;
+        delete &meshes;
+    }
 };
 
-// The cases' objects on the heap, made once (their tables are large).
+// The cases' objects on the heap, made at a case's first use and gone with the case (SharedCase): Symbian B's runtime
+// has room for only a few such blocks beside the other tests' (build.md "Traps").
+Shared* g_made = nullptr;
+
 Shared& shared()
 {
-    static Shared* made = nullptr;
+    Shared*& made = g_made;
     if (made == nullptr)
     {
         made = new Shared();
@@ -297,6 +310,19 @@ Shared& shared()
     }
     return *made;
 }
+
+// A case's hold on the shared objects: they go at its end.
+struct SharedCase
+{
+    SharedCase() = default;
+    SharedCase(const SharedCase&) = delete;
+    SharedCase& operator=(const SharedCase&) = delete;
+    ~SharedCase()
+    {
+        delete g_made;
+        g_made = nullptr;
+    }
+};
 
 // A camera at the height given looking along the world's z from z = -distance (world units) at the object at the
 // origin.
@@ -334,6 +360,7 @@ modern::ModernCamera camera640(const scene::FrameSnapshot& s)
 
 TEST_CASE("modern objects: a polygon cut into triangles, concave, its corners repeated, of 128 corners")
 {
+    const SharedCase sharedCase;
     // An L of six corners (concave), its area 300 * 100 + 100 * 200 = 50,000.
     const std::array<modern::Vec3, 7> l = {{{0, 0, 0},
                                             {300, 0, 0},
@@ -376,6 +403,7 @@ TEST_CASE("modern objects: a polygon cut into triangles, concave, its corners re
 
 TEST_CASE("modern objects: a model's mesh: its lists, levels, colour entries, decal, smooth normals, part, shadow")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     const modern::ModelMeshes& meshes = g.meshes;
     REQUIRE(meshes.meshCount() == 2); // the nested square first
@@ -424,6 +452,7 @@ TEST_CASE("modern objects: a model's mesh: its lists, levels, colour entries, de
 
 TEST_CASE("modern objects: the mesh's vertices: the decal's layer, the back colour, a smooth face's normals")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     std::array<modern::MeshVertex, 64> vertices{};
     struct Kept
@@ -475,6 +504,7 @@ TEST_CASE("modern objects: the mesh's vertices: the decal's layer, the back colo
 
 TEST_CASE("modern objects: an object's model at its level, its part posed, farther a mark, past its reach nothing")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     modern::ModernObjects& objects = g.objects;
     objects.setModels(&g.models, &g.meshes, &g.tables);
@@ -590,6 +620,7 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
 
 TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects the cells hold")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     modern::ModernObjects& objects = g.objects;
     objects.setModels(&g.models, &g.meshes, &g.tables);
@@ -671,6 +702,7 @@ modern::Vec3 middle(const modern::ModernObjects& objects, const modern::ModernCa
 
 TEST_CASE("modern objects: a trail begins at its object as drawn, the ring's places not behind it left out")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     modern::ModernObjects& objects = g.objects;
     objects.setModels(&g.models, &g.meshes, &g.tables);
@@ -716,6 +748,7 @@ TEST_CASE("modern objects: a trail begins at its object as drawn, the ring's pla
 
 TEST_CASE("modern objects: a trail begins at the smooth motion's pose, between the steps too")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     modern::ModernObjects& objects = g.objects;
     objects.setModels(&g.models, &g.meshes, &g.tables);
@@ -749,6 +782,7 @@ TEST_CASE("modern objects: a trail begins at the smooth motion's pose, between t
 
 TEST_CASE("modern objects: the shades within classic's ramp, the brightest at the ramp's top")
 {
+    const SharedCase sharedCase;
     // Every colour word (16 brightnesses, 32 ramps, the own bit among them) flat and lit, at lights from none to past
     // the brightest, against classic's index (render/classic's flatColour and litColour's arithmetic): the flat look
     // classic's index (lit: within 1, the floats' rounding), the smooth look within the ramp, within half a shade of
@@ -874,6 +908,7 @@ TEST_CASE("modern objects: the shades within classic's ramp, the brightest at th
 
 TEST_CASE("modern objects: a smoke plume's puffs, as many as the original's, larger the older, none past its distance")
 {
+    const SharedCase sharedCase;
     Shared& g = shared();
     modern::ModernObjects& objects = g.objects;
     objects.setModels(&g.models, &g.meshes, &g.tables);

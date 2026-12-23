@@ -366,11 +366,13 @@ FetchContent downloads it into the build folder, never into the repository. A ne
 The portable libraries' tests (`tests/unit/core/`, `tests/unit/data/`, `tests/unit/sim/`, `tests/unit/scene/`,
 `tests/unit/render/` and
 `tests/unit/BuildTests.cpp`, but `X86CpuTests.cpp` and the `*GameTests.cpp`) are written with `tests/unit/Test.h`
-(`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`) and only the portable libraries' headers, so the same files also run
-on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this project's small runner
-(`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the report as lines; `REQUIRE`
-ends a case by `return`). Tests only for the desktop (`X86CpuTests.cpp`, `LibraryGameTests.cpp`,
-`PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
+(`TEST_CASE`, `CHECK`, `CHECK_FALSE`, `REQUIRE`, `INFO`, `CAPTURE`) and only the portable libraries' headers, so the
+same files also run on Symbian. On the desktop the macros are doctest's; with `REBORN_TEST_MINIMAL` they are this
+project's small runner (`tests/unit/TestRunner.cpp`: cases registered by static objects, run in their order, the
+report as lines; `REQUIRE` ends a case by `return`; `INFO`'s and `CAPTURE`'s context is not kept, their arguments not
+evaluated). Any other doctest macro, and any header of the hosted library (`<vector>`, `<cmath>`, ...), in a portable
+test fails compiler A's build (its freestanding library). Tests only for the desktop (`X86CpuTests.cpp`,
+`LibraryGameTests.cpp`, `PictureGameTests.cpp`, `FontGameTests.cpp`, `MissionGameTests.cpp`, `MapGameTests.cpp`, `PictureDataGameTests.cpp`,
 `GroundGameTests.cpp`, `HitsGameTests.cpp`,
 `WorldGameTests.cpp`, `GroundUnitTypesGameTests.cpp`, `ReferenceFramesGameTests.cpp`,
 `OverlayFramesGameTests.cpp`,
@@ -486,13 +488,19 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A block above about 4 MB on Symbian B**: symbian-platform's runtime gives `new` from mimalloc, which in EKA2L1
   ends the thread with `KErrNoMemory` (exit -4, no report) for a block of 6 MB or more, `std::nothrow` too, though
   the thread's heap may grow to 64 MB; a block of 4 MB failed too (`new (std::nothrow)` gave null), and a second
-  set of a few such blocks ended the thread. A portable library's or test's large objects are a few blocks of at most
-  about 3.5 MB, made once (the modern renderer's `ModelMeshes` and `ModernObjects`: `render-modern.md` "Tests").
+  set of a few such blocks ended the thread. Measured 2026-12-23 in the unit program: at its start only 12 to 15
+  blocks of 1 MB could be had at once, by the modern renderer's tests 4 to 7, and a `ModernObjects` (3.7 MB on ARM)
+  beside a `ModelMeshes` (1.9 MB) no more. So a test's large objects are blocks of their own (no struct of several
+  stores: a `GroundStore` is 4.4 MB), the case's own and gone with it (`HitsTests.cpp`'s `FreshWorld`,
+  `DebriefingTests.cpp`'s `FreshFlight`, `ModernObjectsTests.cpp`'s `SharedCase`), and B's program runs the modern
+  renderer's object tests first (`tests/symbian/CMakeLists.txt`'s order; A's list in `build-gcc14.cmd` keeps its own
+  order, its checker compares the sets).
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
   writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
   bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a
-  test's large objects (a 640 x 480 target, a `WorldDraw`) live on the heap, a case's own (`WorldDrawTests.cpp`'s
-  `Scene`), not in static storage; the stack (256 KB in the cases' thread) is too small for them as well.
+  test's large objects (a 640 x 480 target, a `WorldDraw`, a `sim::GameData` of 34 KB) live on the heap, a case's
+  own (`WorldDrawTests.cpp`'s `Scene`) or made once by `new` (the tests' games), not in static storage; the stack
+  (256 KB in the cases' thread) is too small for most of them as well.
 - **A picture's file refused on a phone**: once on the 808 a frame of the run before could not be replaced (the
   system's error not known then). The headless program's Symbian part asks again for up to 5 s while a file is in
   use and logs the system's error of a file it cannot write ("A file not written: the system's error <n>").

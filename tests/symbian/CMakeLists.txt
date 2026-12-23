@@ -6,6 +6,8 @@ symbian_add_executable(reborn_unit_clang
   ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestsSymbian.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/TestRunner.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/BuildTests.cpp
+  # First of the cases with large objects: Symbian B's runtime has room for its blocks only before the others'.
+  ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernObjectsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/X86Tests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/FixedMathTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/core/RandomTests.cpp
@@ -70,7 +72,6 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernCameraTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/SmoothMotionTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/OverlayLayoutTests.cpp
-  ${PROJECT_SOURCE_DIR}/tests/unit/render/ModernObjectsTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/audio/AudioTests.cpp
 )
 target_include_directories(reborn_unit_clang PRIVATE ${PROJECT_SOURCE_DIR}/tests)

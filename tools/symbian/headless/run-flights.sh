@@ -5,8 +5,9 @@
 # names), the slowest step of each flight reported (verification.md "Performance"). The flights: every one of
 # tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
 # them, are left out), a track flown only one step past its gate (its `until`: the trace stays small). Then the flights of
-# pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\)
-# and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
+# pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\;
+# the steps asked for as the desktop's tests ask, with the flight's file's `until`, `without`, `random`, `refreshed`
+# and `craters`: tests/tools/FramesUntil.cmake) and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
 # verification.md "Determinism across builds"), the world's and the overlay's drawing timed. Then the budget's flights:
 # the New missions' TB_VS_MB tracks (736 units, about 120,000 steps each) played whole without a trace, their steps
 # timed (verification.md "Performance"). In WSL or on Linux.
@@ -130,10 +131,33 @@ done
 for flight in "${pictured[@]}"; do
     args=$(tr -d '\r' < "$repo/tests/frames/$flight.txt" | sed -n 's/^args //p')
     line=$(symbian_line "$args") || exit 2
-    until=$(tr -d '\r' < "$repo/tests/frames/$flight.txt" | sed -n 's/^until //p')
-    # Only the frames before the flight's `until`, as the desktop's tests (tests/tools/FramesUntil.cmake).
+    flight_file=$(tr -d '\r' < "$repo/tests/frames/$flight.txt")
+    until=$(printf '%s\n' "$flight_file" | sed -n 's/^until //p')
+    random=$(printf '%s\n' "$flight_file" | sed -n 's/^random //p' | tr '\n' ' ')
+    refreshed=$(printf '%s\n' "$flight_file" | sed -n 's/^refreshed //p' | tr '\n' ' ')
+    without=$(printf '%s\n' "$flight_file" | sed -n 's/^without //p' | tr '\n' ' ')
+    craters=$(printf '%s\n' "$flight_file" | grep '^craters ' || true)
+    # The steps as the desktop's tests ask for them (tests/tools/FramesUntil.cmake): only the frames before the
+    # flight's `until` and not those `without` names, a step's line with the drawing's random numbers and the time of
+    # day's refresh of run 1 (`random`, `refreshed`), the craters' headings (`craters`) before the steps.
     tr -d '\r' < "$traces/frames/$flight/run1/manifest.txt" |
-        awk -v until="$until" '!/^step / || until == "" || $2 + 0 < until + 0' > "$base/Test/Frames/$flight.txt"
+        awk -v until="$until" -v random="$random" -v refreshed="$refreshed" -v without="$without" -v craters="$craters" '
+            BEGIN {
+                n = split(random, r, " "); for (i = 1; i < n; i += 2) counts[r[i]] = r[i + 1]
+                n = split(refreshed, f, " "); for (i = 1; i < n; i += 2) times[f[i]] = f[i + 1]
+                n = split(without, w, " "); for (i = 1; i <= n; ++i) left[w[i]] = 1
+            }
+            /^step / {
+                if (craters != "") { print craters; craters = "" }
+                if (until != "" && $2 + 0 >= until + 0) next
+                if ($2 in left) next
+                line = $0
+                if ($2 in counts) line = line " random " counts[$2]
+                if ($2 in times) line = line " refreshed " times[$2]
+                print line
+                next
+            }
+            { print }' > "$base/Test/Frames/$flight.txt"
     echo "$line --pictures Pictures\\$flight --picture-steps Frames\\$flight.txt --time" >> "$base/Test/flights.txt"
 done
 for flight in "${budgeted[@]}"; do
