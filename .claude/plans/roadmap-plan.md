@@ -197,6 +197,8 @@ _Last updated: 2026-12-19_
   joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
 - **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
   original's, a script's and a window's flight replayed); the real device and Marek's choices left (`decisions.md`).
+- **M6f step 4 — an axis turned round**: ✅ Done (2026-12-23): `joystick-invert`, none by default; the rest of the
+  modern devices with the menu (M9). `app.md`.
 
 ## M0: the Symbian question
 
@@ -1345,9 +1347,9 @@ The steps:
    flight by its readings replayed byte for byte (`JoystickGameTests`), `app-window-joystick`. Docs: `platform.md`,
    `app.md`. **Done** (2026-12-23) but **with a real device** (Marek): a stick's axes and buttons as SDL numbers them,
    the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back.
-4. **Modern devices** (`platform`, `app`): gamepads, the hat, more buttons, the throttle's direction, a calibration of
-   the program's own; as Marek decides (`decisions.md` "Waiting for Marek"). Checked: units; by hand with the devices.
-   Docs: `platform.md`, `app.md`.
+4. **Modern devices** (`platform`, `app`): an axis turned round, the setting `joystick-invert` (Marek, 2026-12-23).
+   Checked: units. Docs: `platform.md`, `app.md`. **Done** (2026-12-23); the gamepad, the hat, the buttons past four
+   and a calibration of the program's own moved to M9.
 5. **Classic smooth's primitives** (`render/classic`, `scene`): the scene's choices under the smooth driver (the
    corners' colours, the alpha, the stipple, the smoke's fan, the shadows' fill, the markers' colours) as primitives of
    their own; the cockpit view classic flat's. Checked: units; x86 (the scene's routines run with the original's table
@@ -1382,5 +1384,6 @@ shows them, and every flight that was whole stays whole.
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
-- M9: the menu and the mission editor (`SU27.EXE`'s part), once its behaviour is known well enough.
+- M9: the menu and the mission editor (`SU27.EXE`'s part), once its behaviour is known well enough; with it the
+  joystick's modern devices (a gamepad, the hat, the buttons past four, a calibration of the program's own; M6f step 4).
 - The network game; the fixes of the original's simulation bugs as options; videos; help.

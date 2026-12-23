@@ -108,7 +108,9 @@ opened when it comes (the first of SDL's list), closed when it goes, its name, i
 axes (each -32768..32767: SDL scales the device's own range so), its buttons' count and the first 32 held as bits.
 The hat and a gamepad's own mapping (SDL's gamepad layer) are not used: a gamepad is read as the joystick it is.
 The program's use: `sim.md` "The joystick" makes the axes the original's readings (a quarter, 0..`0x3FFF`), the setting
-`joystick-axes` names which of them (`app.md` "The settings"). Without a joystick connected here nothing of it is
+`joystick-axes` names which of them and `joystick-invert` which are turned round (`0x3FFF` less the reading: the
+device's lowest the highest, every step the same step back; `app.md` "The settings"). Turning round is the device's
+matter, before the readings are the original's: the trace holds them turned, the flight's replay needs no setting. Without a joystick connected here nothing of it is
 tried in a window (**verified** without a device only: the state of no joystick; a real device: Marek).
 
 The original's own (**read** 2026-12-23): `winmm`'s `joyGetPosEx` of joystick 0 with raw data, X, Y, Z, R and the

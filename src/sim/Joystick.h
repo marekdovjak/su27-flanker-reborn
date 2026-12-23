@@ -74,19 +74,25 @@ int16_t joystickDeflection(const JoystickAxis& axis, int16_t reading);
 JoystickReading joystickRead(const JoystickDevice& device, const JoystickReading& reading);
 
 // A device as the platform gives it (sim.md "The joystick"): its axes each -32768..32767, its buttons' bits. Which of
-// its axes are the original's stick across (x) and along (y), the throttle and the rudder (-1: none).
+// its axes are the original's stick across (x) and along (y), the throttle and the rudder (-1: none), and which of
+// those four are turned round on this device (the setting joystick-invert).
 struct JoystickAxisMap
 {
     int8_t x = 0;
     int8_t y = 1;
     int8_t throttle = 2;
     int8_t rudder = 3;
+    bool invertX = false;
+    bool invertY = false;
+    bool invertThrottle = false;
+    bool invertRudder = false;
 };
 
 // The device of so many axes: a joystick when it has the stick's two, a throttle and a rudder when it has theirs.
 JoystickDevice joystickDeviceOf(uint32_t axisCount, const JoystickAxisMap& map);
-// Its readings: each axis's -32768..32767 made 0..data::kJoystickReadingMost (a quarter, the lowest the lowest), an
-// axis it has not 0; the first four buttons the original's four.
+// Its readings: each axis's -32768..32767 made 0..data::kJoystickReadingMost (a quarter, the lowest the lowest; turned
+// round, the highest the lowest: kJoystickReadingMost less it), an axis it has not 0; the first four buttons the
+// original's four.
 JoystickReading joystickReadingOf(std::span<const int16_t> axes, uint32_t pressed, const JoystickAxisMap& map);
 
 } // namespace reborn::sim

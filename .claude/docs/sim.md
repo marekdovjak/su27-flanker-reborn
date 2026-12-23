@@ -529,7 +529,8 @@ the arithmetic **verified** the same day against the original's own routines (x8
   is its axes' count (`platform.md` "The joystick"), not their first readings (with which a throttle full forward at
   the start, the lowest reading, would read as none); a deflection whose division faults (a calibration no editor
   writes: an end at 0 or below with a distance the 16 bits made negative) is 0 here; a count of the throttle's pairs
-  past six or below one is held to them (the original reads past its table).
+  past six or below one is held to them (the original reads past its table); an axis may be turned round on the
+  device (`joystick-invert`, `JoystickAxisMap`'s `invert*`: `0x3FFF` less the reading), before it is the original's.
 - **What a step sees**: the readings the flight's run gives it (`World::input.joystick`): a script's (`--joystick`, a
   trace's `joy.*` controls) from the start of their step on, or the window's device, read before each frame and seen
   by the steps from the second on (the first sees the readings the load centred the joystick at). A window's flight

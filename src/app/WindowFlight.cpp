@@ -380,8 +380,9 @@ int runWindowFlight(const Options& options)
     // The joystick (app.md "The joystick"): the first one connected, unless the flight is scripted (a script is the
     // pilot: --keys, --controls-from, --press, --joystick), the window hidden (the tests') or the setting says off;
     // its calibration --joystick-calibration's, else the user's folder's joywin.ini, else the default one.
-    const sim::JoystickAxisMap axisMap{settings.joystickAxes[0], settings.joystickAxes[1], settings.joystickAxes[2],
-                                       settings.joystickAxes[3]};
+    const sim::JoystickAxisMap axisMap{
+        settings.joystickAxes[0],   settings.joystickAxes[1],   settings.joystickAxes[2],   settings.joystickAxes[3],
+        settings.joystickInvert[0], settings.joystickInvert[1], settings.joystickInvert[2], settings.joystickInvert[3]};
     const bool scripted = !options.keys.empty() || !options.controlsFrom.empty() || !options.press.empty() ||
                           !options.joystick.empty() || !options.mouse.empty();
     platform::JoystickState joystickNow;
