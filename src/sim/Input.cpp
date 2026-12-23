@@ -1,5 +1,7 @@
 #include "sim/Input.h"
 
+#include "core/FixedMath.h"
+
 namespace reborn::sim
 {
 
@@ -92,6 +94,74 @@ void PlayerInput::resetTrims()
     trimRudder = 0;
 }
 
+void PlayerInput::selectReader(const JoystickSetup& setup)
+{
+    joystickReads = setup.selected;
+    if (!joystickReads)
+    {
+        return;
+    }
+    const data::JoystickCalibration& calibration = setup.calibration;
+    joystickDevice = setup.device;
+    joystickAxes = calibration.axes;
+    joystickButtonTable = calibration.buttons;
+    joystickX = joystickAxis(calibration.x);
+    joystickY = joystickAxis(calibration.y);
+    joystickRudder = joystickAxis(calibration.rudder);
+    throttlePairs = calibration.throttlePairs;
+    throttleTable = calibration.throttle;
+    centreJoystick();
+}
+
+void PlayerInput::centreJoystick()
+{
+    if (joystickReads)
+    {
+        // The centres moved, the distances to the ends kept as the calibration gave them.
+        const JoystickReading now = joystickRead(joystickDevice, joystick);
+        joystickX.centre = now.x;
+        joystickY.centre = now.y;
+        joystickRudder.centre = now.rudder;
+    }
+    resetTrims();
+}
+
+void PlayerInput::readJoystick()
+{
+    // (The original first adds the pitch trim to the pitch, which the stick then overwrites.)
+    const JoystickReading now = joystickRead(joystickDevice, joystick);
+    const uint16_t pressed = joystickButtonTable[now.buttons];
+    if (joystickButtons != pressed)
+    {
+        buttons = static_cast<uint16_t>(buttons & (~joystickButtons | pressed));
+        buttons = static_cast<uint16_t>(buttons | pressed);
+        joystickButtons = pressed;
+    }
+    roll = wrap16(trimRoll - joystickDeflection(joystickX, now.x));
+    pitch = wrap16(trimPitch - joystickDeflection(joystickY, now.y));
+    if ((joystickAxes & data::kJoystickAxisRudder) != 0)
+    {
+        rudder = wrap16(trimRudder - joystickDeflection(joystickRudder, now.rudder));
+    }
+    else
+    {
+        rudderKeys();
+    }
+    if ((joystickAxes & data::kJoystickAxisThrottle) != 0)
+    {
+        // A file's count of pairs past the table's six (or below one) read beyond it in the original; held here.
+        const int32_t pairs = throttlePairs < 1 ? 1
+                              : throttlePairs > static_cast<int16_t>(data::JoystickCalibration::kMaxThrottlePairs)
+                                  ? static_cast<int32_t>(data::JoystickCalibration::kMaxThrottlePairs)
+                                  : throttlePairs;
+        throttle = core::fixed::tableValue(throttleTable.data(), pairs, now.throttle);
+    }
+    else
+    {
+        throttleKeys();
+    }
+}
+
 void PlayerInput::setRecorded(const std::array<int16_t, 6>& controls)
 {
     keys = static_cast<uint16_t>(controls[0]);
@@ -134,7 +204,14 @@ void PlayerInput::updateTrims()
         trimRoll = clampTrim(trimRoll);
         trimRudder = clampTrim(trimRudder);
     }
-    readKeyboard();
+    if (joystickReads)
+    {
+        readJoystick();
+    }
+    else
+    {
+        readKeyboard();
+    }
     const uint16_t changed = static_cast<uint16_t>(buttons ^ buttonsCopied);
     if (changed != 0)
     {

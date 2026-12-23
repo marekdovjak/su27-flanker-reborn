@@ -231,6 +231,8 @@
     <ClCompile Include="..\..\src\sim\Radio.cpp" />
     <ClInclude Include="..\..\src\sim\Input.h" />
     <ClCompile Include="..\..\src\sim\Input.cpp" />
+    <ClInclude Include="..\..\src\sim\Joystick.h" />
+    <ClCompile Include="..\..\src\sim\Joystick.cpp" />
     <ClInclude Include="..\..\src\sim\Keys.h" />
     <ClCompile Include="..\..\src\sim\Keys.cpp" />
     <ClInclude Include="..\..\src\sim\TrackPlayer.h" />

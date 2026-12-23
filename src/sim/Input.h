@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "sim/Joystick.h"
 
 #include <array>
 
@@ -82,16 +83,38 @@ struct PlayerInput
     int16_t lookAzimuth = 0;
     int16_t lookElevation = 0;
 
+    // The joystick (sim.md "The joystick"): its readings as the step sees them (the flight's run sets them before
+    // each step), whether it reads the controls (the reader chosen when the player's aircraft is placed), the device,
+    // the calibration as the reader keeps it, the control buttons last read from it.
+    JoystickReading joystick;
+    bool joystickReads = false;
+    JoystickDevice joystickDevice;
+    uint8_t joystickAxes = 0; // data::JoystickAxisBit: the axes the calibration reads
+    std::array<uint16_t, data::JoystickCalibration::kButtonCombinations> joystickButtonTable{};
+    JoystickAxis joystickX;
+    JoystickAxis joystickY;
+    JoystickAxis joystickRudder;
+    int16_t throttlePairs = 0;
+    std::array<int16_t, 2 * data::JoystickCalibration::kMaxThrottlePairs> throttleTable{};
+    uint16_t joystickButtons = 0;
+
     // PlayerAircraft_init's part: the six, the trims and the keys held 0 (the pitch step and the look kept).
     void clear();
     // The trims 0 (Ctrl+T, the joystick centred).
     void resetTrims();
+    // The controls' reader chosen (when the player's aircraft is placed): the joystick's with the setup's
+    // calibration, centred, when the setup selects it; else the keyboard's.
+    void selectReader(const JoystickSetup& setup);
+    // Ctrl+C: the joystick's centres where its stick and rudder are now (with the joystick's reader only), the trims 0.
+    void centreJoystick();
     // The six as a track gives them, in its order.
     void setRecorded(const std::array<int16_t, 6>& controls);
     // Each step of a flight not played from a track, while the player lives: the trim keys move the trims, the
-    // controls are read (the keyboard's; the joystick: with the platform's input, planned), the buttons that changed
-    // copied into keys.
+    // controls are read (by the keyboard or the joystick), the buttons that changed copied into keys.
     void updateTrims();
+    // The joystick's controls: its buttons by the calibration's table, the stick around the trims, the rudder and the
+    // throttle by the joystick when the calibration reads them, else by their keys.
+    void readJoystick();
     // The keyboard's controls: the pitch keys by a growing step, the roll keys around the trim, then the rudder and
     // throttle keys.
     void readKeyboard();

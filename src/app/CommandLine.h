@@ -36,7 +36,11 @@ struct Options
     std::string debriefing;
     std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
-    std::string clockFrom;    // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
+    // --joystick <script>: a joystick's readings (name=value@step,...: sim.md "The joystick"), the joystick that reads
+    // the controls; --joystick-calibration <file>: its calibration (joywin.ini's format), else the default one.
+    std::string joystick;
+    std::string joystickCalibration;
+    std::string clockFrom;          // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
     std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)

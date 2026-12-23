@@ -104,6 +104,7 @@ below). The facts below are the original's behaviour (**verified** by that compa
 | `dot14` | the dot product of two 16-bit vectors, its low 32 bits shifted right by 14 |
 | `normalize` | the largest magnitude (signed 16-bit compares) brought into `0x2000..0x3FFF` by shifting the components (right once, or left), each component times `0x4000` divided by the shifted length (16-bit `idiv`); returns the length before, shifted back. A largest magnitude of 0 or less sets only `x` to `0x4000` and returns it |
 | `lowestSetBit`, `highestSetBit` | `bsf`, `bsr`; -1 for 0 |
+| `tableValue(pairs, count, x)` | a table of 16-bit pairs (x, value), x rising: the first value at or below the first x, the last at or above the last x, else the straight line from the pair below (found by halves), the product and the quotient in 32 bits, the sum in 16; two pairs with the same x around x divide by 0, where the original faults: here the lower value. The engine's sound, the needles, the joystick's throttle (**verified** against the original's routine, `audio.md` "Tests") |
 
 A division that faults returns its `DivisionFault` and 0, as the x86 layer does; where the original calls one that
 can fault, the caller decides once its behaviour is known.

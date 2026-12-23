@@ -479,6 +479,13 @@ int main(int argc, char** argv)
         logLine(std::string(arguments.controlsFrom) + ": cannot be read");
         return 1;
     }
+    std::vector<uint8_t> joystickCalibration;
+    if (!arguments.joystickCalibration.empty() &&
+        !readFile(std::string(arguments.joystickCalibration), joystickCalibration))
+    {
+        logLine(std::string(arguments.joystickCalibration) + ": cannot be read");
+        return 1;
+    }
     std::vector<uint8_t> clock;
     if (!arguments.clockFrom.empty() && !readFile(std::string(arguments.clockFrom), clock))
     {
@@ -523,6 +530,9 @@ int main(int argc, char** argv)
             : (arguments.keys.empty() ? std::string(arguments.viewKeys)
                                       : std::string(arguments.viewKeys) + "," + std::string(arguments.keys));
     setup.keys = keys;
+    setup.joystick = arguments.joystick;
+    setup.joystickCalibrationPath = arguments.joystickCalibration;
+    setup.joystickCalibration = joystickCalibration;
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = arguments.irregularPictures;

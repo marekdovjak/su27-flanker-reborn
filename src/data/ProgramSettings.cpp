@@ -279,6 +279,33 @@ bool soundSettingOf(std::string_view name, SoundSetting& sound)
     return false;
 }
 
+std::string_view joystickSettingName(JoystickSetting joystick)
+{
+    switch (joystick)
+    {
+    case JoystickSetting::Off:
+        return "off";
+    case JoystickSetting::Game:
+        return "game";
+    case JoystickSetting::On:
+        return "on";
+    }
+    return "on";
+}
+
+bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
+{
+    for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
+    {
+        if (sameWord(name, joystickSettingName(value)))
+        {
+            joystick = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolation)
 {
     for (const SoundInterpolation value :
@@ -477,6 +504,57 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
             }
         }
+        else if (sameWord(name, "joystick"))
+        {
+            if (!joystickSettingOf(value, settings.joystick))
+            {
+                problem(lineNumber, "joystick takes off, game or on");
+            }
+        }
+        else if (sameWord(name, "joystick-axes"))
+        {
+            // Four words, each an axis's number or none.
+            std::array<int8_t, 4> axes{};
+            size_t read = 0;
+            size_t at = 0;
+            bool good = true;
+            while (good && at < value.size())
+            {
+                size_t end = value.find(' ', at);
+                end = end == std::string_view::npos ? value.size() : end;
+                const std::string_view word = value.substr(at, end - at);
+                at = end + 1;
+                if (word.empty())
+                {
+                    continue;
+                }
+                uint32_t axis = 0;
+                if (read == axes.size())
+                {
+                    good = false;
+                }
+                else if (sameWord(word, "none"))
+                {
+                    axes[read++] = ProgramSettings::kNoAxis;
+                }
+                else if (parseNumber(word, axis) && axis <= static_cast<uint32_t>(ProgramSettings::kMaxAxis))
+                {
+                    axes[read++] = static_cast<int8_t>(axis);
+                }
+                else
+                {
+                    good = false;
+                }
+            }
+            if (good && read == axes.size())
+            {
+                settings.joystickAxes = axes;
+            }
+            else
+            {
+                problem(lineNumber, "joystick-axes takes four axes' numbers 0 to 7 or none: x, y, throttle, rudder");
+            }
+        }
         else if (sameWord(name, "outside-mouse") || sameWord(name, "outside-mouse-classic"))
         {
             ok = parseOnOff(value,
@@ -556,7 +634,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 23> kSettingLines = {{
+constexpr std::array<SettingLine, 25> kSettingLines = {{
     {"renderer", "# The picture at the start: modern or classic (classic flat, the original's). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
     {"antialiasing", "\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not "
@@ -594,6 +672,11 @@ constexpr std::array<SettingLine, 23> kSettingLines = {{
                         "original's\n# least and most distance stay).\n"},
     {"outside-farthest", ""},
     {"outside-ease", "\n# The modern picture follows the mouse by this time constant in ms, 0 (at once) to 1000.\n"},
+    {"joystick",
+     "\n# A joystick flies the aircraft: off, game (when the game's su27.ini says so, as the original) or on "
+     "(whenever\n# one is connected). Ctrl+C centres it where it is.\n"},
+    {"joystick-axes", "\n# The joystick's axes for the stick across and along, the throttle and the rudder: four "
+                      "numbers from 0, or none.\n"},
 }};
 
 // A setting's value as the file writes it.
@@ -690,6 +773,25 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "outside-ease")
     {
         text.add(settings.outsideEase);
+    }
+    else if (name == "joystick")
+    {
+        text.add(joystickSettingName(settings.joystick));
+    }
+    else if (name == "joystick-axes")
+    {
+        for (size_t i = 0; i < settings.joystickAxes.size(); ++i)
+        {
+            text.add(i == 0 ? "" : " ");
+            if (settings.joystickAxes[i] == ProgramSettings::kNoAxis)
+            {
+                text.add("none");
+            }
+            else
+            {
+                text.add(static_cast<uint32_t>(settings.joystickAxes[i]));
+            }
+        }
     }
     else if (name == "field-of-view")
     {

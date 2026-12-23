@@ -1,5 +1,6 @@
 #include "audio/SampleRoutines.h"
 
+#include "core/FixedMath.h"
 #include "core/X86.h"
 
 namespace reborn::audio
@@ -121,42 +122,7 @@ void mixSamples(uint8_t* buffer, const uint8_t* samples, int32_t count, int32_t 
 
 int16_t tableValue(const int16_t* pairs, int32_t count, int16_t x)
 {
-    if (x <= pairs[0])
-    {
-        return pairs[1];
-    }
-    if (pairs[2 * count - 2] <= x)
-    {
-        return pairs[2 * count - 1];
-    }
-    // The first pair whose x is not below x, by halves; the line runs from the pair before it.
-    int32_t below = 0;
-    if (count > 2)
-    {
-        int32_t low = 0;
-        int32_t high = count - 1;
-        while (low < high)
-        {
-            const int32_t middle = (low + high) >> 1;
-            if (pairs[2 * middle] < x)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
-        below = low - 1;
-    }
-    const int16_t* pair = pairs + 2 * below;
-    const int32_t rise = core::x86::mul(int32_t{pair[3]} - pair[1], int32_t{static_cast<int16_t>(x - pair[0])});
-    const core::x86::Division<int32_t> step = core::x86::idiv<int32_t>(rise, int32_t{pair[2]} - pair[0]);
-    if (step.faulted())
-    {
-        return pair[1];
-    }
-    return static_cast<int16_t>(step.quotient + pair[1]);
+    return core::fixed::tableValue(pairs, count, x);
 }
 
 } // namespace reborn::audio

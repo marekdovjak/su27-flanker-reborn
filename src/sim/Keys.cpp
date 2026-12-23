@@ -126,8 +126,8 @@ bool commandKey(World& world, uint8_t key, bool mayCommand)
             player.command(world, key);
         }
         return true;
-    case kKeyC: // the joystick centred (the platform's input), the trims 0
-        world.input.resetTrims();
+    case kKeyC: // the joystick centred, the trims 0
+        world.input.centreJoystick();
         return true;
     case kKeyV:
         if (mayCommand)

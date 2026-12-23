@@ -23,6 +23,7 @@ Settings readSettings(std::span<const uint8_t> file)
     }
     settings.read = true;
     settings.objectDetail = file[kBlockAt + kSettingsObjectDetail] & 3;
+    settings.flyWithJoystick = file[kBlockAt + kSettingsJoystick] != 0;
     return settings;
 }
 

@@ -411,6 +411,35 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(problems[0].reason == std::string_view("outside-turn takes 10 to 1440 degrees"));
 }
 
+TEST_CASE("program settings: the joystick, whether it flies and its axes")
+{
+    const ProgramSettings defaults;
+    CHECK(defaults.joystick == JoystickSetting::On);
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    const std::string_view text(out.data(), length);
+    CHECK(countOf(text, "\n# joystick = on\n") == 1);
+    CHECK(countOf(text, "\n# joystick-axes = 0 1 2 3\n") == 1);
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 8> problems{};
+    CHECK(readProgramSettings("joystick = Game\njoystick-axes = 1  0 none 5\n", settings, problems) == 0);
+    CHECK(settings.joystick == JoystickSetting::Game);
+    CHECK(settings.joystickAxes == std::array<int8_t, 4>{1, 0, ProgramSettings::kNoAxis, 5});
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    const std::string_view own(out.data(), ownLength);
+    CHECK(countOf(own, "\njoystick = game\n") == 1);
+    CHECK(countOf(own, "\njoystick-axes = 1 0 none 5\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(own, back, problems) == 0);
+    CHECK(back == settings);
+    const std::string_view wrong = "joystick = maybe\njoystick-axes = 0 1 2\njoystick-axes = 0 1 2 8\n"
+                                   "joystick-axes = 0 1 2 3 4\n";
+    CHECK(readProgramSettings(wrong, back, problems) == 4);
+    CHECK(back == settings);
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.

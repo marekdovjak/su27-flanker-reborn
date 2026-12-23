@@ -68,6 +68,8 @@ struct FlightFiles
     std::vector<uint8_t> bytes;
     std::vector<uint8_t> controls;
     std::vector<uint8_t> clock;
+    std::vector<uint8_t> joystickCalibration;
+    std::string joystickCalibrationPath;
     std::string keys;
     std::string writer;
     MemorySink trace;

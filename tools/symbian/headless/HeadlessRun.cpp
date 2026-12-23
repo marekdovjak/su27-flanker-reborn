@@ -138,6 +138,7 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
     setup.controlsPath = arguments.controlsFrom;
     setup.controls = controls;
     setup.keys = !arguments.viewKeys.empty() ? keys.view() : arguments.keys;
+    setup.joystick = arguments.joystick; // its calibration the default (no file of it read here)
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = arguments.irregularPictures;

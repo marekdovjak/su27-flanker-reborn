@@ -56,8 +56,9 @@ bool PlayerAircraft::place(World& world, const Vector3i& position, uint16_t star
     aero.pitchDamping = tables.pitchDamping;
     aero.groundLift = tables.groundLift;
     aero.groundPitch = tables.groundPitch;
-    // The pilot's controls cleared (the keyboard reads them: the joystick comes with the platform's input).
+    // The pilot's controls cleared, their reader chosen: the joystick's (centred) or the keyboard's.
     world.input.clear();
+    world.input.selectReader(world.joystick);
     failures = 0;
     cockpit = 0;
     ejections = 0;
