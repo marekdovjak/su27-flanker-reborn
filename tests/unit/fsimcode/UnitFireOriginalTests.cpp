@@ -11,6 +11,7 @@
 // of sight (free: this code's world has no ground), the object found by its id, the objects added, the memory of the
 // objects made; the messages are kept.
 #include "core/Pose.h"
+#include "scene/FrameSnapshot.h"
 #include "data/FsimTables.h"
 #include "data/GroundUnitTypes.h"
 #include "data/SimTables.h"
@@ -65,6 +66,17 @@ constexpr uint32_t kMountAimGun = 0x457F70;     // the mount (direction*, muzzle
 constexpr uint32_t kMountAimMissile = 0x458150; // the mount (direction*)
 constexpr uint32_t kCombatStep = 0x418960;
 constexpr uint32_t kSamSiteStep = 0x4471E0;
+// A unit's drawState by its class: thiscall on the unit (item*).
+constexpr uint32_t kCombatDrawState = 0x418E30;
+constexpr uint32_t kLauncherDrawState = 0x446190;
+constexpr uint32_t kTrackRadarDrawState = 0x446420;
+constexpr uint32_t kLauncherRadarDrawState = 0x4465B0;
+constexpr uint32_t kSearchRadarDrawState = 0x446720;
+constexpr uint32_t kSearchTrackRadarDrawState = 0x446960;
+// A model's draw item: the count of its state words, the words.
+constexpr uint32_t kItemSize = 0x12A;
+constexpr uint32_t kItemStateCount = 0x28;
+constexpr uint32_t kItemStates = 0x2A;
 // What they call outside, led into this test.
 constexpr uint32_t kLineOfSight = 0x4127A0; // cdecl (from*, to*, hit*)
 constexpr uint32_t kFindObject = 0x42E490;  // cdecl (id)
@@ -616,14 +628,10 @@ Axes anyAxes(Random& r)
     return a;
 }
 
-Antenna randomAntenna(Random& r, bool gunBit)
+Antenna randomAntenna(Random& r)
 {
     Antenna a;
     a.bits = static_cast<uint16_t>(r.next());
-    if (!gunBit)
-    {
-        a.bits = static_cast<uint16_t>(a.bits & ~Antenna::kGunFiring);
-    }
     a.heading = static_cast<int16_t>(r.next());
     a.pitch = static_cast<int16_t>(r.next());
     a.clock = static_cast<int16_t>(r.next());
@@ -809,7 +817,7 @@ public:
         {
             u.sensor.type = scanType(r);
             u.sensor.countdown = r.chance(55) ? r.range(-2, 0) : r.range(1, 40);
-            u.sensor.antenna = randomAntenna(r, true);
+            u.sensor.antenna = randomAntenna(r);
         }
         size_t channels = 0;
         size_t mounts = 0;
@@ -841,7 +849,7 @@ public:
             channel.type = static_cast<uint8_t>(r.range(0, static_cast<int32_t>(typesInUse_) - 1));
             channel.slots = o_.game.groundUnits.radarTypes[channel.type].targetSlots;
             channel.countdown = r.chance(50) ? r.range(-2, 1) : r.range(2, 0x21);
-            channel.antenna = randomAntenna(r, true);
+            channel.antenna = randomAntenna(r);
         }
         u.firstMount = static_cast<uint16_t>(mountsUsed_);
         u.mountCount = static_cast<uint16_t>(mounts);
@@ -863,7 +871,7 @@ public:
             mount.wait = r.range(0, 0x40);
             mount.burst = r.chance(70) ? r.range(0, 15) : 0;
             mount.distance = r.range(0, 3200000);
-            mount.antenna = randomAntenna(r, false);
+            mount.antenna = randomAntenna(r);
         }
         world_->objects.add(u);
         u.flags = r.chance(92) ? u.flags : u.flags & ~kObjectAlive;
@@ -2629,4 +2637,125 @@ TEST_CASE("unit fire, the original's: a SAM site's step")
     }
     c.check();
     parts.check("a SAM site's step");
+}
+
+// ---- 3. The picture ----
+
+namespace
+{
+uint32_t drawStateOf(GroundClass c)
+{
+    switch (c)
+    {
+    case GroundClass::Combat:
+        return kCombatDrawState;
+    case GroundClass::Launcher:
+        return kLauncherDrawState;
+    case GroundClass::TrackRadar:
+        return kTrackRadarDrawState;
+    case GroundClass::LauncherRadar:
+        return kLauncherRadarDrawState;
+    case GroundClass::SearchRadar:
+    case GroundClass::EarlyWarningRadar:
+        return kSearchRadarDrawState;
+    case GroundClass::SearchTrackRadar:
+        return kSearchTrackRadarDrawState;
+    default:
+        return 0;
+    }
+}
+
+// Now and then an antenna that last turned a few steps ago (its turn then limited), else long ago.
+void turnedLately(Random& r, World& w, Antenna& antenna)
+{
+    if (r.chance(50))
+    {
+        antenna.clock = static_cast<int16_t>(w.clock - static_cast<uint32_t>(r.range(0, 6)));
+    }
+}
+} // namespace
+
+// A unit's state words (scene's unitStateWords against its class's drawState): every antenna turned towards where
+// it looks (a mount at its gun's or its launcher's aim, a channel at its targets'), its words and its side's in the
+// item, the antennae left turned in the unit.
+TEST_CASE("unit fire, the original's: a unit's state words drawn")
+{
+    if (!available())
+    {
+        return;
+    }
+    auto scene = makeScene();
+    Random r(0xD8A3Au);
+    Comparison c("a unit's state words");
+    for (int n = 0; n < kScenes * 2; ++n)
+    {
+        scene->begin(r);
+        World& w = scene->world();
+        GroundObject* u = nullptr;
+        if (r.chance(50))
+        {
+            u = &scene->combatScene(r, Leaning{});
+        }
+        else
+        {
+            GroundObject& site = scene->samScene(r);
+            std::vector<GroundObject*> units;
+            for (GroundObject* radar : site.radars)
+            {
+                units.push_back(radar);
+            }
+            for (GroundObject* launcher : site.launchers)
+            {
+                units.push_back(launcher);
+            }
+            units.push_back(site.searchRadar);
+            units.erase(std::remove(units.begin(), units.end(), nullptr), units.end());
+            if (units.empty())
+            {
+                continue;
+            }
+            u = units[static_cast<size_t>(r.range(0, static_cast<int32_t>(units.size()) - 1))];
+        }
+        bool aimed = false;
+        turnedLately(r, w, u->sensor.antenna);
+        for (size_t i = 0; i < u->channelCount; ++i)
+        {
+            UnitChannel& channel = w.unitChannel(u->firstChannel + i);
+            turnedLately(r, w, channel.antenna);
+            Vector3s direction{};
+            aimed = aimed || channel.aim(*u, direction);
+        }
+        for (size_t i = 0; i < u->mountCount; ++i)
+        {
+            UnitMount& mount = w.unitMount(u->firstMount + i);
+            turnedLately(r, w, mount.antenna);
+            aimed = aimed || mount.target.get() != nullptr;
+        }
+        scene->publish();
+        alignas(8) std::array<uint8_t, kItemSize> item{};
+        c.call();
+        bool fault = false;
+        call(*scene, drawStateOf(u->unitClass), scene->theirsOf(u), {address(item.data())}, c, fault);
+        if (fault)
+        {
+            continue;
+        }
+        std::array<int16_t, 64> ours{};
+        const size_t count = scene::unitStateWords(w, *u, ours);
+        int16_t theirCount = 0;
+        std::memcpy(&theirCount, item.data() + kItemStateCount, 2);
+        c.same(static_cast<int64_t>(count), theirCount, "the words' count");
+        for (size_t i = 0; i < count && i < ours.size(); ++i)
+        {
+            int16_t word = 0;
+            std::memcpy(&word, item.data() + kItemStates + 2 * i, 2);
+            c.same(ours[i], word, "a state word");
+        }
+        if (aimed)
+        {
+            c.reached();
+        }
+        scene->compareAll(c);
+    }
+    c.check();
 }

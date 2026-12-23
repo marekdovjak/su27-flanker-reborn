@@ -124,19 +124,20 @@ uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStat
 // of attack into `object`.
 void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, DrawnObject& object);
 // The state words of a ground unit (its class's drawState): its mounts', sensor's and fire channels' antennae turned
-// to where they look (on copies: their turn is the picture's), then its side's word; at most kUnitStateWords. The
-// count written (0: a plain ground object, its model's own colours).
-size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states);
+// to where they look (a mount at its target's aim, a channel at its targets') and left so in the world, as the
+// original's drawing leaves them (the steps never read the turn: sim.md "What the simulation reads from the picture"),
+// then its side's word; at most kUnitStateWords. The count written (0: a plain ground object, its model's own colours).
+size_t unitStateWords(sim::World& world, sim::GroundObject& object, std::span<int16_t> states);
 // The state words of a body in the air (its class's drawState): a falling body its state; a guided one 0 and its age; a
 // shell or a rocket -1 and its steps; an effect 0 and its age, with its scale; a store let go three of 0; the seat
 // and its parachute whether the parachute is still to come, the way they move against their axes (its heading and its
 // pitch) and their age.
 // False for any other object.
 bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnObject& object);
-// Antenna_turn on a copy of a unit's antenna at the simulation's clock: turned towards the heading and pitch by at most
-// 0x100 a step since it last turned (at most 0x7F steps), its bit 0 `on`; its three words (bits, heading, pitch).
-std::array<int16_t, 3> antennaWords(uint32_t clock, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch,
-                                    bool on);
+// Antenna_turn: a unit's antenna turned at the simulation's clock towards the heading and pitch by at most 0x100 a step
+// since it last turned (at most 0x7F steps), its bit 0 `on` (off also puts out the gun's 0x200); its three words (bits,
+// heading, pitch), the antenna left turned with the gun's bit put out (shown once).
+std::array<int16_t, 3> turnAntenna(uint32_t clock, sim::Antenna& antenna, int16_t toHeading, int16_t toPitch, bool on);
 
 struct FrameSnapshot
 {
@@ -214,7 +215,8 @@ double stepTimeUs(const FrameSnapshot& snapshot);
 double stepLengthUs(const FrameSnapshot& snapshot);
 
 // The picture's part of a snapshot from the world and the views (after the frame's steps, before the picture's end).
-void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
+// A picture that draws the world turns the ground units' antennae in it (unitStateWords).
+void takeSnapshot(sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
                   FrameSnapshot& snapshot);
 
 // The reference frames' inputs of a snapshot (.claude/docs/frames.md "INPT: the picture's inputs"), as the recorder

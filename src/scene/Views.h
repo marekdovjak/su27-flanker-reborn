@@ -348,6 +348,9 @@ public:
     core::fixed::Vector3i outsideOffset{};
     core::fixed::Vector3s outsideShift{};
     int32_t goneClock = 0;
+    // The outside views' target (F9, the original's one for all of them): the camera looks past the object at it while
+    // it is alive and within 12 km of it.
+    sim::ObjectHold outsideTarget;
 
     // The picture's own look over the outside view (the mouse's and touch's; none: the original's camera exactly):
     // given before a frame, limited where the camera is placed (the pitch and the zoom to the original's limits, the
@@ -401,6 +404,11 @@ private:
     void outsidePlace(sim::World& world, OutsideViewState& state, const sim::SimObject& watched);
     int32_t outsideFloor(const core::fixed::Vector3i& eye);
     void outsideDraw(sim::World& world, ViewKind view);
+    // F9: the next aircraft near the object as the outside views' target.
+    void nextOutsideTarget(sim::World& world, const sim::SimObject* watched);
+    // The camera's direction and offset past the object at the target; false (the target let go) without one alive
+    // within reach.
+    bool aimAtOutsideTarget(const sim::SimObject& watched);
 
     // TowerView.cpp: the tower view (F3).
     void towerEnter(sim::World& world);
@@ -432,6 +440,9 @@ inline constexpr int16_t kOutsidePitchMost = 0xE38;
 inline constexpr int32_t kLookAboveGround = 0x40;
 // The pitch the camera is raised by at a time while it is too low (the numpad's 8 without a modifier).
 inline constexpr int16_t kOutsideRaise = 0x44;
+// F9's target: chosen nearer than 10 km to the object (its approximate length), looked at while within 12 km.
+inline constexpr int32_t kTargetNearest = 320000;
+inline constexpr int32_t kTargetFarthest = 0x5DC00;
 
 // The outside view's camera placed (the original's, after its command): the distance at least `least` (in 1/64 of
 // the radius, the state's), the direction from the angles, the distance times the radius at most kOutsideMostDistance

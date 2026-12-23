@@ -2,7 +2,7 @@
 // given to CMake as REBORN_GAME_DIR; without it the case says so and passes): a radar's reach by the target's size,
 // aspect and jamming over millions of targets (.claude/docs/sim.md "A sensor's search"); a unit's sensor made, by the
 // file's version (.claude/docs/sim.md "Ground objects and units"); a unit's antenna turned for its model (scene's
-// antennaWords, scene.md "The model's state words"). The target is passed as the original's object: its kind at 0x7F,
+// turnAntenna, scene.md "The model's state words"). The target is passed as the original's object: its kind at 0x7F,
 // its axes at 0x13, its ECM at 0x8C; the kinds' half lengths in its table.
 #include "scene/FrameSnapshot.h"
 #include "sim/GroundObjects.h"
@@ -236,9 +236,9 @@ TEST_CASE("original: a unit's sensor made, by the file's version")
     CHECK(differences == 0);
 }
 
-// A unit's antenna turned for its model (scene's antennaWords against Antenna_turn): the antenna, its target's heading
+// A unit's antenna turned for its model (scene's turnAntenna against Antenna_turn): the antenna, its target's heading
 // and pitch, on or off, the simulation's clock some steps on (wrapping at 16 bits); its three words in the item, the
-// count moved on by 3, the antenna left turned with the gun's bit cleared.
+// count moved on by 3, the antenna left turned with the gun's bit cleared, the same as ours.
 TEST_CASE("original: a unit's antenna turned for its model")
 {
     if (!original().error.empty())
@@ -282,7 +282,8 @@ TEST_CASE("original: a unit's antenna turned for its model")
         const uint32_t self = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(theirs.data()));
         const OriginalResult result = image.callThis(kAntennaTurn, self, args.data(), 4);
         ++calls;
-        const std::array<int16_t, 3> ours = scene::antennaWords(clock, antenna, toHeading, toPitch, on);
+        sim::Antenna turned = antenna;
+        const std::array<int16_t, 3> ours = scene::turnAntenna(clock, turned, toHeading, toPitch, on);
         int16_t count = 0;
         std::memcpy(&count, item.data() + kItemStateCount, 2);
         std::array<int16_t, 3> words{};
@@ -296,8 +297,8 @@ TEST_CASE("original: a unit's antenna turned for its model")
         std::memcpy(&pitchAfter, theirs.data() + 4, 2);
         std::memcpy(&clockAfter, theirs.data() + 6, 2);
         const bool same = result.exception == 0 && words == ours && count == before + 3 &&
-                          bitsAfter == static_cast<uint16_t>(static_cast<uint16_t>(ours[0]) & ~0x200u) &&
-                          headingAfter == ours[1] && pitchAfter == ours[2] && clockAfter == static_cast<int16_t>(clock);
+                          bitsAfter == turned.bits && headingAfter == turned.heading && pitchAfter == turned.pitch &&
+                          clockAfter == turned.clock;
         if (!same)
         {
             if (differences == 0)

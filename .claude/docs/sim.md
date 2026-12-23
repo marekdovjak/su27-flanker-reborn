@@ -299,9 +299,10 @@ The drawing also writes state the steps never read (**read** 2026-12-21; **verif
 times differ there and nowhere else, `trace.md` "The other objects' fields"): an AI aircraft's drawing moves its
 switches' parts on (their travel, the clock they last moved at, the parts still moving; its modes' changes move them
 too, but read only the switches set), and a ground unit's drawing turns its antennae (its sensor's, its channels', its
-mounts': the steps only flip a launcher's missile bits and the gun's firing bit). The trace leaves these out. This
-program's pictures move copies (`scene.md` "The model's state words"): the switches' parts give the same, the
-antennae the same while their aim does not move (M6a).
+mounts': the steps only flip a launcher's missile bits and set the gun's firing bit, which the drawing puts out). The
+trace leaves these out. This program's pictures move the switches' parts on copies (they give the same) and turn the
+units' antennae in the world as the original's drawing does, the gun's bit put out by the picture that shows it
+(`scene.md` "The model's state words"; since M6b step 10, 2026-12-23: before, the unit's next step put it out).
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
 cockpit's needles and the sound are the picture's own, as is the outside view's camera with the mouse's look over it
@@ -712,8 +713,8 @@ handled as the load reads it, in the file's order (`readUnitRecord`):
 - **A sensor's search**: its countdown counted down; when it was not above 0 it searches ("A sensor's search") and
   waits its period again. **A channel's track**: its countdown counted down; at 0 or
   less it tracks its targets (`ai.md` "The targets of a fire channel") and waits `0x20` again.
-- **The picture**: a unit's state words (its sensor's antenna, its channels and mounts) for its model
-  (`scene.md` "The model's state words", M6a step 9), its cell's objects taken from the flight's cells (not the map's
+- **The picture**: a unit's state words (its sensor's antenna, its channels and mounts turned to their aims and left
+  so) for its model (`scene.md` "The model's state words"), its cell's objects taken from the flight's cells (not the map's
   file: a mission's units are only there); a ship's places for the outside view's numpad (`scene.md` "The
   views").
 

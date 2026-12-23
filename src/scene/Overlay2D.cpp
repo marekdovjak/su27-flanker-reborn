@@ -24,6 +24,12 @@ constexpr int16_t kStatusBarBottom = 0x1E0;
 constexpr int16_t kStatusTextX = 10;
 constexpr uint8_t kBlack = 0;
 constexpr uint8_t kGrey = 7;
+// The radio's boxes (the original's code): each one's width, its frame's bottom row, its text's row and the room its
+// text is centred in.
+constexpr int32_t kRadioBoxWidth = 0xD5;
+constexpr int32_t kRadioBoxBottom = 0x12;
+constexpr int32_t kRadioTextY = 1;
+constexpr uint32_t kRadioTextRoom = 0xD4;
 // A gun's kind (a weapon type's whole kind).
 constexpr uint32_t kGunKind = 0x100;
 
@@ -413,6 +419,46 @@ void drawMapLabel(OverlayList& list, const OverlayData& data, const Views& views
     }
 }
 
+// The wingmen's radio (the original's ViewFrame, after the view's drawing): while it shows anything and the cockpit
+// shows its messages (M), three boxes side by side at the top; in a place that shows a call a black frame, a grey
+// box inside it and the call's text in black, centred, in the status font.
+void drawRadio(OverlayList& list, const OverlayData& data, const sim::World& world)
+{
+    const sim::WingmenRadio& radio = world.radio;
+    if ((world.player.cockpit & sim::kCockpitMessages) == 0 || radio.timer == 0)
+    {
+        return;
+    }
+    list.setBitmapMode(0);
+    list.setFont(OverlayFont::Status, data.statusFont);
+    int32_t left = 0;
+    int32_t right = kRadioBoxWidth;
+    for (size_t place = 0; place < sim::WingmenRadio::kPlaces; ++place)
+    {
+        const int32_t call = radio.shown(place);
+        if (call >= 0 && static_cast<size_t>(call) < data.tables.radioTexts.size())
+        {
+            list.setColour(kBlack);
+            list.line(left, kRadioBoxBottom, right, kRadioBoxBottom);
+            list.line(right, kRadioBoxBottom, right, 0);
+            list.line(right, 0, left, 0);
+            list.line(left, 0, left, kRadioBoxBottom);
+            list.setColour(kGrey);
+            list.setFillMode(0);
+            list.rectangle(left + 1, -1, right - 1, kRadioBoxBottom - 1);
+            list.setColour(kBlack);
+            const std::string_view text = data.tables.radioTexts[static_cast<size_t>(call)].view();
+            // Centred in the box as the original reckons it (unsigned: a text wider than the box starts far right).
+            const uint32_t indent = (kRadioTextRoom - 8u * static_cast<uint32_t>(text.size())) >> 1;
+            list.text(static_cast<int32_t>(indent + static_cast<uint32_t>(left)), kRadioTextY,
+                      std::span<const char>(text.data(), text.size()), static_cast<int32_t>(text.size()));
+        }
+        left = right;
+        right += kRadioBoxWidth;
+    }
+    list.setFont(OverlayFont::Font8x8, data.font8x8);
+}
+
 void drawMap(OverlayList& list, const OverlayData& data, const Views& views, const sim::World& world)
 {
     const MapPicture& picture = views.mapPicture;
@@ -442,32 +488,11 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     {
         return;
     }
+    // The view's own items, then the radio, then the outside views' status line.
     switch (views.current)
     {
     case ViewKind::Cockpit:
         cockpit(list, data, pictures, views, shown, world);
-        break;
-    case ViewKind::Tower:
-        // The tower's line names the subject it looks at.
-        drawStatusLine(list, data, views.current, world, views.subject.get(), world.game.trigTables());
-        break;
-    case ViewKind::Outside:
-        drawStatusLine(list, data, views.current, world, views.outside.object.get(), world.game.trigTables());
-        break;
-    case ViewKind::Ground:
-        drawStatusLine(list, data, views.current, world, views.ground.object.get(), world.game.trigTables());
-        break;
-    case ViewKind::OutsidePlus:
-        drawStatusLine(list, data, views.current, world, views.outsidePlus.object.get(), world.game.trigTables());
-        break;
-    case ViewKind::Chase:
-        drawStatusLine(list, data, views.current, world, views.chase.object.get(), world.game.trigTables());
-        break;
-    case ViewKind::ChasePlus:
-        drawStatusLine(list, data, views.current, world, views.chasePlus.object.get(), world.game.trigTables());
-        break;
-    case ViewKind::Ship:
-        drawStatusLine(list, data, views.current, world, views.ship.object.get(), world.game.trigTables());
         break;
     case ViewKind::Map:
         drawMap(list, data, views, world);
@@ -475,9 +500,42 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     case ViewKind::Clock:
         drawClockDigits(list, data, world.frameClock.steps, kClockPlaces);
         break;
-    case ViewKind::None:
+    default:
         break;
     }
+    drawRadio(list, data, world);
+    const sim::SimObject* looked = nullptr;
+    switch (views.current)
+    {
+    case ViewKind::Tower:
+        // The tower's line names the subject it looks at.
+        looked = views.subject.get();
+        break;
+    case ViewKind::Outside:
+        looked = views.outside.object.get();
+        break;
+    case ViewKind::Ground:
+        looked = views.ground.object.get();
+        break;
+    case ViewKind::OutsidePlus:
+        looked = views.outsidePlus.object.get();
+        break;
+    case ViewKind::Chase:
+        looked = views.chase.object.get();
+        break;
+    case ViewKind::ChasePlus:
+        looked = views.chasePlus.object.get();
+        break;
+    case ViewKind::Ship:
+        looked = views.ship.object.get();
+        break;
+    case ViewKind::Cockpit:
+    case ViewKind::Map:
+    case ViewKind::Clock:
+    case ViewKind::None:
+        return;
+    }
+    drawStatusLine(list, data, views.current, world, looked, world.game.trigTables());
 }
 
 } // namespace reborn::scene

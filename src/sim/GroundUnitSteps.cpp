@@ -288,12 +288,6 @@ void GroundObject::combatTargetStep(World& world, const UnitChannel& channel, Ch
 
 StepResult GroundObject::combatStep(World& world)
 {
-    // A gun shows its fire for the step of its shell. (The original's drawing puts it out once drawn.)
-    for (size_t i = 0; i < mountCount; ++i)
-    {
-        Antenna& antenna = world.unitMount(firstMount + i).antenna;
-        antenna.bits = static_cast<uint16_t>(antenna.bits & ~Antenna::kGunFiring);
-    }
     if (health <= 0)
     {
         return StepResult::Going;
