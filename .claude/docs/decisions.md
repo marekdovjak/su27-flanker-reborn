@@ -75,6 +75,7 @@ None.
 | 2026-12-23 | **Classic smooth is verified by option (d)** (Marek: "Možnosť (d) teraz", M6f step 6): the original's scene routines run by x86 in this repository with their table of drawing routines caught, every call and its arguments compared exactly, and the driver's own routines' GL calls against `smoothLook`; the picture by eye. Marek's recording tool does not change. Option (a), the primitives handed to the OpenGL routines recorded by the developer's harness, stays possible later if whole flights' primitives are wanted (`render-classic.md` "Tests"). |
 | 2026-12-23 | **`T_DSHIP`'s ground radar point left out of its test as `SHIP1`'s** (Marek): the six fields `fc.point*` from step 7,155 on, the rest of the track compared whole (26,206 steps); the fields come back when the radar screen is drawn (M6e step 6; `tests/tracks/T_DSHIP.txt`, `verification.md` "The simulation's gate"). |
 | 2026-12-23 | **Modern devices** (Marek): now only an axis inverted per axis (the setting `joystick-invert`, none by default; `app.md` "The settings"); the gamepad, the hat, the buttons past four and a calibration of the program's own with the menu (M9). |
+| 2026-12-23 | **The original's mirrors are a step of M6e** (Marek): the three rear-view mirrors the original shows with its option for them, each a real picture backwards, built as the original's in the classic pictures and as a real picture at the window's resolution in the modern one (E16 with it); `roadmap-plan.md` M6e step 11, checked by new recordings with the mirrors on. |
 
 ## Waiting for Marek
 

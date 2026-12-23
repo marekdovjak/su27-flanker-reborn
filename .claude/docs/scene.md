@@ -700,7 +700,7 @@ the points, cut towards 0; the ends' angle beyond them), 0 to the right, a quart
 | the flags' lamps, the ground's right lamp | on the panel | by the cockpit's flags |
 
 The clock's face on the panel is its picture's; the clock itself is a view (F11, "The map and the clock"). Between the compass and
-the first dial the original has three mirrors, shown only with its option for them (**read**; not built), and the
+the first dial the original has three mirrors, shown only with its option for them (**read**; **planned**, `roadmap-plan.md` M6e step 11), and the
 radar screen (**planned**, M6e step 6: its place keeps the cockpit's picture).
 
 **A needle** is a thick line (1 or 2 wide) from its start to its length along the angle, the height by the screen's
