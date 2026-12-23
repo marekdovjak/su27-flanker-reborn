@@ -938,6 +938,15 @@ A and B in EKA2L1 and on the 808. Not yet run: the E7 (it did not answer on the 
 the network): the next `tools/check.sh` with `--phone` for the E7 and `--mac`. And every build plays the seven
 `TB_VS_MB` tracks of the New missions to their ends ("Performance").
 
+M6's weapons, hits, ejection, debriefing, instruments, views F3 to F11 and M6b's AI too (M6c step 10, M6d step 9,
+M6b step 11, M6e step 10). **Verified** 2026-12-23: the 38 `sim-*` flights on Linux (GCC and Clang) and the 35 of
+`run-flights.sh` (the others are the clock's, desktop only) with A and B in EKA2L1 equal their references to their
+gate steps, all 930 frames of the 22 flights of pictures the same byte for byte as Windows x64 Release's (GCC, Clang,
+A, B), and the seven `TB_VS_MB` tracks played to their ends on A and B. On Symbian the flights of pictures ask for
+their steps as the desktop's tests ask (`random`, `refreshed`, `craters`, `without`: before 2026-12-23 they did not,
+and the frames with the original's random shapes differed on both builds). Not yet run: the phones, the Mac (off),
+the Windows part (run separately).
+
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
 **Verified** 2026-12-21 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
@@ -1072,6 +1081,13 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   9.5 MB for the reference flights, 10.4 to 11.0 MB for the `TB_VS_MB` tracks (the stores beside the world: ground
   units, AI aircraft, trails), with the pictures about 25 MB: far below the thread's 64 MB. In EKA2L1 the same flights
   run and agree too; its times are its host's, with pauses of up to 0.5 s: not a measure of the phones.
+- **M6b step 11, `T_DSHIP` measured** 2026-12-23 (no phone: the E7 and the 808 to come) by the headless program's
+  `--time`: the whole track (26,206 steps; the AWACS, ten aircraft's air combat, two ships) on this PC in 0.13 s, on
+  average 0.005 ms a step, its slowest 0.49 to 0.72 ms, in step 3,905 with MSVC x64 Release (three runs) and Clang on
+  Linux, 3,189 with GCC. In EKA2L1 (`run-flights.sh`, to step 7,156): the slowest again step 3,905, 2.7 ms with A and
+  1.9 ms with B, on average 0.10 and 0.11 ms; the `TB_VS_MB` tracks there 0.07 to 0.24 ms a step on average, their
+  slowest 4 to 114 ms (the emulator's pauses, not a measure of the phones). The phones' worst step of `T_DSHIP`: to be
+  measured with `--phone`.
 - **M5 step 8, the smooth motion measured** (2026-12-20, this PC, Release). `tools/smooth-measure` hands a recorded
   flight's steps to `render/modern`'s `SmoothMotion` as the window hands its frames (the window loop's display clock
   and pacing, `sim`'s `FrameClock` with `FSIM.LBB`'s levels) and compares each refresh with the truth at the refresh's

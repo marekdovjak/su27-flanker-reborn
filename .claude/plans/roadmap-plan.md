@@ -1063,6 +1063,8 @@ before it; 10 can begin after 2):
     radio's boxes, its sounds if any. Checked: `frame-*`, `modern-agree-*`; x86 for the words. Docs: `scene.md`, `render-*.md`.
 11. **Everywhere, and the phones' budget**: the new `sim-*` on every platform, the worst step of `T_DSHIP`. Docs:
     `verification.md`.
+    **In part** (2026-12-23): as M6c step 10; `T_DSHIP`'s worst step on the PC and in EKA2L1 (`verification.md`
+    "Performance"); left: the phones' (E7, 808), the Mac, the Windows part's run.
 
 Done when: `GATTACK4`, `SWEEP1`, `T_A2A`, `SHIP1_LIVE` and step 3's flights agree whole with the original (`SHIP1` but
 the radar screen's point), every mode and unit class is checked by x86 or a flight, and no "M6b" is left in the code.
@@ -1164,6 +1166,8 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    **Done** (2026-12-22): the rest. Open: the modern shares after a flight's first release, not measured (`until`).
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
+    **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
+    pictures); left: the phones, the Mac, the Windows part's run.
 
 Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests, a change in `scene` or the
 renderers the `frame-*`, `modern-agree-*` and independence tests, before it lands.
@@ -1232,6 +1236,8 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    `modern-agree-*`. Docs: `scene.md`, `render-*.md`, `audio.md`.
    **Done** (2026-12-22), with M6c step 9; the shake and the views after a crash only read (no recorded frame has one).
 9. **Everywhere, and the phones' budget**, as M6c step 10.
+   **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
+   pictures); left: the phones, the Mac, the Windows part's run.
 
 Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the
 debriefing's file is the original's byte for byte, and every flight that was whole stays whole.
@@ -1284,6 +1290,8 @@ The steps:
 9. **Whole frames compared** (`tests`): every `allow-final` 0 or its reason named; the attack flights past their first
    release once M6c step 5 is in. Docs: `frames.md`, `verification.md`.
 10. **Everywhere, and the phones' budget**, as M6c step 10.
+    **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
+    pictures); left: the phones, the Mac, the Windows part's run.
 
 Done when every recorded frame of every view, its final picture with it, is the original's pixel for pixel in the
 classic renderer, and the modern one shows the same instruments at the window's resolution.
