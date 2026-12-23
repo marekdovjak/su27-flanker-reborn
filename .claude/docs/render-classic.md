@@ -830,7 +830,9 @@ which no flight here repeats (as if the game had run under OpenGL from the start
   ones moved down): the original's slip, whose pieces then take, from corner 101 on, the polygon's corner 11 before the
   one cut against (one polygon of the map has 202 corners; kept as the original).
 - **The cut** (`ConvexCut`), in doubles (the corners' z and x), with a tolerance of 1 × 1e-6 (the program's two
-  numbers: 1.0 and the single-precision 1e-6 read as a double) on every test:
+  numbers: 1.0 and the single-precision 1e-6 read as a double) on every test; no fused products, and the diagonal's
+  length's square root rounded to the nearest double as the x87's is (its squared length a whole number below 2^34:
+  computed on whole numbers, the portable code has no `<cmath>`):
   - The twice signed area from the first corner with the last before it (`x_i z_{i-1} - x_{i-1} z_i` added up): within
     the tolerance of 0 the polygon stays whole; below it the cut works on the polygon mirrored (z negated).
   - A piece of fewer than 4 corners stays. Its reflex corners: the turn `(b - c) × (a - c)` (z then x) below minus

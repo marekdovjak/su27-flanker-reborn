@@ -1,7 +1,5 @@
 #include "render/classic/ConvexTiles.h"
 
-#include <cmath>
-
 namespace reborn::render::classic
 {
 
@@ -36,9 +34,114 @@ void put16(std::span<uint8_t> bytes, size_t at, uint16_t value)
     bytes[at + 1] = static_cast<uint8_t>(value >> 8);
 }
 
-uint16_t get16(std::span<const uint8_t> bytes, size_t at)
+// An unsigned number of 128 bits, for the square root below.
+struct Wide
 {
-    return static_cast<uint16_t>(bytes[at] | (bytes[at + 1] << 8));
+    uint64_t hi = 0;
+    uint64_t lo = 0;
+};
+bool below(const Wide& a, const Wide& b)
+{
+    return a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo);
+}
+Wide plus(const Wide& a, const Wide& b)
+{
+    const uint64_t lo = a.lo + b.lo;
+    return Wide{a.hi + b.hi + (lo < a.lo ? 1u : 0u), lo};
+}
+Wide minus(const Wide& a, const Wide& b)
+{
+    return Wide{a.hi - b.hi - (a.lo < b.lo ? 1u : 0u), a.lo - b.lo};
+}
+Wide shiftedRight(const Wide& a, int32_t n) // 0 < n < 64
+{
+    return Wide{a.hi >> n, (a.lo >> n) | (a.hi << (64 - n))};
+}
+Wide shiftedLeft(uint64_t a, int32_t n) // 0 <= n < 128
+{
+    if (n == 0)
+    {
+        return Wide{0, a};
+    }
+    if (n >= 64)
+    {
+        return Wide{a << (n - 64), 0};
+    }
+    return Wide{a >> (64 - n), a << n};
+}
+
+// The square root of a whole number from 0 to 2^53, rounded to the nearest double as the x87's (at the game's 53 bits)
+// and SSE2's are: no <cmath> in the portable code. The cut's squared lengths are whole numbers below 2^34 (its
+// corners' coordinates are the map's 16-bit ones).
+double squareRoot(double whole)
+{
+    const uint64_t n = static_cast<uint64_t>(whole);
+    if (!(whole > 0.0) || static_cast<double>(n) != whole || n > (uint64_t{1} << 53))
+    {
+        // Never for the cut's lengths: Newton's steps from a first guess.
+        if (!(whole > 0.0))
+        {
+            return 0.0;
+        }
+        double r = whole > 1.0 ? whole : 1.0;
+        for (int32_t i = 0; i < 200; ++i)
+        {
+            const double next = 0.5 * (r + whole / r);
+            if (next == r)
+            {
+                break;
+            }
+            r = next;
+        }
+        return r;
+    }
+    // The root times 2^s between 2^53 and 2^54: its 53 bits and one more to round by; the bits left a sticky one.
+    int32_t log2 = 63;
+    while (((n >> log2) & 1u) == 0)
+    {
+        --log2;
+    }
+    const int32_t s = 53 - log2 / 2;
+    const Wide value = shiftedLeft(n, 2 * s);
+    Wide rest = value;
+    Wide root{};
+    Wide bit{uint64_t{1} << 62, 0}; // 4^63
+    while (below(rest, bit))
+    {
+        bit = shiftedRight(bit, 2);
+    }
+    while (bit.hi != 0 || bit.lo != 0)
+    {
+        const Wide trial = plus(root, bit);
+        if (!below(rest, trial))
+        {
+            rest = minus(rest, trial);
+            root = plus(shiftedRight(root, 1), bit);
+        }
+        else
+        {
+            root = shiftedRight(root, 1);
+        }
+        bit = shiftedRight(bit, 2);
+    }
+    const uint64_t t = root.lo; // below 2^54
+    uint64_t mantissa = t >> 1;
+    const bool half = (t & 1u) != 0;
+    const bool sticky = rest.hi != 0 || rest.lo != 0;
+    if (half && (sticky || (mantissa & 1u) != 0))
+    {
+        ++mantissa;
+    }
+    double result = static_cast<double>(mantissa);
+    for (int32_t k = 1 - s; k < 0; ++k)
+    {
+        result *= 0.5;
+    }
+    for (int32_t k = 1 - s; k > 0; --k)
+    {
+        result *= 2.0;
+    }
+    return result;
 }
 
 } // namespace
@@ -218,7 +321,7 @@ uint32_t ConvexCut::rateBetweenReflex(size_t count, size_t reflexCount)
             double nx = pb.x - pa.x;
             double ny = pa.z - pb.z;
             const double length = nx * nx + ny * ny;
-            const double inverse = 1.0 / std::sqrt(length);
+            const double inverse = 1.0 / squareRoot(length);
             nx = inverse * nx;
             ny = inverse * ny;
             const double offset = inverse * (pa.x * pb.z - pb.x * pa.z);
