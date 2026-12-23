@@ -34,7 +34,13 @@ public:
         {
             all[count] = p;
             all[count].points = {};
+            all[count].colours = {};
             pointCount[count] = p.points.size();
+            colourCount[count] = p.colours.size();
+            for (size_t i = 0; i < p.colours.size() && i < colours[count].size(); ++i)
+            {
+                colours[count][i] = p.colours[i];
+            }
             ++count;
         }
     }
@@ -60,6 +66,8 @@ public:
     }
     std::array<Primitive, kMax> all{};
     std::array<size_t, kMax> pointCount{};
+    std::array<size_t, kMax> colourCount{};
+    std::array<std::array<uint8_t, 8>, kMax> colours{};
     size_t count = 0;
 };
 
@@ -114,6 +122,10 @@ struct Sample
     uint16_t secondColour = 0xFFFF;  // its second colour
     uint16_t partVisibility = 0;     // a part (a nested square, moved along y) hidden by this word
     bool shadow = false;             // a shadow of the square
+    // The square a smooth polygon: its corners 0, 2, 4, 6 and 6 again, each corner's normal the vertex after it;
+    // all four normals the same, or each its own.
+    bool smoothFace = false;
+    bool sameNormals = false;
 };
 
 // A square of 400 x 400 in the model's x-y plane facing -z (the camera), then a part of a nested square.
@@ -140,21 +152,49 @@ void writeModel(Bytes& b, const Sample& s)
     const auto square = [&b](size_t at, const Sample& sample)
     {
         b.set16(at + 0x11, b.here());
-        b.u16(4);
-        for (const std::array<int16_t, 3> v : {std::array<int16_t, 3>{-200, -200, 0}, {200, -200, 0}, {200, 200, 0},
-                                               {-200, 200, 0}})
+        const std::array<std::array<int16_t, 3>, 4> places{
+            std::array<int16_t, 3>{-200, -200, 0}, {200, -200, 0}, {200, 200, 0}, {-200, 200, 0}};
+        const std::array<std::array<int16_t, 3>, 4> normals{std::array<int16_t, 3>{0, 0, -kOne},
+                                                            {kOne, 0, 0},
+                                                            {0, static_cast<int16_t>(-kOne), 0},
+                                                            {0, 0, kOne / 2}};
+        b.u16(sample.smoothFace ? 8 : 4);
+        for (size_t i = 0; i < 4; ++i)
         {
-            b.s16(v[0]);
-            b.s16(v[1]);
-            b.s16(v[2]);
+            for (const int16_t c : places[i])
+            {
+                b.s16(c);
+            }
+            if (sample.smoothFace)
+            {
+                for (const int16_t c : normals[sample.sameNormals ? 0 : i])
+                {
+                    b.s16(c);
+                }
+            }
         }
         const uint16_t corners = b.here();
         for (uint16_t i = 0; i < 4; ++i)
         {
-            b.u16(i);
+            b.u16(sample.smoothFace ? 2 * i : i);
+        }
+        if (sample.smoothFace)
+        {
+            b.u16(6);
         }
         const uint16_t face = b.here();
-        if (sample.patterned)
+        if (sample.smoothFace)
+        {
+            b.u8(2);
+            b.u16(5);
+            b.u16(corners);
+            b.u16(sample.colour);
+            b.u16(0xFFFF);
+            b.s16(0);
+            b.s16(0);
+            b.s16(-kOne);
+        }
+        else if (sample.patterned)
         {
             b.u8(3);
             b.u16(4);
@@ -319,14 +359,26 @@ WorldView viewWith(int32_t ahead, uint32_t flags = reborn::sim::kObjectAircraft)
     return v;
 }
 
-void drawInto(WorldDraw& draw, const WorldView& view)
+void drawInto(WorldDraw& draw, const WorldView& view, PaintDriver driver = PaintDriver::Software)
 {
     g_target.fill(0xFF);
     g_kept.count = 0;
     Rasteriser raster;
     raster.setTarget({g_target.data(), static_cast<uint32_t>(g_target.size()), 640});
-    Painter painter(raster, &g_kept);
+    Painter painter(raster, &g_kept, driver);
     (void)draw.draw(view, painter);
+}
+
+// The smooth polygons of the objects' models (the bands' at colours 11 and 12 left out).
+size_t modelSmoothPolygons()
+{
+    size_t n = 0;
+    for (size_t i = 0; i < g_kept.count; ++i)
+    {
+        const Primitive& p = g_kept.all[i];
+        n += p.kind == PrimitiveKind::SmoothPolygon && p.colour != 11 && p.colour != 12 ? 1 : 0;
+    }
+    return n;
 }
 
 // The polygons of the objects' models (the bands are filled in fill mode 1 at colours 11 and 12).
@@ -499,6 +551,72 @@ TEST_CASE("world objects: a part drawn moved, hidden by its slot's bit; the shad
     view.cameraFlags = 0;
     drawInto(shadow, view);
     CHECK(modelPolygons() == 1);
+
+    // Under the smooth driver the shadow's fill is 6 (its stipple), the rest the same.
+    view.cameraFlags = 1;
+    drawInto(shadow, view, PaintDriver::Smooth);
+    REQUIRE(modelPolygons() == 2);
+    first = 0;
+    while (first < g_kept.count && (g_kept.all[first].kind != PrimitiveKind::Polygon || g_kept.all[first].colour != 10))
+    {
+        ++first;
+    }
+    REQUIRE(first < g_kept.count);
+    CHECK(g_kept.all[first].fill == 6);
+    CHECK((g_kept.all[first].pattern & 0xFF) == data::kShadowPattern);
+}
+
+TEST_CASE("world objects: a smooth face under the smooth driver: a colour at each corner by its normal")
+{
+    Sample s;
+    s.partVisibility = 0xFFFF;
+    s.smoothFace = true;
+    s.colour = 0x4F03; // lit
+    WorldView view = viewWith(4000);
+    view.sunDirection = {0, 0, kOne};
+    view.sunLight = 0x3000;
+    view.ambient = 0x1000;
+    WorldDraw& draw = freshDraw(s, 10000);
+
+    // The software driver: one flat polygon of the five corners (the last repeated), shaded by the face's normal.
+    drawInto(draw, view);
+    REQUIRE(modelPolygons() == 1);
+    const Primitive* flat = g_kept.last(PrimitiveKind::Polygon);
+    REQUIRE(flat != nullptr);
+    CHECK(g_kept.pointCount[g_kept.count - 1] == 5);
+
+    // The smooth driver: the four corners, each its own shade: a smooth polygon.
+    drawInto(draw, view, PaintDriver::Smooth);
+    CHECK(modelSmoothPolygons() == 1);
+    CHECK(modelPolygons() == 0);
+    const size_t at = g_kept.count - 1;
+    REQUIRE(g_kept.all[at].kind == PrimitiveKind::SmoothPolygon);
+    REQUIRE(g_kept.colourCount[at] == 4);
+    bool differ = false;
+    for (size_t i = 1; i < 4; ++i)
+    {
+        differ = differ || g_kept.colours[at][i] != g_kept.colours[at][0];
+    }
+    CHECK(differ);
+    // The colour set is the last corner's shade.
+    CHECK(g_kept.all[at].colour == g_kept.colours[at][3] + kColourBase);
+
+    // The same normal at every corner: one shade, a flat polygon in it (fill 0).
+    s.sameNormals = true;
+    WorldDraw& same = freshDraw(s, 10000);
+    drawInto(same, view, PaintDriver::Smooth);
+    CHECK(modelSmoothPolygons() == 0);
+    REQUIRE(modelPolygons() == 1);
+    CHECK(g_kept.all[g_kept.count - 1].fill == 0);
+    CHECK(g_kept.pointCount[g_kept.count - 1] == 4);
+
+    // Not lit: flat in its colour.
+    s.sameNormals = false;
+    s.colour = 0x0F03;
+    WorldDraw& unlit = freshDraw(s, 10000);
+    drawInto(unlit, view, PaintDriver::Smooth);
+    CHECK(modelSmoothPolygons() == 0);
+    CHECK(modelPolygons() == 1);
 }
 
 TEST_CASE("world objects: a smoke plume's puffs, dark at its source, thin above, none past its distance")
@@ -549,4 +667,17 @@ TEST_CASE("world objects: a smoke plume's puffs, dark at its source, thin above,
     CHECK(puffs(kDark, 1) + puffs(kThin, 2) == 0);
     drawnAt(4000, -1);
     CHECK(puffs(kDark, 1) + puffs(kThin, 2) == 0);
+
+    // Under the smooth driver each puff is the smoke's fan.
+    WorldView v = viewWith(4000);
+    reborn::scene::DrawnObject& o = g_objects[0];
+    plume.position = o.drawn.position;
+    plume.age = 64;
+    o.kind = 0;
+    o.flags = 0;
+    o.farMark = false;
+    o.plume = 0;
+    v.plumes = {&plume, 1};
+    drawInto(draw, v, PaintDriver::Smooth);
+    CHECK(g_kept.countOf(PrimitiveKind::SmokePolygon) == 8);
 }

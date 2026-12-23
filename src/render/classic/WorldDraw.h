@@ -3,7 +3,10 @@
 // around the camera (the tiles' polygons by their styles, points and meshes, the ground's dots, the cells' objects),
 // the objects of the object list (a model near, a glyph farther, a pixel farthest), sorted far to near and drawn by the
 // rasteriser through a Painter; a model's item draws its model then, face by face, its parts' tree with them. Every
-// routine computes as the original's does, through core's x86 layer.
+// routine computes as the original's does, through core's x86 layer. Under the painter's smooth driver the scene makes
+// the choices the original's scene makes under its OpenGL driver (render-classic.md "Classic smooth: the original's
+// OpenGL driver": the corners' colours of the sky's bands, the meshes and the lit smooth faces, the shadows' fill, the
+// smoke's flag).
 #pragma once
 
 #include "core/Pose.h"
@@ -31,9 +34,6 @@ namespace reborn::render::classic
 // TerrainOutcode: a point of camera space through the camera's scale against the view's pyramid (the signs of 32-bit
 // sums): 0x10 nearer than 1, 1 left of -z, 2 right of z, 4 above -z, 8 below z.
 uint32_t terrainOutcode(const Vector3s& scale, const Vector3s& point);
-
-// The engine's colours are frame indices from this base (the original sets it at its start).
-inline constexpr uint8_t kColourBase = 10;
 
 // What one picture of the world is drawn from: the view camera as the views placed it and the time of day.
 struct WorldView
@@ -136,7 +136,8 @@ public:
 
     // DrawScene of the view camera for the world: the clip rectangle narrowed to the view (and put back after), the
     // list filled (the sky, the sun, the ground), sorted and drawn through the painter. The painter's rasteriser holds
-    // the frame's target, centre and clip rectangle as the picture found them.
+    // the frame's target, centre and clip rectangle as the picture found them; the painter's driver chooses the
+    // scene's choices (the smooth driver's, or the software's).
     WorldDrawResult draw(const WorldView& view, Painter& painter);
 
     // The tables it draws with.
@@ -158,10 +159,14 @@ public:
     }
 
 private:
+    // The tests reach the routines one by one (tests/unit/fsimcode/SmoothOriginalTests.cpp, against the original's).
+    friend class WorldDrawProbe;
+
     struct Item
     {
         DrawItemKind kind = DrawItemKind::Polygon;
         uint8_t fill = 0;
+        uint8_t extra = 0; // a polygon's bytes a corner beyond its two shorts: 1 with a colour each (smooth)
         uint8_t colour = 0;
         uint8_t colour2 = 0;
         uint8_t outline = 0xFF;
@@ -171,7 +176,8 @@ private:
         int16_t x = 0;       // an image's, a glyph's or a pixel's place, a puff's centre
         int16_t y = 0;
         int16_t size = 0;   // a puff's
-        uint32_t first = 0; // its points (x, y) or dots (symbol, x, y) in the arena; a model's item
+        uint32_t first = 0; // its points (x, y), then a smooth one's colours, or dots (symbol, x, y) in the arena; a
+                            // model's item
     };
 
     // A model's item (ModelItem): the kind, the sphere test's result, the distance the levels of detail compare, the
@@ -196,7 +202,9 @@ private:
 
     void report(WorldAnomaly kind, std::string_view message);
     bool add(const Item& item, int32_t bytes, int32_t depth, std::span<const int16_t> shorts);
-    bool addPolygon(const Item& head, std::span<const ScreenPoint> points, int32_t depth);
+    // A polygon's item, with a colour at each corner when `colours` holds them (as many as the points).
+    bool addPolygon(const Item& head, std::span<const ScreenPoint> points, int32_t depth,
+                    std::span<const uint8_t> colours = {});
     bool clipped(const ClipResult& result);
 
     void drawSky();
@@ -207,6 +215,8 @@ private:
     bool drawPolygon(const data::TerrainPolygon& polygon);
     bool drawPoints(const data::TerrainPoints& points);
     bool drawMesh(const data::TerrainMesh& mesh);
+    bool drawMeshSmooth(const data::TerrainMesh& mesh, int32_t start, int32_t stop, size_t style, int16_t depth,
+                        size_t count);
     void drawGroundDots();
     void drawItem(const Item& item, Painter& painter);
 
@@ -227,6 +237,8 @@ private:
     void drawModel(const data::ModelShape& shape, const ColourSlots* colours, int32_t lod);
     void drawParts(const data::ModelShape& shape, const data::ModelFace& part, ColourSlots colours);
     void drawNested(const data::ModelShape& shape, const ColourSlots* colours);
+    void drawPolygonSmooth(const data::ModelShape& shape, const data::ModelFace& face, const ColourSlots& colours,
+                           uint8_t levelFlags);
     bool facePoints(const Transform& transform, const data::ModelFace& face, int32_t count, int32_t closed,
                     int16_t& made);
     void shadeFlat(uint16_t colour);
@@ -281,11 +293,15 @@ private:
     static constexpr size_t kModelItems = kDrawPoolBytes / 0x12A + 1; // the pool's room of model items
     static constexpr size_t kModelVertices = 1022;                    // DrawModel's corners on its stack
     static constexpr int32_t kModelDepth = 24;                        // the nesting followed (SCE 1.5: 6, the shadow)
+    static constexpr size_t kSmoothCorners = 512; // DrawModel's corners' colours on its stack
     struct ModelBuffer
     {
         std::array<ClipCorner, kModelVertices> corners{};
         std::array<ScreenPoint, kModelVertices> points{};
         int32_t made = 0; // the vertices the last vertex function made
+        // A smooth face's corners' colours: what a clipped face of more corners reads past those written is what the
+        // faces before at this depth left there (the original's stack, kept from call to call here; 0 at first).
+        std::array<uint8_t, kSmoothCorners> cornerColours{};
     };
     const scene::ObjectModels* models_ = nullptr;
     std::array<ModelItem, kModelItems> modelItems_{};
@@ -300,6 +316,7 @@ private:
     uint32_t halfSize_ = 0;      // half the object's model's size (the light points)
     bool modelFault_ = false;    // a division fault: the rest of the item left out
     Painter* painter_ = nullptr;
+    bool smooth_ = false; // the scene's choices are the smooth driver's (the painter's)
     uint32_t drawSeed_ = 0;                                             // the drawing's random generator
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{}; // the models' default colours as bytes
 

@@ -223,7 +223,8 @@ void WorldDraw::drawPlume(const scene::DrawnPlume& plume)
     }
 }
 
-// SmokeItem_draw: the polygon around the puff's centre in its pattern: two colours, or the second transparent.
+// SmokeItem_draw: the polygon around the puff's centre in its pattern: two colours, or the second transparent; the
+// driver's smoke flag set before it (the smooth driver draws it as a fan).
 void WorldDraw::drawPuff(const Item& item, Painter& painter)
 {
     Rasteriser& raster = painter.rasteriser();
@@ -254,6 +255,7 @@ void WorldDraw::drawPuff(const Item& item, Painter& painter)
     const int16_t centreX = raster.viewCentreX();
     const int16_t centreY = raster.viewCentreY();
     raster.setViewCentre(x86::add(centreX, item.x), x86::add(centreY, item.y));
+    painter.markSmoke(); // the driver's smoke flag: the smooth driver's fan
     painter.polygon(static_cast<int32_t>(corners.size()), corners);
     raster.setViewCentre(centreX, centreY);
 }

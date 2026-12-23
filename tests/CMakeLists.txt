@@ -124,7 +124,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   set(fsimcode_ai-combat AiCombat AiAttack)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
-  set(fsimcode_math FixedMath RandomPose Ground Trail)
+  set(fsimcode_math FixedMath RandomPose Ground Trail Smooth)
   set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm

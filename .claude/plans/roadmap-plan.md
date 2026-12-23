@@ -199,6 +199,9 @@ _Last updated: 2026-12-19_
   original's, a script's and a window's flight replayed); the real device and Marek's choices left (`decisions.md`).
 - **M6f step 4 — an axis turned round**: ✅ Done (2026-12-23): `joystick-invert`, none by default; the rest of the
   modern devices with the menu (M9). `app.md`.
+- **M6f step 5 — classic smooth's primitives**: ✅ Done (2026-12-23): the scene's choices under the OpenGL driver and
+  its look of each call, the original's on every random scene and call (x86); classic flat unchanged. `render-classic.md`.
+- **M6f step 6 — its verification**: option (d) (Marek, 2026-12-23): done by step 5's x86 tests. `decisions.md`.
 
 ## M0: the Symbian question
 
@@ -1330,7 +1333,7 @@ menu's joystick dialog and the remapping of keys M9; the modern picture's looks 
 
 **The references**: none recorded for either. The joystick's arithmetic is checked by the original's routines (x86); a
 flight of the original with a joystick could be recorded by the developer's harness only with its readings scripted
-(none so far). Classic smooth's: step 6.
+(none so far). Classic smooth's: none (step 6, option (d)).
 
 The steps:
 
@@ -1353,28 +1356,24 @@ The steps:
 5. **Classic smooth's primitives** (`render/classic`, `scene`): the scene's choices under the smooth driver (the
    corners' colours, the alpha, the stipple, the smoke's fan, the shadows' fill, the markers' colours) as primitives of
    their own; the cockpit view classic flat's. Checked: units; x86 (the scene's routines run with the original's table
-   of drawing routines caught by the test: every call and its arguments); as step 6 decides. Docs:
+   of drawing routines caught by the test: every call and its arguments). Docs:
    `render-classic.md`, `frames.md`.
-6. **Its verification**, as Marek decides (`decisions.md` "Waiting for Marek"). The options:
-   - (a) **the primitives the original hands to its OpenGL routines recorded** by the developer's harness beside its
-     8-bit frames (each call, its arguments, the state, the palette) and compared with step 5's exactly; the pixels not
-     compared (the OpenGL implementation draws them). Exact where it can be; an extension of Marek's tool.
-   - (b) **the original's OpenGL picture read back** before its swap (640 x 480 RGB) and compared within a tolerance on
-     the same machine: the look, not the routines; driver-dependent, and the shim must not alter it.
-   - (c) **its OpenGL calls logged and replayed** into a software OpenGL (Mesa's) for a picture that is the same on
-     every machine: the most exact picture, the most work.
-   - (d) **no recording**: the routines' calls by x86 in this repository (step 5), the picture by eye.
-   **Recommended**: (d) now (nothing of Marek's tool, the scene's choices checked exactly), (a) when whole flights'
-   primitives are wanted; (b) and (c) only if the pixels must be the original's.
+   **Done** (2026-12-23): `PaintDriver`, the smooth kinds, `smoothLook`, `SmoothStipples`; the sky, meshes, models and
+   smoke the original's call for call and its driver's GL calls the looks' (x86). Left: the map polygons' convex cut.
+6. **Its verification**: option (d), decided by Marek (2026-12-23, `decisions.md`): no recording, the routines'
+   calls by x86 in this repository, the picture by eye; Marek's tool unchanged, (a) (the primitives handed to the
+   OpenGL routines recorded by the developer's harness) possible later for whole flights' primitives.
+   **Done** (2026-12-23) by what checks step 5.
 7. **Drawn** (`render/classic`, `render/gl`): the primitives into a 640 x 480 picture through the GL layer (the
    original's projection, flat and smooth polygons, blending, the stipple by a shader: ES 2.0 has none), scaled into
    the window like classic flat; F12 cycles modern, classic flat, classic smooth (`decisions.md` 2026-12-17).
-   Checked: the GL tests' captures, `app-window-f12`, as step 6 decides. Docs: `render-classic.md`, `app.md`.
+   Checked: the GL tests' captures, `app-window-f12` and by eye; no references of the original. Docs:
+   `render-classic.md`, `app.md`.
 8. **Everywhere**: the joystick's tests and the smooth picture on Linux and the Mac; the phones have no joystick, and
    classic smooth needs only ES 2.0 (Symbian low-key: left out if it costs).
 
 Done when a joystick flies the aircraft as the original's arithmetic says and its flight replays, the settings and
-the calibration are the original's, classic smooth's primitives are the original's as step 6 checks them and F12
+the calibration are the original's, classic smooth's primitives are the original's as step 5 checks them and F12
 shows them, and every flight that was whole stays whole.
 
 ## Later, each with its own plan
