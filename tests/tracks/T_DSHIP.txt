@@ -1,8 +1,15 @@
 # T_DSHIP: the track T_DSHIP.TRK of the CD's New missions played (FM11): the player and its wingman against two ships,
 # the other side's AWACS and four pairs of fighters (M6b step 3); its path in the game folder. The AWACS's reports
-# (mode 9) and the air combat from 6,550 agree (M6b steps 4 to 8). The first difference, step 7,155: fc.point_seen, the
-# ground radar's point, which the original computes only at the pictures that draw the radar screen and this program
-# at every picture (as SHIP1's; avionics.md "What verifies the fire control", open); with those six fields left out
-# the whole track agrees. The ground radar's point from 7,856 is the original's own noise, in the flight's noise list.
+# (mode 9) and the air combat from 6,550 agree (M6b steps 4 to 8). The ground radar's point from 7,856 is the original's
+# own noise, in the flight's noise list.
 args --play "New missions/MISSIONS/ANTISHIP/T_DSHIP.TRK"
-until 7155
+# Open: the ground radar's point, which the original computes only at the pictures that draw the radar screen and this
+# program at every picture (as SHIP1's; avionics.md "What verifies the fire control"); left out from its first
+# difference on (Marek, 2026-12-23), back when the radar screen is drawn (M6e step 6). The rest of the track agrees.
+skip field fc.point_seen steps 7155-
+skip field fc.point.x steps 7155-
+skip field fc.point.y steps 7155-
+skip field fc.point.z steps 7155-
+skip field fc.point_angles.azimuth steps 7155-
+skip field fc.point_angles.elevation steps 7155-
+until 26206

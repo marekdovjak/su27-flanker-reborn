@@ -132,12 +132,14 @@ struct ProgramSettings
     uint32_t outsideFarthest = 1000; // and farthest
     uint32_t outsideEase = 60;       // ms: the modern picture follows the mouse by this time constant (0: at once)
 
-    // The joystick (sim.md "The joystick", platform.md "The joystick"): whether it reads the controls, and the
-    // device's axes that are the original's stick x and y, throttle and rudder (kNoAxis: none; at most kMaxAxis).
+    // The joystick (sim.md "The joystick", platform.md "The joystick"): whether it reads the controls, the device's
+    // axes that are the original's stick x and y, throttle and rudder (kNoAxis: none; at most kMaxAxis), and which of
+    // those four are turned round (in the same order: x, y, throttle, rudder).
     static constexpr int8_t kNoAxis = -1;
     static constexpr int8_t kMaxAxis = 7;
     JoystickSetting joystick = JoystickSetting::On;
     std::array<int8_t, 4> joystickAxes{0, 1, 2, 3};
+    std::array<bool, 4> joystickInvert{};
 
     bool operator==(const ProgramSettings&) const = default;
 };

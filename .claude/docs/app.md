@@ -436,6 +436,7 @@ they are.
 | `outside-ease` | 0 to 1000 | 60 | the modern picture follows the mouse by this time constant in ms (0 at once); classic flat follows the simulation's frames |
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
+| `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
 
 ### The joystick
@@ -443,7 +444,7 @@ they are.
 A flight in the window not scripted (no `--keys`, `--controls-from`, `--press`, `--mouse`, `--joystick`: a script is
 the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--frames 0`) and the setting `joystick` not
 `off`: the platform's joysticks started and the first one read (`platform.md` "The joystick"); its axes by
-`joystick-axes` made the original's readings (`sim.md` "The joystick"), its calibration `--joystick-calibration`'s,
+`joystick-axes` made the original's readings (`sim.md` "The joystick"), turned round by `joystick-invert`, its calibration `--joystick-calibration`'s,
 else the user's folder's `joywin.ini`, else the default. Logged: "The joystick: <name>, <n> axes, <n> buttons" (and
 whether it is not used for want of the stick's two axes, the calibration's path), then whether it flies the aircraft
 by the setting and `su27.ini`. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into

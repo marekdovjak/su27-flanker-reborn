@@ -440,6 +440,38 @@ TEST_CASE("program settings: the joystick, whether it flies and its axes")
     CHECK(back == settings);
 }
 
+TEST_CASE("program settings: the joystick's axes turned round, none by default")
+{
+    const ProgramSettings defaults;
+    CHECK(defaults.joystickInvert == std::array<bool, 4>{});
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# joystick-invert = none\n") == 1);
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 8> problems{};
+    CHECK(readProgramSettings("joystick-invert = Throttle  y\n", settings, problems) == 0);
+    CHECK(settings.joystickInvert == std::array<bool, 4>{false, true, true, false});
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    const std::string_view own(out.data(), ownLength);
+    CHECK(countOf(own, "\njoystick-invert = y throttle\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(own, back, problems) == 0);
+    CHECK(back == settings);
+    CHECK(readProgramSettings("joystick-invert = x y throttle rudder\n", back, problems) == 0);
+    CHECK(back.joystickInvert == std::array<bool, 4>{true, true, true, true});
+    CHECK(readProgramSettings("joystick-invert = none\n", back, problems) == 0);
+    CHECK(back.joystickInvert == std::array<bool, 4>{});
+    // Unknown words, an axis twice, none with an axis, nothing: refused, the value before kept.
+    back = settings;
+    const std::string_view wrong = "joystick-invert = z\njoystick-invert = x x\njoystick-invert = none x\n"
+                                   "joystick-invert =\n";
+    CHECK(readProgramSettings(wrong, back, problems) == 4);
+    CHECK(back == settings);
+    CHECK(problems[0].reason == std::string_view("joystick-invert takes none or any of x, y, throttle, rudder"));
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.
