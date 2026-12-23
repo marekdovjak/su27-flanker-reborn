@@ -42,16 +42,22 @@ constexpr uint16_t kScanRightShift = 0x36;
 // --press's name of the report key (the window's own, not a key of the trace's names).
 constexpr std::string_view kPressReportName = "prtscn";
 
-// The picture's modes F12 cycles (classic smooth joins in M6f).
+// The picture's modes F12 cycles, in its order.
 enum class Mode : uint8_t
 {
     Modern,
-    Classic
+    Classic,       // classic flat
+    ClassicSmooth, // classic smooth
 };
 
 const char* modeName(Mode mode)
 {
-    return mode == Mode::Modern ? "the modern picture" : "classic flat";
+    return mode == Mode::Modern ? "the modern picture" : mode == Mode::Classic ? "classic flat" : "classic smooth";
+}
+
+Mode nextMode(Mode mode)
+{
+    return mode == Mode::Modern ? Mode::Classic : mode == Mode::Classic ? Mode::ClassicSmooth : Mode::Modern;
 }
 
 render::modern::SmoothWay smoothWay(data::SmoothSetting smooth)
@@ -427,8 +433,15 @@ int runWindowFlight(const Options& options)
     }
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
-    Mode mode = settings.renderer == data::RendererSetting::Classic ? Mode::Classic : Mode::Modern;
+    Mode mode = settings.renderer == data::RendererSetting::Classic         ? Mode::Classic
+                : settings.renderer == data::RendererSetting::ClassicSmooth ? Mode::ClassicSmooth
+                                                                            : Mode::Modern;
     pictures.drawEveryPicture(mode == Mode::Classic);
+    if (!pictures.drawSmooth(mode == Mode::ClassicSmooth))
+    {
+        platform::log(std::string(pictures.error()).c_str());
+        return kExitFailed;
+    }
     setup.pictures = &pictures;
 
     sim::FlightRun run(files.files, setup, files.host);
@@ -488,6 +501,10 @@ int runWindowFlight(const Options& options)
             return kExitFailed;
         }
         modernMade = true;
+        if (!display.makeSmooth())
+        {
+            return kExitFailed;
+        }
         setUpModern(modern, pictures, settings);
         modern.setSmooth(smoothWay(settings.smooth));
         modern.setDepthBits(display.window.depthBits());
@@ -539,6 +556,40 @@ int runWindowFlight(const Options& options)
         sound.start(options, settings, files.files, world);
     }
     const bool pauseWhenLeft = options.frames < 0;
+    // Classic smooth's picture shown (render-classic.md "Classic smooth: the picture drawn"): a new one taken at the
+    // refresh after it was made, drawn by GL into the smooth renderer's target (once each), or its 8-bit frame
+    // through the presenter; a picture of fewer than 6 calls keeps what is shown, as the original's present does.
+    bool smoothOnFrame = false;
+    uint32_t smoothSeen = 0;
+    uint32_t smoothDrawn = 0;
+    const auto showSmooth = [&](bool force)
+    {
+        const uint32_t version = pictures.smoothVersion();
+        if (version == 0 || (version == smoothSeen && !force))
+        {
+            return;
+        }
+        smoothSeen = version;
+        switch (pictures.smoothShown())
+        {
+        case render::classic::FlightPictures::SmoothShown::Gl:
+            if (version != smoothDrawn && pictures.smoothPicture() != nullptr)
+            {
+                display.smooth.draw(*pictures.smoothPicture());
+                smoothDrawn = version;
+            }
+            smoothOnFrame = false;
+            break;
+        case render::classic::FlightPictures::SmoothShown::Frame:
+            display.presenter.setPicture(pictures.smoothFrame(), FlightPictures::kWidth, FlightPictures::kHeight);
+            display.presenter.setPalette(pictures.palette());
+            smoothOnFrame = true;
+            break;
+        case render::classic::FlightPictures::SmoothShown::Kept:
+        case render::classic::FlightPictures::SmoothShown::None:
+            break;
+        }
+    };
     sim::WindowKeys windowKeys;
     std::vector<uint8_t> keys; // the window's codes for the next frame
     size_t nextPress = 0;
@@ -604,7 +655,7 @@ int runWindowFlight(const Options& options)
         display.window.pixelSize(width, height);
         double x = 0.0;
         double y = 0.0;
-        if (mode == Mode::Classic)
+        if (mode != Mode::Modern)
         {
             const render::classic::PicturePlace place =
                 render::classic::picturePlace(width, height, FlightPictures::kWidth, FlightPictures::kHeight);
@@ -808,18 +859,24 @@ int runWindowFlight(const Options& options)
         {
             ++reportsWanted;
         }
-        // F12: modern and classic flat in turn, from this refresh on.
+        // F12: modern, classic flat and classic smooth in turn, from this refresh on.
         const bool switchedNow = switches != 0;
         const Mode before = mode;
         for (; switches != 0; --switches)
         {
-            mode = mode == Mode::Modern ? Mode::Classic : Mode::Modern;
+            mode = nextMode(mode);
             ++switched;
             platform::log((std::string("F12: ") + modeName(mode)).c_str());
         }
         if (mode != before)
         {
             pictures.drawEveryPicture(mode == Mode::Classic);
+            if (!pictures.drawSmooth(mode == Mode::ClassicSmooth))
+            {
+                platform::log(std::string(pictures.error()).c_str());
+                failed = true;
+                break;
+            }
         }
 
         int64_t frameUs = -1;
@@ -930,6 +987,29 @@ int runWindowFlight(const Options& options)
             }
             display.presenter.draw(width, height);
         }
+        else if (mode == Mode::ClassicSmooth)
+        {
+            if (reportNow)
+            {
+                const uint64_t start = platform::microseconds();
+                modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+                report.modern = readWindowPicture(display.gl, width, height);
+                reportUs += platform::microseconds() - start;
+            }
+            if (mode != before && !frameDue)
+            {
+                pictures.drawLatestSmooth(world); // made already when the frame ran in classic smooth
+            }
+            showSmooth(mode != before);
+            if (smoothOnFrame)
+            {
+                display.presenter.draw(width, height);
+            }
+            else
+            {
+                display.smooth.present(width, height);
+            }
+        }
         else
         {
             modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
@@ -1026,7 +1106,9 @@ int runWindowFlight(const Options& options)
             record.step = pictures.step();
             record.sinceUs = static_cast<int64_t>(refreshUs - latestFrameUs);
             record.missed = missed;
-            record.mode = mode == Mode::Modern ? data::FrameTimesMode::Modern : data::FrameTimesMode::Classic;
+            record.mode = mode == Mode::Modern    ? data::FrameTimesMode::Modern
+                          : mode == Mode::Classic ? data::FrameTimesMode::Classic
+                                                  : data::FrameTimesMode::ClassicSmooth;
             record.switched = switchedNow;
             if (mode == Mode::Modern)
             {
@@ -1064,11 +1146,34 @@ int runWindowFlight(const Options& options)
         }
     }
     // --capture: the last picture shown, read back at its own size (classic flat: 640 x 480 through the frame
-    // presenter, with its 8-bit picture beside it; modern: the window's size).
+    // presenter, with its 8-bit picture beside it; classic smooth: its target, or its 8-bit frame through the
+    // presenter; modern: the window's size).
     if (!capture.empty() && frames > 0 && !failed)
     {
         std::string error;
-        if (mode == Mode::Classic)
+        if (mode == Mode::ClassicSmooth)
+        {
+            std::vector<uint8_t> rgba(static_cast<size_t>(FlightPictures::kWidth) * FlightPictures::kHeight * 4);
+            if (!(smoothOnFrame ? display.presenter.capture(rgba) : display.smooth.capture(rgba)))
+            {
+                platform::log("The capture cannot be drawn: the driver draws no picture off the window");
+                failed = true;
+            }
+            else if (!writeWholeFile(capture,
+                                     bmpFromBottomUpRgba(rgba, FlightPictures::kWidth, FlightPictures::kHeight), error))
+            {
+                platform::log(error.c_str());
+                failed = true;
+            }
+            else
+            {
+                platform::log(("Wrote " + capture + ": classic smooth's picture of step " +
+                               std::to_string(pictures.step()) + (smoothOnFrame ? " (its 8-bit frame), " : ", ") +
+                               std::to_string(FlightPictures::kWidth) + " x " + std::to_string(FlightPictures::kHeight))
+                                  .c_str());
+            }
+        }
+        else if (mode == Mode::Classic)
         {
             std::vector<uint8_t> rgba(static_cast<size_t>(FlightPictures::kWidth) * FlightPictures::kHeight * 4);
             if (!display.presenter.capture(rgba))

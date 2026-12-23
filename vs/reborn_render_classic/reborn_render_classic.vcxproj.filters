@@ -90,10 +90,22 @@
     <ClCompile Include="..\..\src\render\classic\ScreenPicture.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SmoothPicture.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SmoothPicture.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\render\classic\FramePresenter.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SmoothRenderer.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SmoothRenderer.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
     <None Include="..\..\src\render\classic\CMakeLists.txt">

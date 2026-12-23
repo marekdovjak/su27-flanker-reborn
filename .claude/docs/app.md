@@ -8,8 +8,8 @@ cleared to one colour, F12 written to the log; the data viewer, which pages thro
 fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
 simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
-(so far the sky, the ground's bands and the sun, by the smooth motion's way) or classic flat (the world, the cockpit and the HUD's basics, F1 and F2), F12
-cycling them; the outside view turned and zoomed by the mouse and by touch; its frame times written; the program's
+(so far the sky, the ground's bands and the sun, by the smooth motion's way), classic flat (the world, the cockpit and the HUD's basics, F1 and F2) or
+classic smooth (the original's OpenGL driver's picture, M6f), F12 cycling them; the outside view turned and zoomed by the mouse and by touch; its frame times written; the program's
 settings file; its trace replaying headless; its sound in the original's or the modern style (2026-12-21, "The
 sound").
 
@@ -47,6 +47,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/data/FrameTimes.h`, `src/data/FrameTimes.cpp` — the frame times' format written and read (portable).
 - `src/app/ModernPictures.h`, `src/app/ModernPictures.cpp` — the modern renderer set up from the settings and the
   game's `sun.img`; the modern pictures beside the classic frames (`--pictures` with `--renderer modern`).
+- `src/app/SmoothPictures.h`, `src/app/SmoothPictures.cpp` — the classic smooth pictures beside the classic frames
+  (`--pictures` with `--renderer classic-smooth`).
 - `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
 - `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back, the settings'
@@ -66,7 +68,7 @@ reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] 
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--debriefing <file>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
-       [--joystick <script>] [--joystick-calibration <file>] [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
+       [--joystick <script>] [--joystick-calibration <file>] [--frames <n>] [--renderer modern|classic|classic-smooth] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
@@ -80,6 +82,9 @@ both headless flights also [--debriefing <file>] [--pictures <folder> --picture-
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
                                                      (the modern pictures beside the classic frames)
+reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
+       --picture-steps <manifest> --renderer classic-smooth [--gl es2|core]
+                                                     (the classic smooth pictures beside the classic frames)
 ```
 
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
@@ -178,8 +183,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   (`sim::startViewKeys`): `outside` `F2`, `tower` `F3`, `ground` `F4`, `chase` `F6`, `ship` `F8`, `map` `F10`, `clock`
   `F11`; not with
   `--controls-from`. Any other word with a flight: exit 2. `reborn-headless` and the Symbian program take the same.
-- `--renderer modern|classic` (a flight in the window): the picture at the start, above the settings' `renderer`;
-  anything else: exit 2.
+- `--renderer modern|classic|classic-smooth` (a flight in the window): the picture at the start, above the settings'
+  `renderer`; anything else: exit 2 ("--renderer takes modern, classic or classic-smooth: <word>"). With `--pictures`:
+  `modern` or `classic-smooth`, the pictures beside the classic frames.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
   settings' `look`; anything else: exit 2.
 - `--smooth off|interpolate|predict` (a flight in the window): the modern picture's smooth motion, above the settings'
@@ -277,6 +283,21 @@ field of view, then "Wrote <n> modern pictures into <folder> (modern.txt; with t
 cannot be drawn or written: exit 1. `ctest`'s `modern-agree-<flight>` compares them with the classic frames
 (`verification.md` "The modern picture against classic flat").
 
+### The classic smooth pictures
+
+With `--pictures` and `--renderer classic-smooth` (no `--headless`) the headless flight runs with a `SmoothPictures`
+(`src/app/SmoothPictures.cpp`) around its `FlightPictures`: a hidden window gives a GL context (`--gl`'s) with the
+frame presenter and the smooth renderer, `FlightPictures::drawSmoothAtSteps` has the smooth driver draw the pictures of
+the manifest's steps beside classic flat's (`render-classic.md` "Classic smooth: the picture drawn"; the classic frames
+stay as they are), and at the end of each such picture the picture shown is written as a 24-bit BMP of 640 x 480
+beside the frame, `<frame's name>-smooth.bmp`: the GL target read back, or the 8-bit frame through the frame presenter
+when the driver shows that frame (then also `<frame's name>-smooth-8bit.bmp`, the same frame through its palette on
+the CPU), or the picture before when the driver keeps it. At the end `smooth.txt` (every picture),
+`smooth-frame.txt` and `smooth-8bit.txt` (the frames shown, both ways) in the folder, manifests as above; the log
+"Wrote <n> classic smooth pictures into <folder> (smooth.txt): <g> drawn by GL, <f> the 8-bit frame, <k> kept; the
+fewest colours of a GL picture <c> (step <s>)". No window to be made, the shaders refused, a picture that cannot be
+written: exit 1. `ctest`'s `smooth-<flight>` reads them (`verification.md` "Classic smooth's pictures").
+
 Files the original reads though they are damaged are read as it reads them, with a warning: a mission whose records
 run past the file's end ("a record runs past the file's end", the four `HMASP` missions of `mission.md`) and a track
 that ends inside its last record. A file played that has no step records is flown as a mission without keys (it needs
@@ -315,9 +336,10 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    advance; S stops the clock, Ctrl+A speeds it up, `sim.md` "The time loop"); when due, `--press`'s keys of that frame
    (F12 among them counted as the window's F12, Shift+F12 and `prtscn` as the report key), `--mouse`'s gestures of
    that frame (as step 1's), then the outside view's look's target given to the views for the frame.
-3. F12: each press counted switches the mode, modern and classic flat in turn (classic smooth joins in M6f), from this
-   refresh on, logged ("F12: classic flat", "F12: the modern picture"); classic flat's drawing of the 8-bit picture
-   follows (`render-classic.md` "A flight's pictures"). Under a debugger on Windows, F12 also breaks into the
+3. F12: each press counted switches the mode, modern, classic flat and classic smooth in turn, from this refresh on,
+   logged ("F12: classic flat", "F12: classic smooth", "F12: the modern picture"); classic flat's drawing of the 8-bit
+   picture follows (`render-classic.md` "A flight's pictures"), and the smooth driver draws every picture while
+   classic smooth is shown (`FlightPictures::drawSmooth`). Under a debugger on Windows, F12 also breaks into the
    debugger before the program sees it: Windows' user debugger hot key (`UserDebuggerHotKey` under
    `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug`, 0 = F12) runs a breakpoint in a new thread of the
    debugged process. Continue (F5) goes on and the program then gets its F12; the value set to another key (e.g.
@@ -336,7 +358,10 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
 5. The picture of the mode shown, from the latest frame: classic flat its 8-bit frame through its palette, scaled into
    the window with its 4:3 shape kept, centred, letterboxed (by a whole factor when it fits once), given to the frame
    presenter when a frame ran or the mode changed (a picture made while modern was shown drawn now: the world from the
-   latest snapshot, the overlay's list as made then); modern from the latest snapshot and the loop's time since the
+   latest snapshot, the overlay's list as made then); classic smooth the smooth driver's picture
+   (`render-classic.md` "Classic smooth: the picture drawn": the GL target drawn once per picture and scaled into the
+   window as classic flat, or its 8-bit frame through the frame presenter, or the picture before kept; a mode changed
+   without a frame draws the latest snapshot's at once); modern from the latest snapshot and the loop's time since the
    latest frame was due (`render/modern`, "The modern picture"), the outside view's look shown (eased by the loop's
    clock since the refresh before) turning the snapshot's outside camera. Then
    the swap (vsync, adaptive or none as the settings say; none with the display clock); without the display clock,
@@ -416,7 +441,7 @@ they are.
 
 | Setting | Values | Default | What |
 |---|---|---|---|
-| `renderer` | `modern`, `classic` | `modern` | the picture at a flight's start |
+| `renderer` | `modern`, `classic`, `classic-smooth` | `modern` | the picture at a flight's start |
 | `fullscreen` | `on`, `off` | `off` | borderless fullscreen at the start |
 | `antialiasing` | 0, 2, 4, 8, 16 | 4 | the window's samples (fewer where the driver has not so many) |
 | `swap` | `vsync`, `adaptive`, `off` | `adaptive` | how the swap waits for the display |
@@ -482,7 +507,7 @@ of whitespace-separated fields (read too: version 1, which ends at `switch`, and
 | `step` | the step the picture drew (the trace's number of the last step run) |
 | `since_us` | the loop's clock since the latest frame ran |
 | `missed` | refreshes missed before this swap: with a swap that waits and a known rate, an interval over one and a half periods gives its whole periods less one; 0 with the display clock. A late swap followed by an early one (the pair within two periods) counts too: the vblanks really lost are the elapsed time over the period less the refreshes |
-| `mode` | `modern` or `classic` |
+| `mode` | `modern`, `classic` or `classic-smooth` |
 | `switch` | 1 when F12 switched the mode at this refresh |
 | `smooth` | the smooth motion's way the refresh drew by: `off`, `interpolate`, `predict` (`off` for classic flat) |
 | `behind_us` | how far the state the modern picture drew is behind the picture's moment, in the wall clock's µs (`render-modern.md` "Smooth motion"); -1 for classic flat |
@@ -493,7 +518,8 @@ of whitespace-separated fields (read too: version 1, which ends at `switch`, and
 At the end the log says "Wrote <file>: <n> refreshes" and, for any window flight, "Refreshes: <n>, <m> missed; F12
 switched <k> times".
 
-At the end `--capture`'s picture is read back (classic flat: as below; the modern picture: drawn again off the window
+At the end `--capture`'s picture is read back (classic flat: as below; classic smooth: its GL target as shown or its
+frame through the presenter, "Wrote <path>: classic smooth's picture of step <n>, 640 x 480", nothing beside it; the modern picture: drawn again off the window
 at the window's pixel size and read back, "Wrote <path>: the modern picture of step <n>, <w> x <h>", nothing beside
 it), the flight finished (`Flew <file>: FM15, <n> steps`, with the end:
 "the game ended the flight (7)" for Escape or Ctrl+Q; a mission closed or at `--steps` is finished, a track closed
@@ -509,7 +535,7 @@ Ctrl+Q (the player may no longer command: Escape does nothing) or closing the wi
 
 From the build folder (`build\windows-msvc-x64`; `Release` flies smoothly, `Debug` may fall to slower levels), with
 the game folder `<game>` (the picture at the start is the settings', modern by default: so far the sky and the sun;
-F12 shows classic flat and back; `--renderer classic` starts in it; add `--fullscreen` and `--frame-times
+F12 shows classic flat, then classic smooth, then modern again; `--renderer classic` or `classic-smooth` starts in it; add `--fullscreen` and `--frame-times
 freef-times.txt` to see the refreshes' times):
 
 ```
@@ -523,7 +549,7 @@ the display's own rate (`--frame-times`' head names it: `display_millihz`).
 
 `T_FREEF.MIS` starts in the air, `T_FTOFF.MIS` on the runway. The keys are the original's, by their place on a US
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,
-F12 the picture (modern, classic flat), PrtScn or Shift+F12 a report ("The report key"), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
+F12 the picture (modern, classic flat, classic smooth), PrtScn or Shift+F12 a report ("The report key"), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, H the autopilot's bank and pitch hold, A its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
@@ -626,8 +652,8 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   headless picture of the same step only reported: the palette's fade follows the g picture by picture, `scene.md`
   "The palette", so a picture depends on the pictures before it), `app-window-f12` (`app-window-keys`' flight at a
   display clock of 144 Hz with F12 pressed at five frames by `--press`: the same trace as headless; its
-  `--frame-times` read back by `reborn_frame_times_check`: every line reads, five switches, each the mode's change,
-  a refresh of 1/144 s per line, nothing missed), `app-window-smooth-<way>` (`off`, `interpolate`, `predict`:
+  `--frame-times` read back by `reborn_frame_times_check --cycle`: every line reads, five switches, each to the next
+  mode of F12's cycle (modern, classic flat, classic smooth), a refresh of 1/144 s per line, nothing missed), `app-window-smooth-<way>` (`off`, `interpolate`, `predict`:
   `app-window-keys`' flight at 144 Hz with `--smooth <way>` and F12 pressed twice: the same trace as headless; its
   `--frame-times` read back with `--smooth <way>`: every modern refresh by that way, its `behind_us` at least 0 and
   below a second; the summary prints the delay on average and at most and prediction's largest correction).

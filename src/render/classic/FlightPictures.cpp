@@ -10,6 +10,7 @@
 #include "data/Sha256.h"
 #include "render/classic/OverlayDraw.h"
 #include "render/classic/Primitives.h"
+#include "render/classic/SmoothPicture.h"
 #include "render/classic/WorldDraw.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/Overlay.h"
@@ -37,6 +38,53 @@ constexpr size_t kFrameBytes = 4 * 1024 * 1024; // a frame's file: its two pictu
 constexpr size_t kManifestBytes = 64 * 1024;    // manifest.txt and digests.txt written
 constexpr size_t kMaxMapBlocks = 2048;
 constexpr size_t kModelArena = 4 * 1024 * 1024; // the objects' models' files (SCE 1.5's are about 1 MB)
+// The smooth driver's room: a picture's vertices and draws, the pictures of runs made into points and the frame they
+// are drawn in first (the sun's is 2,500 pixels).
+constexpr size_t kSmoothVertices = 1u << 19;
+constexpr size_t kSmoothCommands = 1u << 16;
+constexpr size_t kSmoothPicturePoints = 1u << 16;
+constexpr size_t kSmoothPictureFrame = 1u << 16;
+
+// The drawing state a picture's world leaves for its 2D overlay: the last polygon's second colour, fill mode and
+// pattern, the last symbol's or text's bitmap mode.
+void noteDrawingState(scene::OverlayState& end, const Primitive& primitive)
+{
+    if (primitive.kind == PrimitiveKind::Polygon || primitive.kind == PrimitiveKind::SmoothPolygon ||
+        primitive.kind == PrimitiveKind::SmokePolygon)
+    {
+        end.colour2 = primitive.colour2;
+        end.fill = primitive.fill;
+        for (size_t i = 0; i < 8; ++i)
+        {
+            end.pattern[i] = static_cast<uint8_t>(primitive.pattern >> (8 * i));
+        }
+    }
+    else if (primitive.kind == PrimitiveKind::Symbol || primitive.kind == PrimitiveKind::Text ||
+             primitive.kind == PrimitiveKind::Point)
+    {
+        end.bitmapMode = primitive.bitmapMode;
+    }
+}
+
+// The smooth driver's calls of a world handed to its picture (none in the software fallback), the drawing state they
+// leave kept.
+class SmoothSink final : public PrimitiveSink
+{
+public:
+    explicit SmoothSink(SmoothPicture* picture) : picture_(picture) {}
+    scene::OverlayState end{};
+    void add(const Primitive& primitive) override
+    {
+        noteDrawingState(end, primitive);
+        if (picture_ != nullptr)
+        {
+            picture_->add(primitive);
+        }
+    }
+
+private:
+    SmoothPicture* picture_;
+};
 
 // A line of text built in place.
 class Text
@@ -183,19 +231,7 @@ public:
 
     void add(const Primitive& primitive) override
     {
-        if (primitive.kind == PrimitiveKind::Polygon)
-        {
-            end.colour2 = primitive.colour2;
-            end.fill = primitive.fill;
-            for (size_t i = 0; i < 8; ++i)
-            {
-                end.pattern[i] = static_cast<uint8_t>(primitive.pattern >> (8 * i));
-            }
-        }
-        else if (primitive.kind == PrimitiveKind::Symbol || primitive.kind == PrimitiveKind::Text)
-        {
-            end.bitmapMode = primitive.bitmapMode;
-        }
+        noteDrawingState(end, primitive);
         if (count_ == primitives_.size() || primitive.points.size() > corners_.size() - cornerCount_ ||
             primitive.text.size() > text_.size() - textCount_)
         {
@@ -216,6 +252,7 @@ public:
         }
         kept.text = text_.subspan(textCount_, primitive.text.size());
         textCount_ += primitive.text.size();
+        kept.bytes = {};
     }
 
     std::span<const Primitive> primitives() const
@@ -632,18 +669,47 @@ void FlightPictures::picture(sim::World& world)
         backgroundView_ = scene::ViewKind::None;
     }
     const bool mapRedrawn = shown && snapshot_->view == scene::ViewKind::Map && snapshot_->worldDrawn;
+    // The map and the clock are the software driver's under the smooth one too: classic flat's picture.
+    const bool classicView = snapshot_->view == scene::ViewKind::Map || snapshot_->view == scene::ViewKind::Clock;
     // A window's flight draws every picture while it is shown; only those the manifest names are written.
-    const bool drawn = wanted || leads || (everyPicture_ && draw_ != nullptr) || mapRedrawn;
+    const bool drawn = wanted || leads || (everyPicture_ && draw_ != nullptr) || mapRedrawn ||
+                       (smoothEvery_ && draw_ != nullptr && classicView);
+    // The smooth driver's picture: every picture while classic smooth is shown, else the manifest's with
+    // --pictures' smooth pictures.
+    const bool smoothNow = draw_ != nullptr && smoothPicture_ != nullptr && (smoothEvery_ || (smoothSteps_ && wanted));
+    const bool smoothWorld = smoothNow && snapshot_->viewDrawn && !classicView;
     const bool timed = wanted && timing_ && host_.ticksPerSecond() != 0;
     worldTicks_ = 0;
     overlayTicks_ = 0;
+    smoothLatest_ = false;
     scene::OverlayState start{};
     Rasteriser raster; // the world's, then the overlay's
     raster.setTarget({target_.data(), static_cast<uint32_t>(target_.size()), kWidth});
     recorder_->reset();
+    const uint32_t seedBefore = draw_ != nullptr ? draw_->randomSeed() : 0;
     if (drawn)
     {
         start = drawPicture(world, raster, timed);
+    }
+    Rasteriser smoothRaster; // the smooth driver's 8-bit frame
+    if (smoothWorld)
+    {
+        // From the random numbers classic flat's drawing of the picture began with, which then goes on as it left
+        // them (its frames stay as they are); the overlay's list from the smooth world's state when only it draws.
+        const uint32_t seedAfter = draw_->randomSeed();
+        if (drawn)
+        {
+            draw_->setRandomSeed(seedBefore);
+        }
+        const scene::OverlayState smoothStart = drawSmoothWorld(world, smoothRaster);
+        if (drawn)
+        {
+            draw_->setRandomSeed(seedAfter);
+        }
+        else
+        {
+            start = smoothStart;
+        }
     }
     if (overlayData_->loaded)
     {
@@ -655,6 +721,14 @@ void FlightPictures::picture(sim::World& world)
             drawOverlay(raster);
         }
         overlayTicks_ = timed ? host_.ticks() - before : 0;
+    }
+    if (smoothWorld)
+    {
+        drawSmoothOverlay(smoothRaster);
+    }
+    else if (smoothNow)
+    {
+        smoothFromFrame(drawn);
     }
     lastDrawn_ = drawn;
     pictured_ = true;
@@ -773,15 +847,26 @@ std::span<const Primitive> FlightPictures::worldWith(const sim::World& world, ui
 
 scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasteriser& raster, bool timed)
 {
-    scene::OverlayState start{};
     if (!snapshot_->viewDrawn)
     {
         for (uint8_t& pixel : target_)
         {
             pixel = 0; // without a subject nothing of the world
         }
-        return start;
+        return scene::OverlayState{};
     }
+    drawWorldInto(world, raster, target_, recorder_, PaintDriver::Software, timed);
+    worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
+    for (size_t i = 0; i < target_.size(); ++i)
+    {
+        world_[i] = target_[i];
+    }
+    return recorder_->end;
+}
+
+void FlightPictures::drawWorldInto(const sim::World& world, Rasteriser& raster, std::span<uint8_t> target,
+                                   PrimitiveSink* sink, PaintDriver driver, bool timed)
+{
     const scene::ViewCamera& c = snapshot_->camera;
     // The world's rectangle is not cleared: where the world draws nothing, a part of the top row, the original's
     // pictures before stay, as here (verification.md "The pictures' ratchet"). Below it only the overlay draws.
@@ -789,9 +874,10 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
     {
         for (uint32_t x = 0; x < kWidth; ++x)
         {
-            target_[static_cast<size_t>(y) * kWidth + x] = 0;
+            target[static_cast<size_t>(y) * kWidth + x] = 0;
         }
     }
+    raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), kWidth});
     // The world drawn as the original's DrawScene draws it into the 3D world's frame.
     const sim::TimeOfDayState& t = snapshot_->timeOfDay;
     WorldView view;
@@ -824,16 +910,160 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
     view.clock = world.clock;
     view.objectDetail = objectDetail_;
 
-    Painter painter(raster, recorder_);
+    Painter painter(raster, sink, driver);
+    // The smooth driver's smoke flag outlives a picture (render-classic.md "Classic smooth").
+    painter.setSmokeMarked(driver != PaintDriver::Software && smokeMarked_);
     const uint64_t before = timed ? host_.ticks() : 0;
     draw_->draw(view, painter);
     worldTicks_ = timed ? host_.ticks() - before : 0;
-    worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
-    for (size_t i = 0; i < target_.size(); ++i)
+    if (driver != PaintDriver::Software)
     {
-        world_[i] = target_[i];
+        smokeMarked_ = painter.smokeMarked();
     }
-    return recorder_->end;
+}
+
+bool FlightPictures::makeSmooth()
+{
+    if (smoothPicture_ != nullptr)
+    {
+        return true;
+    }
+    if (recorder_ == nullptr)
+    {
+        return false;
+    }
+    const std::span<SmoothVertex> vertices = array<SmoothVertex>(kSmoothVertices);
+    const std::span<SmoothCommand> commands = array<SmoothCommand>(kSmoothCommands);
+    const std::span<SmoothDriver::PicturePoint> points = array<SmoothDriver::PicturePoint>(kSmoothPicturePoints);
+    const std::span<uint8_t> scratch = array<uint8_t>(kSmoothPictureFrame);
+    smoothFrame_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
+    SmoothPicture* picture = make<SmoothPicture>();
+    SmoothDriver* driver = make<SmoothDriver>();
+    if (vertices.empty() || commands.empty() || points.empty() || scratch.empty() || smoothFrame_.empty() ||
+        picture == nullptr || driver == nullptr)
+    {
+        fail("the smooth pictures have no memory");
+        return false;
+    }
+    picture->setStorage(vertices, commands);
+    driver->setStorage(points, scratch);
+    smoothDriver_ = driver;
+    smoothPicture_ = picture;
+    return true;
+}
+
+bool FlightPictures::drawSmooth(bool every)
+{
+    if (every && !makeSmooth())
+    {
+        return false;
+    }
+    smoothEvery_ = every;
+    return true;
+}
+
+bool FlightPictures::drawSmoothAtSteps(bool steps)
+{
+    if (steps && !makeSmooth())
+    {
+        return false;
+    }
+    smoothSteps_ = steps;
+    return true;
+}
+
+scene::OverlayState FlightPictures::drawSmoothWorld(const sim::World& world, Rasteriser& raster)
+{
+    // The cockpit view sets the software flag: every routine the software one's, the scene's choices the smooth
+    // driver's, the 8-bit frame shown. Every other view drawn by the smooth driver's routines.
+    smoothGl_ = snapshot_->view != scene::ViewKind::Cockpit;
+    if (smoothGl_)
+    {
+        smoothPicture_->begin(snapshot_->palette, static_cast<uint16_t>(snapshot_->timeOfDay.cameraFlags),
+                              *smoothDriver_);
+    }
+    SmoothSink sink(smoothGl_ ? smoothPicture_ : nullptr);
+    drawWorldInto(world, raster, smoothFrame_, &sink, smoothGl_ ? PaintDriver::Smooth : PaintDriver::SmoothSoftware,
+                  false);
+    return sink.end;
+}
+
+void FlightPictures::drawSmoothOverlay(Rasteriser& raster)
+{
+    if (overlayData_->loaded)
+    {
+        for (size_t i = 0; i < overlay_->count(); ++i)
+        {
+            const scene::OverlayItem& item = overlay_->item(i);
+            if (smoothGl_)
+            {
+                smoothPicture_->overlayItem(item);
+            }
+            else
+            {
+                drawOverlayItem(raster, item);
+            }
+        }
+    }
+    if (!smoothGl_)
+    {
+        smoothShown_ = SmoothShown::Frame;
+    }
+    else
+    {
+        // Gl_present: nothing drawn shows the 8-bit frame, fewer than 6 calls keep the picture before.
+        const uint32_t drawn = smoothPicture_->drawn();
+        smoothShown_ = drawn == 0 ? SmoothShown::Frame : drawn < 6 ? SmoothShown::Kept : SmoothShown::Gl;
+        if (smoothPicture_->full() && !smoothFullLogged_)
+        {
+            smoothFullLogged_ = true;
+            host_.log("The smooth picture: more vertices than kept, the rest left out");
+        }
+    }
+    smoothLatest_ = true;
+    ++smoothVersion_;
+}
+
+void FlightPictures::smoothFromFrame(bool fromTarget)
+{
+    // The map's and the clock's are the software driver's (classic flat's picture); a view without a subject draws
+    // nothing.
+    for (size_t i = 0; i < smoothFrame_.size(); ++i)
+    {
+        smoothFrame_[i] = fromTarget ? target_[i] : uint8_t{0};
+    }
+    smoothGl_ = false;
+    smoothShown_ = SmoothShown::Frame;
+    smoothLatest_ = true;
+    ++smoothVersion_;
+}
+
+bool FlightPictures::drawLatestSmooth(const sim::World& world)
+{
+    if (recorder_ == nullptr || draw_ == nullptr || !pictured_ || smoothPicture_ == nullptr)
+    {
+        return false;
+    }
+    if (smoothLatest_)
+    {
+        return true;
+    }
+    const bool classicView = snapshot_->view == scene::ViewKind::Map || snapshot_->view == scene::ViewKind::Clock;
+    if (!snapshot_->viewDrawn)
+    {
+        smoothFromFrame(false);
+    }
+    else if (classicView)
+    {
+        smoothFromFrame(drawLatest(world));
+    }
+    else
+    {
+        Rasteriser raster;
+        drawSmoothWorld(world, raster);
+        drawSmoothOverlay(raster);
+    }
+    return true;
 }
 
 void FlightPictures::drawOverlay(Rasteriser& raster)

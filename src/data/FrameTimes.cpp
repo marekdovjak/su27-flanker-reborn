@@ -155,7 +155,7 @@ std::string_view frameTimesSwapName(FrameTimesSwap swap)
 
 std::string_view frameTimesModeName(FrameTimesMode mode)
 {
-    return mode == FrameTimesMode::Modern ? "modern" : "classic";
+    return mode == FrameTimesMode::Modern ? "modern" : mode == FrameTimesMode::Classic ? "classic" : "classic-smooth";
 }
 
 std::string_view frameTimesSmoothName(FrameTimesSmooth smooth)
@@ -389,6 +389,10 @@ bool FrameTimesReader::next(FrameTimeRecord& record)
     else if (words[10] == "classic")
     {
         record.mode = FrameTimesMode::Classic;
+    }
+    else if (words[10] == "classic-smooth")
+    {
+        record.mode = FrameTimesMode::ClassicSmooth;
     }
     else
     {

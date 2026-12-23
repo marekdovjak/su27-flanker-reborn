@@ -19,9 +19,10 @@ pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it 
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
 cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth's picture (M6f step
-7). Classic smooth's primitives are built (M6f step 5, 2026-12-23): the scene's choices under the original's OpenGL
-driver and the driver's look of each call ("Classic smooth: the original's OpenGL driver").
+(with their simulation), the cloud layer and the radar screen's map (M6). Classic smooth's primitives are built (M6f
+step 5, 2026-12-23): the scene's choices under the original's OpenGL driver and the driver's look of each call
+("Classic smooth: the original's OpenGL driver"); its picture is drawn through the GL layer and shown by F12 (M6f step
+7, 2026-12-23: "Classic smooth: the picture drawn").
 
 ## Scope
 
@@ -67,9 +68,16 @@ window (`platform.md`), the views that place the camera and the time of day that
   written as frames with their digests, timed ("A flight's pictures").
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
+- `src/render/classic/SmoothPicture.h`, `src/render/classic/SmoothPicture.cpp` — classic smooth's picture as GL draws
+  it, portable: the smooth driver's calls of a picture made into vertices and draws (`SmoothPicture`), the state that
+  outlives a picture (`SmoothDriver`), the original's projection (`smoothWindowX`, `smoothWindowY`), the entries past
+  the palette (`smoothEntry`), a stipple's texels.
+- `src/render/classic/SmoothRenderer.h`, `src/render/classic/SmoothRenderer.cpp` — classic smooth's picture drawn
+  through the GL layer into the original's 640 x 480 window, shown scaled into the window or read back (with the app).
 - `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture scaled to 480 x
   360 for a small screen without GL ("The picture on a small screen").
-- `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
+- `src/render/classic/CMakeLists.txt` — the target: portable, the presenter and the smooth renderer only with the app
+  (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
   world's and the objects' drawing on tables and models written by the tests; every platform.
 - `src/render/classic/Shading.h`, `src/render/classic/Shading.cpp` — a ramp's shade, a colour word flat and lit as frame
@@ -77,6 +85,8 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
   `tests/unit/fsimcode/ShadingOriginalTests.cpp`, `tests/unit/fsimcode/SmoothOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
+- `tests/unit/render/SmoothPictureTests.cpp`, `tests/gl/SmoothTests.cpp`, `tests/tools/SmoothPictures.cmake`,
+  `tests/smooth/` — classic smooth's picture: its vertices, drawn and read back, a reference flight's pictures ("Tests").
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
   "The pictures' ratchet").
 
@@ -660,8 +670,8 @@ flat's kinds and these after them, so classic flat's frames are as before. `smoo
 **Read** 2026-12-23 (the original's OpenGL 1.1 driver, "Smooth Shading", and the scene's code that decides by the
 driver); its primitives **built and verified** 2026-12-23 (M6f step 5: the scene's choices and the driver's look of
 each call, against the original's own routines, "Tests"; the way it is verified, option (d), Marek's 2026-12-23,
-`decisions.md`); its picture **planned** (M6f step 7, `roadmap-plan.md`: checked by the GL tests' captures and by eye,
-no references of the original). The same 3D pipeline and draw list hand the same 2D primitives to another table of drawing
+`decisions.md`); its picture **built** 2026-12-23 (M6f step 7, "Classic smooth: the picture drawn": checked by the GL
+tests' captures and by eye, no references of the original). The same 3D pipeline and draw list hand the same 2D primitives to another table of drawing
 routines; what differs is where the scene asks the driver for something else, and how the routines draw.
 
 - **The frame**: 640 x 480, an orthographic projection with y down and the view's centre at the middle (its scale 639
@@ -734,6 +744,69 @@ routines; what differs is where the scene asks the driver for something else, an
   dithering in a 16-bit mode, the bitmaps' bit order on some drivers). Even the calls depend on the machine's speed
   where the frame's time picks the detail, unless the timing is pinned as the references pin it.
 
+## Classic smooth: the picture drawn
+
+M6f step 7 (**built** 2026-12-23). A flight's pictures made by the smooth driver (`FlightPictures::drawSmooth`: every
+picture, the window while classic smooth is shown; `drawSmoothAtSteps`: the manifest's, `--pictures` with `--renderer
+classic-smooth`, `app.md` "The classic smooth pictures") and drawn through the GL layer. What the driver does beyond the
+calls' looks above is **read** 2026-12-23 (its present, glyph, text box and picture routines):
+
+- **Which picture is shown**, per picture: the cockpit view's (F1) is drawn by the software routines with the scene's
+  smooth choices (`PaintDriver::SmoothSoftware`) into an 8-bit frame of the smooth driver's own and shown through the
+  palette after the picture's end, as classic flat's frame is (the frame presenter); the map's and the clock's are the
+  software driver's, classic flat's picture itself; a view without a subject shows a black frame. Every other view is
+  drawn by GL (`PaintDriver::Smooth`), its world then its 2D overlay. The driver counts the calls it draws (a polygon,
+  a shaded one, the smoke's fan, a line, a polyline, a span, a glyph; a points or markers call once in the original,
+  here once a point; not a text, not a picture): none and the 8-bit frame is shown, fewer than 6 and the picture
+  before stays (no swap) (`FlightPictures::SmoothShown`: `Gl`, `Frame`, `Kept`).
+- **The overlay's list** is made from the drawing state the smooth world leaves (the window); with `--pictures` from
+  classic flat's, which draws the same picture first (its frames stay as they are; the smooth world is drawn from the
+  same random numbers, `WorldDraw::randomSeed`, and they go on as classic flat's left them).
+- **The window**: never cleared (the sky's bands cover the view; the first picture over black). GL clips to the window
+  only: the scene's polygons run on below the 3D view's rectangle, where the software's clip rectangle stops them (in
+  the outside views the ground's band reaches the status line's rows).
+- **Colours**: each vertex's from the palette as it is at the call, the palette of the picture before's end (the time
+  of day, the fades and the glare of this picture are set at its end). The driver's table starts at the palette's entry
+  10: a colour below the base reads past the 256 entries, into the clear palette after it (**read** in `FSIM.LBB`'s data
+  and its start: an entry 0 of a word 0, then its head {0x300, 256} as the entry (0, 3, 0), then its entries black;
+  `smoothEntry`). The outside views' status line is a polygon of frame index 7 at rows 463 to 480 relative to a view
+  centre of (0, 0): every corner beyond the window's half height, so the driver skips it; its black line is drawn.
+- **A text** (the text box): a text longer than 10 characters (its length to its end, not the count given) first lays
+  a grey band over the status line's rows (rows 221 to 239 below the middle across the window, (0.8, 0.8, 0.8) blended
+  at 0.3: here the alpha 77, the nearest byte) unless the camera's flag `0x8000` is set; then the font's glyphs as
+  bitmaps from the raster position (the view centre plus x, y less the window's middle), each moving it by the font's
+  width; a raster position outside the projection's volume draws nothing of the text. The font's rows are a byte each,
+  the least significant bit the left pixel (the converted font as it is).
+- **A glyph** (a symbol): one bitmap of the symbol's rows, the most significant bit the left pixel, from the symbol's
+  own bits (the original makes its display list at the symbol's first drawing, before the software routine reverses
+  them; a symbol prepared by the software here has them reversed back), its top row at the raster position less the
+  hot spot, in the colour set; counted as drawn even when the raster position is outside the volume and nothing shows.
+- **A picture**: one of runs (form 2: the sun's) becomes points at its first drawing: drawn by the software routine
+  into a rectangle cleared to 0xFF, each pixel neither 0xFF nor 0x0D a point of the palette's colour then (kept so for
+  the whole run, `SmoothDriver`), drawn at the place less its hot spot, the point size 1; any other picture goes to the
+  8-bit frame, which this driver does not show. Not counted.
+- **The projection**: `glOrtho(-320, 319, 239, -240)` on 640 x 480: x goes to `(x + 320) * 640 / 639`, y (down) to
+  `(239 - y) * 480 / 479` from the bottom (`smoothWindowX`, `smoothWindowY`), so the vertices drift from the pixels'
+  edges at the sides to their middles in the middle.
+- **Drawn** (`SmoothPicture`, portable): a polygon as a fan of triangles from its first corner (OpenGL's `GL_POLYGON`
+  of a convex polygon), flat (each corner the one colour), shaded (each corner its colour), blended by its alpha, or
+  stippled; the smoke's fan from its middle (alpha 255) to its corners (0) and the first again; lines as lines; points
+  (2 pixels, a points call), markers and spans (1 pixel), glyphs, texts and the pictures' points as squares of whole
+  pixels where OpenGL 1.1's rules put them (a point of an odd size on the pixel it falls in, of an even size around
+  the pixels' corner nearest; a bitmap's lower left at its raster position less its origin, floored), the bitmaps' set
+  bits in runs. The draws of one state merge (`SmoothCommand`: triangles or lines, blended, stippled with a pattern).
+  The stipple's pattern is `SmoothStipples`' choice, the state lasting the run.
+- **Through GL** (`SmoothRenderer`, with the app): the vertices into a target of 640 x 480 (`gl::makeTarget`), the
+  window's pixels mapped by the vertex shader, no depth test; blending by the source's alpha; the stipple by the
+  fragment shader: the fragment's pixel (`gl_FragCoord`, `highp` where the platform has it) in its 8 x 8 cell looked up
+  in a texture of the pattern's bits (`smoothStippleTexels`: the pattern's first byte the cell's bottom row, its bit 7
+  the left pixel), discarded where clear. Shown scaled into the window as the frame presenter shows classic flat
+  (`picturePlace`), or read back (the capture, the pictures).
+- **Not drawn**: the thick lines (`Gl_thickLine`, the HUD's: the cockpit view's only), the scissor (set only while
+  the cockpit's flags are, so never in a view GL draws); the cockpit's display lists and the 8-bit overlay of the
+  panorama (never reached in SCE 1.5, above). The smoke's flag is carried between the pictures the smooth driver
+  makes (`FlightPictures`), not through classic flat's.
+
 ## Tests
 
 - `tests/unit/render/ScreenPictureTests.cpp` (every platform): the picture on a small screen: the weights and the
@@ -801,6 +874,24 @@ routines; what differs is where the scene asks the driver for something else, an
   `Gl_smoothPoly`, `Gl_line`, `Gl_polyline`, `Gl_point`, `Gl_marker`, `Gl_span`; their GL imports caught: each
   `glBegin` .. `glEnd` with its vertices, colours and GL's state) against `smoothLook` and `SmoothStipples`: 400,000
   random calls, no difference (845 of them stippled with another pattern's stipple). About 2 minutes in Release.
+- `tests/unit/render/SmoothPictureTests.cpp` (every platform): the projection, the entries past the palette, the
+  stipple's texels; a polygon flat, blended (its alpha), stippled (the cache's slip), its first corner left out, beyond
+  one side skipped, not moved down; a shaded polygon's corners, the smoke's fan; a polyline open, points of 2 pixels,
+  markers and a span of 1 on their pixels; a glyph from its bits prepared or not, lost outside the volume and counted;
+  a text's glyphs and its band, none in the map's camera; a picture of runs as its points latched at the first
+  drawing; the draws merged, the calls counted, a full storage.
+- `tests/gl/SmoothTests.cpp` (`gl`, `gl-es2`, `gl-no-optional`, with a window): drawn and read back: a flat polygon
+  on the pixels OpenGL's rule gives (every one counted), the target kept; the stipple of fill 6 every pixel, anchored at
+  the window's bottom left; a blended fill (within 1); a shaded polygon and the smoke's fan between their colours
+  (within 3 and 8); a glyph's and a 2-pixel point's pixels exact, a line on its row. **Verified** 2026-12-23 in GL 3.3,
+  ES 2.0 and without the optional features (Intel Iris Xe).
+- `smooth-<flight>` (`tests/tools/SmoothPictures.cmake`, `tests/smooth/<flight>.txt`; with the game, the reference
+  frames and a window; on the integrated card where there are two): all 23 reference flights' pictures by
+  `--renderer classic-smooth`, twice in GL 3.3 and once in ES 2.0, and the classic frames alone: the classic frames
+  beside the smooth pictures are those written without them (their digests); two GL 3.3 runs the same in every pixel;
+  ES 2.0 within the flight's bounds (the lowest share of GL 3.3's colour, the largest difference of a channel); the
+  pictures shown as the 8-bit frame that frame through its palette, every pixel; no GL picture of fewer colours than
+  its bound. The bounds are the first measured (`verification.md` "Classic smooth's pictures").
 - `tests/unit/render/WorldDrawGameTests.cpp` (the desktop, with the game and the reference frames): every frame of both
   runs of the six flights drawn from its own recorded inputs: the camera's scale and half sizes, the glare, and our
   primitives found among the recorded world's, each depth's as a block in the depths' order (inside a block in any

@@ -12,10 +12,11 @@ set(sources
   OverlayDraw.h OverlayDraw.cpp
   FlightPictures.h FlightPictures.cpp
   ScreenPicture.h ScreenPicture.cpp
+  SmoothPicture.h SmoothPicture.cpp
 )
 set(depends core data sim scene)
 if(REBORN_BUILD_APP)
-  list(APPEND sources FramePresenter.h FramePresenter.cpp)
+  list(APPEND sources FramePresenter.h FramePresenter.cpp SmoothRenderer.h SmoothRenderer.cpp)
   list(APPEND depends render_gl)
 endif()
 reborn_add_library(render_classic

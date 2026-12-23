@@ -1,0 +1,7 @@
+# S_LEAD_LIVE-outside: classic smooth's pictures at the reference frames' steps (tests/tools/SmoothPictures.cmake): in OpenGL ES 2.0
+# the lowest share of the pixels of GL 3.3's colour in percent (es2-agree) and the largest difference of a channel
+# (es2-within); the fewest colours 275
+# loosened.
+es2-agree 97.70
+es2-within 1
+colours 275

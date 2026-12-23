@@ -41,6 +41,9 @@ libraries and the time loop's design (`architecture.md`).
   flat").
 - `tests/tools/ModernEs2.cmake` — a reference flight's modern pictures in OpenGL ES 2.0 against desktop GL 3.3 (the
   `ctest` tests `modern-es2-*`, "The modern picture in OpenGL ES 2.0").
+- `tests/tools/SmoothPictures.cmake`, `tests/smooth/` — a reference flight's classic smooth pictures: stable, in ES 2.0
+  as in GL 3.3, not empty, the 8-bit frames shown as they are, the classic frames unchanged (the `ctest` tests
+  `smooth-*`, "Classic smooth's pictures").
 - `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps against the truth between them
   ("Performance", M5 step 8).
 
@@ -649,6 +652,23 @@ HUD's antialiased vectors (`render-modern.md` "The overlay"), the drivers' two c
 shaders apart. The window in an ES 2.0 context: `app-window-independence-gl-es2` ("The independence of the
 simulation"). Mesa's ES 2.0 in WSL is not installed on this machine (`render-gl.md` "Tests"): the comparison runs on
 Windows only.
+
+### Classic smooth's pictures
+
+The original's OpenGL driver's picture (M6f, `render-classic.md` "Classic smooth: the picture drawn") has no references
+of the original: its calls are verified against the original's routines by x86 (`render-classic.md` "Tests",
+Marek's option (d), `decisions.md` 2026-12-23), its picture by eye. Kept by `ctest`'s `smooth-<flight>`, all 23
+reference flights (`tests/tools/SmoothPictures.cmake`): `reborn --pictures ... --renderer classic-smooth` draws the
+smooth picture of each step of the recording's first run beside the classic frame, in a hidden window, twice with `--gl
+core` and once with `--gl es2`, and `reborn --headless --pictures` the classic frames alone. **The rules**: the classic
+frames written beside the smooth pictures are those written without them (`digests.txt`); the two GL 3.3 runs draw
+the same pictures, every pixel; in ES 2.0 every picture has GL 3.3's colour in at least the flight's `es2-agree` share
+of its pixels and no channel differs by more than its `es2-within`; the pictures shown as the 8-bit frame are, every
+pixel, that frame through its palette converted on the CPU; no picture drawn by GL has fewer colours than the flight's
+`colours`. The bounds in `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe;
+the tests stay on that card where there are two, as `modern-agree-*`), never loosened. ES 2.0's differences are of 1
+(the drivers' rounding of the shading between corners and of the blending): 11 flights the same in every pixel, the
+lowest share 93.70 % (`CAS_1`).
 
 ## The oracle
 

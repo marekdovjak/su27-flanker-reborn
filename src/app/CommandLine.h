@@ -45,7 +45,7 @@ struct Options
     std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none
     std::string pictureSteps; // --picture-steps <manifest>: the steps whose pictures are written (a frames' manifest)
     std::string viewKeys; // --view <view> with a flight: the view's key at the first step ("F2@0"; sim::startViewKeys)
-    std::string press;        // --press <script>: the window's keys given (Name@picture[+pictures],...)
+    std::string press;    // --press <script>: the window's keys given (Name@picture[+pictures],...)
     // --mouse <script>: the window's mouse and fingers given (kind@picture[=values],...: drag, wheel, swipe, pinch,
     // reset; app.md "The command line")
     std::string mouse;
@@ -74,9 +74,10 @@ struct Options
     // --frame-pacing steps|original: the window's frames moved onto the steps' moments (the default) or the
     // original's pacing as it is (app.md "A flight in the window")
     bool alignFrames = true;
-    // --pictures with --renderer modern without --headless: the flight as headless's, the modern pictures drawn in a
-    // hidden window at --size (default 640 x 480) beside the classic frames (set by parseCommandLine).
-    bool modernPictures = false; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
+    // --pictures with --renderer modern or classic-smooth without --headless: the flight as headless's, the modern
+    // pictures (at --size, default 640 x 480) or classic smooth's (640 x 480) drawn in a hidden window beside the
+    // classic frames (set by parseCommandLine).
+    bool glPictures = false; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.
