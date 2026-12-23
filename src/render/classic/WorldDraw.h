@@ -13,6 +13,7 @@
 #include "data/Map.h"
 #include "data/PictureTables.h"
 #include "render/classic/Camera.h"
+#include "render/classic/ConvexTiles.h"
 #include "render/classic/DrawList.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/Rasteriser.h"
@@ -159,6 +160,12 @@ public:
     void setRandomSeed(uint32_t seed)
     {
         drawSeed_ = seed;
+    }
+    // The map's tiles as the original's OpenGL driver reads them (their polygons cut convex: classic smooth), or as the
+    // files hold them (nullptr: classic flat).
+    void setConvexTiles(ConvexTiles* tiles)
+    {
+        convexTiles_ = tiles;
     }
 
     // The camera as the last picture prepared it (its scale and half sizes are the frames' inputs).
@@ -327,6 +334,7 @@ private:
     Painter* painter_ = nullptr;
     bool smooth_ = false;   // the scene's choices are the smooth driver's (the painter's)
     uint32_t drawSeed_ = 0; // the drawing's random generator
+    ConvexTiles* convexTiles_ = nullptr;
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{}; // the models' default colours as bytes
 
     LogFunction log_ = nullptr;

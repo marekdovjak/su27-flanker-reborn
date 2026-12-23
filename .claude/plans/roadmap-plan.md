@@ -200,8 +200,8 @@ _Last updated: 2026-12-19_
 - **M6f step 5 — classic smooth's primitives**: ✅ Done (2026-12-23): the scene's choices under the OpenGL driver and
   its look of each call, the original's on every random scene and call (x86); classic flat unchanged. `render-classic.md`.
 - **M6f step 6 — its verification**: option (d) (Marek, 2026-12-23): done by step 5's x86 tests. `decisions.md`.
-- **M6f step 7 — classic smooth drawn**: built (2026-12-23): through the GL layer, F12's cycle of three, the
-  `smooth-*` tests on 23 flights; open: the map polygons' convex cut. `render-classic.md`.
+- **M6f step 7 — classic smooth drawn**: ✅ Done (2026-12-23): through the GL layer, F12's cycle of three, the map's
+  polygons cut convex (x86 the same as the original's cut), the `smooth-*` tests on 23 flights. `render-classic.md`.
 
 ## M0: the Symbian question
 
@@ -1359,7 +1359,7 @@ The steps:
    of drawing routines caught by the test: every call and its arguments). Docs:
    `render-classic.md`, `frames.md`.
    **Done** (2026-12-23): `PaintDriver`, the smooth kinds, `smoothLook`, `SmoothStipples`; the sky, meshes, models and
-   smoke the original's call for call and its driver's GL calls the looks' (x86). Left: the map polygons' convex cut.
+   smoke the original's call for call and its driver's GL calls the looks' (x86). The map polygons' convex cut: step 7.
 6. **Its verification**: option (d), decided by Marek (2026-12-23, `decisions.md`): no recording, the routines'
    calls by x86 in this repository, the picture by eye; Marek's tool unchanged, (a) (the primitives handed to the
    OpenGL routines recorded by the developer's harness) possible later for whole flights' primitives.
@@ -1369,8 +1369,8 @@ The steps:
    the window like classic flat; F12 cycles modern, classic flat, classic smooth (`decisions.md` 2026-12-17).
    Checked: the GL tests' captures, `app-window-f12` and by eye; no references of the original. Docs:
    `render-classic.md`, `app.md`.
-   **Built** (2026-12-23): `SmoothPicture`, `SmoothRenderer`, the smoke's flag carried, `--renderer classic-smooth`
-   (the window and the pictures), `smooth-<flight>`. Left: the map polygons cut convex (step 5's).
+   **Done** (2026-12-23): `SmoothPicture`, `SmoothRenderer`, the smoke's flag carried, the map's polygons cut convex
+   (`ConvexTiles`, x86), `--renderer classic-smooth` (the window and the pictures), `smooth-<flight>`.
 8. **Everywhere**: the joystick's tests and the smooth picture on Linux and the Mac; the phones have no joystick, and
    classic smooth needs only ES 2.0 (Symbian low-key: left out if it costs).
 

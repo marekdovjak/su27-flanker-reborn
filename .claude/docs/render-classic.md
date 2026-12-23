@@ -72,6 +72,9 @@ window (`platform.md`), the views that place the camera and the time of day that
   it, portable: the smooth driver's calls of a picture made into vertices and draws (`SmoothPicture`), the state that
   outlives a picture (`SmoothDriver`), the original's projection (`smoothWindowX`, `smoothWindowY`), the entries past
   the palette (`smoothEntry`), a stipple's texels.
+- `src/render/classic/ConvexTiles.h`, `src/render/classic/ConvexTiles.cpp` — the map's polygons cut into convex
+  pieces as the original reads a tile under its OpenGL driver (`ConvexCut`), the tiles made of them and kept
+  (`ConvexTiles`), portable.
 - `src/render/classic/SmoothRenderer.h`, `src/render/classic/SmoothRenderer.cpp` — classic smooth's picture drawn
   through the GL layer into the original's 640 x 480 window, shown scaled into the window or read back (with the app).
 - `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture scaled to 480 x
@@ -85,6 +88,8 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
   `tests/unit/fsimcode/ShadingOriginalTests.cpp`, `tests/unit/fsimcode/SmoothOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
+- `tests/unit/render/ConvexTilesTests.cpp`, `tests/unit/fsimcode/ConvexOriginalTests.cpp` — the convex cut, the
+  latter against the original's routine (Windows x86, with the game).
 - `tests/unit/render/SmoothPictureTests.cpp`, `tests/gl/SmoothTests.cpp`, `tests/tools/SmoothPictures.cmake`,
   `tests/smooth/` — classic smooth's picture: its vertices, drawn and read back, a reference flight's pictures ("Tests").
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
@@ -733,8 +738,8 @@ routines; what differs is where the scene asks the driver for something else, an
   text; the sun's picture as points in its colours at its first drawing (kept so after), the other pictures not shown.
 - **Other choices the scene makes under it**, which then stay in the software fallback too: the sky flat without
   dither (fill 0 for a band that fills the view), the shadows solid (fill mode 6 is solid in software), the terrain's
-  map polygons cut convex as their tiles are read (the polygon must be; **not built**: about 5 KB of floating-point
-  code, left for step 7). The models' faces go through the driver's polygon routine, the software driver's own
+  map polygons cut convex as their tiles are read (the polygon must be; built in step 7: "Classic smooth: the map's
+  polygons cut convex"). The models' faces go through the driver's polygon routine, the software driver's own
   polygon routine under it: the same either way. A band's next colour after the last is `FSIM.LBB`'s record after the
   table (all zeros in SCE 1.5, `PictureTables::skyBands`).
 - **What can be compared exactly**: the routines' calls, their arguments (the corners, the corners' colours, the
@@ -806,6 +811,53 @@ calls' looks above is **read** 2026-12-23 (its present, glyph, text box and pict
   the cockpit's flags are, so never in a view GL draws); the cockpit's display lists and the 8-bit overlay of the
   panorama (never reached in SCE 1.5, above). The smoke's flag is carried between the pictures the smooth driver
   makes (`FlightPictures`), not through classic flat's.
+
+## Classic smooth: the map's polygons cut convex
+
+**Read** 2026-12-23 (the tile reader `TerrainTile_read`, the cut `ConvexDecompose` with its start and its split);
+built and checked against the original's routine on x86 the same day. The original's tile reader looks at the driver
+chosen when a tile is read: under the software driver (mode 1) the tile's items are kept as the file has them; under
+any other (its OpenGL driver) each polygon item is cut into convex pieces first, because OpenGL's `GL_POLYGON` draws
+only convex polygons. Here the smooth driver's pictures (`PaintDriver::Smooth`, and the cockpit's software picture
+`SmoothSoftware`: the tiles are read so whatever draws them) take the tiles cut (`WorldDraw::setConvexTiles`), classic
+flat the tiles as the files hold them; the original's tiles read before a switch of the driver stay as they were read,
+which no flight here repeats (as if the game had run under OpenGL from the start).
+
+- **A tile**: its items in their order; a polygon item cut into n pieces is replaced by n polygon items in the pieces'
+  order, each with the polygon's style, word and detail size and the polygon's corners the piece names; a polygon the
+  cut leaves whole (0 pieces), and every points and mesh item, as it is (`ConvexTiles`; the original's case of a
+  negative count, dropped, never happens). A polygon of 202 corners is cut without its corners 101 to 111 (the later
+  ones moved down): the original's slip, whose pieces then take, from corner 101 on, the polygon's corner 11 before the
+  one cut against (one polygon of the map has 202 corners; kept as the original).
+- **The cut** (`ConvexCut`), in doubles (the corners' z and x), with a tolerance of 1 × 1e-6 (the program's two
+  numbers: 1.0 and the single-precision 1e-6 read as a double) on every test:
+  - The twice signed area from the first corner with the last before it (`x_i z_{i-1} - x_{i-1} z_i` added up): within
+    the tolerance of 0 the polygon stays whole; below it the cut works on the polygon mirrored (z negated).
+  - A piece of fewer than 4 corners stays. Its reflex corners: the turn `(b - c) × (a - c)` (z then x) below minus
+    the tolerance, `a` the corner before, `b` the one after; none: convex; more than the piece's corners less 3: it
+    stays (the original's list has no room).
+  - The diagonals between two reflex corners `a` before `b` (not neighbours in the ring), from each `a` to the later
+    `b` in turn: blocked when a side of the ring not touching either end meets the line (both tests within the
+    tolerance; the closing side from the last corner to the first is not tested, the original's slip). Rated even
+    when blocked, when both ends see it inside their angle (the neighbours' distances along the diagonal's unit normal):
+    it leaves `a` reflex: class 2 for `a` and, when it leaves `b` reflex too, class 2 for `b` (only when it has none),
+    else class 4 for `b`; it leaves only `b` reflex: 4 for `a`; it makes both convex: 5 for both, 6 when they are next
+    to each other in the list of reflex corners (the last and the first too). A higher class replaces a lower one, the
+    same class a shorter diagonal. A blocked diagonal, or one of class 5 or 6, ends the search from `a`.
+  - Only when no class above 2 was found: from each reflex corner to each corner that is not reflex: class 1 when it
+    leaves the corner reflex on one side, else 3 (the shorter replacing); with exactly two reflex corners, a diagonal
+    of class 3 from the first to a corner the second one's angle also sees takes class 4 at once and ends the search.
+    The original passes over the reflex corners by walking its list of them beside the ring and, past the list's
+    last, reads one entry beyond it: what the C library's heap left there; here nothing lies there (a slip whose
+    effect depends on the heap: the x86 test gives the original's routine zeroed memory, where the two agree).
+  - The best class's shortest diagonal (the first of equal length) cuts: a new piece from the lower end to the higher
+    one in the ring, the old piece keeps the rest; the new piece is cut again first, then the old one. The pieces come
+    out in the order they were made, the polygon's own piece first. No class found: the piece stays.
+- **Kept**: a tile made at its first drawing is kept by the place of its bytes (the map's files are read once for the
+  flight), in 1 MB of tiles and 8,192 entries (SCE 1.5's map: 2,165 tiles, 616 with a polygon cut); full, it starts
+  again.
+- **Checked**: every one of the 14,387 polygons of each map (892 cut into 5,430 pieces) and 39,550 random polygons
+  (36,230 cut) the same pieces as the original's routine (`tests/unit/fsimcode/ConvexOriginalTests.cpp`).
 
 ## Tests
 

@@ -44,6 +44,9 @@ constexpr size_t kSmoothVertices = 1u << 19;
 constexpr size_t kSmoothCommands = 1u << 16;
 constexpr size_t kSmoothPicturePoints = 1u << 16;
 constexpr size_t kSmoothPictureFrame = 1u << 16;
+// The map's tiles cut convex for classic smooth: their bytes and how many tiles are kept (a power of two).
+constexpr size_t kSmoothConvexBytes = size_t{1} << 20;
+constexpr size_t kSmoothConvexTiles = size_t{1} << 13;
 
 // The drawing state a picture's world leaves for its 2D overlay: the last polygon's second colour, fill mode and
 // pattern, the last symbol's or text's bitmap mode.
@@ -910,6 +913,10 @@ void FlightPictures::drawWorldInto(const sim::World& world, Rasteriser& raster, 
     view.clock = world.clock;
     view.objectDetail = objectDetail_;
 
+    // Under the smooth driver the map's tiles are those the original reads under its OpenGL driver, their polygons cut
+    // convex, the cockpit's software picture's too (render-classic.md "Classic smooth: the map's polygons cut convex").
+    draw_->setConvexTiles(driver != PaintDriver::Software && smoothDriver_ != nullptr ? &smoothDriver_->convexTiles()
+                                                                                      : nullptr);
     Painter painter(raster, sink, driver);
     // The smooth driver's smoke flag outlives a picture (render-classic.md "Classic smooth").
     painter.setSmokeMarked(driver != PaintDriver::Software && smokeMarked_);
@@ -936,17 +943,20 @@ bool FlightPictures::makeSmooth()
     const std::span<SmoothCommand> commands = array<SmoothCommand>(kSmoothCommands);
     const std::span<SmoothDriver::PicturePoint> points = array<SmoothDriver::PicturePoint>(kSmoothPicturePoints);
     const std::span<uint8_t> scratch = array<uint8_t>(kSmoothPictureFrame);
+    const std::span<uint8_t> convexBytes = array<uint8_t>(kSmoothConvexBytes);
+    const std::span<ConvexTiles::Entry> convexTable = array<ConvexTiles::Entry>(kSmoothConvexTiles);
     smoothFrame_ = array<uint8_t>(static_cast<size_t>(kWidth) * kHeight);
     SmoothPicture* picture = make<SmoothPicture>();
     SmoothDriver* driver = make<SmoothDriver>();
-    if (vertices.empty() || commands.empty() || points.empty() || scratch.empty() || smoothFrame_.empty() ||
-        picture == nullptr || driver == nullptr)
+    if (vertices.empty() || commands.empty() || points.empty() || scratch.empty() || convexBytes.empty() ||
+        convexTable.empty() || smoothFrame_.empty() || picture == nullptr || driver == nullptr)
     {
         fail("the smooth pictures have no memory");
         return false;
     }
     picture->setStorage(vertices, commands);
     driver->setStorage(points, scratch);
+    driver->convexTiles().setStorage(convexBytes, convexTable);
     smoothDriver_ = driver;
     smoothPicture_ = picture;
     return true;

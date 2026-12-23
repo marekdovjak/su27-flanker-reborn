@@ -667,8 +667,9 @@ of its pixels and no channel differs by more than its `es2-within`; the pictures
 pixel, that frame through its palette converted on the CPU; no picture drawn by GL has fewer colours than the flight's
 `colours`. The bounds in `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe;
 the tests stay on that card where there are two, as `modern-agree-*`), never loosened. ES 2.0's differences are of 1
-(the drivers' rounding of the shading between corners and of the blending): 11 flights the same in every pixel, the
-lowest share 93.70 % (`CAS_1`).
+(the drivers' rounding of the shading between corners and of the blending): 5 flights the same in every pixel (the
+views of the 8-bit frame), the others from 93.70 % (`CAS_1`) to 98.99 %. The bounds were measured with the map's
+polygons cut convex (`render-classic.md`).
 
 ## The oracle
 

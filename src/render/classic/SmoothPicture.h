@@ -8,6 +8,7 @@
 #pragma once
 
 #include "data/Palette.h"
+#include "render/classic/ConvexTiles.h"
 #include "render/classic/Primitives.h"
 #include "scene/Overlay.h"
 
@@ -88,6 +89,11 @@ public:
     {
         return stipples_;
     }
+    // The map's tiles as the driver has them (their polygons cut convex); without storage as the files hold them.
+    ConvexTiles& convexTiles()
+    {
+        return convex_;
+    }
     // The points of a picture of runs (its bytes, the palette now), made at its first drawing; empty when they do not
     // fit or the picture does not draw.
     std::span<const PicturePoint> picturePoints(std::span<const uint8_t> picture, const data::FramePalette& palette);
@@ -103,6 +109,7 @@ private:
         size_t count = 0;
     };
     SmoothStipples stipples_;
+    ConvexTiles convex_;
     std::span<PicturePoint> points_;
     std::span<uint8_t> scratch_;
     size_t pointsUsed_ = 0;

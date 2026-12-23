@@ -96,6 +96,12 @@
     <ClCompile Include="..\..\src\render\classic\SmoothPicture.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\ConvexTiles.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\ConvexTiles.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

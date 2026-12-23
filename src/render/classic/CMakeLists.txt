@@ -12,7 +12,7 @@ set(sources
   OverlayDraw.h OverlayDraw.cpp
   FlightPictures.h FlightPictures.cpp
   ScreenPicture.h ScreenPicture.cpp
-  SmoothPicture.h SmoothPicture.cpp
+  SmoothPicture.h SmoothPicture.cpp ConvexTiles.h ConvexTiles.cpp
 )
 set(depends core data sim scene)
 if(REBORN_BUILD_APP)

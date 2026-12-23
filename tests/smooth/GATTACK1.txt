@@ -1,7 +1,7 @@
-# GATTACK1: classic smooth's pictures at the reference frames' steps (tests/tools/SmoothPictures.cmake): in OpenGL ES 2.0
-# the lowest share of the pixels of GL 3.3's colour in percent (es2-agree) and the largest difference of a channel
-# (es2-within); the fewest colours 20
-# loosened.
+# GATTACK1: classic smooth's pictures at the reference frames' steps (tests/tools/SmoothPictures.cmake): in OpenGL
+# ES 2.0 the lowest share of the pixels of GL 3.3's colour in percent (es2-agree) and the largest difference of a
+# channel (es2-within); the fewest colours of a picture drawn by GL (colours). The first measured values (M6f
+# step 7, the map's polygons cut convex), never loosened.
 es2-agree 94.08
 es2-within 1
 colours 20
