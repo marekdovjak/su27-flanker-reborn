@@ -73,17 +73,10 @@ None.
 | 2026-12-23 | **Where the original's simulation faults** (taken by the orchestrator at night, not yet confirmed by Marek): the original reads through no object and the game ends; this program goes on as the nearest ending the original has, an attack without a weapon gives up and an air combat without a target ends as for a target gone (M6b steps 7 and 9). No reference reaches either (the original would have ended there); `ai.md` names each as the original's slip. |
 
 | 2026-12-23 | **The joystick's defaults** (taken by the agent at night, small things, not yet confirmed by Marek): a connected joystick flies the aircraft (the setting `joystick = on`; `game` is the original's rule by `su27.ini`, `off` never); the device's axes 0 and 1 the stick, 2 the throttle, 3 the rudder (`joystick-axes`), its first four buttons the original's four, no hat; its axes made readings of 0..16383 (the 14-bit stick's range of the original's joysticks) for every axis; the calibration this program's own, in `joywin.ini`'s format in the user's folder, else one over the whole ranges with the original's buttons' table and throttle's direction; the game folder's `joywin.ini` not read (its units are the device's own of the original's system, which SDL does not give). A scripted or hidden window's flight takes no device (`sim.md` "The joystick", `app.md` "The joystick"). |
+| 2026-12-23 | **Classic smooth is verified by option (d)** (Marek: "Možnosť (d) teraz", M6f step 6): the original's scene routines run by x86 in this repository with their table of drawing routines caught, every call and its arguments compared exactly, and the driver's own routines' GL calls against `smoothLook`; the picture by eye. Marek's recording tool does not change. Option (a), the primitives handed to the OpenGL routines recorded by the developer's harness, stays possible later if whole flights' primitives are wanted (`render-classic.md` "Tests"). |
 
 ## Waiting for Marek
 
-- To decide (2026-12-23, M6f step 6): **how classic smooth is verified.** The original's recorder writes only the
-  8-bit frame, not the OpenGL driver's picture or calls. Options (`roadmap-plan.md` M6f step 6): (a) the developer's
-  harness also records the primitives handed to the OpenGL routines (each call, its arguments, the state, the palette),
-  compared exactly; (b) the OpenGL picture read back before its swap, compared within a tolerance on one machine; (c)
-  the OpenGL calls logged and replayed into a software OpenGL for a stable picture; (d) no recording: the scene's
-  routines run by x86 in this repository with their drawing calls caught and compared exactly, the picture by eye.
-  **Recommended: (d) now** (nothing of Marek's tool changes, every choice the scene makes for the driver checked
-  exactly; the pixels depend on the OpenGL implementation anyway), (a) later if whole flights' primitives are wanted.
 - To decide (2026-12-23, M6f step 4): **modern devices.** A gamepad (SDL's gamepad layer: which stick is the stick, the
   triggers or a stick as the throttle and the rudder), the hat (the original reads none: nothing, the numpad's look or
   the radar's cursor buttons), the buttons past four (the original's table has four: nothing, or keys of the game), a

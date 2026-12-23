@@ -65,10 +65,21 @@ std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
         return std::nullopt;
     }
     tables.skyBandsHead = *head;
-    if (tables.skyBandCount() > kSkyBandsMax || !recordsAt(*image, *bands + static_cast<uint32_t>(sizeof(SkyBandsHead)),
-                                                           tables.skyBandCount(), tables.skyBands))
+    const uint32_t firstBand = *bands + static_cast<uint32_t>(sizeof(SkyBandsHead));
+    if (tables.skyBandCount() > kSkyBandsMax ||
+        !recordsAt(*image, firstBand, tables.skyBandCount(), tables.skyBands))
     {
         return std::nullopt;
+    }
+    // The record after the table, as the smooth driver's sky reads the last band's next colour there.
+    if (tables.skyBandCount() < kSkyBandsMax)
+    {
+        const std::optional<SkyBandRecord> after = recordAt<SkyBandRecord>(
+            *image, firstBand + static_cast<uint32_t>(sizeof(SkyBandRecord) * tables.skyBandCount()));
+        if (after)
+        {
+            tables.skyBands[tables.skyBandCount()] = *after;
+        }
     }
     const std::optional<uint32_t> ground = tableAddress(*image, kGroundStylesSlot);
     const std::optional<uint32_t> mesh = tableAddress(*image, kMeshStylesSlot);

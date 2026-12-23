@@ -161,6 +161,17 @@ inclusive, in the frame's pixels). Then:
 | `frame.clear` | `screen` (`u8`): a buffer cleared, 1 the frame shown | |
 | `stamp` | `a`, `b`, `c` (`i32`): the stamp picture copied into the frame | |
 
+A frame of classic smooth (M6f, none written yet: step 7) names the smooth driver's kinds after these
+(`framePrimitiveKinds(true)`, `render-classic.md` "The primitives recorded"); classic flat's frames do not name them:
+
+| Kind | Its own fields | Points |
+|---|---|---|
+| `polygon.smooth` | as `polygon`'s | `x`, `y` (`i16`), `c` (`u8`: the corner's engine colour) |
+| `polygon.smoke` | as `polygon`'s: the polygon drawn as the smoke's fan | `x`, `y` (`i16`) |
+| `polyline` | `colour` (`u8`), `closed` (`i32`): one call, not split into lines | `x`, `y` (`i16`) |
+| `marker` | as `pixel`'s: the call's argument, an engine colour to this driver | |
+| `point` | as `symbol`'s: a points call's point, drawn as a point 2 pixels wide | |
+
 A symbol, a font or a picture is named by its hash, not given whole: this program finds it in its own data
 ("frame-replay" says where each of the references' is and what its hash covers). A pixel's
 `colour` is the low byte of the call's argument, the only byte the routine writes (**read**; its callers pass a whole

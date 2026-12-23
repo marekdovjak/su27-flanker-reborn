@@ -140,7 +140,8 @@ struct DotSymbolBytes
 struct PictureTables
 {
     SkyBandsHead skyBandsHead{};
-    std::array<SkyBandRecord, kSkyBandsMax> skyBands{}; // groundFirst + groundCount of them
+    // groundFirst + groundCount of them, then (when the file holds it) the record after the table
+    std::array<SkyBandRecord, kSkyBandsMax> skyBands{};
     std::array<GroundStyleRecord, kGroundStyles> groundStyles{};
     std::array<MeshStyleRecord, kMeshStyles> meshStyles{};
     std::array<uint8_t, kColourRamps> colourRamps{}; // a colour's ramp (its low 5 bits) to the ramp drawn
