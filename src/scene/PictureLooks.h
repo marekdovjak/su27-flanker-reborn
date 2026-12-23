@@ -41,6 +41,14 @@ public:
     {
         return count_;
     }
+    // The colour of the record after a band's: the next band's, after the last the record FSIM.LBB holds after the
+    // table (data::PictureTables), 0 past what is held. The smooth driver's sky reads it.
+    uint8_t nextColour(int32_t index) const
+    {
+        const int32_t next = index + 1;
+        return next < 0 || static_cast<size_t>(next) >= bands_.size() ? uint8_t{0}
+                                                                       : bands_[static_cast<size_t>(next)].colour;
+    }
 
 private:
     data::SkyBandsHead head_{};

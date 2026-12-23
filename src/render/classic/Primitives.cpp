@@ -4,6 +4,7 @@
 
 #include <array>
 #include <iterator>
+#include <string_view>
 
 namespace reborn::render::classic
 {
@@ -74,6 +75,9 @@ constexpr TraceFieldSpec kRestoreFields[] = {REBORN_STATE_FIELDS, {"hash", Trace
 constexpr TraceFieldSpec kClearFields[] = {REBORN_STATE_FIELDS, {"screen", TraceType::U8, 1}};
 constexpr TraceFieldSpec kStampFields[] = {
     REBORN_STATE_FIELDS, {"a", TraceType::I32, 4}, {"b", TraceType::I32, 4}, {"c", TraceType::I32, 4}};
+constexpr TraceFieldSpec kSmoothPoint[] = {{"x", TraceType::I16, 2}, {"y", TraceType::I16, 2}, {"c", TraceType::U8, 1}};
+constexpr TraceFieldSpec kPolylineFields[] = {REBORN_STATE_FIELDS, {"colour", TraceType::U8, 1},
+                                              {"closed", TraceType::I32, 4}};
 #undef REBORN_STATE_FIELDS
 
 constexpr data::FrameKindSpec kKinds[] = {
@@ -87,8 +91,37 @@ constexpr data::FrameKindSpec kKinds[] = {
     {"frame.restore", kRestoreFields, {}},
     {"frame.clear", kClearFields, {}},
     {"stamp", kStampFields, {}},
+    {"polygon.smooth", kPolygonFields, kSmoothPoint},
+    {"polygon.smoke", kPolygonFields, kPolygonPoint},
+    {"polyline", kPolylineFields, kPolygonPoint},
+    {"marker", kPixelFields, {}},
+    {"point", kSymbolFields, {}},
 };
 static_assert(static_cast<size_t>(PrimitiveKind::Count) == std::size(kKinds));
+static_assert(kClassicPrimitiveKinds == 10 && kKinds[kClassicPrimitiveKinds - 1].name == "stamp");
+
+// The window's half sizes the OpenGL driver's tests and moves use (its window: 640 x 480).
+constexpr int32_t kHalfWidth = kFrameWidth / 2;
+constexpr int32_t kHalfHeight = kFrameHeight / 2;
+
+// A symbol's head and the hash of its rows as drawn into a primitive.
+void symbolFields(Primitive& p, std::span<const uint8_t> bytes)
+{
+    p.width = static_cast<int16_t>(read16(bytes, 0));
+    const uint16_t height = read16(bytes, 2);
+    p.height = static_cast<int16_t>(height & 0x7FFF);
+    p.hotX = static_cast<int16_t>(read16(bytes, 4));
+    p.hotY = static_cast<int16_t>(read16(bytes, 6));
+    p.rowBytes = static_cast<int16_t>(read16(bytes, 8));
+    size_t rows = 0;
+    if (p.height > 0 && p.rowBytes > 0)
+    {
+        rows = static_cast<size_t>(p.height) * static_cast<size_t>(p.rowBytes);
+    }
+    const std::span<const uint8_t> own = bytes.size() > 10 ? bytes.subspan(10) : std::span<const uint8_t>();
+    // The rows as drawn: held so once prepared (bit 15), else each byte's bits reversed by the drawing.
+    p.hash = primitiveHash(own.first(rows < own.size() ? rows : own.size()), (height & 0x8000) == 0);
+}
 } // namespace
 
 uint32_t primitiveHash(std::span<const uint8_t> bytes, bool reverseBits)
@@ -114,25 +147,57 @@ Primitive Painter::state(PrimitiveKind kind) const
     return p;
 }
 
+void Painter::addPolygon(PrimitiveKind kind, int32_t count, std::span<const Corner> corners,
+                         std::span<const uint8_t> colours)
+{
+    if (sink_ == nullptr)
+    {
+        return;
+    }
+    Primitive p = state(kind);
+    p.colour2 = raster_.colour2();
+    p.fill = static_cast<uint8_t>(raster_.fillModeWord());
+    if (pattern_ != nullptr)
+    {
+        for (size_t i = 0; i < 8; ++i)
+        {
+            p.pattern |= uint64_t{pattern_[i]} << (8 * i);
+        }
+    }
+    const size_t n = count < 0 ? 0 : static_cast<size_t>(count);
+    p.points = corners.first(n < corners.size() ? n : corners.size());
+    if (kind == PrimitiveKind::SmoothPolygon)
+    {
+        p.colours = colours.first(p.points.size() < colours.size() ? p.points.size() : colours.size());
+    }
+    sink_->add(p);
+}
+
 void Painter::polygon(int32_t count, std::span<const Corner> corners)
 {
-    if (sink_ != nullptr)
+    // The smooth driver draws a polygon after the smoke's flag as the smoke's fan, and clears the flag; its software
+    // fallback draws it as any polygon and leaves the flag set.
+    const bool smoke = driver_ == PaintDriver::Smooth && smokeMarked_;
+    addPolygon(smoke ? PrimitiveKind::SmokePolygon : PrimitiveKind::Polygon, count, corners, {});
+    if (smoke)
     {
-        Primitive p = state(PrimitiveKind::Polygon);
-        p.colour2 = raster_.colour2();
-        p.fill = static_cast<uint8_t>(raster_.fillModeWord());
-        if (pattern_ != nullptr)
-        {
-            for (size_t i = 0; i < 8; ++i)
-            {
-                p.pattern |= uint64_t{pattern_[i]} << (8 * i);
-            }
-        }
-        const size_t n = count < 0 ? 0 : static_cast<size_t>(count);
-        p.points = corners.first(n < corners.size() ? n : corners.size());
-        sink_->add(p);
+        smokeMarked_ = false;
     }
-    raster_.polygon(count, corners);
+    if (drawn())
+    {
+        raster_.polygon(count, corners);
+    }
+}
+
+void Painter::smoothPolygon(int32_t count, std::span<const Corner> corners, std::span<const uint8_t> colours)
+{
+    // The software routines (the fallback, and the software driver's own slot) fill it as a polygon in the colour set.
+    addPolygon(driver_ == PaintDriver::Smooth ? PrimitiveKind::SmoothPolygon : PrimitiveKind::Polygon, count, corners,
+               colours);
+    if (drawn())
+    {
+        raster_.polygon(count, corners);
+    }
 }
 
 void Painter::lineClipped(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
@@ -146,11 +211,27 @@ void Painter::lineClipped(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
         p.y2 = y2;
         sink_->add(p);
     }
-    raster_.lineClipped(x1, y1, x2, y2);
+    if (drawn())
+    {
+        raster_.lineClipped(x1, y1, x2, y2);
+    }
 }
 
 void Painter::polyline(int32_t count, std::span<const Corner> points, int32_t closed)
 {
+    if (driver_ == PaintDriver::Smooth)
+    {
+        // One call of the smooth driver (its line strip leaves the closing line out).
+        if (sink_ != nullptr)
+        {
+            Primitive p = state(PrimitiveKind::Polyline);
+            const size_t n = count < 0 ? 0 : static_cast<size_t>(count);
+            p.points = points.first(n < points.size() ? n : points.size());
+            p.closed = closed;
+            sink_->add(p);
+        }
+        return;
+    }
     const int32_t lines = core::x86::sub(count, int32_t{1});
     size_t at = 0;
     for (int32_t i = 0; i < lines; ++i, ++at)
@@ -177,7 +258,10 @@ void Painter::pixel(int32_t x, int32_t y, uint8_t colour)
         p.y = y;
         sink_->add(p);
     }
-    raster_.pixel(x, y, colour);
+    if (drawn())
+    {
+        raster_.pixel(x, y, colour);
+    }
 }
 
 void Painter::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
@@ -188,30 +272,32 @@ void Painter::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
         p.bitmapMode = 0;
         p.x = x;
         p.y = y;
-        p.width = static_cast<int16_t>(read16(bytes, 0));
-        const uint16_t height = read16(bytes, 2);
-        p.height = static_cast<int16_t>(height & 0x7FFF);
-        p.hotX = static_cast<int16_t>(read16(bytes, 4));
-        p.hotY = static_cast<int16_t>(read16(bytes, 6));
-        p.rowBytes = static_cast<int16_t>(read16(bytes, 8));
-        size_t rows = 0;
-        if (p.height > 0 && p.rowBytes > 0)
-        {
-            rows = static_cast<size_t>(p.height) * static_cast<size_t>(p.rowBytes);
-        }
-        const std::span<const uint8_t> own = bytes.size() > 10 ? bytes.subspan(10) : std::span<const uint8_t>();
-        // The rows as drawn: held so once prepared (bit 15), else each byte's bits reversed by the drawing.
-        p.hash = primitiveHash(own.first(rows < own.size() ? rows : own.size()), (height & 0x8000) == 0);
+        symbolFields(p, bytes);
         sink_->add(p);
     }
-    raster_.symbol(bytes, x, y);
+    if (drawn())
+    {
+        raster_.symbol(bytes, x, y);
+    }
 }
 
 void Painter::points(int32_t count, std::span<const Corner> points, std::span<uint8_t> bytes)
 {
     for (int32_t i = 0; i < count && static_cast<size_t>(i) < points.size(); ++i)
     {
-        symbol(bytes, points[static_cast<size_t>(i)].x, points[static_cast<size_t>(i)].y);
+        const Corner& at = points[static_cast<size_t>(i)];
+        if (driver_ != PaintDriver::Smooth)
+        {
+            symbol(bytes, at.x, at.y);
+        }
+        else if (sink_ != nullptr)
+        {
+            Primitive p = state(PrimitiveKind::Point);
+            p.x = at.x;
+            p.y = at.y;
+            symbolFields(p, bytes);
+            sink_->add(p);
+        }
     }
 }
 
@@ -219,7 +305,19 @@ void Painter::markers(int32_t count, std::span<const Corner> points, uint8_t col
 {
     for (int32_t i = 0; i < count && static_cast<size_t>(i) < points.size(); ++i)
     {
-        pixel(points[static_cast<size_t>(i)].x, points[static_cast<size_t>(i)].y, colour);
+        const Corner& at = points[static_cast<size_t>(i)];
+        if (driver_ != PaintDriver::Smooth)
+        {
+            pixel(at.x, at.y, colour);
+        }
+        else if (sink_ != nullptr)
+        {
+            Primitive p = state(PrimitiveKind::Marker);
+            p.colour = colour;
+            p.x = at.x;
+            p.y = at.y;
+            sink_->add(p);
+        }
     }
 }
 
@@ -237,7 +335,145 @@ void Painter::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
         p.hash = primitiveHash(bytes);
         sink_->add(p);
     }
-    raster_.picture(bytes, x, y);
+    if (drawn())
+    {
+        raster_.picture(bytes, x, y);
+    }
+}
+
+namespace
+{
+// Gl_polygon's and its kin's test: true when every point lies beyond one side of the window (x left of -320 or right
+// of 320, y above -240 or below 240, relative to the view centre as given).
+bool beyondOneSide(std::span<const Corner> points)
+{
+    if (points.empty())
+    {
+        return true;
+    }
+    bool left = true;
+    bool right = true;
+    bool above = true;
+    bool below = true;
+    for (const Corner& p : points)
+    {
+        left = left && p.x < -kHalfWidth;
+        right = right && p.x > kHalfWidth;
+        above = above && p.y < -kHalfHeight;
+        below = below && p.y > kHalfHeight;
+    }
+    return left || right || above || below;
+}
+
+// GetColour: the colour set less the colour base (a byte), and the palette's entry the driver's RGB table reads.
+uint16_t engineEntry(uint8_t frameIndex)
+{
+    return static_cast<uint16_t>(static_cast<uint8_t>(frameIndex - kColourBase) + kColourBase);
+}
+
+uint8_t patternAlpha(uint64_t pattern)
+{
+    uint32_t bits = 0;
+    for (uint32_t i = 0; i < 16; ++i)
+    {
+        bits += static_cast<uint32_t>((pattern >> i) & 1u);
+    }
+    return static_cast<uint8_t>(bits * 17u); // 16 bits set: 272, its low byte 16 (the original's slip)
+}
+} // namespace
+
+SmoothLook smoothLook(const Primitive& p)
+{
+    SmoothLook look;
+    look.offsetX = int32_t{p.centreX} - kHalfWidth;
+    look.offsetY = int32_t{p.centreY} - kHalfHeight;
+    switch (p.kind)
+    {
+    case PrimitiveKind::Polygon:
+    case PrimitiveKind::SmokePolygon:
+    {
+        if (beyondOneSide(p.points))
+        {
+            return look;
+        }
+        // A first corner on the line of its neighbours (both of one column, else both of one row) is left out.
+        const std::span<const Corner> c = p.points;
+        if (c.size() >= 2)
+        {
+            const Corner& last = c[c.size() - 1];
+            const bool column = c[1].x == c[0].x;
+            if ((column && last.x == c[1].x) || (!column && c[1].y == c[0].y && last.y == c[1].y))
+            {
+                look.first = 1;
+            }
+        }
+        look.count = c.size() - look.first;
+        look.entry = engineEntry(p.colour);
+        if (p.kind == PrimitiveKind::SmokePolygon)
+        {
+            look.shape = SmoothShape::Fan;
+            look.blend = true;
+            return look;
+        }
+        look.shape = SmoothShape::Polygon;
+        if (p.fill == 6)
+        {
+            look.stipple = true;
+        }
+        else if (p.fill != 0)
+        {
+            look.blend = true;
+            look.alpha = patternAlpha(p.pattern);
+        }
+        return look;
+    }
+    case PrimitiveKind::SmoothPolygon:
+        if (beyondOneSide(p.points))
+        {
+            return look;
+        }
+        look.shape = SmoothShape::Shaded;
+        look.count = p.points.size();
+        return look;
+    case PrimitiveKind::Line:
+    case PrimitiveKind::LineUnclipped:
+        look.shape = SmoothShape::Lines;
+        look.entry = engineEntry(p.colour);
+        look.count = 2;
+        return look;
+    case PrimitiveKind::Polyline:
+        if (beyondOneSide(p.points))
+        {
+            return look;
+        }
+        look.shape = SmoothShape::LineStrip;
+        look.entry = engineEntry(p.colour);
+        look.count = p.points.size();
+        return look;
+    case PrimitiveKind::Point:
+        look.shape = SmoothShape::Points;
+        look.entry = engineEntry(p.colour);
+        look.pointSize = 2;
+        look.count = 1;
+        return look;
+    case PrimitiveKind::Marker:
+        look.shape = SmoothShape::Points;
+        look.entry = static_cast<uint16_t>(p.colour + kColourBase); // its argument taken as an engine colour
+        look.pointSize = 1;
+        look.count = 1;
+        return look;
+    case PrimitiveKind::Pixel:
+        // The span: its argument as an engine colour, its place as given (no view centre).
+        look.shape = SmoothShape::Points;
+        look.entry = static_cast<uint16_t>(p.colour + kColourBase);
+        look.pointSize = 1;
+        look.count = 1;
+        look.offsetX = 0;
+        look.offsetY = 0;
+        return look;
+    default:
+        return look;
+    }
 }
 
 Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>& corners)
@@ -278,20 +514,7 @@ Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>
     {
         p.kind = PrimitiveKind::Symbol;
         p.bitmapMode = s.bitmapMode;
-        const std::span<const uint8_t> bytes = item.symbol;
-        p.width = static_cast<int16_t>(read16(bytes, 0));
-        const uint16_t height = read16(bytes, 2);
-        p.height = static_cast<int16_t>(height & 0x7FFF);
-        p.hotX = static_cast<int16_t>(read16(bytes, 4));
-        p.hotY = static_cast<int16_t>(read16(bytes, 6));
-        p.rowBytes = static_cast<int16_t>(read16(bytes, 8));
-        size_t rows = 0;
-        if (p.height > 0 && p.rowBytes > 0)
-        {
-            rows = static_cast<size_t>(p.height) * static_cast<size_t>(p.rowBytes);
-        }
-        const std::span<const uint8_t> own = bytes.size() > 10 ? bytes.subspan(10) : std::span<const uint8_t>();
-        p.hash = primitiveHash(own.first(rows < own.size() ? rows : own.size()), (height & 0x8000) == 0);
+        symbolFields(p, item.symbol);
         break;
     }
     case scene::OverlayKind::Text:
@@ -319,9 +542,9 @@ Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>
     return p;
 }
 
-std::span<const data::FrameKindSpec> framePrimitiveKinds()
+std::span<const data::FrameKindSpec> framePrimitiveKinds(bool smooth)
 {
-    return kKinds;
+    return std::span<const data::FrameKindSpec>(kKinds).first(smooth ? std::size(kKinds) : kClassicPrimitiveKinds);
 }
 
 bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record, std::span<uint8_t> points,
@@ -346,9 +569,32 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
     set(5, primitive.clip.x2);
     set(6, primitive.clip.y2);
     size_t f = kStateFields;
+    // The corners (x, y), and with `colours` each one's colour after them.
+    const auto corners = [&](bool colours)
+    {
+        for (size_t i = 0; i < primitive.points.size(); ++i)
+        {
+            const Corner& corner = primitive.points[i];
+            if (pointBytes + (colours ? 5 : 4) > points.size())
+            {
+                return false;
+            }
+            points[pointBytes++] = static_cast<uint8_t>(corner.x);
+            points[pointBytes++] = static_cast<uint8_t>(static_cast<uint16_t>(corner.x) >> 8);
+            points[pointBytes++] = static_cast<uint8_t>(corner.y);
+            points[pointBytes++] = static_cast<uint8_t>(static_cast<uint16_t>(corner.y) >> 8);
+            if (colours)
+            {
+                points[pointBytes++] = i < primitive.colours.size() ? primitive.colours[i] : uint8_t{0};
+            }
+        }
+        return true;
+    };
     switch (primitive.kind)
     {
     case PrimitiveKind::Polygon:
+    case PrimitiveKind::SmoothPolygon:
+    case PrimitiveKind::SmokePolygon:
     {
         set(f++, primitive.colour);
         set(f++, primitive.colour2);
@@ -359,19 +605,20 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
             pattern[i] = static_cast<uint8_t>(primitive.pattern >> (8 * i));
         }
         record.setBytes(f++, pattern);
-        for (const Corner& corner : primitive.points)
+        if (!corners(primitive.kind == PrimitiveKind::SmoothPolygon))
         {
-            if (pointBytes + 4 > points.size())
-            {
-                return false;
-            }
-            points[pointBytes++] = static_cast<uint8_t>(corner.x);
-            points[pointBytes++] = static_cast<uint8_t>(static_cast<uint16_t>(corner.x) >> 8);
-            points[pointBytes++] = static_cast<uint8_t>(corner.y);
-            points[pointBytes++] = static_cast<uint8_t>(static_cast<uint16_t>(corner.y) >> 8);
+            return false;
         }
         break;
     }
+    case PrimitiveKind::Polyline:
+        set(f++, primitive.colour);
+        set(f++, primitive.closed);
+        if (!corners(false))
+        {
+            return false;
+        }
+        break;
     case PrimitiveKind::Line:
     case PrimitiveKind::LineUnclipped:
         set(f++, primitive.colour);
@@ -381,11 +628,13 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
         set(f++, primitive.y2);
         break;
     case PrimitiveKind::Pixel:
+    case PrimitiveKind::Marker:
         set(f++, primitive.colour);
         set(f++, primitive.x);
         set(f++, primitive.y);
         break;
     case PrimitiveKind::Symbol:
+    case PrimitiveKind::Point:
         set(f++, primitive.colour);
         set(f++, primitive.bitmapMode);
         set(f++, primitive.x);

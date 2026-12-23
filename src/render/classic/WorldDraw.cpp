@@ -186,9 +186,10 @@ bool WorldDraw::add(const Item& item, int32_t bytes, int32_t depth, std::span<co
     return true;
 }
 
-bool WorldDraw::addPolygon(const Item& head, std::span<const ScreenPoint> points, int32_t depth)
+bool WorldDraw::addPolygon(const Item& head, std::span<const ScreenPoint> points, int32_t depth,
+                           std::span<const uint8_t> colours)
 {
-    std::array<int16_t, 2 * kClipPoints> shorts{};
+    std::array<int16_t, 3 * kClipPoints> shorts{};
     for (size_t i = 0; i < points.size(); ++i)
     {
         shorts[2 * i] = points[i].x;
@@ -196,9 +197,17 @@ bool WorldDraw::addPolygon(const Item& head, std::span<const ScreenPoint> points
     }
     Item item = head;
     item.count = static_cast<int16_t>(points.size());
-    const DrawItemKind kind = item.kind;
-    const int32_t bytes = drawItemBytes(kind, item.count, 0);
-    return add(item, bytes, depth, std::span<const int16_t>(shorts.data(), 2 * points.size()));
+    item.extra = colours.empty() ? uint8_t{0} : uint8_t{1};
+    size_t used = 2 * points.size();
+    if (item.extra != 0)
+    {
+        for (size_t i = 0; i < points.size(); ++i)
+        {
+            shorts[used++] = i < colours.size() ? colours[i] : uint8_t{0};
+        }
+    }
+    const int32_t bytes = drawItemBytes(item.kind, item.count, item.extra);
+    return add(item, bytes, depth, std::span<const int16_t>(shorts.data(), used));
 }
 
 // A clipper's result: false (and the anomaly logged) where the original would not end or would raise its division
@@ -245,6 +254,7 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
     const int16_t savedCentreY = raster.viewCentreY();
     const ClipRect savedClip = raster.clipRect();
     raster.setViewCentre(camera_.view.originX, camera_.view.originY);
+    smooth_ = painter.smooth();
     const bool visible = raster.narrowClipRect(
         int32_t{camera_.view.left} - camera_.view.originX, int32_t{camera_.view.top} - camera_.view.originY,
         int32_t{camera_.view.right} - camera_.view.originX, int32_t{camera_.view.bottom} - camera_.view.originY);
@@ -397,11 +407,11 @@ void WorldDraw::drawSky()
         return;
     }
 
-    const auto bandItem = [](const data::SkyBandRecord& from)
+    const auto bandItem = [this](const data::SkyBandRecord& from)
     {
         Item item;
         item.kind = DrawItemKind::Polygon;
-        item.fill = 1; // the software driver: the bands flat in the 4 x 4 pattern
+        item.fill = smooth_ ? 0 : 1; // the software driver: the bands in the 4 x 4 pattern; the smooth one: flat
         item.colour = from.colour;
         item.colour2 = from.colour2;
         item.outline = kNoColour;
@@ -472,9 +482,24 @@ void WorldDraw::drawSky()
         if (list_.allocate(kAskPolygon))
         {
             const int32_t depthHere = cut >= 0 ? (depth = x86::sub(depth, int16_t{1})) : kDepthGroundBand;
-            addPolygon(bandItem(*band),
-                       std::span<const ScreenPoint>(slice.data() + first, static_cast<size_t>(last - first + 1)),
-                       depthHere);
+            const std::span<const ScreenPoint> points(slice.data() + first, static_cast<size_t>(last - first + 1));
+            Item item = bandItem(*band);
+            // The smooth driver: the next band's colour at the slice's two new corners (its first and its last), the
+            // band's own at the others; a band below the horizon whose next colour is 0 flat.
+            std::array<uint8_t, 10> colours{};
+            const uint8_t next = bands_.nextColour(b);
+            if (smooth_ && (band->level >= 0 || next != 0))
+            {
+                item.fill = 6;
+                colours.fill(band->colour);
+                colours[0] = next;
+                colours[points.size() - 1] = next;
+                addPolygon(item, points, depthHere, std::span<const uint8_t>(colours.data(), points.size()));
+            }
+            else
+            {
+                addPolygon(item, points, depthHere);
+            }
         }
         ++b;
         if (cut > lowest)
@@ -1083,6 +1108,10 @@ bool WorldDraw::drawMesh(const data::TerrainMesh& mesh)
     {
         return true;
     }
+    if (smooth_)
+    {
+        return drawMeshSmooth(mesh, start, stop, style, depth, count);
+    }
 
     for (int16_t i = start; i < stop; i = x86::add(i, int16_t{1}))
     {
@@ -1154,6 +1183,204 @@ bool WorldDraw::drawMesh(const data::TerrainMesh& mesh)
         item.pattern = look.pattern;
         item.outline = kNoColour;
         addPolygon(item, std::span<const ScreenPoint>(clip_.data(), static_cast<size_t>(result.count)), depth);
+    }
+    return true;
+}
+
+// TerrainMesh_draw's faces under the smooth driver: first every face clipped into a scratch item (taken from the pool,
+// never put on the list) to find, over the faces that come out, the least and the most of their styles' colours and of
+// their corners' heights; then the faces again, each flat (fill 0) when the colours are all one, else with a colour at
+// each corner: a corner at height 0 the face's style's colour, the others the least colour plus their height's share of
+// the colours' span (a single-precision quotient, the product truncated), the corners' colours following the face's
+// corners as they were before the clip (a clipped face's extra corners repeat the last).
+bool WorldDraw::drawMeshSmooth(const data::TerrainMesh& mesh, int32_t start, int32_t stop, size_t style, int16_t depth,
+                               size_t count)
+{
+    const data::TerrainMeshRecord& head = mesh.head();
+    if (!list_.allocate(kAskPolygon))
+    {
+        report(WorldAnomaly::PoolNull, "a mesh's scratch item: the pool is full (the original writes through null)");
+        return true;
+    }
+    const auto isFar = [&](int16_t i) { return int32_t{static_cast<uint16_t>(head.faceEndFar)} > i; };
+    // A face's corners as vertex numbers; false (reported) when one names no vertex made.
+    const auto faceIndices = [&](const data::MeshFace& face, size_t& corners) -> bool
+    {
+        corners = face.count < 0 ? 0 : static_cast<size_t>(face.count);
+        if (corners > indices_.size())
+        {
+            report(WorldAnomaly::ClipDropped, "a mesh's face of more corners than an item holds");
+            return false;
+        }
+        for (size_t k = 0; k < corners; ++k)
+        {
+            const int16_t index = face.corner(static_cast<int32_t>(k));
+            if (index < 0 || static_cast<size_t>(index) >= count)
+            {
+                report(WorldAnomaly::VertexBuffer, "a mesh's face names a vertex not made");
+                return false;
+            }
+            indices_[k] = static_cast<uint16_t>(index);
+        }
+        return true;
+    };
+    // A near face facing the eye (its style then the face's), false when it turns away.
+    const auto nearFacing = [&](const data::MeshFace& face, int16_t i, int32_t& facing) -> bool
+    {
+        const int16_t first = face.corner(0);
+        if (first < 0 || static_cast<size_t>(first) >= count)
+        {
+            report(WorldAnomaly::VertexBuffer, "a mesh's face names a vertex not made");
+            return false;
+        }
+        const Vector3s normal = {face.normal[0], face.normal[1], face.normal[2]};
+        facing = terrain_.facing(vertices3_[static_cast<size_t>(first)], normal);
+        if (facing < -5)
+        {
+            return false;
+        }
+        style = static_cast<size_t>(scene::meshNearStyle(i));
+        return true;
+    };
+    const auto clipFace = [&](size_t corners, ClipResult& result) -> bool
+    {
+        result = terrain_.polygonFromVertices(clip_, std::span<const ClipCorner>(corners_.data(), count),
+                                              std::span<const ScreenPoint>(projected_.data(), count),
+                                              std::span<const uint16_t>(indices_.data(), corners), true);
+        return clipped(result);
+    };
+
+    // The measure.
+    int32_t mostHeight = -1;
+    int32_t leastHeight = -1;
+    int32_t leastColour = 0xFF;
+    int32_t mostColour = 0;
+    for (int16_t i = static_cast<int16_t>(start); i < stop; i = x86::add(i, int16_t{1}))
+    {
+        const data::MeshFace face = mesh.face(i);
+        int32_t facing = 0;
+        if (!isFar(i) && !nearFacing(face, i, facing))
+        {
+            continue;
+        }
+        size_t corners = 0;
+        if (!faceIndices(face, corners))
+        {
+            continue;
+        }
+        ClipResult result;
+        if (!clipFace(corners, result))
+        {
+            return false;
+        }
+        if (result.status != ClipStatus::Done || result.count <= 0)
+        {
+            continue;
+        }
+        const int32_t colour = scene::meshStyle(tables_, static_cast<int32_t>(style))->colour;
+        leastColour = colour < leastColour ? colour : leastColour;
+        mostColour = mostColour < colour ? colour : mostColour;
+        for (size_t k = 0; k < corners; ++k)
+        {
+            const int32_t height = vertices3_[indices_[k]].z;
+            if (leastHeight < 0 || height < leastHeight)
+            {
+                leastHeight = height;
+            }
+            if (mostHeight < 0 || mostHeight < height)
+            {
+                mostHeight = height;
+            }
+        }
+    }
+    // The colours' span over the heights' as the original's single-precision quotient (the double's quotient rounded
+    // to single precision is the single's own). Heights all one: the original divides by 0, and every product is then
+    // not a number or infinite (below).
+    const int32_t heights = mostHeight - leastHeight;
+    const float share = heights == 0 ? 0.0f
+                                     : static_cast<float>(static_cast<double>(mostColour - leastColour) /
+                                                          static_cast<double>(heights));
+
+    // The faces.
+    std::array<uint8_t, kClipPoints> colours{};
+    for (int16_t i = static_cast<int16_t>(start); i < stop; i = x86::add(i, int16_t{1}))
+    {
+        const data::MeshFace face = mesh.face(i);
+        if (!list_.allocate(kAskPolygon))
+        {
+            report(WorldAnomaly::PoolNull, "a mesh's face: the pool is full (the original writes through null)");
+            return true;
+        }
+        if (isFar(i))
+        {
+            depth = x86::add(depth, int16_t{1});
+        }
+        else
+        {
+            const int16_t first = face.corner(0);
+            if (first < 0 || static_cast<size_t>(first) >= count)
+            {
+                report(WorldAnomaly::VertexBuffer, "a mesh's face names a vertex not made");
+                continue;
+            }
+            depth = low16(terrain_.distanceTo(vertices3_[static_cast<size_t>(first)]));
+            int32_t facing = 0;
+            if (!nearFacing(face, i, facing))
+            {
+                continue;
+            }
+            depth = x86::add(depth, low16(x86::sar(facing, 6)));
+        }
+        size_t corners = 0;
+        if (!faceIndices(face, corners))
+        {
+            continue;
+        }
+        ClipResult result;
+        if (!clipFace(corners, result))
+        {
+            return false;
+        }
+        if (result.status != ClipStatus::Done || result.count <= 0)
+        {
+            continue;
+        }
+        const data::MeshStyleRecord& look = *scene::meshStyle(tables_, static_cast<int32_t>(style));
+        Item item;
+        item.kind = DrawItemKind::Polygon;
+        item.colour = look.colour;
+        item.colour2 = look.colour2;
+        item.pattern = look.pattern;
+        item.outline = kNoColour;
+        const std::span<const ScreenPoint> points(clip_.data(), static_cast<size_t>(result.count));
+        if (mostColour == leastColour)
+        {
+            item.fill = 0;
+            addPolygon(item, points, depth);
+            continue;
+        }
+        item.fill = 6;
+        size_t k = 0;
+        for (; k < corners && k < colours.size(); ++k)
+        {
+            const int32_t height = vertices3_[indices_[k]].z;
+            if (height == 0)
+            {
+                colours[k] = look.colour;
+                continue;
+            }
+            // _ftol of the product: truncated toward zero, its low byte; a product that is not a number or is out of
+            // range gives the CPU's integer indefinite (low byte 0).
+            const double product = static_cast<double>(height - leastHeight) * static_cast<double>(share);
+            const bool fits = heights != 0 && product > -9.2e18 && product < 9.2e18;
+            const int64_t whole = fits ? static_cast<int64_t>(product) : int64_t{0};
+            colours[k] = static_cast<uint8_t>(leastColour + static_cast<int32_t>(whole & 0xFF));
+        }
+        for (; k < points.size(); ++k)
+        {
+            colours[k] = colours[k - 1];
+        }
+        addPolygon(item, points, depth, std::span<const uint8_t>(colours.data(), points.size()));
     }
     return true;
 }
@@ -1238,7 +1465,21 @@ void WorldDraw::drawItem(const Item& item, Painter& painter)
             {
                 painter.setPattern(tables_.fillPatterns[static_cast<size_t>(item.pattern)].data());
             }
-            painter.polygon(item.count, corners);
+            if (item.fill == 6)
+            {
+                // PolygonItem_draw: fill 6 is the smooth polygon's, its colours after its points.
+                std::array<uint8_t, kClipPoints> colours{};
+                const size_t known = item.extra != 0 ? count : 0;
+                for (size_t i = 0; i < known; ++i)
+                {
+                    colours[i] = static_cast<uint8_t>(shorts[2 * count + i]);
+                }
+                painter.smoothPolygon(item.count, corners, std::span<const uint8_t>(colours.data(), known));
+            }
+            else
+            {
+                painter.polygon(item.count, corners);
+            }
         }
         if (item.outline != kNoColour && count > 0)
         {

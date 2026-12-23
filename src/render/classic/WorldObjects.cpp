@@ -599,7 +599,7 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
             if (makeVertices(shadow, shadowHead.vertexCount))
             {
                 raster.setColour(kColourBase);
-                raster.setFillMode(2);
+                raster.setFillMode(smooth_ ? 6 : 2); // the smooth driver's stipple; its fallback fills 6 solid
                 painter_->setPattern(tables_.fillPatterns[data::kShadowPattern].data());
                 const data::ModelFaceList faces = shape.shadowFaces();
                 for (int32_t i = 0; i < static_cast<int16_t>(shadowHead.faceCount) && !modelFault_; ++i)
@@ -791,6 +791,11 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
             [[fallthrough]];
         case data::ModelFaceKind::Polygon:
         {
+            if (smooth_)
+            {
+                drawPolygonSmooth(shape, face, *colours, levelFlags);
+                break;
+            }
             const data::ModelPolygonRecord polygon = face.polygon();
             const uint16_t first = face.cornerCount() > 0 ? face.corner(0) : uint16_t{0};
             if (first >= shape.vertexCount())
@@ -914,6 +919,109 @@ void WorldDraw::drawModel(const data::ModelShape& shape, const ColourSlots* colo
     {
         drawFlags_ = savedFlags;
     }
+}
+
+// DrawModel's polygon (kinds 2 and 4) under the smooth driver: one of 2 corners or fewer is not drawn; one whose last
+// corner repeats the one before (ModelFace::smooth) is the polygon of the others, lit (bit 14 and the level's flag 4)
+// a colour at each corner by its own normal (the vertex after its own, normalised; turned when the face turns away),
+// flat when they all come out one (fill 0, the last shade's colour), else flat in its shade; another as the software
+// draws it, through the driver's polygon.
+void WorldDraw::drawPolygonSmooth(const data::ModelShape& shape, const data::ModelFace& face,
+                                  const ColourSlots& colours, uint8_t levelFlags)
+{
+    const uint16_t cornerCount = face.cornerCount();
+    if (cornerCount <= 2)
+    {
+        return;
+    }
+    Transform& current = *camera_.current;
+    Rasteriser& raster = painter_->rasteriser();
+    const data::ModelPolygonRecord polygon = face.polygon();
+    const uint16_t first = face.corner(0);
+    if (first >= shape.vertexCount())
+    {
+        report(WorldAnomaly::ModelData, "a model's face's first corner past its vertices");
+        return;
+    }
+    const data::ModelVertexRecord v = shape.vertex(first);
+    const Vector3s normal = {polygon.normal[0], polygon.normal[1], polygon.normal[2]};
+    const int16_t facing = low16(current.facing({v.x, v.y, v.z}, normal));
+    uint16_t word = facing < 0 ? polygon.backColour : polygon.colour;
+    if (word == data::kModelColourNone)
+    {
+        return;
+    }
+    word = resolveColour(word, colours);
+    const auto points = [this](int16_t made)
+    {
+        for (int16_t i = 0; i < made; ++i)
+        {
+            const ScreenPoint& at = clip_[static_cast<size_t>(i)];
+            drawCorners_[static_cast<size_t>(i)] = Corner{at.x, at.y};
+        }
+        return std::span<const Corner>(drawCorners_.data(), static_cast<size_t>(made));
+    };
+    int16_t made = 0;
+    if (!face.smooth())
+    {
+        if (scene::colourLit(word, levelFlags))
+        {
+            shadeLit(facing < 0 ? negated(normal) : normal, word);
+        }
+        else
+        {
+            shadeFlat(word);
+        }
+        if (facePoints(current, face, cornerCount, 1, made))
+        {
+            painter_->polygon(made, points(made));
+        }
+        return;
+    }
+    const int32_t corners = int32_t{cornerCount} - 1;
+    if (!facePoints(current, face, corners, 1, made))
+    {
+        return;
+    }
+    if (!scene::colourLit(word, levelFlags))
+    {
+        shadeFlat(word);
+        painter_->polygon(made, points(made));
+        return;
+    }
+    std::array<uint8_t, kSmoothCorners>& shade = modelBuffers_[static_cast<size_t>(depth_)].cornerColours;
+    if (static_cast<size_t>(corners) > shade.size())
+    {
+        report(WorldAnomaly::ModelData, "a smooth face of more corners than the original's room for their colours");
+        return;
+    }
+    int32_t changes = 0;
+    for (int32_t i = 0; i < corners; ++i)
+    {
+        const data::ModelVertexRecord n = shape.vertex(int32_t{face.corner(i)} + 1);
+        Vector3s along = {n.x, n.y, n.z};
+        fixed::normalize(along);
+        shadeLit(facing < 0 ? negated(along) : along, word);
+        shade[static_cast<size_t>(i)] = static_cast<uint8_t>(raster.colour() - kColourBase);
+        if (i != 0 && shade[static_cast<size_t>(i) - 1] != shade[static_cast<size_t>(i)])
+        {
+            ++changes;
+        }
+    }
+    if (changes == 0)
+    {
+        raster.setFillMode(0);
+        painter_->polygon(made, points(made));
+        return;
+    }
+    // The corners' colours as the face's corners before the clip; a clipped face of more corners reads on into what
+    // the faces before left in the room (the original's slip).
+    const size_t known = static_cast<size_t>(made) < shade.size() ? static_cast<size_t>(made) : shade.size();
+    if (static_cast<size_t>(made) > shade.size())
+    {
+        report(WorldAnomaly::ModelData, "a smooth face clipped to more corners than the room for their colours");
+    }
+    painter_->smoothPolygon(made, points(made), std::span<const uint8_t>(shade.data(), known));
 }
 
 // DrawModelNested: an object kind's model inside another, at detail 1.

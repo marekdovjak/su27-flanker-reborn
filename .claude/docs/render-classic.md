@@ -19,8 +19,9 @@ pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it 
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
 cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth (M6f; its driver **read**:
-"Classic smooth: the original's OpenGL driver").
+(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth's picture (M6f steps 6 and
+7). Classic smooth's primitives are built (M6f step 5, 2026-12-23): the scene's choices under the original's OpenGL
+driver and the driver's look of each call ("Classic smooth: the original's OpenGL driver").
 
 ## Scope
 
@@ -58,7 +59,9 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/WorldTrails.cpp` — a trail drawn ("The trails").
 - `src/render/classic/WorldSmoke.cpp` — a smoke plume and its puffs drawn ("The smoke plume").
 - `src/render/classic/Primitives.h`, `src/render/classic/Primitives.cpp` — `Painter` (the rasteriser's calls handed to
-  a `PrimitiveSink` with their state), the frames' kinds and records, an overlay item as its primitive.
+  a `PrimitiveSink` with their state, by its `PaintDriver`: software, smooth, the smooth driver's software fallback),
+  the frames' kinds and records (classic flat's and the smooth driver's), an overlay item as its primitive,
+  `smoothLook` (how the original's OpenGL driver draws a call).
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
 - `src/render/classic/FlightPictures.h`, `src/render/classic/FlightPictures.cpp` — a flight's pictures drawn and
   written as frames with their digests, timed ("A flight's pictures").

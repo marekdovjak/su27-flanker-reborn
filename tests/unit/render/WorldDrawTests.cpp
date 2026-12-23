@@ -32,12 +32,20 @@ public:
         {
             all[count] = p;
             all[count].points = {};
+            all[count].colours = {};
             pointCount[count] = p.points.size();
+            colourCount[count] = p.colours.size();
+            for (size_t i = 0; i < p.colours.size() && i < colours[count].size(); ++i)
+            {
+                colours[count][i] = p.colours[i];
+            }
             ++count;
         }
     }
     std::array<Primitive, kMax> all{};
     std::array<size_t, kMax> pointCount{};
+    std::array<size_t, kMax> colourCount{};
+    std::array<std::array<uint8_t, 12>, kMax> colours{};
     size_t count = 0;
 };
 
@@ -159,13 +167,13 @@ public:
         return data_->draw.emplace(data_->tables, blocks, sun);
     }
 
-    WorldDrawResult drawInto(const WorldView& view)
+    WorldDrawResult drawInto(const WorldView& view, PaintDriver driver = PaintDriver::Software)
     {
         data_->target.fill(0xFF);
         data_->kept.count = 0;
         Rasteriser raster;
         raster.setTarget({data_->target.data(), static_cast<uint32_t>(data_->target.size()), 640});
-        Painter painter(raster, &data_->kept);
+        Painter painter(raster, &data_->kept, driver);
         return data_->draw->draw(view, painter);
     }
 
@@ -183,7 +191,7 @@ TEST_CASE("primitives: the hash, the kinds and a record laid out as the recorder
     CHECK(primitiveHash(reversed, true) == 0xE40C292Cu);
 
     const std::span<const data::FrameKindSpec> kinds = framePrimitiveKinds();
-    REQUIRE(kinds.size() == 10);
+    REQUIRE(kinds.size() == 10); // classic flat's frames: the recorder's kinds only
     CHECK(kinds[0].name == "polygon");
     CHECK(kinds[1].name == "line");
     CHECK(kinds[3].name == "pixel");
@@ -292,6 +300,225 @@ TEST_CASE("primitives: a painter hands over each call with its state, then draws
     CHECK(target[18 * 64 + 34] == 8);
 }
 
+TEST_CASE("primitives: the smooth driver's kinds and their records")
+{
+    const std::span<const data::FrameKindSpec> kinds = framePrimitiveKinds(true);
+    REQUIRE(kinds.size() == static_cast<size_t>(PrimitiveKind::Count));
+    for (size_t i = 0; i < framePrimitiveKinds().size(); ++i)
+    {
+        CHECK(kinds[i].name == framePrimitiveKinds()[i].name); // classic flat's first, in their order
+    }
+    CHECK(kinds[static_cast<size_t>(PrimitiveKind::SmoothPolygon)].name == "polygon.smooth");
+    CHECK(kinds[static_cast<size_t>(PrimitiveKind::SmokePolygon)].name == "polygon.smoke");
+    CHECK(kinds[static_cast<size_t>(PrimitiveKind::Polyline)].name == "polyline");
+    CHECK(kinds[static_cast<size_t>(PrimitiveKind::Marker)].name == "marker");
+    CHECK(kinds[static_cast<size_t>(PrimitiveKind::Point)].name == "point");
+    CHECK(kinds[static_cast<size_t>(PrimitiveKind::SmoothPolygon)].pointFields.size() == 3);
+
+    // A smooth polygon: the polygon's record, each corner x, y and its colour.
+    Primitive p;
+    p.kind = PrimitiveKind::SmoothPolygon;
+    p.colour = 30;
+    const std::array<Corner, 3> corners{Corner{1, 2}, Corner{-3, 4}, Corner{5, -6}};
+    const std::array<uint8_t, 3> colours{200, 201, 202};
+    p.points = corners;
+    p.colours = colours;
+    data::FrameValues values;
+    std::array<uint8_t, 64> points{};
+    size_t pointBytes = 0;
+    REQUIRE(framePrimitiveRecord(p, values, points, pointBytes));
+    CHECK(values.bytes().size() == 24);
+    REQUIRE(pointBytes == 15);
+    CHECK(points[4] == 200);
+    CHECK(static_cast<int16_t>(points[5] | (points[6] << 8)) == -3);
+    CHECK(points[14] == 202);
+
+    // A polyline: its colour, its closing argument, its points.
+    p.kind = PrimitiveKind::Polyline;
+    p.closed = 1;
+    REQUIRE(framePrimitiveRecord(p, values, points, pointBytes));
+    CHECK(values.bytes().size() == 13 + 1 + 4);
+    CHECK(values.bytes()[14] == 1);
+    CHECK(pointBytes == 12);
+}
+
+TEST_CASE("primitives: the smooth driver hands its calls over and draws nothing; its fallback draws them")
+{
+    static std::array<uint8_t, 64 * 32> target{};
+    target.fill(0);
+    Rasteriser raster;
+    raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), 64});
+    raster.setViewCentre(32, 16);
+    raster.setClipRect({0, 0, 63, 31});
+    Scene scene;
+    Kept& kept = scene->kept;
+    kept.count = 0;
+    const std::array<uint8_t, 8> pattern{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    const std::array<Corner, 3> triangle{Corner{-10, -5}, Corner{10, -5}, Corner{0, 5}};
+    const std::array<uint8_t, 3> colours{50, 51, 52};
+
+    Painter smooth(raster, &kept, PaintDriver::Smooth);
+    CHECK(smooth.smooth());
+    raster.setColour(40);
+    raster.setFillMode(0);
+    smooth.setPattern(pattern.data());
+    smooth.polygon(3, triangle);
+    smooth.smoothPolygon(3, triangle, colours);
+    smooth.markSmoke();
+    smooth.polygon(3, triangle); // the smoke's fan, the flag cleared
+    CHECK_FALSE(smooth.smokeMarked());
+    smooth.polygon(3, triangle);
+    smooth.polyline(3, triangle, 1);
+    smooth.markers(2, triangle, 9);
+    std::array<uint8_t, 11> symbol{3, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0xA0};
+    smooth.points(1, triangle, symbol);
+    smooth.pixel(1, 1, 7);
+    smooth.lineClipped(-30, -15, 30, 15);
+    REQUIRE(kept.count == 10);
+    CHECK(kept.all[0].kind == PrimitiveKind::Polygon);
+    CHECK(kept.all[1].kind == PrimitiveKind::SmoothPolygon);
+    CHECK(kept.colourCount[1] == 3);
+    CHECK(kept.colours[1][2] == 52);
+    CHECK(kept.all[2].kind == PrimitiveKind::SmokePolygon);
+    CHECK(kept.all[3].kind == PrimitiveKind::Polygon);
+    CHECK(kept.all[4].kind == PrimitiveKind::Polyline);
+    CHECK(kept.all[4].closed == 1);
+    CHECK(kept.pointCount[4] == 3);
+    CHECK(kept.all[5].kind == PrimitiveKind::Marker);
+    CHECK(kept.all[5].colour == 9);
+    CHECK(kept.all[6].kind == PrimitiveKind::Marker);
+    CHECK(kept.all[7].kind == PrimitiveKind::Point);
+    CHECK(kept.all[7].colour == 40);
+    CHECK(kept.all[7].width == 3);
+    CHECK(kept.all[8].kind == PrimitiveKind::Pixel);
+    CHECK(kept.all[9].kind == PrimitiveKind::Line);
+    size_t drawn = 0;
+    for (const uint8_t pixel : target)
+    {
+        drawn += pixel != 0 ? 1 : 0;
+    }
+    CHECK(drawn == 0);
+
+    // The fallback (the cockpit view): the smooth polygon filled as a polygon in the colour set, the smoke's flag
+    // kept, every call drawn.
+    kept.count = 0;
+    Painter fallback(raster, &kept, PaintDriver::SmoothSoftware);
+    CHECK(fallback.smooth());
+    fallback.setPattern(pattern.data());
+    raster.setColour(41);
+    raster.setFillMode(6);
+    fallback.smoothPolygon(3, triangle, colours);
+    CHECK(kept.all[0].kind == PrimitiveKind::Polygon);
+    CHECK(target[16 * 64 + 32] == 41);
+    fallback.markSmoke();
+    fallback.polygon(3, triangle);
+    CHECK(kept.all[1].kind == PrimitiveKind::Polygon);
+    CHECK(fallback.smokeMarked());
+    fallback.polyline(3, triangle, 1); // as the software's lines
+    CHECK(kept.count == 5);
+    CHECK(kept.all[4].kind == PrimitiveKind::Line);
+    fallback.markers(1, triangle, 9);
+    CHECK(kept.all[5].kind == PrimitiveKind::Pixel);
+
+    // The software driver: the scene's choices its own, the flag has no effect.
+    kept.count = 0;
+    Painter software(raster, &kept);
+    CHECK_FALSE(software.smooth());
+    software.markSmoke();
+    software.polygon(3, triangle);
+    CHECK(kept.all[0].kind == PrimitiveKind::Polygon);
+}
+
+TEST_CASE("primitives: how the smooth driver draws each call")
+{
+    Primitive p;
+    p.kind = PrimitiveKind::Polygon;
+    p.centreX = 320;
+    p.centreY = 240;
+    p.colour = 30;
+    const std::array<Corner, 4> square{Corner{-10, -10}, Corner{10, -10}, Corner{10, 10}, Corner{-10, 10}};
+    p.points = square;
+
+    SmoothLook look = smoothLook(p);
+    CHECK(look.shape == SmoothShape::Polygon);
+    CHECK(look.entry == 30);
+    CHECK_FALSE(look.blend);
+    CHECK_FALSE(look.stipple);
+    CHECK(look.first == 0);
+    CHECK(look.count == 4);
+    CHECK(look.offsetX == 0);
+    CHECK(look.offsetY == 0);
+
+    p.fill = 6;
+    CHECK(smoothLook(p).stipple);
+    p.fill = 1;
+    p.pattern = 0x0000000000000F0Fu; // 8 of the first 16 bits: alpha 136
+    look = smoothLook(p);
+    CHECK(look.blend);
+    CHECK(look.alpha == 136);
+    p.pattern = ~uint64_t{0}; // all 16: 272, its low byte
+    CHECK(smoothLook(p).alpha == 16);
+    p.fill = 2; // transparent: blended too
+    CHECK(smoothLook(p).blend);
+
+    // The first corner left out when it lies on its neighbours' column, or (else) on their row.
+    const std::array<Corner, 4> column{Corner{0, 0}, Corner{0, 10}, Corner{10, 10}, Corner{0, -10}};
+    p.points = column;
+    CHECK(smoothLook(p).first == 1);
+    CHECK(smoothLook(p).count == 3);
+    const std::array<Corner, 4> row{Corner{0, 0}, Corner{10, 0}, Corner{10, 10}, Corner{-10, 0}};
+    p.points = row;
+    CHECK(smoothLook(p).first == 1);
+    const std::array<Corner, 4> notOnRow{Corner{0, 0}, Corner{0, 10}, Corner{10, 10}, Corner{5, 0}};
+    p.points = notOnRow; // the same column but not the last's: the row is not asked
+    CHECK(smoothLook(p).first == 0);
+
+    // Wholly beyond one side of the window: nothing.
+    const std::array<Corner, 3> right{Corner{321, -500}, Corner{400, 0}, Corner{500, 500}};
+    p.points = right;
+    CHECK(smoothLook(p).shape == SmoothShape::None);
+    const std::array<Corner, 3> across{Corner{-500, -500}, Corner{500, 0}, Corner{0, 500}};
+    p.points = across;
+    CHECK(smoothLook(p).shape == SmoothShape::Polygon);
+
+    // A colour below the base reads past the palette's 256 entries.
+    p.colour = 3;
+    CHECK(smoothLook(p).entry == 259);
+
+    // The smoke's fan, the shaded polygon, a marker's and a span's colour taken as an engine colour.
+    p.kind = PrimitiveKind::SmokePolygon;
+    p.colour = 30;
+    CHECK(smoothLook(p).shape == SmoothShape::Fan);
+    p.kind = PrimitiveKind::SmoothPolygon;
+    CHECK(smoothLook(p).shape == SmoothShape::Shaded);
+    CHECK(smoothLook(p).count == 3);
+    p.kind = PrimitiveKind::Marker;
+    p.colour = 7;
+    p.centreX = 100;
+    look = smoothLook(p);
+    CHECK(look.shape == SmoothShape::Points);
+    CHECK(look.entry == 17);
+    CHECK(look.pointSize == 1);
+    CHECK(look.offsetX == -220);
+    p.kind = PrimitiveKind::Pixel;
+    look = smoothLook(p);
+    CHECK(look.entry == 17);
+    CHECK(look.offsetX == 0); // a span: no view centre
+    p.kind = PrimitiveKind::Point;
+    p.colour = 30;
+    CHECK(smoothLook(p).pointSize == 2);
+    CHECK(smoothLook(p).entry == 30);
+    p.kind = PrimitiveKind::Polyline;
+    p.points = right;
+    CHECK(smoothLook(p).shape == SmoothShape::None);
+    p.points = across;
+    CHECK(smoothLook(p).shape == SmoothShape::LineStrip);
+    p.kind = PrimitiveKind::Line;
+    CHECK(smoothLook(p).shape == SmoothShape::Lines);
+    p.kind = PrimitiveKind::Text;
+    CHECK(smoothLook(p).shape == SmoothShape::None);
+}
+
 TEST_CASE("world drawing: the map's blocks kept apart, read once each")
 {
     Scene scene;
@@ -342,6 +569,63 @@ TEST_CASE("world drawing: the sky's and the ground's bands cover the view, far t
     CHECK(scene->kept.all[scene->kept.count - 1].depth < 0x7FFE);
     CHECK(scene->target[0] == 11);         // the top row the sky's first band
     CHECK(scene->target[479 * 640] == 15); // the first ground band: its level (-altitude / 2) below the view's bottom
+}
+
+TEST_CASE("world drawing: the smooth driver's bands: the next band's colour at a slice's new corners")
+{
+    Scene scene;
+    (void)scene.freshDraw();
+    WorldView view = sampleView();
+    view.pose.axes = reborn::core::fixed::identityAxes();
+    view.pose.axes.axis[1] = {0, static_cast<int16_t>(-kOne), 0};
+    view.pose.position.y = 2000; // low: the first ground band's level near the horizon, the last one in view
+    (void)scene.drawInto(view, PaintDriver::Smooth);
+    const Kept& kept = scene->kept;
+    REQUIRE(kept.count >= 2);
+    size_t smooth = 0;
+    for (size_t i = 0; i < kept.count; ++i)
+    {
+        const Primitive& p = kept.all[i];
+        const uint8_t own = static_cast<uint8_t>(p.colour - kColourBase);
+        if (p.kind == PrimitiveKind::SmoothPolygon)
+        {
+            ++smooth;
+            const size_t n = kept.colourCount[i];
+            REQUIRE(n == kept.pointCount[i]);
+            REQUIRE(n >= 3);
+            REQUIRE(n <= kept.colours[i].size());
+            // The next band's colour: the bands' colours are 1, 3, 5, 7 from the top.
+            CHECK(kept.colours[i][0] == own + 2);
+            CHECK(kept.colours[i][n - 1] == own + 2);
+            for (size_t k = 1; k + 1 < n; ++k)
+            {
+                CHECK(kept.colours[i][k] == own);
+            }
+        }
+        else
+        {
+            // Flat: the last ground band (no colour after the table), or a band filling the view.
+            CHECK(p.kind == PrimitiveKind::Polygon);
+            CHECK(p.fill == 0);
+            CHECK(own == 7);
+        }
+    }
+    CHECK(smooth >= 2);
+    CHECK(kept.count == smooth + 1); // one flat: the last band
+    for (const uint8_t pixel : scene->target)
+    {
+        CHECK(pixel == 0xFF); // the smooth driver draws nothing into the 8-bit frame
+    }
+
+    // A level view of one band is one flat polygon (the software's in its pattern).
+    view.pose.axes.axis[1] = {0, 0, static_cast<int16_t>(-kOne)};
+    view.pose.axes.axis[2] = {0, kOne, 0}; // straight up: every corner in the first band
+    (void)scene.drawInto(view, PaintDriver::Smooth);
+    REQUIRE(scene->kept.count == 1);
+    CHECK(scene->kept.all[0].kind == PrimitiveKind::Polygon);
+    CHECK(scene->kept.all[0].fill == 0);
+    (void)scene.drawInto(view);
+    CHECK(scene->kept.all[0].fill == 1);
 }
 
 TEST_CASE("world drawing: a tile's polygon by its style, nearer than the bands")
