@@ -939,6 +939,11 @@ which no flight here repeats (as if the game had run under OpenGL from the start
   the window's bottom left; a blended fill (within 1); a shaded polygon and the smoke's fan between their colours
   (within 3 and 8); a glyph's and a 2-pixel point's pixels exact, a line on its row. **Verified** 2026-12-23 in GL 3.3,
   ES 2.0 and without the optional features (Intel Iris Xe).
+- `tests/unit/render/ConvexTilesTests.cpp` (every platform): a triangle, a square, a flat and a convex polygon whole;
+  an L in two convex pieces of its corners either way round; a tile of the pieces (the other items as they are, the
+  head kept), kept, a tile without a cut as it is; the polygon of 202 corners. `tests/unit/fsimcode/ConvexOriginalTests.cpp`
+  (Windows x86, with the game): the cut against the original's routine (its C library's memory given zeroed),
+  every polygon of both maps and 39,550 random ones, the same pieces; the tiles made of them, as many items. About 10 s.
 - `smooth-<flight>` (`tests/tools/SmoothPictures.cmake`, `tests/smooth/<flight>.txt`; with the game, the reference
   frames and a window; on the integrated card where there are two): all 23 reference flights' pictures by
   `--renderer classic-smooth`, twice in GL 3.3 and once in ES 2.0, and the classic frames alone: the classic frames
