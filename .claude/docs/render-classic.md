@@ -212,7 +212,8 @@ Deliberate deviations, none of which a picture of the game shows (decided 2026-1
 drawing state it keeps: the view centre, the clip rectangle and the colour, then by its kind a clipped line; a polygon
 with its second colour, fill mode and pattern; a symbol or a text with its bitmap mode (a text with its font, by the
 text box's routine); a picture. The same calls as the original's driver makes, so the pixels are the original's
-(**verified** 2026-12-20, `scene.md` "Tests").
+(**verified** 2026-12-20, `scene.md` "Tests"). The wingmen's radio's boxes too (**verified** 2026-12-23 by
+`S_LEAD_LIVE-outside`'s frames, `verification.md` "M6b's references").
 
 ## A flight's pictures
 

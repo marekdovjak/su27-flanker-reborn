@@ -1,0 +1,8 @@
+# S_LEAD_LIVE-outside: the mission S_LEAD_1.MIS flown live as S_LEAD_LIVE (FM15, the split forced 0, seed 1234, H at
+# step 8, the attack order's key 0x1A at 160 and 800) to step 1,000 in the outside view F2 from step 0, every 40th step
+# (M6b step 10): the wingmen's radio's boxes at the top in most frames. The pictures' ratchet (verification.md "The
+# pictures' ratchet"), never raised; its first values, 2026-12-23: every picture the original's pixel for pixel, the
+# radio's boxes too.
+args --mission S_LEAD_1.MIS --steps 1000 --seed 1234 --split 0 --keys H@8,0x1A@160,0x1A@800 --view outside
+allow 0
+allow-final 0

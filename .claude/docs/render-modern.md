@@ -419,6 +419,8 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   `left + (i + 1) × s`. The outside views' status line (part `StatusLine`) runs from the target's left edge, its
   places from the frame's last column on kept at the target's right edge, so its bar spans the width (the shim's
   widescreen status line, its knowledge base 5.15). Each item is clipped by its clip rectangle, mapped (a scissor).
+- **The radio's boxes** (`scene.md` "The radio's boxes", part `None`): within the frame's 4:3 at its top, their
+  frames and boxes as vectors, their texts as traced glyphs, sharp at the target's resolution.
 - **Outside the view's rectangle** (the cockpit's panel rows) the frame is black first, as classic's frame there;
   the cockpit's pictures cover it.
 - **Lines and rectangles** as vectors: a line a quad around its ends' pixel centres, its length plus a pixel, its

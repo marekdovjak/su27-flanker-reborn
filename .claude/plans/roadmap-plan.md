@@ -191,6 +191,8 @@ _Last updated: 2026-12-19_
   original faults, ends. `ai.md` "By the file's version".
 - **M6e step 8 — the map F10 and the clock F11**: ✅ Done (2026-12-22): both renderers, the pick, the fast time;
   `SHIP1_LIVE-map` exact, `SHIP1_LIVE-clock` but its digits (the original's fast time). `scene.md`.
+- **M6b step 10 — the picture of it**: ✅ Done (2026-12-23): the units' antennae aimed, the turret, F9, the radio's
+  boxes (no sounds in the original); `GATTACK4` 1,457 → 3, `SHIP1_LIVE-ship` 11,988 → 366, `S_LEAD_LIVE-outside` exact. `scene.md`.
 
 ## M0: the Symbian question
 
@@ -1061,6 +1063,8 @@ before it; 10 can begin after 2):
    **Done** (2026-12-22): every branch built, verified by x86 over the four versions and the flights it names.
 10. **The picture of it** (`scene`, both renderers, `audio`): the units' antennae, the gun's bit, the turrets, F9, the
     radio's boxes, its sounds if any. Checked: `frame-*`, `modern-agree-*`; x86 for the words. Docs: `scene.md`, `render-*.md`.
+    **Done** (2026-12-23): x86 the same (every class's words, the antennae left); `GATTACK4` to 3 pixels, `SHIP1_LIVE-ship`
+    to 366 (a model reading past its words), `S_LEAD_LIVE-outside` (the radio, recorded) pixel for pixel.
 11. **Everywhere, and the phones' budget**: the new `sim-*` on every platform, the worst step of `T_DSHIP`. Docs:
     `verification.md`.
     **In part** (2026-12-23): as M6c step 10; `T_DSHIP`'s worst step on the PC and in EKA2L1 (`verification.md`
@@ -1282,7 +1286,7 @@ The steps:
    new recordings, a view each; what of a view the simulation reads by the trace. Docs: `scene.md`.
    **Done** (2026-12-22): `AIR6`'s, `CAS_1`'s and `GATTACK1`'s left-out frames compared again, the original's pixel for
    pixel; `GATTACK4` (F4, F3) and `SHIP1_LIVE-ship` (F8) recorded, every camera exact, the world apart where the
-   units' antennas and guns aim (M6b step 10: ratchets 1,457 and 11,988).
+   units' antennas and guns aim (M6b step 10 lowered the ratchets 1,457 and 11,988 to 3 and 366).
 8. **The map (F10) and the clock (F11)** (`scene`): their fixed palette, the object picked on the map that the views
    follow, the clock's faster time. Checked: as 7, the palette of each frame. Docs: `scene.md`, `app.md`.
    **Done** (2026-12-22): `SHIP1_LIVE-map` every picture the original's; `SHIP1_LIVE-clock` but its digits (the fast

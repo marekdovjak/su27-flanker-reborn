@@ -4,6 +4,7 @@
 #include "sim/EjectionSeat.h"
 #include "sim/Ground.h"
 #include "sim/GuidedBody.h"
+#include "sim/Sensors.h"
 #include "sim/World.h"
 
 namespace reborn::scene
@@ -411,9 +412,16 @@ void Views::peek(sim::World& world, uint8_t key)
             cockpit.lookY = peekLookY;
             cockpit.state = peekState;
         }
-        // (The outside view keeps its target across the switch: targets with the other aircraft, M6b.)
+        // The outside view keeps its target across the switch.
+        sim::ObjectHold kept;
+        kept.set(viewBeforePeek == ViewKind::Outside ? outsideTarget.get() : nullptr);
         frame(world);
         viewCommand(world, kCommandEnter);
+        if (kept.get() != nullptr)
+        {
+            outsideTarget.set(kept.get());
+        }
+        kept.set(nullptr);
     }
 }
 
@@ -788,6 +796,7 @@ void Views::objectEnter(sim::World& world, ViewKind view)
 {
     OutsideViewState& state = *objectView(view);
     goneClock = 0;
+    outsideTarget.set(nullptr);
     // The object picked on the map (F10) first, when it is alive and fits (the original looks for the id 0 without one:
     // no object has it).
     sim::SimObject* const picked =
@@ -936,7 +945,7 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
     {
     case kCommandEnter:
     case kCommandWeapon:
-        // No target (F9's: planned with the other aircraft, M6b).
+        outsideTarget.set(nullptr);
         break;
     case kCommandLetGo:
         state.object.set(nullptr);
@@ -949,7 +958,7 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
         state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, int32_t{0x3333}), 14));
         break;
     case sim::kKeyF9:
-        // The next aircraft within 10 km as the target: none can be yet (the AI aircraft, M6b).
+        nextOutsideTarget(world, state.object.get());
         break;
     case sim::kKeyNumLock:
         state.object.set(nullptr);
@@ -1137,6 +1146,70 @@ void Views::outsidePlace(sim::World& world, OutsideViewState& state, const sim::
     }
 }
 
+void Views::nextOutsideTarget(sim::World& world, const sim::SimObject* watched)
+{
+    // The next target aircraft after the last one in the list, round once, within 10 km of the object (with a Shift:
+    // the right one the object's side, the left one the other's).
+    const uint16_t mods = world.keys.modifiers;
+    sim::SimObject* const target = outsideTarget.get();
+    sim::SimObject* candidate = target != nullptr ? target->next() : world.objects.first();
+    int32_t round = 0;
+    do
+    {
+        if (candidate != nullptr)
+        {
+            for (; candidate != nullptr; candidate = candidate->next())
+            {
+                if (watched == nullptr || (candidate->flags & sim::kObjectAircraft) == 0 ||
+                    (candidate->flags & sim::kObjectTarget) == 0 || candidate == watched)
+                {
+                    continue;
+                }
+                const Vector3i away = fixed::sub(candidate->drawn.position, watched->drawn.position);
+                const bool side = (mods & sim::kModShift) == 0 ||
+                                  ((mods & sim::kModRightShift) != 0 && watched->side == candidate->side) ||
+                                  ((mods & sim::kModLeftShift) != 0 && watched->side != candidate->side);
+                if (fixed::approxLength3(away.x, away.y, away.z) < kTargetNearest && side)
+                {
+                    outsideTarget.set(candidate);
+                    break;
+                }
+            }
+            if (candidate != nullptr)
+            {
+                round = 2;
+                continue;
+            }
+        }
+        if (round == 0)
+        {
+            candidate = world.objects.first();
+        }
+        ++round;
+    } while (round < 2);
+}
+
+bool Views::aimAtOutsideTarget(const sim::SimObject& watched)
+{
+    const sim::SimObject* const target = outsideTarget.get();
+    Vector3s along{};
+    if (!alive(target) || sim::directionTo(along, target->drawn.position, watched.drawn.position) > kTargetFarthest)
+    {
+        outsideTarget.set(nullptr);
+        return false;
+    }
+    // From behind the object, a little to its side.
+    Vector3s aside = fixed::cross14(watched.drawn.axes.axis[0], along);
+    fixed::normalize(aside);
+    along = {static_cast<int16_t>(along.x + (aside.x >> 2)), static_cast<int16_t>(along.y + (aside.y >> 2)),
+             static_cast<int16_t>(along.z + (aside.z >> 2))};
+    fixed::normalize(along);
+    outsideDirection = along;
+    outsideOffset = {fixed::mulShift14Wide(outsideDistance, along.x), fixed::mulShift14Wide(outsideDistance, along.y),
+                     fixed::mulShift14Wide(outsideDistance, along.z)};
+    return true;
+}
+
 int32_t Views::outsideFloor(const Vector3i& eye)
 {
     if (outsideLook.none() || lookGround == nullptr)
@@ -1200,10 +1273,11 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
     }
     Vector3i eye{};
     int32_t floor = kOutsideLowest;
+    bool atTarget = false;
     for (;;)
     {
-        // (A target: none yet, M6b.)
         watched = state.object.get();
+        atTarget = aimAtOutsideTarget(*watched);
         const fixed::Pose& d = watched->drawn;
         eye = {x86::sub(d.position.x, outsideOffset.x), x86::sub(d.position.y, outsideOffset.y),
                x86::sub(d.position.z, outsideOffset.z)};
@@ -1212,6 +1286,13 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
             const Vector3s shift = fixed::toOuter(d.axes, outsideShift);
             eye = {x86::add(eye.x, int32_t{shift.x}), x86::add(eye.y, int32_t{shift.y}),
                    x86::add(eye.z, int32_t{shift.z})};
+        }
+        if (atTarget)
+        {
+            // Looking at a target the eye is kept at the lowest (the look over it is not followed).
+            floor = kOutsideLowest;
+            eye.y = eye.y < kOutsideLowest ? kOutsideLowest : eye.y;
+            break;
         }
         // The original's pitch with the look's: the original's alone when the look is none.
         floor = outsideFloor(eye);
@@ -1240,7 +1321,7 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
     }
     eyeHeight = eye.y;
     camera.outside = outsidePlacement;
-    camera.outside.placed = true;
+    camera.outside.placed = !atTarget;
     camera.outside.floor = floor;
     camera.pose.axes = fixed::lookAlong(outsideDirection, Vector3s{0, -0x4000, 0}, 0xFF, camera.pose.axes.axis[1]);
     camera.pose.position = eye;

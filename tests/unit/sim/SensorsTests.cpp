@@ -408,7 +408,7 @@ TEST_CASE("sensors: the radar warning's lamps, its caution and lock, and their e
     CHECK((player.warnings.bits & Warnings::kLockedBit) != 0);
     REQUIRE(rw.radarCount == 1);
     CHECK(rw.radar[0] == radar.id);
-    // A message from no object, or to another (a wingman's: M6b): nothing.
+    // A message from no object, or to another (a wingman's, ai.md): nothing.
     player.receive(world, {0x777, player.id, kMessageLocked, 2});
     CHECK(rw.radarCount == 1);
     // The lamps out 0x28 steps on, the radar forgotten after 0x60.
