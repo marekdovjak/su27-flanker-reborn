@@ -1,4 +1,5 @@
-// The test macros of the portable libraries' unit tests (core, data, ...): TEST_CASE, CHECK, CHECK_FALSE, REQUIRE.
+// The test macros of the portable libraries' unit tests (core, data, ...): TEST_CASE, CHECK, CHECK_FALSE, REQUIRE,
+// INFO, CAPTURE.
 // On the desktop they are doctest's; where doctest cannot run (Symbian: compiler A has only a freestanding C++
 // library) REBORN_TEST_MINIMAL makes them this project's own small runner (tests/unit/TestRunner.h). A test written
 // with these macros uses only the portable libraries' headers (.claude/docs/build.md "The tests").
@@ -46,6 +47,9 @@ bool check(bool condition, const char* file, int line, const char* expression);
                      REBORN_TEST_UNIQUE(rebornTestRegistrar), name)
 
 #define CHECK(...) ::reborn::test::check(static_cast<bool>(__VA_ARGS__), __FILE__, __LINE__, #__VA_ARGS__)
+// The context of the checks that follow in doctest's report; not kept here (their arguments not evaluated).
+#define INFO(...) static_cast<void>(0)
+#define CAPTURE(...) static_cast<void>(0)
 #define CHECK_FALSE(...) ::reborn::test::check(!(__VA_ARGS__), __FILE__, __LINE__, "!(" #__VA_ARGS__ ")")
 // Ends the test case when false (doctest's REQUIRE ends it by an exception; here by return).
 #define REQUIRE(...)                                                                                                   \

@@ -45,64 +45,66 @@ data::WeaponType& addWeapon(GameData& g, int32_t slot, uint32_t kind)
 
 GameData& weaponsGame()
 {
-    static GameData game = []
-    {
-        GameData g;
-        g.kinds[kShellKind].health = 2;
-        g.kinds[kShellKind].flags = 0x101;
-        data::WeaponType& gun = addWeapon(g, kGun, 0x101);
-        gun.pylonKind = 0xCE;
-        gun.shotKind = static_cast<int16_t>(kShellKind);
-        gun.tail[0] = 1600; // the muzzle speed
-        gun.warhead = {1, 12, 0};
-        data::WeaponType& pod = addWeapon(g, kPod, 0x320);
-        pod.pylonKind = static_cast<int32_t>(kPodKind);
-        pod.shotKind = static_cast<int16_t>(kRocketKind);
-        pod.tail[0] = 800;
-        pod.warhead = {6, 60, 500};
-        data::WeaponType& rocket = addWeapon(g, kRocket, 0x320);
-        rocket.pylonKind = static_cast<int32_t>(kRocketKind);
-        rocket.shotKind = static_cast<int16_t>(kRocketKind);
-        rocket.tail[0] = 800;
-        g.kinds[0x43].health = 2;
-        g.kinds[0x44].health = 2;
-        for (const int32_t slot : {kPlainBody, kParachuteBody})
+    // On the heap: Symbian B's converter bounds the unit program's static data (build.md "Traps").
+    static GameData& game = *new GameData(
+        []
         {
-            data::WeaponType& body = addWeapon(g, slot, slot == kPlainBody ? 0x220u : 0x221u);
-            body.pylonKind = 0x43;
-            body.shotKind = 0x43;
-            body.warhead = {5, 500, 800};
-        }
-        data::WeaponType& guided = addWeapon(g, kGuided, 0x413);
-        guided.pylonKind = 0x44;
-        guided.motor = 0; // it burns to the age 40
-        const auto entry = [&g](size_t n, int32_t from, int16_t acceleration)
-        {
-            uint8_t* bytes = g.weapons.motors.bytes.data() + n * data::kMotorStepSize;
-            for (size_t i = 0; i < 4; ++i)
+            GameData g;
+            g.kinds[kShellKind].health = 2;
+            g.kinds[kShellKind].flags = 0x101;
+            data::WeaponType& gun = addWeapon(g, kGun, 0x101);
+            gun.pylonKind = 0xCE;
+            gun.shotKind = static_cast<int16_t>(kShellKind);
+            gun.tail[0] = 1600; // the muzzle speed
+            gun.warhead = {1, 12, 0};
+            data::WeaponType& pod = addWeapon(g, kPod, 0x320);
+            pod.pylonKind = static_cast<int32_t>(kPodKind);
+            pod.shotKind = static_cast<int16_t>(kRocketKind);
+            pod.tail[0] = 800;
+            pod.warhead = {6, 60, 500};
+            data::WeaponType& rocket = addWeapon(g, kRocket, 0x320);
+            rocket.pylonKind = static_cast<int32_t>(kRocketKind);
+            rocket.shotKind = static_cast<int16_t>(kRocketKind);
+            rocket.tail[0] = 800;
+            g.kinds[0x43].health = 2;
+            g.kinds[0x44].health = 2;
+            for (const int32_t slot : {kPlainBody, kParachuteBody})
             {
-                bytes[i] = static_cast<uint8_t>(static_cast<uint32_t>(from) >> (8 * i));
+                data::WeaponType& body = addWeapon(g, slot, slot == kPlainBody ? 0x220u : 0x221u);
+                body.pylonKind = 0x43;
+                body.shotKind = 0x43;
+                body.warhead = {5, 500, 800};
             }
-            bytes[4] = static_cast<uint8_t>(acceleration & 0xFF);
-            bytes[5] = static_cast<uint8_t>(static_cast<uint16_t>(acceleration) >> 8);
-        };
-        entry(0, 0, 20);
-        entry(1, 40, -1);
-        entry(2, 0x7FFFFFFF, 0);
-        guided.flightTime = 400;
-        guided.tail[2] = 0x2000; // the seeker's cosine
-        guided.tail[4] = 1600;   // the largest speed
-        guided.turnLimit = 0x200;
-        guided.guidance = 0x10;
-        guided.collisionFlags = kCollideObjects;
-        data::StationLayout& layout = g.weapons.stationLayouts[0];
-        layout.present = true;
-        layout.count = 6;
-        layout.places[0] = {300, 20, 40};
-        layout.places[1] = {0, -40, 200};
-        layout.places[2] = {0, -40, -200};
-        return g;
-    }();
+            data::WeaponType& guided = addWeapon(g, kGuided, 0x413);
+            guided.pylonKind = 0x44;
+            guided.motor = 0; // it burns to the age 40
+            const auto entry = [&g](size_t n, int32_t from, int16_t acceleration)
+            {
+                uint8_t* bytes = g.weapons.motors.bytes.data() + n * data::kMotorStepSize;
+                for (size_t i = 0; i < 4; ++i)
+                {
+                    bytes[i] = static_cast<uint8_t>(static_cast<uint32_t>(from) >> (8 * i));
+                }
+                bytes[4] = static_cast<uint8_t>(acceleration & 0xFF);
+                bytes[5] = static_cast<uint8_t>(static_cast<uint16_t>(acceleration) >> 8);
+            };
+            entry(0, 0, 20);
+            entry(1, 40, -1);
+            entry(2, 0x7FFFFFFF, 0);
+            guided.flightTime = 400;
+            guided.tail[2] = 0x2000; // the seeker's cosine
+            guided.tail[4] = 1600;   // the largest speed
+            guided.turnLimit = 0x200;
+            guided.guidance = 0x10;
+            guided.collisionFlags = kCollideObjects;
+            data::StationLayout& layout = g.weapons.stationLayouts[0];
+            layout.present = true;
+            layout.count = 6;
+            layout.places[0] = {300, 20, 40};
+            layout.places[1] = {0, -40, 200};
+            layout.places[2] = {0, -40, -200};
+            return g;
+        }());
     return game;
 }
 

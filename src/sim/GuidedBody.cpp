@@ -398,7 +398,7 @@ void GuidedBody::turnTo(const World& world, Sight& sight)
     Vector3s& nose = pose.axes.axis[0];
     scaleTo14(sight.away, sight.direction);
     normalize(sight.direction);
-    if (most < sub(0x4000, dot14(nose, sight.direction)))
+    if (most < sub(int32_t{0x4000}, dot14(nose, sight.direction)))
     {
         Vector3s turn = difference(sight.direction, nose);
         normalize(turn);
@@ -418,7 +418,7 @@ void GuidedBody::straighten(Sight& sight)
     Vector3s& nose = pose.axes.axis[0];
     Vector3s along = velocity;
     normalize(along);
-    if (sub(0x4000, sight.noseCosine) > kStraightenTurn)
+    if (sub(int32_t{0x4000}, sight.noseCosine) > kStraightenTurn)
     {
         Vector3s turn = difference(along, nose);
         normalize(turn);

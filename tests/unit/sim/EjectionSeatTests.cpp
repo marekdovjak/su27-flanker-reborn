@@ -22,24 +22,26 @@ constexpr int32_t kOne = 0x4000;
 
 GameData& seatGame()
 {
-    static GameData game = []
-    {
-        GameData g;
-        // The sine's table by three steps: 0 to under 45 degrees, there its value, 1 past it.
-        for (size_t i = 0; i < g.trig.sine.size(); ++i)
+    // On the heap: Symbian B's converter bounds the unit program's static data (build.md "Traps").
+    static GameData& game = *new GameData(
+        []
         {
-            g.trig.sine[i] = static_cast<uint16_t>(i < 0x80 ? 0 : i == 0x80 ? 0x2D41 : kOne);
-        }
-        g.kinds[EjectionSeat::kKindSeat].flags = 0xF800; // the kind's own bits: not the object's
-        g.kinds[EjectionSeat::kKindSeat].health = 1;
-        g.kinds[EjectionSeat::kKindParachute].flags = 0xF800;
-        g.kinds[EjectionSeat::kKindParachute].health = 2;
-        g.views.pilotEye = {561, 74, 9};
-        g.tables.seatMotions[0] = {0x18000, 2, 0x100};
-        g.tables.seatMotions[1] = {0x8000, 1, 0x800};
-        g.tables.aircraftTypes[1].flags = 0x10; // its pilot ejects
-        return g;
-    }();
+            GameData g;
+            // The sine's table by three steps: 0 to under 45 degrees, there its value, 1 past it.
+            for (size_t i = 0; i < g.trig.sine.size(); ++i)
+            {
+                g.trig.sine[i] = static_cast<uint16_t>(i < 0x80 ? 0 : i == 0x80 ? 0x2D41 : kOne);
+            }
+            g.kinds[EjectionSeat::kKindSeat].flags = 0xF800; // the kind's own bits: not the object's
+            g.kinds[EjectionSeat::kKindSeat].health = 1;
+            g.kinds[EjectionSeat::kKindParachute].flags = 0xF800;
+            g.kinds[EjectionSeat::kKindParachute].health = 2;
+            g.views.pilotEye = {561, 74, 9};
+            g.tables.seatMotions[0] = {0x18000, 2, 0x100};
+            g.tables.seatMotions[1] = {0x8000, 1, 0x800};
+            g.tables.aircraftTypes[1].flags = 0x10; // its pilot ejects
+            return g;
+        }());
     return game;
 }
 
