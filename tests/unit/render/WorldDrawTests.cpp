@@ -517,6 +517,62 @@ TEST_CASE("primitives: how the smooth driver draws each call")
     CHECK(smoothLook(p).shape == SmoothShape::Lines);
     p.kind = PrimitiveKind::Text;
     CHECK(smoothLook(p).shape == SmoothShape::None);
+
+    // A view centred across but not down: its polygons, polylines and points unmoved, its lines and smoke moved.
+    p.centreX = 320;
+    p.centreY = 231;
+    p.points = square;
+    for (const PrimitiveKind kind : {PrimitiveKind::Polygon, PrimitiveKind::SmoothPolygon, PrimitiveKind::Polyline,
+                                     PrimitiveKind::Point, PrimitiveKind::Marker})
+    {
+        p.kind = kind;
+        CHECK(smoothLook(p).offsetY == 0);
+    }
+    for (const PrimitiveKind kind : {PrimitiveKind::SmokePolygon, PrimitiveKind::Line})
+    {
+        p.kind = kind;
+        CHECK(smoothLook(p).offsetY == -9);
+    }
+    p.centreX = 321;
+    p.kind = PrimitiveKind::Polygon;
+    CHECK(smoothLook(p).offsetY == -9);
+
+    // The fan's middle: its corners' box's centre, after the first corner is left out.
+    const std::array<Corner, 4> fan{Corner{-7, 0}, Corner{-7, 9}, Corner{20, 3}, Corner{-7, -4}};
+    p.points = fan;
+    p.kind = PrimitiveKind::SmokePolygon;
+    look = smoothLook(p);
+    CHECK(look.first == 1);
+    CHECK(look.centre.x == 6);
+    CHECK(look.centre.y == 2);
+}
+
+TEST_CASE(
+    "primitives: the smooth driver's stipples: a new pattern set at once, the remembered one moved by a cached one")
+{
+    SmoothStipples s;
+    const uint64_t a = 0x1111111111111111u;
+    const uint64_t b = 0x2222222222222222u;
+    const uint64_t c = 0x3333333333333333u;
+    CHECK(s.use(a) == a);
+    CHECK(s.use(b) == b); // new: set, the remembered place still a's
+    CHECK(s.use(a) == b); // a's place is the remembered one: not set again, b's stipple stays (the slip)
+    CHECK(s.use(b) == b);
+    CHECK(s.use(c) == c);
+    CHECK(s.use(b) == c); // b's place is the remembered one now: c's stipple stays
+    CHECK(s.use(a) == a); // a's place 0: moved
+    // 16 places, then each new one in the last place, never found again.
+    for (uint64_t i = 0; i < 20; ++i)
+    {
+        CHECK(s.use(0x100 + i) == 0x100 + i);
+    }
+    const std::array<uint8_t, 128> mask = SmoothStipples::mask(0x0807060504030201u);
+    CHECK(mask[0] == 1);
+    CHECK(mask[3] == 1);
+    CHECK(mask[4] == 2);
+    CHECK(mask[31] == 8);
+    CHECK(mask[32] == 1);
+    CHECK(mask[127] == 8);
 }
 
 TEST_CASE("world drawing: the map's blocks kept apart, read once each")

@@ -76,8 +76,8 @@ constexpr TraceFieldSpec kClearFields[] = {REBORN_STATE_FIELDS, {"screen", Trace
 constexpr TraceFieldSpec kStampFields[] = {
     REBORN_STATE_FIELDS, {"a", TraceType::I32, 4}, {"b", TraceType::I32, 4}, {"c", TraceType::I32, 4}};
 constexpr TraceFieldSpec kSmoothPoint[] = {{"x", TraceType::I16, 2}, {"y", TraceType::I16, 2}, {"c", TraceType::U8, 1}};
-constexpr TraceFieldSpec kPolylineFields[] = {REBORN_STATE_FIELDS, {"colour", TraceType::U8, 1},
-                                              {"closed", TraceType::I32, 4}};
+constexpr TraceFieldSpec kPolylineFields[] = {
+    REBORN_STATE_FIELDS, {"colour", TraceType::U8, 1}, {"closed", TraceType::I32, 4}};
 #undef REBORN_STATE_FIELDS
 
 constexpr data::FrameKindSpec kKinds[] = {
@@ -148,7 +148,7 @@ Primitive Painter::state(PrimitiveKind kind) const
 }
 
 void Painter::addPolygon(PrimitiveKind kind, int32_t count, std::span<const Corner> corners,
-                         std::span<const uint8_t> colours)
+                         std::span<const uint8_t> colours, size_t known)
 {
     if (sink_ == nullptr)
     {
@@ -169,6 +169,7 @@ void Painter::addPolygon(PrimitiveKind kind, int32_t count, std::span<const Corn
     if (kind == PrimitiveKind::SmoothPolygon)
     {
         p.colours = colours.first(p.points.size() < colours.size() ? p.points.size() : colours.size());
+        p.knownColours = known < p.colours.size() ? known : p.colours.size();
     }
     sink_->add(p);
 }
@@ -178,7 +179,7 @@ void Painter::polygon(int32_t count, std::span<const Corner> corners)
     // The smooth driver draws a polygon after the smoke's flag as the smoke's fan, and clears the flag; its software
     // fallback draws it as any polygon and leaves the flag set.
     const bool smoke = driver_ == PaintDriver::Smooth && smokeMarked_;
-    addPolygon(smoke ? PrimitiveKind::SmokePolygon : PrimitiveKind::Polygon, count, corners, {});
+    addPolygon(smoke ? PrimitiveKind::SmokePolygon : PrimitiveKind::Polygon, count, corners, {}, 0);
     if (smoke)
     {
         smokeMarked_ = false;
@@ -189,11 +190,12 @@ void Painter::polygon(int32_t count, std::span<const Corner> corners)
     }
 }
 
-void Painter::smoothPolygon(int32_t count, std::span<const Corner> corners, std::span<const uint8_t> colours)
+void Painter::smoothPolygon(int32_t count, std::span<const Corner> corners, std::span<const uint8_t> colours,
+                            size_t known)
 {
     // The software routines (the fallback, and the software driver's own slot) fill it as a polygon in the colour set.
     addPolygon(driver_ == PaintDriver::Smooth ? PrimitiveKind::SmoothPolygon : PrimitiveKind::Polygon, count, corners,
-               colours);
+               colours, known);
     if (drawn())
     {
         raster_.polygon(count, corners);
@@ -387,6 +389,15 @@ SmoothLook smoothLook(const Primitive& p)
     SmoothLook look;
     look.offsetX = int32_t{p.centreX} - kHalfWidth;
     look.offsetY = int32_t{p.centreY} - kHalfHeight;
+    // The polygons (but the smoke's fan), the shaded ones, the polylines, the points and the markers are moved only
+    // when the view centre's x is not the window's middle: a view centred across but not down (an outside view above
+    // the status line) has them drawn unmoved down, its lines and smoke moved (the original's slip).
+    const bool movedByX = p.kind == PrimitiveKind::SmokePolygon || p.kind == PrimitiveKind::Line ||
+                          p.kind == PrimitiveKind::LineUnclipped || p.centreX != kHalfWidth;
+    if (!movedByX)
+    {
+        look.offsetY = 0;
+    }
     switch (p.kind)
     {
     case PrimitiveKind::Polygon:
@@ -413,6 +424,19 @@ SmoothLook smoothLook(const Primitive& p)
         {
             look.shape = SmoothShape::Fan;
             look.blend = true;
+            const std::span<const Corner> drawn = c.subspan(look.first);
+            int32_t left = drawn[0].x;
+            int32_t right = drawn[0].x;
+            int32_t top = drawn[0].y;
+            int32_t bottom = drawn[0].y;
+            for (const Corner& corner : drawn)
+            {
+                left = corner.x < left ? corner.x : left;
+                right = corner.x > right ? corner.x : right;
+                top = corner.y < top ? corner.y : top;
+                bottom = corner.y > bottom ? corner.y : bottom;
+            }
+            look.centre = Corner{static_cast<int16_t>((left + right) / 2), static_cast<int16_t>((top + bottom) / 2)};
             return look;
         }
         look.shape = SmoothShape::Polygon;
@@ -474,6 +498,46 @@ SmoothLook smoothLook(const Primitive& p)
     default:
         return look;
     }
+}
+
+uint64_t SmoothStipples::use(uint64_t pattern)
+{
+    for (size_t i = 0; i < count_; ++i)
+    {
+        if (cache_[i] == pattern)
+        {
+            if (i != current_)
+            {
+                inEffect_ = pattern;
+                current_ = i;
+            }
+            return inEffect_;
+        }
+    }
+    cache_[count_] = pattern;
+    inEffect_ = pattern;
+    if (count_ < kCached)
+    {
+        ++count_;
+    }
+    return inEffect_;
+}
+
+std::array<uint8_t, 128> SmoothStipples::mask(uint64_t pattern)
+{
+    std::array<uint8_t, 128> out{};
+    size_t at = 0;
+    for (size_t repeat = 0; repeat < 4; ++repeat)
+    {
+        for (size_t row = 0; row < 8; ++row)
+        {
+            for (size_t column = 0; column < 4; ++column)
+            {
+                out[at++] = static_cast<uint8_t>(pattern >> (8 * row));
+            }
+        }
+    }
+    return out;
 }
 
 Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>& corners)

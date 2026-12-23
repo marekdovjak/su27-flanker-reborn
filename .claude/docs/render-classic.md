@@ -19,7 +19,7 @@ pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it 
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
 cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth's picture (M6f steps 6 and
+(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth's picture (M6f step
 7). Classic smooth's primitives are built (M6f step 5, 2026-12-23): the scene's choices under the original's OpenGL
 driver and the driver's look of each call ("Classic smooth: the original's OpenGL driver").
 
@@ -75,7 +75,7 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/Shading.h`, `src/render/classic/Shading.cpp` — a ramp's shade, a colour word flat and lit as frame
   indices (the ramp and brightness from `scene`'s `ModelColours`).
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
-  `tests/unit/fsimcode/ShadingOriginalTests.cpp` — against the
+  `tests/unit/fsimcode/ShadingOriginalTests.cpp`, `tests/unit/fsimcode/SmoothOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
   "The pictures' ratchet").
@@ -644,12 +644,25 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
 `Stamp` (the map and the clock, "A flight's pictures") are written by `FlightPictures` itself. So a picture of this
 program is written as a frame and compared item by item.
 
+The painter draws through one of three tables of routines (`PaintDriver`): the software driver's (classic flat, the
+default), the smooth one's (`Smooth`: every call recorded, none rasterised) and the smooth one's fallback in the
+cockpit view (`SmoothSoftware`: rasterised as the software driver draws, the scene's choices the smooth ones).
+`WorldDraw` makes the smooth driver's choices whenever the painter's driver is not the software one ("Classic smooth").
+Under `Smooth` the calls the software splits are recorded whole and the driver's own ones are kinds of their own:
+`polygon.smooth` (a colour at each corner, slot 11), `polygon.smoke` (a polygon after the smoke's flag), `polyline`
+(one call, its closing argument), `marker` and `point` (one per point); `framePrimitiveKinds(true)` gives classic
+flat's kinds and these after them, so classic flat's frames are as before. `smoothLook` says how the driver draws each
+(its shape, the palette's entry, the alpha, the stipple, the corners drawn, the move, the fan's middle) and
+`SmoothStipples` which stipple a fill-6 polygon gets: what step 7 hands to GL.
+
 ## Classic smooth: the original's OpenGL driver
 
 **Read** 2026-12-23 (the original's OpenGL 1.1 driver, "Smooth Shading", and the scene's code that decides by the
-driver); **planned**: M6f (`roadmap-plan.md`). The same 3D pipeline and draw list hand the same 2D primitives to
-another table of drawing routines; what differs is where the scene asks the driver for something else, and how the
-routines draw.
+driver); its primitives **built and verified** 2026-12-23 (M6f step 5: the scene's choices and the driver's look of
+each call, against the original's own routines, "Tests"; the way it is verified, option (d), Marek's 2026-12-23,
+`decisions.md`); its picture **planned** (M6f step 7, `roadmap-plan.md`: checked by the GL tests' captures and by eye,
+no references of the original). The same 3D pipeline and draw list hand the same 2D primitives to another table of drawing
+routines; what differs is where the scene asks the driver for something else, and how the routines draw.
 
 - **The frame**: 640 x 480, an orthographic projection with y down and the view's centre at the middle (its scale 639
   units over 640 pixels across, 479 over 480 down: the vertices drift from the pixels' edges at the sides to their
@@ -667,23 +680,41 @@ routines draw.
   is drawn, its alpha the count of set bits in the pattern's first two bytes times 17 (all 16 set: 16, a slip), the
   second colour of the two-colour patterns not used; fill mode 6 (only the models' shadows ask for it) a polygon
   stipple of the 8 pattern bytes repeated to 32 x 32 (anchored at the window's bottom left, the software's 8 x 8
-  patterns at the top). A first corner on the line of its neighbours is dropped. A polygon wholly beyond one side of
-  the screen is skipped.
+  patterns at the top). The stipples are cached (16 places, then each new pattern in the last place): a new pattern
+  is set at once, a cached one only when its place is not the one remembered as current, and only a cached pattern
+  moves that one; so after a new pattern a polygon of the remembered one is drawn with the new one's stipple (a slip;
+  `SmoothStipples`, the state lasting the whole run). The first corner is dropped when it lies on its neighbours'
+  column (the second's x the first's and the last's the second's), else when on their row (the same by y). A polygon
+  whose corners all lie beyond one side of the window (relative to the view centre: x below -320 or above 320, y
+  below -240 or above 240) is skipped; so are a shaded polygon and a polyline.
+- **Where the calls are moved**: to the window's middle by the view centre less (320, 240); but the polygons (not the
+  smoke's fan), the shaded polygons, the polylines, the points and the markers are moved only when the view centre's x
+  is not 320, so a view centred across but not down (an outside view above the status line: its centre's y 231) has
+  them drawn 9 pixels off its lines and its smoke (a slip); a span is placed as given.
 - **A polygon with a colour at each corner** (smooth shading), which the scene asks for only under this driver:
   - **the sky's and the ground's bands**: each band whose horizon is on the screen gets the next band's colour at the
     two corners of its new boundary and its own at the others (the software dithers between the band's two colours);
     a band that fills the screen, or below the horizon with no next colour, is flat;
-  - **the terrain's meshes**: over the faces drawn, the least and the most style colour and the least and the most of
-    each corner's third coordinate (its height, it seems); a corner's colour the least colour plus its height's share
-    of the colours' span (a floating-point product, truncated), a corner at height 0 the face's own colour; all one
-    colour: flat (the software draws the style's two colours dithered);
-  - **the models' lit faces** whose last two indices are equal, lit and at the detail that allows it: each corner shaded
-    by its vertex's normal (the engine's light, quantised onto the palette's ramps), flat when every corner comes out
-    the same. The corners' colours follow the polygon's corners before clipping (a slip: after a clip they no longer
-    match the corners).
+  - **the terrain's meshes**: a first pass over the faces the mesh draws (the near ones only when they face the eye),
+    of those whose clipped polygon has a corner, the least and the most style colour and the least and the most of
+    each corner's height (the vertex's third coordinate in the file; -1 the start of both, so a least of -1 stays
+    when no height is below it); a corner's colour the least colour plus the low byte of its height's share of the
+    colours' span (`float(colours) / float(heights)` times the height above the least, truncated by `_ftol`: a span
+    of 0 heights gives the indefinite integer, its low byte 0), a corner at height 0 the face's own colour, the
+    corners the clipper adds the last one's colour; all one colour: flat in fill 0 (the software draws the style's
+    two colours dithered);
+  - **the models' smooth faces** (kinds 2 and 4 whose last two indices are equal; those of 2 corners or fewer are not
+    drawn under this driver): the corners but the repeated last; unlit, flat; lit, each corner shaded by its normal,
+    the vertex after the corner's (negated when the face is seen from behind), normalised by `core`'s fixed-point
+    normalisation, through the same shading as a flat face; flat in fill 0 when every corner comes out the same. The
+    corners' colours follow the polygon's corners before clipping: a clipped face of more corners than its own reads
+    the colours earlier faces left in their place (a slip; kept here by depth, not compared).
   Under the software driver (the cockpit's fallback) such a polygon is drawn flat in the colour last set.
-- **Smoke**: a fan from the puff's box's centre (opaque) to its octagon's corners (transparent), smoothly blended (the
-  software draws the octagon in a pattern).
+- **Smoke**: a fan from the puff's box's centre (each sum of its sides halved toward 0, the dropped first corner left
+  out) to its octagon's corners (transparent) and back to the first, opaque at the centre, smoothly blended (the
+  software draws the octagon in a pattern). The puff sets the driver's smoke flag under every driver; only this
+  driver's polygon outside the fallback clears it, so a puff drawn in the cockpit view leaves it for the first
+  polygon of the next outside view (`Painter::setSmokeMarked` carries it).
 - **Lines, points, symbols, text**: lines in their colour without the software's clipping (the scissor only where the
   cockpit's flag sets it), a thick line by the line width; a polyline open whatever its closing argument; points 2
   pixels wide, a symbol drawn as such a point; a marker and a span 10 entries further in the palette than
@@ -691,8 +722,11 @@ routines draw.
   that position is outside the view); text by the font's bitmaps, the status line's band blended grey under a long
   text; the sun's picture as points in its colours at its first drawing (kept so after), the other pictures not shown.
 - **Other choices the scene makes under it**, which then stay in the software fallback too: the sky flat without
-  dither, the shadows solid (fill mode 6 is solid in software), the terrain's map polygons cut convex (the polygon must
-  be).
+  dither (fill 0 for a band that fills the view), the shadows solid (fill mode 6 is solid in software), the terrain's
+  map polygons cut convex as their tiles are read (the polygon must be; **not built**: about 5 KB of floating-point
+  code, left for step 7). The models' faces go through the driver's polygon routine, the software driver's own
+  polygon routine under it: the same either way. A band's next colour after the last is `FSIM.LBB`'s record after the
+  table (all zeros in SCE 1.5, `PictureTables::skyBands`).
 - **What can be compared exactly**: the routines' calls, their arguments (the corners, the corners' colours, the
   colour, the fill mode, the pattern, the alpha), the state and the palette at each; the RGB each vertex gets. **Not
   exactly**: the pixels, which depend on the OpenGL implementation (the edges' and the lines' rules, how a polygon of
@@ -746,7 +780,27 @@ routines draw.
   pixel (an aircraft only), nothing past its draw distance, the cockpit's subject and the objects on the ground left
   out; a colour word shaded flat by the ambient and its ramp, grey, self-lit, the scene's blinking slot, a face not
   drawn; a patterned face transparent, of one colour and of two; a part drawn and hidden by its slot's bit (inverted or
-  not); the shadow by day only, black in the shadow's pattern.
+  not); the shadow by day only, black in the shadow's pattern (fill 6 under the smooth driver); a smooth face shaded
+  by its corners' normals, flat when they agree or unlit; the smoke's puffs as fans.
+- `tests/unit/render/WorldDrawTests.cpp` also, every platform: the smooth driver's kinds and records, its calls not
+  rasterised and its fallback's rasterised, `smoothLook` on each kind (the alpha, the stipple, the dropped corner, the
+  skip, the entries, the move and its slip, the fan's middle), `SmoothStipples`' slip, the bands' next colours.
+- `tests/unit/fsimcode/SmoothOriginalTests.cpp` (Windows x86 with MSVC and the game folder, in `unit-original-math`):
+  the original's scene routines run from the player's `FSIM.LBB` with its driver's mode the OpenGL one (8) or the
+  software one (1), its table of drawing routines caught by the test (every call, its arguments, the colour, the
+  second colour, the fill, the pattern, a smooth polygon's corners' colours, the smoke's flag), their draw items sorted
+  and drawn by the original's own routines, against `WorldDraw` under `PaintDriver::Smooth` or `Software`, call by
+  call. **Verified** 2026-12-23, no difference: the sky (`Sky_draw`, 99,792 random views; 1.33 million calls),
+  meshes (`TerrainMesh_draw`, 58,079 random meshes in random frames, near and far, projected or clipped; 393,000
+  calls), the models with their parts and shadows (`DrawModel` as `ModelItem_draw` calls it, 59,895 random poses of
+  every kind of `SHPLIB.LBB`, with state words, lit and not; 2.63 million calls of every kind; 728 smooth faces'
+  colours read past their own, not compared), the smoke's puffs (`SmokeItem_draw`, 200,000; the flag cleared by the
+  smooth driver only). A scene where this program meets a division fault or reads past its data is not run in the
+  original (a fault in a routine with its own frame of exceptions ends the process: the system does not unwind a
+  handler in a mapped image); 2,234 of them. And the driver's own routines (`Gl_polygon` with its smoke fan,
+  `Gl_smoothPoly`, `Gl_line`, `Gl_polyline`, `Gl_point`, `Gl_marker`, `Gl_span`; their GL imports caught: each
+  `glBegin` .. `glEnd` with its vertices, colours and GL's state) against `smoothLook` and `SmoothStipples`: 400,000
+  random calls, no difference (845 of them stippled with another pattern's stipple). About 2 minutes in Release.
 - `tests/unit/render/WorldDrawGameTests.cpp` (the desktop, with the game and the reference frames): every frame of both
   runs of the six flights drawn from its own recorded inputs: the camera's scale and half sizes, the glare, and our
   primitives found among the recorded world's, each depth's as a block in the depths' order (inside a block in any

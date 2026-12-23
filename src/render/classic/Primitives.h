@@ -73,9 +73,12 @@ struct Primitive
     uint16_t head = 0;
     uint32_t size = 0;
     uint32_t hash = 0;
-    std::span<const Corner> points; // a polygon's corners, a polyline's points (valid only during the call)
+    std::span<const Corner> points;   // a polygon's corners, a polyline's points (valid only during the call)
     std::span<const uint8_t> colours; // a smooth polygon's: each corner's engine colour (valid only during the call)
-    int32_t closed = 0;               // a polyline's closing argument
+    // Of them, those the scene wrote for this polygon; the rest the driver reads from what was left in their room (a
+    // model's clipped smooth face of more corners than its own: the original's slip).
+    size_t knownColours = 0;
+    int32_t closed = 0; // a polyline's closing argument
     // A text's count as given, its font (the frames' number), the font's height and hash, its characters.
     int32_t count = 0;
     uint8_t font = 0;
@@ -132,8 +135,9 @@ public:
 
     void polygon(int32_t count, std::span<const Corner> corners);
     // A polygon with a colour (an engine colour: the palette's entry less the colour base) at each corner (slot 11):
-    // the software routines draw it in the colour set, as a polygon.
-    void smoothPolygon(int32_t count, std::span<const Corner> corners, std::span<const uint8_t> colours);
+    // the software routines draw it in the colour set, as a polygon. `known` of the colours are the polygon's own.
+    void smoothPolygon(int32_t count, std::span<const Corner> corners, std::span<const uint8_t> colours,
+                       size_t known = ~size_t{0});
     void lineClipped(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
     // A polyline (slot 2): count - 1 clipped lines, and the last point back to the first when closed; each line
     // drawn and recorded as a clipped line.
@@ -183,7 +187,7 @@ private:
         return driver_ != PaintDriver::Smooth;
     }
     void addPolygon(PrimitiveKind kind, int32_t count, std::span<const Corner> corners,
-                    std::span<const uint8_t> colours);
+                    std::span<const uint8_t> colours, size_t known);
 
     Rasteriser& raster_;
     PrimitiveSink* sink_;
@@ -197,11 +201,11 @@ private:
 // driver"), in the window's 640 x 480 frame whose origin is its middle: what step 7 hands to GL.
 enum class SmoothShape : uint8_t
 {
-    None,      // nothing drawn: a polygon or polyline wholly beyond one side of the screen, a kind it does not draw here
-    Polygon,   // one colour: opaque, stippled or blended
-    Shaded,    // a colour at each corner, smoothly shaded
-    Fan,       // the smoke's fan: its box's centre opaque, its corners transparent, in one colour
-    Lines,     // a line
+    None,    // nothing drawn: a polygon or polyline wholly beyond one side of the screen, a kind it does not draw here
+    Polygon, // one colour: opaque, stippled or blended
+    Shaded,  // a colour at each corner, smoothly shaded
+    Fan,     // the smoke's fan: its box's centre opaque, its corners transparent, in one colour
+    Lines,   // a line
     LineStrip, // a polyline: open, whatever its closing argument
     Points,    // points 2 pixels wide (a points call) or 1 (a marker, a pixel)
 };
@@ -224,10 +228,34 @@ struct SmoothLook
     // Where they are moved: the view centre less the window's middle (a span's pixel: none, its x and y as given).
     int32_t offsetX = 0;
     int32_t offsetY = 0;
+    // The fan's middle, before the move: its corners' box's centre (each sum halved toward 0), the first vertex; the
+    // corners follow, then the first of them again.
+    Corner centre{};
 };
 
 // The driver's choice for a primitive recorded under PaintDriver::Smooth.
 SmoothLook smoothLook(const Primitive& primitive);
+
+// The stipple the driver draws a fill-6 polygon with: its cache of the patterns it made into stipples (16, then the
+// last place taken by each new one) and the one it set last. A pattern not cached is set at once; a cached one only
+// when its place is not the one remembered as current, which only a cached pattern moves: so after a new pattern the
+// remembered one can be another, and a polygon of that one is drawn with the new pattern's stipple (the original's
+// slip). The state lasts the whole run (the cockpit's fallback and the software driver leave it).
+class SmoothStipples
+{
+public:
+    // The pattern (its 8 bytes, the first lowest) whose stipple a fill-6 polygon of `pattern` is drawn with.
+    uint64_t use(uint64_t pattern);
+    // Its 32 x 32 stipple, as the driver hands it to GL: each row 4 x the pattern's byte of the row & 7, 4 x over.
+    static std::array<uint8_t, 128> mask(uint64_t pattern);
+
+private:
+    static constexpr size_t kCached = 16;
+    std::array<uint64_t, kCached + 1> cache_{};
+    size_t count_ = 0;
+    size_t current_ = 0;
+    uint64_t inEffect_ = 0;
+};
 
 // A primitive of the scene's 2D overlay as the recorder sees the item's call (before it is drawn: a symbol's rows
 // hashed as its drawing will lay them); a polygon's corners put into `corners`.

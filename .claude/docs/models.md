@@ -141,7 +141,7 @@ In `FSIM.LBB` (**read**; **verified** 2026-12-19 by reading the developer's file
 | Table | Address in SCE 1.5 | What |
 |---|---|---|
 | the view camera's tables | `0x47BAC8` | addresses: +0 the bands, +4 the ground's styles, +`0x14` the meshes' styles (+`0x10` a table not read here) |
-| the bands | (+0) | the ground's first band and count (16 bits each), then 5 bytes a band: the level (16 bits), the colour, the second colour, the pattern. SCE 1.5: 13 of the sky, 13 of the ground, the levels falling to `0x8000`; the ground's levels are set from the altitude as the sky is drawn |
+| the bands | (+0) | the ground's first band and count (16 bits each), then 5 bytes a band: the level (16 bits), the colour, the second colour, the pattern. SCE 1.5: 13 of the sky, 13 of the ground, the levels falling to `0x8000`; the ground's levels are set from the altitude as the sky is drawn; the record after the last (all zeros in SCE 1.5) is read as the last band's next colour under the OpenGL driver (`render-classic.md` "Classic smooth") |
 | the ground's styles | (+4) | 10 of 7 bytes (the table after them ends them; the maps use 1..9): the fill mode, the colour, the second colour, the outline's colour (`0xFF`: none), the pattern, the depth (16 bits) in the draw list. Style 5 is never drawn |
 | the meshes' styles | (+`0x14`) | 17 of 4 bytes: the colour, the second colour, the pattern (16 bits): the low faces' at 0, the far faces' by the distance at 1..8, the near faces' by their number & 7 at 9..16 |
 | the colour ramps in use | `0x464830` | the address of 32 bytes: a colour's ramp (its low 5 bits) to the ramp drawn; at the start the identity of 16 twice |

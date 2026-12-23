@@ -1021,7 +1021,8 @@ void WorldDraw::drawPolygonSmooth(const data::ModelShape& shape, const data::Mod
     {
         report(WorldAnomaly::ModelData, "a smooth face clipped to more corners than the room for their colours");
     }
-    painter_->smoothPolygon(made, points(made), std::span<const uint8_t>(shade.data(), known));
+    painter_->smoothPolygon(made, points(made), std::span<const uint8_t>(shade.data(), known),
+                            static_cast<size_t>(corners));
 }
 
 // DrawModelNested: an object kind's model inside another, at detail 1.
