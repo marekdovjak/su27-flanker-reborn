@@ -78,6 +78,8 @@ None.
 
 ## Waiting for Marek
 
-- To try with a real joystick (2026-12-23, M6f step 3): the axes and buttons as SDL numbers them on Marek's stick,
-  the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back
-  (`reborn --game <folder> --mission T_FREEF.MIS` with it connected; the log names it).
+- To try with a real joystick (2026-12-23, M6f step 3): tried by Marek the same day, it flies the aircraft; on his
+  stick SDL numbers the rudder (the twist) 2 and the throttle 3, so his settings say `joystick-axes = 0 1 3 2` (the
+  default stays `0 1 2 3`); the hat is not read (the original reads none; M9). Still to try: the throttle's direction,
+  the centring by Ctrl+C, a joystick pulled out and back (`reborn --game <folder> --mission T_FREEF.MIS` with it
+  connected; the log names it).
