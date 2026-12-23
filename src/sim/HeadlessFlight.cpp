@@ -213,6 +213,68 @@ constexpr size_t kMaxScriptedKeys = 16384;
 constexpr size_t kMaxClockSteps = 1u << 20;
 // A key's control name, `key.` and its name.
 constexpr size_t kControlName = 32;
+// The joystick's readings of a trace's controls or a script, at most this many (each change of an input at a step is
+// one: a flight with a joystick of about half an hour at five changes a step).
+constexpr size_t kMaxJoystickReadings = size_t{1} << 18;
+
+// A reading of a script applied to the readings a step sees.
+void applyReading(JoystickReading& reading, const data::ScriptedJoystick& scripted)
+{
+    const int16_t value = static_cast<int16_t>(scripted.value);
+    switch (scripted.input)
+    {
+    case data::JoystickInput::X:
+        reading.x = value;
+        break;
+    case data::JoystickInput::Y:
+        reading.y = value;
+        break;
+    case data::JoystickInput::Rudder:
+        reading.rudder = value;
+        break;
+    case data::JoystickInput::Throttle:
+        reading.throttle = value;
+        break;
+    case data::JoystickInput::Buttons:
+        reading.buttons = static_cast<uint8_t>(scripted.value);
+        break;
+    }
+}
+
+int32_t readingValue(const JoystickReading& reading, data::JoystickInput input)
+{
+    switch (input)
+    {
+    case data::JoystickInput::X:
+        return reading.x;
+    case data::JoystickInput::Y:
+        return reading.y;
+    case data::JoystickInput::Rudder:
+        return reading.rudder;
+    case data::JoystickInput::Throttle:
+        return reading.throttle;
+    case data::JoystickInput::Buttons:
+        return reading.buttons;
+    }
+    return 0;
+}
+
+// The readings of a script's step 0 (the load's: the placing of the player's aircraft centres the joystick there),
+// over the axes' middle and no button.
+JoystickReading startReading(std::span<const data::ScriptedJoystick> readings)
+{
+    JoystickReading reading{data::kJoystickReadingCentre, data::kJoystickReadingCentre, data::kJoystickReadingCentre,
+                            data::kJoystickReadingCentre, 0};
+    for (const data::ScriptedJoystick& scripted : readings)
+    {
+        if (scripted.step != 0)
+        {
+            break;
+        }
+        applyReading(reading, scripted);
+    }
+    return reading;
+}
 
 // An array of T in the host's memory (T trivially destructible), empty when there is none.
 template <typename T>
@@ -237,18 +299,25 @@ std::span<T> array(FlightHost& host, size_t count)
 class HeadlessRun final : public FrameListener
 {
 public:
-    HeadlessRun(TraceRecorder* recorder, std::span<const data::ScriptedKey> keys, uint32_t steps, FlightHost* timer,
+    HeadlessRun(TraceRecorder* recorder, std::span<const data::ScriptedKey> keys,
+                std::span<const data::ScriptedJoystick> readings, uint32_t steps, FlightHost* timer,
                 FlightOutcome& outcome)
-        : recorder_(recorder), keys_(keys), steps_(steps), timer_(timer), outcome_(outcome)
+        : recorder_(recorder), keys_(keys), readings_(readings), steps_(steps), timer_(timer), outcome_(outcome)
     {
     }
 
+    // The script's keys of the next step into the key queue, its joystick's readings of the next step into those the
+    // steps see.
     void pushKeys(World& world)
     {
         for (; nextKey_ < keys_.size() && keys_[nextKey_].step <= done; ++nextKey_)
         {
             const data::ScriptedKey& key = keys_[nextKey_];
             world.keyQueue.push(key.pressed ? key.code : static_cast<uint8_t>(key.code | kKeyReleased));
+        }
+        for (; nextReading_ < readings_.size() && readings_[nextReading_].step <= done; ++nextReading_)
+        {
+            applyReading(world.input.joystick, readings_[nextReading_]);
         }
     }
 
@@ -306,10 +375,12 @@ public:
 private:
     TraceRecorder* recorder_;
     std::span<const data::ScriptedKey> keys_;
+    std::span<const data::ScriptedJoystick> readings_;
     uint32_t steps_;
     FlightHost* timer_;
     FlightOutcome& outcome_;
     size_t nextKey_ = 0;
+    size_t nextReading_ = 0;
     uint64_t mark_ = 0;
 };
 
@@ -342,6 +413,115 @@ std::span<data::TraceControl> keyControls(FlightHost& host, std::span<const data
         controls[i] = data::TraceControl{keys[i].step, std::string_view(name, length), keys[i].pressed ? 1 : 0};
     }
     return controls;
+}
+
+// The joystick's readings as the trace's controls (`joy.<input>`).
+std::span<data::TraceControl> joystickControls(FlightHost& host, std::span<const data::ScriptedJoystick> readings)
+{
+    const std::span<data::TraceControl> controls = array<data::TraceControl>(host, readings.size());
+    if (controls.size() != readings.size())
+    {
+        return {};
+    }
+    for (size_t i = 0; i < readings.size(); ++i)
+    {
+        controls[i] =
+            data::TraceControl{readings[i].step, data::traceJoystickName(readings[i].input), readings[i].value};
+    }
+    return controls;
+}
+
+// Two lists of controls by their step into one, the first's first within a step; empty when there is no memory for it
+// (and both are not empty).
+std::span<data::TraceControl> mergeControls(FlightHost& host, std::span<const data::TraceControl> first,
+                                            std::span<const data::TraceControl> second)
+{
+    const std::span<data::TraceControl> all = array<data::TraceControl>(host, first.size() + second.size());
+    if (all.size() != first.size() + second.size())
+    {
+        return {};
+    }
+    size_t a = 0;
+    size_t b = 0;
+    for (data::TraceControl& control : all)
+    {
+        const bool fromFirst = b == second.size() || (a < first.size() && first[a].step <= second[b].step);
+        control = fromFirst ? first[a++] : second[b++];
+    }
+    return all;
+}
+
+// The head's words of a device: `x y`, then `throttle` and `rudder` when it has them.
+void writeDevice(Line& line, const JoystickDevice& device)
+{
+    line << std::string_view("x y");
+    if (device.throttle)
+    {
+        line << std::string_view(" throttle");
+    }
+    if (device.rudder)
+    {
+        line << std::string_view(" rudder");
+    }
+}
+
+// A device of the head's words; nothing for others.
+std::optional<JoystickDevice> readDevice(std::string_view words)
+{
+    JoystickDevice device{true, false, false};
+    bool x = false;
+    bool y = false;
+    size_t at = 0;
+    while (at < words.size())
+    {
+        size_t end = words.find(' ', at);
+        if (end == std::string_view::npos)
+        {
+            end = words.size();
+        }
+        const std::string_view word = words.substr(at, end - at);
+        bool& seen = word == "x" ? x : word == "y" ? y : word == "throttle" ? device.throttle : device.rudder;
+        if ((word != "x" && word != "y" && word != "throttle" && word != "rudder") || seen)
+        {
+            return std::nullopt;
+        }
+        seen = true;
+        at = end + 1;
+    }
+    if (!x || !y)
+    {
+        return std::nullopt;
+    }
+    return device;
+}
+
+void writeHex(Line& line, std::span<const uint8_t> bytes)
+{
+    constexpr std::string_view kDigits = "0123456789abcdef";
+    for (const uint8_t byte : bytes)
+    {
+        line << kDigits.substr(byte >> 4, 1) << kDigits.substr(byte & 0xF, 1);
+    }
+}
+
+std::optional<std::array<uint8_t, data::kJoystickCalibrationSize>> readHex(std::string_view text)
+{
+    std::array<uint8_t, data::kJoystickCalibrationSize> bytes{};
+    if (text.size() != 2 * bytes.size())
+    {
+        return std::nullopt;
+    }
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        const char c = text[i];
+        const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        if (digit < 0)
+        {
+            return std::nullopt;
+        }
+        bytes[i / 2] = static_cast<uint8_t>(bytes[i / 2] << 4 | digit);
+    }
+    return bytes;
 }
 
 FlightOutcome failed(FlightOutcome outcome)
@@ -384,6 +564,7 @@ struct FlightRun::Parts
 
     void picture(FrameEnd end);
     bool frameEnded(FrameEnd end);
+    bool chooseJoystick();
     bool quitFirst();
     FlightOutcome failed()
     {
@@ -405,6 +586,10 @@ struct FlightRun::Parts
     Made<data::TraceReader> clockTrace;
     std::span<data::TraceControl> controls;
     std::span<data::ScriptedKey> scriptedKeys;
+    std::span<data::ScriptedJoystick> joystickReadings; // the script's or the controls' trace's
+    JoystickSetup joystick;
+    Line joystickDevice;
+    Line joystickCalibration;
     std::span<int64_t> stepTimes;
     Made<GroundStore> groundStore; // before the world: it outlives the world's objects in it
     Made<AiStore> aiStore;         // the same
@@ -441,7 +626,83 @@ struct FlightRun::Parts
     std::span<WindowKey> windowKeys;
     size_t windowKeyCount = 0;
     bool windowKeysCut = false;
+
+    // The window's joystick's readings kept for the head (sim.md "The joystick"): each change at its step, the index
+    // of each input's latest (a change in the same step overwrites it).
+    std::span<data::ScriptedJoystick> windowReadings;
+    size_t windowReadingCount = 0;
+    bool windowReadingsCut = false;
+    std::array<size_t, data::kJoystickInputs> latestReading{};
+    JoystickReading windowKept;
 };
+
+// The flight's joystick (sim.md "The joystick"): the controls' trace's own, a script's, or the window's device as the
+// setup says, with the program's calibration; whether it reads the controls by the original's rule. False (logged)
+// when the controls' trace's joystick does not read.
+bool FlightRun::Parts::chooseJoystick()
+{
+    joystick = {};
+    if (!setup.controls.empty())
+    {
+        const std::optional<std::string_view> device = controlsTrace->property(data::kTraceJoystick);
+        if (!device)
+        {
+            return true;
+        }
+        const std::optional<std::string_view> hex = controlsTrace->property(data::kTraceJoystickCalibration);
+        const std::optional<JoystickDevice> read = readDevice(*device);
+        const auto bytes = hex ? readHex(*hex) : std::nullopt;
+        const auto calibration = bytes ? data::readJoystickCalibration(*bytes) : std::nullopt;
+        if (!read || !calibration)
+        {
+            host.log((Line() << setup.controlsPath << std::string_view(": its joystick ('") << *device
+                             << std::string_view("' and its calibration) does not read"))
+                         .view());
+            return false;
+        }
+        joystick = {true, *read, *calibration};
+        return true;
+    }
+    JoystickUse use = setup.joystickUse;
+    if (!joystickReadings.empty())
+    {
+        // A script is a joystick that answers, with the axes it names.
+        joystick.device.present = true;
+        for (const data::ScriptedJoystick& reading : joystickReadings)
+        {
+            joystick.device.throttle |= reading.input == data::JoystickInput::Throttle;
+            joystick.device.rudder |= reading.input == data::JoystickInput::Rudder;
+        }
+        use = JoystickUse::On;
+    }
+    else
+    {
+        joystick.device = setup.windowJoystick;
+    }
+    const bool wanted = use == JoystickUse::On || (use == JoystickUse::Game && game->flyWithJoystick);
+    if (!joystick.device.present || !wanted)
+    {
+        return true;
+    }
+    if (setup.joystickCalibration.empty())
+    {
+        joystick.calibration = data::defaultJoystickCalibration();
+    }
+    else if (const auto calibration = data::readJoystickCalibration(setup.joystickCalibration))
+    {
+        joystick.calibration = *calibration;
+    }
+    else
+    {
+        host.log((Line() << setup.joystickCalibrationPath << std::string_view(": not ")
+                         << static_cast<uint64_t>(data::kJoystickCalibrationSize)
+                         << std::string_view(" bytes: the joystick does not read the controls (as the original)"))
+                     .view());
+        return true;
+    }
+    joystick.selected = true;
+    return true;
+}
 
 // A picture after a frame that went on: drawn, then its end (the time of day; the palette).
 void FlightRun::Parts::picture(FrameEnd end)
@@ -617,8 +878,8 @@ bool FlightRun::open()
     }
     const bool isTrack = p.isTrack;
 
-    // The scripted controls: another trace's (a mission flown by a script; version 1 knows only keys, each a key of
-    // the frame before its step) or a key script.
+    // The scripted controls: another trace's (a mission flown by a script: its keys, each a key of the frame before
+    // its step, and its joystick's readings) or a key script and a joystick script.
     if (!p.controlsTrace.make(host) || !p.clockTrace.make(host))
     {
         logNoMemory(host);
@@ -636,27 +897,65 @@ bool FlightRun::open()
             return false;
         }
         const uint32_t count = p.controlsTrace->controlCount();
-        if (count > kMaxScriptedKeys)
+        if (count > kMaxScriptedKeys + kMaxJoystickReadings)
         {
             host.log((Line() << setup.controlsPath << std::string_view(": more than ")
-                             << static_cast<uint64_t>(kMaxScriptedKeys) << std::string_view(" scripted controls"))
+                             << static_cast<uint64_t>(kMaxScriptedKeys + kMaxJoystickReadings)
+                             << std::string_view(" scripted controls"))
                          .view());
             p.failed();
             return false;
         }
         p.controls = array<data::TraceControl>(host, count);
-        p.scriptedKeys = array<data::ScriptedKey>(host, count);
-        if (p.controls.size() != count || p.scriptedKeys.size() != count)
+        uint32_t keyCount = 0;
+        uint32_t readingCount = 0;
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            const bool joystick = p.controlsTrace->control(i).control.substr(0, data::kTraceJoystickPrefix.size()) ==
+                                  data::kTraceJoystickPrefix;
+            keyCount += joystick ? 0u : 1u;
+            readingCount += joystick ? 1u : 0u;
+        }
+        if (keyCount > kMaxScriptedKeys || readingCount > kMaxJoystickReadings)
+        {
+            host.log((Line() << setup.controlsPath << std::string_view(": more than ")
+                             << static_cast<uint64_t>(kMaxScriptedKeys) << std::string_view(" keys or ")
+                             << static_cast<uint64_t>(kMaxJoystickReadings)
+                             << std::string_view(" joystick readings in its scripted controls"))
+                         .view());
+            p.failed();
+            return false;
+        }
+        p.scriptedKeys = array<data::ScriptedKey>(host, keyCount);
+        p.joystickReadings = array<data::ScriptedJoystick>(host, readingCount);
+        if (p.controls.size() != count || p.scriptedKeys.size() != keyCount ||
+            p.joystickReadings.size() != readingCount)
         {
             logNoMemory(host);
             p.failed();
             return false;
         }
+        size_t keyAt = 0;
+        size_t readingAt = 0;
         for (uint32_t i = 0; i < count; ++i)
         {
             const data::TraceControl control = p.controlsTrace->control(i);
             p.controls[i] = control;
             const std::string_view controlName = control.control;
+            if (const std::optional<data::JoystickInput> input = data::traceJoystickInput(controlName))
+            {
+                if (control.value < 0 || control.value > data::joystickInputMost(*input))
+                {
+                    host.log((Line() << setup.controlsPath << std::string_view(": the scripted control ") << controlName
+                                     << std::string_view(" = ") << control.value
+                                     << std::string_view(" is no joystick's reading"))
+                                 .view());
+                    p.failed();
+                    return false;
+                }
+                p.joystickReadings[readingAt++] = data::ScriptedJoystick{control.step, *input, control.value};
+                continue;
+            }
             std::optional<uint8_t> code;
             if (controlName.substr(0, data::kTraceKeyPrefix.size()) == data::kTraceKeyPrefix)
             {
@@ -671,7 +970,7 @@ bool FlightRun::open()
                 p.failed();
                 return false;
             }
-            p.scriptedKeys[i] = data::ScriptedKey{control.step, *code, control.value != 0};
+            p.scriptedKeys[keyAt++] = data::ScriptedKey{control.step, *code, control.value != 0};
         }
     }
     else if (!setup.keys.empty())
@@ -705,6 +1004,40 @@ bool FlightRun::open()
             p.failed();
             return false;
         }
+    }
+    if (setup.controls.empty() && !setup.joystick.empty())
+    {
+        const size_t capacity = setup.joystick.size() / 5 + 1;
+        const std::span<data::ScriptedJoystick> parsed = capacity <= kMaxJoystickReadings
+                                                             ? array<data::ScriptedJoystick>(host, capacity)
+                                                             : std::span<data::ScriptedJoystick>();
+        if (parsed.size() != capacity)
+        {
+            logNoMemory(host);
+            p.failed();
+            return false;
+        }
+        size_t badAt = 0;
+        const std::optional<size_t> count = data::parseJoystickScript(setup.joystick, parsed, badAt);
+        if (!count)
+        {
+            host.log((Line() << std::string_view("--joystick: '") << setup.joystick
+                             << std::string_view("' is no reading name=value@step (at character ")
+                             << static_cast<uint64_t>(badAt + 1) << std::string_view(")"))
+                         .view());
+            p.failed();
+            return false;
+        }
+        p.joystickReadings = parsed.first(*count);
+        const std::span<data::TraceControl> readings = joystickControls(host, p.joystickReadings);
+        const std::span<data::TraceControl> all = mergeControls(host, p.controls, readings);
+        if (readings.size() != *count || all.size() != p.controls.size() + *count)
+        {
+            logNoMemory(host);
+            p.failed();
+            return false;
+        }
+        p.controls = all;
     }
 
     // The clock's input: each step's time from another trace (its frames as the original's clock gave them).
@@ -789,6 +1122,13 @@ bool FlightRun::open()
     load.split =
         !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
     load.track = isTrack ? &*p.track : nullptr;
+    if (!p.chooseJoystick())
+    {
+        p.failed();
+        return false;
+    }
+    world.joystick = p.joystick;
+    world.input.joystick = !p.joystickReadings.empty() ? startReading(p.joystickReadings) : setup.windowJoystickStart;
     p.result = world.load(*p.mission, load);
     if (p.result.error != LoadError::None)
     {
@@ -857,6 +1197,13 @@ bool FlightRun::open()
         p.info.rates = p.rates.view();
     }
     p.info.controls = p.controls;
+    if (p.joystick.selected)
+    {
+        writeDevice(p.joystickDevice, p.joystick.device);
+        writeHex(p.joystickCalibration, data::joystickCalibrationBytes(p.joystick.calibration));
+        p.info.joystick = p.joystickDevice.view();
+        p.info.joystickCalibration = p.joystickCalibration.view();
+    }
     p.info.timeField = clockSplit;
     if (p.tracing)
     {
@@ -891,8 +1238,26 @@ bool FlightRun::open()
     }
     p.steps = steps;
     p.timing = setup.time && host.ticksPerSecond() != 0;
-    if (!p.run.make(host, p.tracing ? &*p.recorder : nullptr, p.scriptedKeys, steps, p.timing ? &host : nullptr,
-                    p.outcome))
+    // The window's joystick's readings kept for the head written at the end: the start's at step 0.
+    if (p.tracing && setup.traceHead != nullptr && p.joystick.selected && p.joystickReadings.empty())
+    {
+        p.windowReadings = array<data::ScriptedJoystick>(host, kMaxJoystickReadings);
+        if (p.windowReadings.size() != kMaxJoystickReadings)
+        {
+            logNoMemory(host);
+            p.failed();
+            return false;
+        }
+        p.windowKept = world.input.joystick;
+        for (size_t i = 0; i < data::kJoystickInputs; ++i)
+        {
+            const auto input = static_cast<data::JoystickInput>(i);
+            p.latestReading[i] = p.windowReadingCount;
+            p.windowReadings[p.windowReadingCount++] = {0, input, readingValue(p.windowKept, input)};
+        }
+    }
+    if (!p.run.make(host, p.tracing ? &*p.recorder : nullptr, p.scriptedKeys, p.joystickReadings, steps,
+                    p.timing ? &host : nullptr, p.outcome))
     {
         logNoMemory(host);
         p.failed();
@@ -988,6 +1353,57 @@ void FlightRun::windowKey(uint8_t code)
     p.windowKeys[p.windowKeyCount++] = Parts::WindowKey{p.run->done, code};
 }
 
+void FlightRun::windowJoystick(const JoystickReading& reading)
+{
+    Parts& p = *parts_;
+    // The first step sees the start's readings (those the load centred the joystick at): only from the second on
+    // the window's, so the trace's step 0 holds the start's alone.
+    if (!p.opened || !p.joystick.selected || !p.joystickReadings.empty() || p.run->done == 0)
+    {
+        return;
+    }
+    p.world->input.joystick = reading;
+    if (p.windowReadings.empty())
+    {
+        return;
+    }
+    for (size_t i = 0; i < data::kJoystickInputs; ++i)
+    {
+        const auto input = static_cast<data::JoystickInput>(i);
+        const int32_t value = readingValue(reading, input);
+        if (value == readingValue(p.windowKept, input))
+        {
+            continue;
+        }
+        data::ScriptedJoystick& latest = p.windowReadings[p.latestReading[i]];
+        if (latest.step == p.run->done)
+        {
+            latest.value = value;
+            continue;
+        }
+        if (p.windowReadingCount == p.windowReadings.size())
+        {
+            if (!p.windowReadingsCut)
+            {
+                p.windowReadingsCut = true;
+                host_.log((Line() << std::string_view("More than ") << static_cast<uint64_t>(p.windowReadings.size())
+                                  << std::string_view(" joystick readings: the trace's scripted controls end there, it "
+                                                      "does not replay from its controls"))
+                              .view());
+            }
+            return;
+        }
+        p.latestReading[i] = p.windowReadingCount;
+        p.windowReadings[p.windowReadingCount++] = {p.run->done, input, value};
+    }
+    p.windowKept = reading;
+}
+
+bool FlightRun::joystickReads() const
+{
+    return parts_ != nullptr && parts_->opened && parts_->joystick.selected;
+}
+
 bool FlightRun::windowFrame(uint32_t nowMs)
 {
     Parts& p = *parts_;
@@ -1030,22 +1446,29 @@ static bool writeHead(FlightRun::Parts& p)
         keys[i] = data::ScriptedKey{p.windowKeys[i].step, static_cast<uint8_t>(code & ~kKeyReleased),
                                     (code & kKeyReleased) == 0};
     }
-    const std::span<data::TraceControl> window = keyControls(host, keys);
-    const std::span<data::TraceControl> all = array<data::TraceControl>(host, p.controls.size() + window.size());
+    const std::span<data::TraceControl> windowKeys = keyControls(host, keys);
+    const std::span<data::ScriptedJoystick> readings = p.windowReadings.first(p.windowReadingCount);
+    // The readings by their step (an input's change is kept at its step, so they come mixed).
+    for (size_t i = 1; i < readings.size(); ++i)
+    {
+        const data::ScriptedJoystick reading = readings[i];
+        size_t j = i;
+        for (; j > 0 && readings[j - 1].step > reading.step; --j)
+        {
+            readings[j] = readings[j - 1];
+        }
+        readings[j] = reading;
+    }
+    const std::span<data::TraceControl> windowReadings = joystickControls(host, readings);
+    const std::span<data::TraceControl> window = mergeControls(host, windowKeys, windowReadings);
+    const std::span<data::TraceControl> all = mergeControls(host, p.controls, window);
     Made<TraceRecorder> head;
-    if (window.size() != keys.size() || all.size() != p.controls.size() + window.size() ||
+    if (windowKeys.size() != keys.size() || windowReadings.size() != readings.size() ||
+        window.size() != keys.size() + readings.size() || all.size() != p.controls.size() + window.size() ||
         !head.make(host, *p.setup.traceHead))
     {
         logNoMemory(host);
         return false;
-    }
-    size_t script = 0;
-    size_t given = 0;
-    for (data::TraceControl& control : all)
-    {
-        const bool fromScript =
-            given == window.size() || (script < p.controls.size() && p.controls[script].step <= window[given].step);
-        control = fromScript ? p.controls[script++] : window[given++];
     }
     TraceRunInfo info = p.info;
     info.controls = all;
@@ -1318,7 +1741,8 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
         }
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
                           word == "--controls-from" || word == "--keys" || word == "--clock-from" ||
-                          word == "--pictures" || word == "--picture-steps" || word == "--debriefing";
+                          word == "--pictures" || word == "--picture-steps" || word == "--debriefing" ||
+                          word == "--joystick" || word == "--joystick-calibration";
         const bool number =
             word == "--steps" || word == "--seed" || word == "--split" || word == "--irregular-pictures";
         if (!text && !number)
@@ -1336,16 +1760,18 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             {
                 return {"a value is missing after ", word};
             }
-            std::string_view& target = word == "--game"            ? arguments.game
-                                       : word == "--play"          ? arguments.play
-                                       : word == "--mission"       ? arguments.mission
-                                       : word == "--trace"         ? arguments.trace
-                                       : word == "--keys"          ? arguments.keys
-                                       : word == "--clock-from"    ? arguments.clockFrom
-                                       : word == "--pictures"      ? arguments.pictures
-                                       : word == "--picture-steps" ? arguments.pictureSteps
-                                       : word == "--debriefing"    ? arguments.debriefing
-                                                                   : arguments.controlsFrom;
+            std::string_view& target = word == "--game"                   ? arguments.game
+                                       : word == "--play"                 ? arguments.play
+                                       : word == "--mission"              ? arguments.mission
+                                       : word == "--trace"                ? arguments.trace
+                                       : word == "--keys"                 ? arguments.keys
+                                       : word == "--clock-from"           ? arguments.clockFrom
+                                       : word == "--pictures"             ? arguments.pictures
+                                       : word == "--picture-steps"        ? arguments.pictureSteps
+                                       : word == "--debriefing"           ? arguments.debriefing
+                                       : word == "--joystick"             ? arguments.joystick
+                                       : word == "--joystick-calibration" ? arguments.joystickCalibration
+                                                                          : arguments.controlsFrom;
             target = value;
             continue;
         }
@@ -1397,6 +1823,14 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     if (!arguments.keys.empty() && !arguments.controlsFrom.empty())
     {
         return {"--keys and --controls-from: one script at a time", {}};
+    }
+    if (!arguments.joystick.empty() && (arguments.mission.empty() || !arguments.controlsFrom.empty()))
+    {
+        return {"--joystick needs --mission, and not --controls-from (its trace has its own joystick)", {}};
+    }
+    if (!arguments.joystickCalibration.empty() && arguments.joystick.empty())
+    {
+        return {"--joystick-calibration goes with --joystick", {}};
     }
     if (!arguments.clockFrom.empty() && arguments.split >= 0)
     {
@@ -1459,7 +1893,7 @@ std::string_view flightArgumentsUsage()
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
            "both also [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]\n"
-           "    [--debriefing <file>]\n"
+           "    [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
@@ -1470,6 +1904,9 @@ std::string_view flightArgumentsUsage()
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
            "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
+           "  --joystick <script>  a joystick's readings: name=value@step,... (x, y, rudder, throttle 0..32767;\n"
+           "                    buttons 0..15), each from that step on; it reads the controls\n"
+           "  --joystick-calibration <file>  its calibration (joywin.ini's format); default: the whole ranges\n"
            "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --time            every step timed, the slowest logged (with --pictures their drawing too)\n"

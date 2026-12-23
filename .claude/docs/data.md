@@ -67,6 +67,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/MapTables.h`, `src/data/MapTables.cpp` — the map's and the clock's tables of `FSIM.LBB`, the fixed palette
   read from the code that writes it (`scene.md` "The map and the clock").
 - `src/data/Settings.h`, `src/data/Settings.cpp` — the player's settings file `su27.ini` ("The settings").
+- `src/data/JoystickCalibration.h`, `src/data/JoystickCalibration.cpp` — the joystick's calibration in `joywin.ini`'s
+  format, its default ("The joystick's calibration").
 - `src/data/Sound.h`, `src/data/Sound.cpp` — the sounds' names and their check, the engine's tables (`audio.md`).
 - `src/data/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/data/` — SHA-256 on the standard's vectors, the list of files, the PE reader and the tables; the
@@ -358,8 +360,34 @@ colours (a byte each, the low 4 bits). The simulation's start reads it once; the
 the version are right and the network settings were read whole. Of the block the picture and the simulation's map
 cells (`sim.md` "Ground objects and units") take the **object detail** (`+0x35`, its low 2 bits): the cells' objects
 kept (`map.md` "The cells' objects"); without the block it stays what
-`FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The block's other bytes (the joystick, the sound, the mirrors) are not read
-yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp` (every platform), the frames for the game's file.
+`FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The controls take the **option to fly with the joystick** (`+0x34`, not
+0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"). The block's
+`+0x36` (the sound: 0 and 1 set two of the sound's flags) and `+0x39` (the mirrors) are read by the original too, not
+here yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
+platform), the frames for the game's file.
+
+## The joystick's calibration
+
+**Read** 2026-12-23 (the original's reading of it; the editor `SU27.EXE` writes it with its joystick dialog, whose
+calibration is not read yet, M9). `joywin.ini` in the game folder, read whole when it has exactly 86 bytes (else the
+keyboard flies), little-endian:
+
+| At | Size | What |
+|---|---|---|
+| 0 | 1 | not read by the simulator |
+| 1 | 1 | the axes the simulator reads: 1 x, 2 y, 4 the rudder, 8 the throttle (without 4 or 8 their keys move them) |
+| 2 | 16 x 2 | the control buttons (`sim.md` "The pilot's controls": 1 the trigger, 2 "next", `0x100` the gun mode, `0x200` the air brake, `0x1000`.. the cursor's) of each combination of the joystick's four buttons, bit 0 the first |
+| `0x22`, `0x2A`, `0x32` | 8 each | the x axis, the y axis, the rudder: the centre, the dead zone, the lowest and the highest reading (16 bits each, signed) |
+| `0x3A` | 2 | not read by the simulator |
+| `0x3C` | 2 | the throttle's table's count of pairs |
+| `0x3E` | 12 x 2 | the throttle's table: (reading, throttle) pairs by rising reading, six at most |
+
+In the one file the original's editor wrote that was read (a 14-bit stick with an 8-bit twist and throttle): the axes
+`0x0F`, the dead zones 0, the buttons' table a button a bit (the trigger, "next", the gun mode, the air brake), the
+throttle's two pairs full at the lever's lowest reading and idle at its highest. `readJoystickCalibration` (nothing
+for another size), `joystickCalibrationBytes`; `defaultJoystickCalibration`: this program's when the player has none,
+in its own readings (`sim.md` "The joystick": every axis 0..`0x3FFF`, the centre `0x2000`, no dead zone, the same
+buttons' table and throttle's direction). Tests: `tests/unit/sim/JoystickTests.cpp`.
 
 ## SHA-256
 

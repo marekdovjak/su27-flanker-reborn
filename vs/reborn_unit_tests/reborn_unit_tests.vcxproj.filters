@@ -147,6 +147,12 @@
     <ClCompile Include="..\..\tests\unit\sim\KeysTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\JoystickTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\sim\JoystickGameTests.cpp">
+      <Filter>tests\unit\sim</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\TrailTests.cpp">
       <Filter>tests\unit\sim</Filter>
     </ClCompile>
@@ -331,6 +337,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiOrdersOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\JoystickOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiCombatOriginalTests.cpp">

@@ -56,6 +56,8 @@ struct GameData
     data::WeaponTables weapons{};         // the weapon types whole, the motor tables, the radar, the approach
     // The cells' objects kept (0..3): su27.ini's object detail when the game folder has it, else FSIM.LBB's.
     int32_t objectDetail = 3;
+    // su27.ini's option to fly with the joystick (data.md "The settings"; 0 in FSIM.LBB without the file).
+    bool flyWithJoystick = false;
     // What the picture's part of the simulation's frame reads (the time of day, the views).
     data::GamePalette palette{};
     data::TimeOfDayTables timeOfDay{};

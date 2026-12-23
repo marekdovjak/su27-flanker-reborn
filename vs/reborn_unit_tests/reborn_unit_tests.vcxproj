@@ -224,6 +224,10 @@
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\KeysTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\JoystickTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\sim\JoystickGameTests.cpp">
+      <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\sim\TrailTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\EffectTests.cpp" />
     <ClCompile Include="..\..\tests\unit\sim\WeaponsTests.cpp" />
@@ -329,6 +333,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiOrdersOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\JoystickOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\AiCombatOriginalTests.cpp">

@@ -193,6 +193,10 @@ _Last updated: 2026-12-19_
   `SHIP1_LIVE-map` exact, `SHIP1_LIVE-clock` but its digits (the original's fast time). `scene.md`.
 - **M6b step 10 — the picture of it**: ✅ Done (2026-12-23): the units' antennae aimed, the turret, F9, the radio's
   boxes (no sounds in the original); `GATTACK4` 1,457 → 3, `SHIP1_LIVE-ship` 11,988 → 366, `S_LEAD_LIVE-outside` exact. `scene.md`.
+- **M6f's steps written** (2026-12-23, below); the joystick's and the OpenGL driver's facts read (`sim.md` "The
+  joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
+- **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
+  original's, a script's and a window's flight replayed); the real device and Marek's choices left (`decisions.md`).
 
 ## M0: the Symbian question
 
@@ -861,7 +865,7 @@ and the field) and the frames compare wherever it draws; its flights join the ga
 - M6c: avionics and weapons: radar, EOS, fire control, missiles, guns, bombs.
 - M6d: hits, damage, crashes, the end of the flight, the debriefing byte for byte.
 - M6e: the cockpit and its instruments, the views F3..F11, the map; whole frames compared (below).
-- M6f: sound (the engine's and the warnings' earlier, after M5), joystick, classic smooth.
+- M6f: sound (the engine's and the warnings' earlier, after M5), joystick, classic smooth (below).
 - M6h (to be judged first, Marek 2026-12-20: whether it is done at all): the world's rate, the player and the world at
   128+128 or 256+256 steps a second, every quantity a step scaled to the step's length (`sim.md` "The rates"), the
   original's 128+16 the default, a gate of its own (no recordings of the original at those rates).
@@ -1299,6 +1303,77 @@ The steps:
 
 Done when every recorded frame of every view, its final picture with it, is the original's pixel for pixel in the
 classic renderer, and the modern one shows the same instruments at the window's resolution.
+
+### M6f: the joystick and classic smooth
+
+What is there: the sound whole (the engine's, the warnings', the weapons' and the hits': `audio.md`; Symbian's output
+is M8); the keyboard's controls; the joystick's buttons' commands (the gun mode, the air brake) and the cursor's buttons
+from a track; classic flat whole; the modern picture's own "smooth" look (`render-modern.md`), which is not classic
+smooth. Missing: a joystick read as the original reads it, and the original's OpenGL driver's picture behind F12.
+
+What M6f needs from the original (**read** 2026-12-23; the facts in `sim.md` "The joystick", `data.md` "The settings",
+"The joystick's calibration", `platform.md` "The joystick", `render-classic.md` "Classic smooth: the original's OpenGL
+driver"):
+
+- **The joystick**: the reader's choice (`su27.ini`'s option, `joywin.ini` whole, a joystick that answers), the
+  centring, the reader each step (the buttons' table, the deflection squared, the throttle's table, the keys for the
+  axes the calibration does not read), what the device gives (four axes, four buttons, no hat). Not read: the editor's
+  calibration dialog (`SU27.EXE`, M9).
+- **Classic smooth**: the driver's routines, the scene's choices under it (the corners' colours of the sky's bands,
+  the terrain's meshes and the models' lit faces; the patterns as alpha or stipple; the smoke's fans), the frame, the
+  cockpit view's fallback to the software driver.
+
+The boundary: touch, tilt and the phones' keys are M7 and M8 (`brief.md` "What the brief did not say yet" 6); the
+menu's joystick dialog and the remapping of keys M9; the modern picture's looks stay `render-modern.md`'s.
+
+**The references**: none recorded for either. The joystick's arithmetic is checked by the original's routines (x86); a
+flight of the original with a joystick could be recorded by the developer's harness only with its readings scripted
+(none so far). Classic smooth's: step 6.
+
+The steps:
+
+1. **The calibration and the settings** (`data`): `joywin.ini`'s format, `su27.ini`'s option, the default calibration.
+   Checked: units. Docs: `data.md`.
+   **Done** (2026-12-23).
+2. **The joystick's controls** (`sim`): the reader's choice at the placing, the centring (and Ctrl+C), the reader each
+   step; the readings as the trace's `joy.*` controls and the head's joystick, `--joystick`'s script. Checked: units,
+   x86 (the deflection, the controls' step with the joystick, the centring), the `sim-*` flights unchanged,
+   `joystick-flight`. Docs: `sim.md`, `trace.md`, `app.md`.
+   **Done** (2026-12-23).
+3. **The device** (`platform`, `app`): SDL's first joystick, its axes made the original's readings, the settings
+   `joystick` and `joystick-axes`, the window's readings into the trace. Checked: units of the mapping, a window's
+   flight by its readings replayed byte for byte (`JoystickGameTests`), `app-window-joystick`. Docs: `platform.md`,
+   `app.md`. **Done** (2026-12-23) but **with a real device** (Marek): a stick's axes and buttons as SDL numbers them,
+   the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back.
+4. **Modern devices** (`platform`, `app`): gamepads, the hat, more buttons, the throttle's direction, a calibration of
+   the program's own; as Marek decides (`decisions.md` "Waiting for Marek"). Checked: units; by hand with the devices.
+   Docs: `platform.md`, `app.md`.
+5. **Classic smooth's primitives** (`render/classic`, `scene`): the scene's choices under the smooth driver (the
+   corners' colours, the alpha, the stipple, the smoke's fan, the shadows' fill, the markers' colours) as primitives of
+   their own; the cockpit view classic flat's. Checked: units; x86 (the scene's routines run with the original's table
+   of drawing routines caught by the test: every call and its arguments); as step 6 decides. Docs:
+   `render-classic.md`, `frames.md`.
+6. **Its verification**, as Marek decides (`decisions.md` "Waiting for Marek"). The options:
+   - (a) **the primitives the original hands to its OpenGL routines recorded** by the developer's harness beside its
+     8-bit frames (each call, its arguments, the state, the palette) and compared with step 5's exactly; the pixels not
+     compared (the OpenGL implementation draws them). Exact where it can be; an extension of Marek's tool.
+   - (b) **the original's OpenGL picture read back** before its swap (640 x 480 RGB) and compared within a tolerance on
+     the same machine: the look, not the routines; driver-dependent, and the shim must not alter it.
+   - (c) **its OpenGL calls logged and replayed** into a software OpenGL (Mesa's) for a picture that is the same on
+     every machine: the most exact picture, the most work.
+   - (d) **no recording**: the routines' calls by x86 in this repository (step 5), the picture by eye.
+   **Recommended**: (d) now (nothing of Marek's tool, the scene's choices checked exactly), (a) when whole flights'
+   primitives are wanted; (b) and (c) only if the pixels must be the original's.
+7. **Drawn** (`render/classic`, `render/gl`): the primitives into a 640 x 480 picture through the GL layer (the
+   original's projection, flat and smooth polygons, blending, the stipple by a shader: ES 2.0 has none), scaled into
+   the window like classic flat; F12 cycles modern, classic flat, classic smooth (`decisions.md` 2026-12-17).
+   Checked: the GL tests' captures, `app-window-f12`, as step 6 decides. Docs: `render-classic.md`, `app.md`.
+8. **Everywhere**: the joystick's tests and the smooth picture on Linux and the Mac; the phones have no joystick, and
+   classic smooth needs only ES 2.0 (Symbian low-key: left out if it costs).
+
+Done when a joystick flies the aircraft as the original's arithmetic says and its flight replays, the settings and
+the calibration are the original's, classic smooth's primitives are the original's as step 6 checks them and F12
+shows them, and every flight that was whole stays whole.
 
 ## Later, each with its own plan
 

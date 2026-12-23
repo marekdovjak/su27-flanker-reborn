@@ -72,8 +72,27 @@ None.
 | 2026-12-22 | **The first ratchets of the views' new recordings** (taken by the orchestrator at night, not yet confirmed by Marek): `GATTACK4`'s frames (F4, F3) at most 1,457 pixels and `SHIP1_LIVE-ship`'s (F8) 11,988, the final pictures the same: every camera is the original's, the difference is the units' antennas and guns, which the original aims and this program keeps at rest until M6b step 10, which lowers them; no frame left out (`verification.md` "M6e's references"). |
 | 2026-12-23 | **Where the original's simulation faults** (taken by the orchestrator at night, not yet confirmed by Marek): the original reads through no object and the game ends; this program goes on as the nearest ending the original has, an attack without a weapon gives up and an air combat without a target ends as for a target gone (M6b steps 7 and 9). No reference reaches either (the original would have ended there); `ai.md` names each as the original's slip. |
 
+| 2026-12-23 | **The joystick's defaults** (taken by the agent at night, small things, not yet confirmed by Marek): a connected joystick flies the aircraft (the setting `joystick = on`; `game` is the original's rule by `su27.ini`, `off` never); the device's axes 0 and 1 the stick, 2 the throttle, 3 the rudder (`joystick-axes`), its first four buttons the original's four, no hat; its axes made readings of 0..16383 (the 14-bit stick's range of the original's joysticks) for every axis; the calibration this program's own, in `joywin.ini`'s format in the user's folder, else one over the whole ranges with the original's buttons' table and throttle's direction; the game folder's `joywin.ini` not read (its units are the device's own of the original's system, which SDL does not give). A scripted or hidden window's flight takes no device (`sim.md` "The joystick", `app.md` "The joystick"). |
+
 ## Waiting for Marek
 
+- To decide (2026-12-23, M6f step 6): **how classic smooth is verified.** The original's recorder writes only the
+  8-bit frame, not the OpenGL driver's picture or calls. Options (`roadmap-plan.md` M6f step 6): (a) the developer's
+  harness also records the primitives handed to the OpenGL routines (each call, its arguments, the state, the palette),
+  compared exactly; (b) the OpenGL picture read back before its swap, compared within a tolerance on one machine; (c)
+  the OpenGL calls logged and replayed into a software OpenGL for a stable picture; (d) no recording: the scene's
+  routines run by x86 in this repository with their drawing calls caught and compared exactly, the picture by eye.
+  **Recommended: (d) now** (nothing of Marek's tool changes, every choice the scene makes for the driver checked
+  exactly; the pixels depend on the OpenGL implementation anyway), (a) later if whole flights' primitives are wanted.
+- To decide (2026-12-23, M6f step 4): **modern devices.** A gamepad (SDL's gamepad layer: which stick is the stick, the
+  triggers or a stick as the throttle and the rudder), the hat (the original reads none: nothing, the numpad's look or
+  the radar's cursor buttons), the buttons past four (the original's table has four: nothing, or keys of the game), a
+  throttle whose lever forward reads high (an invert per axis), a calibration of the program's own (a dialog now, or
+  with the menu, M9). Now: the first joystick's raw axes 0 to 3 and four buttons, nothing else (above, 2026-12-23).
+- To confirm: the joystick's defaults (2026-12-23, above), above all `joystick = on` against the original's `game`.
+- To try with a real joystick (2026-12-23, M6f step 3): the axes and buttons as SDL numbers them on Marek's stick,
+  the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back
+  (`reborn --game <folder> --mission T_FREEF.MIS` with it connected; the log names it).
 - To confirm: where the original's simulation faults, this program goes on (2026-12-23, above).
 - To confirm: the first ratchets of `GATTACK4` and `SHIP1_LIVE-ship`'s frames (2026-12-22, above).
 - To decide (2026-12-22, M6b step 8): `T_DSHIP`'s ground radar point. The track agrees to step 7,155, where

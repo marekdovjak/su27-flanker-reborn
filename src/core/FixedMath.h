@@ -396,4 +396,47 @@ constexpr int32_t highestSetBit(uint32_t value)
     return index;
 }
 
+// The value at `x` of a table of `count` pairs (x, value), the x rising (the original's table lookup: the engine's
+// sound, the needles, the joystick's throttle): the first value at or below the first x, the last at or above the last
+// x, else the straight line between the pairs around x (the pair below found by halves), the product and the quotient
+// in 32 bits, the sum in 16. Two pairs with the same x around x divide by 0: the original faults; here the lower value.
+constexpr int16_t tableValue(const int16_t* pairs, int32_t count, int16_t x)
+{
+    if (x <= pairs[0])
+    {
+        return pairs[1];
+    }
+    if (pairs[2 * count - 2] <= x)
+    {
+        return pairs[2 * count - 1];
+    }
+    int32_t below = 0;
+    if (count > 2)
+    {
+        int32_t low = 0;
+        int32_t high = count - 1;
+        while (low < high)
+        {
+            const int32_t middle = (low + high) >> 1;
+            if (pairs[2 * middle] < x)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        below = low - 1;
+    }
+    const int16_t* pair = pairs + 2 * below;
+    const int32_t rise = x86::mul(int32_t{pair[3]} - pair[1], int32_t{static_cast<int16_t>(x - pair[0])});
+    const x86::Division<int32_t> step = x86::idiv<int32_t>(rise, int32_t{pair[2]} - pair[0]);
+    if (step.faulted())
+    {
+        return pair[1];
+    }
+    return static_cast<int16_t>(step.quotient + pair[1]);
+}
+
 } // namespace reborn::core::fixed

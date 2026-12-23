@@ -19,7 +19,8 @@ pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it 
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
 cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth (M6f).
+(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth (M6f; its driver **read**:
+"Classic smooth: the original's OpenGL driver").
 
 ## Scope
 
@@ -639,6 +640,62 @@ ITEM"): points as one symbol each, markers as one pixel each, a symbol's rows ha
 `overlayPrimitive` an overlay item's; the kept picture's copy `Restore`, a cleared frame `Clear` and the face's stamp
 `Stamp` (the map and the clock, "A flight's pictures") are written by `FlightPictures` itself. So a picture of this
 program is written as a frame and compared item by item.
+
+## Classic smooth: the original's OpenGL driver
+
+**Read** 2026-12-23 (the original's OpenGL 1.1 driver, "Smooth Shading", and the scene's code that decides by the
+driver); **planned**: M6f (`roadmap-plan.md`). The same 3D pipeline and draw list hand the same 2D primitives to
+another table of drawing routines; what differs is where the scene asks the driver for something else, and how the
+routines draw.
+
+- **The frame**: 640 x 480, an orthographic projection with y down and the view's centre at the middle (its scale 639
+  units over 640 pixels across, 479 over 480 down: the vertices drift from the pixels' edges at the sides to their
+  centres in the middle); a pixel format of 24-bit colour, double-buffered, no depth, alpha or stencil bits asked. No
+  depth test (the draw list's order paints), no fog, no textures, no lighting, never a clear: the sky's bands cover the
+  whole view. A frame of fewer than six primitives is not swapped.
+- **Only the outside views are drawn by it**: the cockpit view sets the software driver's flag before its scene, so
+  in F1 every routine falls back to the software one (the 3D world too) and the 8-bit frame is shown as in classic
+  flat; the map (F10) and the clock (F11) switch to the software driver. The original's display lists for the
+  cockpit's static part and its overlay of the panorama's pieces are therefore never reached in SCE 1.5.
+- **Colours**: a frame index's RGB from the palette as it is when the routine is called (the time of day's colours,
+  the fades and the glare follow, each latched at its call); no colour outside the palette but what the shading
+  between corners and the blending make.
+- **A polygon**: flat in its colour. Fill mode 0 opaque; the patterned modes (1 to 5, 7) one colour blended over what
+  is drawn, its alpha the count of set bits in the pattern's first two bytes times 17 (all 16 set: 16, a slip), the
+  second colour of the two-colour patterns not used; fill mode 6 (only the models' shadows ask for it) a polygon
+  stipple of the 8 pattern bytes repeated to 32 x 32 (anchored at the window's bottom left, the software's 8 x 8
+  patterns at the top). A first corner on the line of its neighbours is dropped. A polygon wholly beyond one side of
+  the screen is skipped.
+- **A polygon with a colour at each corner** (smooth shading), which the scene asks for only under this driver:
+  - **the sky's and the ground's bands**: each band whose horizon is on the screen gets the next band's colour at the
+    two corners of its new boundary and its own at the others (the software dithers between the band's two colours);
+    a band that fills the screen, or below the horizon with no next colour, is flat;
+  - **the terrain's meshes**: over the faces drawn, the least and the most style colour and the least and the most of
+    each corner's third coordinate (its height, it seems); a corner's colour the least colour plus its height's share
+    of the colours' span (a floating-point product, truncated), a corner at height 0 the face's own colour; all one
+    colour: flat (the software draws the style's two colours dithered);
+  - **the models' lit faces** whose last two indices are equal, lit and at the detail that allows it: each corner shaded
+    by its vertex's normal (the engine's light, quantised onto the palette's ramps), flat when every corner comes out
+    the same. The corners' colours follow the polygon's corners before clipping (a slip: after a clip they no longer
+    match the corners).
+  Under the software driver (the cockpit's fallback) such a polygon is drawn flat in the colour last set.
+- **Smoke**: a fan from the puff's box's centre (opaque) to its octagon's corners (transparent), smoothly blended (the
+  software draws the octagon in a pattern).
+- **Lines, points, symbols, text**: lines in their colour without the software's clipping (the scissor only where the
+  cockpit's flag sets it), a thick line by the line width; a polyline open whatever its closing argument; points 2
+  pixels wide, a symbol drawn as such a point; a marker and a span 10 entries further in the palette than
+  the software's (it takes their argument as an engine colour); a glyph a bitmap at a raster position (wholly lost when
+  that position is outside the view); text by the font's bitmaps, the status line's band blended grey under a long
+  text; the sun's picture as points in its colours at its first drawing (kept so after), the other pictures not shown.
+- **Other choices the scene makes under it**, which then stay in the software fallback too: the sky flat without
+  dither, the shadows solid (fill mode 6 is solid in software), the terrain's map polygons cut convex (the polygon must
+  be).
+- **What can be compared exactly**: the routines' calls, their arguments (the corners, the corners' colours, the
+  colour, the fill mode, the pattern, the alpha), the state and the palette at each; the RGB each vertex gets. **Not
+  exactly**: the pixels, which depend on the OpenGL implementation (the edges' and the lines' rules, how a polygon of
+  more than three corners is cut into triangles for its shading, rounding of the blend and the interpolation,
+  dithering in a 16-bit mode, the bitmaps' bit order on some drivers). Even the calls depend on the machine's speed
+  where the frame's time picks the detail, unless the timing is pinned as the references pin it.
 
 ## Tests
 

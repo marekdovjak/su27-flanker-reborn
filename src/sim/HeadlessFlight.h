@@ -7,6 +7,7 @@
 
 #include "data/Trace.h"
 #include "sim/GameData.h"
+#include "sim/Joystick.h"
 #include "sim/Rates.h"
 
 #include <cstddef>
@@ -65,12 +66,23 @@ struct FlightSetup
     std::string_view controlsPath;     // --controls-from's file, for messages
     std::span<const uint8_t> controls; // its bytes; empty: no scripted controls
     std::string_view keys;             // --keys: a key script (Name@step[+held],...); empty: none
-    std::string_view clockPath;        // --clock-from's file, for messages
-    std::span<const uint8_t> clock;    // its bytes: each step's frame at its time.ms; empty: a picture after each step
-    int64_t irregularPictures = -1;    // --irregular-pictures: the seed of the pictures put between; -1: none
-    int64_t steps = -1;                // --steps; -1: a track's own, the controls' trace's, else no limit
-    uint32_t seed = 0;                 // --seed
-    int32_t split = -1;                // --split; -1: 0
+    // The joystick (sim.md "The joystick"). A trace of --controls-from whose controls a joystick read brings its own
+    // (its head's device and calibration, its `joy.*` controls). Else --joystick's script of the readings: a joystick
+    // that answers, with every axis it names, read whatever su27.ini says. Else the device the window reads
+    // (FlightRun::windowJoystick), used as `joystickUse` says. The calibration: the program's file (86 bytes as the
+    // original reads it; empty: data::defaultJoystickCalibration; another size: no joystick, as the original).
+    std::string_view joystick;                    // --joystick: name=value@step,...; empty: none
+    std::string_view joystickCalibrationPath;     // the calibration's file, for messages
+    std::span<const uint8_t> joystickCalibration; // its bytes
+    JoystickUse joystickUse = JoystickUse::Game;
+    JoystickDevice windowJoystick;       // a device the window reads; not present: none
+    JoystickReading windowJoystickStart; // its readings when the flight starts
+    std::string_view clockPath;          // --clock-from's file, for messages
+    std::span<const uint8_t> clock; // its bytes: each step's frame at its time.ms; empty: a picture after each step
+    int64_t irregularPictures = -1; // --irregular-pictures: the seed of the pictures put between; -1: none
+    int64_t steps = -1;             // --steps; -1: a track's own, the controls' trace's, else no limit
+    uint32_t seed = 0;              // --seed
+    int32_t split = -1;             // --split; -1: 0
     // --rates: the simulation's rates (sim.md "The rates"); the original's by default. Another is a deliberate
     // deviation, recorded in the trace's head (`rates`); the per-step quantities are not scaled to it yet.
     SimRates rates{};
@@ -124,6 +136,12 @@ public:
     // read at the top of the frame's loop before the next step; with FlightSetup::traceHead kept for the trace's
     // scripted controls at that step.
     void windowKey(uint8_t code);
+    // The window's joystick's readings before the next frame (with FlightSetup::windowJoystick, when it reads the
+    // controls): the readings the next steps see from now on (from the second step: the first sees those of the
+    // start); with FlightSetup::traceHead each change kept as the trace's `joy.*` controls at the step it is read in.
+    void windowJoystick(const JoystickReading& reading);
+    // Whether the flight's joystick reads the controls (after open).
+    bool joystickReads() const;
     // A frame of the window (sim.md "A flight in a window"): its start (an empty world's jump), the advance its pacing
     // gives at the wall clock's ms (FrameClock::pace), the steps the time reaches (each recorded, the script's keys of
     // the next after it), the picture and its end. False when the flight is over: the game ended it (the quit, a
@@ -153,7 +171,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
 //   [--time] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <player>+<world>]
-//   [--debriefing <file>]
+//   [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]]
 // The pictures and the view are the program's (render/classic's FlightPictures; the view's key at step 0:
 // startViewKeys).
 struct FlightArguments
@@ -165,10 +183,12 @@ struct FlightArguments
     std::string_view controlsFrom;
     std::string_view keys;
     std::string_view clockFrom;
-    std::string_view pictures;     // --pictures <folder>: the pictures at the manifest's steps written there
-    std::string_view pictureSteps; // --picture-steps <manifest>
-    std::string_view debriefing;   // --debriefing <file>
-    std::string_view viewKeys;     // --view <view>: its key at step 0 (startViewKeys), empty: none
+    std::string_view pictures;            // --pictures <folder>: the pictures at the manifest's steps written there
+    std::string_view pictureSteps;        // --picture-steps <manifest>
+    std::string_view debriefing;          // --debriefing <file>
+    std::string_view joystick;            // --joystick <script>
+    std::string_view joystickCalibration; // --joystick-calibration <file>
+    std::string_view viewKeys;            // --view <view>: its key at step 0 (startViewKeys), empty: none
     int64_t irregularPictures = -1;
     int64_t steps = -1;
     uint32_t seed = 0;

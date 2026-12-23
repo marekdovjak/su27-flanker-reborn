@@ -8,7 +8,7 @@ later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backe
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log;
-the sound's output, one stream of samples (2026-12-21).
+the sound's output, one stream of samples (2026-12-21); the first joystick's axes and buttons (2026-12-23).
 
 ## Scope
 
@@ -20,7 +20,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `startAudio`,
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
-  `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
+  `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `startJoysticks`, `JoystickState`,
+  `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
   `makeFolder`, `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -98,6 +99,23 @@ one stream of samples on the default output device (SDL's `SDL_OpenAudioDeviceSt
 or 32-bit float at the rate given, which the system converts to its device and plays at once in the order put;
 `queuedBytes` the bytes put and not yet taken by the device, `clear` drops them, `setGain` its volume (SDL's stream
 gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
+
+## The joystick
+
+`startJoysticks` starts the system's joysticks (SDL's joystick subsystem; false with `lastError()` when there are
+none to be had); `joystickState` gives the first joystick connected as it is after the frame's events were polled:
+opened when it comes (the first of SDL's list), closed when it goes, its name, its axes' count and the first eight
+axes (each -32768..32767: SDL scales the device's own range so), its buttons' count and the first 32 held as bits.
+The hat and a gamepad's own mapping (SDL's gamepad layer) are not used: a gamepad is read as the joystick it is.
+The program's use: `sim.md` "The joystick" makes the axes the original's readings (a quarter, 0..`0x3FFF`), the setting
+`joystick-axes` names which of them (`app.md` "The settings"). Without a joystick connected here nothing of it is
+tried in a window (**verified** without a device only: the state of no joystick; a real device: Marek).
+
+The original's own (**read** 2026-12-23): `winmm`'s `joyGetPosEx` of joystick 0 with raw data, X, Y, Z, R and the
+buttons asked: X and Y the stick, Z the throttle (a slider), R the rudder (a twist), the buttons' four bits; no hat
+(no POV asked), no more buttons. Whether one answers is tried once at the start (two readings; a throttle and a
+rudder when their first readings are not 0); the original also captured the joystick to the window then, which on
+Windows 11 freezes its readings (the shim's documentation) and which nothing here needs.
 
 ## The clipboard
 

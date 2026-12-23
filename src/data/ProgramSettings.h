@@ -9,6 +9,7 @@
 
 #include "core/Types.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -60,6 +61,15 @@ enum class SoundInterpolation : uint8_t
     Nearest,
     Linear,
     Cubic
+};
+
+// Whether a joystick reads the flight's controls (sim.md "The joystick"): never, as the game's su27.ini says (the
+// original's option), or whenever one is connected.
+enum class JoystickSetting : uint8_t
+{
+    Off,
+    Game,
+    On
 };
 
 // Which ways of a drag of the outside view are turned round.
@@ -122,6 +132,13 @@ struct ProgramSettings
     uint32_t outsideFarthest = 1000; // and farthest
     uint32_t outsideEase = 60;       // ms: the modern picture follows the mouse by this time constant (0: at once)
 
+    // The joystick (sim.md "The joystick", platform.md "The joystick"): whether it reads the controls, and the
+    // device's axes that are the original's stick x and y, throttle and rudder (kNoAxis: none; at most kMaxAxis).
+    static constexpr int8_t kNoAxis = -1;
+    static constexpr int8_t kMaxAxis = 7;
+    JoystickSetting joystick = JoystickSetting::On;
+    std::array<int8_t, 4> joystickAxes{0, 1, 2, 3};
+
     bool operator==(const ProgramSettings&) const = default;
 };
 
@@ -167,6 +184,8 @@ std::string_view soundInterpolationName(SoundInterpolation interpolation);
 bool soundSettingOf(std::string_view name, SoundSetting& sound);
 bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolation);
 bool invertSettingOf(std::string_view name, InvertSetting& invert);
+std::string_view joystickSettingName(JoystickSetting joystick);
+bool joystickSettingOf(std::string_view name, JoystickSetting& joystick);
 
 // A setting's name the file knows (the command line takes `--<name> <value>` of the `outside-*` settings).
 bool isProgramSetting(std::string_view name);
