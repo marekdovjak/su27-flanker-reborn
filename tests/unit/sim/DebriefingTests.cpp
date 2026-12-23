@@ -11,7 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <new>
-#include <vector>
+#include <span>
 
 using namespace reborn;
 using namespace reborn::sim;
@@ -21,6 +21,35 @@ namespace
 constexpr uint32_t kHouse = 0x20;
 constexpr uint32_t kTargetHouse = 0x21; // its kind a target by itself
 constexpr uint32_t kSource = 0x24;
+
+// The bytes written, in a fixed buffer: Symbian's compiler A has no std::vector (build.md "The tests").
+class Bytes
+{
+public:
+    void push_back(uint8_t byte)
+    {
+        if (size_ < all_.size()) // past the buffer: lost, the tests' sizes then differ
+        {
+            all_[size_++] = byte;
+        }
+    }
+    size_t size() const
+    {
+        return size_;
+    }
+    uint8_t& operator[](size_t at)
+    {
+        return all_[at];
+    }
+    operator std::span<const uint8_t>() const
+    {
+        return std::span<const uint8_t>(all_).first(size_);
+    }
+
+private:
+    std::array<uint8_t, 1024> all_{};
+    size_t size_ = 0;
+};
 
 class MemorySink final : public data::TraceSink
 {
@@ -33,7 +62,7 @@ public:
         }
         return bytes.size() <= limit;
     }
-    std::vector<uint8_t> bytes;
+    Bytes bytes;
     size_t limit = SIZE_MAX;
 };
 
@@ -43,23 +72,27 @@ class Mover final : public SimObject
 
 GameData& debriefingGame()
 {
-    static GameData game = []
-    {
-        GameData g;
-        g.kinds[kHouse].radius = 10;
-        g.kinds[kHouse].health = 100;
-        g.kinds[kTargetHouse].radius = 10;
-        g.kinds[kTargetHouse].health = 100;
-        g.kinds[kTargetHouse].flags = 0x8;
-        return g;
-    }();
+    // On the heap: Symbian B's converter bounds the unit program's static data (build.md "Traps").
+    static GameData& game = *new GameData(
+        []
+        {
+            GameData g;
+            g.kinds[kHouse].radius = 10;
+            g.kinds[kHouse].health = 100;
+            g.kinds[kTargetHouse].radius = 10;
+            g.kinds[kTargetHouse].health = 100;
+            g.kinds[kTargetHouse].flags = 0x8;
+            return g;
+        }());
     return game;
 }
 
+// The flight's stores each a block of its own: Symbian B's runtime refuses a block of about 6 MB and ends the thread
+// when a few blocks of about 5 MB (a ground store) are kept (build.md "Traps").
 struct Flight
 {
-    GroundStore ground;
-    HitStore hits;
+    GroundStore& ground = *new GroundStore();
+    HitStore& hits = *new HitStore();
     DebriefingLog log;
     World world{debriefingGame()};
 
@@ -76,16 +109,28 @@ struct Flight
         world.debriefing = &log;
         world.objects.setDebriefing(&log);
     }
+    Flight(const Flight&) = delete;
+    Flight& operator=(const Flight&) = delete;
+    ~Flight()
+    {
+        delete &hits;
+        delete &ground;
+    }
 };
 
-// A new flight on the heap (it is large), the last one gone.
-Flight& freshFlight()
+// A new flight on the heap (it is large), the case's own, gone with the case.
+struct FreshFlight
 {
-    static Flight* flight = nullptr;
-    delete flight;
-    flight = new Flight();
-    return *flight;
-}
+    Flight* const flight = new Flight();
+
+    FreshFlight() = default;
+    FreshFlight(const FreshFlight&) = delete;
+    FreshFlight& operator=(const FreshFlight&) = delete;
+    ~FreshFlight()
+    {
+        delete flight;
+    }
+};
 
 // The last event kept is this one (its side 0), and the `count`th.
 bool lastIs(const DebriefingLog& log, size_t count, const data::DebriefingEvent& wanted)
@@ -167,7 +212,8 @@ TEST_CASE("debriefing: the file, byte by byte")
 
 TEST_CASE("debriefing: what comes into the world and what leaves it")
 {
-    Flight& flight = freshFlight();
+    FreshFlight fresh;
+    Flight& flight = *fresh.flight;
     World& world = flight.world;
     DebriefingLog& log = flight.log;
 
@@ -222,7 +268,8 @@ TEST_CASE("debriefing: what comes into the world and what leaves it")
 
 TEST_CASE("debriefing: the hits")
 {
-    Flight& flight = freshFlight();
+    FreshFlight fresh;
+    Flight& flight = *fresh.flight;
     World& world = flight.world;
     DebriefingLog& log = flight.log;
     Mover target;
@@ -274,7 +321,8 @@ TEST_CASE("debriefing: the hits")
 
 TEST_CASE("debriefing: the events past its limit are counted, and no log keeps none")
 {
-    Flight& flight = freshFlight();
+    FreshFlight fresh;
+    Flight& flight = *fresh.flight;
     Mover target;
     for (size_t i = 0; i < DebriefingLog::kMaxEvents + 2; ++i)
     {

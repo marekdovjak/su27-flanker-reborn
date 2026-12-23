@@ -50,7 +50,6 @@ enum RocketsPhase : int32_t
 // The weapons' kinds (a weapon type's kind: the category in bits 8..15, the guidance below).
 constexpr uint32_t kDropBit = 0x200;        // bombs (and rockets, 0x300: the original's test)
 constexpr uint32_t kGuidedBit = 0x400;      // guided bodies
-constexpr uint32_t kUnguidedBits = 0x300;   // guns, bombs, rockets
 constexpr uint32_t kAtRadarsBit = 0x80;     // a guided body at radars
 constexpr uint32_t kDecoyingGuided = 0x489; // the guided body whose launch drops decoys (SCE 1.5's Kh-31P)
 constexpr uint16_t kReachKept = 0x208;      // a guided body's guidance bits that keep its reach from the height

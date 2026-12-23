@@ -127,7 +127,7 @@ uint8_t sideOf(int32_t at, int32_t half)
     {
         return kAbove;
     }
-    return x86::neg(half) > at ? kBelow : uint8_t{0};
+    return x86::neg(half) > at ? static_cast<uint8_t>(kBelow) : uint8_t{0};
 }
 } // namespace
 

@@ -42,7 +42,7 @@ int16_t fadedEnd(const scene::DrawnTrail& trail, uint32_t age)
     int16_t along = low16(int32_t{low16(trail.width)} + low16(static_cast<int32_t>(age)));
     int16_t step = static_cast<int16_t>((trail.steps & 3) + 1);
     int16_t at = trail.head;
-    for (int32_t count = 1; count < scene::DrawnTrail::kPoints && at != trail.tail; ++count)
+    for (int32_t count = 1; count < static_cast<int32_t>(scene::DrawnTrail::kPoints) && at != trail.tail; ++count)
     {
         along = low16(int32_t{along} + step);
         if (along >= kFaded)

@@ -34,78 +34,122 @@ constexpr uint32_t kRunway = 0x148;
 
 GameData& hitsGame()
 {
-    static GameData game = []
-    {
-        GameData g;
-        g.kinds[kBuilding].radius = 50;
-        g.kinds[kBuilding].health = 100;
-        g.kinds[kBuilding].flags = 0x400;
-        g.kinds[kBuilding].wreck = kRuin;
-        g.kinds[kHouse].radius = 10;
-        g.kinds[kHouse].health = 100;
-        g.kinds[kRuin].health = 1;
-        g.kinds[kBox].halfLength = 50;
-        g.kinds[kBox].halfHeight = 50;
-        g.kinds[kBox].halfWidth = 50;
-        g.kinds[kBomb].wreck = kHole;
-        g.kinds[kHole].health = 0; // no damage reaches it
-        g.kinds[kRunway].radius = 100;
-        g.kinds[kRunway].health = 5000;
-        g.tables.collisionPoints[0] = {100, 0, 0};
-        g.kinds[kJet].halfLength = 350;
-        g.kinds[kJet].wreck = kHole;
-        for (size_t i = 0; i < data::kAircraftPieces; ++i)
+    // On the heap: Symbian B's converter bounds the unit program's static data (build.md "Traps").
+    static GameData& game = *new GameData(
+        []
         {
-            g.tables.aircraftTypes[0].ai.pieceKinds[i] = static_cast<int16_t>(kFirstPiece + i);
-        }
-        g.weapons.crashWarhead = {kWarheadAircraft, 100, 25};
-        return g;
-    }();
+            GameData g;
+            g.kinds[kBuilding].radius = 50;
+            g.kinds[kBuilding].health = 100;
+            g.kinds[kBuilding].flags = 0x400;
+            g.kinds[kBuilding].wreck = kRuin;
+            g.kinds[kHouse].radius = 10;
+            g.kinds[kHouse].health = 100;
+            g.kinds[kRuin].health = 1;
+            g.kinds[kBox].halfLength = 50;
+            g.kinds[kBox].halfHeight = 50;
+            g.kinds[kBox].halfWidth = 50;
+            g.kinds[kBomb].wreck = kHole;
+            g.kinds[kHole].health = 0; // no damage reaches it
+            g.kinds[kRunway].radius = 100;
+            g.kinds[kRunway].health = 5000;
+            g.tables.collisionPoints[0] = {100, 0, 0};
+            g.kinds[kJet].halfLength = 350;
+            g.kinds[kJet].wreck = kHole;
+            for (size_t i = 0; i < data::kAircraftPieces; ++i)
+            {
+                g.tables.aircraftTypes[0].ai.pieceKinds[i] = static_cast<int16_t>(kFirstPiece + i);
+            }
+            g.weapons.crashWarhead = {kWarheadAircraft, 100, 25};
+            return g;
+        }());
     return game;
 }
 
+// The stores of a case's world, each a block of its own: Symbian B's runtime refuses a block of about 6 MB and ends the
+// thread when a few blocks of about 5 MB (a ground store) are kept (build.md "Traps").
 struct Stores
 {
-    GroundStore ground;
-    EffectStore effects;
-    HitStore hits;
-    TrailStore trails;
-    AiStore ai;
+    GroundStore& ground = *new GroundStore();
+    EffectStore& effects = *new EffectStore();
+    HitStore& hits = *new HitStore();
+    TrailStore& trails = *new TrailStore();
+    AiStore& ai = *new AiStore();
+
+    Stores() = default;
+    Stores(const Stores&) = delete;
+    Stores& operator=(const Stores&) = delete;
+    ~Stores()
+    {
+        delete &ai;
+        delete &trails;
+        delete &hits;
+        delete &effects;
+        delete &ground;
+    }
 };
+
+// The stores of the case's world (FreshWorld).
+Stores* g_stores = nullptr;
 
 Stores& stores()
 {
-    static Stores* all = new Stores();
-    return *all;
+    return *g_stores;
 }
 
-// A world of nothing with the stores, its map every cell empty.
-World& freshWorld(data::MissionVersion version = data::MissionVersion::FM15)
+// A world of nothing with its stores, its map every cell empty: the case's own, on the heap, gone with the case.
+class FreshWorld
 {
-    static World* world = nullptr;
-    if (world != nullptr)
+public:
+    explicit FreshWorld(data::MissionVersion version = data::MissionVersion::FM15)
+        : stores_(new Stores()), world_(new World(hitsGame()))
     {
-        world->~World();
-        world = new (world) World(hitsGame());
+        g_stores = stores_;
+        setUp(version);
     }
-    else
+    FreshWorld(const FreshWorld&) = delete;
+    FreshWorld& operator=(const FreshWorld&) = delete;
+    ~FreshWorld()
     {
-        world = new World(hitsGame());
+        delete world_;
+        delete stores_;
+        g_stores = nullptr;
     }
-    stores().ground.reset(nullptr, &hitsGame().kinds, 3);
-    stores().effects.reset();
-    stores().hits.reset();
-    stores().trails.reset();
-    stores().ai.reset();
-    world->groundStore = &stores().ground;
-    world->effectStore = &stores().effects;
-    world->hitStore = &stores().hits;
-    world->trailStore = &stores().trails;
-    world->aiStore = &stores().ai;
-    world->version = version;
-    world->clock = 1000;
-    return *world;
-}
+
+    World& world()
+    {
+        return *world_;
+    }
+
+    // The world made anew over the same stores, emptied.
+    World& again(data::MissionVersion version)
+    {
+        world_->~World();
+        new (world_) World(hitsGame());
+        setUp(version);
+        return *world_;
+    }
+
+private:
+    void setUp(data::MissionVersion version)
+    {
+        stores_->ground.reset(nullptr, &hitsGame().kinds, 3);
+        stores_->effects.reset();
+        stores_->hits.reset();
+        stores_->trails.reset();
+        stores_->ai.reset();
+        world_->groundStore = &stores_->ground;
+        world_->effectStore = &stores_->effects;
+        world_->hitStore = &stores_->hits;
+        world_->trailStore = &stores_->trails;
+        world_->aiStore = &stores_->ai;
+        world_->version = version;
+        world_->clock = 1000;
+    }
+
+    Stores* stores_;
+    World* world_;
+};
 
 class Mover final : public SimObject
 {
@@ -155,7 +199,8 @@ TEST_CASE("hits: a way through a box")
 
 TEST_CASE("hits: the box test, by the player's points and by another's place")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     Mover box;
     box.kind = kBox;
     box.pose.axes = core::fixed::identityAxes();
@@ -184,7 +229,8 @@ TEST_CASE("hits: the box test, by the player's points and by another's place")
 
 TEST_CASE("hits: the damage to an object and what it is told")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     Mover target;
     target.flags = kObjectMovingParts;
     world.objects.add(target);
@@ -208,7 +254,8 @@ TEST_CASE("hits: the damage to an object and what it is told")
 
 TEST_CASE("hits: a bomb's explosion: its effect, sound and crater, the aircraft near")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     world.player.flags = kObjectMovingParts | kObjectAircraft;
     world.player.health = 640;
     world.player.pose.position = {0, 0, 100 << 11};
@@ -278,7 +325,8 @@ TEST_CASE("hits: a bomb's explosion: its effect, sound and crater, the aircraft 
 
 TEST_CASE("hits: a building's destruction by its stages")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     GroundObject& building = build(world, kBuilding, 1000, 2000);
     GroundObject& far = build(world, kBuilding, 1000 + (50 + 20) * 0x20, 2000); // at the radii: not reached
     const uint16_t id = building.id;
@@ -353,7 +401,8 @@ TEST_CASE("hits: a building's destruction by its stages")
 
 TEST_CASE("hits: the map's own house, without a wreck, and an incendiary's wait")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     MapCells& cells = stores().ground.cells;
     cells.addObject(kHouse, {1000, 0, 2000}, 0, 0);
     CellList& list = *cells.cell(0, 0, true);
@@ -389,7 +438,8 @@ TEST_CASE("hits: the map's own house, without a wreck, and an incendiary's wait"
 
 TEST_CASE("hits: an AI aircraft that flies into the sea explodes there and is gone")
 {
-    World& world = freshWorld(data::MissionVersion::FM10);
+    FreshWorld fresh(data::MissionVersion::FM10);
+    World& world = fresh.world();
     AiAircraft& jet = *world.newAiAircraft();
     jet.kind = kJet;
     jet.flags = kObjectAircraft | kObjectMovingParts;
@@ -444,7 +494,8 @@ TEST_CASE("hits: an AI aircraft that flies into the sea explodes there and is go
 
 TEST_CASE("hits: an aircraft's destruction: the fire and the plume, the trail, the explosion, the pieces")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     AiAircraft& jet = *world.newAiAircraft();
     jet.kind = kJet;
     jet.flags = kObjectAircraft | kObjectMovingParts;
@@ -590,7 +641,8 @@ TEST_CASE("hits: a hit on the player goes through its systems until one stands")
     core::random::SimRandom random(kSeed);
 
     // 4 of the first's 10: one draw, nothing failed, the light shake.
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     PlayerAircraft& player = hitPlayer(world, kSeed);
     player.receive(world, {0, 1, kMessageDamaged, 4});
     random.draw(15);
@@ -630,7 +682,8 @@ TEST_CASE("hits: a hit on the player goes through its systems until one stands")
 
 TEST_CASE("hits: the draws of a hit on the player end: 16 from FM15 on, before it with no strength left")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     PlayerAircraft& player = hitPlayer(world, 0x1234);
     world.systemStrengths = {};
     player.receive(world, {0, 1, kMessageDamaged, 5});
@@ -641,7 +694,7 @@ TEST_CASE("hits: the draws of a hit on the player end: 16 from FM15 on, before i
     }
     CHECK(world.random.state() == random.state());
 
-    World& older = freshWorld(data::MissionVersion::FM10);
+    World& older = fresh.again(data::MissionVersion::FM10);
     hitPlayer(older, 0x1234);
     older.systemStrengths = {};
     older.player.receive(older, {0, 1, kMessageDamaged, 5});
@@ -650,7 +703,8 @@ TEST_CASE("hits: the draws of a hit on the player end: 16 from FM15 on, before i
 
 TEST_CASE("hits: a wingman's hit in formation goes to its leader's systems, an FM10 file's others draw")
 {
-    World& world = freshWorld(data::MissionVersion::FM10);
+    FreshWorld fresh(data::MissionVersion::FM10);
+    World& world = fresh.world();
     PlayerAircraft& player = hitPlayer(world, 0x1234);
     player.id = 0;
     player.flags = kObjectAircraft | kObjectMovingParts;
@@ -678,7 +732,8 @@ TEST_CASE("hits: a runway hit is busy for a while")
 {
     for (const data::MissionVersion version : {data::MissionVersion::FM10, data::MissionVersion::FM15})
     {
-        World& world = freshWorld(version);
+        FreshWorld fresh(version);
+        World& world = fresh.world();
         GroundObject& runway = build(world, kRunway, 0, 0);
         const int32_t slot = world.airfields.nearest(runway.pose.position);
         REQUIRE(slot >= 0);
@@ -692,7 +747,8 @@ TEST_CASE("hits: a runway hit is busy for a while")
 
 TEST_CASE("hits: the smoke plume's ends")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     SmokePlume plume;
     plume.makeAt(world, {1, 2, 3}, 400, SmokePlume::kAgeEnd - 2);
     CHECK(plume.size == 100);
@@ -714,7 +770,8 @@ TEST_CASE("hits: the smoke plume's ends")
 
 TEST_CASE("hits: a world without the hits' store counts what it does not keep")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     world.hitStore = nullptr;
     GroundObject& house = build(world, kHouse, 0, 0);
     Mover bomb;
@@ -735,7 +792,8 @@ TEST_CASE("hits: a world without the hits' store counts what it does not keep")
 
 TEST_CASE("hits: a missile launched at the player lights its warning, not with the warning system failed")
 {
-    World& world = freshWorld();
+    FreshWorld fresh;
+    World& world = fresh.world();
     PlayerAircraft& player = hitPlayer(world, 1);
     player.warnings = {};
     player.receive(world, {0, 1, kMessageLaunched, 0});

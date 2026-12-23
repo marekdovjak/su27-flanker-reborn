@@ -442,7 +442,7 @@ uint32_t AircraftDestructionEvent::runStage(World& world, SimObject& object)
     case kSmoke:
     {
         // The more health it lost below 0, the sooner it explodes (by chance).
-        const int32_t drawn = world.random.draw(x86::sub(1, object.health)) & 0xFFFF;
+        const int32_t drawn = world.random.draw(x86::sub(int32_t{1}, object.health)) & 0xFFFF;
         int32_t wait = 15 - drawn;
         if (wait < 3)
         {

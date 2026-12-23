@@ -23,41 +23,43 @@ constexpr uint32_t kStorePylon = 0x123;
 
 GameData& effectsGame()
 {
-    static GameData game = []
-    {
-        GameData g;
-        g.kinds[kKindDecoy].flags = 0x5; // seen by the infrared seekers, and bit 2
-        g.kinds[kKindDecoy].health = 1;
-        g.kinds[kKindDecoyPuff].flags = 0x6; // seen by the radar's
-        g.kinds[kKindDecoyPuff].health = 1;
-        g.kinds[kKindDragChute].flags = 0xF800; // the kind's own bits: not the object's
-        g.kinds[kKindDragChute].health = 1;
-        g.kinds[0x44].radius = 0x300;
-        g.kinds[kStorePylon].flags = 0x13;
-        g.kinds[kStorePylon].health = 7;
-        g.tables.flight.emptyMass = 16380 << 10;
-        g.tables.aircraftTypes[0].stationCount = 6;
-        data::WeaponTypeData& bomb = g.tables.weaponTypes[kTestWeapon];
-        bomb.present = true;
-        bomb.kind = 0x220;
-        bomb.mass = 500;
-        bomb.drag = 9;
-        bomb.pylonKind = kStorePylon;
-        bomb.shotKind = 0x55;
-        bomb.shotKindWhole = 0x55;
-        data::WeaponTypeData& jammer = g.tables.weaponTypes[kTestJammer];
-        jammer.present = true;
-        jammer.kind = 0x1000;
-        jammer.mass = 100;
-        jammer.drag = 3;
-        jammer.pylonKind = kStorePylon;
-        g.weapons.stationLayouts[0].present = true;
-        g.weapons.stationLayouts[0].count = 6;
-        g.weapons.stationLayouts[0].places[1] = {0, -40, 200};
-        g.weapons.stationLayouts[0].places[2] = {0, -40, -200};
-        g.weapons.stationLayouts[0].places[3] = {100, -40, 0};
-        return g;
-    }();
+    // On the heap: Symbian B's converter bounds the unit program's static data (build.md "Traps").
+    static GameData& game = *new GameData(
+        []
+        {
+            GameData g;
+            g.kinds[kKindDecoy].flags = 0x5; // seen by the infrared seekers, and bit 2
+            g.kinds[kKindDecoy].health = 1;
+            g.kinds[kKindDecoyPuff].flags = 0x6; // seen by the radar's
+            g.kinds[kKindDecoyPuff].health = 1;
+            g.kinds[kKindDragChute].flags = 0xF800; // the kind's own bits: not the object's
+            g.kinds[kKindDragChute].health = 1;
+            g.kinds[0x44].radius = 0x300;
+            g.kinds[kStorePylon].flags = 0x13;
+            g.kinds[kStorePylon].health = 7;
+            g.tables.flight.emptyMass = 16380 << 10;
+            g.tables.aircraftTypes[0].stationCount = 6;
+            data::WeaponTypeData& bomb = g.tables.weaponTypes[kTestWeapon];
+            bomb.present = true;
+            bomb.kind = 0x220;
+            bomb.mass = 500;
+            bomb.drag = 9;
+            bomb.pylonKind = kStorePylon;
+            bomb.shotKind = 0x55;
+            bomb.shotKindWhole = 0x55;
+            data::WeaponTypeData& jammer = g.tables.weaponTypes[kTestJammer];
+            jammer.present = true;
+            jammer.kind = 0x1000;
+            jammer.mass = 100;
+            jammer.drag = 3;
+            jammer.pylonKind = kStorePylon;
+            g.weapons.stationLayouts[0].present = true;
+            g.weapons.stationLayouts[0].count = 6;
+            g.weapons.stationLayouts[0].places[1] = {0, -40, 200};
+            g.weapons.stationLayouts[0].places[2] = {0, -40, -200};
+            g.weapons.stationLayouts[0].places[3] = {100, -40, 0};
+            return g;
+        }());
     return game;
 }
 

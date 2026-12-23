@@ -328,6 +328,10 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
                           size_t& pointBytes)
 {
     pointBytes = 0;
+    if (primitive.kind >= PrimitiveKind::Count)
+    {
+        return false; // no kind: no row of kKinds
+    }
     const data::FrameKindSpec& kind = kKinds[static_cast<size_t>(primitive.kind)];
     if (!record.layOut(kind.fields))
     {

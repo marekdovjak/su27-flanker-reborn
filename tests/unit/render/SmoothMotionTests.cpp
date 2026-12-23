@@ -10,7 +10,6 @@
 #include "scene/FrameSnapshot.h"
 #include "unit/Test.h"
 
-#include <cmath>
 #include <cstdint>
 
 namespace modern = reborn::render::modern;
@@ -71,6 +70,17 @@ constexpr double kWithin = 0.02;
 bool closeTo(double a, double b, double within = kWithin)
 {
     return a - b <= within && b - a <= within;
+}
+
+// The square root of a positive value by Newton's steps: Symbian's compiler A has no <cmath>.
+double rootOf(double value)
+{
+    double root = value > 1.0 ? value : 1.0;
+    for (int i = 0; i < 100; ++i)
+    {
+        root = (root + value / root) / 2;
+    }
+    return root;
 }
 
 // The moment's offset after a frame's time that puts the picture's moment `us` after its step's (whole µs).
@@ -506,7 +516,7 @@ TEST_CASE("smooth motion: the tower's camera at its place looks at the subject b
     const double ax = 800.5 * 64.0 - 50000.0;
     const double ay = 5000.0 - 300.0;
     const double az = 0.0 - 4000.0;
-    const double length = std::sqrt(ax * ax + ay * ay + az * az);
+    const double length = rootOf(ax * ax + ay * ay + az * az);
     CHECK(closeTo(half.axes[2].x, ax / length, 1e-5));
     CHECK(closeTo(half.axes[2].y, ay / length, 1e-5));
     CHECK(closeTo(half.axes[2].z, az / length, 1e-5));

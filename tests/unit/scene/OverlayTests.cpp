@@ -147,7 +147,9 @@ TEST_CASE("overlay: the aircraft symbol's turn")
 
 TEST_CASE("overlay: the list keeps each call's drawing state")
 {
-    OverlayList list;
+    // On the heap: the list is larger than a Symbian thread's stack allows beside the case (build.md "Traps").
+    OverlayList* const owned = new OverlayList;
+    OverlayList& list = *owned;
     OverlayState start;
     start.centreX = 99;
     start.colour2 = 5;
@@ -223,6 +225,7 @@ TEST_CASE("overlay: the list keeps each call's drawing state")
     }
     CHECK(list.count() == OverlayList::kMaxItems);
     CHECK(list.dropped() == 3);
+    delete owned;
 }
 
 TEST_CASE("overlay: the HUD's box against the clip")
@@ -247,7 +250,9 @@ TEST_CASE("overlay: drawn by the rasteriser with each item's state")
     raster.setTarget({pixels.data(), static_cast<uint32_t>(pixels.size()), 64});
     raster.setClipRect({0, 0, 63, 47});
 
-    OverlayList list;
+    // On the heap: the list is larger than a Symbian thread's stack allows beside the case (build.md "Traps").
+    OverlayList* const owned = new OverlayList;
+    OverlayList& list = *owned;
     list.begin(OverlayState{});
     list.setColour(0); // frame index 10
     list.line(0, 40, 63, 40);
@@ -270,6 +275,7 @@ TEST_CASE("overlay: drawn by the rasteriser with each item's state")
     CHECK(pixels[10 * 64 + 15] == 11);
     CHECK(pixels[10 * 64 + 16] == 0);
     CHECK(pixels[39 * 64 + 5] == 0);
+    delete owned;
 }
 
 TEST_CASE("overlay: the tables refused from a file that is no PE file")

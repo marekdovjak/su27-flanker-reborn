@@ -148,7 +148,7 @@ int32_t UnitMount::launch(World& world, GroundObject& owner, int32_t& launchDela
     const data::WeaponType& weapon = weaponOf(world, *this);
 
     // The launch zone, in distance >> 8 as 16 bits.
-    const int32_t half = sub(0x4000, sar(sight.aspect, 1));
+    const int32_t half = sub(int32_t{0x4000}, sar(sight.aspect, 1));
     const int16_t facing = low16(half < 0 ? x86::neg(half) : half);
     const int16_t range = weapon.range();
     const int16_t reach = range < kLongRange ? low16(range - low16(sar(mul(sight.closing, facing), 14)))
