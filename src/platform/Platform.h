@@ -268,6 +268,24 @@ struct Event
 // The next event, false when none waits.
 bool pollEvent(Event& event);
 
+// The joystick (platform.md "The joystick"): the first one connected, opened when it comes and closed when it goes;
+// its axes (each -32768..32767 as the device's own range is scaled) and buttons as they are now. startJoysticks
+// before the first state (false with lastError() when the system has none); the program's end stops it.
+struct JoystickState
+{
+    static constexpr uint32_t kMaxAxes = 8;
+    bool connected = false;
+    uint32_t axisCount = 0;   // the device's axes (the first kMaxAxes kept)
+    int16_t axes[kMaxAxes]{}; // 0 past axisCount
+    uint32_t buttonCount = 0;
+    uint32_t pressed = 0; // bit i: button i held (the first 32)
+    char name[64]{};      // the device's name in UTF-8, cut to fit
+};
+
+bool startJoysticks();
+// The first joystick's state, after the events of the frame were polled; connected false when there is none.
+void joystickState(JoystickState& state);
+
 // A monotonic clock in milliseconds from some moment before the first call.
 uint64_t milliseconds();
 // The same clock in microseconds (the frame times).

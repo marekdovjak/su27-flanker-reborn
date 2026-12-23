@@ -287,7 +287,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
                  argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
-                 argument == "--debriefing")
+                 argument == "--debriefing" || argument == "--joystick" || argument == "--joystick-calibration")
         {
             std::string_view text;
             if (!value(text))
@@ -296,21 +296,24 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             if (text.empty())
             {
-                error = std::string(argument) + (argument == "--keys" || argument == "--press" || argument == "--mouse"
+                error = std::string(argument) + (argument == "--keys" || argument == "--press" ||
+                                                         argument == "--mouse" || argument == "--joystick"
                                                      ? " needs a script"
                                                      : " needs a file");
                 return false;
             }
-            std::string& target = argument == "--play"          ? options.play
-                                  : argument == "--mission"     ? options.mission
-                                  : argument == "--trace"       ? options.trace
-                                  : argument == "--keys"        ? options.keys
-                                  : argument == "--clock-from"  ? options.clockFrom
-                                  : argument == "--press"       ? options.press
-                                  : argument == "--mouse"       ? options.mouse
-                                  : argument == "--frame-times" ? options.frameTimes
-                                  : argument == "--debriefing"  ? options.debriefing
-                                                                : options.controlsFrom;
+            std::string& target = argument == "--play"                   ? options.play
+                                  : argument == "--mission"              ? options.mission
+                                  : argument == "--trace"                ? options.trace
+                                  : argument == "--keys"                 ? options.keys
+                                  : argument == "--clock-from"           ? options.clockFrom
+                                  : argument == "--press"                ? options.press
+                                  : argument == "--mouse"                ? options.mouse
+                                  : argument == "--frame-times"          ? options.frameTimes
+                                  : argument == "--debriefing"           ? options.debriefing
+                                  : argument == "--joystick"             ? options.joystick
+                                  : argument == "--joystick-calibration" ? options.joystickCalibration
+                                                                         : options.controlsFrom;
             target = text;
         }
         else if (argument == "--steps" || argument == "--seed" || argument == "--split" ||
@@ -521,6 +524,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--clock-from and --split: the split is the clock's";
         return false;
     }
+    if (!options.joystick.empty() && (options.mission.empty() || !options.controlsFrom.empty()))
+    {
+        error = "--joystick needs --mission, and not --controls-from (its trace has its own joystick)";
+        return false;
+    }
     if (!flight && options.irregularPictures >= 0)
     {
         error = "--irregular-pictures needs a flight";
@@ -558,6 +566,7 @@ const char* usage()
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
            "              [--debriefing <file>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
+           "              [--joystick <script>] [--joystick-calibration <file>]\n"
            "              [--view <view>] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
            "              [--smooth off|interpolate|predict] [--frame-times <file>]\n"
@@ -612,6 +621,10 @@ const char* usage()
            "                    not scaled yet, so the flight is not the original's (sim.md \"The rates\")\n"
            "  --controls-from <trace>  the scripted controls of that trace into this one's head\n"
            "  --keys <script>   scripted keys: Name@step[+held],... (pressed at that step, let go held steps later)\n"
+           "  --joystick <script>  a joystick's readings: name=value@step,... (x, y, rudder, throttle 0..32767,\n"
+           "                    buttons 0..15), each from that step on; it reads the controls (no device then)\n"
+           "  --joystick-calibration <file>  the joystick's calibration (joywin.ini's format, 86 bytes); without\n"
+           "                    it the user's folder's joywin.ini in the window, else the whole ranges\n"
            "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"

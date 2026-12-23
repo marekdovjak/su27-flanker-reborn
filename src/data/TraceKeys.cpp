@@ -254,4 +254,86 @@ std::optional<size_t> parseKeyScript(std::string_view script, std::span<Scripted
     return count;
 }
 
+namespace
+{
+constexpr std::array<std::string_view, kJoystickInputs> kJoystickNames{"joy.x", "joy.y", "joy.rudder", "joy.throttle",
+                                                                       "joy.buttons"};
+} // namespace
+
+std::string_view traceJoystickName(JoystickInput input)
+{
+    return kJoystickNames[static_cast<size_t>(input)];
+}
+
+std::optional<JoystickInput> traceJoystickInput(std::string_view name)
+{
+    for (size_t i = 0; i < kJoystickNames.size(); ++i)
+    {
+        if (kJoystickNames[i] == name)
+        {
+            return static_cast<JoystickInput>(i);
+        }
+    }
+    return std::nullopt;
+}
+
+int32_t joystickInputMost(JoystickInput input)
+{
+    return input == JoystickInput::Buttons ? 15 : 0x7FFF;
+}
+
+std::optional<size_t> parseJoystickScript(std::string_view script, std::span<ScriptedJoystick> out, size_t& badAt)
+{
+    size_t count = 0;
+    size_t at = 0;
+    while (at <= script.size())
+    {
+        size_t end = script.find(',', at);
+        if (end == std::string_view::npos)
+        {
+            end = script.size();
+        }
+        const std::string_view entry = script.substr(at, end - at);
+        if (!entry.empty())
+        {
+            badAt = at;
+            const size_t equals = entry.find('=');
+            const size_t sign = entry.find('@');
+            if (equals == std::string_view::npos || sign == std::string_view::npos || sign < equals ||
+                count == out.size())
+            {
+                return std::nullopt;
+            }
+            const std::string_view name = entry.substr(0, equals);
+            std::optional<JoystickInput> input;
+            for (size_t i = 0; i < kJoystickNames.size(); ++i)
+            {
+                if (sameIgnoringCase(kJoystickNames[i].substr(kTraceJoystickPrefix.size()), name))
+                {
+                    input = static_cast<JoystickInput>(i);
+                }
+            }
+            const std::optional<uint32_t> value = scriptNumber(entry.substr(equals + 1, sign - equals - 1));
+            const std::optional<uint32_t> step = scriptNumber(entry.substr(sign + 1));
+            if (!input || !value || !step || *value > static_cast<uint32_t>(joystickInputMost(*input)))
+            {
+                return std::nullopt;
+            }
+            out[count++] = {*step, *input, static_cast<int32_t>(*value)};
+        }
+        at = end + 1;
+    }
+    for (size_t i = 1; i < count; ++i)
+    {
+        const ScriptedJoystick reading = out[i];
+        size_t j = i;
+        for (; j > 0 && out[j - 1].step > reading.step; --j)
+        {
+            out[j] = out[j - 1];
+        }
+        out[j] = reading;
+    }
+    return count;
+}
+
 } // namespace reborn::data

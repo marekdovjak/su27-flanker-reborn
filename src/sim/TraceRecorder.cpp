@@ -1,5 +1,7 @@
 #include "sim/TraceRecorder.h"
 
+#include "data/TraceKeys.h"
+
 #include <array>
 #include <type_traits>
 
@@ -1145,7 +1147,7 @@ void setAiValues(data::TraceRecordValues& o, const AiAircraft* a)
 
 data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
 {
-    std::array<data::TraceProperty, 9> properties{{
+    std::array<data::TraceProperty, 11> properties{{
         {data::kTraceWriter, info.writer},
         {data::kTraceFlight, info.flight},
         {data::kTraceFlightFile, info.flightFile},
@@ -1154,11 +1156,21 @@ data::TraceWriteError TraceRecorder::begin(const TraceRunInfo& info)
         {data::kTraceSplit, info.split},
         {"seed", info.seed},
         {"writer.code", "this program's simulation"},
-        {"rates", info.rates},
     }};
+    size_t count = 8;
+    // The rates only when not the original's (a deliberate deviation, sim.md "The rates"); the joystick only when it
+    // read the controls (sim.md "The joystick").
+    if (!info.rates.empty())
+    {
+        properties[count++] = {"rates", info.rates};
+    }
+    if (!info.joystick.empty())
+    {
+        properties[count++] = {data::kTraceJoystick, info.joystick};
+        properties[count++] = {data::kTraceJoystickCalibration, info.joystickCalibration};
+    }
     data::TraceHeadSpec head;
-    // The rates only when not the original's (a deliberate deviation, sim.md "The rates").
-    head.properties = std::span<const data::TraceProperty>(properties).first(info.rates.empty() ? 8 : 9);
+    head.properties = std::span<const data::TraceProperty>(properties).first(count);
     head.controls = info.controls;
     timeField_ = info.timeField;
     head.stepFields =

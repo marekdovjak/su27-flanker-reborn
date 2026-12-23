@@ -55,6 +55,8 @@ add_executable(reborn_unit_tests
   unit/sim/NavigationTests.cpp unit/sim/FireControlTests.cpp
   unit/sim/WorldGameTests.cpp
   unit/sim/KeysTests.cpp
+  unit/sim/JoystickTests.cpp
+  unit/sim/JoystickGameTests.cpp
   unit/sim/TrailTests.cpp
   unit/sim/EffectTests.cpp
   unit/sim/WeaponsTests.cpp
@@ -118,7 +120,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   # addresses, one program can run one case at a time only. A new file goes into a part here, or it is not built;
   # the parts take about the same time (100 to 130 s on a loaded notebook), the longest file alone.
   set(fsimcode_parts ai ai-combat fire-control pipeline math rest)
-  set(fsimcode_ai Ai AiOrders)
+  set(fsimcode_ai Ai AiOrders Joystick)
   set(fsimcode_ai-combat AiCombat AiAttack)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
@@ -142,7 +144,7 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
-    unit/sim/HitsGameTests.cpp
+    unit/sim/HitsGameTests.cpp unit/sim/JoystickGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
@@ -511,6 +513,15 @@ endif()
 # The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte
 # (debriefing.md "Tests"; a flight the gate did not hold to its end would take -DPART=1: the events before its step).
 # Skipped without the files.
+# A flight flown by a joystick's script, replayed from its trace (sim.md "The joystick", "Tests").
+if(TARGET reborn-headless AND TARGET trace-diff)
+  add_test(NAME joystick-flight
+    COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/joystick
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/JoystickFlight.cmake)
+  set_tests_properties(joystick-flight PROPERTIES SKIP_REGULAR_EXPRESSION "Joystick flight skipped:" TIMEOUT 900)
+endif()
+
 if(TARGET reborn-headless)
   add_executable(reborn_debriefing_check tools/DebriefingCheck.cpp)
   target_link_libraries(reborn_debriefing_check PRIVATE reborn::data)
@@ -803,6 +814,11 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-keys -DFRAMES=400
           "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # The same with a joystick's script (sim.md "The joystick"): its readings in the window's trace, as headless.
+      add_test(NAME app-window-joystick
+        COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-joystick -DFRAMES=400
+          "-DARGS=--seed 1234 --steps 600 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,F2@100,ctrl@450+3,c@451 --joystick x=8192@0,y=8192@0,throttle=3000@0,x=12000@40,x=8192@90,y=11000@150,y=8192@200,rudder=1000@250,rudder=8192@280,buttons=8@300,buttons=0@310,x=7000@460"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       add_test(NAME app-window-press
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-press -DFRAMES=300
           "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100"
@@ -842,8 +858,8 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-map -DFRAMES=2000
           "-DARGS=--seed 1234 --steps 600 --keys H@8,F10@100,F11@300,F10@400,F2@500 --mouse click@150=0/0,click@200=40/-20"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
-      set_tests_properties(app-window-keys app-window-press app-window-capture app-window-f12 app-window-report
-        app-window-map
+      set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-capture app-window-f12
+        app-window-report app-window-map
         PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.

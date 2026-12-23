@@ -66,7 +66,7 @@ reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] 
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--debriefing <file>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
-       [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
+       [--joystick <script>] [--joystick-calibration <file>] [--frames <n>] [--renderer modern|classic] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
@@ -74,7 +74,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--mouse <script>] [--outside-<setting> <value>]                           (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
-       [--controls-from <trace> | --keys <script>] [--irregular-pictures <seed>] [--trace <file>]
+       [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
+       [--irregular-pictures <seed>] [--trace <file>]
 both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
@@ -145,6 +146,17 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   start of the flight's step, let go `held` steps later, 1 when not given; the names the trace's or the recorder's,
   `data::parseKeyScript`, `trace.md` "CTRL"): the same scripted controls in the head as the recorder writes, each read
   after its step. A wrong entry: its place, exit 1. Not with `--controls-from`.
+- `--joystick <script>` (a mission; `reborn-headless` too, the Symbian program without a calibration's file): a
+  joystick's readings, `name=value@step,...` (`x`, `y`, `rudder`, `throttle` 0..32767, this program's devices
+  0..16383 the centre 8192; `buttons` the four buttons' bits 0..15), each from the start of that step on, those of step
+  0 the load's (the middle of every axis before any); a joystick that answers with the stick, and the throttle and the
+  rudder when the script names them, and flies the aircraft whatever `su27.ini` and the setting `joystick` say
+  (`sim.md` "The joystick"); its readings into the trace's controls and its device and calibration into the head
+  (`trace.md`), so the trace replays with `--controls-from`. In the window no device is read then. A wrong entry: its
+  place, exit 1. Not with `--controls-from` (a joystick's trace has its own).
+- `--joystick-calibration <file>`: the joystick's calibration in `joywin.ini`'s format (`data.md` "The joystick's
+  calibration"); not 86 bytes: the joystick does not fly (logged, as the original). Without it the default one, in the
+  window the user's folder's `joywin.ini` when there is one.
 - `--rates <player>+<world>` (any flight; `reborn-headless` too): the player's flight model's and the world's steps a
   second, `128+16` (the original's, the default), `128+128` or `256+256` (`sim.md` "The rates"); anything else: exit
   2. Another than the original's is a deliberate deviation for measurements (the CPU's cost of a faster world, M5 step
@@ -422,7 +434,21 @@ they are.
 | `outside-wheel` | 1 to 100 | 15 | a notch of the wheel: the distance so many percent nearer (away from the player) or farther |
 | `outside-nearest`, `outside-farthest` | 1 to 100, 100 to 10000 | 10, 1000 | the mouse's distance within these percent of the numpad's (the original's least and most distance stay) |
 | `outside-ease` | 0 to 1000 | 60 | the modern picture follows the mouse by this time constant in ms (0 at once); classic flat follows the simulation's frames |
+| `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
+| `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
+
+### The joystick
+
+A flight in the window not scripted (no `--keys`, `--controls-from`, `--press`, `--mouse`, `--joystick`: a script is
+the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--frames 0`) and the setting `joystick` not
+`off`: the platform's joysticks started and the first one read (`platform.md` "The joystick"); its axes by
+`joystick-axes` made the original's readings (`sim.md` "The joystick"), its calibration `--joystick-calibration`'s,
+else the user's folder's `joywin.ini`, else the default. Logged: "The joystick: <name>, <n> axes, <n> buttons" (and
+whether it is not used for want of the stick's two axes, the calibration's path), then whether it flies the aircraft
+by the setting and `su27.ini`. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into
+the trace's controls; a joystick gone keeps its last readings until it is back. Ctrl+C centres it where it is. What
+is left to try with a real device (none here at night): `platform.md` "The joystick", `roadmap-plan.md` M6f.
 
 ### The sound
 
@@ -592,7 +618,8 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
 - A flight in the window, each a few seconds, run one at a time, its window hidden (`--hidden-window`) and its own
   user's folder (`--user`, so the settings' defaults) (`tests/tools/WindowFlight.cmake`; skipped where no window
   opens), the window's `debrf.tmp` in that folder compared with the headless one: `app-window-keys` (`T_FREEF.MIS` with a key script of 1,200 steps, Ctrl+A to speed it, F2 and F1 on
-  the way: the window's trace and the headless one the same), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
+  the way: the window's trace and the headless one the same), `app-window-joystick` (the same with a joystick's
+  script, `--joystick`: its readings and Ctrl+C's centring in the window's trace as headless), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
   the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Escape;
   its trace replayed headless from its own controls: the same), `app-window-capture` (`T_FREEF.MIS`'s last picture
   in classic flat (`--renderer classic`) read back through the frame presenter: every pixel the 8-bit picture it was given through its palette; against the

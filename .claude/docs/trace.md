@@ -78,7 +78,9 @@ Optional keys of version 1: `flight.sha256` (the flight file's SHA-256 in hexade
 simulation's random generators start from, in decimal: the mission head's stamp, fixed by the writer for a live
 flight, a track's own for a track), `rates` (`player <n>, world <n>`: the simulation's steps a second when not the
 original's 128 and 16, a deliberate deviation for measurements, `sim.md` "The rates"; written only then, so two traces
-of different rates differ in their heads). Keys starting `writer.` or `note.` are free and not compared; any other key is
+of different rates differ in their heads), `joystick` and `joystick.calibration` (a flight whose controls a joystick
+read, `sim.md` "The joystick": the device's axes, `x y` then `throttle` and `rudder` when it has them, and the
+calibration's 86 bytes in lower-case hexadecimal; written only then, so a flight without one keeps its head). Keys starting `writer.` or `note.` are free and not compared; any other key is
 compared. The recorder writes `writer.code` (`the original`, or how much of the code was not the original's: a
 reference is only ever the original).
 
@@ -90,7 +92,7 @@ not go back. A track carries its controls itself: its trace has none. A flight i
 script's keys and the keys the window gave, each at the step it was read before (the script's first within a step);
 its head is written at the flight's end (`sim.md` "A flight in a window").
 
-The inputs of version 1 are the keys: `key.<name>`, 1 pressed and 0 released, named by the key code the original's
+The inputs of version 1 are the keys and the joystick's readings (below). The keys: `key.<name>`, 1 pressed and 0 released, named by the key code the original's
 key queue holds (the PC keyboard's scan code, an extended key's code with `0x20` set; `sim.md` "The window's keys"):
 
 | Codes | Names |
@@ -105,7 +107,11 @@ key queue holds (the PC keyboard's scan code, an extended key's code with `0x20`
 | `0x67`..`0x74` | `0x67` `home`, `0x68` `up`, `0x69` `pageup`, `0x6B` `left`, `0x6D` `right`, `0x6F` `end`, `0x70` `down`, `0x71` `pagedown`, `0x72` `insert`, `0x73` `delete`, `0x74` `numslash` (the numpad's /) |
 
 Any other code is `key.0xNN` (two hexadecimal digits; `traceKeyName` and `traceKeyCode` turn a code into its name and
-back). The recorder's key script (`Name@step[+held],...`: a key pressed at the start of the flight's step and let
+back). The joystick's readings (a flight whose head has `joystick`): `joy.x`, `joy.y`, `joy.rudder`, `joy.throttle` (an
+axis's reading, 0..`0x7FFF`; this program's devices give 0..`0x3FFF`) and `joy.buttons` (the four buttons' bits,
+0..15), each from the start of its step on; the first step's are the load's (the joystick centred there), every input
+at step 0 in a window's flight. `--joystick`'s script (`name=value@step,...`, `parseJoystickScript`: the names
+without `joy.`, its step the control's) becomes them as they are. The recorder's key script (`Name@step[+held],...`: a key pressed at the start of the flight's step and let
 go `held` steps later) becomes these controls at one step more, each pressed and let go, sorted by step
 (`parseKeyScript`; its names the trace's, the recorder's own where they differ, or `0x<code>`). The numpad's Enter has the code of `f2`, the right Ctrl that of
 `alt`: the original cannot tell them apart, nor can the trace (the Alts themselves never reach the key queue).

@@ -303,6 +303,12 @@
     <ClCompile Include="..\..\src\sim\Input.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\Joystick.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\Joystick.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\Keys.h">
       <Filter>src\sim</Filter>
     </ClInclude>

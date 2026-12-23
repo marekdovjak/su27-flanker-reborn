@@ -88,7 +88,9 @@ units and the AI aircraft decide (`ai.md`).
 - `src/sim/Navigation.h`, `src/sim/Navigation.cpp` — the navigation computer of the master mode НАВ (`avionics.md` "The
   navigation"); `src/sim/PlayerStep.cpp` runs its buttons and step in the player's update.
 - `src/sim/Input.h`, `src/sim/Input.cpp` — the pilot's controls as given: the stick, pedals, throttle, trims, buttons,
-  the keys held, the keyboard's controls each step.
+  the keys held, the keyboard's or the joystick's controls each step, the reader's choice and the centring.
+- `src/sim/Joystick.h`, `src/sim/Joystick.cpp` — the joystick's readings, its device, the flight's joystick, an axis's
+  deflection, a device's axes made readings ("The joystick").
 - `src/sim/Keys.h`, `src/sim/Keys.cpp` — the key codes and the key handler, the key state beside the controls; the
   window's key messages as the key queue's codes (`WindowKeys`).
 - `src/sim/TrackPlayer.h`, `src/sim/TrackPlayer.cpp` — a track's step records played at their clock, its end.
@@ -465,13 +467,13 @@ controls a track records, the three trims, the keys held, the keyboard's pitch s
 **Where they are read** (**read**): in each step, at its start (step 1 of "The step"), from the keys held; the key
 handler sets and clears those at the frame loop's top, so in a live flight a key changes them between pictures and every
 step of a picture reads the same. A stick key pressed and let go within one picture's keys moves nothing. The
-joystick (**planned** with the platform's input) is read in each step too, at the moment the step runs; its buttons
-pressed and let go between two steps are lost (copied once a step). Nothing of the controls is read per picture.
+joystick is read in each step too, at the moment the step runs ("The joystick"); its buttons pressed and let go
+between two steps are lost (copied once a step). Nothing of the controls is read per picture.
 The placing of the player's aircraft clears the six, the trims and the keys held (not the pitch step); in the air the
 throttle starts at `0xDE8`. Each step of a flight not played from a track (`updateTrims`):
 
 - The trim keys held move their trims by `0x10`, each held to ±`0x800`.
-- The keyboard's controls (the joystick's: with the platform's input): while Up or Down is held the pitch trim is 0 and
+- The controls by their reader, the joystick's ("The joystick") or the keyboard's. The keyboard's: while Up or Down is held the pitch trim is 0 and
   the pitch moves by the step (Up +, Down -, held to ±`0x1000`), then the growth + 1 is added to the step (at most
   `0xFA`); else the step is 8 and the growth 0. Left and Right move the roll by `0x80` around its trim, held to
   ±`0x1000`; let go, it goes back by `0x1000` towards the trim at once (onto it when nearer). Z and X move the rudder the
@@ -484,11 +486,66 @@ current view in the player's step, before its update, while its health is above 
 6, 8, 2 to the current view's command (`ViewKeys::viewCommand`), then cleared from the buttons pressed (**read**;
 **verified** 2026-12-20: `AIR1`'s look down at the panel and back). **The joystick's buttons** for the gun mode
 (`0x100`) and the air brake (`0x200`) are taken after them the same way: the commands of the keys C and B, then cleared
-(a track records them; **verified** 2026-12-22: `AEROS_D`'s step 4,933). Reading a joystick itself: **planned** with the
-platform's input.
+(a track records them; **verified** 2026-12-22: `AEROS_D`'s step 4,933); the joystick sets them by its calibration's
+table ("The joystick").
 
 What the flight model makes of them (the autopilot's trims added, clamped; the pitch held to `0x800`):
 `flight-model.md` "The controls and the autopilot".
+
+### The joystick
+
+**Read** 2026-12-23 (the original's two controls' readers, its joystick's start and reading, its settings' reading);
+the arithmetic **verified** the same day against the original's own routines (x86, "Tests"). Built: `Joystick.h`,
+`PlayerInput::selectReader`, `readJoystick`, `centreJoystick`; the device: `platform.md` "The joystick".
+
+- **The reader's choice**, when the player's aircraft is placed (after the controls are cleared; the original also
+  at the flight's load, with the same result): the joystick's when the game's `su27.ini` says to fly with the joystick
+  (`data.md` "The settings"), its calibration `joywin.ini` reads whole (86 bytes, `data.md` "The joystick's
+  calibration") and a joystick answers; else the keyboard's. Chosen, the calibration is kept with each axis's lowest
+  and highest made distances below and above its centre (16 bits), and the joystick is centred.
+- **Centred** (at the choice, and by Ctrl+C with the joystick's reader): the stick's two centres and the rudder's
+  become the readings of now (the distances to the ends stay the calibration's); then the trims 0 (with either reader).
+- **A joystick answers** in the original when its first reading (or a second after a failed one) succeeds: its
+  stick's two axes, then a throttle (the device's Z axis) and a rudder (its R axis) when their first readings are not
+  0. An axis it has not reads 0 from then on; of the buttons only the first four count. The original reads raw device
+  units (its 14-bit stick 0..16383, its twist and slider 0..255), never the hat, never more buttons.
+- **Each step** (`updateTrims`, after the trim keys) the joystick's reader: the buttons' four bits pick an entry of
+  the calibration's table of 16 combinations, a word of control buttons; when it differs from the last one read, the
+  bits it lets go are cleared from the buttons held and its own set (a key's bits the joystick never had stay); the
+  roll is the roll trim minus the x axis's deflection, the pitch the pitch trim minus the y axis's (the stick pulled
+  back reads high: the nose up); the rudder the rudder trim minus the rudder axis's deflection when the calibration
+  reads the rudder, else the rudder keys move it; the throttle the calibration's table of pairs at the throttle's
+  reading (the original's table lookup, `core.md`) when the calibration reads the throttle, else the throttle keys.
+  The keyboard's pitch and roll keys and its pitch step do nothing then.
+- **An axis's deflection**: the reading's distance from the centre (16 bits); past the dead zone above it, the
+  distance less the dead zone, shifted up by 12 and divided by the distance above in 32 bits, doubled in 16 bits,
+  squared and shifted down by 14: 0..`0x1000`, the whole past the end; the same below with its sign; 0 within the
+  dead zone.
+- **The original's slips, kept**: the reader first adds the pitch trim to the pitch, which the stick then overwrites
+  (nothing comes of it); a device without a throttle whose calibration reads the throttle reads 0 there, so the
+  throttle is the table's first value; without a rudder the rudder is centred at 0. Its failed reading gives the
+  stack's bytes (this program has none: a reading is always the platform's).
+- **Where this program differs**, outside the simulation's arithmetic: whether the device has a throttle and a rudder
+  is its axes' count (`platform.md` "The joystick"), not their first readings (with which a throttle full forward at
+  the start, the lowest reading, would read as none); a deflection whose division faults (a calibration no editor
+  writes: an end at 0 or below with a distance the 16 bits made negative) is 0 here; a count of the throttle's pairs
+  past six or below one is held to them (the original reads past its table).
+- **What a step sees**: the readings the flight's run gives it (`World::input.joystick`): a script's (`--joystick`, a
+  trace's `joy.*` controls) from the start of their step on, or the window's device, read before each frame and seen
+  by the steps from the second on (the first sees the readings the load centred the joystick at). A window's flight
+  keeps each change at the step it is read before as the trace's controls, the device and the calibration in its head
+  (`trace.md` "CTRL", "HEAD"), so it replays headless (`--controls-from`). A Ctrl+C read in a frame that runs no step
+  centres at that frame's readings in the window, at the next step's in its replay (a step keeps its last frame's
+  readings); nothing else differs.
+- **The flight's joystick** (`JoystickSetup`, decided by the run before the load): a trace's own (`--controls-from`),
+  else a script's (a joystick that answers with the axes it names, whatever `su27.ini` says), else the window's device
+  as the setting `joystick` says (`app.md` "The settings"): `off`, `game` (`su27.ini`'s option, the original's), `on`.
+  The calibration: the program's (`--joystick-calibration`, else in the window the user's folder's `joywin.ini`), else
+  `data::defaultJoystickCalibration` (every axis over the whole range of this program's readings, no dead zone, the
+  throttle full at the lowest reading, the four buttons the trigger, "next", the gun mode and the air brake: the
+  table the original's editor wrote in the one file read, a button a bit). A file of another size: no joystick, as the
+  original. A flight without a joystick has neither the head's properties nor `joy.*` controls: every trace before
+  stays as it is.
 
 ## The aircraft's commands
 
@@ -1158,6 +1215,20 @@ gives them).
   brake, wheel brakes, refuelling, the autopilot's holds, the gear, the chute, the ejection), the frame's end, a track's records at their clock and its two
   ends; the window's keys (each place's code, the extended keys, the system's keys, the Shifts let go) and a script's
   key given as the window's coming back as its code.
+- `tests/unit/sim/JoystickTests.cpp` (every platform): the calibration's file read and written, its default, `su27.ini`'s
+  option; an axis's deflection on values worked out by hand (the dead zone, the ends, the squares' steps); the reader
+  (the stick round the trims, the rudder, the throttle's table, the buttons' table and what it leaves of the keys'
+  bits), the rudder and throttle keys without their axes, a device without a throttle, Ctrl+C's centring, the reader's
+  choice; a device's axes made readings by the map; the joystick script and the trace's names.
+- `tests/unit/sim/JoystickGameTests.cpp` (the desktop, with the game): `T_FREEF.MIS` flown frame by frame as the
+  window flies it, a joystick's readings given before each frame (several a step, changes within a step), its trace
+  replayed headless from its controls: the same byte for byte. `joystick-flight` (`tests/tools/JoystickFlight.cmake`,
+  `reborn-headless`): a flight by `--joystick` and Ctrl+C replayed from its trace the same, the stick's roll and the
+  throttle at step 30 the values worked out by hand, the same keys without the joystick another trace.
+- `tests/unit/fsimcode/JoystickOriginalTests.cpp` (Windows x86 with the game): 400,000 deflections over random axes
+  and readings against the original's; 2,000 random flights of 40 steps through the original's step of the controls
+  (the trim keys, its joystick's reader, the buttons copied) with its joystick answered by the test, and its
+  centring, every control the same as this program's.
 - `tests/unit/sim/WorldGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`): the tables and kinds of the game; `AIR1.TRK`
   loaded with its player's identity and place as the reference has them, and played: its controls in its first steps,
   the flaps' key in step 234, its own quit after 1,500 steps; every mission flown and track played of the game folder

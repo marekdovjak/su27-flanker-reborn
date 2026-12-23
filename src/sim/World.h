@@ -303,6 +303,9 @@ public:
     // What the player's wingmen say (the picture shows it; ai.md "The player's orders, the radio and the tail gunner").
     WingmenRadio radio;
     PlayerInput input;
+    // The flight's joystick (sim.md "The joystick"), set before the load: the player's placing chooses its reader by
+    // it.
+    JoystickSetup joystick;
     KeyState keys;
     KeyQueue keyQueue;
     SoundRequests sounds;  // what the steps ask of the sound: written only, never read by the steps

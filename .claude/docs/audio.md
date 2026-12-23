@@ -90,7 +90,8 @@ random arguments and their limits (`tests/unit/fsimcode/SoundOriginalTests.cpp`)
   32), and then at least one sample is mixed whatever the count.
 - **A table of pairs** (x rising): the first value at or below the first x, the last at or above the last x, else the
   straight line from the pair below (found by halves), the product and the quotient in 32 bits, the sum in 16. Two
-  pairs with the same x around x make the original fault; here the lower value (no table of the game has them).
+  pairs with the same x around x make the original fault; here the lower value (no table of the game has them). The
+  routine is `core`'s `tableValue` (`core.md`), `audio::tableValue` hands to it.
 
 ## The original style
 

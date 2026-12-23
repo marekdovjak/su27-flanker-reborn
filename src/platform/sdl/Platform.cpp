@@ -49,6 +49,61 @@ void stopVideo()
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+// ---- the joystick
+
+namespace
+{
+SDL_Joystick* openJoystick = nullptr;
+} // namespace
+
+bool startJoysticks()
+{
+    return SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+}
+
+void joystickState(JoystickState& state)
+{
+    state = {};
+    SDL_UpdateJoysticks();
+    if (openJoystick != nullptr && !SDL_JoystickConnected(openJoystick))
+    {
+        SDL_CloseJoystick(openJoystick);
+        openJoystick = nullptr;
+    }
+    if (openJoystick == nullptr)
+    {
+        int count = 0;
+        SDL_JoystickID* ids = SDL_GetJoysticks(&count);
+        if (ids != nullptr && count > 0)
+        {
+            openJoystick = SDL_OpenJoystick(ids[0]);
+        }
+        SDL_free(ids);
+        if (openJoystick == nullptr)
+        {
+            return;
+        }
+    }
+    state.connected = true;
+    const int axes = SDL_GetNumJoystickAxes(openJoystick);
+    state.axisCount = axes > 0 ? static_cast<uint32_t>(axes) : 0u;
+    for (uint32_t i = 0; i < state.axisCount && i < JoystickState::kMaxAxes; ++i)
+    {
+        state.axes[i] = SDL_GetJoystickAxis(openJoystick, static_cast<int>(i));
+    }
+    const int buttons = SDL_GetNumJoystickButtons(openJoystick);
+    state.buttonCount = buttons > 0 ? static_cast<uint32_t>(buttons) : 0u;
+    for (uint32_t i = 0; i < state.buttonCount && i < 32; ++i)
+    {
+        state.pressed |= SDL_GetJoystickButton(openJoystick, static_cast<int>(i)) ? 1u << i : 0u;
+    }
+    const char* name = SDL_GetJoystickName(openJoystick);
+    for (size_t i = 0; name != nullptr && name[i] != '\0' && i + 1 < sizeof(state.name); ++i)
+    {
+        state.name[i] = name[i];
+    }
+}
+
 // ---- the sound
 
 bool startAudio(const char* driver)

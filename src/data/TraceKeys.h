@@ -39,4 +39,41 @@ struct ScriptedKey
 // keys than `out` holds.
 std::optional<size_t> parseKeyScript(std::string_view script, std::span<ScriptedKey> out, size_t& badAt);
 
+// The joystick's readings as scripted controls (trace.md "CTRL"): `joy.x`, `joy.y`, `joy.rudder`, `joy.throttle` (an
+// axis's reading, 0 to 0x7FFF) and `joy.buttons` (the four buttons' bits, 0 to 15), each from the start of its step on.
+inline constexpr std::string_view kTraceJoystickPrefix = "joy.";
+enum class JoystickInput : uint8_t
+{
+    X,
+    Y,
+    Rudder,
+    Throttle,
+    Buttons,
+};
+inline constexpr size_t kJoystickInputs = 5;
+// The head's properties of a flight whose controls the joystick read (trace.md "HEAD"): the device's axes (`x y`,
+// then `throttle` and `rudder` when it has them) and the calibration's 86 bytes in hexadecimal.
+inline constexpr std::string_view kTraceJoystick = "joystick";
+inline constexpr std::string_view kTraceJoystickCalibration = "joystick.calibration";
+
+// The control's whole name (`joy.x`, ...).
+std::string_view traceJoystickName(JoystickInput input);
+// The input of a whole name; nothing for another.
+std::optional<JoystickInput> traceJoystickInput(std::string_view name);
+// The highest value of an input (0x7FFF an axis, 15 the buttons).
+int32_t joystickInputMost(JoystickInput input);
+
+// A reading of a joystick script: from the start of `step` on the input has `value`.
+struct ScriptedJoystick
+{
+    uint32_t step = 0;
+    JoystickInput input = JoystickInput::X;
+    int32_t value = 0;
+};
+
+// A joystick script (`--joystick`): `name=value@step,...`, the names those of the controls without `joy.` (case
+// ignored), the value in decimal within the input's range; sorted by their step, the file's order kept among one
+// step's. Nothing (badAt: the entry's offset) for a wrong entry or more than `out` holds.
+std::optional<size_t> parseJoystickScript(std::string_view script, std::span<ScriptedJoystick> out, size_t& badAt);
+
 } // namespace reborn::data

@@ -85,6 +85,13 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
         platform::log(error.c_str());
         return false;
     }
+    files.joystickCalibrationPath = options.joystickCalibration;
+    if (!options.joystickCalibration.empty() &&
+        !readWholeFile(options.joystickCalibration, files.joystickCalibration, error))
+    {
+        platform::log(error.c_str());
+        return false;
+    }
     files.writer = std::string("reborn ") + REBORN_VERSION;
     // --view <view>: the view's key at the first step, before the script's own keys.
     files.keys = options.viewKeys.empty()
@@ -96,6 +103,9 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     setup.controlsPath = options.controlsFrom;
     setup.controls = files.controls;
     setup.keys = files.keys;
+    setup.joystick = options.joystick;
+    setup.joystickCalibrationPath = files.joystickCalibrationPath;
+    setup.joystickCalibration = files.joystickCalibration;
     setup.clockPath = options.clockFrom;
     setup.clock = files.clock;
     setup.irregularPictures = options.irregularPictures;

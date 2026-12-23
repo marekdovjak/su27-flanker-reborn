@@ -149,8 +149,11 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   is also the fallback wherever GL fails. The first part stands: `render/classic`'s frame presenter draws an 8-bit
   picture through its palette in a shader (the data viewer, `render-classic.md` "The frame presenter"), and its
   software rasteriser draws as the original's software driver, portable and without GL (`render-classic.md`).
-- **Classic smooth**: the original's OpenGL 1.1 driver draws the same 2D polygons with shading; here they go through
-  the GL layer into a 640x480 texture, then scaled into the window like classic flat.
+- **Classic smooth**: the original's OpenGL 1.1 driver draws the same 2D polygons with shading (a colour at each corner
+  where the scene asks for it: the sky's bands, the terrain's meshes, the models' lit faces), blending and a stipple
+  in place of the patterns, the outside views only (the cockpit view is the software driver's even then;
+  `render-classic.md` "Classic smooth: the original's OpenGL driver"); here they go through the GL layer into a
+  640x480 texture, then scaled into the window like classic flat (M6f).
 - The shim's renderer (MIT, Marek's own code) already draws the original's picture at high resolution, widescreen and
   4x finer: its ideas and code can be reused in the modern and the smooth paths.
 

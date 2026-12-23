@@ -377,6 +377,54 @@ int runWindowFlight(const Options& options)
     }
     // The debriefing, as the original leaves its debrf.tmp after every flight.
     setup.debriefing = &files.debriefing;
+    // The joystick (app.md "The joystick"): the first one connected, unless the flight is scripted (a script is the
+    // pilot: --keys, --controls-from, --press, --joystick), the window hidden (the tests') or the setting says off;
+    // its calibration --joystick-calibration's, else the user's folder's joywin.ini, else the default one.
+    const sim::JoystickAxisMap axisMap{settings.joystickAxes[0], settings.joystickAxes[1], settings.joystickAxes[2],
+                                       settings.joystickAxes[3]};
+    const bool scripted = !options.keys.empty() || !options.controlsFrom.empty() || !options.press.empty() ||
+                          !options.joystick.empty() || !options.mouse.empty();
+    platform::JoystickState joystickNow;
+    setup.joystickUse = settings.joystick == data::JoystickSetting::Off    ? sim::JoystickUse::Off
+                        : settings.joystick == data::JoystickSetting::Game ? sim::JoystickUse::Game
+                                                                           : sim::JoystickUse::On;
+    if (settings.joystick != data::JoystickSetting::Off && !scripted && !options.hiddenWindow && options.frames != 0)
+    {
+        if (!platform::startJoysticks())
+        {
+            platform::log((std::string("No joystick: ") + platform::lastError()).c_str());
+        }
+        else
+        {
+            platform::joystickState(joystickNow);
+        }
+        if (joystickNow.connected)
+        {
+            setup.windowJoystick = sim::joystickDeviceOf(joystickNow.axisCount, axisMap);
+            setup.windowJoystickStart = sim::joystickReadingOf(
+                std::span<const int16_t>(joystickNow.axes,
+                                         std::min<size_t>(joystickNow.axisCount, platform::JoystickState::kMaxAxes)),
+                joystickNow.pressed, axisMap);
+            std::string user;
+            if (options.joystickCalibration.empty() && userFolder(options, user))
+            {
+                std::string error;
+                const std::string path = user + data::kJoystickCalibrationName;
+                if (readWholeFile(path, files.joystickCalibration, error))
+                {
+                    files.joystickCalibrationPath = path;
+                    setup.joystickCalibrationPath = files.joystickCalibrationPath;
+                    setup.joystickCalibration = files.joystickCalibration;
+                }
+            }
+            platform::log(
+                (std::string("The joystick: ") + joystickNow.name + ", " + std::to_string(joystickNow.axisCount) +
+                 " axes, " + std::to_string(joystickNow.buttonCount) + " buttons" +
+                 (setup.windowJoystick.present ? "" : ": not the stick's two axes, not used") +
+                 (setup.joystickCalibration.empty() ? "" : "; the calibration " + files.joystickCalibrationPath))
+                    .c_str());
+        }
+    }
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
     Mode mode = settings.renderer == data::RendererSetting::Classic ? Mode::Classic : Mode::Modern;
@@ -388,6 +436,11 @@ int runWindowFlight(const Options& options)
     {
         run.finish();
         return kExitFailed;
+    }
+    if (setup.windowJoystick.present)
+    {
+        platform::log(run.joystickReads() ? "The joystick flies the aircraft (Ctrl+C centres it)"
+                                          : "The joystick does not fly the aircraft (the setting joystick, su27.ini)");
     }
     if (!pictures.error().empty())
     {
@@ -794,6 +847,18 @@ int runWindowFlight(const Options& options)
                 run.windowKey(code);
             }
             keys.clear();
+            if (run.joystickReads())
+            {
+                // A joystick gone keeps its last readings (until it comes back).
+                platform::joystickState(joystickNow);
+                if (joystickNow.connected)
+                {
+                    run.windowJoystick(sim::joystickReadingOf(
+                        std::span<const int16_t>(joystickNow.axes, std::min<size_t>(joystickNow.axisCount,
+                                                                                    platform::JoystickState::kMaxAxes)),
+                        joystickNow.pressed, axisMap));
+                }
+            }
             // The frame was due at the pacing's moment (none yet at the first, or later than a second: now).
             const int32_t lateMs = static_cast<int32_t>(now - clock.nextDueMs);
             latestDueUs = clock.nextDueMs == 0 || lateMs < 0 || lateMs > 1000
