@@ -10,8 +10,10 @@ stream (11,025 samples a second, 8 bits, one channel, its mixer's arithmetic bit
 default) plays the same sounds smoothly at the device's rate. State (the small step after M5, 2026-12-21): the
 engine's sound by the engines' rpm, the four warnings' sounds, the aircraft's own sounds (the gear, the flaps, the air
 brake, the drag chute, the touchdown), the sound key's cycle, in a flight in the window on the desktop (SDL3); since M6c
-and M6d the weapons', the decoys', the explosions' and the crash's. Not yet: the wingmen's radio (M6f), Symbian's output
-(M8).
+and M6d the weapons', the decoys', the explosions' and the crash's. The original has no sound for the wingmen's radio
+(shown only, `scene.md` "The radio's boxes") nor for the ground units' and the AI aircraft's fire: its queue is fed by
+the player's flight model, fire control and commands and by the explosions alone (**read** 2026-12-23), so their hits
+are heard as anyone's. Not yet: Symbian's output (M8).
 
 ## Scope
 

@@ -1,7 +1,7 @@
-// The views F3, F4, F6 and F8 without the game (every platform; .claude/docs/scene.md "The tower view", "The outside
-// view", "The chase view"): the tower's place beside the subject's path and its zoom, the ground units' and the ships'
-// outside views with their objects and their cameras' places, the chase view without the weapons, the seat letting go
-// of their objects. The recorded flights show the same views (verification.md "The pictures' ratchet").
+// The views F3, F4, F6 and F8 and F9's target without the game (every platform; .claude/docs/scene.md "The tower view",
+// "The outside view", "The chase view"): the tower's place beside the subject's path and its zoom, the ground units'
+// and the ships' outside views with their objects and their cameras' places, the chase view without the weapons, the
+// seat letting go of their objects, the outside views' target. The recorded flights show the same views (verification.md "The pictures' ratchet").
 #include "core/Pose.h"
 #include "scene/Views.h"
 #include "sim/Keys.h"
@@ -270,4 +270,56 @@ TEST_CASE("other views: the chase view F6 behind its object, following no weapon
     f.key(sim::kKeyNum5);
     CHECK(f.views.chase.pitch == -0x5B);
     CHECK(f.views.chase.heading == -0x88);
+}
+
+TEST_CASE("other views: F9 the next aircraft near the object as the outside view's target, let go when far")
+{
+    Flight f;
+    constexpr uint32_t kTargetAircraft = kAircraftFlags | sim::kObjectTarget;
+    Body near;
+    near.kind = kAircraftKind;
+    near.side = 1;
+    f.place(near, kTargetAircraft, {3000, kHeight, 1000});
+    Body far;
+    far.kind = kAircraftKind;
+    f.place(far, kTargetAircraft, {330000, kHeight, 0});
+    Body notTarget;
+    notTarget.kind = kAircraftKind;
+    f.place(notTarget, kAircraftFlags, {2000, kHeight, 0});
+    f.key(sim::kKeyF2);
+    REQUIRE(f.views.current == ViewKind::Outside);
+    REQUIRE(f.views.outside.object.get() == &f.world().player);
+    CHECK(f.views.camera.outside.placed);
+
+    // Only an aircraft that is a mission's target and nearer than 10 km: the near one; the camera looks past the
+    // player at it from behind (the camera on the far side of the player), not placed by the view's angles.
+    f.key(sim::kKeyF9);
+    CHECK(f.views.outsideTarget.get() == &near);
+    CHECK_FALSE(f.views.camera.outside.placed);
+    CHECK(f.views.outsideDirection.x > 0);
+    CHECK(f.views.camera.pose.position.x < 0);
+    CHECK(std::abs(f.views.outsideDirection.x) > std::abs(f.views.outsideDirection.y));
+    // Again: round the list to the same one; with the right Shift only the player's side: none, the target kept.
+    f.key(sim::kKeyF9);
+    CHECK(f.views.outsideTarget.get() == &near);
+    f.world().keys.modifiers = sim::kModRightShift;
+    f.key(sim::kKeyF9);
+    CHECK(f.views.outsideTarget.get() == &near);
+    f.world().keys.modifiers = sim::kModLeftShift;
+    f.key(sim::kKeyF9);
+    CHECK(f.views.outsideTarget.get() == &near);
+    f.world().keys.modifiers = 0;
+
+    // Farther than 12 km: let go at the next picture, the view's own camera again.
+    Flight::move(near, {600000, kHeight, 0});
+    f.picture();
+    CHECK(f.views.outsideTarget.get() == nullptr);
+    CHECK(f.views.camera.outside.placed);
+    // The view's command 0 lets it go too.
+    Flight::move(near, {3000, kHeight, 1000});
+    f.key(sim::kKeyF9);
+    CHECK(f.views.outsideTarget.get() == &near);
+    f.key(sim::kKeyF1);
+    f.key(sim::kKeyF2);
+    CHECK(f.views.outsideTarget.get() == nullptr);
 }

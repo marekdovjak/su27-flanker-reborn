@@ -503,6 +503,14 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
 - **Not recorded**: a reload to its end, a tail gunner's target and gun (`OUCH`'s bomber is a tail gunner's type, but
   nothing comes within 1 km of it), the rockets' waypoint (6).
 - **The time**: the tracks at 8 times, 14 runs, 4 at once, and `ROCKETS_LIVE`: 922 s; the other live flights, 6 runs: 434 s.
+- **Their picture** (M6b step 10, recorded 2026-12-23 as "M6e's references", twice at the normal speed):
+  `S_LEAD_LIVE-outside` (`frames/S_LEAD_LIVE-outside`), `S_LEAD_1.MIS` flown live as `S_LEAD_LIVE` to step 1,000 (its keys
+  to then: H at 8, `0x1A` at 160 and 800), F2 from step 0, a frame every 40th step: the wingmen's radio's boxes at the
+  top in most frames (the wingman's answers and calls). Each run's trace equals `S_LEAD_LIVE`'s reference to step 1,000
+  (but `time.ms`); the pair differs in 6 of 24 frames by the time of day refreshed by the wall clock at dawn (palette
+  colours by 1, up to 27 pixels). This program (**verified** 2026-12-23, `frame-S_LEAD_LIVE-outside`): every picture,
+  world and final, the original's pixel for pixel, the radio's boxes, the AI aircraft and the units among them. The
+  units' antennae: `GATTACK4` and `SHIP1_LIVE-ship` ("M6e's references").
 
 ### M6e's references
 
@@ -521,10 +529,13 @@ speed, every frame's inputs and pictures (`frames/GATTACK4`, `frames/SHIP1_LIVE-
   of 39 up to 32), the frames' `manifest-noise.txt` as `AIR6`'s; `reference-frames-<flight>` compares the pairs.
 - **This program** (**verified** 2026-12-22, `frame-*`, `app-frame-*`, the unit cases on the reference frames): every
   input of every frame the original's (the cameras through every key above, the palette), the overlay's primitives and
-  pixels the same; the world's picture apart only where the units' and the ships' antennas and guns turn to their
-  targets in the original and rest here (M6b step 10): `GATTACK4` 1,457 pixels at step 260, `SHIP1_LIVE-ship` up to
-  11,988 (its gun turret beside the camera at 2,320); the rest within 3 pixels of the pair's own noise. Those are their
-  ratchets (`tests/frames/`), lowered when M6b step 10 lands.
+  pixels the same; the world's picture apart only where the units' and the ships' antennas and guns turned to their
+  targets in the original and rested here until M6b step 10 (`GATTACK4` 1,457 pixels at step 260, `SHIP1_LIVE-ship` up
+  to 11,988, its gun turret beside the camera at 2,320). Since M6b step 10 (2026-12-23, the antennae aimed): `GATTACK4`
+  3 pixels at most (a polygon's point by 1, which the pair disagrees on too), `SHIP1_LIVE-ship` 366 at most (the
+  Udaloy's two dish antennae from step 1,040, whose model reads words past those its unit writes: the original's draw
+  pool's leftovers, `scene.md` "The model's state words"; the gun turret and every other antenna the original's). Those
+  are their ratchets (`tests/frames/`).
 
 The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`frames/SHIP1_LIVE-map`,
 `frames/SHIP1_LIVE-clock`), both `SHIP1.MIS` flown live as `SHIP1_LIVE`, a frame every 40th step:

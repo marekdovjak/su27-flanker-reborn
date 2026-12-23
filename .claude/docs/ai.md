@@ -6,8 +6,8 @@ What the game's computer decides (M6b, `.claude/plans/roadmap-plan.md`): a groun
 and launches, and an AI aircraft's choice of a target, its air combat, attacks and defence, the orders and the radio of a
 flight. State (2026-12-22): built are the ground units' fire and, of an AI aircraft, its target and weapons, the air
 combat, the messages and orders of its flight, a missile evaded, the attacks on the ground with their targets' claims,
-the AWACS and the tail gunner; the player's attack orders and the wingmen's radio (its state; the radio's boxes and the
-turret's words drawn: **planned**, M6b step 10).
+the AWACS and the tail gunner; the player's attack orders and the wingmen's radio; their picture (the units' antennae,
+the turret, the radio's boxes, F9's target: `scene.md`, 2026-12-23).
 
 ## Scope
 
@@ -183,8 +183,8 @@ velocity and nose along the line to it. By its type (bit 0 of its reach) a gun o
   meanwhile, its rounds below 0, and asks for another after each burst (this code: at most 1,024 waiting at once, more
   counted and logged at the flight's end).
 - **The picture**: a channel and a mount with a target turn their antennae onto their aims, at most `0x100` a tick of the
-  clock (**planned**, M6b step 10: today they stay at rest); a missile leaving switches its round's bit (of 16: a round from 16 on, or below 0, has none), a gun firing
-  sets bit `0x200` (`scene.md`), which the original's drawing puts out and here the unit's next step.
+  clock (`scene.md` "The model's state words", **verified** by x86 and the frames 2026-12-23); a missile leaving switches its round's bit (of 16: a round from 16 on, or below 0, has none), a gun firing
+  sets bit `0x200`, which the drawing puts out once it has shown it.
 
 ## What verifies the AI aircraft's part
 
@@ -461,15 +461,15 @@ radars that drops decoys (Kh-31P).
   formation, else the sight call; a release or the route: no, let go or yes), its gun, a guided body launched (at an
   aircraft or the ground), rockets, drop bodies; by the player of a message a wingman passes on: a lock (from a moving
   object or from the ground), a hit, a launch, an enemy's sensor tracking it. Two of the 17 calls are never said. Their
-  texts: 17 addresses at `0x464090` of `FSIM.LBB` (`OverlayTables::radioTexts`). **Planned** (M6b step 10): the picture
-  shows them in three boxes 213 pixels wide at its top while the radio's time lasts and the cockpit's flag `0x800` (M
-  with a modifier) is on.
+  texts: 17 addresses at `0x464090` of `FSIM.LBB` (`OverlayTables::radioTexts`). The picture shows them in three
+  boxes 213 pixels wide at its top while the radio's time lasts and the cockpit's flag `0x800` (M with a modifier) is
+  on (`scene.md` "The radio's boxes"); no sound.
 - **The tail gunner** (type flag `0x40`: four heavy types; `tailGunnerStep`), every step after its waypoint's end:
   without a target its countdown (`radarIn`) less 1, below 0 a search (`findTarget`: within 1 km; the countdown then the
   lock's age, at most `0xA0`); a target that does not move: nothing; one no longer a target (flag 8): dropped; else
   measured: within 800 m (a range below 100) its gun while the target is behind (cosine below -`0x376C`) and it is not
   destroyed; from 1.4 km (`0xB0`) on, or once the countdown, counted up meanwhile, has passed `0xA0`, a new search.
-  Its turret (`turretAim`, the model's words 26 and 27, drawn with M6b step 10): with rounds at its first station the
+  Its turret (`turretAim`, the model's words 26 and 27, `scene.md` "The model's state words"): with rounds at its first station the
   azimuth and elevation of its gun's lead in its own axes at a target behind (cosine at most -`0x2924`, not itself),
   else 0 and 0.
 

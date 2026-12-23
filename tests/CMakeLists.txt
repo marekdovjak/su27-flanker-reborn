@@ -417,13 +417,13 @@ if(TARGET frame-diff)
   frame_diff_test(within-without-rgb-both 2 "--within needs --rgb-both" --rgb --within 2 a.bmp rgb-same.bmp)
 
   # M4's reference frames, each flight recorded twice by the original: the two runs the same in what they agree on
-  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"); M6a's, M6c's and M6e's the same
-  # way.
+  # (REBORN_TRACES_DIR's frames/manifest.txt, verification.md "The reference frames"); M6a's, M6c's, M6e's and M6b's
+  # the same way.
   # Local material, never committed; without it each test is reported as skipped.
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6 AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside
       CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship
-      SHIP1_LIVE-map SHIP1_LIVE-clock)
+      SHIP1_LIVE-map SHIP1_LIVE-clock S_LEAD_LIVE-outside)
     add_test(NAME reference-frames-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferenceFrames.cmake)
@@ -538,12 +538,12 @@ endif()
 # references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9 (what their files
 # say, tools/FramesUntil.cmake; verification.md "M6c's references"). M6e step 7's views (GATTACK4 in its own views,
 # SHIP1_LIVE-ship in F8) from their recording, step 8's (SHIP1_LIVE-map in the map F10, SHIP1_LIVE-clock in the clock
-# F11) from theirs.
+# F11) from theirs; M6b step 10's (S_LEAD_LIVE-outside, the wingmen's radio) from its.
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside
       CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship
-      SHIP1_LIVE-map SHIP1_LIVE-clock)
+      SHIP1_LIVE-map SHIP1_LIVE-clock S_LEAD_LIVE-outside)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>

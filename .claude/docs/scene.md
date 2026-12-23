@@ -102,7 +102,7 @@ layout"), the frames' file (`frames.md`).
 - `tests/unit/scene/WeaponViewsTests.cpp` — the views that follow a weapon, the chase camera's lag, the seat's and the
   flight's end, the shake (every platform).
 - `tests/unit/scene/OtherViewsTests.cpp` — the tower F3, the ground units' F4 and the ships' F8 with a ship's camera
-  place, the chase view F6 (every platform).
+  place, the chase view F6, F9's target (every platform).
 - `tests/unit/scene/ReferenceFramesGameTests.cpp` — every reference frame's inputs and palette against a headless
   flight with the scene (the desktop, with the game and the frames).
 - `tests/unit/scene/OverlayTests.cpp` — the texts, the tape's label, the symbol's turn, the list, the HUD's box, the
@@ -215,7 +215,7 @@ the object followed when alive, else the next. The next: a dead or missing objec
 first alive), taken when it fits; else the list searched round from the object for one alive that fits (with a Shift:
 the right one the player's side, the left one the other's; with the other modifiers the last one found). Its commands:
 8/2 the pitch by `0x44` (`0x111` with a modifier) within `±0x1000`, 4/6 the heading by `0x80` (`0x200`), * nearer
-(`× 0x3333 >> 14`), / farther (`× 0x5000 >> 14`), NumLock the object let go, F9 the next target (**planned**, M6b), 7 9
+(`× 0x3333 >> 14`), / farther (`× 0x5000 >> 14`), NumLock the object let go, F9 the next target (below), 7 9
 1 3 5 a ship's camera place (below), the code 1 the object let go, the code 3 the subject; any other key
 nothing. Then the least distance (`0x12` a
 ship, `0x80` a ground unit, else `0x20`), the direction from the angles (`y = -sin(pitch + 10)`, `x, z = cos, sin
@@ -237,6 +237,17 @@ its subject: the object's id, the eye less the object's drawn position (in the w
 axes. A dead object is looked at for `0x120` steps more (its command 0: from `0x200` of its radius; a missile that
 leads its target `0x30` steps), then the next. The view holds its object (`sim::ObjectHold`), so one that left the list
 is still looked at until then.
+
+**The target** (F9; **read** 2026-12-23, built the same day; `Views::outsideTarget`, one for all the outside views as
+the original's): F9 takes the next object after the last target in the list (from the list's first without one; round
+once more from the first when none is found) that is an aircraft (`0x10000`) and a target (`0x8`), not the object
+itself, whose drawn place is nearer than 320,000 (10 km, `approxLength3`) to the object's; with a Shift only one of
+the object's side (the right one) or of the other side (the left one); none found: the target kept. Entering a view
+that follows an object, its command 0 and the weapon's 2 let it go; the peek let go keeps it for F2. Each picture
+while it is alive and within `0x5DC00` of the object (`directionTo` from the object's drawn place, else it is let go)
+the camera looks along that direction moved a quarter towards the object's axis 0 × it (`cross14`, normalised, `>> 2`
+added, normalised again), from the view's distance (`mulShift14Wide`) behind the object, the eye kept at `0x20` at
+least; the angles, the ship's place and the look by the mouse are not followed then (`camera.outside.placed` false).
 
 ### The tower view
 
@@ -532,6 +543,8 @@ with its number. At the step's own attitude each part lies within a pixel of the
 | F10 the map | the marks, the cursor, the picked object's label, the clock's digits ("The map and the clock") |
 | F11 the clock | the clock's digits |
 
+In every view the radio's boxes come after the view's items and before the status line ("The radio's boxes").
+
 ### The cockpit's items
 
 The cockpit's items are drawn at the cockpit picture's offset (`pictureX`, `pictureY` of the pan; a shake moves
@@ -753,11 +766,16 @@ the steps' clock (`steps >> 4` seconds) as `hh:mm:ss`. No object, or one not ali
 
 ### The radio's boxes
 
-**Planned** (M6b step 10; **read** 2026-12-22): the wingmen's radio's three places (`sim::WingmenRadio`, `World::radio`,
-`ai.md` "The player's orders, the radio and the tail gunner") drawn in three boxes 213 pixels wide at the picture's top
-while the radio's time lasts and the cockpit's flag `0x800` (M with a modifier) is on: in each a place's member and the
-text of its call shown (`WingmenRadio::shown`, -1 none), the texts read from `FSIM.LBB` (`OverlayTables::radioTexts`, by
-the call).
+**Read** 2026-12-22, built 2026-12-23 (`drawRadio`, `Overlay2D.cpp`). The wingmen's radio (`sim::WingmenRadio`,
+`World::radio`, `ai.md` "The player's orders, the radio and the tail gunner") is drawn in any view after the view's
+own items and before the status line (the original's `ViewFrame`) while the radio's time is not 0 and the cockpit's
+flag `0x800` is on (set as the player is placed, M with a modifier switches it): bitmap mode 0, the status font, then
+for each of the three places side by side (`0`..`0xD5`, `0xD5`..`0x1AA`, `0x1AA`..`0x27F`) that shows a call
+(`WingmenRadio::shown`: the radio's time above 0 and the place's not 0): colour 0 its frame from `(left, 0x12)` to
+`(right, 0x12)`, `(right, 0)`, `(left, 0)` and back, colour 7 a filled rectangle `(left + 1, -1)`..`(right - 1,
+0x11)`, colour 0 the call's text (`OverlayTables::radioTexts`, `FSIM.LBB`'s) at `(left + ((0xD4 - 8 × length) >> 1),
+1)` (unsigned, as the original's); then the font 8×8 again. The modern renderer draws them as the other items (the
+lines and the box as vectors, the text as traced glyphs). The original has no sound for it (`audio.md`).
 
 ### The texts
 
@@ -967,7 +985,7 @@ original's drawing leaves), then the player's words 0, 4, 5, 6, 9 to 12 and 18..
 | 15 | the angle of attack |
 | 16 | the part 4 `<< 14 / whole` |
 | 17 | the Mach number |
-| 26, 27 | a tail gunner's turret (its type's flag `0x40`, rounds at station 0): 0, 0 for now; its aim at a target behind it is the simulation's `AiAircraft::turretAim` (`ai.md`, verified by x86), written here with M6b step 10 |
+| 26, 27 | a tail gunner's turret (its type's flag `0x40`, rounds at station 0): the azimuth and the elevation of its gun's lead at a target behind it, else 0, 0 (`AiAircraft::turretAim`, `ai.md`, verified by x86 against this drawing) |
 
 Both aircraft's word 0 has `0x20` in the first picture that draws them after their gun fired (`Stations::gunFired`; the
 original's drawing takes the bit back; **read**).
@@ -976,12 +994,19 @@ Its model is drawn turned by its sideslip (a heading's turn) and then its angle 
 pose's composition (`modelTurned`, `turnHeading`, `turnPitch`). Not followed (M6c): the model's flag `0x20` the
 drawing clears (the stations changed, sent over the network).
 
-A ground unit (`unitStateWords`; the original's units' `drawState`; **read** 2026-12-22, each antenna's turn
-**verified** by the original's `Antenna_turn`): each antenna turned on a copy towards its aim by at most `0x100` a
-step since it last turned (at most `0x7F` steps; the heading the shortest way in 14 bits), its bit 0 set while it
-follows a target and cleared with the gun's `0x200` otherwise, its three words (bits, heading, pitch); without a
-target the aim is heading 0, pitch `0x1C7`. **Planned** (M6b step 10): the aims at a target; until then a mount with one
-keeps the search's aim with its bit 0 set.
+A ground unit (`unitStateWords`; the original's units' `drawState`; **read** 2026-12-22, built 2026-12-23,
+**verified** by the original's own routines, "Tests"): each antenna turned towards its aim by at most `0x100` a step
+since it last turned (`turnAntenna`; at most `0x7F` steps; the heading the shortest way in 14 bits), its bit 0 set
+while it follows a target and cleared with the gun's `0x200` otherwise, its three words (bits, heading, pitch), the
+antenna left so in the unit with `0x200` put out (the gun's fire shown once). The aim: a mount with a target its gun's
+direction (`UnitMount::aimGun`, whether the gun may fire there or not) or its launcher's (`aimLauncher`), bit 0 on; a
+fire channel its targets' (`UnitChannel::aim`), off; the heading `(atan2(-z, x) & 0x3FFF)` plus the unit's heading (16
+bits), the pitch `atan2(y, length2(x, z))`; without a target heading 0, pitch `0x1C7`, as a sensor always. The turn is
+the world's (the original's drawing writes it back; the steps never read it, `sim.md` "What the simulation reads from
+the picture"): made by a picture that draws the world, for every unit of the flight's cells, where the original turns
+only the units it draws as models (one not drawn for a while turns at once when it is drawn again, `0x7F` steps
+allowing `0x7F00`: the two differ only where an aim moved faster than `0x100` a step meanwhile, and in the 16-bit
+heading's multiples of `0x4000`).
 The side's word is the third of the side's kinds' tables (`data.md` "FSIM.LBB as data") at the unit's side.
 
 | Class | Words |
@@ -1010,9 +1035,9 @@ What a body in the air gives its model (`bodyStateWords`). **Verified** 2026-12-
 
 An object destroyed shows it by its kind and its cell's (`weapons.md`); no word of its own.
 
-The original's drawing writes the turned antennae back; the copies give the same words while the aim does not move
-(as today). With the aims at a target the simulation's own turn (`sim.md` "Ground objects and units") will need the pictures' turns
-or the same stateless turn from the last picture's state.
+A model may read more words than its unit writes (its nested models' colours moved on past them): the original reads
+what its draw pool's item held there before, this program 0. The Udaloy's (`SHIP1_LIVE-ship`) two dish antennae do so
+(**verified** 2026-12-23: words past its 55 read, their picture differs whatever the unit's words).
 
 ## Tests
 
@@ -1032,7 +1057,8 @@ or the same stateless turn from the last picture's state.
   subject's path, looking at it, its zoom by halves and the halving given back, its place kept and found again; F4's
   units in the list's order round it, the camera raised, the numpad's turn, a ship's place not moved for a unit, the
   seat's let-go; F8's ship, its place's keys and limits, the eye kept out of the ship's box when near; F6 behind its
-  object following no weapon, its numpad. The state words: `tests/unit/fsimcode/EffectOriginalTests.cpp`, its last case (Windows x86, with the game).
+  object following no weapon, its numpad; F9's target: only an aircraft that is a target and near, round the list,
+  the Shifts' sides, the camera behind the player looking at it, let go when far and by the view's command. The state words: `tests/unit/fsimcode/EffectOriginalTests.cpp`, its last case (Windows x86, with the game).
 - `tests/unit/scene/PadlockTests.cpp` (every platform), a world without the game: the next aircraft at each press, the
   look at 45 degrees, what the keys let go of; who is not chosen; the hold's 80 pictures before and from `FM12` on; an
   aircraft gone; the airfield, the ground's point; the pan's floor.
@@ -1070,8 +1096,13 @@ or the same stateless turn from the last picture's state.
   2026-12-22).
 - `tests/unit/fsimcode/SensorsOriginalTests.cpp` "a unit's antenna turned for its model" (Windows x86, with the game):
   1,000,000 calls of the original's `Antenna_turn` (random antennae, aims, clocks within and past the 0x7F steps and
-  wrapping, on and off): the three words, the item's count and the antenna left turned the same as `antennaWords`
+  wrapping, on and off): the three words, the item's count and the antenna left turned the same as `turnAntenna`
   (**verified** 2026-12-22).
+- `tests/unit/fsimcode/UnitFireOriginalTests.cpp` "a unit's state words drawn" (Windows x86, with the game): 12,000
+  random units of every class with words (combat units, launchers and radars of SAM sites; mounts with targets or not,
+  guns and launchers, channels with their targets, antennae turned lately or long ago) drawn by the original's
+  `drawState` of their class into an item: the count, every word and every antenna left in the unit the same as
+  `unitStateWords` (**verified** 2026-12-23).
 - `tests/unit/fsimcode/SunOriginalTests.cpp` (Windows x86, with the game): 1,000,000 calls of the original's
   `UpdateSunNow` (random keys, clocks, countdowns, camera flags, fades, glares, cockpit lights, game colours), the
   palette's routines captured: the time of day's results, the cockpit's light and its pictures' remaps, the fade, the

@@ -1,10 +1,9 @@
 # GATTACK4: GATTACK4.TRK played (FM10), the whole track, every 20th step in its own views (M6e step 7): the cockpit to
 # step 55, then the ground units' view F4 turned by the numpad and moved to the next unit, Chase+ F7 from 304, the
 # tower F3 from 336 with its place found again. The pictures' ratchet (verification.md "The pictures' ratchet"), never
-# raised. 2026-12-22, M6e step 7: every camera the original's (every input of the 25 frames); the world the same but at
-# step 260 (1,457 pixels: the unit F4 shows has its radar raised and turned to its target in the original, at rest here
-# until M6b step 10 aims the units' antennas) and at 340 and 380 (3 and 1: a small polygon's point by 1, which the two
-# recordings also disagree on, compared here with run 1 alone). The final picture of the cockpit frames (20, 40) lacks
+# raised. 2026-12-22, M6e step 7: every camera the original's (every input of the 25 frames); 2026-12-23, M6b step 10
+# (the units' antennas aimed): the world the same but at 340 and 380 (3 and 1: a small polygon's point by 1, which the
+# two recordings also disagree on, compared here with run 1 alone). The final picture of the cockpit frames (20, 40) lacks
 # its radar screen (M6e step 6).
 # `random`: what the original's run 1 had before its pictures and its frames do not record, found by reborn-headless
 # --find-random (scene.md "The drawing's random numbers"): the explosions' and the smoke's random corners then come out
@@ -17,5 +16,5 @@ random 420 1424
 random 440 1776
 random 460 8866
 alone world
-allow 1457
+allow 3
 allow-final 17159

@@ -31,8 +31,6 @@ constexpr int32_t kAfterburnerWordBase = 4000;
 constexpr int32_t kAfterburnerWordRange = 500;
 // The seat's heading of its way is kept in a full turn's 14 bits.
 constexpr int32_t kSeatHeadingMask = 0x3FFF;
-// An aircraft type with a tail gunner (its turret's words 26 and 27).
-constexpr uint32_t kTypeTailGunner = 0x40;
 
 // A ground unit's antenna (Antenna_turn): it turns at most 0x100 a step since it last turned (at most 0x7F steps)
 // towards where it looks; bit 0 tracking (on), off also clears the gun's firing bit 0x200.
@@ -102,15 +100,16 @@ int16_t turnTowards(int16_t from, uint16_t difference, uint16_t steps, uint16_t 
     return static_cast<int16_t>(from + most);
 }
 
-// The antenna's three words written at `count`; false when they do not fit.
-bool turnAntenna(const sim::World& world, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch, bool on,
-                 std::span<int16_t> states, size_t& count)
+// The antenna turned towards the heading and pitch and its three words written at `count`; false when they do not
+// fit (then nothing turned).
+bool turnAntennaInto(uint32_t clock, sim::Antenna& antenna, int16_t toHeading, int16_t toPitch, bool on,
+                     std::span<int16_t> states, size_t& count)
 {
     if (count + 3 > states.size())
     {
         return false;
     }
-    const std::array<int16_t, 3> words = antennaWords(world.clock, antenna, toHeading, toPitch, on);
+    const std::array<int16_t, 3> words = turnAntenna(clock, antenna, toHeading, toPitch, on);
     for (const int16_t word : words)
     {
         states[count++] = word;
@@ -118,24 +117,62 @@ bool turnAntenna(const sim::World& world, const sim::Antenna& antenna, int16_t t
     return true;
 }
 
-// A mount's antenna (WeaponMount_drawState): with a target the aim of its gun or launcher (M6b step 10: not yet, so it
-// looks where it searches) and on; without one heading 0, the search's pitch, off.
-bool mountWords(const sim::World& world, const sim::UnitMount& mount, std::span<int16_t> states, size_t& count)
+// Where a direction in the world's axes points, as a unit's drawing turns an antenna there: its heading (the
+// direction's in 14 bits, plus the unit's heading) and its pitch.
+void aimAngles(const sim::World& world, const sim::GroundObject& owner, const core::fixed::Vector3s& direction,
+               int16_t& heading, int16_t& pitch)
 {
-    return turnAntenna(world, mount.antenna, 0, kAntennaSearchPitch, mount.target.get() != nullptr, states, count);
+    const core::fixed::TrigTables trig = world.game.trigTables();
+    const int32_t across = core::fixed::arctangent(trig, x86::neg(int32_t{direction.z}), direction.x) & 0x3FFF;
+    heading = static_cast<int16_t>(across + static_cast<int16_t>(owner.heading));
+    const int32_t level = static_cast<int32_t>(core::fixed::length2(direction.x, direction.z));
+    pitch = static_cast<int16_t>(core::fixed::arctangent(trig, direction.y, level));
 }
 
-// A fire channel's antenna (FireChannel_drawState): to its targets' aim (M6b step 10), without them where it searches;
-// off.
-bool channelWords(const sim::World& world, const sim::UnitChannel& channel, std::span<int16_t> states, size_t& count)
+// A mount's antenna (WeaponMount_drawState): with a target the aim of its gun (whether the gun may fire there or
+// not) or of its launcher, on; without one heading 0, the search's pitch, off.
+bool mountWords(sim::World& world, const sim::GroundObject& owner, sim::UnitMount& mount, std::span<int16_t> states,
+                size_t& count)
 {
-    return turnAntenna(world, channel.antenna, 0, kAntennaSearchPitch, false, states, count);
+    int16_t heading = 0;
+    int16_t pitch = kAntennaSearchPitch;
+    const bool on = mount.target.get() != nullptr;
+    if (on)
+    {
+        core::fixed::Vector3s direction{};
+        if (mount.isGun(world))
+        {
+            core::fixed::Vector3i muzzle{};
+            mount.aimGun(world, owner, direction, muzzle);
+        }
+        else
+        {
+            mount.aimLauncher(world, owner, direction);
+        }
+        aimAngles(world, owner, direction, heading, pitch);
+    }
+    return turnAntennaInto(world.clock, mount.antenna, heading, pitch, on, states, count);
+}
+
+// A fire channel's antenna (FireChannel_drawState): at its targets' aim (UnitChannel::aim), without one heading 0, the
+// search's pitch; off.
+bool channelWords(sim::World& world, const sim::GroundObject& owner, sim::UnitChannel& channel,
+                  std::span<int16_t> states, size_t& count)
+{
+    int16_t heading = 0;
+    int16_t pitch = kAntennaSearchPitch;
+    core::fixed::Vector3s direction{};
+    if (channel.aim(owner, direction))
+    {
+        aimAngles(world, owner, direction, heading, pitch);
+    }
+    return turnAntennaInto(world.clock, channel.antenna, heading, pitch, false, states, count);
 }
 
 // A sensor's antenna (GroundSensor_drawState): where it searches, off.
-bool sensorWords(const sim::World& world, const sim::UnitSensor& sensor, std::span<int16_t> states, size_t& count)
+bool sensorWords(sim::World& world, sim::UnitSensor& sensor, std::span<int16_t> states, size_t& count)
 {
-    return turnAntenna(world, sensor.antenna, 0, kAntennaSearchPitch, false, states, count);
+    return turnAntennaInto(world.clock, sensor.antenna, 0, kAntennaSearchPitch, false, states, count);
 }
 
 bool sideWord(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states, size_t& count)
@@ -152,8 +189,9 @@ bool sideWord(const sim::World& world, const sim::GroundObject& object, std::spa
 namespace
 {
 // The map's cells the flight changed: their lists as the picture draws them (CellObjects_draw: the list's used
-// entries in order, a unit's state words by its drawState).
-void takeCells(const sim::World& world, FrameSnapshot& snapshot)
+// entries in order, a unit's state words by its drawState, which turns its antennae: only in a picture that draws the
+// world).
+void takeCells(sim::World& world, FrameSnapshot& snapshot)
 {
     snapshot.cellCount = 0;
     snapshot.cellEntryCount = 0;
@@ -197,7 +235,7 @@ void takeCells(const sim::World& world, FrameSnapshot& snapshot)
                 out.heading = entry.heading;
                 out.stateCount = 0;
                 out.firstState = static_cast<uint32_t>(snapshot.unitWordCount);
-                if (entry.object != nullptr)
+                if (entry.object != nullptr && snapshot.worldDrawn)
                 {
                     const std::span<int16_t> room(snapshot.unitWords.data() + snapshot.unitWordCount,
                                                   snapshot.unitWords.size() - snapshot.unitWordCount);
@@ -260,7 +298,7 @@ bool bodyStateWords(const sim::World& world, const sim::SimObject& body, DrawnOb
     return false;
 }
 
-void takeSnapshot(const sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
+void takeSnapshot(sim::World& world, const Views& views, int32_t glare, uint32_t step, uint32_t picture,
                   FrameSnapshot& snapshot)
 {
     // What was fired since the picture before shows: since its clock (the player's: since the last that drew it).
@@ -505,13 +543,13 @@ void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, Draw
     states[14] = aircraft.speed > kAiAlphaSpeed ? aircraft.alpha : int16_t{0};
     states[15] = aircraft.alpha;
     states[17] = aircraft.mach;
-    // A tail gunner with rounds: its turret turned to a target behind it (M6b: none yet), else straight back.
-    const uint32_t typeFlags =
-        aircraft.typeIndex < tables.aircraftTypes.size() ? tables.aircraftTypes[aircraft.typeIndex].flags : 0u;
-    if ((typeFlags & kTypeTailGunner) != 0 && static_cast<uint16_t>(aircraft.stations.station[0].count) != 0)
+    // A tail gunner with rounds: its turret turned to its gun's lead at a target behind it, else straight back.
+    int16_t azimuth = 0;
+    int16_t elevation = 0;
+    if (aircraft.typeIndex < tables.aircraftTypes.size() && aircraft.turretAim(world, azimuth, elevation))
     {
-        states[26] = 0;
-        states[27] = 0;
+        states[26] = azimuth;
+        states[27] = elevation;
     }
     object.stateCount = static_cast<uint8_t>(kModelStateWords);
     // The model turned by the sideslip, then the angle of attack.
@@ -520,36 +558,38 @@ void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, Draw
     object.turnPitch = aircraft.alpha;
 }
 
-std::array<int16_t, 3> antennaWords(uint32_t clock, const sim::Antenna& antenna, int16_t toHeading, int16_t toPitch,
-                                    bool on)
+std::array<int16_t, 3> turnAntenna(uint32_t clock, sim::Antenna& antenna, int16_t toHeading, int16_t toPitch, bool on)
 {
-    sim::Antenna turned = antenna;
-    uint16_t steps = static_cast<uint16_t>(static_cast<int16_t>(clock) - turned.clock);
+    uint16_t steps = static_cast<uint16_t>(static_cast<int16_t>(clock) - antenna.clock);
     if (steps > kAntennaMostSteps - 1)
     {
         steps = kAntennaMostSteps;
     }
     const uint16_t most = static_cast<uint16_t>(steps * kAntennaTurn);
-    uint16_t d = static_cast<uint16_t>((toHeading - turned.heading) & 0x3FFF);
+    uint16_t d = static_cast<uint16_t>((toHeading - antenna.heading) & 0x3FFF);
     if (d > 0x2000)
     {
         d = static_cast<uint16_t>(d + 0xC000);
     }
-    turned.heading = turnTowards(turned.heading, d, steps, most);
-    d = static_cast<uint16_t>(toPitch - turned.pitch);
-    turned.pitch = turnTowards(turned.pitch, d, steps, most);
+    antenna.heading = turnTowards(antenna.heading, d, steps, most);
+    d = static_cast<uint16_t>(toPitch - antenna.pitch);
+    antenna.pitch = turnTowards(antenna.pitch, d, steps, most);
+    antenna.clock = static_cast<int16_t>(clock);
     if (on)
     {
-        turned.bits = static_cast<uint16_t>(turned.bits | kAntennaTracking);
+        antenna.bits = static_cast<uint16_t>(antenna.bits | kAntennaTracking);
     }
     else
     {
-        turned.bits = static_cast<uint16_t>(turned.bits & ~(kAntennaTracking | kAntennaGunFiring));
+        antenna.bits = static_cast<uint16_t>(antenna.bits & ~(kAntennaTracking | kAntennaGunFiring));
     }
-    return {static_cast<int16_t>(turned.bits), turned.heading, turned.pitch};
+    const std::array<int16_t, 3> words{static_cast<int16_t>(antenna.bits), antenna.heading, antenna.pitch};
+    // The gun's fire shown once.
+    antenna.bits = static_cast<uint16_t>(antenna.bits & ~kAntennaGunFiring);
+    return words;
 }
 
-size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, std::span<int16_t> states)
+size_t unitStateWords(sim::World& world, sim::GroundObject& object, std::span<int16_t> states)
 {
     using sim::GroundClass;
     size_t count = 0;
@@ -560,15 +600,15 @@ size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, 
         // Every mount's, the sensor's, every channel's that holds more than one target, the side's, three zeros.
         for (uint16_t i = 0; i < object.mountCount && fits; ++i)
         {
-            fits = mountWords(world, world.unitMount(object.firstMount + i), states, count);
+            fits = mountWords(world, object, world.unitMount(object.firstMount + i), states, count);
         }
         fits = fits && sensorWords(world, object.sensor, states, count);
         for (uint16_t i = 0; i < object.channelCount && fits; ++i)
         {
-            const sim::UnitChannel& channel = world.unitChannel(object.firstChannel + i);
+            sim::UnitChannel& channel = world.unitChannel(object.firstChannel + i);
             if (channel.slots > 1)
             {
-                fits = channelWords(world, channel, states, count);
+                fits = channelWords(world, object, channel, states, count);
             }
         }
         fits = fits && sideWord(world, object, states, count);
@@ -582,7 +622,7 @@ size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, 
         }
         break;
     case GroundClass::Launcher:
-        fits = object.mountCount > 0 && mountWords(world, world.unitMount(object.firstMount), states, count) &&
+        fits = object.mountCount > 0 && mountWords(world, object, world.unitMount(object.firstMount), states, count) &&
                sideWord(world, object, states, count);
         break;
     case GroundClass::LauncherRadar:
@@ -590,12 +630,12 @@ size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, 
         // The mount's words, then the channel's in their place but the first, which stays the mount's.
         const size_t start = count;
         fits = object.mountCount > 0 && object.channelCount > 0 &&
-               mountWords(world, world.unitMount(object.firstMount), states, count);
+               mountWords(world, object, world.unitMount(object.firstMount), states, count);
         if (fits)
         {
             const int16_t first = states[start];
             count = start;
-            fits = channelWords(world, world.unitChannel(object.firstChannel), states, count);
+            fits = channelWords(world, object, world.unitChannel(object.firstChannel), states, count);
             states[start] = first;
         }
         fits = fits && sideWord(world, object, states, count);
@@ -608,7 +648,8 @@ size_t unitStateWords(const sim::World& world, const sim::GroundObject& object, 
     case GroundClass::TrackRadar:
     case GroundClass::SearchTrackRadar:
         // (A search-and-track radar's sensor gives no words.)
-        fits = object.channelCount > 0 && channelWords(world, world.unitChannel(object.firstChannel), states, count) &&
+        fits = object.channelCount > 0 &&
+               channelWords(world, object, world.unitChannel(object.firstChannel), states, count) &&
                sideWord(world, object, states, count);
         break;
     case GroundClass::Object:
