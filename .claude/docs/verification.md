@@ -502,7 +502,8 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
 - **This program today** (2026-12-22): "The simulation's gate". `T_S300`, `ROCKETS` and `ROCKETS_LIVE` agree whole: a SAM
   site and a gun unit; `T_A2A`, `SWEEP3` and `SWEEP1_LIVE` since M6b steps 4 to 6: the air combat; `PGM_1` since M6b
   step 7: every attack on the ground; `OUCH`, `S_LEAD_LIVE` and `SWEEP4_LIVE` since M6b step 8: the AWACS, the attack
-  orders and the radio. `T_DSHIP` agrees to step 7,155, where the ground radar's point the picture writes differs (M6e).
+  orders and the radio. `T_DSHIP` agrees whole since 2026-12-23, the ground radar's point the picture writes left out
+  from step 7,155 (M6e).
 - **Not recorded**: a reload to its end, a tail gunner's target and gun (`OUCH`'s bomber is a tail gunner's type, but
   nothing comes within 1 km of it), the rockets' waypoint (6).
 - **The time**: the tracks at 8 times, 14 runs, 4 at once, and `ROCKETS_LIVE`: 922 s; the other live flights, 6 runs: 434 s.
@@ -889,7 +890,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
 | `T_A2A` | `--play "New missions/MISSIONS/DOGFIGHT/T_A2A.TRK"` | the whole track, 765 steps (**verified** 2026-12-22) | none: a target handed through a flight of three from step 1 (M6b steps 4 and 5), all three destroyed |
 | `PGM_1` | `--play` with its path ("M6b's references") | the whole track, 22,168 steps (**verified** 2026-12-22), an impact's place from 4,887 the original's own noise | none: every attack on the ground (modes 5 to 8), the claims, a radar's beam answered (M6b step 7) |
 | `OUCH` | `--play` with its path ("M6b's references") | the whole track, 19,901 steps (**verified** 2026-12-22) | none: a bomber's run (mode 5, M6b step 7), the player's attack order ([) to its wingman at 3,600 (M6b step 8) |
-| `T_DSHIP` | `--play` with its path ("M6b's references") | step 7,155 (**verified** 2026-12-22) | step 7,155, `fc.point_seen`: the ground radar's point, as `SHIP1`'s (the picture writes it, M6e); before it the AWACS (mode 9) and the air combat from 6,550 (M6b step 8); with the six `fc.point*` fields left out the whole track agrees (26,206 steps), not left out without Marek's word |
+| `T_DSHIP` | `--play` with its path ("M6b's references") | the whole track, 26,206 steps, the six fields `fc.point*` left out from step 7,155 (`skip`, Marek 2026-12-23; **verified** 2026-12-23) | none: the AWACS (mode 9) and the air combat from 6,550 (M6b step 8). Left out: the ground radar's point, as `SHIP1`'s (the picture writes it; back with the radar screen, M6e step 6) |
 | `S_LEAD_LIVE`, `SWEEP4_LIVE` | `--mission` with each one's file and keys ("M6b's references") | the whole flights, 3,200 and 3,600 steps (**verified** 2026-12-22) | none: the AWACS and its side's contacts, the attacks on the ground, the attack orders ([ and ]) and the missile defence (M6b steps 4 to 8) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
@@ -1118,7 +1119,7 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
 - **M6b step 11, `T_DSHIP` measured** 2026-12-23 (no phone: the E7 and the 808 to come) by the headless program's
   `--time`: the whole track (26,206 steps; the AWACS, ten aircraft's air combat, two ships) on this PC in 0.13 s, on
   average 0.005 ms a step, its slowest 0.49 to 0.72 ms, in step 3,905 with MSVC x64 Release (three runs) and Clang on
-  Linux, 3,189 with GCC. In EKA2L1 (`run-flights.sh`, to step 7,156): the slowest again step 3,905, 2.7 ms with A and
+  Linux, 3,189 with GCC. In EKA2L1 (`run-flights.sh`, to step 7,156, the track's `until` then; it is compared whole since): the slowest again step 3,905, 2.7 ms with A and
   1.9 ms with B, on average 0.10 and 0.11 ms; the `TB_VS_MB` tracks there 0.07 to 0.24 ms a step on average, their
   slowest 4 to 114 ms (the emulator's pauses, not a measure of the phones). The phones' worst step of `T_DSHIP`: to be
   measured with `--phone`.

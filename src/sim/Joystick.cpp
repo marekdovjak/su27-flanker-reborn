@@ -79,13 +79,14 @@ bool hasAxis(uint32_t axisCount, int8_t axis)
     return axis >= 0 && static_cast<uint32_t>(axis) < axisCount;
 }
 
-int16_t readingOf(std::span<const int16_t> axes, int8_t axis)
+int16_t readingOf(std::span<const int16_t> axes, int8_t axis, bool inverted)
 {
     if (axis < 0 || static_cast<size_t>(axis) >= axes.size())
     {
         return 0;
     }
-    return static_cast<int16_t>((int32_t{axes[static_cast<size_t>(axis)]} + 0x8000) >> 2);
+    const int16_t reading = static_cast<int16_t>((int32_t{axes[static_cast<size_t>(axis)]} + 0x8000) >> 2);
+    return inverted ? static_cast<int16_t>(data::kJoystickReadingMost - reading) : reading;
 }
 } // namespace
 
@@ -100,7 +101,8 @@ JoystickDevice joystickDeviceOf(uint32_t axisCount, const JoystickAxisMap& map)
 
 JoystickReading joystickReadingOf(std::span<const int16_t> axes, uint32_t pressed, const JoystickAxisMap& map)
 {
-    return {readingOf(axes, map.x), readingOf(axes, map.y), readingOf(axes, map.rudder), readingOf(axes, map.throttle),
+    return {readingOf(axes, map.x, map.invertX), readingOf(axes, map.y, map.invertY),
+            readingOf(axes, map.rudder, map.invertRudder), readingOf(axes, map.throttle, map.invertThrottle),
             static_cast<uint8_t>(pressed & 0xF)};
 }
 

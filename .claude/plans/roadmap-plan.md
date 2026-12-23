@@ -183,7 +183,7 @@ _Last updated: 2026-12-19_
 - **M6b step 7 — the attacks on the ground**: ✅ Done (2026-12-22): `PGM_1` whole, `OUCH` to 3,600 (the player's order,
   step 8), `S_LEAD_LIVE` all but its AWACS; x86 the same. `ai.md`.
 - **M6b step 8 — the AWACS, the tail gunner, the orders, the radio**: ✅ Done (2026-12-22): `SWEEP4_LIVE`, `OUCH`,
-  `S_LEAD_LIVE` whole, `T_DSHIP` to 7,155 (`fc.point*`, M6e); x86 the same. `ai.md`.
+  `S_LEAD_LIVE` whole, `T_DSHIP` to 7,155 (`fc.point*`, M6e; whole without them since 2026-12-23); x86 the same. `ai.md`.
 - **M6e step 7 — the views F3, F4, F6 and F8**: ✅ Done (2026-12-22): `AIR6`'s, `CAS_1`'s and `GATTACK1`'s left-out
   frames the original's again; `GATTACK4` and `SHIP1_LIVE-ship` recorded, every camera exact (the units' aim: M6b step 10). `scene.md`.
 - **M6b step 9 — M6b in live flight**: ✅ Done (2026-12-22). An audit: every branch by the file's version built and
@@ -197,6 +197,8 @@ _Last updated: 2026-12-19_
   joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
 - **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
   original's, a script's and a window's flight replayed); the real device and Marek's choices left (`decisions.md`).
+- **M6f step 4 — an axis turned round**: ✅ Done (2026-12-23): `joystick-invert`, none by default; the rest of the
+  modern devices with the menu (M9). `app.md`.
 - **M6f step 5 — classic smooth's primitives**: ✅ Done (2026-12-23): the scene's choices under the OpenGL driver and
   its look of each call, the original's on every random scene and call (x86); classic flat unchanged. `render-classic.md`.
 - **M6f step 6 — its verification**: option (d) (Marek, 2026-12-23): done by step 5's x86 tests. `decisions.md`.
@@ -1066,7 +1068,7 @@ before it; 10 can begin after 2):
 8. **The AWACS, the tail gunner, the player's orders and the radio** (`sim`). Checked: `SWEEP4_LIVE`, `T_DSHIP`; x86.
    Docs: `ai.md`, `sim.md` "The keys".
    **Done** (2026-12-22): `SWEEP4_LIVE`, `OUCH`, `S_LEAD_LIVE` whole, `T_DSHIP` to 7,155 (the ground radar's point, M6e;
-   whole without it); x86 the same, the radio's texts too. The turret's words and the radio's boxes drawn: step 10.
+   whole without it, compared so since 2026-12-23); x86 the same, the radio's texts too. The turret's words and the radio's boxes drawn: step 10.
 9. **M6b in live flight**: an audit of `ai.md` "By the file's version", as M6a's step 7. Checked: `S_LEAD_LIVE`. Docs:
    `ai.md`.
    **Done** (2026-12-22): every branch built, verified by x86 over the four versions and the flights it names.
@@ -1350,9 +1352,9 @@ The steps:
    flight by its readings replayed byte for byte (`JoystickGameTests`), `app-window-joystick`. Docs: `platform.md`,
    `app.md`. **Done** (2026-12-23) but **with a real device** (Marek): a stick's axes and buttons as SDL numbers them,
    the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back.
-4. **Modern devices** (`platform`, `app`): gamepads, the hat, more buttons, the throttle's direction, a calibration of
-   the program's own; as Marek decides (`decisions.md` "Waiting for Marek"). Checked: units; by hand with the devices.
-   Docs: `platform.md`, `app.md`.
+4. **Modern devices** (`platform`, `app`): an axis turned round, the setting `joystick-invert` (Marek, 2026-12-23).
+   Checked: units. Docs: `platform.md`, `app.md`. **Done** (2026-12-23); the gamepad, the hat, the buttons past four
+   and a calibration of the program's own moved to M9.
 5. **Classic smooth's primitives** (`render/classic`, `scene`): the scene's choices under the smooth driver (the
    corners' colours, the alpha, the stipple, the smoke's fan, the shadows' fill, the markers' colours) as primitives of
    their own; the cockpit view classic flat's. Checked: units; x86 (the scene's routines run with the original's table
@@ -1385,5 +1387,6 @@ shows them, and every flight that was whole stays whole.
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
-- M9: the menu and the mission editor (`SU27.EXE`'s part), once its behaviour is known well enough.
+- M9: the menu and the mission editor (`SU27.EXE`'s part), once its behaviour is known well enough; with it the
+  joystick's modern devices (a gamepad, the hat, the buttons past four, a calibration of the program's own; M6f step 4).
 - The network game; the fixes of the original's simulation bugs as options; videos; help.

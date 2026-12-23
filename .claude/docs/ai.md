@@ -238,8 +238,8 @@ evaded", "An attack answered" by one in the air, "Free again" and "An attack ord
   whole, 3,600 steps: its side's AWACS every 128 steps, the attack orders [ at 2,440 and 2,520 (a wingman sent, its
   target at 2,441) and ] at 2,960 and 3,040; `S_LEAD_LIVE` (`FM15`) whole, 3,200 steps: its AWACS and four orders that
   find no enemy; `OUCH` (`FM11`) whole, 19,901 steps: the player's [ to its wingman at 3,600, a bomber with a tail
-  gunner (it never finds a target within 1 km); `T_DSHIP` (`FM11`) to step 7,155: its AWACS to 7,138, the air combat of
-  ten aircraft from 6,550 (the whole track with the six `fc.point*` fields left out, which the picture writes, M6e). The
+  gunner (it never finds a target within 1 km); `T_DSHIP` (`FM11`) whole, 26,206 steps: its AWACS to 7,138, the air combat
+  of ten aircraft from 6,550 (the six `fc.point*` fields left out from 7,155, which the picture writes, M6e). The
   radio is not in the trace: these flights verify who is in the flights and what each one does, the radio's calls are
   verified by the next point;
 - **by the original's own routines over random skies** (x86, `AiOrdersOriginalTests.cpp` on the sky of

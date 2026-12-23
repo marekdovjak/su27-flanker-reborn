@@ -265,6 +265,38 @@ TEST_CASE("joystick: a device's axes made the original's readings by the map")
     CHECK(joystickReadingOf(std::span<const int16_t>(axes).first(2), 0, map).throttle == 0);
 }
 
+TEST_CASE("joystick: an axis turned round reads the highest at the device's lowest, the middle mirrored")
+{
+    const std::array<int16_t, 4> axes{-32768, 32767, 0, -1};
+    const JoystickAxisMap all{0, 1, 2, 3, true, true, true, true};
+    const JoystickReading inverted = joystickReadingOf(axes, 0x3, all);
+    CHECK(inverted.x == 0x3FFF);
+    CHECK(inverted.y == 0);
+    CHECK(inverted.throttle == 0x1FFF);
+    CHECK(inverted.rudder == 0x2000);
+    CHECK(inverted.buttons == 0x3);
+    // Each one by its own: the other three as they are.
+    const JoystickReading straight = joystickReadingOf(axes, 0, JoystickAxisMap{});
+    const JoystickReading throttle = joystickReadingOf(axes, 0, JoystickAxisMap{0, 1, 2, 3, false, false, true, false});
+    CHECK(throttle.x == straight.x);
+    CHECK(throttle.y == straight.y);
+    CHECK(throttle.rudder == straight.rudder);
+    CHECK(throttle.throttle == data::kJoystickReadingMost - straight.throttle);
+    // Every reading of the device mirrored: the two ends swapped, a step either way the same step back.
+    for (int32_t value = -32768; value <= 32767; value += 257)
+    {
+        const std::array<int16_t, 1> one{static_cast<int16_t>(value)};
+        const JoystickAxisMap map{0, -1, -1, -1, true};
+        CHECK(joystickReadingOf(one, 0, map).x ==
+              data::kJoystickReadingMost - joystickReadingOf(one, 0, JoystickAxisMap{0, -1, -1, -1}).x);
+    }
+    // An axis the device has not reads 0 turned round or not; the map's axis turned round follows the axis it names.
+    CHECK(joystickReadingOf(std::span<const int16_t>(axes).first(2), 0, all).throttle == 0);
+    const JoystickReading swapped = joystickReadingOf(axes, 0, JoystickAxisMap{1, 0, 3, 2, true, false, false, false});
+    CHECK(swapped.x == 0);
+    CHECK(swapped.y == 0);
+}
+
 TEST_CASE("joystick: the script of readings and the trace's names")
 {
     std::array<data::ScriptedJoystick, 8> out{};

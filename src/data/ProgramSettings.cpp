@@ -32,6 +32,9 @@ char lower(char c)
     return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
+// The joystick's four axes as the settings name them, in ProgramSettings::joystickInvert's order.
+constexpr std::array<std::string_view, 4> kJoystickAxisWords{"x", "y", "throttle", "rudder"};
+
 bool sameWord(std::string_view a, std::string_view b)
 {
     if (a.size() != b.size())
@@ -558,6 +561,50 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "joystick-axes takes four axes' numbers 0 to 7 or none: x, y, throttle, rudder");
             }
         }
+        else if (sameWord(name, "joystick-invert"))
+        {
+            // none, or any of the four axes' words, each once.
+            std::array<bool, 4> invert{};
+            size_t at = 0;
+            size_t words = 0;
+            bool good = true;
+            bool none = false;
+            while (good && at < value.size())
+            {
+                size_t end = value.find(' ', at);
+                end = end == std::string_view::npos ? value.size() : end;
+                const std::string_view word = value.substr(at, end - at);
+                at = end + 1;
+                if (word.empty())
+                {
+                    continue;
+                }
+                ++words;
+                bool known = false;
+                for (size_t i = 0; i < kJoystickAxisWords.size(); ++i)
+                {
+                    if (sameWord(word, kJoystickAxisWords[i]))
+                    {
+                        known = !invert[i];
+                        invert[i] = true;
+                    }
+                }
+                if (sameWord(word, "none"))
+                {
+                    known = true;
+                    none = true;
+                }
+                good = known;
+            }
+            if (good && words != 0 && (!none || words == 1))
+            {
+                settings.joystickInvert = invert;
+            }
+            else
+            {
+                problem(lineNumber, "joystick-invert takes none or any of x, y, throttle, rudder");
+            }
+        }
         else if (sameWord(name, "outside-mouse") || sameWord(name, "outside-mouse-classic"))
         {
             ok = parseOnOff(value,
@@ -637,7 +684,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 25> kSettingLines = {{
+constexpr std::array<SettingLine, 26> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -681,6 +728,8 @@ constexpr std::array<SettingLine, 25> kSettingLines = {{
      "(whenever\n# one is connected). Ctrl+C centres it where it is.\n"},
     {"joystick-axes", "\n# The joystick's axes for the stick across and along, the throttle and the rudder: four "
                       "numbers from 0, or none.\n"},
+    {"joystick-invert", "\n# The joystick's axes turned round: none, or any of x, y, throttle, rudder (one that moves "
+                        "the wrong\n# way on this device).\n"},
 }};
 
 // A setting's value as the file writes it.
@@ -795,6 +844,23 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
             {
                 text.add(static_cast<uint32_t>(settings.joystickAxes[i]));
             }
+        }
+    }
+    else if (name == "joystick-invert")
+    {
+        bool any = false;
+        for (size_t i = 0; i < settings.joystickInvert.size(); ++i)
+        {
+            if (settings.joystickInvert[i])
+            {
+                text.add(any ? " " : "");
+                text.add(kJoystickAxisWords[i]);
+                any = true;
+            }
+        }
+        if (!any)
+        {
+            text.add("none");
         }
     }
     else if (name == "field-of-view")
