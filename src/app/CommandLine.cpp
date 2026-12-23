@@ -261,9 +261,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             {
                 return false;
             }
-            if (kind != "modern" && kind != "classic")
+            if (kind != "modern" && kind != "classic" && kind != "classic-smooth")
             {
-                error = "--renderer takes modern or classic: " + std::string(kind);
+                error = "--renderer takes modern, classic or classic-smooth: " + std::string(kind);
                 return false;
             }
             options.renderer = kind;
@@ -431,13 +431,15 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "a flight needs the game: --game <folder>";
         return false;
     }
-    // --pictures with --renderer modern (without --headless): the flight run as headless, its modern pictures drawn
-    // in a hidden window's GL beside the classic frames.
-    options.modernPictures = flight && !options.headless && !options.pictures.empty() && options.renderer == "modern";
-    if (options.modernPictures && (!options.press.empty() || options.displayClock != 0 || !options.frameTimes.empty() ||
-                                   !options.capture.empty() || options.fullscreen || options.irregularRefreshes >= 0))
+    // --pictures with --renderer modern or classic-smooth (without --headless): the flight run as headless, its
+    // modern or classic smooth pictures drawn in a hidden window's GL beside the classic frames.
+    options.glPictures = flight && !options.headless && !options.pictures.empty() &&
+                         (options.renderer == "modern" || options.renderer == "classic-smooth");
+    if (options.glPictures && (!options.press.empty() || options.displayClock != 0 || !options.frameTimes.empty() ||
+                               !options.capture.empty() || options.fullscreen || options.irregularRefreshes >= 0))
     {
-        error = "--pictures with --renderer modern flies as headless: no --press, --display-clock, --frame-times, "
+        error = "--pictures with --renderer modern or classic-smooth flies as headless: no --press, --display-clock, "
+                "--frame-times, "
                 "--irregular-refreshes, --capture or --fullscreen";
         return false;
     }
@@ -447,19 +449,19 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "without --headless";
         return false;
     }
-    if (framePacingGiven && (!flight || options.headless || options.modernPictures))
+    if (framePacingGiven && (!flight || options.headless || options.glPictures))
     {
         error = "--frame-pacing needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
-    if (!options.smooth.empty() && (!flight || options.headless || options.modernPictures))
+    if (!options.smooth.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--smooth needs a flight in the window: --play <track> or --mission <file> without --headless";
         return false;
     }
     if ((!options.sound.empty() || options.soundVolume >= 0 || options.soundLatency >= 0 ||
          !options.soundInterpolation.empty() || !options.audioDriver.empty()) &&
-        (!flight || options.headless || options.modernPictures))
+        (!flight || options.headless || options.glPictures))
     {
         error = "--sound, --sound-volume, --sound-latency, --sound-interpolation and --audio-driver need a flight in "
                 "the window: --play <track> or --mission <file> without --headless";
@@ -472,11 +474,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             "--headless, --trace, --debriefing, --steps and --press need a flight: --play <track> or --mission <file>";
         return false;
     }
-    if (flight && !options.headless && !options.modernPictures &&
+    if (flight && !options.headless && !options.glPictures &&
         (!options.clockFrom.empty() || options.irregularPictures >= 0 || !options.pictures.empty()))
     {
         error = "--clock-from, --irregular-pictures and --pictures need --headless (or --pictures with --renderer "
-                "modern): the window's flight runs by its own clock and shows its pictures";
+                "modern or classic-smooth): the window's flight runs by its own clock and shows its pictures";
         return false;
     }
     if (options.headless && !options.press.empty())
@@ -484,7 +486,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--press needs the window: it gives the window's keys (without --headless)";
         return false;
     }
-    if ((!flight || options.headless || options.modernPictures) &&
+    if ((!flight || options.headless || options.glPictures) &&
         (!options.mouse.empty() || !options.settingLines.empty()))
     {
         error = "--mouse and --outside-* need a flight in the window: --play <track> or --mission <file> without "
@@ -549,7 +551,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--view <view> and --controls-from: the view's key and the trace's controls, one script at a time";
         return false;
     }
-    if (!options.mission.empty() && (options.headless || options.modernPictures) && options.steps < 0 &&
+    if (!options.mission.empty() && (options.headless || options.glPictures) && options.steps < 0 &&
         options.controlsFrom.empty())
     {
         error = "--mission needs --steps (or --controls-from, whose trace's steps it runs) with --headless: a mission "
@@ -567,7 +569,8 @@ const char* usage()
            "              [--debriefing <file>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--joystick <script>] [--joystick-calibration <file>]\n"
-           "              [--view <view>] [--capture <file>] [--frames <n>] [--renderer modern|classic]\n"
+           "              [--view <view>] [--capture <file>] [--frames <n>]\n"
+           "              [--renderer modern|classic|classic-smooth]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
            "              [--smooth off|interpolate|predict] [--frame-times <file>]\n"
            "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
@@ -582,10 +585,14 @@ const char* usage()
            "       reborn --game <folder> (--play <track> | --mission <file>) --pictures <folder> --picture-steps\n"
            "              <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [the headless options]\n"
            "              (the modern pictures beside the classic frames, drawn in a hidden window)\n"
+           "       reborn --game <folder> (--play <track> | --mission <file>) --pictures <folder> --picture-steps\n"
+           "              <manifest> --renderer classic-smooth [the headless options]\n"
+           "              (classic smooth's pictures beside the classic frames, drawn in a hidden window)\n"
            "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
            "  view (in F2 also a drag of the mouse or a finger, the wheel or a pinch nearer and farther, the middle\n"
            "  button the numpad's view again); S pauses, Ctrl+A speeds the time up; Ctrl+S the sound (on with the\n"
-           "  engine, without it, off), M clears the warnings; F12 the picture (modern, classic flat); PrtScn or\n"
+           "  engine, without it, off), M clears the warnings; F12 the picture (modern, classic flat, classic smooth); "
+           "PrtScn or\n"
            "  Shift+F12 a report (the pictures and the frame into the user's folder's Screenshots, the modern\n"
            "  picture to the clipboard); Alt+Enter fullscreen; Escape (or closing the window) ends the flight\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
@@ -631,7 +638,8 @@ const char* usage()
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     with a flight: the view chosen at the first step: outside (the key F2), tower (F3),\n"
            "                    ground (F4), chase (F6), ship (F8), map (F10), clock (F11)\n"
-           "  --renderer modern|classic  the picture at the start (default: the settings', modern)\n"
+           "  --renderer modern|classic|classic-smooth  the picture at the start (default: the settings', modern):\n"
+           "                    classic is classic flat, classic-smooth the original's OpenGL picture\n"
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"
            "                    (default: the settings', off)\n"

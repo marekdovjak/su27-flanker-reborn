@@ -13,6 +13,7 @@
 #include "data/Map.h"
 #include "data/PictureTables.h"
 #include "render/classic/Camera.h"
+#include "render/classic/ConvexTiles.h"
 #include "render/classic/DrawList.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/Rasteriser.h"
@@ -151,6 +152,21 @@ public:
     void setRandomCount(uint32_t count);
     // How many were drawn since that seed (walked: for a picture or two).
     uint32_t randomCount() const;
+    // The drawing's random generator as it is, and set again (a picture drawn twice from the same numbers).
+    uint32_t randomSeed() const
+    {
+        return drawSeed_;
+    }
+    void setRandomSeed(uint32_t seed)
+    {
+        drawSeed_ = seed;
+    }
+    // The map's tiles as the original's OpenGL driver reads them (their polygons cut convex: classic smooth), or as the
+    // files hold them (nullptr: classic flat).
+    void setConvexTiles(ConvexTiles* tiles)
+    {
+        convexTiles_ = tiles;
+    }
 
     // The camera as the last picture prepared it (its scale and half sizes are the frames' inputs).
     const Camera& camera() const
@@ -293,7 +309,7 @@ private:
     static constexpr size_t kModelItems = kDrawPoolBytes / 0x12A + 1; // the pool's room of model items
     static constexpr size_t kModelVertices = 1022;                    // DrawModel's corners on its stack
     static constexpr int32_t kModelDepth = 24;                        // the nesting followed (SCE 1.5: 6, the shadow)
-    static constexpr size_t kSmoothCorners = 512; // DrawModel's corners' colours on its stack
+    static constexpr size_t kSmoothCorners = 512;                     // DrawModel's corners' colours on its stack
     struct ModelBuffer
     {
         std::array<ClipCorner, kModelVertices> corners{};
@@ -316,8 +332,9 @@ private:
     uint32_t halfSize_ = 0;      // half the object's model's size (the light points)
     bool modelFault_ = false;    // a division fault: the rest of the item left out
     Painter* painter_ = nullptr;
-    bool smooth_ = false; // the scene's choices are the smooth driver's (the painter's)
-    uint32_t drawSeed_ = 0;                                             // the drawing's random generator
+    bool smooth_ = false;   // the scene's choices are the smooth driver's (the painter's)
+    uint32_t drawSeed_ = 0; // the drawing's random generator
+    ConvexTiles* convexTiles_ = nullptr;
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{}; // the models' default colours as bytes
 
     LogFunction log_ = nullptr;

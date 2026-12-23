@@ -104,9 +104,11 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
   display changes no flight (built for the sun and the views' look, M4 step 5; the padlock and the rest with M6c).
 - **The pictures** as often as the display allows (vsync, 60..240 Hz; built, M5 step 3, `app.md` "A flight in the
   window"): the window's loop parts the simulation's frames (paced as the original, at most 32 a second) from the
-  display's refreshes; each refresh draws the mode shown (modern by default, F12 cycles it with classic flat at the
-  next refresh) from the latest frame snapshot and the loop's time since the latest frame was due. Classic flat shows
-  each frame's picture at every refresh until the next frame and draws its 8-bit picture only while it is shown; the
+  display's refreshes; each refresh draws the mode shown (modern by default, F12 cycles it with classic flat and
+  classic smooth at the next refresh) from the latest frame snapshot and the loop's time since the latest frame was
+  due. Classic flat shows each frame's picture at every refresh until the next frame and draws its 8-bit picture only
+  while it is shown, classic smooth likewise its picture through the GL layer (`render-classic.md` "Classic smooth:
+  the picture drawn"); the
   scene, the time of day and the views run at every simulation frame whatever is shown. The modern renderer draws
   between the frames (so far the sky, the ground's bands and the sun) by the smooth motion's way. The loop's clock is
   the wall clock, or with `--display-clock <hz>` a refresh of that rate per picture without waiting (the tests: a

@@ -202,6 +202,8 @@ _Last updated: 2026-12-19_
 - **M6f step 5 — classic smooth's primitives**: ✅ Done (2026-12-23): the scene's choices under the OpenGL driver and
   its look of each call, the original's on every random scene and call (x86); classic flat unchanged. `render-classic.md`.
 - **M6f step 6 — its verification**: option (d) (Marek, 2026-12-23): done by step 5's x86 tests. `decisions.md`.
+- **M6f step 7 — classic smooth drawn**: ✅ Done (2026-12-23): through the GL layer, F12's cycle of three, the map's
+  polygons cut convex (x86 the same as the original's cut), the `smooth-*` tests on 23 flights. `render-classic.md`.
 - **M6e step 11 — the original's mirrors**: planned (Marek, 2026-12-23): needs recordings with the mirrors on.
 
 ## M0: the Symbian question
@@ -662,7 +664,7 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
 3. **The display's rate and F12's cycle** (`app`, `render/modern`): the window's loop parts the simulation's frames
    (paced as the original, at most 32 a second, as now) from the display's refreshes (each vsync): each refresh draws
    the current mode from the latest snapshot and the wall clock's time since the latest step. Modern is the default,
-   F12 cycles modern and classic flat (classic smooth joins in M6f) at the next refresh; classic flat draws its 8-bit
+   F12 cycles modern and classic flat (classic smooth joined in M6f step 7) at the next refresh; classic flat draws its 8-bit
    picture only while it is shown (the scene, the time of day and the views run at every simulation frame whatever
    is shown). Modern draws only the clear colour of the day's sky so far. `--renderer modern|classic` (the start),
    `--fullscreen`; `--display-clock <hz>` (tests and agents): the loop's clock goes on by a refresh of that rate per
@@ -1368,7 +1370,7 @@ The steps:
    of drawing routines caught by the test: every call and its arguments). Docs:
    `render-classic.md`, `frames.md`.
    **Done** (2026-12-23): `PaintDriver`, the smooth kinds, `smoothLook`, `SmoothStipples`; the sky, meshes, models and
-   smoke the original's call for call and its driver's GL calls the looks' (x86). Left: the map polygons' convex cut.
+   smoke the original's call for call and its driver's GL calls the looks' (x86). The map polygons' convex cut: step 7.
 6. **Its verification**: option (d), decided by Marek (2026-12-23, `decisions.md`): no recording, the routines'
    calls by x86 in this repository, the picture by eye; Marek's tool unchanged, (a) (the primitives handed to the
    OpenGL routines recorded by the developer's harness) possible later for whole flights' primitives.
@@ -1378,6 +1380,8 @@ The steps:
    the window like classic flat; F12 cycles modern, classic flat, classic smooth (`decisions.md` 2026-12-17).
    Checked: the GL tests' captures, `app-window-f12` and by eye; no references of the original. Docs:
    `render-classic.md`, `app.md`.
+   **Done** (2026-12-23): `SmoothPicture`, `SmoothRenderer`, the smoke's flag carried, the map's polygons cut convex
+   (`ConvexTiles`, x86), `--renderer classic-smooth` (the window and the pictures), `smooth-<flight>`.
 8. **Everywhere**: the joystick's tests and the smooth picture on Linux and the Mac; the phones have no joystick, and
    classic smooth needs only ES 2.0 (Symbian low-key: left out if it costs).
 

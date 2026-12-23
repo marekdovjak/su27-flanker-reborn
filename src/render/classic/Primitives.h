@@ -84,6 +84,8 @@ struct Primitive
     uint8_t font = 0;
     int16_t fontHeight = 0;
     std::span<const uint8_t> text;
+    // A symbol's or a picture's bytes as given (valid only during the call; not kept by a recorder).
+    std::span<const uint8_t> bytes;
     int32_t depth = 0; // the depth of the draw list's item it draws (not recorded; for comparisons)
 };
 

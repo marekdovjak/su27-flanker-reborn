@@ -159,8 +159,16 @@
     <ClCompile Include="..\..\src\render\classic\FlightPictures.cpp" />
     <ClInclude Include="..\..\src\render\classic\ScreenPicture.h" />
     <ClCompile Include="..\..\src\render\classic\ScreenPicture.cpp" />
+    <ClInclude Include="..\..\src\render\classic\SmoothPicture.h" />
+    <ClCompile Include="..\..\src\render\classic\SmoothPicture.cpp" />
+    <ClInclude Include="..\..\src\render\classic\ConvexTiles.h" />
+    <ClCompile Include="..\..\src\render\classic\ConvexTiles.cpp" />
     <ClInclude Include="..\..\src\render\classic\FramePresenter.h" />
     <ClCompile Include="..\..\src\render\classic\FramePresenter.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\SmoothRenderer.h" />
+    <ClCompile Include="..\..\src\render\classic\SmoothRenderer.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>
     <None Include="..\..\src\render\classic\CMakeLists.txt" />
