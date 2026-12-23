@@ -1,0 +1,9 @@
+# S_LEAD_LIVE-outside: the modern picture against classic flat at the reference frames' steps
+# (tests/frames/S_LEAD_LIVE-outside.txt; verification.md "The modern picture against classic flat"), the wingmen's
+# radio's boxes in most: the lowest share of the view's pixels whose colours agree and their average, in percent, the
+# same for the overlay's, kept below the measured by about 0.1 (the drivers' rounding); raised as the steps land, never
+# lowered. M6b step 10: first measured (2026-12-23: 98.37, 98.41, 93.81, 94.14).
+agree 98.2
+average 98.3
+overlay 93.7
+overlay-average 94.0

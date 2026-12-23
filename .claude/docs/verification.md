@@ -509,8 +509,10 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
   top in most frames (the wingman's answers and calls). Each run's trace equals `S_LEAD_LIVE`'s reference to step 1,000
   (but `time.ms`); the pair differs in 6 of 24 frames by the time of day refreshed by the wall clock at dawn (palette
   colours by 1, up to 27 pixels). This program (**verified** 2026-12-23, `frame-S_LEAD_LIVE-outside`): every picture,
-  world and final, the original's pixel for pixel, the radio's boxes, the AI aircraft and the units among them. The
-  units' antennae: `GATTACK4` and `SHIP1_LIVE-ship` ("M6e's references").
+  world and final, the original's pixel for pixel, the radio's boxes, the AI aircraft and the units among them; the
+  modern picture against it (`modern-agree-S_LEAD_LIVE-outside`, first measured): the world 98.37 % at least, 98.41 %
+  on average, the overlay with the radio's boxes 93.81 % and 94.14 %. The units' antennae: `GATTACK4` and
+  `SHIP1_LIVE-ship` ("M6e's references").
 
 ### M6e's references
 
