@@ -888,7 +888,13 @@ get_property(reborn_tests DIRECTORY PROPERTY TESTS)
 set(reborn_gpu 0)
 foreach(test IN LISTS reborn_tests)
   if(test MATCHES "^(gl|modern-agree-|modern-es2-|app-window-|app-game$|app-view$|app-play|app-capture-)")
-    if(REBORN_TEST_GPUS EQUAL 2)
+    if(REBORN_TEST_GPUS EQUAL 2 AND test MATCHES "^modern-agree-")
+      # The modern pictures' ratchets (tests/modern/) were measured on the integrated card, and the cards' drivers
+      # draw a few of the ground's polygons near the camera apart (KVOTCHUR_TURNS-outside: 95.61 % on average there,
+      # 95.48 % on the NVIDIA card): always on the integrated card, whatever tests come before.
+      set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-0)
+      set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x800000000)
+    elseif(REBORN_TEST_GPUS EQUAL 2)
       set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-${reborn_gpu})
       set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x80000000${reborn_gpu})
       math(EXPR reborn_gpu "1 - ${reborn_gpu}")
