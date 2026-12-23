@@ -96,10 +96,13 @@ void Scene::picture(sim::World& world)
         const uint32_t step = static_cast<uint32_t>(world.clock - loadClock_ - 1u);
         takeSnapshot(world, views, glare, step, pictures, *snapshot_);
     }
+    // The cockpit's items chosen at every picture, drawn or not: what the radar screen leaves the steps.
+    chooseCockpitItems(views, cockpitShown, world);
     if (overlay != nullptr && overlayData != nullptr)
     {
         buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);
     }
+    world.radarScreenShown = radarScreenShown(views, cockpitShown, world);
     ++pictures;
 }
 

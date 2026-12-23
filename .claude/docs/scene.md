@@ -675,6 +675,12 @@ original's own items over 120,000 random pictures; the pictures: by every record
 the readouts and the lamps always (the clip cuts them); with a padlock only the readouts and the compass. A counter
 chosen again forgets its old text's length (the Mach number's does not).
 
+**When they are chosen** (`chooseCockpitItems`, `Overlay2D.h`): at every picture of a flight whose cockpit's state asks
+it (the pan moved, the padlock changed), drawn or not, so the radar screen's choice — and with it the ground point
+(`sim.md` "What the simulation reads from the picture") — is the same in a flight nobody draws. The cockpit's pictures
+need their own bytes, so the picture that does draw chooses them, and the instruments and the HUD's box with them, from
+the `chosenNow` the ask left; each cockpit picture it chooses is drawn once more then, as the original's.
+
 In order, the place its middle from the offset; a needle's angle comes from its curve (`curveAngle`: straight between
 the points, cut towards 0; the ends' angle beyond them), 0 to the right, a quarter down:
 
@@ -701,7 +707,7 @@ the points, cut towards 0; the ends' angle beyond them), 0 to the right, a quart
 
 The clock's face on the panel is its picture's; the clock itself is a view (F11, "The map and the clock"). Between the compass and
 the first dial the original has three mirrors, shown only with its option for them (**read**; not built), and the
-radar screen (**planned**, M6e step 6: its place keeps the cockpit's picture).
+radar screen ("The radar screen").
 
 **A needle** is a thick line (1 or 2 wide) from its start to its length along the angle, the height by the screen's
 aspect, each end `>> 14`. **A counter** clears its old text's cells with its background when that is not its own colour,
@@ -749,6 +755,76 @@ engines' rpm in per cent; all in the HUD's colour.
 For the modern renderer the list keeps each needle's ends unrounded, the whole width on a thick line's first line (0 on
 its others: `thick`), the tape's row unrounded, the parts `Instrument` and `Lamp`, and in the cockpit's record what the
 instruments read and kept, so a wider window draws them again (`render-modern.md` "The cockpit's sides").
+
+### The radar screen
+
+The cockpit's multifunction screen, the item between the compass and the angle of attack's dial: its place
+`(0x223, 0x193)` from the cockpit picture's offset and its box `-0x42, -0x40 .. 0x42, 0x40`, so 133 x 129 pixels of the
+frame. Every item of it is drawn with the view centre at that place and the clip narrowed to that box. **Read**
+2026-12-23 from the analysis of the program; **planned**: its drawing (M6e step 6). Its fire control is `avionics.md`.
+
+**When it is drawn**: in the cockpit view (F1), with the cockpit shown (not ejected), the screen among the items chosen
+("The instruments": its box meets the clip at the pan's offset, so the pan and the shake decide, and a padlock leaves
+it out). With the screen's own failure (`0x4000`) only its background is drawn and nothing else of it happens. The
+ground point the steps read is written by its drawing and so only at these pictures (`sim.md` "What the simulation
+reads from the picture").
+
+**Its zoom** (the original's own, the key that changes it not built): held within 3..8, and within 4..8 in НАВ. The
+scale text is `1 << zoom`.
+
+**Its three looks**, by the master mode:
+
+| Master mode | What it shows |
+|---|---|
+| НАВ | the map: the route's waypoints with МАРШ, the airfields and the approach always |
+| ДВБ | the map: the contacts; with a sensor on the locked target's data, else the radar's cursor on the edges |
+| БВБ, ШЛЕМ, ФИ0 | the map centred on the own aircraft (with a sensor on, ahead as the others): the contacts, with a sensor the locked target's data |
+| ЗЕМЛЯ | with the radar searching the scope; with the aim modes 3 or 10 the TV picture; else the map with the route |
+
+The map's emitters (the radar warning's) are on every one of the looks that draw a map, unless the radar warning
+failed.
+
+**The map** (`RadarMap`): heading up, the heading evened to steps of 64, the scale `0x3E << zoom` world units `>> 9`
+across its 0x84 x 0x80 pixels; the centre the player, or `scale << 7` ahead of him. A world point becomes
+`x = xFromX × dx + xFromZ × dz`, `y = yFromX × dx + yFromZ × dz` with the offsets `>> 9` and each product a 14-bit
+fraction, the sums in 16 bits. The own aircraft's glyph sits at `(0, 0x21)` with the centre ahead, at `(0, 0)` without.
+
+**Its items** in the map's look, in this order: the frame's background, grid and scale; the own aircraft; the route
+(its waypoints joined by one polyline in the route's colour, then each waypoint's number glyph and its own glyph, and
+the current waypoint's mark with a line from the own aircraft); the airfields (each runway a thick line 2 x 7 pixels
+along its heading through its place, the height by the screen's aspect) and, in ВОЗВ or ПОС, the home approach's mark,
+in ВОЗВ through the point before it; the radar warning's emitters; the locked target's letter, name, altitude, speed,
+distance and closing speed; the contacts, each a glyph by its kind with a line along its heading, and the current one's
+mark. The original's slips, kept: a route of more than 32 waypoints writes past the array of 32 points, and a waypoint
+of kind 3..8 has its drawn y moved up by 2 in that array, so the current waypoint's mark and line use the moved y when
+it is such a waypoint.
+
+**The frame** (`drawFrame`) by flags: the background (colour `0x44`, or `0x45` under a camera's picture), a
+five-cornered patch at the top (`0x43`), the grid of thirds (`0x4C`); then in the screen's colour the scale at the top
+right, a number at the top left, the marker glyph at the marker's place (14-bit fractions of the half box), a square of
+±20 in the middle, the marker's place on the top and the left edges, and the marker glyph in the middle.
+
+**The scope** (ЗЕМЛЯ, the radar searching): the ground point's angles computed first, its distance `>> 15` as the
+frame's number, its place on the scope as the marker; beyond the scope's half width the marker goes to that edge and
+the picture is dropped (the original's slip, kept: beyond the top or the bottom the marker goes to the opposite edge).
+With a picture the radar camera stands above the ground point at a quarter of its distance looking down, its half width
+400 and its distance by the ground step, and draws the world with the scope's palettes. The frame's flags come from a
+table by the ground step (`data.md`).
+
+**The TV picture** (ЗЕМЛЯ, aim mode 3 or 10): the fire control's direction as the marker (its limits `0x38E` each way,
+the KAB's `0x2AA` across and `0x555` up); with the picture on, the radar camera at the player looking along that
+direction, half width 100, and the frame a square with the edge marks when a ground target is held, else the edge
+marks and the centre.
+
+**The screen's contacts** (at most 30): the fire control's contacts while a sensor searches, else its target alone,
+then the side's reported contacts within 600 km that are not the player and not listed yet. They are taken again by the
+radar's search step and by a drawing whose own clock has run out (`0x48` steps), which the choice of the items sets to
+now.
+
+**Its glyphs** are `tv.dat` of `FS.LBB` (1,229 bytes): 48 offsets of 16 bits, counted from 4 bytes before the file, then
+the symbols. `[0]` the own aircraft, `[1..7]` a contact by its kind's low three bits, `[9]` the marker, `[0xA]` the left
+edge's mark, `[0xB]` the top edge's, `[0xC]` the current waypoint or contact, `[0xD]` an emitter, `[0xE]` a waypoint,
+`[0xF]` a waypoint of kind 3..8, `[0x10 + n]` waypoint `n`'s number.
 
 ### The status line
 

@@ -314,6 +314,9 @@ public:
     // The picture's part of the simulation's frame (sim.md "What the simulation reads from the picture").
     TimeOfDay timeOfDay;
     ViewKeys* viewKeys = nullptr; // the views' keys handed on (the scene's views); none: dropped
+    // The cockpit's radar screen is drawn at this picture (the scene's choice): the ground radar's point is computed
+    // then and only then (avionics.md "What the picture writes").
+    bool radarScreenShown = false;
     // A view key of the window (the key queue) came while a track played: the track's own view keys are dropped.
     bool trackViewKeysDropped = false;
     // The cursor buttons do not turn the view (the original's flag; nothing sets it yet).

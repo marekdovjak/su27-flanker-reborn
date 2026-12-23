@@ -15,7 +15,8 @@ enum class Instrument : uint8_t
 {
     Readouts, // the flight's data beside the front while the pilot looks far off it
     Compass,
-    AlphaAndLoad, // from here on: chosen only without a padlock
+    RadarScreen,  // from here on: chosen only without a padlock
+    AlphaAndLoad,
     RadarAltimeter,
     WarningLamps,
     SelectedStationLamps,
@@ -39,7 +40,7 @@ enum class Instrument : uint8_t
     FlagLamps,
     GroundRightLamp,
 };
-inline constexpr size_t kInstruments = 25;
+inline constexpr size_t kInstruments = 26;
 
 struct InstrumentInputs
 {

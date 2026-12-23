@@ -67,6 +67,7 @@ constexpr Place kAttitude{0x106, 0x1A4, -0x27, -0x27, 0x1E, 0x3A};
 constexpr Place kClimb{0x15D, 0x1A2, -0x18, -0x11, 0x18, 0x11};
 constexpr Place kHsi{0x111, 0x21D, -0x32, -0x34, 0x2A, 0x2A};
 constexpr Place kCompass{0x23F, 0x44, -0x12, -6, 0x12, 6};
+constexpr Place kRadarScreen{0x223, 0x193, -0x42, -0x40, 0x42, 0x40};
 constexpr int32_t kCompassCardWidth = 0x78; // the columns of a whole turn
 
 // A bar growing up (a height below 0) or down from its place by a value within from..from + range.
@@ -707,6 +708,7 @@ void chooseInstruments(const OverlayState& state, bool padlock, InstrumentState&
     {
         show(lamps, true);
     }
+    show(RadarScreen, inView(state, kRadarScreen));
     show(AlphaAndLoad, inView(state, kAlphaAndLoad));
     show(RadarAltimeter, inView(state, kRadarAltimeter));
     show(Attitude, inView(state, kAttitude));

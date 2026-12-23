@@ -633,7 +633,7 @@ void FireControl::groundLocked(World& world)
 
 void FireControl::radarScreenPicture(World& world)
 {
-    if (world.keys.masterMode == kMasterGround && (flags & kRadarSearching) != 0 &&
+    if (world.radarScreenShown && world.keys.masterMode == kMasterGround && (flags & kRadarSearching) != 0 &&
         (world.player.failures & kFailRadarScreen) == 0)
     {
         groundPointAngles(world);

@@ -9,7 +9,8 @@ the contacts and the lock, the weapon chosen, the aim modes and the trigger), wi
 from `FSIM.LBB` (`data.md` "The weapons' and the avionics' tables"); the master-mode and "next" buttons and the
 navigation, by the reference flights (`AIR6`, `AEROS_D`, `AIR6_NAV`) and its routines against the original's own; the
 fire control up to the choice of the station that fires: "What verifies the fire control" says by what, part by part.
-**Planned**: the radar screen (M6e). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
+**Planned**: the radar screen's own drawing (M6e step 6); the pictures that draw it, and with them the ground radar's
+point, are chosen (**verified** 2026-12-23). A fact not said to be verified is **read** 2026-12-22 from the analysis of the program. What a
 weapon does once it leaves its station, and the hits: `weapons.md`.
 
 ## Scope
@@ -270,11 +271,11 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 | The file's version in the lock and the track (`weapons.md` "Live flight's branches") | yes, over the four versions | `SHOW_96` (`FM10`), `PINPOINT_LIVE` (`FM15`) | |
 | Ctrl+W's selection, a reload's, the failures, the jammer's key, the joystick's buttons | no: **read** | `AEROS_D`'s button for C (step 4,933) | yes |
 
-**Open**: this program computes the ground radar's point at every picture in ЗЕМЛЯ with the ground radar searching; the
-original only at the pictures that draw the radar screen. In `SHIP1`'s recording the point stands still while the cursor
-does (steps 318..336 and 418..443) and follows the aircraft from 444, so the two differ from step 319; every other field
-agrees to its first weapon (694). It waits for the radar screen's own rules of when it is drawn; until then `SHIP1`'s
-test leaves the six fields `fc.point*` out from step 319 on (`tests/tracks/SHIP1.txt`, `decisions.md` 2026-12-22).
+**The ground radar's point** is computed only at the pictures that draw the radar screen ("What the picture writes"),
+as the original does: `SHIP1` agrees in every field at every one of its 3,624 steps (**verified** 2026-12-23), the
+stretches where its point stands still while the cursor does (steps 318..336 and 418..443) among them — the pan holds
+the screen's box outside the frame there. `T_DSHIP` agrees to step 7,855; past it the reference's own pictures do not
+fall on every step and a track takes no `--clock-from` (`verification.md` "The simulation's gate").
 
 ## What the picture writes
 
@@ -283,8 +284,9 @@ padlock following its target, each picture; a track records them), the padlock's
 and the camera; the fire control's step and the padlock key call it), the ground point's angles (the radar screen's
 drawing in ЗЕМЛЯ, each picture it is shown), the sun (`weapons.md` "Missiles"). Headless a picture follows each step,
 so they are computed headless too: the look angles by `scene`'s views (`FlightViews` when no picture is asked for), the
-ground point by the fire control at each picture (`FireControl::radarScreenPicture`; its open difference: "What verifies
-the fire control"). The padlock's choice, its look and its hold: **verified** 2026-12-22 (`scene.md` "The padlock").
+ground point by the fire control at each picture that draws the screen (`FireControl::radarScreenPicture`, from
+`World::radarScreenShown`, which `scene`'s choice of the cockpit's items sets at every picture, drawn or not:
+`scene.md` "The radar screen", `sim.md` "What the simulation reads from the picture"). The padlock's choice, its look and its hold: **verified** 2026-12-22 (`scene.md` "The padlock").
 
 ## The trace
 
