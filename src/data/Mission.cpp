@@ -110,19 +110,15 @@ Record recordAt(std::span<const uint8_t> bytes)
 }
 
 // The body the original reads of the record starting at `body` (the bytes after its type) of `length` - 2 bytes: a
-// known type's own size (a flight group of an older file flown: 2 bytes more, past the record), any other its length.
+// known type's own size as the records are read (a flight group read as FM15 of an older file's size: 2 bytes more,
+// past the record), any other its length.
 std::span<const uint8_t> recordBody(std::span<const uint8_t> file, size_t body, uint16_t length, int16_t type,
-                                    MissionVersion version, MissionVersion readAs)
+                                    MissionVersion readAs)
 {
     if (type == static_cast<int16_t>(MissionRecordType::FlightGroup))
     {
         const FlightGroupRecord group = recordAt<FlightGroupRecord>(file.subspan(body));
-        size_t size = groupSize(group, version);
-        if (readAs == MissionVersion::FM15 && version != MissionVersion::FM15)
-        {
-            size += 2;
-        }
-        return file.subspan(body, size);
+        return file.subspan(body, groupSize(group, readAs));
     }
     const size_t fixed = fixedSize(type);
     return file.subspan(body, fixed != 0 ? fixed : static_cast<size_t>(length) - 2);
@@ -220,7 +216,8 @@ bool MissionRecordCursor::next(MissionRecord& record)
     record.length = read16(file_, offset_);
     record.type = static_cast<int16_t>(read16(file_, offset_ + 2));
     record.readAs = readAs_;
-    record.body = recordBody(file_, offset_ + 4, record.length, record.type, version_, readAs_);
+    record.body = recordBody(file_, offset_ + 4, record.length, record.type, readAs_);
+    record.whole = file_.subspan(offset_ + 2, record.length);
     offset_ += 2 + static_cast<size_t>(record.length);
     return true;
 }
@@ -367,7 +364,22 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
                 {
                     return fail(MissionError::GroupAircraft, at);
                 }
-                size = groupSize(group, version_);
+                size = groupSize(group, readAs_);
+                // Read as FM15, a group of an older file's size (an older file flown, or its group copied into an
+                // FM15 track the original recorded from it) reads its starting waypoint from the 2 bytes after it.
+                if (readAs_ == MissionVersion::FM15 && static_cast<size_t>(length) - 2 == size - 2)
+                {
+                    if (file.size() - body < size)
+                    {
+                        return fail(MissionError::RecordCutShort, at);
+                    }
+                    size -= 2;
+                }
+                else if (readAs_ != version_)
+                {
+                    // An older file flown: its groups are of its own size.
+                    return fail(MissionError::RecordSize, at);
+                }
             }
             if (static_cast<size_t>(length) - 2 != size)
             {
@@ -375,12 +387,6 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
             }
             if (file.size() - body < size)
             {
-                return fail(MissionError::RecordCutShort, at);
-            }
-            if (type == static_cast<int16_t>(MissionRecordType::FlightGroup) && readAs_ != version_ &&
-                file.size() - body - size < 2)
-            {
-                // An older file flown reads the starting waypoint from the 2 bytes after the record.
                 return fail(MissionError::RecordCutShort, at);
             }
             if (type == static_cast<int16_t>(MissionRecordType::Unit) &&

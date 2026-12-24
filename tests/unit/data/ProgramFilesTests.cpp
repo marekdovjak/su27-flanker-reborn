@@ -498,6 +498,29 @@ TEST_CASE("program settings: the joystick's axes turned round, none by default")
     CHECK(problems[0].reason == std::string_view("joystick-invert takes none or any of x, y, throttle, rudder"));
 }
 
+TEST_CASE("program settings: record, off by default")
+{
+    const ProgramSettings defaults;
+    CHECK_FALSE(defaults.record);
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# record = off\n") == 1);
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 8> problems{};
+    CHECK(readProgramSettings("Record = On\n", settings, problems) == 0);
+    CHECK(settings.record);
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    CHECK(countOf(std::string_view(out.data(), ownLength), "\nrecord = on\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(std::string_view(out.data(), ownLength), back, problems) == 0);
+    CHECK(back == settings);
+    CHECK(readProgramSettings("record = maybe\n", back, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("record takes on or off"));
+    CHECK(back.record);
+}
+
 TEST_CASE("program settings: a file of version 1 upgraded once, its old defaults made comments")
 {
     // Written by version 1 with every value: the then-defaults (smooth off among them) pinned, and the player's own.

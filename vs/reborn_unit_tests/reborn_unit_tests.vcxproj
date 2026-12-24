@@ -189,6 +189,7 @@
     <ClCompile Include="..\..\tests\unit\data\TraceTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\TraceCompareTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MissionTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp" />
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(RebornTracesDir)'!=''">REBORN_TRACES_DIR_STRING="$(RebornTracesDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>

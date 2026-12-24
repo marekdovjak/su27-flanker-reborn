@@ -595,6 +595,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "joystick-axes takes four axes' numbers 0 to 7 or none: x, y, throttle, rudder");
             }
         }
+        else if (sameWord(name, "record"))
+        {
+            if (!parseOnOff(value, settings.record))
+            {
+                problem(lineNumber, "record takes on or off");
+            }
+        }
         else if (sameWord(name, "joystick-invert"))
         {
             // none, or any of the four axes' words, each once.
@@ -718,7 +725,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 27> kSettingLines = {{
+constexpr std::array<SettingLine, 28> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -766,6 +773,8 @@ constexpr std::array<SettingLine, 27> kSettingLines = {{
                       "numbers from 0, or none.\n"},
     {"joystick-invert", "\n# The joystick's axes turned round: none, or any of x, y, throttle, rudder (one that moves "
                         "the wrong\n# way on this device).\n"},
+    {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
+               "tracks:\n# on or off.\n"},
 }};
 
 // A setting's value as the file writes it.
@@ -774,6 +783,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     if (name == "renderer")
     {
         text.add(rendererSettingName(settings.renderer));
+    }
+    else if (name == "record")
+    {
+        text.add(settings.record ? std::string_view("on") : std::string_view("off"));
     }
     else if (name == "fullscreen")
     {

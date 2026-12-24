@@ -452,6 +452,35 @@ TEST_CASE("mission: an older file flown reads as FM15, the starting waypoint aft
     CHECK(mission.recordsEnd() == MissionRecordsEnd::FileEnd);
 }
 
+TEST_CASE("mission: an FM15 file's group of an older size reads its starting waypoint after its record")
+{
+    // As the original's recorder copies an older mission's groups into the FM15 track it writes.
+    missionHead("FM15");
+    flightGroup(1, 0, 0, 2, 0, 0);
+    unit(1, 0xFF);
+    flightGroup(1, 0, 0, 2, 1, 0);
+    file.u16(0);
+    for (const MissionStart start : {MissionStart::Play, MissionStart::Fly})
+    {
+        Mission mission;
+        REQUIRE(mission.open(file.bytes(), start) == MissionError::None);
+        MissionRecordCursor cursor = mission.records();
+        MissionRecord record;
+        REQUIRE(cursor.next(record));
+        CHECK(record.flightGroup().startWaypoint == 2 + 0x15); // the unit record's length
+        CHECK(record.whole.size() == record.length);
+        CHECK(record.body.size() == record.length); // its 2 bytes more past the record
+        REQUIRE(cursor.next(record));
+        CHECK(record.is(MissionRecordType::Unit));
+        REQUIRE(cursor.next(record));
+        CHECK(record.flightGroup().group.extraCount == 1);
+        CHECK(record.flightGroup().startWaypoint == 0); // the records' end
+        CHECK_FALSE(cursor.next(record));
+        // The 2 bytes after the last group must be in the file.
+        CHECK(opened(file.first(file.size() - 2), start) == MissionError::RecordCutShort);
+    }
+}
+
 TEST_CASE("mission: the extra head")
 {
     missionHead("FM11", "Title", "Briefing");
@@ -632,7 +661,10 @@ TEST_CASE("mission: damaged files are refused with their reason")
     flightGroup(0, 0, 0, 2, 1, 7); // a starting waypoint in a file before FM15
     CHECK(opened(file.bytes()) == MissionError::RecordSize);
     missionHead("FM15");
-    flightGroup(0, 0, 0, 2, 1, 0); // none in an FM15 file
+    const size_t groupAt = file.size();
+    flightGroup(0, 0, 0, 2, 1, 7);
+    file.set16(groupAt, static_cast<uint32_t>(file.size() - groupAt - 2 + 2));
+    file.u16(0); // 2 bytes longer than an FM15 group (an older size reads its waypoint past it: the case below)
     CHECK(opened(file.bytes()) == MissionError::RecordSize);
     missionHead("FM10");
     file.u16(1);

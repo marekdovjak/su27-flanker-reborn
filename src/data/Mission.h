@@ -322,7 +322,8 @@ struct MissionRecord
     size_t offset = 0;   // of its length word in the file
     uint16_t length = 0; // the type and the body (the length word not counted)
     int16_t type = 0;
-    std::span<const uint8_t> body; // the bytes after the type; a flight group flown from an older file 2 more
+    std::span<const uint8_t> body; // the bytes after the type; a flight group of an older size read as FM15 2 more
+    std::span<const uint8_t> whole; // the type and the body as they lie in the file: `length` bytes (a track copies it)
     MissionVersion readAs = MissionVersion::FM10; // as the mission was opened
 
     bool is(MissionRecordType recordType) const

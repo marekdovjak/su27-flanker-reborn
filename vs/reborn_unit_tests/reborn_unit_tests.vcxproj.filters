@@ -84,6 +84,9 @@
     <ClCompile Include="..\..\tests\unit\data\MissionTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>

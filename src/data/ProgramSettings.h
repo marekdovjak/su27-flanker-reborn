@@ -152,6 +152,10 @@ struct ProgramSettings
     std::array<int8_t, 4> joystickAxes{0, 1, 2, 3};
     std::array<bool, 4> joystickInvert{};
 
+    // Each mission flown in the window written as a track into the user's folder's tracks (app.md "The settings";
+    // the original records a track only when its editor starts the flight so).
+    bool record = false;
+
     bool operator==(const ProgramSettings&) const = default;
 };
 
