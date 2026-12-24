@@ -1,0 +1,4 @@
+# OFAB-250: the track New missions/MISSIONS/Ground attack/OFAB-250.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 5648 steps.
+# The pair agrees to step 4156 (there: step 4156, field map.hits.hash: A 1709279911, B 4088189958, the original's own); this program to there.
+args --play "New missions/MISSIONS/Ground attack/OFAB-250.TRK"
+until 4156

@@ -1,0 +1,4 @@
+# DUR_ASHP: the track New missions/MISSIONS/ANTISHIP/DURANDAL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3754 of its 25853 steps.
+# First difference: an AI aircraft's speed in its destroyed dive (M6g).
+args --play "New missions/MISSIONS/ANTISHIP/DURANDAL.TRK" --steps 3754
+until 2368

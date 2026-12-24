@@ -1,0 +1,4 @@
+# TB_D2_M1: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D2_M1.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 29785 of its 49444 steps.
+# The pair agrees to step 20648 (there: step 20648, field map.hits.hash: A 578223221, B 2337963453, the original's own); this program to there.
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D2_M1.TRK" --steps 29785
+until 20648

@@ -1,0 +1,4 @@
+# ALTTES: the track New missions/MISSIONS/FLYING/ALTTES.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 14234 steps.
+# The pair agrees to step 7287 (there: step 7287, object 0 (id 1), field kind: A 0, B 68, the original's own); this program to there.
+args --play "New missions/MISSIONS/FLYING/ALTTES.TRK"
+until 7287

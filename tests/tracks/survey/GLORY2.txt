@@ -1,0 +1,4 @@
+# GLORY2: the track New missions/MISSIONS/Competition/KIROVSKO/GLORY2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 2800 of its 17086 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/Competition/KIROVSKO/GLORY2.TRK" --steps 2800
+until 2800

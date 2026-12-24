@@ -1,0 +1,4 @@
+# MB2_ML: the track New missions/MISSIONS/Competition/KIROVSKO/MB2_ML.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 6100 of its 14519 steps.
+# The pair agrees to step 5494 (there: step 5494, object 9 (id 57), field kind: A 68, B 0, the original's own); this program to there.
+args --play "New missions/MISSIONS/Competition/KIROVSKO/MB2_ML.TRK" --steps 6100
+until 5494

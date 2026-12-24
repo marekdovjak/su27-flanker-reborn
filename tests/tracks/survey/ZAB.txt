@@ -1,0 +1,4 @@
+# ZAB: the track New missions/MISSIONS/Ground attack/ZAB.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 8399 of its 19430 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/Ground attack/ZAB.TRK" --steps 8399
+until 8399

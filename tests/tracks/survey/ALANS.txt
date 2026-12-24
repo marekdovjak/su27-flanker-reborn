@@ -1,0 +1,4 @@
+# ALANS: the track New missions/MISSIONS/FLYING/ALAN'S.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 10204 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/FLYING/ALAN'S.TRK"
+until 10204

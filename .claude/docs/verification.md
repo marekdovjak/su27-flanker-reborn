@@ -33,6 +33,8 @@ libraries and the time loop's design (`architecture.md`).
   phone, compared here, the budget's flights timed, the joystick's flight against Windows'
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
+- `tests/tracks/survey/` — the same for the game's other tracks, recorded for M6g's survey ("M6g's survey"; `sim-*`
+  alone, not on Symbian).
 - `tests/tools/FramesUntil.cmake` — a recording's manifest cut at a flight's `until`, for the pictures' tests.
 - `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
   with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The reference frames").
@@ -567,6 +569,134 @@ The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`f
   its ratchets (`allow 8`, `allow-final 85`); a flight replayed with the clock's own advances (`--clock-from`)
   would close them, but cannot be split as the frames' flights are.
 
+### M6g's survey
+
+M6g's measure (`.claude/plans/roadmap-plan.md` M6g): every track of the game against the original, every mission
+flown, measured 2026-12-24 before any of M6g's steps.
+
+**The game's tracks**: 124 (`mission.md` "The game's files"): the 22 demos and 102 of `New missions` (96 under
+`MISSIONS`, 6 in `Special Edition`); 35 `FM10`, 87 `FM11`, 2 `FM12`. This program plays all 124 to their ends
+(`reborn-headless --play`, 3 at once: 267 s, 3.9 million steps, 12 by their own quit), none faults or hangs. 22 had a
+reference already (15 demos, 7 of `New missions`), all whole in the gate ("The simulation's gate"). The other 102 (7
+demos: `AEROS_S`, `AIR2` to `AIR5`, `SHIP2`, `SWEEP2`; 95 of `New missions`) were recorded on 2026-12-24 by the
+developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g/`, its `README.txt`):
+
+- **Cut short**: a whole recording of the largest is up to 9.6 GB a trace (the `EMAILCAM` campaign's tracks: 115,000
+  to 188,000 steps, 700 objects and more), so each was cut short near 150 MB (the harness's `steps=N`): 50 whole, 52
+  cut short, 818,606 of their 3,759,662 steps; 19 GB in all. Their runs: five lists, 4 at once, 74 minutes.
+- **Names**: those of `New missions` were played from copies in the runs' `MISSION` folders; the names that come twice
+  or more (`DURANDAL.TRK` five times, `MB1-0600`, `MB1-1000` and `MB1-1400.TRK` three times each) and those the
+  harness cannot pass (`ALAN'S`, `WES'S`, `ils.trk`) from a folder of their own, so the trace's `flight.file`, which
+  `trace-diff` compares, is the game's name. The flights' names: `DUR_<folder>`, `<campaign>_MB1-<n>`, `ALANS`, `WESS`,
+  `ILS`.
+- **The pairs**: each pair the same but each step's `time.ms` and, in 15, the ground radar's point from the step its
+  runs first part there (the picture writes it, "M6c's references"; in their noise lists); 11 pairs part at a step of
+  their own, and those flights are references up to there: the places of hits on the map (`map.hits.hash`: `DUR_RWY`,
+  `KH-35`, `KMGU`, `OFAB-250`, `TB_D2_M1`, `URBACK`, as `ROCKETS`' and `PGM_1`'s, **guess**: the ground as the drawing
+  paged it), an aircraft's kind 0 in one run where the other's is 68, the Su-27's (`ALTTES` the player's for three
+  steps, `MB2_ML` another Su-27's; cause not known), a missile's place by a unit or two (`SCRAMBLE`, `TB_SRUN`; below), the player at rest after its flight's
+  end (`SPEED`, below).
+- **At the normal speed** (speed=1, twice each, 443 s): `SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1`, three of the
+  table's flights again. `SCRAMBLE`'s pair is the same there (it parts at 8 times); `DUR_SWP`'s parts at 3,408 at both
+  speeds; `DUR_ASHP`'s is the same at both, its runs at 8 times equal to those at 1.
+- **This program against them** (**verified** 2026-12-24; the tests `sim-<flight>` of `tests/tracks/survey/`, each to
+  the step measured): 61 agree with the whole recording (38 tracks whole, 23 to their cut), 6 up to their pair's own
+  first difference, and 35 differ before. The 61: `1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `2IFBYSEA`, `73S27`,
+  `AERO2`, `AEROS_S`, `AIR2`, `AIR3`, `AIR4`, `AIR5`, `AIRSHOW`, `ALANS`, `ALT_REC`, `BARREL`, `CB1-1400`, `CHRIS5`,
+  `DUR_PINP`, `GLIDING`, `GLORY2`, `ILS`, `INTERCEP`, `KGARTEN`, `KH-31P`, `LNR1_ML`, `LST_KILL`, `MA2A15`, `MA2A9`,
+  `MA2G13`, `MA2G7`, `MB4-TBD`, `ME73S27`, `MGUNS27`, `MIN`, `MISSILEB`, `MSLS27`, `NOECM`, `NTMRLAND`, `SM1-0600`,
+  `SM1-1000`, `SM1-1400`, `SM_MB1-1000`, `SPD_REC`, `STERRET2`, `STRIKE1`, `STUNTX`, `SURVLNCE`, `SWEEP2`, `SWEEP96`,
+  `S_LEAD_8`, `TAIR6`, `TAIR7`, `TB_BEGIN`, `TB_D1_M1`, `TB_D1_M2`, `THE_LOT`, `THIERRY2`, `TJSTERRE`, `WESS`, `ZAB`.
+  With M6e step 6 joined `SHIP2` agrees whole too, and nine whose first difference is the ground radar's point leave
+  `fc.point*` out from there until M6g step 7 (Marek, 2026-12-24; the original computes it only at the pictures that
+  draw the radar screen): with that, eight agree to their recordings' ends and `KH-35` to its pair's step.
+  The others, each's first difference (the step, the field, the object's id; "steps" the recorded of the track's):
+
+| Flight | Folder | Mode | Steps | The pair | This program's first difference |
+|---|---|---|---|---|---|
+| `6DONE` | DOGFIGHT | `FM11` | 11,507 | the same | 11,096 `player.pressure.per_mass` |
+| `AIRSHOW2` | FLYING | `FM11` | 7,847 | the same | 192 `ai.switches.on` (id 2) |
+| `ALTTES` | FLYING | `FM11` | 14,234 | apart from 7,287 | none to 7,287 |
+| `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | none to the cut; `fc.point*` left out from 5,538 |
+| `CB1-0600` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,040 of 116,285 | the same | 0 `player.engine.left.state` |
+| `CB1-1000` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,291 of 118,811 | the same | 0 `player.engine.left.state` |
+| `CB_MB1-0600` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,043 of 130,403 | the same | 0 `player.engine.left.state` |
+| `CB_MB1-1000` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,348 of 129,741 | the same | 0 `player.engine.left.state` |
+| `CB_MB1-1400` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,635 of 118,771 | the same | 0 `player.engine.left.state` |
+| `DUR_ASHP` | ANTISHIP | `FM11` | 3,754 of 25,853 | the same | 2,368 `speed` (id 63) |
+| `DUR_GATK` | Ground attack | `FM11` | 3,425 of 17,515 | the same | none to the cut; `fc.point*` left out from 1,812 |
+| `DUR_RWY` | RUNWAY | `FM11` | 5,804 of 23,178 | apart from 3,583 | 0 `player.engine.left.state` |
+| `DUR_SWP` | SWEEP | `FM11` | 3,558 of 15,444 | the same | 3,381 `position.x` (id 665) |
+| `GAISAVEM` | Intercept | `FM11` | 6,142 of 14,743 | the same | 0 `player.engine.left.state` |
+| `INCAP` | CAP | `FM11` | 9,025 of 36,644 | the same | 0 `player.engine.left.state` |
+| `IRONHAND` | Antiradar | `FM11` | 11,694 | the same | none; `fc.point*` left out from 1,965 |
+| `KAB500` | Ground attack | `FM12` | 4,265 | the same | none; `fc.point*` left out from 85 |
+| `KH-35` | Ground attack | `FM11` | 8,134 | apart from 6,746 | none to 6,746; `fc.point*` left out from 39 |
+| `KMGU` | Ground attack | `FM11` | 6,746 | apart from 5,106 | none to 5,106 |
+| `MB2_ML` | Competition/KIROVSKO | `FM11` | 6,100 of 14,519 | apart from 5,494 | none to 5,494 |
+| `OFAB-250` | Ground attack | `FM11` | 5,648 | apart from 4,156 | none to 4,156 |
+| `PILOT_2` | Ground attack | `FM11` | 3,475 of 27,297 | the same | none to the cut; `fc.point*` left out from 35 |
+| `SCRAMBLE` | SCRAMBLE | `FM10` | 3,407 of 22,942 | apart from 3,322 | 3,312 `position.x` (id 263) |
+| `SHIP2` | demo | `FM10` | 2,790 | the same | none (with M6e step 6's ground point) |
+| `SM_MB1-0600` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 9,160 of 116,944 | the same | 5,634 `position.x` (id 193) |
+| `SM_MB1-1400` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 8,210 of 126,656 | the same | 0 `player.engine.left.state` |
+| `SOS` | DOGFIGHT | `FM11` | 9,261 | the same | 2,256 `fc.look.azimuth` |
+| `SPEED` | FLYING | `FM11` | 15,133 | apart from 14,807 | 14,806 `player.pressure.per_mass` |
+| `TB1-0600` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 2,643 of 127,664 | the same | 0 `player.engine.left.state` |
+| `TB1-1000` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,217 of 121,888 | the same | 0 `player.engine.left.state` |
+| `TB1-1400` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,203 of 116,257 | the same | 0 `player.engine.left.state` |
+| `TB1-2200` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,781 of 115,229 | the same | 0 `player.engine.left.state` |
+| `TB_D2_M1` | CAMPAIGN/TERRORIS | `FM11` | 29,785 of 49,444 | apart from 20,648 | none to 20,648 |
+| `TB_D2_M2` | CAMPAIGN/TERRORIS | `FM11` | 28,687 | the same | none; `fc.point*` left out from 13,528 |
+| `TB_MB1-0600` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 2,672 of 115,292 | the same | 0 `player.engine.left.state` |
+| `TB_MB1-1000` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,174 of 123,741 | the same | 0 `player.engine.left.state` |
+| `TB_MB1-1400` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,361 of 125,376 | the same | 0 `player.engine.left.state` |
+| `TB_SHIPS` | CAMPAIGN/FREEDOMF | `FM11` | 12,868 of 48,813 | the same | none to the cut; `fc.point*` left out from 6,805 |
+| `TB_SRUN` | CAMPAIGN/FREEDOMF | `FM11` | 15,266 of 40,303 | apart from 15,202 | 15,201 `position.x` (id 98) |
+| `T_PINP` | PINPOINT | `FM11` | 3,590 of 13,309 | the same | none to the cut; `fc.point*` left out from 3,335 |
+| `URBACK` | CAS | `FM11` | 15,118 of 23,484 | apart from 10,205 | none to 10,205 |
+
+The first differences by their system (**verified** where said, else read from the traces):
+
+- **The player's record without a player** (16: 13 of the `EMAILCAM` campaign's tracks, `GAISAVEM`, `INCAP`,
+  `DUR_RWY`; none with a player in its object list at the start, in either program): the original's player's record holds at step 0 what no placed player
+  sets: both engines' state `0xFF` and spinning 1, the three axes' `y` of the fine path 2.0 (`0x20000`), 32 decoys, the
+  landing phase 0; this program's holds zeros (1 for the landing phase). With those nine fields left out all 16 agree
+  to their recordings' ends (`DUR_RWY` to its pair's own difference): nothing else of theirs differs.
+- **The ground radar's point** (10, and 5 more whole within their noise lists): the radar screen's, M6e step 6, as
+  `SHIP1`'s and `T_DSHIP`'s; with the six `fc.point*` fields left out from there all 10 agree to their recordings' ends.
+- **A missile's place by a unit** (4: `SCRAMBLE`, `TB_SRUN`, `DUR_SWP`, `SM_MB1-0600`): every one a missile of weapon
+  type 3 (kind 63) in flight, its `x` 1 or 2 apart, where the original's own runs also part a few steps later (`SCRAMBLE`
+  and `TB_SRUN` at 8 times, `DUR_SWP` at both speeds). **Guess**: an infrared seeker's sun, which the picture sets
+  every 9th picture (`sim.md` "What the simulation reads from the picture", `GENERAL5`); against it, `SCRAMBLE`'s two
+  runs at the normal speed agree with each other and differ from this program at 3,312 all the same.
+- **The player at rest after its flight's end** (2: `6DONE`, `SPEED`): stopped on the ground, its cockpit word changing
+  (`player.cockpit` `0x580F` to `0xD00F`); the original's pressure per mass is 0 for a step and its controls keep their
+  last values a step more, this program's not; `SPEED`'s two runs part there by a step too.
+- **An AI aircraft in its destroyed dive** (1: `DUR_ASHP`, id 63, mode 10): its speed 440 against this program's 444
+  from step 2,368; the same at both speeds in the original.
+- **An AI wingman's wheel brakes** (1: `AIRSHOW2`, id 2, in formation (mode 4) on the runway, phase 3): at step 192 the
+  original lets its wheel brakes go (the switch `0x100` off, its AI flags `0x8` on), this program keeps them.
+- **The look angles of a track** (1: `SOS`): at step 2,256, the track's grave key pressed and its controls' bit `0x20`
+  held, the original's look elevation is 2,752 and its azimuth 0, this program's the other way round.
+
+**The game's missions**: 221 (218 `FM10`, 3 `FM15`: `MISC`'s `battle1`, `battle2`, `test`). Each flown by
+`reborn-headless --mission --seed 1234 --keys H@8` for 8,000 and again for 64,000 steps (an hour and 7 minutes of
+flight), 2 at once, a hard limit of 600 s each (**verified** 2026-12-24): all 221 fly every step, exit 0, none hangs
+(64,000 steps in 9.9 s at most, 320 s for all); the four damaged missions of `HMASP` (`mission.md`) fly with their
+warning, without their records. None of them is compared with the original but the live references' (`T_FTOFF`,
+`T_FREEF`, `AIR6`, `SHIP1`, `S_LEAD_1`, `4X4SWEEP` and five tracks' files flown): what the original does with each
+mission flown live is not recorded (`decisions.md` "Waiting for Marek").
+
+**The live flights**: the 13 references flown live (`FM15`: "M2's four", "M6a's references", "M6a's live flights",
+"M6c's references", "M6b's references"; the two `*_CLOCK` and `T_FTOFF_PICTURES`) all whole in the gate. Not recorded
+live: the three `FM15` missions, a reload to its end, a tail gunner's target and gun, the rockets' waypoint (6), a
+flight with a joystick ("M6b's references", `roadmap-plan.md` M6f), and the 210 other missions.
+
+**Record and replay** ("Record and replay"): what there is replays from a trace (its scripted controls, the window's
+keys, `--clock-from`); this program writes no track (`*.TRK`) of a flight flown here, so neither it nor the original
+can play one back yet.
+
 ### The modern picture against classic flat
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
@@ -890,7 +1020,9 @@ inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) 
 where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 6,160
 alone), `frames-without <step> ...` all but these; without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
-references (`REBORN_TRACES_DIR`) the tests are reported as skipped.
+references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 105 flights of M6g's survey have their files in
+`tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them): not in the table below, nor in
+`app-sim-*` and `run-flights.sh`, whose traces of them would be large.
 
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|

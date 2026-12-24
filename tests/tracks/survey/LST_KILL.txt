@@ -1,0 +1,4 @@
+# LST_KILL: the track New missions/MISSIONS/Ground attack/LST_KILL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 5838 of its 16815 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/Ground attack/LST_KILL.TRK" --steps 5838
+until 5838

@@ -1,0 +1,4 @@
+# INCAP: the track New missions/MISSIONS/CAP/INCAP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 9025 of its 36644 steps.
+# First difference: the player's record at the start when no player is placed (engines, decoys, axes, the landing phase; M6g).
+args --play "New missions/MISSIONS/CAP/INCAP.TRK" --steps 9025
+until 0

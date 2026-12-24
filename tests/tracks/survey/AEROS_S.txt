@@ -1,0 +1,4 @@
+# AEROS_S: the track AEROS_S.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 9755 steps.
+# This program agrees with the whole recording.
+args --play AEROS_S.TRK
+until 9755

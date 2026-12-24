@@ -1,0 +1,4 @@
+# KMGU: the track New missions/MISSIONS/Ground attack/KMGU.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 6746 steps.
+# The pair agrees to step 5106 (there: step 5106, field map.hits.hash: A 3206066998, B 2438380717, the original's own); this program to there.
+args --play "New missions/MISSIONS/Ground attack/KMGU.TRK"
+until 5106

@@ -1,0 +1,4 @@
+# URBACK: the track New missions/MISSIONS/CAS/URBACK.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 15118 of its 23484 steps.
+# The pair agrees to step 10205 (there: step 10205, field map.hits.hash: A 1719538844, B 106240184, the original's own); this program to there.
+args --play "New missions/MISSIONS/CAS/URBACK.TRK" --steps 15118
+until 10205

@@ -1,0 +1,4 @@
+# 6DONE: the track New missions/MISSIONS/DOGFIGHT/6DONE.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 11507 steps.
+# First difference: the player at rest after its flight's end (its cockpit word changes): its pressure per mass and its controls a step apart (M6g).
+args --play "New missions/MISSIONS/DOGFIGHT/6DONE.TRK"
+until 11096

@@ -1,0 +1,4 @@
+# SCRAMBLE_N1: the track New missions/MISSIONS/SCRAMBLE/SCRAMBLE.TRK played (FM10), recorded twice at the normal speed on 2026-12-24 (M6g's survey), cut short after 3407 of its 22942 steps.
+# First difference: a missile's place by a unit (weapon type 3; the cause still to read: the sun the picture sets, or the missile's own step; M6g).
+args --play "New missions/MISSIONS/SCRAMBLE/SCRAMBLE.TRK" --steps 3407
+until 3312

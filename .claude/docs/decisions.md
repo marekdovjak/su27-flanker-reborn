@@ -81,7 +81,9 @@ None.
 | 2026-12-23 | **Modern devices** (Marek): now only an axis inverted per axis (the setting `joystick-invert`, none by default; `app.md` "The settings"); the gamepad, the hat, the buttons past four and a calibration of the program's own with the menu (M9). |
 | 2026-12-23 | **The original's mirrors are a step of M6e** (Marek): the three rear-view mirrors the original shows with its option for them, each a real picture backwards, built as the original's in the classic pictures and as a real picture at the window's resolution in the modern one (E16 with it); `roadmap-plan.md` M6e step 11, checked by new recordings with the mirrors on. |
 | 2026-12-24 | **The first version for Windows** (Marek): a step of its own after M6 (`roadmap-plan.md` R1): Windows 11 x64, the simulator without the menu, the game folder and the mission chosen in dialogs, a zip with a readme, checked on a clean Windows. M6h is not part of it. |
+| 2026-12-24 | **M6g's recordings** (Marek): the survey's 52 cut tracks stay near 150 MB a trace, one recorded further only where a fixed first difference reaches its cut; about 30 missions flown live by the original (the three `FM15` files and one of each folder of `New missions`); the 11 pairs that part at 8 times recorded again at the normal speed. |
+| 2026-12-24 | **The ground radar's point left out in nine of M6g's survey flights** (Marek): `ANTI-RAD`, `DUR_GATK`, `IRONHAND`, `KAB500`, `KH-35`, `PILOT_2`, `TB_D2_M2`, `TB_SHIPS`, `T_PINP` skip the six `fc.point*` fields from their first difference (35 to 13,528), as `T_DSHIP`'s, until M6g step 7 gives a track's replay the original's moments of the pictures; the rest of each compared to its recording's end (`KH-35` to its pair's 6,746). |
 
 ## Waiting for Marek
 
-- Nothing now (2026-12-23). The real joystick is tried (`platform.md` "The joystick").
+- Nothing now (2026-12-24).
