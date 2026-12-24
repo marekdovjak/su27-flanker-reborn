@@ -123,7 +123,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   # the parts take about the same time (100 to 130 s on a loaded notebook), the longest file alone.
   set(fsimcode_parts ai ai-combat fire-control pipeline math rest)
   set(fsimcode_ai Ai AiOrders Joystick)
-  set(fsimcode_ai-combat AiCombat AiAttack)
+  set(fsimcode_ai-combat AiCombat AiAttack RadarScreen)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
   set(fsimcode_math FixedMath RandomPose Ground Trail Smooth Convex)

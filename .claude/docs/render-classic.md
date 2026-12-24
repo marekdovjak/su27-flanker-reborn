@@ -18,8 +18,8 @@ both views, the world's primitives are the original's in their order and its 3D 
 pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it item by item (M4 step 9; "The 2D
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
-cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer and the radar screen's map (M6). Classic smooth's primitives are built (M6f
+cells (the mission's ground objects) are drawn as the original draws them. The radar screen's frame and map are drawn item by item as the original draws them, and what its camera draws of the world by the original's rules (M6e step 6, 2026-12-23 and 24; `scene.md` "The radar screen"). **Planned**: the smoke puffs and the effects
+(with their simulation), the cloud layer. Classic smooth's primitives are built (M6f
 step 5, 2026-12-23): the scene's choices under the original's OpenGL driver and the driver's look of each call
 ("Classic smooth: the original's OpenGL driver"); its picture is drawn through the GL layer and shown by F12 (M6f step
 7, 2026-12-23: "Classic smooth: the picture drawn").
@@ -819,7 +819,7 @@ built and checked against the original's routine on x86 the same day. The origin
 chosen when a tile is read: under the software driver (mode 1) the tile's items are kept as the file has them; under
 any other (its OpenGL driver) each polygon item is cut into convex pieces first, because OpenGL's `GL_POLYGON` draws
 only convex polygons. Here the smooth driver's pictures (`PaintDriver::Smooth`, and the cockpit's software picture
-`SmoothSoftware`: the tiles are read so whatever draws them) take the tiles cut (`WorldDraw::setConvexTiles`), classic
+`SmoothSoftware`, the radar screen's camera in it too: the tiles are read so whatever draws them) take the tiles cut (`WorldDraw::setConvexTiles`), classic
 flat the tiles as the files hold them; the original's tiles read before a switch of the driver stay as they were read,
 which no flight here repeats (as if the game had run under OpenGL from the start).
 

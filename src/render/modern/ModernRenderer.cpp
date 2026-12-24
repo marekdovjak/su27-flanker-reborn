@@ -383,8 +383,57 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
         shift = anchored ? hudShift(hud, x, y) : HudShift{};
         break;
     }
+    ScreenScene screen(*this, snapshot, width, height);
     overlay_.draw(*overlayList_, *overlayData_, snapshot.palette, snapshot.camera.rect, attitude, shift, anchored,
-                  width, height);
+                  width, height, snapshot.screenDrawn ? &screen : nullptr);
+}
+
+// The radar screen's camera picture: the ground through the screen's own camera into its box on the target, at this
+// renderer's own detail (render-modern.md "The radar screen"). The depth is cleared for it and the viewport, the depth
+// test and the scissor are put back, so the overlay goes on where it left off.
+void ModernRenderer::ScreenScene::drawScene()
+{
+    ModernRenderer& r = owner_;
+    if (r.gl_ == nullptr)
+    {
+        return;
+    }
+    const gl::Functions& f = *r.gl_;
+    // The screen's box on the target (the overlay's own mapping), as whole pixels.
+    const OverlayMapping mapping = overlayMapping(width_, height_);
+    const int32_t left = static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX - scene::kRadarScreenHalfX)) + 0.5f);
+    const int32_t right = static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX + scene::kRadarScreenHalfX + 1)) + 0.5f);
+    const int32_t top = static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY - scene::kRadarScreenHalfY)) + 0.5f);
+    const int32_t bottom = static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY + scene::kRadarScreenHalfY + 1)) + 0.5f);
+    const int32_t boxWidth = right - left;
+    const int32_t boxHeight = bottom - top;
+    if (boxWidth <= 0 || boxHeight <= 0)
+    {
+        return;
+    }
+    ModernCamera camera;
+    if (!camera.place(snapshot_.screenCamera, CameraTarget{boxWidth, boxHeight, kFieldOfViewOriginal}))
+    {
+        return;
+    }
+    // Its own viewport and scissor over the box, its own depth.
+    f.viewport(left, height_ - bottom, boxWidth, boxHeight);
+    f.enable(kScissorTest);
+    f.scissor(left, height_ - bottom, boxWidth, boxHeight);
+    f.enable(kDepthTest);
+    f.depthFunc(kLequal);
+    f.clear(kDepthBufferBit);
+    r.ground_.setStyleColours(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
+    r.ground_.prepare(camera, snapshot_.screenCamera, snapshot_, true);
+    DepthPass pass{};
+    pass.nearPlane = kNear;
+    pass.farPlane = kFar;
+    r.ground_.draw(camera, snapshot_, pass);
+    r.ground_.setStyleColours(nullptr);
+    // Back to the overlay's own state.
+    f.disable(kDepthTest);
+    f.disable(kScissorTest);
+    f.viewport(0, 0, width_, height_);
 }
 
 void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)

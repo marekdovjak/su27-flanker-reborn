@@ -166,10 +166,10 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   (`tests/tools/FrameFlight.cmake`): the 3D world inside the view (`--only world --view`) and the final picture
   (`--only frame`), each picture allowed at most the flight's `allow` and `allow-final` differing pixels beyond the
   two runs' noise, and every picture of the recording written. The ratchet is lowered as the steps land (the script
-  says when it can be), never raised. 2026-12-22 (the cockpit without its radar screen):
+  says when it can be), never raised. 2026-12-23 (the radar screen drawn, M6e step 6):
   `allow` 0 for all six, every one of the 192 world's pictures the same pixel for pixel (and its primitives the
-  recorded ones in order); `allow-final` 17,159 for the cockpit views (the radar screen's box, 17,157 pixels, and 2 at
-  the panel's left edge that no picture covers, where the original keeps an older picture's), the outside views 0. Skipped without the game or the frames.
+  recorded ones in order); `allow-final` 2 for the cockpit views (the 2 pixels at the panel's left edge that no
+  picture covers, where the original keeps an older picture's), the outside views 0. Skipped without the game or the frames.
 - **Recording them again**: the harness's list (`flights.txt`) recorded with two runs each, all at once (the 8 runs
   took 206 s: the live flights' 3,200 steps are 200 s); then `trace-diff` on each pair. A field that differs goes
   into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
@@ -306,7 +306,7 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   outside views ("The pictures' ratchet", ratchets of 2026-12-21: `AIR6_ROUTE` 0 and 17,159, its world the same from M6a step 5, its AI
   aircraft drawn, `KVOTCHUR_TURNS` 0 and 17,159, its outside view 0 and 0 from M6a step 6; `AIR6_ROUTE`'s outside view
   950 and 950 until M6a step 9 drew its smoke trails (the frames of steps 1,280 to 2,000), 0 and 0 since 2026-12-22; the
-  cockpit views' final pictures' pixels are the radar screen, M6e) at what this program reaches today, lowered as M6a's
+  cockpit views' final pictures 2 since the radar screen is drawn, M6e step 6) at what this program reaches today, lowered as M6a's
   steps land; `modern-agree-<flight>` for the four live flights' views from M6a step 9 ("The modern picture against
   classic flat"). The unit cases that compare the reference frames
   flight by flight (`OverlayFramesGameTests.cpp`, `ReferenceFramesGameTests.cpp`, `ModernObjectsGameTests.cpp`) compare each flight's
@@ -424,7 +424,9 @@ the split 0.
   `CAS_1-outside`, 27 of `GATTACK1-outside`, 22 of `PINPOINT` and of `PINPOINT-outside`, 26 of `CAS_1` and 15 of
   `GATTACK1`; these two without the frames in the views F3 and F6 until M6e step 7, 34 and 27 since. **Verified**
   2026-12-22: the world's picture of all 166 the same pixel for pixel, the final pictures of the outside views and of
-  the views F3 and F6 too, of the cockpit views 17,159 pixels apart: the radar screen (M6e).
+  the views F3 and F6 too; the cockpit views' since 2026-12-23 (M6e step 6) but the 2 pixels at the panel's left edge,
+  and `PINPOINT`'s 1,455 at most where its radar screen's camera draws the world (M6e step 6: every colour and every
+  primitive of it the original's, the vertices within a pixel).
 - **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
   `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
   of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
@@ -495,7 +497,9 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
   trial at 8 times (`NO_A2A3` before it: nobody there carries a missile, so nobody takes a target).
 - **Their noise**: each step's `time.ms`; every other field the same in both runs of each but four tracks':
   - `T_S300` from step 5,441 and `T_DSHIP` from 7,856: the ground radar's point (`fc.point*`), which the picture
-    writes, as `SHIP1`'s at 8 times ("M6c's references").
+    writes, as `SHIP1`'s at 8 times ("M6c's references"). Both stay in the noise lists after M6e step 6: the two runs
+    of each differ there because their own pictures fall on different steps, which no rule of the screen's drawing
+    reaches.
   - `ROCKETS` and `PGM_1`: where a weapon met the ground (`ROCKETS` its objects 49 and 58 from steps 466 and 488,
     `PGM_1` its object 260 from 4,887) and the two hashes that hold the places. The normal speed does not cure it: two more
     runs of `ROCKETS` there differ from each other from step 431, in the count of hits too. Of its four runs three
@@ -561,8 +565,8 @@ The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`f
   the map's world in it the original's; its digits differ (18 to 85 pixels): in fast time the original's time ran
   32 s a picture ahead of the steps its pictures came at (the recording's pictures 40 steps apart), and its clock
   shows that time while this program's headless flight shows the steps'; after it the world's colours of that later
-  time of day, up to 8 pixels at 1,840 to 1,960; the cockpit's frames lack its radar screen (M6e step 6). Those are
-  its ratchets (`allow 8`, `allow-final 17162`); a flight replayed with the clock's own advances (`--clock-from`)
+  time of day, up to 8 pixels at 1,840 to 1,960; the cockpit's frames draw the radar screen (M6e step 6). Those are
+  its ratchets (`allow 8`, `allow-final 85`); a flight replayed with the clock's own advances (`--clock-from`)
   would close them, but cannot be split as the frames' flights are.
 
 ### M6g's survey
@@ -726,6 +730,27 @@ panel's in both): lower in the seven flights with a cockpit's view, whose ratche
 | `KVOTCHUR_TURNS` | 98.76 %, 98.86 % | 99.2, 99.3 | 98.7, 98.8 |
 | `CAS_1` | 98.21 %, 98.39 % | 98.6, 98.9 | 98.15, 98.35 |
 | `PINPOINT` | 98.33 %, 98.51 % | 98.8, 98.9 | 98.3, 98.45 |
+
+2026-12-23, M6e step 6 (the radar screen drawn by both renderers; before, by neither, so its box was the panel's
+picture in both): lower again in the six flights whose cockpit frames show it, measured anew as step 5's were; `AIR1`
+and the world's shares are as they were (its pan keeps the screen out of the frame):
+
+| Flight | Lowest, average | The ratchets before | The ratchets |
+|---|---|---|---|
+| `T_FTOFF_CLIMB` | 98.71 %, 98.83 % | 98.75, 98.9 | 98.6, 98.7 |
+| `T_FREEF_TURNS` | 98.73 %, 98.80 % | 98.8, 98.85 | 98.6, 98.7 |
+| `AIR6_ROUTE` | 98.73 %, 98.87 % | 98.75, 98.9 | 98.6, 98.75 |
+| `KVOTCHUR_TURNS` | 98.67 %, 98.77 % | 98.7, 98.8 | 98.55, 98.65 |
+| `CAS_1` | 97.88 %, 98.09 % | 98.15, 98.35 | 97.75, 98.0 |
+| `PINPOINT` | 98.25 %, 98.42 % | 98.3, 98.45 | 98.15, 98.3 |
+
+2026-12-24, M6e step 6's camera picture (what the radar screen's camera draws of the world, in both renderers): lower
+in `PINPOINT` alone, whose cockpit frames show it; the modern renderer draws it at its own detail, smooth ground where
+classic has the original's coarse tiles, so its box agrees with classic only in part, as it should (Marek):
+
+| Flight | Lowest, average | The ratchets before | The ratchets |
+|---|---|---|---|
+| `PINPOINT` | 96.90 %, 97.64 % | 98.15, 98.3 | 96.8, 97.5 |
 
 What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
 of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the
@@ -1009,7 +1034,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 105 flig
 | `KVOTCHUR` | `--play KVOTCHUR.TRK` | the whole track, 9,766 steps (**verified** 2026-12-22) | none: the wingman that flies into the ground at step 1,850 and its explosion at 1,857 (its wreck, the hit, the fire and the flash: M6d step 1), the player's navigation from step 1,990 (M6c step 3), the other two wingmen's landings |
 | `AEROS_D` | `--play AEROS_D.TRK` | step 5,233 (**verified** 2026-12-22) | the whole track: the player's navigation from step 772 (M6c step 3), the wingman's take-off, formation, breaks and landing |
 | `SHOW_96` | `--play "New missions/MISSIONS/FLYING/SHOW_96.TRK"` | the whole track, 13,535 steps (**verified** 2026-12-22) | none: the player's fire control in ДВБ, БВБ and ШЛЕМ with its radar's lock (M6c step 4), from step 4,993 the locked AI's draw every 33 steps on hearing of it (`sim.md` "AI aircraft", "The flight's messages"), the player's navigation's next mode at 6,122 (M6c step 3), the box test of an AI aircraft's collision check at 6,645 (M6c step 7) |
-| `SHIP1` | `--play SHIP1.TRK` | the whole track, 3,624 steps, the six fields `fc.point*` left out from step 319 (`skip`; **verified** 2026-12-22) | none: the two ground-alert pairs' air combat from 821 (M6b steps 4 and 5), the player destroyed at 3,308, its crash at 3,500. Left out: the ground radar's point, which the original computes only at the pictures that draw the radar screen, this program at every one (`avionics.md` "What verifies the fire control", open) |
+| `SHIP1` | `--play SHIP1.TRK` | the whole track, 3,624 steps, every field (**verified** 2026-12-23) | none: the two ground-alert pairs' air combat from 821 (M6b steps 4 and 5), the player destroyed at 3,308, its crash at 3,500; the ground radar's point, which only the pictures that draw the radar screen write (M6e step 6, `avionics.md` "What the picture writes") |
 | `GATTACK4` | `--play GATTACK4.TRK` | the whole track, 515 steps (**verified** 2026-12-22) | none: the track radar's targets from step 243, the launchers' missiles at the player (M6b steps 1 and 2) |
 | `T_S300` | `--play "New missions/MISSIONS/Antiradar/T_S300.TRK"` | the whole track, 9,833 steps (**verified** 2026-12-22), the ground radar's point from 5,441 the original's own noise | none: a SAM site's targets and four missiles (M6b steps 1 and 2) |
 | `ROCKETS` | `--play "New missions/MISSIONS/CAS/ROCKETS.TRK"` | the whole track, 1,061 steps (**verified** 2026-12-22), two impacts' places the original's own noise | none: a gun unit's target and two bursts (M6b steps 1 and 2) |
@@ -1019,7 +1044,7 @@ references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 105 flig
 | `T_A2A` | `--play "New missions/MISSIONS/DOGFIGHT/T_A2A.TRK"` | the whole track, 765 steps (**verified** 2026-12-22) | none: a target handed through a flight of three from step 1 (M6b steps 4 and 5), all three destroyed |
 | `PGM_1` | `--play` with its path ("M6b's references") | the whole track, 22,168 steps (**verified** 2026-12-22), an impact's place from 4,887 the original's own noise | none: every attack on the ground (modes 5 to 8), the claims, a radar's beam answered (M6b step 7) |
 | `OUCH` | `--play` with its path ("M6b's references") | the whole track, 19,901 steps (**verified** 2026-12-22) | none: a bomber's run (mode 5, M6b step 7), the player's attack order ([) to its wingman at 3,600 (M6b step 8) |
-| `T_DSHIP` | `--play` with its path ("M6b's references") | the whole track, 26,206 steps, the six fields `fc.point*` left out from step 7,155 (`skip`, Marek 2026-12-23; **verified** 2026-12-23) | none: the AWACS (mode 9) and the air combat from 6,550 (M6b step 8). Left out: the ground radar's point, as `SHIP1`'s (the picture writes it; back with the radar screen, M6e step 6) |
+| `T_DSHIP` | `--play` with its path ("M6b's references") | the whole track, 26,206 steps, the six fields `fc.point*` left out from step 7,855 (`skip`, Marek 2026-12-23; **verified** 2026-12-23) | none: the AWACS (mode 9) and the air combat from 6,550 (M6b step 8). Left out: the ground radar's point, whose place the recording's own pace decides from 7,855 on (its two runs each hold the point still at steps of their own where a picture of this program moves it) and a track takes no `--clock-from` |
 | `S_LEAD_LIVE`, `SWEEP4_LIVE` | `--mission` with each one's file and keys ("M6b's references") | the whole flights, 3,200 and 3,600 steps (**verified** 2026-12-22) | none: the AWACS and its side's contacts, the attacks on the ground, the attack orders ([ and ]) and the missile defence (M6b steps 4 to 8) |
 | `AIR6_ROUTE` | `--mission AIR6.MIS --seed 1234 --split 0 --steps 3200 --keys PageUp@16,...,T@1200,T@2000` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the player, the AI aircraft and the two smoke trails (in the list from step 1,201, let go at 2,001, gone at 2,240) |
 | `KVOTCHUR_TURNS` | `--mission KVOTCHUR.TRK --seed 1234 --split 0 --steps 3200 --keys H@8,...` | the whole flight (3,200 steps; **verified** 2026-12-22) | none: the three wingmen join and hold their formation through the turns |
@@ -1083,7 +1108,7 @@ The classic renderer's pictures too (M4 step 11; `render-classic.md` "A flight's
 six flights of pictures (`frame-<flight>` on the desktop, `run-flights.sh` on Symbian) and writes every frame at the
 reference frames' steps with its SHA-256; `tools/compare-pictures.sh` compares each build's manifests and digests (and
 the frames against their digests where they are) with Windows x64 Release's, byte for byte, so a platform's
-difference shows also where the ratchet allows pixels (the cockpit's radar screen). `tools/check.sh` does it in every
+difference shows also where the ratchet allows pixels (`PINPOINT`'s radar screen camera). `tools/check.sh` does it in every
 part. It compares the flights the frame tests register (those with `tests/frames/<flight>.txt`): a flight one build
 drew and the other did not fails; a flight neither drew (its reference frames not on the machine) is skipped with a
 note; a build folder's frames of a flight no longer registered (left from an older build, as `AIR6`'s from before it

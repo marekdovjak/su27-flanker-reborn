@@ -193,6 +193,13 @@ _Last updated: 2026-12-19_
   `SHIP1_LIVE-map` exact, `SHIP1_LIVE-clock` but its digits (the original's fast time). `scene.md`.
 - **M6b step 10 — the picture of it**: ✅ Done (2026-12-23): the units' antennae aimed, the turret, F9, the radio's
   boxes (no sounds in the original); `GATTACK4` 1,457 → 3, `SHIP1_LIVE-ship` 11,988 → 366, `S_LEAD_LIVE-outside` exact. `scene.md`.
+- **M6e step 6 — the radar screen**: ✅ Done (2026-12-24): its facts read, the ground point only at the pictures that
+  draw it (`SHIP1` whole, `T_DSHIP` 7,155 → 7,855), the frame and the map in both renderers, every item the original's
+  (7,615 in ten flights; x86 for its map over 20,000 states); the cockpit views' `allow-final` 17,159 → 2, the modern
+  overlay's shares measured anew. Its camera's picture of the world too: classic with the original's own terrain for
+  that camera (x86 for its placement and a tile's transform, 2,400 states; `PINPOINT` 5,895 → 1,455, its vertices
+  within a pixel), the modern renderer with its own ground, which shows more than the original's (Marek). `scene.md`,
+  `render-modern.md`.
 - **M6f's steps written** (2026-12-23, below); the joystick's and the OpenGL driver's facts read (`sim.md` "The
   joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
 - **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
@@ -1298,6 +1305,13 @@ The steps:
    **Done** (2026-12-22); the needles' antialiased edges lower the `overlay` shares, measured anew (`decisions.md`).
 6. **The radar screen** (`scene`, both renderers) with the fire control's points it draws (`fc.point*`). Checked: as 2;
    then a cockpit view's `allow-final` is 0. Docs: `scene.md`, `avionics.md`.
+   **Done** (2026-12-24): the ground point is written only at the pictures that draw the screen (`SHIP1` whole), and
+   the screen's frame, map and markers are drawn by both renderers, every item the original's in all ten flights with
+   a cockpit frame; the cockpit views' `allow-final` fell from 17,159 to 2. What its camera draws of the world inside
+   the scope's and the TV's frames is drawn too: classic through the original's own terrain for that camera, every
+   colour and every primitive the original's and its vertices within a pixel (`PINPOINT` 5,895 → 1,455, that residue
+   left); the modern renderer with its own ground, smooth meshes where classic has the original's coarse tiles, so it
+   shows more than the original's and its `overlay` share was measured anew (Marek, `decisions.md`).
 7. **The views F3 to F8** (`scene`): the tower (F3), the ground units (F4), the chase (F6), the ships (F8); the
    two that follow a weapon (F5, F7) with M6c step 5. Checked: `frame-*` of `AIR6`'s step 6,160 (F3) and of
    new recordings, a view each; what of a view the simulation reads by the trace. Docs: `scene.md`.
@@ -1445,10 +1459,10 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    sun, the ground point with M6e step 6, the shake) comes at the original's moments; the 11 pairs that part at 8
    times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
    their pairs' steps. Docs: `app.md`, `verification.md`.
-8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB recorded further, as far as their first
-   difference lets a trace of a size the disk keeps (Marek's choice, `decisions.md`); every `until` of
+8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where
+   a fixed first difference reaches its cut (Marek, 2026-12-24, `decisions.md`); every `until` of
    `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.
-9. **Missions flown live by the original** (the harness, Marek's choice of which, `decisions.md`): the three `FM15`
+9. **Missions flown live by the original** (the harness; about 30, Marek 2026-12-24, `decisions.md`): the three `FM15`
    files, a mission of each folder of `New missions` flown live with `H@8` (as `SHIP1_LIVE`), the branches no live
    flight reached (a reload to its end, a tail gunner, the rockets' waypoint). Checked: each pair, then `sim-*` to their
    first difference, a step of its own where one shows. Docs: `verification.md`.
@@ -1470,6 +1484,26 @@ Done when every track of the game agrees with its recording to the recording's e
 difference (the ground point's ten with M6e step 6), the missions chosen in step 9 agree live, every mission of the
 game flies, a flight flown here written as a track replays the same in this program and in the original, and every
 flight that was whole stays whole.
+
+## R1: the first version for Windows
+
+Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f and g; M6h is not needed). Windows
+11 x64 only; the simulator without the menu (`brief.md`: the original's missions started the way `SU27.EXE` starts
+`FSIM.LBB`); the player's own SCE 1.5 game required, never shipped.
+
+1. **The version**: a number of the program's own (the window's title, `--version`, the log's first line, the trace's
+   head), set in one place by CMake.
+2. **A start without the console**: the game folder asked once in a folder dialog (SDL3's) when none is set, kept in
+   `reborn.ini`; a mission or a track chosen in a file dialog when none is given (`*.MIS`, `*.TRK`), the stand-in for
+   M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.
+3. **The package**: a zip made by one script from the Release build: `reborn.exe`, `SDL3.dll`, a short readme (what
+   the player needs, how to start, the keys, `reborn.ini`, F12, what is not there yet), the licence and the
+   third-party notices (SDL3). The C runtime is linked in (`CMakeLists.txt`), so no redistributable.
+4. **Checked**: the zip unpacked on a clean Windows 11 (Windows Sandbox) with Marek's game, a demo and a New missions
+   track played, a mission flown, F12, the joystick; the whole gate on the build the zip holds. Docs: `app.md`,
+   `build.md`.
+
+Done when Marek takes the zip as the first version.
 
 ## Later, each with its own plan
 

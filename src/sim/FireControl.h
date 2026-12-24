@@ -110,9 +110,8 @@ public:
     // The ground radar's point as body angles (the radar screen's picture computes them; in the cursor's mode also the
     // point where the cursor's ray meets the ground).
     void groundPointAngles(World& world);
-    // What the radar screen's picture leaves the steps: the point's angles while the ground radar searches. (The
-    // original does it only at the pictures that draw the screen; here at every one: avionics.md "What the picture
-    // writes".)
+    // What the radar screen's picture leaves the steps: the point's angles while the ground radar searches, at the
+    // pictures that draw the screen (avionics.md "What the picture writes").
     void radarScreenPicture(World& world);
 
     // The parts, also for the tests.

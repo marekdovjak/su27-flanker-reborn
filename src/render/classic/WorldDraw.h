@@ -71,7 +71,25 @@ struct WorldView
     uint16_t hiddenId = 0;    // 0: none
     uint32_t clock = 0;       // the simulation's steps (the scene's blink slots)
     int32_t objectDetail = 3; // the cells' objects kept: the settings' (su27.ini), else FSIM.LBB's
+    // The radar screen's camera (`cameraFlags` with kFlagRadarMap): the point its tiles are centred on and which of
+    // the screen's two looks' ground styles and ramps it draws with (scene.md "The radar screen").
+    core::fixed::Vector3i radarCentre{};
+    bool radarScope = false;
+    int16_t distanceShift = 5; // the camera's (the radar screen's looks set their own)
 };
+
+// The radar screen's camera, the same at every picture (the original's Init_00483104): the terrain alone in its
+// chain, its light, its sun from (0, 1, -1) normalised and the flag that says it is the screen's map
+// (.claude/docs/scene.md "The radar screen").
+inline constexpr uint16_t kScreenCameraFlags = 0x4000;
+inline constexpr int16_t kScreenSunLight = 0x2333;
+inline constexpr int16_t kScreenAmbient = 0x2999;
+inline constexpr core::fixed::Vector3s kScreenSunDirection = []
+{
+    core::fixed::Vector3s v{0, 1, -1};
+    core::fixed::normalize(v);
+    return v;
+}();
 
 // Where the drawing met what the original does not survive, or what this code does not draw yet; each counted, the
 // first of each kind logged.

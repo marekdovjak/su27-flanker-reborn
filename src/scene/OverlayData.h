@@ -64,6 +64,7 @@ public:
     data::InstrumentTables instruments{};
     size_t attitudeTape = 0;
     std::span<uint8_t> hsiBytes; // hkurs.dat
+    std::span<uint8_t> screenBytes; // tv.dat: the radar screen's glyphs (a copy, as the layout's)
     data::HsiLayout hsi;
     std::span<uint8_t> compassGlyph;
     std::span<uint8_t> readoutsGlyph;
@@ -82,6 +83,8 @@ public:
     // The same of the HSI's file.
     std::span<uint8_t> hsiGlyph(uint16_t offset) const;
     // The gun's range ring `index` (0 no arc .. kRangeRings - 1 the whole circle); empty when the file has it not.
+    // A glyph of the radar screen's file by its index in tv.dat's offsets (scene.md "The radar screen").
+    std::span<uint8_t> screenGlyph(size_t index) const;
     std::span<uint8_t> rangeRing(size_t index) const;
     std::span<const uint8_t> font(OverlayFont which) const;
 

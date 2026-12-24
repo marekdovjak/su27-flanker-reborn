@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "scene/RadarScreenInputs.h"
 
 #include <array>
 
@@ -15,7 +16,8 @@ enum class Instrument : uint8_t
 {
     Readouts, // the flight's data beside the front while the pilot looks far off it
     Compass,
-    AlphaAndLoad, // from here on: chosen only without a padlock
+    RadarScreen,  // from here on: chosen only without a padlock
+    AlphaAndLoad,
     RadarAltimeter,
     WarningLamps,
     SelectedStationLamps,
@@ -39,7 +41,7 @@ enum class Instrument : uint8_t
     FlagLamps,
     GroundRightLamp,
 };
-inline constexpr size_t kInstruments = 25;
+inline constexpr size_t kInstruments = 26;
 
 struct InstrumentInputs
 {
@@ -88,6 +90,8 @@ struct InstrumentInputs
     uint32_t selectedStations = 0;
     uint32_t readyStations = 0;
     uint32_t cockpitFlags = 0;
+    // The radar screen's own, read with these (scene.md "The radar screen").
+    RadarScreenInputs screen{};
 };
 
 // What the instruments keep from picture to picture: which show (chosen when the pan or the padlock changes), the
@@ -100,6 +104,7 @@ struct InstrumentState
     int32_t machLength = 0;
     int32_t decoysLength = 0;
     int32_t rangeLength = 0;
+    RadarScreenState screen{}; // the radar screen's zoom, marker and number
 };
 
 } // namespace reborn::scene

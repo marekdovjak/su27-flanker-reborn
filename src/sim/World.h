@@ -20,6 +20,7 @@
 #include "sim/MapCells.h"
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
+#include "sim/RadarScreenContacts.h"
 #include "sim/Radio.h"
 #include "sim/Rates.h"
 #include "sim/SideContacts.h"
@@ -314,6 +315,12 @@ public:
     // The picture's part of the simulation's frame (sim.md "What the simulation reads from the picture").
     TimeOfDay timeOfDay;
     ViewKeys* viewKeys = nullptr; // the views' keys handed on (the scene's views); none: dropped
+    // The cockpit's radar screen is drawn at this picture (the scene's choice): the ground radar's point is computed
+    // then and only then (avionics.md "What the picture writes").
+    bool radarScreenShown = false;
+    // The contacts that screen shows: the radar's search step writes them, as the original's, and the picture that
+    // draws them takes them again when their clock has run out (scene.md "The radar screen").
+    RadarScreenContacts radarScreenContacts;
     // A view key of the window (the key queue) came while a track played: the track's own view keys are dropped.
     bool trackViewKeysDropped = false;
     // The cursor buttons do not turn the view (the original's flag; nothing sets it yet).

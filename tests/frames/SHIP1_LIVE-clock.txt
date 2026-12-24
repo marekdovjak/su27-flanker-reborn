@@ -4,7 +4,8 @@
 # the map's world the original's; the digits of the time apart (18 to 85 pixels): in fast time the original's time ran
 # 32 s a picture ahead of the steps the recording's pictures came at, its clock shows that time, this program's headless
 # flight the steps' (verification.md "M6e's references"); after it the world's colours of that later time of day, up to 8
-# pixels at 1,840 to 1,960. The cockpit's frames lack its radar screen (M6e step 6): 17,157 pixels, 17,162 with those.
+# pixels at 1,840 to 1,960. The cockpit's frames draw the radar screen (M6e step 6); the 85 pixels left are the clock's
+# own digits and those colours.
 args --mission SHIP1.MIS --steps 3200 --seed 1234 --split 0 --keys H@8,0x57@400,0x3B@1200,0x57@2000,0x44@2400,0x57@2800
 allow 8
-allow-final 17162
+allow-final 85

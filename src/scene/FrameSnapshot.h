@@ -158,6 +158,14 @@ struct FrameSnapshot
     bool worldDrawn = false;
     ViewKind view = ViewKind::None;
     ViewCamera camera{};
+    // The radar screen's camera (scene.md "The radar screen"): its own pose, rectangle and corners, the point its
+    // terrain is centred on, the shift of a distance, and which of its two looks' ground styles it draws with. Its
+    // light, its sun and its flags are the radar camera's own, the same at every picture.
+    bool screenDrawn = false;
+    bool screenScope = false; // the ground radar's scope; else the TV-guided weapon's picture
+    ViewCamera screenCamera{};
+    core::fixed::Vector3i screenCentre{};
+    int16_t screenDistanceShift = 0;
     int32_t eyeHeight = 0;
     int16_t fadeTarget = 0;
     int32_t glare = 0;

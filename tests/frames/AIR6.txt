@@ -3,8 +3,8 @@
 # never raised. 2026-12-22, M6c step 9: of the 97 frames the same but five in the outside view: 7,120 and 7,200 (4,287
 # pixels at most) and 7,360 to 7,520 (1,428 at most); before a track's keys in F3 were kept from it, up to 73,431 in
 # twelve. The two in the view F3 (6,160 and 7,280), left out until M6e step 7 built it, the same since.
-# The final pictures of the cockpit lack its radar screen (M6e step 6); the original draws about two pictures a step,
-# so its slip balls stand a little further on in some frames (64 pixels at most).
+# The final pictures of the cockpit draw the radar screen's map (M6e step 6); the original draws about two pictures a
+# step, so its slip balls stand a little further on in some frames (64 pixels at most), which the world's 4,287 covers.
 args --play AIR6.TRK
 allow 4287
-allow-final 17223
+allow-final 4287

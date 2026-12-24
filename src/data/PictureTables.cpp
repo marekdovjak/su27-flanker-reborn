@@ -84,10 +84,26 @@ std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
     const std::optional<uint32_t> ground = tableAddress(*image, kGroundStylesSlot);
     const std::optional<uint32_t> mesh = tableAddress(*image, kMeshStylesSlot);
     if (!ground || !mesh || !recordsAt(*image, *ground, kGroundStyles, tables.groundStyles) ||
-        !recordsAt(*image, *mesh, kMeshStyles, tables.meshStyles))
+        !recordsAt(*image, *mesh, kMeshStyles, tables.meshStyles) ||
+        !recordsAt(*image, kTvGroundStylesAddress, kGroundStyles, tables.tvGroundStyles) ||
+        !recordsAt(*image, kScopeGroundStylesAddress, kGroundStyles, tables.scopeGroundStyles))
     {
         return std::nullopt;
     }
+    const std::optional<std::array<uint8_t, kColourRamps>> radarRamps =
+        recordAt<std::array<uint8_t, kColourRamps>>(*image, kRadarColourRampsAddress);
+    if (!radarRamps)
+    {
+        return std::nullopt;
+    }
+    tables.radarColourRamps = *radarRamps;
+    const std::optional<std::array<uint8_t, kColourRamps>> scale =
+        recordAt<std::array<uint8_t, kColourRamps>>(*image, kRampScaleAddress);
+    if (!scale)
+    {
+        return std::nullopt;
+    }
+    tables.rampScale = *scale;
 
     const std::optional<uint32_t> ramps = recordAt<uint32_t>(*image, kColourRampsAddress);
     const std::optional<std::array<uint8_t, kColourRamps>> rampTable =

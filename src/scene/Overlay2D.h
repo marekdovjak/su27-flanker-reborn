@@ -30,6 +30,9 @@ struct CockpitShown
     std::array<bool, kCockpitPictureCount> pictures{};
     bool hud = false;
     InstrumentState instruments{};
+    // The cockpit's state asked for the items again at this picture or at one since that drew nothing: the picture
+    // that draws chooses them all (and draws each cockpit picture it chooses once more, as the original's).
+    bool chosenNow = false;
     // The slip balls moved on at every picture, for a window that shows the panel where the frame does not.
     int32_t sideClimbSlip = 0;
     int32_t sideAttitudeSlip = 0;
@@ -40,6 +43,16 @@ struct CockpitShown
 // then is drawn once more as it is chosen, as the original's).
 void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayData& data,
                   const CockpitPictures& pictures, Views& views, CockpitShown& shown, const sim::World& world);
+
+// The cockpit's items chosen when the cockpit's state asks it, at every picture of a flight whether it is drawn or
+// not: the instruments (the radar screen among them, and with it the ground point, .claude/docs/avionics.md "What the
+// picture writes") and the HUD's box. The cockpit's pictures need their own bytes, so the picture that draws chooses
+// them, and the instruments with them, from `chosenNow`.
+void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& world);
+
+// Whether the cockpit's radar screen is drawn at this picture: the cockpit view with the cockpit shown, and the screen
+// among the items last chosen.
+bool radarScreenShown(const Views& views, const CockpitShown& shown, const sim::World& world);
 
 // What the HUD reads, from the world (the player's aircraft, the keys' master mode, the navigation).
 HudInputs hudInputs(const sim::World& world);

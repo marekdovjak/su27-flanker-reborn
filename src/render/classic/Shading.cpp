@@ -1,6 +1,7 @@
 #include "render/classic/Shading.h"
 
 #include "core/X86.h"
+#include "data/PictureTables.h"
 #include "scene/ModelColours.h"
 
 namespace reborn::render::classic
@@ -40,14 +41,30 @@ uint8_t shadedColour(uint32_t ramp, int32_t light, uint8_t base)
     return static_cast<uint8_t>(index + base);
 }
 
+// A shade and its ramp while the ramps are remapped (the radar screen's camera): the shade scaled by the ramp's own
+// brightness (<< 6 a 0x4000 scale, in 16 bits as the original's) and the ramp taken through the table again.
+int16_t remapped(const data::PictureTables& tables, uint8_t& ramp, int16_t shade)
+{
+    const size_t at = ramp & (data::kColourRamps - 1);
+    const int32_t factor = low16(x86::shl(int32_t{tables.rampScale[at]}, 6));
+    const int16_t scaled = low16(x86::sar(x86::mul(factor, int32_t{shade}), 14));
+    ramp = tables.colourRamps[at];
+    return scaled;
+}
+
 uint8_t flatColour(const data::PictureTables& tables, uint16_t colour, int16_t ambient, uint8_t base)
 {
-    const scene::ColourShade shade = scene::flatShade(tables, colour);
+    scene::ColourShade shade = scene::flatShade(tables, colour);
     if (shade.own)
     {
         return static_cast<uint8_t>(base + shade.ramp);
     }
-    return shadedColour(shade.ramp, low16(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14)), base);
+    int16_t light = low16(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
+    if (tables.rampsRemapped)
+    {
+        light = remapped(tables, shade.ramp, light);
+    }
+    return shadedColour(shade.ramp, light, base);
 }
 
 uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const fixed::Vector3s& normal,
@@ -67,8 +84,13 @@ uint8_t litColour(const data::PictureTables& tables, uint16_t colour, const fixe
             light = x86::add(light, low16(x86::sar(x86::mul(int32_t{sunLight}, int32_t{facing}), 14)));
         }
     }
-    const scene::ColourShade shade = scene::litShade(tables, colour);
-    return shadedColour(shade.ramp, low16(x86::sar(x86::mul(int32_t{light}, int32_t{shade.brightness}), 14)), base);
+    scene::ColourShade shade = scene::litShade(tables, colour);
+    int16_t lit = low16(x86::sar(x86::mul(int32_t{light}, int32_t{shade.brightness}), 14));
+    if (tables.rampsRemapped)
+    {
+        lit = remapped(tables, shade.ramp, lit);
+    }
+    return shadedColour(shade.ramp, lit, base);
 }
 
 } // namespace reborn::render::classic

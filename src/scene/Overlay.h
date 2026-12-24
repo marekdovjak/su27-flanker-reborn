@@ -25,6 +25,7 @@ enum class OverlayKind : uint8_t
     Symbol,  // a one-colour symbol with its hot spot at the place
     Text,    // `count` characters of the font, the top left of the first at the place
     Picture, // an 'I' picture with its hot spot at the place
+    Scene,   // the radar screen's camera picture is drawn here (the snapshot's screen camera; nothing of its own)
 };
 
 // The fonts as the reference frames name them (frames.md "KIND and ITEM": 1 the 8 x 8, 2 the 8 x 16, 3 the status
@@ -104,7 +105,9 @@ struct OverlayItem
     int32_t y1 = 0;
     int32_t x2 = 0;
     int32_t y2 = 0;
-    std::array<OverlayCorner, 4> corners{}; // a polygon's
+    // A polygon's corners: four for a rectangle, five for the radar screen's patch at the top.
+    static constexpr size_t kMaxCorners = 5;
+    std::array<OverlayCorner, kMaxCorners> corners{};
     uint8_t cornerCount = 0;
     std::span<uint8_t> symbol;        // the symbol's bytes: its head and rows (prepared in place when drawn)
     std::span<const uint8_t> picture; // the picture's bytes, its colours mapped
@@ -262,6 +265,11 @@ public:
     void thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width, const std::array<float, 4>& ends);
     // The polygon of the rectangle's four corners (x1, y1), (x2, y1), (x2, y2), (x1, y2), each cut to 16 bits.
     void rectangle(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+    // The polygon of up to kMaxCorners corners (the radar screen's patch at the top).
+    void polygon(std::span<const OverlayCorner> corners);
+    // The radar screen's camera picture belongs here: a renderer draws the world through the snapshot's screen camera
+    // into the clip in force, then goes on with the items after it (.claude/docs/scene.md "The radar screen").
+    void scene();
     void symbol(std::span<uint8_t> bytes, int32_t x, int32_t y);
     // `count` characters; the item keeps the first kMaxText of them.
     void text(int32_t x, int32_t y, std::span<const char> characters, int32_t count);

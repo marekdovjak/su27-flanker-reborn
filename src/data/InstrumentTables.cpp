@@ -156,7 +156,19 @@ std::optional<InstrumentTables> readInstrumentTables(std::span<const uint8_t> fs
         textAt(*image, kReadoutHeightFormatAddress, t.readoutHeight) &&
         textAt(*image, kReadoutAltitudeFormatAddress, t.readoutAltitude) &&
         textAt(*image, kReadoutLeftRpmFormatAddress, t.readoutRpm[0]) &&
-        textAt(*image, kReadoutRightRpmFormatAddress, t.readoutRpm[1]);
+        textAt(*image, kReadoutRightRpmFormatAddress, t.readoutRpm[1]) &&
+        recordAt(*image, kRadarScreenColourAddress, t.radarScreenColour) &&
+        recordAt(*image, kRadarRouteColourAddress, t.radarRouteColour) &&
+        recordAt(*image, kScopeDistancesAddress, t.scopeDistances) &&
+        recordAt(*image, kScopeFrameFlagsAddress, t.scopeFrameFlags) &&
+        textAt(*image, kRadarScaleFormatAddress, t.radarScaleFormat) &&
+        textAt(*image, kRadarCornerNumberFormatAddress, t.radarCornerNumberFormat) &&
+        textAt(*image, kRadarScreenGlyphNameAddress, t.radarScreenGlyphName) &&
+        textAt(*image, kRadarOwnSideTextAddress, t.radarOwnSideText) &&
+        textAt(*image, kRadarAltitudeFormatAddress, t.radarAltitudeFormat) &&
+        textAt(*image, kRadarSpeedFormatAddress, t.radarSpeedFormat) &&
+        textAt(*image, kRadarDistanceFormatAddress, t.radarDistanceFormat) &&
+        textAt(*image, kRadarClosingSpeedFormatAddress, t.radarClosingSpeedFormat);
     if (!ok)
     {
         return std::nullopt;

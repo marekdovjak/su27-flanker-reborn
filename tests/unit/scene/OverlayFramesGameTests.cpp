@@ -2,7 +2,8 @@
 // without them the case says so and passes): each flight of frames/flights.txt flown headless with the scene and its
 // overlay (a picture after each step), and at each step its run1 manifest names (.claude/docs/scene.md "Tests"):
 // - the primitives: ours item by item and field by field against the recorded ones after `world.items`, all of them (in
-//   the cockpit view without the radar screen's, which are counted: it is not built yet, M6e step 6); the slip balls,
+//   the cockpit view with the radar screen's, without its camera picture, which is counted: not built yet, M6e step
+//   6); the slip balls,
 //   which move on with each picture, moved by as many pictures as the original drew (about two a step);
 // - the pixels: our overlay drawn by the rasteriser over the frame's own 3D world, against the frame's final picture,
 //   wherever the two runs agree: the outside view's whole frame, the cockpit view's wherever no primitive of the radar
@@ -356,11 +357,11 @@ struct FlightResult
     uint32_t frames = 0;        // frames of the two runs compared
     uint32_t itemsCompared = 0; // our items against theirs
     uint32_t itemsDiffer = 0;   // items with a field that differs
-    uint32_t screenItems = 0;   // theirs of the radar screen (not compared)
+    uint32_t screenItems = 0;   // theirs of the radar screen's camera picture (not compared, M6e step 6)
     uint32_t countDiffer = 0;   // a count of items that differs
     uint64_t pixelsCompared = 0;
     uint64_t pixelsDiffer = 0;
-    uint64_t pixelsLeftOut = 0;            // the radar screen's and the runs' noise
+    uint64_t pixelsLeftOut = 0;            // the radar screen's camera picture's and the runs' noise
     uint32_t agreedSteps = 0;              // the frames compared are those before it (FrameFlightLimit.h)
     bool notYet = false;                   // no frame before it
     std::string first;                     // the first difference
@@ -576,7 +577,8 @@ private:
         const uint32_t worldItems = worldItemsOf(theirs);
         const bool cockpit = theirs.input("view")->value.asInt() == 1;
 
-        // The radar screen's primitives apart: those with the view centre at its middle.
+        // The radar screen's camera picture apart: its primitives have the screen's view centre and the camera's own
+        // narrowed clip (a pixel short of the screen's box each way). The screen's own items are compared.
         std::vector<data::FrameItem> items;
         std::vector<data::FrameItem> screen;
         std::optional<std::pair<int64_t, int64_t>> offset; // the cockpit picture's
@@ -606,30 +608,38 @@ private:
             {
                 offset = centre;
             }
-            const bool onScreen =
+            const bool atScreen =
                 cockpit && centre.first == offset->first + 0x223 && centre.second == offset->second + 0x193;
+            const bool onScreen = atScreen && fields.get(item, "clip.right").value_or(0) == centre.first + 0x41;
             (onScreen ? screen : items).push_back(item);
         }
         const scene::OverlayList& ours = *overlay_;
 
-        // The primitives.
+        // Our items but the radar screen's camera marker, which draws no primitive of its own (its camera's are the
+        // reference's `screen`, left out above).
+        std::vector<const scene::OverlayItem*> drawn;
         for (size_t i = 0; i < ours.count(); ++i)
         {
+            if (ours.item(i).kind == scene::OverlayKind::Scene)
+            {
+                continue;
+            }
+            drawn.push_back(&ours.item(i));
             result_.kinds[kindName(ours.item(i).kind)]++;
         }
-        if (ours.count() != items.size())
+        if (drawn.size() != items.size())
         {
             ++result_.countDiffer;
-            differ(where + ": " + std::to_string(items.size()) + " items recorded, " + std::to_string(ours.count()) +
+            differ(where + ": " + std::to_string(items.size()) + " items recorded, " + std::to_string(drawn.size()) +
                    " ours");
         }
-        const size_t compared = ours.count() < items.size() ? ours.count() : items.size();
+        const size_t compared = drawn.size() < items.size() ? drawn.size() : items.size();
         result_.screenItems += static_cast<uint32_t>(screen.size());
         for (size_t i = 0; i < compared; ++i)
         {
             ++result_.itemsCompared;
             const data::FrameItem& t = items[i];
-            const scene::OverlayItem& o = ours.item(i);
+            const scene::OverlayItem& o = *drawn[i];
             std::string problem;
             // The pattern the radar screen left stays for the polygons after it (none of them is drawn in it).
             std::optional<int64_t> screenPattern;
@@ -739,7 +749,7 @@ private:
         raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), static_cast<uint16_t>(width)});
         render::classic::drawOverlay(raster, ours);
 
-        // The radar screen's pixels left out: its lines and polygons drawn into a mask, the boxes of the rest.
+        // The camera picture's pixels left out: its lines and polygons drawn into a mask, the boxes of the rest.
         std::vector<uint8_t> mask(target.size(), 0);
         if (cockpit)
         {
@@ -939,7 +949,7 @@ TEST_CASE("reference frames: the 2D overlay's primitives and pixels against the 
         {
             report << kind << " " << count << " ";
         }
-        report << "ours), " << r.screenItems << " of the radar screen; pixels " << (r.pixelsCompared - r.pixelsDiffer)
+        report << "ours), " << r.screenItems << " of the radar screen's camera picture; pixels " << (r.pixelsCompared - r.pixelsDiffer)
                << "/" << r.pixelsCompared << " the same, " << r.pixelsLeftOut << " left out";
         if (!r.first.empty())
         {

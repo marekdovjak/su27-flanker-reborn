@@ -2,7 +2,12 @@
 // with the game folder given to CMake as REBORN_GAME_DIR; without it the case says so and passes): the original's items
 // made by its own start, random states of the aircraft, the navigation and the lamps written into both, which items
 // show and every call of the driver they make caught and compared one by one with the overlay's list
-// (.claude/docs/scene.md "Tests"). The radar screen and the mirrors are left out: neither is built.
+// (.claude/docs/scene.md "Tests"). The mirrors are left out (not built). The radar screen is left out here: its looks
+// read the world (the route, the airfields, the emitters, the locked target, the sides' reported contacts) and its two
+// camera pictures draw a scene, which this harness has no world for; its map's own arithmetic is compared with the
+// original's in RadarScreenOriginalTests.cpp and its every item by the reference frames (verification.md). It is the
+// original's item kRadarScreenItem, the first of the second list, so a padlock leaves it out, as it leaves out the
+// panel's items.
 #define _CRT_SECURE_NO_WARNINGS // sprintf, the original's own
 #include "data/Palette.h"
 #include "data/Symbol.h"
@@ -39,7 +44,8 @@ constexpr uint32_t kClimbNeedleStart = 0x4620EC;
 constexpr uint32_t kTurnNeedleStart = 0x4620F0;
 constexpr uint32_t kItems = 0x4631F0; // the cockpit's items: addresses, in two parts each ended by a 0
 constexpr uint32_t kFirstItem = 6;    // the readouts; then the compass
-constexpr uint32_t kFirstPanelItem = 13;
+constexpr uint32_t kRadarScreenItem = 12; // the second list's first item: the radar screen
+constexpr uint32_t kFirstPanelItem = 13;  // the panel's items after it
 constexpr uint32_t kThickLine = 0x45B776;
 constexpr uint32_t kRectangle = 0x45B85B;
 constexpr uint32_t kNarrowClip = 0x45BABC;
@@ -600,10 +606,16 @@ TEST_CASE("instruments original: which show and every drawing call, random state
             {
                 scene::chooseInstruments(list->state(), padlock, kept);
             }
+            // The radar screen (the first panel item) is left out of both sides, as the head says.
+            kept.shown[static_cast<size_t>(scene::Instrument::RadarScreen)] = false;
             for (size_t n = 0; n < scene::kInstruments; ++n)
             {
+                if (n == static_cast<size_t>(scene::Instrument::RadarScreen))
+                {
+                    continue;
+                }
                 const uint32_t index =
-                    n < 2 ? kFirstItem + static_cast<uint32_t>(n) : kFirstPanelItem + static_cast<uint32_t>(n) - 2;
+                    n < 2 ? kFirstItem + static_cast<uint32_t>(n) : kFirstPanelItem + static_cast<uint32_t>(n) - 3;
                 if (picture == 0)
                 {
                     const bool shows = (n < 2 || !padlock) && o.callItem(index, 0).eax != 0;
@@ -639,10 +651,13 @@ TEST_CASE("instruments original: which show and every drawing call, random state
         }
     }
     std::string counts;
-    for (const size_t count : drawn)
+    for (size_t n = 0; n < drawn.size(); ++n)
     {
-        counts += " " + std::to_string(count);
-        CHECK(count > 1000);
+        counts += " " + std::to_string(drawn[n]);
+        if (n != static_cast<size_t>(scene::Instrument::RadarScreen))
+        {
+            CHECK(drawn[n] > 1000);
+        }
     }
     MESSAGE(calls, " calls of the driver compared; each instrument drawn:", counts, "; ", differences, " differ, ",
             faults, " faults in the original");

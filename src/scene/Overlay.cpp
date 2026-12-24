@@ -226,6 +226,24 @@ void OverlayList::rectangle(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
     }
 }
 
+void OverlayList::polygon(std::span<const OverlayCorner> corners)
+{
+    if (OverlayItem* item = add(OverlayKind::Polygon))
+    {
+        const size_t n = corners.size() < OverlayItem::kMaxCorners ? corners.size() : OverlayItem::kMaxCorners;
+        for (size_t i = 0; i < n; ++i)
+        {
+            item->corners[i] = corners[i];
+        }
+        item->cornerCount = static_cast<uint8_t>(n);
+    }
+}
+
+void OverlayList::scene()
+{
+    add(OverlayKind::Scene);
+}
+
 void OverlayList::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
 {
     if (OverlayItem* item = add(OverlayKind::Symbol))

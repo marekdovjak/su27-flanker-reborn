@@ -56,8 +56,27 @@ inline constexpr uint32_t kReadoutHeightFormatAddress = 0x465814;
 inline constexpr uint32_t kReadoutAltitudeFormatAddress = 0x46581C;
 inline constexpr uint32_t kReadoutLeftRpmFormatAddress = 0x465820;
 inline constexpr uint32_t kReadoutRightRpmFormatAddress = 0x465824;
+// The radar screen's (`scene.md` "The radar screen").
+inline constexpr uint32_t kRadarScreenColourAddress = 0x46304C;
+inline constexpr uint32_t kRadarRouteColourAddress = 0x463050;
+inline constexpr uint32_t kScopeDistancesAddress = 0x465660;  // the scope camera's distance by the ground step
+inline constexpr uint32_t kScopeFrameFlagsAddress = 0x465668;  // its frame's flags by the ground step
+inline constexpr uint32_t kRadarScaleFormatAddress = 0x465670;
+inline constexpr uint32_t kRadarCornerNumberFormatAddress = 0x465674;
+inline constexpr uint32_t kRadarScreenGlyphNameAddress = 0x465678; // "tv.dat"
+inline constexpr uint32_t kRadarOwnSideTextAddress = 0x465680;     // the one letter of a target of the player's side
+inline constexpr uint32_t kRadarAltitudeFormatAddress = 0x465684;
+inline constexpr uint32_t kRadarSpeedFormatAddress = 0x46568C;
+inline constexpr uint32_t kRadarDistanceFormatAddress = 0x465690;
+inline constexpr uint32_t kRadarClosingSpeedFormatAddress = 0x465698;
 
 inline constexpr size_t kInstrumentColours = 6;
+// The ground radar's steps the scope's two tables hold a value for (FireControl::groundStep is 0..2; the fourth is the
+// original's own spare).
+inline constexpr size_t kGroundSteps = 4;
+// The radar screen's glyph file tv.dat: its offsets, counted as the HUD's layout's from 4 bytes before the file.
+inline constexpr size_t kRadarScreenGlyphs = 48;
+inline constexpr uint16_t kRadarScreenOffsetBase = 4;
 
 #pragma pack(push, 1)
 
@@ -146,6 +165,19 @@ struct InstrumentTables
     OverlayText readoutHeight;
     OverlayText readoutAltitude;
     std::array<OverlayText, 2> readoutRpm{};
+    // The radar screen's: its colours, the scope's table by the ground step, its texts.
+    uint8_t radarScreenColour = 0;
+    uint8_t radarRouteColour = 0;
+    std::array<int16_t, kGroundSteps> scopeDistances{};
+    std::array<uint16_t, kGroundSteps> scopeFrameFlags{};
+    OverlayText radarScaleFormat;
+    OverlayText radarCornerNumberFormat;
+    OverlayText radarScreenGlyphName;
+    OverlayText radarOwnSideText;
+    OverlayText radarAltitudeFormat;
+    OverlayText radarSpeedFormat;
+    OverlayText radarDistanceFormat;
+    OverlayText radarClosingSpeedFormat;
 };
 
 // The tables from FSIM.LBB's bytes; nothing when a place or a text's end is not in the file, a line of the attitude
