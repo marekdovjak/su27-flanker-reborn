@@ -420,7 +420,8 @@ the split 0.
   `GATTACK1`; these two without the frames in the views F3 and F6 until M6e step 7, 34 and 27 since. **Verified**
   2026-12-22: the world's picture of all 166 the same pixel for pixel, the final pictures of the outside views and of
   the views F3 and F6 too; the cockpit views' since 2026-12-23 (M6e step 6) but the 2 pixels at the panel's left edge,
-  and `PINPOINT`'s 5,895 where its radar screen's camera draws the world.
+  and `PINPOINT`'s 1,455 at most where its radar screen's camera draws the world (M6e step 6: every colour and every
+  primitive of it the original's, the vertices within a pixel).
 - **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
   `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
   of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
@@ -612,6 +613,14 @@ and the world's shares are as they were (its pan keeps the screen out of the fra
 | `KVOTCHUR_TURNS` | 98.67 %, 98.77 % | 98.7, 98.8 | 98.55, 98.65 |
 | `CAS_1` | 97.88 %, 98.09 % | 98.15, 98.35 | 97.75, 98.0 |
 | `PINPOINT` | 98.25 %, 98.42 % | 98.3, 98.45 | 98.15, 98.3 |
+
+2026-12-24, M6e step 6's camera picture (what the radar screen's camera draws of the world, in both renderers): lower
+in `PINPOINT` alone, whose cockpit frames show it; the modern renderer draws it at its own detail, smooth ground where
+classic has the original's coarse tiles, so its box agrees with classic only in part, as it should (Marek):
+
+| Flight | Lowest, average | The ratchets before | The ratchets |
+|---|---|---|---|
+| `PINPOINT` | 96.90 %, 97.64 % | 98.15, 98.3 | 96.8, 97.5 |
 
 What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
 of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the

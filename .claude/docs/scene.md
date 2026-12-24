@@ -819,8 +819,9 @@ and the ramps remapped while it draws ("The ramps remapped"). Its placement is *
 original's own routines (400 placements of both looks: the view rectangle, the origin, the corners, the scale, the pose
 and its inverse; 2,000 tile transforms through it). Against `PINPOINT`'s frames its 222 primitives come out in the
 original's order with its colours, patterns and point counts, and 81 to 1,455 pixels of its box differ, the vertices
-within a pixel. **Left**: that residue (neither the camera, nor a tile's transform, nor the shading explains it: the
-tile tree's choice of tiles is where to look next) and the modern renderer's own pass over the screen's box.
+within a pixel. The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"). **Left**: that residue
+(neither the camera, nor a tile's transform, nor the shading explains it: the tile tree's choice of tiles is where to
+look next).
 
 **The ramps remapped** (`render/classic/Shading.cpp`): while the ramps in force are not the identity table — which is
 the radar camera's case alone — a shade is scaled by its ramp's own brightness (the byte `<< 6` against `0x4000`, the

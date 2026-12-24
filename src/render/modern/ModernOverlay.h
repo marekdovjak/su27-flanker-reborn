@@ -71,12 +71,24 @@ public:
         scaling_ = scaling;
     }
 
+    // What draws the radar screen's camera picture where the list's marker stands (.claude/docs/render-modern.md
+    // "The radar screen"): the renderer's own, which puts the state it changes back.
+    class SceneDraw
+    {
+    public:
+        virtual void drawScene() = 0;
+
+    protected:
+        ~SceneDraw() = default;
+    };
+
     // The list over the bound framebuffer's area of the size given (its viewport set), drawn with the frame's
     // palette; first the frame's part outside the view's rectangle (where the original's world is not drawn) black;
-    // the HUD's world-bound parts at the attitude, the HUD moved by `shift` (0: where the list has it).
+    // the HUD's world-bound parts at the attitude, the HUD moved by `shift` (0: where the list has it). `scene` draws
+    // the radar screen's camera picture at the list's marker; none leaves its box as the frame's items left it.
     void draw(const scene::OverlayList& list, const scene::OverlayData& data, const data::FramePalette& palette,
               const scene::ViewRect& view, const scene::HudAttitude& attitude, const HudShift& shift, bool anchored,
-              int32_t width, int32_t height);
+              int32_t width, int32_t height, SceneDraw* scene = nullptr);
 
     // The map's or the clock's kept picture (kOverlayWidth x kOverlayHeight frame indices, render/classic's
     // FlightPictures::background), drawn over the frame's part outside the view and under the list, smoothed as the
@@ -179,6 +191,7 @@ private:
 
     const gl::Functions* gl_ = nullptr;
     PictureScaling scaling_ = PictureScaling::Smooth;
+    SceneDraw* scene_ = nullptr; // what draws the radar screen's camera picture at the list's marker
     OverlayReport report_{};
     OverlayMapping mapping_{};
     data::FramePalette palette_{};
