@@ -620,6 +620,20 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 - **At the normal speed** (speed=1, twice each, 443 s): `SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1`, three of the
   table's flights again. `SCRAMBLE`'s pair is the same there (it parts at 8 times); `DUR_SWP`'s parts at 3,408 at both
   speeds; `DUR_ASHP`'s is the same at both, its runs at 8 times equal to those at 1.
+- **Again with each step's pictures** (M6g step 7, 2026-12-24; the recorder's `pictures`, "Recording a reference" 8;
+  speed=1, twice each, 4 at once, 1,909 + 2,220 s): `SCRAMBLE_N1` and `DUR_SWP_N1` again (the first pair without the
+  pictures kept aside), and the other ten pairs that part at 8 times as `<flight>_N1`, cut as at 8 times. Their pairs:
+  the same to the end `TB_SRUN_N1`, `SPEED_N1`, `KH-35_N1`, `MB2_ML_N1` (the kind 0 of `MB2_ML` and `ALTTES` comes with
+  a run whose drawing faulted in the software rasteriser's span routine and went on, **guess**: memory that fault
+  wrote); apart at the same step as at 8 times `URBACK_N1`, `TB_D2_M1_N1`, `KMGU_N1`, `DUR_RWY_N1` (a hit's place on
+  the map) and `ALTTES_N1` (the kind 0 in run a), `OFAB-250_N1` at 4,172 (4,156); `SCRAMBLE_N1` at 3,312 and
+  `DUR_SWP_N1` at 3,409, where their pictures refresh the sun at other steps. This program flown at each run's
+  pictures (`--clock-from`, the pictures that ran no step too) agrees with it to the pair's step or the end
+  (**verified** 2026-12-24; `tests/tracks/survey/<flight>_N1.txt`): whole `TB_SRUN_N1` 15,266, `SPEED_N1` 15,133,
+  `MB2_ML_N1` 6,100, `SCRAMBLE_N1` 3,407 and `DUR_SWP_N1` 3,558 (with either run); to the pair's step `URBACK_N1`
+  10,205, `TB_D2_M1_N1` 20,648 (with run b to 24,981), `KMGU_N1` 5,106, `DUR_RWY_N1` 3,583, `ALTTES_N1` 7,287 (with run
+  b whole), `OFAB-250_N1` 4,172 (with run b whole); and `KH-35_N1`, whose pair is the same, to 6,744: an effect at a
+  hit placed a unit off (its y 0 against the original's 1), the first difference of this program at the normal speed.
 - **This program against them** (**verified** 2026-12-24; the tests `sim-<flight>` of `tests/tracks/survey/`, each to
   the step measured): 61 agree with the whole recording (38 tracks whole, 23 to their cut), 6 up to their pair's own
   first difference, and 35 differ before. The 61: `1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `2IFBYSEA`, `73S27`,
@@ -1066,7 +1080,7 @@ inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) 
 where the picture's own parts still to build come before the simulation's first difference (today `AIR6` 6,160
 alone), `frames-without <step> ...` all but these; without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
-references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 105 flights of M6g's survey have their files in
+references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 115 flights of M6g's survey (105, and since step 7 ten more at the normal speed) have their files in
 `tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them): not in the table below, nor in
 `app-sim-*` and `run-flights.sh`, whose traces of them would be large.
 

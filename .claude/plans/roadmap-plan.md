@@ -1421,7 +1421,7 @@ What is there (`verification.md` "M6g's survey", measured 2026-12-24): every tra
 and every mission (221) flown 64,000 steps headless without a fault or a hang; the 38 flights of the gate whole (22
 tracks, the live flights); the 102 other tracks recorded by the developer's harness (twice at 8 times, cut short near
 150 MB a trace: 50 whole, 52 to their cut) with their tests (`tests/tracks/survey/`, 105 with three again at the normal
-speed), each to the step this program agrees to: 61 to the recording's end, 6 to their pair's own first difference,
+speed, 115 with step 7's ten), each to the step this program agrees to: 61 to the recording's end, 6 to their pair's own first difference,
 35 differ before. A flight flown here replays from its trace (`--controls-from`, `--clock-from`), not from a track.
 
 What M6g needs from the original (to read, step by step; `verification.md` "M6g's survey" names each flight's field):
@@ -1435,8 +1435,9 @@ flights whose first difference it is whole at their pictures' moments, step 7), 
 earlier part (M6a..M6f) is fixed in this part's step, its doc that part's.
 
 **The references** (`verification.md` "M6g's survey"): the 102 tracks' recordings (`REBORN_TRACES_DIR`'s `m6g/`) and
-`SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1` at the normal speed; the 22 tracks and the live flights before. New ones
-come with steps 7 to 9.
+`SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1` at the normal speed, and since step 7 the 11 pairs that part at 8 times
+again at the normal speed with each step's pictures (`<flight>_N1`); the 22 tracks and the live flights before. New
+ones come with steps 8 and 9.
 
 The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 to 7; 9 and 10 beside any; 11 last):
 
@@ -1489,8 +1490,9 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    the original's moments; the 11 pairs that part at 8
    times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
    their pairs' steps; the nine survey flights' `fc.point*` compared again (their skips gone, `decisions.md`). Docs: `app.md`, `verification.md`.
-   **In part** (2026-12-24): `--clock-from` for `--play`; the ten ground points' flights (`T_DSHIP` too) whole without
-   their skips (`KH-35` to its pair's step), with steps 2 and 6. Left: the 11 pairs at the normal speed.
+   **Done** (2026-12-24): `--clock-from` for `--play`, with the recorder's `pictures` the pictures that ran no step too;
+   the ten ground points' flights whole without their skips; the 11 pairs at the normal speed (`<flight>_N1`): 5 whole,
+   6 to their pairs' steps, `KH-35_N1` to 6,744 (a hit's effect a unit off: its own first difference).
 8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where
    a fixed first difference reaches its cut (Marek, 2026-12-24, `decisions.md`); every `until` of
    `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.

@@ -1,0 +1,4 @@
+# SPEED_N1: the track New missions/MISSIONS/FLYING/SPEED.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), 15133 steps.
+# Its pair the same at the normal speed (at 8 times it parts at 14,807, the player at rest after its flight's end); flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too) whole.
+args --play "New missions/MISSIONS/FLYING/SPEED.TRK" --clock-from @reference
+until 15133
