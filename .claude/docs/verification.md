@@ -676,8 +676,8 @@ The first differences by their system (**verified** where said, else read from t
   all four agree with run a to their recordings' ends, `SCRAMBLE` and `TB_SRUN` with run b by b's frames too. At the
   normal speed (`SCRAMBLE_N1`, `DUR_SWP_N1`) the original also draws pictures that run no step, which no recording
   holds: with the steps' frames alone they still part a step later (3,313; 3,425). With step 7 (`--clock-from` for
-  `--play`) the four at 8 times agree to their recordings' ends; the normal speed's two need each step's count of
-  pictures in the recording.
+  `--play`) the four at 8 times agree to their recordings' ends; at the normal speed, recorded again with each step's
+  count of pictures and flown with them, `SCRAMBLE_N1` and `DUR_SWP_N1` agree to theirs too, each with either run.
 - **The player at rest after its flight's end** (2: `6DONE`, `SPEED`): stopped on the ground, its cockpit word changing
   (`player.cockpit` `0x580F` to `0xD00F`); the original's pressure per mass is 0 for a step and its controls keep their
   last values a step more, this program's not; `SPEED`'s two runs part there by a step too. **Verified** 2026-12-24
@@ -936,7 +936,11 @@ repository's own writer (`trace.md` "The recorder writes this format"). The proc
    flights at the normal speed; a track's frames at the normal speed too (9).
 8. **The clock's time**: the recorder writes each step's `time.ms`, the time its picture set (`trace.md`). Without the
    split forced (the harness's `split=clock`) a live flight flies with the split the wall clock gives; two runs then
-   differ (from step 0, in the split) and each is replayed from its own times ("The simulation's gate").
+   differ (from step 0, in the split) and each is replayed from its own times ("The simulation's gate"). Since
+   2026-12-24 (M6g step 7) it also writes each step's `pictures`, the pictures drawn before the step's own (the
+   original's count): at the normal speed about four a step under the shim, most of them running no step; a replay
+   with `--clock-from` draws those too (`app.md`). Two runs differ in it as in `time.ms`: a noise list of a
+   recording since then holds `field pictures` too.
 9. **The frames** (`frames.md`, "The reference frames"): with the trace, the frames of every n-th step of the
    trace's numbering. The picture of a step is the one drawn after its end, before the next step: a picture whose
    clock would run past a wanted step is held there (the next catches up; the steps the same). The view keys of a

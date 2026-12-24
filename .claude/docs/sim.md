@@ -441,7 +441,9 @@ the events:
   step's frame comes in time; a recording at 8 times draws one every two steps or so, and what the picture writes for
   the steps (the sun, the ground radar's point, the padlock's camera and the drawn poses) then comes at other steps.
   `--clock-from` with the recording gives each step's frame its time (M6g step 7, **verified** 2026-12-24: `SOS`, the
-  ground point's ten and the four missiles that took the sun whole with it, `verification.md` "M6g's survey").
+  ground point's ten and the four missiles that took the sun whole with it, `verification.md` "M6g's survey"). At the
+  normal speed the original draws about four pictures a step, most of them running no step; a recording since
+  2026-12-24 holds each step's count of pictures (`trace.md` `pictures`), and `--clock-from` puts those between too.
 - A track's keys can end the flight first: `AIR1`'s Escape in step 1,499 sets 7, the step runs whole, and the flight
   ends at the frame's end (the reference's 1,500 steps, **verified**).
 

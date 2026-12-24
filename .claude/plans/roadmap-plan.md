@@ -1481,8 +1481,8 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    later (3,313; 3,425): the original draws pictures that run no step there, which the recording does not hold, and
    they count for the refresh. Needed: step 7's `--clock-from` for `--play` (the 8 times flights), and for the normal
    speed a recording that holds each step's count of pictures (the harness, a new recording: Marek's yes).
-   **In part** (2026-12-24) with step 7: the four at 8 times to their recordings' ends (`SCRAMBLE`, `TB_SRUN` with
-   either run); the normal speed's two wait for the pictures' count.
+   **Done** (2026-12-24) with step 7: the four at 8 times and `SCRAMBLE_N1`, `DUR_SWP_N1` (recorded again with each
+   step's pictures) to their recordings' ends, with either run (no routine alone: no x86).
 7. **The pictures' moments of a track** (`app`, `sim`, tools; the measure, no simulation change): a track replayed
    with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
    sun, the ground point with M6e step 6, the shake, the padlock's camera and the drawn poses: steps 2 and 6) comes at

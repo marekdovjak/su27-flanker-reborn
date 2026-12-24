@@ -175,7 +175,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   M6g step 7; its mode has no split) keeps its pictures' moments: what the picture writes for the steps (the sun, the
   ground radar's point, the padlock's camera and the drawn poses: `sim.md` "What the simulation reads from the
   picture") comes at the recording's pictures; past the trace's last step a picture after each step (the frame that
-  reads the track's last record among them).
+  reads the track's last record among them). When the trace has the step field `pictures` (the recorder's, `trace.md`)
+  the pictures the original drew that ran no step come too: before a step's frame as many as its count says, at
+  times spread evenly between the last frame's and this one's and before the next step (the count is recorded, their
+  times are not); the log counts them ("Pictures: <n>, <m> of them put between without a step").
 - `--irregular-pictures <seed>`: before each frame up to two pictures more by chance, each at a time before the next
   step's start (they run no step, only the 128 Hz steps their part has reached): the same trace (`verification.md`
   "The independence of the simulation"). The log counts the pictures.

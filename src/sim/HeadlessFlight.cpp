@@ -591,6 +591,9 @@ struct FlightRun::Parts
     Line joystickDevice;
     Line joystickCalibration;
     std::span<int64_t> stepTimes;
+    // The clock trace's pictures (its step field pictures, the recorder's): before each step's frame, the pictures
+    // drawn since the trace began; empty without the field.
+    std::span<uint32_t> stepPictures;
     Made<GroundStore> groundStore; // before the world: it outlives the world's objects in it
     Made<AiStore> aiStore;         // the same
     Made<TrailStore> trailStore;   // the same
@@ -1072,10 +1075,27 @@ bool FlightRun::open()
             p.failed();
             return false;
         }
+        // Each step's count of pictures too, when the trace has it (the original's pictures that ran no step).
+        const std::optional<size_t> picturesField = p.clockTrace->stepFields().find("pictures");
+        if (picturesField)
+        {
+            p.stepPictures = array<uint32_t>(host, count);
+            if (p.stepPictures.size() != count)
+            {
+                logNoMemory(host);
+                p.failed();
+                return false;
+            }
+        }
         size_t at = 0;
         for (data::TraceCursor cursor = p.clockTrace->steps(); at < count && cursor.next(step); ++at)
         {
             p.stepTimes[at] = data::traceValue(field, step.values).asInt();
+            if (picturesField)
+            {
+                p.stepPictures[at] = static_cast<uint32_t>(
+                    data::traceValue(p.clockTrace->stepFields().field(*picturesField), step.values).asInt());
+            }
         }
     }
 
@@ -1287,8 +1307,8 @@ bool FlightRun::headlessFrame()
         return false;
     }
     FrameClock& time = world.frameClock;
-    const int64_t frameTime = run.done >= p.stepTimes.size() ? time.firstMsOfStep(core::x86::add(world.clock, 1u))
-                                                              : p.stepTimes[run.done];
+    const int64_t frameTime =
+        run.done >= p.stepTimes.size() ? time.firstMsOfStep(core::x86::add(world.clock, 1u)) : p.stepTimes[run.done];
     if (setup.irregularPictures >= 0)
     {
         // Up to two pictures before it, each at a time before the next step's start.
@@ -1306,6 +1326,35 @@ bool FlightRun::headlessFrame()
             if (extraEnd != FrameEnd::Going)
             {
                 break;
+            }
+            p.emptyPictures += run.done == stepsBefore ? 1u : 0u;
+            run.frameStarts();
+            world.beginFrame();
+        }
+    }
+    // The clock trace's pictures that ran no step before this frame: each at a time between the last frame's and this
+    // one's, spread evenly and before the next step's start (the recording holds their count, not their times). The
+    // pictures before the first step's count the load's first picture, which this program's first picture is.
+    const uint32_t picturesBefore = run.done == 0                      ? 1u
+                                    : run.done < p.stepPictures.size() ? p.stepPictures[run.done - 1] + 1u
+                                                                       : 0u;
+    if (run.done < p.stepPictures.size() && p.stepPictures[run.done] > picturesBefore)
+    {
+        const uint32_t between = p.stepPictures[run.done] - picturesBefore;
+        const int64_t from = time.timeMs;
+        const int64_t before = time.firstMsOfStep(core::x86::add(world.clock, 1u)) - 1;
+        for (uint32_t k = 1; k <= between; ++k)
+        {
+            int64_t at = from + (frameTime - from) * static_cast<int64_t>(k) / static_cast<int64_t>(between + 1);
+            at = at > before ? before : at;
+            at = at < time.timeMs ? time.timeMs : at;
+            const uint32_t stepsBefore = run.done;
+            ++p.pictures;
+            const FrameEnd emptyEnd = world.runSteps(at - time.timeMs, &run);
+            p.picture(emptyEnd);
+            if (p.frameEnded(emptyEnd))
+            {
+                return false;
             }
             p.emptyPictures += run.done == stepsBefore ? 1u : 0u;
             run.frameStarts();
