@@ -1,9 +1,41 @@
 #include "render/modern/OverlayLayout.h"
 
-#include <algorithm>
-
 namespace reborn::render::modern
 {
+
+namespace
+{
+
+// A few items sorted in place (no <algorithm> in the portable libraries: architecture.md "The language and the
+// rules of the code").
+template <typename T, typename Less>
+void sortFew(T* items, size_t count, Less less)
+{
+    for (size_t i = 1; i < count; ++i)
+    {
+        const T item = items[i];
+        size_t k = i;
+        for (; k > 0 && less(item, items[k - 1]); --k)
+        {
+            items[k] = items[k - 1];
+        }
+        items[k] = item;
+    }
+}
+
+template <typename T>
+T lesser(T a, T b)
+{
+    return b < a ? b : a;
+}
+
+template <typename T>
+T greater(T a, T b)
+{
+    return a < b ? b : a;
+}
+
+} // namespace
 
 OverlayMapping overlayMapping(int32_t width, int32_t height)
 {
@@ -27,10 +59,10 @@ bool overlayBox(std::span<const scene::OverlayCorner> corners)
     int32_t y2 = y1;
     for (const scene::OverlayCorner& c : corners)
     {
-        x1 = std::min<int32_t>(x1, c.x);
-        x2 = std::max<int32_t>(x2, c.x);
-        y1 = std::min<int32_t>(y1, c.y);
-        y2 = std::max<int32_t>(y2, c.y);
+        x1 = lesser<int32_t>(x1, c.x);
+        x2 = greater<int32_t>(x2, c.x);
+        y1 = lesser<int32_t>(y1, c.y);
+        y2 = greater<int32_t>(y2, c.y);
     }
     for (size_t i = 0; i < corners.size(); ++i)
     {
@@ -65,7 +97,7 @@ size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
     constexpr size_t kMaxHeights = kMaxSides + kMaxSides * (kMaxSides - 1) / 2; // the corners' and the crossings'
     std::array<float, kMaxHeights> heights{};
     size_t heightCount = 0;
-    const size_t n = std::min(corners.size(), kMaxSides);
+    const size_t n = lesser(corners.size(), kMaxSides);
     for (size_t i = 0; i < n; ++i)
     {
         const scene::OverlayCorner& a = corners[i];
@@ -98,15 +130,15 @@ size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
             }
             // a.x + (y - a.top - 0.5) a.slope = b.x + (y - b.top - 0.5) b.slope
             const float y = (b.x - b.slope * (b.top + 0.5f) - a.x + a.slope * (a.top + 0.5f)) / (a.slope - b.slope);
-            const float from = std::max(a.top, b.top) + 0.5f;
-            const float to = std::min(a.bottom, b.bottom) - 0.5f;
+            const float from = greater(a.top, b.top) + 0.5f;
+            const float to = lesser(a.bottom, b.bottom) - 0.5f;
             if (y > from && y < to)
             {
                 heights[heightCount++] = y;
             }
         }
     }
-    std::sort(heights.begin(), heights.begin() + static_cast<std::ptrdiff_t>(heightCount));
+    sortFew(heights.data(), heightCount, [](float a, float b) { return a < b; });
     size_t count = 0;
     for (size_t h = 0; h + 1 < heightCount; ++h)
     {
@@ -126,7 +158,7 @@ size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
                 active[activeCount++] = &sides[i];
             }
         }
-        std::sort(active.begin(), active.begin() + static_cast<std::ptrdiff_t>(activeCount),
+        sortFew(active.data(), activeCount,
                   [&](const Side* a, const Side* b) { return a->at(middle) < b->at(middle); });
         for (size_t i = 0; i + 1 < activeCount && count < out.size(); i += 2)
         {
