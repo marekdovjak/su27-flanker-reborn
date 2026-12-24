@@ -1456,6 +1456,8 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    flags `0x8`). Checked: `AIRSHOW2` whole; x86. Docs: `sim.md` "AI aircraft".
 4. **An AI aircraft's destroyed dive** (`sim`, mode 10): `DUR_ASHP`'s speed at 2,368, the same at both speeds in the
    original. Checked: `DUR_ASHP`, `DUR_ASHP_N1` to their cut; x86. Docs: `sim.md`, `weapons.md`.
+   **Done** (2026-12-24): below the height 0 the band of the largest speeds is negative and the words before the
+   table are read (`belowMaxSpeeds`); both to their cut, 3,754 (the routine does not stand alone: no x86).
 5. **The player at rest after its flight's end** (`sim`, `flight-model`): the step its cockpit word changes, the
    pressure per mass and the controls a step later in the original (`6DONE` 11,096, `SPEED` 14,806). Checked: `6DONE`
    whole, `SPEED` to its pair's 14,807. Docs: `sim.md` "The flight's end", `flight-model.md`.

@@ -613,7 +613,8 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   M6g's steps since (each **verified** with its flights; the table below holds what is left): with step 1 (the
   player's record without a player) the 16 tracks that place no player agree, 15 to their recordings' ends
   (`CB1-0600`, `CB1-1000`, `CB_MB1-0600`, `CB_MB1-1000`, `CB_MB1-1400`, `GAISAVEM`, `INCAP`, `SM_MB1-1400`, `TB1-0600`,
-  `TB1-1000`, `TB1-1400`, `TB1-2200`, `TB_MB1-0600`, `TB_MB1-1000`, `TB_MB1-1400`) and `DUR_RWY` to its pair's 3,583.
+  `TB1-1000`, `TB1-1400`, `TB1-2200`, `TB_MB1-0600`, `TB_MB1-1000`, `TB_MB1-1400`) and `DUR_RWY` to its pair's 3,583;
+  with step 4 (an AI aircraft's largest speed below the height 0) `DUR_ASHP` and `DUR_ASHP_N1` to their cut, 3,754.
   The others, each's first difference (the step, the field, the object's id; "steps" the recorded of the track's):
 
 | Flight | Folder | Mode | Steps | The pair | This program's first difference |
@@ -622,7 +623,6 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `AIRSHOW2` | FLYING | `FM11` | 7,847 | the same | 192 `ai.switches.on` (id 2) |
 | `ALTTES` | FLYING | `FM11` | 14,234 | apart from 7,287 | none to 7,287 |
 | `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | none to the cut; `fc.point*` left out from 5,538 |
-| `DUR_ASHP` | ANTISHIP | `FM11` | 3,754 of 25,853 | the same | 2,368 `speed` (id 63) |
 | `DUR_GATK` | Ground attack | `FM11` | 3,425 of 17,515 | the same | none to the cut; `fc.point*` left out from 1,812 |
 | `DUR_RWY` | RUNWAY | `FM11` | 5,804 of 23,178 | apart from 3,583 | none to 3,583 |
 | `DUR_SWP` | SWEEP | `FM11` | 3,558 of 15,444 | the same | 3,381 `position.x` (id 665) |
@@ -663,7 +663,9 @@ The first differences by their system (**verified** where said, else read from t
   (`player.cockpit` `0x580F` to `0xD00F`); the original's pressure per mass is 0 for a step and its controls keep their
   last values a step more, this program's not; `SPEED`'s two runs part there by a step too.
 - **An AI aircraft in its destroyed dive** (1: `DUR_ASHP`, id 63, mode 10): its speed 440 against this program's 444
-  from step 2,368; the same at both speeds in the original.
+  from step 2,368; the same at both speeds in the original. **Verified** 2026-12-24 (M6g step 4): diving into the sea
+  it is below the height 0 there, its band of the largest speeds -1, and the original reads the word before the
+  type's table (0); this program held the band at 0 (`sim.md` "AI aircraft"). With that both agree to their cut.
 - **An AI wingman's wheel brakes** (1: `AIRSHOW2`, id 2, in formation (mode 4) on the runway, phase 3): at step 192 the
   original lets its wheel brakes go (the switch `0x100` off, its AI flags `0x8` on), this program keeps them.
 - **The look angles of a track** (1: `SOS`): at step 2,256, the track's grave key pressed and its controls' bit `0x20`

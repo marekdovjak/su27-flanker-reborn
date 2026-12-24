@@ -893,7 +893,9 @@ targets (M6b step 7), the AWACS, a tail gunner and the radio's calls (M6b step 8
   and joins (flight flags 1 and 2 on, `0x20` off).
 - **The step** (the 1/16 s): every 16th step's start (`slowIn` 0) the speed's limits by the height: the least from the
   ground's (the smaller of the rotation's and the approach's speed) at height `0x100`, linear to `0x500`, then toward
-  the type's least speed up to `0x4000`; the most from the 8 bands of the type's largest speeds (`>> 16` of the height);
+  the type's least speed up to `0x4000`; the most from the 8 bands of the type's largest speeds (`>> 16` of the height;
+  below the height 0 the band is negative and the original reads the words before the table, another type's speeds or
+  zeros: a destroyed aircraft's dive into the sea, `DUR_ASHP`'s at 2,368, **verified** 2026-12-24 by it to its cut);
   the fuel less 1 (above 8), 4 more with the afterburner. Then the velocity along the nose at the speed, the steps it
   only flies on (none yet), and every 16th step the slow part: the reaction time `0x10 << skill shift`; short of fuel
   (below 10) the radio's call and to the route's last point; the air data at its height (`>> 5`, 20,000 at most): Mach, the indicated speed

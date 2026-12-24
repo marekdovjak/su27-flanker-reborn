@@ -188,6 +188,10 @@ TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
     CHECK(tables.engineNozzles[1].x == -371);
     CHECK(tables.engineNozzles[1].y == -32);
     CHECK(tables.engineNozzles[1].z == 74);
+    // The words before an AI's largest speeds, which a height below 0 reads: the Su-27's table is the first of the
+    // run (zeros before it), the fifth type's lies after the sixth's.
+    CHECK(tables.aircraftTypes[0].ai.belowMaxSpeeds[7] == 0);
+    CHECK(tables.aircraftTypes[4].ai.belowMaxSpeeds == tables.aircraftTypes[5].ai.maxSpeeds);
     CHECK_FALSE(tables.weaponTypes[0].present);
     CHECK(tables.weaponTypes[1].present); // the gun
     CHECK(tables.weaponTypes[1].kind == 0x100u);
