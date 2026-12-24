@@ -760,6 +760,8 @@ void FlightPictures::picture(sim::World& world)
         const uint64_t before = timed ? host_.ticks() : 0;
         scene::buildOverlay(*overlay_, start, *overlayData_, scene_->cockpitPictures, scene_->views,
                             scene_->cockpitShown, world);
+        // The radar screen's camera as this picture's overlay placed it (before, the snapshot held the last one's).
+        scene_->takeScreenCamera();
         if (drawn)
         {
             drawOverlay(raster);

@@ -437,11 +437,10 @@ the split 0.
   2026-12-22: the world's picture of all 166 the same pixel for pixel, the final pictures of the outside views and of
   the views F3 and F6 too; the cockpit views' since 2026-12-23 (M6e step 6) but the 2 pixels at the panel's left edge,
   and `PINPOINT`'s 1,455 at most where its radar screen's camera draws the world (M6e step 6: every colour and every
-  primitive of it the original's). Its cause (**verified** 2026-12-24, M6e step 9): the original's radar camera
-  stands where the next step puts the player and points along the next step's direction, the rest of its picture is
-  the step's (`scene.md` "The radar screen", "Its camera's picture"): this program's picture of step N + 1 gives that
-  box of frame N pixel for pixel in 9 of the 11 frames, 12 and 34 pixels in the other two. A matter of the time loop
-  and the drawn poses (`sim`), the rest of M6e step 9; the ratchet stays 1,455 until then.
+  primitive of it the original's). Its cause (**verified** 2026-12-24, M6e step 9): the frame's snapshot took the
+  radar camera before the picture's overlay placed it, so the box showed the picture before's camera (`scene.md` "The
+  radar screen", "Its camera's picture"); with this picture's camera the box of 8 of the 11 frames is the original's
+  pixel for pixel, 12, 6 and 32 pixels in the other three, and the ratchet is 34 (with the panel's 2).
 - **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
   `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
   of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
