@@ -655,9 +655,12 @@ The first differences by their system (**verified** where said, else read from t
   `SHIP1`'s and `T_DSHIP`'s; with the six `fc.point*` fields left out from there all 10 agree to their recordings' ends.
 - **A missile's place by a unit** (4: `SCRAMBLE`, `TB_SRUN`, `DUR_SWP`, `SM_MB1-0600`): every one a missile of weapon
   type 3 (kind 63) in flight, its `x` 1 or 2 apart, where the original's own runs also part a few steps later (`SCRAMBLE`
-  and `TB_SRUN` at 8 times, `DUR_SWP` at both speeds). **Guess**: an infrared seeker's sun, which the picture sets
-  every 9th picture (`sim.md` "What the simulation reads from the picture", `GENERAL5`); against it, `SCRAMBLE`'s two
-  runs at the normal speed agree with each other and differ from this program at 3,312 all the same.
+  and `TB_SRUN` at 8 times, `DUR_SWP` at both speeds). **Verified** 2026-12-24 (M6g step 6): an infrared missile that
+  took the sun flies along the sun's direction, which the picture refreshes every 9th picture (`sim.md` "What the
+  simulation reads from the picture"); flown with the recording's frames (a trial of `--clock-from` for `--play`)
+  all four agree with run a to their recordings' ends, `SCRAMBLE` and `TB_SRUN` with run b by b's frames too. At the
+  normal speed (`SCRAMBLE_N1`, `DUR_SWP_N1`) the original also draws pictures that run no step, which no recording
+  holds: with the steps' frames alone they still part a step later (3,313; 3,425). M6g step 7.
 - **The player at rest after its flight's end** (2: `6DONE`, `SPEED`): stopped on the ground, its cockpit word changing
   (`player.cockpit` `0x580F` to `0xD00F`); the original's pressure per mass is 0 for a step and its controls keep their
   last values a step more, this program's not; `SPEED`'s two runs part there by a step too. **Verified** 2026-12-24

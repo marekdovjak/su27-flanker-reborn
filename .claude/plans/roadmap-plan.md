@@ -1466,6 +1466,15 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
 6. **The missile of weapon type 3** (`sim`): its place a unit off (`SCRAMBLE_N1` 3,312 with the pair the same,
    `DUR_SWP` 3,381, `TB_SRUN` 15,201, `SM_MB1-0600` 5,634): read whether the seeker's sun (the picture's) or its own
    step. Checked: `SCRAMBLE_N1` whole, the others to their pairs' steps; x86. Docs: `weapons.md`.
+   **Waits for step 7** (read and measured 2026-12-24): the sun. Each is an infrared missile that took the sun
+   (`kAtSun`): it flies along the sun's direction, which the picture refreshes every 9th picture; at 8 times the
+   original draws a picture every two steps or so, headless one after each step, so the refresh comes at other steps.
+   With the recording's frames (a trial of `--clock-from` for `--play`, not kept) `SCRAMBLE`, `DUR_SWP`, `TB_SRUN` and
+   `SM_MB1-0600` agree with run a to their recordings' ends, and `SCRAMBLE` and `TB_SRUN` with run b by b's frames
+   too: their pairs part by the same refresh. At the normal speed `SCRAMBLE_N1` and `DUR_SWP_N1` still part, a step
+   later (3,313; 3,425): the original draws pictures that run no step there, which the recording does not hold, and
+   they count for the refresh. Needed: step 7's `--clock-from` for `--play` (the 8 times flights), and for the normal
+   speed a recording that holds each step's count of pictures (the harness, a new recording: Marek's yes).
 7. **The pictures' moments of a track** (`app`, `sim`, tools; the measure, no simulation change): a track replayed
    with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
    sun, the ground point with M6e step 6, the shake, the padlock's camera and the drawn poses: steps 2 and 6) comes at
