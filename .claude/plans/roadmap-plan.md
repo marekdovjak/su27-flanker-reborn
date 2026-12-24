@@ -1327,7 +1327,8 @@ The steps:
    release once M6c step 5 is in. Docs: `frames.md`, `verification.md`.
    **In part** (2026-12-24): `AIR6`, `GATTACK4`, `SHIP1_LIVE-clock` 0 / 2, `SHIP1_LIVE-ship` 9 / 9 (classic smooth too); the 2 a panel's edge the original never draws; modern `until`s past the release.
    **Done** (2026-12-24): the radar screen's camera, the picture's own (the snapshot took the last one's); `PINPOINT` 1,455 → 34.
-   **Left**: the modern shares past the `until`s: causes first (`CAS_1-outside`, `GATTACK1-outside`, `CAS_1`'s smoke from 1,520, `GATTACK1`'s grey polygon in the tower view at 2,160).
+   **Done** (2026-12-24): the modern radar screen's patch and its camera (no dots, the cells' objects), a model's faces by its side, the eye in the smoke; every fall past the `until`s named (`verification.md`).
+   **Left**: the `until`s, by Marek's choice on the status line's and the world's ratchets (`decisions.md` "Waiting for Marek").
 10. **Everywhere, and the phones' budget**, as M6c step 10.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
     pictures); left: the phones, the Mac, the Windows part's run.
