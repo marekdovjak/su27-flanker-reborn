@@ -811,6 +811,16 @@ five-cornered patch at the top (`0x43`), the grid of thirds (`0x4C`); then in th
 right, a number at the top left, the marker glyph at the marker's place (14-bit fractions of the half box), a square of
 ±20 in the middle, the marker's place on the top and the left edges, and the marker glyph in the middle.
 
+**What its camera's picture needs** (tried 2026-12-23, parked on the branch `m6e/radar-camera-wip`; **planned**): the
+camera's own ground styles of each look and its colour ramps (`data.md`), the terrain alone through that camera (its
+chain is the terrain, so no sky, no sun and none of the object list), the tile tree's own branch (the tiles around the
+centre its drawing gives, the focus the way to it from the eye, one ring below 5,000 m and two above, every level's
+reach 0x5DC) and a second pass of the modern renderer over the screen's box. Measured against `PINPOINT`'s frames, the
+camera's 222 primitives come out in the original's order with its colours and patterns, and its terrain's vertices
+within a pixel or two: the reference's lie about 0.2 % further from the picture's centre, which the scale of its
+corners does not explain (the ratio is not constant), so the depth or a tile's transform precision is where to look
+next.
+
 **The scope** (ЗЕМЛЯ, the radar searching): the ground point's angles computed first, its distance `>> 15` as the
 frame's number, its place on the scope as the marker; beyond the scope's half width the marker goes to that edge and
 the picture is dropped (the original's slip, kept: beyond the top or the bottom the marker goes to the opposite edge).
