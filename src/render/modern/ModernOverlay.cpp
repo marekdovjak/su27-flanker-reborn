@@ -680,6 +680,8 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
     case scene::OverlayKind::Picture:
         drawPicture(item);
         break;
+    case scene::OverlayKind::Scene:
+        break; // the radar screen's camera picture: not drawn here yet (M6e step 6)
     }
 }
 

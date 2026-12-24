@@ -2,6 +2,7 @@
 
 #include "core/X86.h"
 #include "scene/Instruments.h"
+#include "scene/RadarScreen.h"
 #include "scene/Scene.h"
 #include "scene/TextFormat.h"
 #include "sim/GroundObjects.h"
@@ -137,6 +138,10 @@ void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& wor
     const OverlayState state = cockpitItemState(views);
     shown.hud = hudInView(state.centreX, state.centreY, state.clip);
     chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
+    // The radar screen's camera takes its rectangle here, as the original takes it when the item says it is visible,
+    // so a shake between two choices leaves it a row behind the screen's own items (scene.md "The radar screen").
+    shown.instruments.screen.camera.left = add(add(state.centreX, kRadarScreenX), -kRadarScreenHalfX);
+    shown.instruments.screen.camera.top = add(add(state.centreY, kRadarScreenY), -kRadarScreenHalfY);
     views.cockpit.state = static_cast<uint8_t>(views.cockpit.state & ~(kCockpitChooseItems | kCockpitChooseItems2));
     shown.chosenNow = true;
 }

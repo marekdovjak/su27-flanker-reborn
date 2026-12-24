@@ -25,6 +25,7 @@ enum class OverlayKind : uint8_t
     Symbol,  // a one-colour symbol with its hot spot at the place
     Text,    // `count` characters of the font, the top left of the first at the place
     Picture, // an 'I' picture with its hot spot at the place
+    Scene,   // the radar screen's camera picture is drawn here (the snapshot's screen camera; nothing of its own)
 };
 
 // The fonts as the reference frames name them (frames.md "KIND and ITEM": 1 the 8 x 8, 2 the 8 x 16, 3 the status
@@ -266,6 +267,9 @@ public:
     void rectangle(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
     // The polygon of up to kMaxCorners corners (the radar screen's patch at the top).
     void polygon(std::span<const OverlayCorner> corners);
+    // The radar screen's camera picture belongs here: a renderer draws the world through the snapshot's screen camera
+    // into the clip in force, then goes on with the items after it (.claude/docs/scene.md "The radar screen").
+    void scene();
     void symbol(std::span<uint8_t> bytes, int32_t x, int32_t y);
     // `count` characters; the item keeps the first kMaxText of them.
     void text(int32_t x, int32_t y, std::span<const char> characters, int32_t count);

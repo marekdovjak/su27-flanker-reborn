@@ -46,6 +46,12 @@ constexpr uint8_t kPictureColour = 0x45;
 constexpr uint8_t kPatchColour = 0x43;
 constexpr uint8_t kGridColour = 0x4C;
 
+// The two camera pictures' half widths, the TV's distance and the shift of a distance (the original's).
+constexpr int32_t kTvHalfWidth = 100;
+constexpr int32_t kScopeHalfWidth = 400;
+constexpr int32_t kTvDistance = 0xC80;
+constexpr int32_t kTvDistanceShift = 7;
+
 constexpr int32_t kZoomLeast = 3;
 constexpr int32_t kZoomMost = 8;
 constexpr int32_t kZoomLeastNav = 4;
@@ -145,6 +151,14 @@ private:
         list_.line(x2, y2, x2, y1);
     }
     void frame(uint32_t flags);
+    // The camera's corners for a half width (the original's setCameraCorners): across +-half, up by the rectangle's
+    // aspect and the screen's, at the distance.
+    void cameraCorners(int32_t half, int32_t distance);
+    // The camera placed and its scene asked for: the background in the picture's colour, then the marker the
+    // renderers draw its world at.
+    void cameraPicture(const core::fixed::Vector3i& at, const core::fixed::Vector3s& forward,
+                       const core::fixed::Vector3s& up, uint32_t look, const core::fixed::Vector3s& keptUp,
+                       const core::fixed::Vector3i& centre, int32_t shift, bool scope);
     void contact(int32_t marks, int32_t x, int32_t y, int32_t heading);
     void drawMap(uint32_t parts, uint32_t frameFlags, bool ahead);
     void drawScope();
@@ -226,6 +240,34 @@ void ScreenDraw::frame(uint32_t flags)
     {
         symbol(9, 0, 0);
     }
+}
+
+void ScreenDraw::cameraCorners(int32_t half, int32_t distance)
+{
+    int32_t up = mulDivInt(half, kRadarScreenCameraHeight, kRadarScreenCameraWidth);
+    up = mulDivInt(up, data_.screenAspect[1], data_.screenAspect[0]);
+    RadarScreenCamera& camera = state_.camera;
+    camera.cornerLeft = short16(neg(half));
+    camera.cornerTop = short16(neg(up));
+    camera.cornerRight = short16(half);
+    camera.cornerBottom = short16(up);
+    camera.cornerDistance = short16(distance < 1 ? -1 : distance);
+}
+
+void ScreenDraw::cameraPicture(const Vector3i& at, const core::fixed::Vector3s& forward,
+                               const core::fixed::Vector3s& up, uint32_t look, const core::fixed::Vector3s& keptUp,
+                               const Vector3i& centre, int32_t shift, bool scope)
+{
+    RadarScreenCamera& camera = state_.camera;
+    camera.pose.axes = core::fixed::lookAlong(forward, up, look, keptUp);
+    camera.pose.position = at;
+    camera.distanceShift = short16(shift);
+    camera.centre = centre;
+    camera.scope = scope;
+    camera.drawn = true;
+    // The camera's own background, then its world: a renderer draws it at the marker, inside the clip in force.
+    frame(kFramePicture);
+    list_.scene();
 }
 
 // RadarScreen::drawContact: the glyph by the marks' low three bits; with a heading a line from 4 pixels out along it
@@ -436,6 +478,16 @@ void ScreenDraw::drawScope()
     {
         state_.markerY = neg(divFrac14(up, in_.scopeHalfY));
     }
+    if ((flags & kFramePlain) == 0)
+    {
+        // Above the ground point at a quarter of its distance, looking down with the player's nose reversed as its up
+        // (the original's slip, kept: the camera's y is that quarter, the point's own y only its terrain's centre).
+        cameraCorners(kScopeHalfWidth, t_.scopeDistances[step]);
+        const core::fixed::Vector3s nose{short16(neg(in_.noseUp.x)), short16(neg(in_.noseUp.y)),
+                                         short16(neg(in_.noseUp.z))};
+        cameraPicture(Vector3i{in_.point.x, quarter, in_.point.z}, core::fixed::Vector3s{0, -0x4000, 0}, nose, 0xFF,
+                      nose, in_.point, add(sub(3, in_.groundStep), 5), true);
+    }
     frame(flags);
 }
 
@@ -457,8 +509,11 @@ void ScreenDraw::drawTv()
     if (in_.tvPicture)
     {
         flags = in_.groundTargetHeld ? (kFrameSquare | kFrameEdgeMarks) : (kFrameEdgeMarks | kFrameCentre);
-        // The camera's own background, which its picture is drawn over.
-        frame(kFramePicture);
+        // At the player, looking along the fire control's direction (not normalised: the original's look flags 6),
+        // its terrain centred on the aim point.
+        cameraCorners(kTvHalfWidth, kTvDistance);
+        cameraPicture(in_.position, in_.direction, core::fixed::Vector3s{0, -0x4000, 0}, 6, state_.camera.pose.axes.axis[1],
+                      in_.aimPoint, kTvDistanceShift, false);
     }
     frame(flags);
 }
@@ -466,6 +521,7 @@ void ScreenDraw::drawTv()
 void ScreenDraw::draw()
 {
     contacts_ = in_.contacts;
+    state_.camera.drawn = false;
     bool ahead = true;
     uint32_t parts = kMapEmitters;
     uint32_t frameFlags = kFramePlain | kFrameGrid | kFrameScale;
@@ -602,6 +658,9 @@ RadarScreenInputs radarScreenInputs(const sim::World& world, const OverlayData& 
     in.pointElevation = f.pointElevation;
     in.scopeHalfX = world.game.weapons.radar.groundHalfWidth;
     in.scopeHalfY = world.game.weapons.radar.groundHalfHeight;
+    in.direction = f.direction;
+    in.aimPoint = f.aimPoint;
+    in.noseUp = p.pose.axes.axis[0];
     in.tvPicture = f.lineOfSight != 0;
     in.groundTargetHeld = f.groundTarget.get() != nullptr;
     in.contactCount = f.contactCount;

@@ -2,6 +2,7 @@
 // folder given to CMake as REBORN_GAME_DIR; without it the case says so and passes): the heading-up map's setup and its
 // transform of a world point (.claude/docs/scene.md "The radar screen"). The screen's items are compared by
 // InstrumentsOriginalTests.cpp.
+#include "render/classic/Camera.h"
 #include "scene/RadarScreen.h"
 #include "sim/GameData.h"
 #include "unit/fsimcode/OriginalImage.h"
@@ -112,6 +113,18 @@ public:
         }
         loaded = true;
         return true;
+    }
+
+    template <typename T>
+    T at(uint32_t address)
+    {
+        T value{};
+        const uint8_t* const from = image.bytesAt(address);
+        for (size_t i = 0; i < sizeof(T); ++i)
+        {
+            reinterpret_cast<uint8_t*>(&value)[i] = from[i];
+        }
+        return value;
     }
 
     template <typename T>

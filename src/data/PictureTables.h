@@ -22,6 +22,12 @@ inline constexpr uint32_t kDefaultBrightnessAddress = 0x464838;   // 16 brightne
 inline constexpr uint32_t kDefaultRampsAddress = 0x464858;        // 16 ramps (8 bits)
 inline constexpr uint32_t kDotSymbolsAddress = 0x4658A8;          // 8 addresses of symbols
 inline constexpr uint32_t kFillPatternsAddress = 0x465EA8;        // the fill patterns, 8 bytes each
+// The radar screen's camera has its own tables (`scene.md` "The radar screen"): the ground polygons' styles of each of
+// its two looks and the colour ramps it draws with; its sky's bands and its meshes' styles are none (it draws only the
+// terrain) and its brightnesses are the view's.
+inline constexpr uint32_t kTvGroundStylesAddress = 0x4646B0;    // the TV picture's
+inline constexpr uint32_t kScopeGroundStylesAddress = 0x464718; // the ground radar's scope's
+inline constexpr uint32_t kRadarColourRampsAddress = 0x4646F8;  // the ramps of both
 inline constexpr uint32_t kShadowPatternAddress = 0x465EE8;       // the shadow's pattern: one of the fill patterns
 inline constexpr uint32_t kDefaultModelColoursAddress = 0x465E20; // 64 colour words (16 bits)
 inline constexpr uint32_t kGroundDotPointsAddress = 0x462A90;     // the ground's dots: 24 points of two coordinates
@@ -145,6 +151,10 @@ struct PictureTables
     std::array<GroundStyleRecord, kGroundStyles> groundStyles{};
     std::array<MeshStyleRecord, kMeshStyles> meshStyles{};
     std::array<uint8_t, kColourRamps> colourRamps{}; // a colour's ramp (its low 5 bits) to the ramp drawn
+    // The radar screen's camera's own (see the addresses above).
+    std::array<GroundStyleRecord, kGroundStyles> tvGroundStyles{};
+    std::array<GroundStyleRecord, kGroundStyles> scopeGroundStyles{};
+    std::array<uint8_t, kColourRamps> radarColourRamps{};
     std::array<int16_t, kDefaultColours> defaultBrightness{};
     std::array<uint8_t, kDefaultColours> defaultRamps{};
     std::array<DotSymbolBytes, kDotSymbols> dotSymbols{};
