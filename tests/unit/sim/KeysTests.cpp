@@ -8,7 +8,9 @@
 
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <new>
+#include <span>
 
 using namespace reborn;
 using namespace reborn::sim;
@@ -486,6 +488,85 @@ TEST_CASE("track: the records at their clock, their keys and controls, the fligh
     CHECK(world.flightEnd == kFlightTrackEnded);
     CHECK(world.clock == 1003u);
     CHECK_FALSE(world.track.playing());
+}
+
+TEST_CASE("track written: the keys read before a step but the time's own, the controls at its start, played back")
+{
+    // A sink of the track's bytes.
+    class Bytes final : public data::TraceSink
+    {
+    public:
+        bool write(std::span<const uint8_t> bytes) override
+        {
+            for (const uint8_t b : bytes)
+            {
+                data[size++] = b;
+            }
+            return true;
+        }
+        std::array<uint8_t, 256> data{};
+        size_t size = 0;
+    };
+    static Bytes bytes;
+    bytes.size = 0;
+    data::TrackStepWriter writer;
+    writer.begin(bytes);
+    World& world = freshWorld();
+    world.recorder = &writer;
+    const auto give = [&world](std::initializer_list<uint8_t> keys)
+    {
+        for (const uint8_t key : keys)
+        {
+            world.keyQueue.push(key);
+        }
+        world.readKeys();
+    };
+    // Before step 0: S alone (the pause: not written, its let go written), F (the flaps).
+    give({kKeyS, up(kKeyS), kKeyF, up(kKeyF)});
+    REQUIRE(world.step());
+    // Before step 1: Ctrl with A (the time accelerated: not written, its let go written), T (not written), S (the
+    // sound key: written), then Page Up (the throttle's detent).
+    give({kKeyCtrl, kKeyA, kKeyT, up(kKeyA), kKeyS, up(kKeyS), up(kKeyCtrl), kKeyPageUp, up(kKeyPageUp)});
+    REQUIRE(world.step());
+    REQUIRE(world.step());
+    CHECK(world.input.throttle == 0x333);
+    CHECK(world.player.switches.on == Switches::kFlaps);
+    CHECK(writer.recordsWritten() == 2);
+    CHECK(writer.stepsEnded() == 3);
+
+    data::TrackSteps steps;
+    REQUIRE(steps.open(std::span<const uint8_t>(bytes.data.data(), bytes.size), 0) == data::TrackError::None);
+    data::TrackCursor cursor = steps.records();
+    data::TrackRecord record;
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 0);
+    REQUIRE(record.keyCount == 3);
+    CHECK(record.keys[0] == up(kKeyS));
+    CHECK(record.keys[1] == kKeyF);
+    CHECK(record.keys[2] == up(kKeyF));
+    CHECK(record.controlsMask == 0);
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 1);
+    const std::array<uint8_t, 7> written{kKeyCtrl,     up(kKeyA),  kKeyS,         up(kKeyS),
+                                         up(kKeyCtrl), kKeyPageUp, up(kKeyPageUp)};
+    REQUIRE(record.keyCount == written.size());
+    for (size_t i = 0; i < written.size(); ++i)
+    {
+        CHECK(record.keys[i] == written[i]);
+    }
+    CHECK(record.controlsMask == 0x20);
+    CHECK(record.controls[5] == 0x333);
+    CHECK_FALSE(cursor.next(record));
+
+    // Played: the flaps at step 0, the throttle from step 1; the track ends in step 1, its last record's.
+    World& played = freshWorld();
+    played.track.begin(steps, played.clock);
+    REQUIRE(played.step());
+    CHECK(played.player.switches.on == Switches::kFlaps);
+    CHECK(played.input.throttle == 0);
+    CHECK_FALSE(played.step());
+    CHECK(played.input.throttle == 0x333); // Page Up's own; the record's controls not given: the step does not run
+    CHECK(played.flightEnd == kFlightTrackEnded);
 }
 
 TEST_CASE("track: a record of the controls without its written bits ends it after its keys")

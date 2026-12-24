@@ -712,6 +712,14 @@ void World::readKeys()
         {
             trackViewKeysDropped = true;
         }
+        // A track being written takes every key before it is handled but three pressed (their let go are taken): S
+        // (the pause) without the view modifiers, A (the time accelerated) and T (the trims cleared) with them
+        // (mission.md "Writing a track").
+        if (recorder != nullptr && !track.playing() &&
+            ((keys.modifiers & kModCommand) != 0 ? key != kKeyA && key != kKeyT : key != kKeyS))
+        {
+            recorder->key(key);
+        }
         handleKey(key);
     }
 }
@@ -764,6 +772,12 @@ bool World::step()
     else if (player.health > 0 && (player.cockpit & kCockpitEjected) == 0)
     {
         input.updateTrims();
+    }
+    if (recorder != nullptr)
+    {
+        recorder->controls({static_cast<int16_t>(input.keys), static_cast<int16_t>(input.buttons), input.pitch,
+                            input.roll, input.rudder, input.throttle},
+                           input.lookAzimuth, input.lookElevation);
     }
     events.runDue(*this);
     if (version > data::MissionVersion::FM12)
@@ -854,6 +868,10 @@ bool World::step()
     const int16_t subSteps = rates.flightModelSubSteps;
     fmStepsLeft = static_cast<int16_t>(fmStepsLeft + subSteps);
     clock = x86::add(clock, 1u);
+    if (recorder != nullptr)
+    {
+        recorder->stepEnd();
+    }
     fmStepsDue = static_cast<int16_t>(subSteps - split);
     fmStepsLeft = static_cast<int16_t>(fmStepsLeft - fmStepsDue);
     if (version > data::MissionVersion::FM12)

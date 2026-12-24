@@ -102,4 +102,42 @@ bool userFolder(const Options& options, std::string& folder)
     return true;
 }
 
+bool trackPathFor(const Options& options, std::string_view flightPath, std::string& path)
+{
+    std::string user;
+    if (!userFolder(options, user))
+    {
+        return false;
+    }
+    const std::string folder = pathIn(user, "tracks");
+    if (!platform::makeFolder(folder.c_str()))
+    {
+        platform::log((folder + ": the folder of the tracks cannot be made (" + platform::lastError() + ")").c_str());
+        return false;
+    }
+    std::string_view name = flightPath;
+    const size_t slash = name.find_last_of("/\\");
+    if (slash != std::string_view::npos)
+    {
+        name = name.substr(slash + 1);
+    }
+    const size_t dot = name.find_last_of('.');
+    if (dot != std::string_view::npos && dot != 0)
+    {
+        name = name.substr(0, dot);
+    }
+    for (uint32_t number = 1; number < 100000; ++number)
+    {
+        const std::string candidate = pathIn(folder, std::string(name) + "-" + std::to_string(number) + ".TRK");
+        platform::InputFile file;
+        if (!file.open(candidate.c_str()))
+        {
+            path = candidate;
+            return true;
+        }
+    }
+    platform::log((folder + ": no free name for the track of " + std::string(name)).c_str());
+    return false;
+}
+
 } // namespace reborn::app

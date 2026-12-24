@@ -1502,6 +1502,8 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
     forced 0) to the same trace as the flight's own. Checked: units of the writer (every record kind, steps of 255
     and more), `app-window-press`'s flight written and played back headless, its track played by the original.
     Docs: `mission.md`, `sim.md` "A flight in a window", `app.md`, `verification.md` "Record and replay".
+    **Done** (2026-12-24): `data::TrackStepWriter`, `--record`, the setting `record`; `app-window-record`, and
+    `sim-OWN_FTOFF`, `sim-OWN_FREEF` against the original's playing of the same tracks (no routine alone: no x86).
 11. **Everywhere**: the survey's `sim-*` on Linux and the Mac (`tools/check.sh`), a part of them on Symbian
     (`run-flights.sh` with `REBORN_FLIGHTS`; Symbian low-key, left out if it costs). `tools/check-mac.sh` copies the
     whole references' folder each run, now with the survey's 19 GB: copied once and kept there, or the survey's tests
