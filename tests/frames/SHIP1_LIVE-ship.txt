@@ -6,6 +6,8 @@
 # aimed): the world the same but the Udaloy's two dish antennas from step 1,040 (35 to 49 pixels, 357 to 366 at 2,080 to
 # 2,240 zoomed in), whose model reads words past the 55 its unit writes: what the original's draw pool held there
 # (scene.md "The model's state words"); the rest a polygon's point by 1 beyond the two recordings' own noise (1 to 4).
+# 2026-12-24, M6e step 9: those words the pool's next item, the ground's dots, written so: 366 to 9, the rest a
+# polygon's point by 1 at items the two recordings disagree on too.
 args --mission SHIP1.MIS --steps 3200 --seed 1234 --split 0 --keys H@8,NumPad7@400,NumPad7@480,NumPad7@560,NumPad9@640,NumPad9@720,F8@1000,NumPad3@1200,NumPad1@1300,NumPad5@1800,Multiply@2000,Multiply@2010,Multiply@2020,Multiply@2030 --view ship
-allow 366
-allow-final 366
+allow 9
+allow-final 9

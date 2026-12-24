@@ -437,7 +437,11 @@ the split 0.
   2026-12-22: the world's picture of all 166 the same pixel for pixel, the final pictures of the outside views and of
   the views F3 and F6 too; the cockpit views' since 2026-12-23 (M6e step 6) but the 2 pixels at the panel's left edge,
   and `PINPOINT`'s 1,455 at most where its radar screen's camera draws the world (M6e step 6: every colour and every
-  primitive of it the original's, the vertices within a pixel).
+  primitive of it the original's). Its cause (**verified** 2026-12-24, M6e step 9): the original's radar camera
+  stands where the next step puts the player and points along the next step's direction, the rest of its picture is
+  the step's (`scene.md` "The radar screen", "Its camera's picture"): this program's picture of step N + 1 gives that
+  box of frame N pixel for pixel in 9 of the 11 frames, 12 and 34 pixels in the other two. A matter of the time loop
+  and the drawn poses (`sim`), left for Marek; the ratchet stays 1,455.
 - **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
   `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
   of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
@@ -560,7 +564,9 @@ speed, every frame's inputs and pictures (`frames/GATTACK4`, `frames/SHIP1_LIVE-
   pool's leftovers, `scene.md` "The model's state words"; the gun turret and every other antenna the original's). Those
   are their ratchets (`tests/frames/`). Since M6e step 9 (2026-12-24) `GATTACK4` 0 and 2: its 3 pixels at 340 were
   shadows' corners by 1 under a sun the original refreshed at another step (`refreshed`, from the frame's input
-  `camera.flags.step`), its 1 at 380 a polygon's random corner (`random`, as its others).
+  `camera.flags.step`), its 1 at 380 a polygon's random corner (`random`, as its others). `SHIP1_LIVE-ship` 9 and 9:
+  the dish antennae read the draw pool's next item, the ground's dots, written there now (`scene.md` "The model's
+  state words"); its 1 to 9 left a polygon's point by 1 at the items the two recordings disagree on too.
 
 The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`frames/SHIP1_LIVE-map`,
 `frames/SHIP1_LIVE-clock`), both `SHIP1.MIS` flown live as `SHIP1_LIVE`, a frame every 40th step:

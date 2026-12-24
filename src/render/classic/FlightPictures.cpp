@@ -902,6 +902,8 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
     }
     drawWorldInto(world, raster, target_, recorder_, PaintDriver::Software, timed);
     worldItems_ = static_cast<int32_t>(recorder_->primitives().size());
+    const Camera& camera = draw_->camera();
+    worldCamera_ = {camera.view.originX, camera.view.originY, camera.scale, camera.halfWidth, camera.halfHeight};
     for (size_t i = 0; i < target_.size(); ++i)
     {
         world_[i] = target_[i];
@@ -1240,10 +1242,10 @@ bool FlightPictures::frameHead(const sim::World& world, data::FrameWriter& write
     scene::addFrameInputs(*snapshot_, inputs);
     if (withCamera)
     {
-        // The renderer's camera: its scale, half sizes and view centre; the world's primitives.
-        const Camera& camera = draw_->camera();
-        inputs.add("view.centre.x", TraceType::I16, camera.view.originX);
-        inputs.add("view.centre.y", TraceType::I16, camera.view.originY);
+        // The renderer's camera of the 3D world: its scale, half sizes and view centre; the world's primitives.
+        const WorldCamera& camera = worldCamera_;
+        inputs.add("view.centre.x", TraceType::I16, camera.originX);
+        inputs.add("view.centre.y", TraceType::I16, camera.originY);
         inputs.add("camera.scale.x", TraceType::I16, camera.scale.x);
         inputs.add("camera.scale.y", TraceType::I16, camera.scale.y);
         inputs.add("camera.scale.z", TraceType::I16, camera.scale.z);

@@ -86,4 +86,16 @@ None.
 
 ## Waiting for Marek
 
-- Nothing now (2026-12-24).
+- **The radar screen's camera a step ahead** (2026-12-24, M6e step 9): in `PINPOINT` the original's camera picture
+  inside the radar screen is this program's of the next step (0 pixels in 9 of 11 frames), the rest of the frame the
+  step's. Matching it means drawing that camera from the next step's player and fire control, a change in the time
+  loop and the drawn poses (`sim`); until Marek says, `PINPOINT`'s `allow-final` stays 1,455 (`scene.md` "The radar
+  screen").
+- **The draw pool's next item in classic smooth** (2026-12-24, M6e step 9): classic flat now gives a model the words
+  past its own from the pool's next item, as the original (`SHIP1_LIVE-ship` 366 → 9); classic smooth would too, but
+  then `smooth-SHIP1_LIVE-ship`'s fewest colours fall from 184 to 183 (the dish antennae in a colour the picture has
+  already), a ratchet that is only raised, so classic smooth keeps the 0s until Marek says (`scene.md` "The model's
+  state words").
+- **The modern shares after a flight's first release** (2026-12-24, M6e step 9): `CAS_1-outside`, `GATTACK1-outside`
+  and the frames past the `until`s now in `tests/modern/` fall below their flights' ratchets (smoke, a tower view's
+  ground; `verification.md` "The modern picture against classic flat"): ratchets of their own, or the cause first.

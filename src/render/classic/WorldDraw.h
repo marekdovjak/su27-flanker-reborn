@@ -268,6 +268,9 @@ private:
     void drawPlume(const scene::DrawnPlume& plume);
     void drawPuff(const Item& item, Painter& painter);
     void drawModelItem(const ModelItem& item, Painter& painter);
+    // What a model's item holds past its state words when it is drawn: the original's pool's next item (scene.md "The
+    // model's state words"), written where that item is a model's.
+    void writePoolTails();
     void drawModel(const data::ModelShape& shape, const ColourSlots* colours, int32_t lod);
     void drawParts(const data::ModelShape& shape, const data::ModelFace& part, ColourSlots colours);
     void drawNested(const data::ModelShape& shape, const ColourSlots* colours);
