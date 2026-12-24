@@ -1395,6 +1395,26 @@ Done when a joystick flies the aircraft as the original's arithmetic says and it
 the calibration are the original's, classic smooth's primitives are the original's as step 5 checks them and F12
 shows them, and every flight that was whole stays whole.
 
+## R1: the first version for Windows
+
+Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f and g; M6h is not needed). Windows
+11 x64 only; the simulator without the menu (`brief.md`: the original's missions started the way `SU27.EXE` starts
+`FSIM.LBB`); the player's own SCE 1.5 game required, never shipped.
+
+1. **The version**: a number of the program's own (the window's title, `--version`, the log's first line, the trace's
+   head), set in one place by CMake.
+2. **A start without the console**: the game folder asked once in a folder dialog (SDL3's) when none is set, kept in
+   `reborn.ini`; a mission or a track chosen in a file dialog when none is given (`*.MIS`, `*.TRK`), the stand-in for
+   M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.
+3. **The package**: a zip made by one script from the Release build: `reborn.exe`, `SDL3.dll`, a short readme (what
+   the player needs, how to start, the keys, `reborn.ini`, F12, what is not there yet), the licence and the
+   third-party notices (SDL3). The C runtime is linked in (`CMakeLists.txt`), so no redistributable.
+4. **Checked**: the zip unpacked on a clean Windows 11 (Windows Sandbox) with Marek's game, a demo and a New missions
+   track played, a mission flown, F12, the joystick; the whole gate on the build the zip holds. Docs: `app.md`,
+   `build.md`.
+
+Done when Marek takes the zip as the first version.
+
 ## Later, each with its own plan
 
 - M7: macOS, iPadOS, iOS (the remote build on a Mac, ANGLE, touch and gamepad, the data through the Files app).
