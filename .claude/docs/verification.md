@@ -635,8 +635,8 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 - **The pairs**: each pair the same but each step's `time.ms` and, in 15, the ground radar's point from the step its
   runs first part there (the picture writes it, "M6c's references"; in their noise lists); 11 pairs part at a step of
   their own, and those flights are references up to there: the places of hits on the map (`map.hits.hash`: `DUR_RWY`,
-  `KH-35`, `KMGU`, `OFAB-250`, `TB_D2_M1`, `URBACK`, as `ROCKETS`' and `PGM_1`'s, **guess**: the ground as the drawing
-  paged it), an aircraft's kind 0 in one run where the other's is 68, the Su-27's (`ALTTES` the player's for three
+  `KH-35`, `KMGU`, `OFAB-250`, `TB_D2_M1`, `URBACK`, as `ROCKETS`' and `PGM_1`'s, **guess**: a crater's box turned by
+  the heading each run's memory gives it, as **verified** at `KH-35_N1`, `weapons.md` "Hits"), an aircraft's kind 0 in one run where the other's is 68, the Su-27's (`ALTTES` the player's for three
   steps, `MB2_ML` another Su-27's; cause not known), a missile's place by a unit or two (`SCRAMBLE`, `TB_SRUN`; below), the player at rest after its flight's
   end (`SPEED`, below).
 - **At the normal speed** (speed=1, twice each, 443 s): `SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1`, three of the
@@ -655,7 +655,9 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   `MB2_ML_N1` 6,100, `SCRAMBLE_N1` 3,407 and `DUR_SWP_N1` 3,558 (with either run); to the pair's step `URBACK_N1`
   10,205, `TB_D2_M1_N1` 20,648 (with run b to 24,981), `KMGU_N1` 5,106, `DUR_RWY_N1` 3,583, `ALTTES_N1` 7,287 (with run
   b whole), `OFAB-250_N1` 4,172 (with run b whole); and `KH-35_N1`, whose pair is the same, to 6,744: an effect at a
-  hit placed a unit off (its y 0 against the original's 1), the first difference of this program at the normal speed.
+  hit placed a unit off (its y 0 against the original's 1), the first difference of this program at the normal speed:
+  a shell that meets a crater's box in the original, turned by the heading the original's memory gives it (`weapons.md`
+  "Hits", **verified** 2026-12-24), which no program can know; it stays at 6,744.
 - **This program against them** (**verified** 2026-12-24; the tests `sim-<flight>` of `tests/tracks/survey/`, each to
   the step measured): 61 agree with the whole recording (38 tracks whole, 23 to their cut), 6 up to their pair's own
   first difference, and 35 differ before. The 61: `1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `2IFBYSEA`, `73S27`,

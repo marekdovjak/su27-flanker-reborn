@@ -339,6 +339,16 @@ the simulation's generator: z, y, x; ±100 across, ±50 up for a shell, ±100 fo
   of that kind in the map's cell at the source (not at the point: kept), and one in the craters' list. The original
   leaves its heading what its memory held (**verified** 2026-12-22: each recorded crater is the same turned so, a
   heading of its own in every run, `verification.md` "The pictures' ratchet"); here 0. The entry is there for the same explosion's damage.
+  **The heading moves later hits** (**verified** 2026-12-24, `KH-35_N1`): the entry is a map's object to the
+  collision's box test ("The collision's box test"), turned by that heading (below `FM15` the wrong way). At step
+  6,744 of `KH-35_N1` a shell (kind 87) passes 0.8 of a step from a shell's crater of the same flight (kind 75, a box
+  512 × 192 × 512): the original's box, turned, is met at that share of its step (the effect at y 1), this program's,
+  unturned, is missed and the shell meets the sea (y 0, z 3 units on). With that one crater turned by 5,357 here (a
+  trial, not kept) the hit falls on the original's point and the flight agrees to 6,746, where the next shell meets
+  another crater a unit off. The heading is the weapon object's field no constructor sets (heap memory, a value of
+  each run's own), so this program cannot know it: `KH-35_N1` stays at 6,744. The same is the likeliest cause where
+  a pair of the original's runs parts by a hit's place (`map.hits.hash` with `map.craters.hash`, an effect 140 to 190
+  units up, in a box's height: `URBACK`, `KMGU`, `OFAB-250`, `DUR_RWY`, `TB_D2_M1`; **guess**).
 - A source of another computer (`0x80000`) stops here.
 - **The object hit**, when not on the ground (`0x800`), takes the damage alone. Else the damage around the point, a
   hit kept for the map, and the damage to every aircraft (`0x10000`, health above 0) nearer than the radius + 10 m;
