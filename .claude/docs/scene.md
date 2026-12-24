@@ -816,10 +816,13 @@ mark. The original's slips, kept: a route of more than 32 waypoints writes past 
 of kind 3..8 has its drawn y moved up by 2 in that array, so the current waypoint's mark and line use the moved y when
 it is such a waypoint.
 
-**The frame** (`drawFrame`) by flags: the background (colour `0x44`, or `0x45` under a camera's picture), a
-five-cornered patch at the top (`0x43`), the grid of thirds (`0x4C`); then in the screen's colour the scale at the top
-right, a number at the top left, the marker glyph at the marker's place (14-bit fractions of the half box), a square of
-±20 in the middle, the marker's place on the top and the left edges, and the marker glyph in the middle.
+**The frame** (`drawFrame`) by flags (the box's y grows down): the background (colour `0x44`, or `0x45` under a
+camera's picture), a five-cornered patch (`0x43`) over the lower corners, outside the radar's sector — its corners the
+bottom edge's middle (where the aircraft is), the left edge at `0x20`, the two bottom corners, the right edge at `0x20`,
+so the original fills two triangles that meet at that middle (the scope's picture shows between them what the radar
+sees) — the grid of thirds (`0x4C`); then in the screen's colour the scale at the bottom right, a number at the bottom
+left, the marker glyph at the marker's place (14-bit fractions of the half box), a square of ±20 in the middle, the
+marker's place on the top and the left edges, and the marker glyph in the middle.
 
 **Its camera's picture** (built in the classic renderer 2026-12-24): the
 camera's own ground styles of each look and its colour ramps (`data.md`), the terrain alone through it (its chain is the

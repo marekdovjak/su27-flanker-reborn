@@ -11,7 +11,10 @@
 #include "scene/Overlay.h"
 #include "scene/PoseSmoothing.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace reborn::render::modern
 {
@@ -50,6 +53,31 @@ struct OverlayMapping
 };
 
 OverlayMapping overlayMapping(int32_t width, int32_t height);
+
+// Whether an overlay polygon is the box of its corners: every side across or down and every corner on the box's
+// corners (a rectangle, a lamp's box).
+bool overlayBox(std::span<const scene::OverlayCorner> corners);
+
+// Any other overlay polygon as the original fills it (render-classic.md "The polygon"): its sides that are not across,
+// each row's sides in pairs by x (with an odd count the last left out), each pair a span from the first's column to the
+// second's, both included; the rows from the highest corner's to the lowest's, the last not. As trapezoids in the
+// overlay's continuous pixels relative to the item's centre (pixel i spans i .. i + 1, y down): each between two
+// heights, its left and right sides straight. A side's line passes through its corners at their rows' middles, the
+// right one of a pair a pixel further right (its column included), so a row's middle has the original's span. The
+// heights are the corners' rows and where two sides cross between their rows' middles; so it holds a polygon that is
+// not convex (the radar screen's patch: two triangles that meet at its lowest corner).
+struct OverlayTrapezoid
+{
+    float top = 0.0f;
+    float bottom = 0.0f;
+    float leftTop = 0.0f;
+    float leftBottom = 0.0f;
+    float rightTop = 0.0f;
+    float rightBottom = 0.0f;
+};
+inline constexpr size_t kMaxOverlayTrapezoids = 32;
+size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
+                         std::array<OverlayTrapezoid, kMaxOverlayTrapezoids>& out);
 
 // Whether a part is the HUD's (moved with its anchor).
 constexpr bool hudPart(scene::OverlayPart part)

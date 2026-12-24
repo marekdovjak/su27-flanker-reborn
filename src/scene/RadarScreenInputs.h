@@ -23,14 +23,14 @@ enum ScreenFrame : uint32_t
 {
     kFramePlain = 0x1,      // the background in the plain colour (no picture: the screen's failure, the scope's edge)
     kFrameGrid = 0x2,       // the grid of thirds
-    kFrameScale = 0x4,      // the scale at the top right
-    kFrameNumber = 0x8,     // the number at the top left (the scope: the ground point's distance)
+    kFrameScale = 0x4,      // the scale at the bottom right
+    kFrameNumber = 0x8,     // the number at the bottom left (the scope: the ground point's distance)
     kFrameMarker = 0x20,    // the marker glyph at the marker's place
     kFrameSquare = 0x40,    // a square of +-20 in the middle
     kFrameEdgeMarks = 0x80, // the marker's place on the top and the left edges
     kFrameCentre = 0x100,   // the marker glyph in the middle
-    kFrameTopPatch = 0x200, // a five-cornered patch at the top
-    kFramePicture = 0x400,  // the background in the picture's colour, under a camera's picture
+    kFrameSectorPatch = 0x200, // a five-cornered patch over the lower corners, outside the radar's sector
+    kFramePicture = 0x400,     // the background in the picture's colour, under a camera's picture
     kFrameBackground = kFramePlain | kFramePicture,
 };
 

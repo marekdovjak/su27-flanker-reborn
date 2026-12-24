@@ -769,10 +769,16 @@ void ModernOverlay::drawLine(const scene::OverlayItem& item, float shiftX, float
 
 void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
 {
-    // The overlay's polygons are rectangles: the box of the corners' columns (both included) and rows (the last
-    // not), in the colour (a pattern's fill drawn solid).
+    // A box (a rectangle, the frame's black): the box of the corners' columns (both included) and rows (the last
+    // not), in the colour (a pattern's fill drawn solid). Any other polygon as the original fills it.
     if (item.cornerCount < 3 || !scissor(item))
     {
+        return;
+    }
+    const std::span<const scene::OverlayCorner> corners(item.corners.data(), item.cornerCount);
+    if (!overlayBox(corners))
+    {
+        drawTrapezoids(item);
         return;
     }
     float x1 = item.corners[0].x;
@@ -803,10 +809,10 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
     const float hy = (bottom - top) * 0.5f;
     const float mx = (left + right) * 0.5f;
     const float my = (top + bottom) * 0.5f;
-    const std::array<std::array<float, 2>, 6> corners = {
+    const std::array<std::array<float, 2>, 6> corners6 = {
         {{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 1.0f}}};
     size_t n = 0;
-    for (const std::array<float, 2>& c : corners)
+    for (const std::array<float, 2>& c : corners6)
     {
         const float ax = c[0] * (hx + 1.0f);
         const float ay = c[1] * (hy + 1.0f);
@@ -817,6 +823,75 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
         vertices_[n++] = hx;
         vertices_[n++] = hy;
     }
+    drawVectors(item, n);
+}
+
+void ModernOverlay::drawTrapezoids(const scene::OverlayItem& item)
+{
+    // The original's spans as trapezoids (OverlayLayout.h): each smoothed across its left and right sides by the
+    // vectors' coverage (a fragment's distances to the two sides, the box filter's across them), with a pixel more
+    // beyond each side; its top and bottom between the rows are hard, so the trapezoids of one polygon join without
+    // a seam.
+    std::array<OverlayTrapezoid, kMaxOverlayTrapezoids> trapezoids{};
+    const size_t count =
+        overlayTrapezoids(std::span<const scene::OverlayCorner>(item.corners.data(), item.cornerCount), trapezoids);
+    const scene::OverlayPart part = item.state.part;
+    const float cx = static_cast<float>(item.state.centreX);
+    const float cy = static_cast<float>(item.state.centreY);
+    // Along the rows the coverage is whole: a half size no fragment reaches.
+    constexpr float kWhole = 1000.0f;
+    constexpr float kMostBeyond = 64.0f;
+    size_t n = 0;
+    for (size_t i = 0; i < count && n + 36 <= vertices_.size(); ++i)
+    {
+        const OverlayTrapezoid& t = trapezoids[i];
+        const float top = mapping_.y(cy + t.top);
+        const float bottom = mapping_.y(cy + t.bottom);
+        const float lt = mapping_.partX(part, cx + t.leftTop);
+        const float lb = mapping_.partX(part, cx + t.leftBottom);
+        const float rt = mapping_.partX(part, cx + t.rightTop);
+        const float rb = mapping_.partX(part, cx + t.rightBottom);
+        const float height = bottom - top;
+        if (!(height > 0.0f))
+        {
+            continue;
+        }
+        // The sides' normals into the trapezoid (unit), and how far across a pixel beyond each side lies.
+        const float leftLength = squareRootOf(height * height + (lb - lt) * (lb - lt));
+        const float rightLength = squareRootOf(height * height + (rb - rt) * (rb - rt));
+        const float lnx = height / leftLength;
+        const float lny = -(lb - lt) / leftLength;
+        const float rnx = -height / rightLength;
+        const float rny = (rb - rt) / rightLength;
+        const float leftBeyond = 1.0f / lnx < kMostBeyond ? 1.0f / lnx : kMostBeyond;
+        const float rightBeyond = -1.0f / rnx < kMostBeyond ? -1.0f / rnx : kMostBeyond;
+        const std::array<std::array<float, 2>, 6> places = {{{lt - leftBeyond, top},
+                                                             {rt + rightBeyond, top},
+                                                             {rb + rightBeyond, bottom},
+                                                             {lt - leftBeyond, top},
+                                                             {rb + rightBeyond, bottom},
+                                                             {lb - leftBeyond, bottom}}};
+        for (const std::array<float, 2>& p : places)
+        {
+            const float toLeft = lnx * (p[0] - lt) + lny * (p[1] - top);
+            const float toRight = rnx * (p[0] - rt) + rny * (p[1] - top);
+            vertices_[n++] = p[0];
+            vertices_[n++] = p[1];
+            vertices_[n++] = (toLeft - toRight) * 0.5f;
+            vertices_[n++] = 0.0f;
+            vertices_[n++] = (toLeft + toRight) * 0.5f;
+            vertices_[n++] = kWhole;
+        }
+    }
+    if (n > 0)
+    {
+        drawVectors(item, n);
+    }
+}
+
+void ModernOverlay::drawVectors(const scene::OverlayItem& item, size_t floats)
+{
+    // The vectors' triangles (position, place from the middle, half sizes: 6 floats a vertex) in the item's colour.
     const Functions& f = *gl_;
     colour(item.state.colour);
     f.useProgram(vectorProgram_);
@@ -825,14 +900,14 @@ void ModernOverlay::drawPolygon(const scene::OverlayItem& item)
     f.enable(kBlend);
     f.blendFunc(kSrcAlpha, kOneMinusSrcAlpha);
     f.bindBuffer(kArrayBuffer, buffer_);
-    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(n * sizeof(float)), vertices_.data());
+    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(floats * sizeof(float)), vertices_.data());
     const GLsizei stride = 6 * sizeof(float);
     for (GLuint i = 0; i < 3; ++i)
     {
         f.enableVertexAttribArray(i);
         f.vertexAttribPointer(i, 2, kFloat, kFalse, stride, offsetPointer(i * 2 * sizeof(float)));
     }
-    f.drawArrays(kTriangles, 0, 6);
+    f.drawArrays(kTriangles, 0, static_cast<GLsizei>(floats / 6));
     for (GLuint i = 0; i < 3; ++i)
     {
         f.disableVertexAttribArray(i);
