@@ -510,10 +510,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--irregular-refreshes needs --display-clock: it makes that clock's refreshes irregular";
         return false;
     }
-    if (options.mission.empty() && (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() ||
-                                    !options.keys.empty() || !options.clockFrom.empty()))
+    if (options.mission.empty() &&
+        (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() || !options.keys.empty()))
     {
-        error = "--seed, --split, --controls-from, --keys and --clock-from need --mission: a track carries its own";
+        error = "--seed, --split, --controls-from and --keys need --mission: a track carries its own";
         return false;
     }
     if (!options.keys.empty() && !options.controlsFrom.empty())
@@ -577,7 +577,7 @@ const char* usage()
            "              [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]\n"
            "              [--mouse <script>] [--outside-<setting> <value>]          (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
-           "              [--debriefing <file>]\n"
+           "              [--clock-from <trace>] [--debriefing <file>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
            "              [--irregular-pictures <seed>] [--trace <file>]\n"
@@ -632,7 +632,7 @@ const char* usage()
            "                    buttons 0..15), each from that step on; it reads the controls (no device then)\n"
            "  --joystick-calibration <file>  the joystick's calibration (joywin.ini's format, 86 bytes); without\n"
            "                    it the user's folder's joywin.ini in the window, else the whole ranges\n"
-           "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
+           "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's)\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"

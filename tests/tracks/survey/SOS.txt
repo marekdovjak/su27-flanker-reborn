@@ -1,4 +1,5 @@
 # SOS: the track New missions/MISSIONS/DOGFIGHT/SOS.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 9261 steps.
-# First difference: the look angles (fc.look) at step 2,256: the padlock key the contact button presses chooses by the last picture's camera, so the pictures' moments decide (whole with the recording's frames: M6g step 7).
-args --play "New missions/MISSIONS/DOGFIGHT/SOS.TRK"
-until 2256
+# The look angles: the padlock key the contact button presses chooses by the last picture's camera and the drawn poses,
+# so the pictures' moments decide: flown at the recording's own (--clock-from, M6g steps 2 and 7), whole.
+args --play "New missions/MISSIONS/DOGFIGHT/SOS.TRK" --clock-from @reference
+until 9261

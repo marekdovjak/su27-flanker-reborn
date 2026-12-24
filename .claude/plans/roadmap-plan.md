@@ -1431,7 +1431,7 @@ step for the player at rest after its flight's end; the missile of weapon type 3
 of a track (`*.TRK` written: its head, its step records).
 
 **The boundary**: the ground radar's point (`fc.point*`) is M6e step 6's (built: `SHIP2` whole with it; the 9 other
-flights whose first difference it is wait for its moments, step 7), the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
+flights whose first difference it is whole at their pictures' moments, step 7), the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
 earlier part (M6a..M6f) is fixed in this part's step, its doc that part's.
 
 **The references** (`verification.md` "M6g's survey"): the 102 tracks' recordings (`REBORN_TRACES_DIR`'s `m6g/`) and
@@ -1455,6 +1455,7 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    step turns the camera a step further, aircraft id 8 comes in the cone (cosine 14,220 against 14,188) and the
    padlock keeps the track's look. With the recording's moments (a trial of `--clock-from` for `--play`, not kept)
    `SOS` agrees whole, 9,261 steps: its test takes `--clock-from @reference` with step 7.
+   **Done** (2026-12-24) with step 7: `SOS` whole, 9,261 (no routine alone: no x86).
 3. **An AI wingman's wheel brakes in a formation's take-off** (`sim`): `AIRSHOW2` at 192 (the brakes let go, its AI
    flags `0x8`). Checked: `AIRSHOW2` whole; x86. Docs: `sim.md` "AI aircraft".
    **Done** (2026-12-24): the drawing's switches. The pictures move on the switches of the AI aircraft the camera
@@ -1480,12 +1481,16 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    later (3,313; 3,425): the original draws pictures that run no step there, which the recording does not hold, and
    they count for the refresh. Needed: step 7's `--clock-from` for `--play` (the 8 times flights), and for the normal
    speed a recording that holds each step's count of pictures (the harness, a new recording: Marek's yes).
+   **In part** (2026-12-24) with step 7: the four at 8 times to their recordings' ends (`SCRAMBLE`, `TB_SRUN` with
+   either run); the normal speed's two wait for the pictures' count.
 7. **The pictures' moments of a track** (`app`, `sim`, tools; the measure, no simulation change): a track replayed
    with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
    sun, the ground point with M6e step 6, the shake, the padlock's camera and the drawn poses: steps 2 and 6) comes at
    the original's moments; the 11 pairs that part at 8
    times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
    their pairs' steps; the nine survey flights' `fc.point*` compared again (their skips gone, `decisions.md`). Docs: `app.md`, `verification.md`.
+   **In part** (2026-12-24): `--clock-from` for `--play`; the ten ground points' flights (`T_DSHIP` too) whole without
+   their skips (`KH-35` to its pair's step), with steps 2 and 6. Left: the 11 pairs at the normal speed.
 8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where
    a fixed first difference reaches its cut (Marek, 2026-12-24, `decisions.md`); every `until` of
    `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.
