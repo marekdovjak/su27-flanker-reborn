@@ -223,7 +223,7 @@ them; **verified** 2026-12-19 for the start and the take-off), never set to 0: t
 | `player.mass.fine` | `i32` | the mass `<< 12`, in 4 kg units |
 | `player.mass.empty_ratio` | `i32` | the empty mass over the mass, `0x4000` = 1, smoothed by 1/8 |
 | `player.fuel` | `i32` | the fuel left, kg × 1024 |
-| `player.engine.left.state`, `player.engine.right.state` | `u8` | the engine's step: 0 running, 1 burning, 2 stopped (255: the recorder did not know it) |
+| `player.engine.left.state`, `player.engine.right.state` | `u8` | the engine's step: 0 running, 1 burning, 2 stopped, 255 none (the player not placed yet: no step chosen) |
 | `player.engine.left.rpm`, `.thrust`, `.temperature` (and `right`) | `i32` | its rpm (`0xA8C` idle, `0x1000` military power, more with the afterburner), thrust and temperature |
 | `player.engine.left.spinning`, `.burnt` (and `right`) | `i16` | 1 while it turns (a stopped engine spins down, then may restart), 1 burnt out (never restarts) |
 | `player.engine.max_thrust`, `.afterburner_thrust` | `i32` | the thrust at military power and the afterburner's, by Mach and the height |

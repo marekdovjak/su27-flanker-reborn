@@ -69,6 +69,17 @@ World::World(const GameData& gameData, const SimRates& simRates) : game(gameData
     player.flags = static_cast<uint32_t>(objectKind.flags) & ~uint32_t{data::kKindOwnBits};
     player.health = objectKind.health;
     player.pose.axes = fixed::identityAxes();
+    // What the original's player's aircraft holds until a flight group places it (its trace when no group places
+    // a player, sim.md "The player's aircraft"): no engine's step chosen, both engines spinning (FSIM.LBB's data), the
+    // fine path's three axes' y 2.0 (its constructor), the decoys full (FSIM.LBB's data), the landing's phase 0.
+    player.engines.state = {EngineState::None, EngineState::None};
+    player.engines.spinning = {1, 1};
+    for (fixed::Vector3i& axis : player.pathFine.axis)
+    {
+        axis = {0, fixed::kOne17, 0};
+    }
+    player.decoys.fill(PlayerDecoys::kFull);
+    player.navigation.landingPhase = 0;
 }
 
 FlightGroup* World::newFlightGroup()

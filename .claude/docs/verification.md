@@ -610,6 +610,10 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   With M6e step 6 joined `SHIP2` agrees whole too, and nine whose first difference is the ground radar's point leave
   `fc.point*` out from there until M6g step 7 (Marek, 2026-12-24; the original computes it only at the pictures that
   draw the radar screen): with that, eight agree to their recordings' ends and `KH-35` to its pair's step.
+  M6g's steps since (each **verified** with its flights; the table below holds what is left): with step 1 (the
+  player's record without a player) the 16 tracks that place no player agree, 15 to their recordings' ends
+  (`CB1-0600`, `CB1-1000`, `CB_MB1-0600`, `CB_MB1-1000`, `CB_MB1-1400`, `GAISAVEM`, `INCAP`, `SM_MB1-1400`, `TB1-0600`,
+  `TB1-1000`, `TB1-1400`, `TB1-2200`, `TB_MB1-0600`, `TB_MB1-1000`, `TB_MB1-1400`) and `DUR_RWY` to its pair's 3,583.
   The others, each's first difference (the step, the field, the object's id; "steps" the recorded of the track's):
 
 | Flight | Folder | Mode | Steps | The pair | This program's first difference |
@@ -618,17 +622,10 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `AIRSHOW2` | FLYING | `FM11` | 7,847 | the same | 192 `ai.switches.on` (id 2) |
 | `ALTTES` | FLYING | `FM11` | 14,234 | apart from 7,287 | none to 7,287 |
 | `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | none to the cut; `fc.point*` left out from 5,538 |
-| `CB1-0600` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,040 of 116,285 | the same | 0 `player.engine.left.state` |
-| `CB1-1000` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,291 of 118,811 | the same | 0 `player.engine.left.state` |
-| `CB_MB1-0600` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,043 of 130,403 | the same | 0 `player.engine.left.state` |
-| `CB_MB1-1000` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,348 of 129,741 | the same | 0 `player.engine.left.state` |
-| `CB_MB1-1400` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,635 of 118,771 | the same | 0 `player.engine.left.state` |
 | `DUR_ASHP` | ANTISHIP | `FM11` | 3,754 of 25,853 | the same | 2,368 `speed` (id 63) |
 | `DUR_GATK` | Ground attack | `FM11` | 3,425 of 17,515 | the same | none to the cut; `fc.point*` left out from 1,812 |
-| `DUR_RWY` | RUNWAY | `FM11` | 5,804 of 23,178 | apart from 3,583 | 0 `player.engine.left.state` |
+| `DUR_RWY` | RUNWAY | `FM11` | 5,804 of 23,178 | apart from 3,583 | none to 3,583 |
 | `DUR_SWP` | SWEEP | `FM11` | 3,558 of 15,444 | the same | 3,381 `position.x` (id 665) |
-| `GAISAVEM` | Intercept | `FM11` | 6,142 of 14,743 | the same | 0 `player.engine.left.state` |
-| `INCAP` | CAP | `FM11` | 9,025 of 36,644 | the same | 0 `player.engine.left.state` |
 | `IRONHAND` | Antiradar | `FM11` | 11,694 | the same | none; `fc.point*` left out from 1,965 |
 | `KAB500` | Ground attack | `FM12` | 4,265 | the same | none; `fc.point*` left out from 85 |
 | `KH-35` | Ground attack | `FM11` | 8,134 | apart from 6,746 | none to 6,746; `fc.point*` left out from 39 |
@@ -639,18 +636,10 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `SCRAMBLE` | SCRAMBLE | `FM10` | 3,407 of 22,942 | apart from 3,322 | 3,312 `position.x` (id 263) |
 | `SHIP2` | demo | `FM10` | 2,790 | the same | none (with M6e step 6's ground point) |
 | `SM_MB1-0600` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 9,160 of 116,944 | the same | 5,634 `position.x` (id 193) |
-| `SM_MB1-1400` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 8,210 of 126,656 | the same | 0 `player.engine.left.state` |
 | `SOS` | DOGFIGHT | `FM11` | 9,261 | the same | 2,256 `fc.look.azimuth` |
 | `SPEED` | FLYING | `FM11` | 15,133 | apart from 14,807 | 14,806 `player.pressure.per_mass` |
-| `TB1-0600` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 2,643 of 127,664 | the same | 0 `player.engine.left.state` |
-| `TB1-1000` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,217 of 121,888 | the same | 0 `player.engine.left.state` |
-| `TB1-1400` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,203 of 116,257 | the same | 0 `player.engine.left.state` |
-| `TB1-2200` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,781 of 115,229 | the same | 0 `player.engine.left.state` |
 | `TB_D2_M1` | CAMPAIGN/TERRORIS | `FM11` | 29,785 of 49,444 | apart from 20,648 | none to 20,648 |
 | `TB_D2_M2` | CAMPAIGN/TERRORIS | `FM11` | 28,687 | the same | none; `fc.point*` left out from 13,528 |
-| `TB_MB1-0600` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 2,672 of 115,292 | the same | 0 `player.engine.left.state` |
-| `TB_MB1-1000` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,174 of 123,741 | the same | 0 `player.engine.left.state` |
-| `TB_MB1-1400` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,361 of 125,376 | the same | 0 `player.engine.left.state` |
 | `TB_SHIPS` | CAMPAIGN/FREEDOMF | `FM11` | 12,868 of 48,813 | the same | none to the cut; `fc.point*` left out from 6,805 |
 | `TB_SRUN` | CAMPAIGN/FREEDOMF | `FM11` | 15,266 of 40,303 | apart from 15,202 | 15,201 `position.x` (id 98) |
 | `T_PINP` | PINPOINT | `FM11` | 3,590 of 13,309 | the same | none to the cut; `fc.point*` left out from 3,335 |
@@ -661,8 +650,8 @@ The first differences by their system (**verified** where said, else read from t
 - **The player's record without a player** (16: 13 of the `EMAILCAM` campaign's tracks, `GAISAVEM`, `INCAP`,
   `DUR_RWY`; none with a player in its object list at the start, in either program): the original's player's record holds at step 0 what no placed player
   sets: both engines' state `0xFF` and spinning 1, the three axes' `y` of the fine path 2.0 (`0x20000`), 32 decoys, the
-  landing phase 0; this program's holds zeros (1 for the landing phase). With those nine fields left out all 16 agree
-  to their recordings' ends (`DUR_RWY` to its pair's own difference): nothing else of theirs differs.
+  landing phase 0; this program's held zeros (1 for the landing phase). With M6g step 1 it holds the same (`sim.md`
+  "The player's aircraft"), and all 16 agree to their recordings' ends (`DUR_RWY` to its pair's own difference).
 - **The ground radar's point** (10, and 5 more whole within their noise lists): the radar screen's, M6e step 6, as
   `SHIP1`'s and `T_DSHIP`'s; with the six `fc.point*` fields left out from there all 10 agree to their recordings' ends.
 - **A missile's place by a unit** (4: `SCRAMBLE`, `TB_SRUN`, `DUR_SWP`, `SM_MB1-0600`): every one a missile of weapon

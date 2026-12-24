@@ -675,7 +675,11 @@ Placed by its group's spawn as the original's player and aircraft init do (**rea
 player at (352433, 161, -1095779), kind `0x44`, flags `0x1F41F`, health 640, gear down; the three flights' every
 field from step 0 on):
 
-- Made once with the world as an aircraft of type 0 (its kind the Su-27's, `0x44`).
+- Made once with the world as an aircraft of type 0 (its kind the Su-27's, `0x44`). Until a group places it, it
+  holds what the original's static aircraft holds before any flight (**verified** 2026-12-24 by the 16 survey tracks
+  that place no player, `verification.md` "M6g's survey"): no engine's step chosen (`EngineState::None`, the trace's
+  255), both engines spinning (1, `FSIM.LBB`'s data), the fine path's three axes `(0, 0x20000, 0)` (its constructor),
+  32 decoys (`FSIM.LBB`'s data), the landing's phase 0; everything else 0.
 - No failures, no cockpit flags, the leading edge in; the aerodynamic constants from `FSIM.LBB`; its flags the kind's (bits 11..15 left out) with `0x17000`, `0x20000` above `FM12`; number, waypoint
   count and side from the group; its speed the first point's; the pose the identity turned to the heading at the
   place, the velocity along its nose.

@@ -1441,6 +1441,7 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    places a player (both engines' state `0xFF` and spinning, the fine path's axes, 32 decoys, the landing phase 0).
    Checked: the 16 flights (13 of `EMAILCAM`, `GAISAVEM`, `INCAP`, `DUR_RWY`) to their recordings' ends. Docs: `sim.md`
    "The player's aircraft".
+   **Done** (2026-12-24): the 16 agree, 15 to their recordings' ends, `DUR_RWY` to its pair's 3,583.
 2. **A track's look angles with its keys** (`sim`, `scene`): `SOS` at 2,256 (the original's elevation, this program's
    azimuth; no look record there: the grave key and the controls' bit `0x20`). Checked: `SOS` whole; x86 where the routine stands
    alone. Docs: `sim.md` "A track played", `mission.md`.

@@ -197,6 +197,35 @@ TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
     MESSAGE(g.result.kindsKept, " object kinds kept");
 }
 
+TEST_CASE("world (game): the player's aircraft before a flight group places it, as the original's")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's data are not read");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    // What the original's trace holds at every step of a track that places no player (M6g's survey, verified
+    // 2026-12-24 with the 16 such tracks).
+    auto world = std::make_unique<World>(g.data);
+    const PlayerAircraft& player = world->player;
+    CHECK_FALSE(world->playerPlaced);
+    CHECK(player.engines.state[0] == EngineState::None);
+    CHECK(player.engines.state[1] == EngineState::None);
+    CHECK(player.engines.spinning[0] == 1);
+    CHECK(player.engines.spinning[1] == 1);
+    for (const core::fixed::Vector3i& axis : player.pathFine.axis)
+    {
+        CHECK(axis.x == 0);
+        CHECK(axis.y == 0x20000);
+        CHECK(axis.z == 0);
+    }
+    CHECK(player.decoys.count == 0x20);
+    CHECK(player.decoys.nextClock == 0);
+    CHECK(player.navigation.landingPhase == 0);
+}
+
 TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places it")
 {
     if (kGameDir == nullptr)
