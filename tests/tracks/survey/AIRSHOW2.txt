@@ -1,4 +1,4 @@
 # AIRSHOW2: the track New missions/MISSIONS/FLYING/AIRSHOW2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 7847 steps.
-# First difference: an AI wingman's wheel brakes in its formation's take-off (M6g).
+# Whole to the recording's end since M6g step 3 (the pictures move on the switches of the AI aircraft they draw as models).
 args --play "New missions/MISSIONS/FLYING/AIRSHOW2.TRK"
-until 192
+until 7847

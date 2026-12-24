@@ -43,7 +43,10 @@ aircraft").
 1. While its health is above 0, the aircraft's own update: when its count runs out it looks at the ground 16 m ahead
    of the nose (`Ground::height`), again in 2 steps over land (the original works out 8 to `0x20` by the height, then
    sets 2: its slip, kept), in 16 at sea; on the wheels the autopilot is released and its lamps
-   go out, and no pitch or bank is wanted; the drag chute drops below the speed `0x32` or above 200; the controls
+   go out, and no pitch or bank is wanted; the drag chute drops below the speed `0x32` or above 200; in НАВ the
+   navigation's step, and then an end code set but the quit's (the ejection's, from the key handler at the step's
+   start) ends the update there, and the step ends the flight as in 9, without the controls and the
+   regime (`sim.md` "The flight's end"; **verified** 2026-12-24 by `6DONE` and `SPEED`); the controls
    ("The controls and the autopilot"); the wingmen's radio's time (`ai.md` "The player's orders, the radio and the
    tail gunner"); every 8th step the cockpit's flags (near the ground, on the wheels, the trims
    centred), the afterburner's switch following the left engine's rpm above `0x1004`, refuelling or dumping fuel.
@@ -63,7 +66,8 @@ aircraft").
 7. Both engines' steps ("The engines"), their mean thrust and drag, the thrust per mass, the pitch moment a sixteenth
    towards the switches'.
 8. Below 32 m the ground effect on the lift slope and the pitch stability.
-9. Below the ground the flight ends (2); else the regime's step ("The regimes").
+9. Unless the update ended the flight: below the ground the flight ends (2); else the regime's step ("The regimes").
+   An ended flight: the outside view unless the pilot ejected, the flight left (`leaveFlight`), a crash's explosion.
 
 ## The atmosphere
 

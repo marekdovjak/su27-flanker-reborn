@@ -5,9 +5,11 @@
 // recorded reference frames: ReferenceFramesGameTests.cpp (.claude/docs/scene.md "Tests").
 #include "scene/ScreenPalette.h"
 #include "scene/Views.h"
+#include "sim/AiAircraft.h"
 #include "sim/Keys.h"
 #include "sim/SimObject.h"
 #include "sim/TimeOfDay.h"
+#include "sim/World.h"
 
 #include "unit/Test.h"
 
@@ -198,4 +200,51 @@ TEST_CASE("view keys: those handed to the views, a track's dropped by a window's
     CHECK(sim::isTrackViewKey(sim::kKeyNum0 | sim::kKeyReleased));
     CHECK_FALSE(sim::isTrackViewKey(sim::kKeyNum8 | sim::kKeyReleased));
     CHECK_FALSE(sim::isTrackViewKey(0x4E));
+}
+
+TEST_CASE("views: the AI aircraft the camera draws as models have their switches' parts moved on")
+{
+    // A kind drawn to 5,000 m (a model within 2,500 m), radius 10 m; the camera at the origin looking along z with
+    // the cockpit's corners. Ahead at 1,000 m: a model; behind: outside the view; ahead at 4,000 m: a dot; at
+    // 6,000 m: not drawn.
+    static sim::GameData game;
+    constexpr uint32_t kKind = 5;
+    game.kinds[kKind].hasShape = true;
+    game.kinds[kKind].drawDistance = 5000;
+    game.kinds[kKind].radius = 10;
+    game.tables.switchTravel = {0x100, 0x100, 0x100, 0x100, 0x100, 0x100, 0x100};
+    static sim::AiStore store;
+    store.reset();
+    sim::World& world = *new sim::World(game); // (large: on the heap)
+    world.aiStore = &store;
+    std::array<sim::AiAircraft*, 4> aircraft{};
+    const std::array<int32_t, 4> ahead{1000 * 32, -1000 * 32, 4000 * 32, 6000 * 32};
+    for (size_t i = 0; i < aircraft.size(); ++i)
+    {
+        aircraft[i] = world.newAiAircraft();
+        aircraft[i]->kind = kKind;
+        aircraft[i]->flags = sim::kObjectAircraft | sim::kObjectSteps;
+        aircraft[i]->drawn.position = {0, 0, ahead[i]};
+        aircraft[i]->switches.on = sim::Switches::kFlaps;
+        aircraft[i]->switches.moving = sim::Switches::kFlaps;
+        aircraft[i]->switches.clock = 100;
+        world.objects.add(*aircraft[i]);
+    }
+    world.clock = 110;
+    Views views;
+    views.camera.pose.axes = core::fixed::identityAxes();
+    views.camera.corners = {-10000, -7500, 10000, 7500, 0x43A8};
+    views.moveDrawnSwitches(world);
+    CHECK(aircraft[0]->switches.clock == 110);
+    CHECK(aircraft[0]->switches.travel[1] == 10);
+    CHECK(aircraft[1]->switches.clock == 100);
+    CHECK(aircraft[2]->switches.clock == 100);
+    CHECK(aircraft[3]->switches.clock == 100);
+    // The cockpit view hides its subject's own aircraft.
+    world.clock = 120;
+    views.current = ViewKind::Cockpit;
+    views.subject.set(aircraft[0]);
+    views.moveDrawnSwitches(world);
+    CHECK(aircraft[0]->switches.clock == 110);
+    delete &world;
 }

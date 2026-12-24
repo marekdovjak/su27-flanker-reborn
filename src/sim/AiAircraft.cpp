@@ -459,8 +459,11 @@ StepResult AiAircraft::step(World& world)
         {
             band = 7;
         }
-        // (Below the height 0 the original reads before its table: never, the collision check stops it there.)
-        maxSpeed = type.ai.maxSpeeds[static_cast<size_t>(band < 0 ? 0 : band)];
+        // Below the height 0 the original reads the words before its table (a destroyed aircraft's dive into the sea,
+        // `DUR_ASHP`: band -1, 0 there); below -8 bands (16 km down, never reached) the farthest of them is taken.
+        const int32_t kBands = static_cast<int32_t>(data::kAircraftSpeedBands);
+        maxSpeed = band >= 0 ? type.ai.maxSpeeds[static_cast<size_t>(band)]
+                             : type.ai.belowMaxSpeeds[static_cast<size_t>(band < -kBands ? 0 : kBands + band)];
     }
 
     int32_t result = 0;

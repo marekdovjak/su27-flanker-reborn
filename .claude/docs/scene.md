@@ -42,7 +42,8 @@ layout"), the frames' file (`frames.md`).
 
 - `src/scene/Views.h`, `src/scene/Views.cpp` — the views: the subject, the wanted and current view, the cockpit view's
   pan and the outside view's object, their commands, the peek, the camera of each picture; the outside camera placed
-  with the mouse's look (`placeOutside`).
+  with the mouse's look (`placeOutside`); the drawn AI aircraft's switches moved on (`moveDrawnSwitches`), the view's
+  sphere test (`sphereInView`).
 - `src/scene/ChaseView.cpp` — the chase view's camera and commands (members of `Views`; "The chase view").
 - `src/scene/TowerView.cpp` — the tower view's place, zoom and camera (members of `Views`; "The tower view").
 - `src/scene/MapView.cpp` — the map F10 and the clock F11 (members of `Views`): the map's commands, its camera, its
@@ -1090,9 +1091,11 @@ object gives its model 0x1C state words, read as its colour slots by its colour 
 | 18.. | the pylons' kinds of the stations 1 to the type's count of stations less one (0: empty) |
 
 An AI aircraft (`aiStateWords`; the original's `AiAircraft_drawState`; **verified** 2026-12-22 by the original's own
-routine, "Tests"): its switches' parts first moved on to the step's clock (a copy: the simulation's own are moved on
-the same way at its next switch, and no travel is longer than the 0x50 steps a move holds, so the copy gives what the
-original's drawing leaves), then the player's words 0, 4, 5, 6, 9 to 12 and 18.. from it, and:
+routine, "Tests"): its switches' parts first moved on to the step's clock (a copy; the world's own of each AI aircraft
+the view's camera draws as a model are moved on by `Views::moveDrawnSwitches` at the frame, as the original's drawing
+does, since the steps read them: `sim.md` "What the simulation reads from the picture"; the copy gives the same for
+those and the drawn look for one only the modern renderer draws), then the player's words 0, 4, 5, 6, 9 to 12 and 18..
+from it, and:
 
 | Word | Value |
 |---|---|
@@ -1171,7 +1174,9 @@ picture then has a colour fewer, its ratchet 183.
 - `tests/unit/scene/ViewsTests.cpp` (every platform): the cockpit's corners for the whole screen; its pan down, up and
   across with the angles, the bottom, the fire control's look, the far right and the panel ejected; the fade by its
   level and the blend; the glare straight ahead, without the sun, below the clouds; the time of day's day time, the
-  cockpit's light, the refresh every 9th picture; the drawn poses' shift; the view keys.
+  cockpit's light, the refresh every 9th picture; the drawn poses' shift; the view keys; the AI aircraft whose
+  switches' parts the picture moves on (a model ahead, none behind, as a dot or beyond its distance, nor the cockpit's
+  own).
 - `tests/unit/scene/WeaponViewsTests.cpp` (every platform), a world without the game: F5 and F7 take the body the
   watched aircraft lets go and go back to it at its end, F2 does not; the chase camera behind its object, lagging after
   a jump; the seat taken by the views, the flight's end; the shake's pixel at every other picture until its pictures

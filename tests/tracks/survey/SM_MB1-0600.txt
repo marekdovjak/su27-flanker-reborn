@@ -1,4 +1,4 @@
 # SM_MB1-0600: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/MB1-0600.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 9160 of its 116944 steps.
-# First difference: a missile's place by a unit (weapon type 3; the cause still to read: the sun the picture sets, or the missile's own step; M6g).
+# First difference: an infrared missile that took the sun flies along the sun's direction, which the picture refreshes every 9th picture: the pictures' moments decide (M6g step 7).
 args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/MB1-0600.TRK" --steps 9160
 until 5634

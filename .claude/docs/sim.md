@@ -299,15 +299,18 @@ a picture after each step: the original at the normal speed, where every step is
 | the cockpit's shake | each picture takes one of its pictures left | the loads' and the Cobra's next shake, only while none is left (`flight-model.md` "The cockpit's shake") | nothing but the shake itself |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
 | the map blocks' cache | the terrain's drawing loads blocks and evicts others (1,200 slots) | a block evicted loses its cells' changes (the hits, the craters, the units' entries); a block asked for is read again from the map whether the picture had it or not | long flights over much ground; this code keeps every sub-block it read for the flight: not followed yet |
+| an AI aircraft's switches' parts | the drawing of each AI aircraft its camera draws as a model (in the drawn distance, in the view's pyramid, not a dot or a glyph) moves its parts on to the clock (`AiAircraft_drawState`; here `Views::moveDrawnSwitches` at every picture that draws the world, `scene.md` "The model's state words") | a switch's move: with parts still moving more than `0x50` steps after they last moved, every part goes where its switch puts it and the switches above bit 6 are dropped (the wheel brakes `0x100`, the refuelling `0x200`); a drawing between finished them, and nothing is dropped | a formation's take-off: the wingman takes the leader's switches every 16 steps, its flaps still moving unless drawn (**verified** 2026-12-24: `AIRSHOW2` whole, `INCAP` and `INTERCEP` stay whole only with the drawing's choice, all AI aircraft moved on at every picture breaks them); the rear-view mirrors (planned, M6e step 11) draw the world again and will move theirs on too; a full draw list is not looked at |
 | a trail's oldest point | its drawing (near the eye) makes the point where it has faded the oldest ("Trails") | the step: the oldest dropped when the ring is full; the origin's move shifts the points up to it | only the points drawn; the newest point and the rest of the trail's state do not depend on it (**verified** 2026-12-21: two runs at 8 times differ in it at the steps the pictures fell on); the pictures here draw the trails without moving it (M6a step 9, "Trails") |
 
 The drawing also writes state the steps never read (**read** 2026-12-21; **verified** 2026-12-21 that two runs at 8
 times differ there and nowhere else, `trace.md` "The other objects' fields"): an AI aircraft's drawing moves its
 switches' parts on (their travel, the clock they last moved at, the parts still moving; its modes' changes move them
-too, but read only the switches set), and a ground unit's drawing turns its antennae (its sensor's, its channels', its
-mounts': the steps only flip a launcher's missile bits and set the gun's firing bit, which the drawing puts out). The
-trace leaves these out. This program's pictures move the switches' parts on copies (they give the same) and turn the
-units' antennae in the world as the original's drawing does, the gun's bit put out by the picture that shows it
+too, and read only the switches set but for the reset in the table above: M6g step 3), and a ground unit's drawing
+turns its antennae (its sensor's, its channels', its mounts': the steps only flip a launcher's missile bits and set the
+gun's firing bit, which the drawing puts out). The trace leaves these out. This program's pictures move the switches'
+parts on in the world for the AI aircraft the classic picture draws as models (since M6g step 3, 2026-12-24: before,
+on copies only) and turn the units' antennae in the world as the original's drawing does, the gun's bit put out by the
+picture that shows it
 (`scene.md` "The model's state words"; since M6b step 10, 2026-12-23: before, the unit's next step put it out).
 
 Nothing else of the picture is read by the steps: the drawing has its own random generator, the blink clocks, the
@@ -396,6 +399,13 @@ the original exists at those rates):
 end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end the flight; any other code is cleared
 and the flight goes on, the view outside after a crash. (A network game keeps 7 and 10 for its session: with the
 network.) Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
+
+**The player's step and the code** (**read**; **verified** 2026-12-24 by `6DONE` and `SPEED`, M6g step 5): in НАВ the
+player's update ends after the navigation's step when any code but 7 is set by then, the ejection's 4 from the key
+handler at the step's start among them: the controls are not updated and the regime does not run in that step (at
+rest the pressure per mass stays 0, its least not applied), the flight left (`leaveFlight`), and the step reports
+the flight over, which the world takes by the code (4 keeps the player in it). The fire control's step (the other
+master modes) does not look.
 
 **After a crash** (2, 3, 6, 9) the player has left the world at that step's end: its state stays as its last step left
 it (the failures, the lamps, the switches), the track's records, the controls and the keys are read on, the other
@@ -675,7 +685,11 @@ Placed by its group's spawn as the original's player and aircraft init do (**rea
 player at (352433, 161, -1095779), kind `0x44`, flags `0x1F41F`, health 640, gear down; the three flights' every
 field from step 0 on):
 
-- Made once with the world as an aircraft of type 0 (its kind the Su-27's, `0x44`).
+- Made once with the world as an aircraft of type 0 (its kind the Su-27's, `0x44`). Until a group places it, it
+  holds what the original's static aircraft holds before any flight (**verified** 2026-12-24 by the 16 survey tracks
+  that place no player, `verification.md` "M6g's survey"): no engine's step chosen (`EngineState::None`, the trace's
+  255), both engines spinning (1, `FSIM.LBB`'s data), the fine path's three axes `(0, 0x20000, 0)` (its constructor),
+  32 decoys (`FSIM.LBB`'s data), the landing's phase 0; everything else 0.
 - No failures, no cockpit flags, the leading edge in; the aerodynamic constants from `FSIM.LBB`; its flags the kind's (bits 11..15 left out) with `0x17000`, `0x20000` above `FM12`; number, waypoint
   count and side from the group; its speed the first point's; the pose the identity turned to the heading at the
   place, the velocity along its nose.
@@ -889,7 +903,9 @@ targets (M6b step 7), the AWACS, a tail gunner and the radio's calls (M6b step 8
   and joins (flight flags 1 and 2 on, `0x20` off).
 - **The step** (the 1/16 s): every 16th step's start (`slowIn` 0) the speed's limits by the height: the least from the
   ground's (the smaller of the rotation's and the approach's speed) at height `0x100`, linear to `0x500`, then toward
-  the type's least speed up to `0x4000`; the most from the 8 bands of the type's largest speeds (`>> 16` of the height);
+  the type's least speed up to `0x4000`; the most from the 8 bands of the type's largest speeds (`>> 16` of the height;
+  below the height 0 the band is negative and the original reads the words before the table, another type's speeds or
+  zeros: a destroyed aircraft's dive into the sea, `DUR_ASHP`'s at 2,368, **verified** 2026-12-24 by it to its cut);
   the fuel less 1 (above 8), 4 more with the afterburner. Then the velocity along the nose at the speed, the steps it
   only flies on (none yet), and every 16th step the slow part: the reaction time `0x10 << skill shift`; short of fuel
   (below 10) the radio's call and to the route's last point; the air data at its height (`>> 5`, 20,000 at most): Mach, the indicated speed

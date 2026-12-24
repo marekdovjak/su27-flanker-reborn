@@ -74,6 +74,8 @@ void Engines::step(size_t engine, const Inputs& inputs, uint32_t& lamps)
     case EngineState::Stopped:
         stopped(engine, inputs, lamps);
         break;
+    case EngineState::None:
+        break;
     }
 }
 

@@ -152,24 +152,6 @@ int32_t mulDivInt(int32_t a, int32_t b, int32_t c)
     return x86::idiv(int64_t{x86::mul(a, b)}, c).quotient;
 }
 
-// The original's SphereInView (render-classic.md "The camera"): a sphere's centre in camera space against the view
-// pyramid widened by 3 radii, -1 outside.
-int32_t sphereInView(int32_t x, int32_t y, int32_t z, int32_t radius, int32_t scale)
-{
-    const int32_t scaled = fixed::mulShift14Wide(radius, scale);
-    if (!(x86::add(z, scaled) > 0))
-    {
-        return -1;
-    }
-    const int32_t reach = x86::add(x86::mul(radius, int32_t{3}), z);
-    const int32_t minusReach = x86::neg(reach);
-    if (!(reach > y) || !(y > minusReach) || !(reach > x) || !(x > minusReach))
-    {
-        return -1;
-    }
-    return 0;
-}
-
 // |v| of a 32-bit difference read as 16 bits (the original's).
 int16_t abs16(int32_t v)
 {

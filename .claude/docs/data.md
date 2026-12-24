@@ -263,7 +263,7 @@ them: `sim.md` "AI aircraft", `ai.md`. Speeds in an AI aircraft's speed's units,
 | `0x4B` | 32 | the corner speed: the pitch limit is highest at it |
 | `0x4F` | 32 | read by nothing found |
 | `0x53` | 32 | the fuel at the start, in seconds |
-| `0x57` | 32 | the address of 8 × 16 bits: the largest speed by the height's band (the height `>> 16`, at most 7) |
+| `0x57` | 32 | the address of 8 × 16 bits: the largest speed by the height's band (the height `>> 16`, at most 7); below the height 0 the 8 words before it are read (`belowMaxSpeeds`, `sim.md` "AI aircraft") |
 | `0x5F` | 32 | the address of 4 × 16 bits: the kinds of the pieces it breaks into (`weapons.md` "An aircraft's destruction") |
 
 A file whose type's speeds or pieces do not read is refused. Tests: `tests/unit/data/SimTablesTests.cpp` (every field

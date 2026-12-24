@@ -163,9 +163,12 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
             record->stationLayout != 0 ? recordAt<int16_t>(*image, record->stationLayout) : std::nullopt;
         const std::optional<std::array<int16_t, kAircraftSpeedBands>> maxSpeeds =
             recordAt<std::array<int16_t, kAircraftSpeedBands>>(*image, record->maxSpeeds);
+        const std::optional<std::array<int16_t, kAircraftSpeedBands>> belowMaxSpeeds =
+            recordAt<std::array<int16_t, kAircraftSpeedBands>>(
+                *image, record->maxSpeeds - static_cast<uint32_t>(kAircraftSpeedBands * sizeof(int16_t)));
         const std::optional<std::array<int16_t, kAircraftPieces>> pieceKinds =
             recordAt<std::array<int16_t, kAircraftPieces>>(*image, record->pieceKinds);
-        if (!maxSpeeds || !pieceKinds)
+        if (!maxSpeeds || !belowMaxSpeeds || !pieceKinds)
         {
             return std::nullopt;
         }
@@ -193,6 +196,7 @@ std::optional<SimTables> readSimTables(std::span<const uint8_t> fsim)
         ai.cornerSpeed = record->cornerSpeed;
         ai.fuel = record->fuel;
         ai.maxSpeeds = *maxSpeeds;
+        ai.belowMaxSpeeds = *belowMaxSpeeds;
         ai.pieceKinds = *pieceKinds;
     }
     for (size_t i = 0; i < kAirfieldSlots; ++i)
