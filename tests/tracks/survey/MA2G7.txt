@@ -1,0 +1,4 @@
+# MA2G7: the track New missions/Special Edition/MA2G7.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 15323 steps.
+# This program agrees with the whole recording.
+args --play "New missions/Special Edition/MA2G7.TRK"
+until 15323

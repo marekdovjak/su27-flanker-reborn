@@ -1,0 +1,4 @@
+# SPD_REC: the track New missions/MISSIONS/FLYING/SPD_REC.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 18524 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/FLYING/SPD_REC.TRK"
+until 18524

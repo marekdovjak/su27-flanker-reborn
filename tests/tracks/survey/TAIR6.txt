@@ -1,0 +1,4 @@
+# TAIR6: the track New missions/Special Edition/TAIR6.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 4272 steps.
+# This program agrees with the whole recording.
+args --play "New missions/Special Edition/TAIR6.TRK"
+until 4272

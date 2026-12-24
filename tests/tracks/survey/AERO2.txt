@@ -1,0 +1,4 @@
+# AERO2: the track New missions/MISSIONS/FLYING/AERO2.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 6131 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/FLYING/AERO2.TRK"
+until 6131

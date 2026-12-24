@@ -1,0 +1,4 @@
+# PILOT_2: the track New missions/MISSIONS/Ground attack/PILOT_2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3475 of its 27297 steps.
+# First difference: the ground radar's point, which the original computes only at the pictures that draw the radar screen (M6e step 6).
+args --play "New missions/MISSIONS/Ground attack/PILOT_2.TRK" --steps 3475
+until 35

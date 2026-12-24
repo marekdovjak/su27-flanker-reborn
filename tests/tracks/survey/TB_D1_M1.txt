@@ -1,0 +1,4 @@
+# TB_D1_M1: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D1_M1.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 25560 of its 34251 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D1_M1.TRK" --steps 25560
+until 25560

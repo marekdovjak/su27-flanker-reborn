@@ -1,0 +1,4 @@
+# AIR4: the track AIR4.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 2533 steps.
+# This program agrees with the whole recording.
+args --play AIR4.TRK
+until 2533

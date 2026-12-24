@@ -1,0 +1,4 @@
+# KH-35: the track New missions/MISSIONS/Ground attack/KH-35.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 8134 steps.
+# First difference: the ground radar's point, which the original computes only at the pictures that draw the radar screen (M6e step 6).
+args --play "New missions/MISSIONS/Ground attack/KH-35.TRK"
+until 39

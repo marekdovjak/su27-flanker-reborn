@@ -1,0 +1,4 @@
+# SOS: the track New missions/MISSIONS/DOGFIGHT/SOS.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 9261 steps.
+# First difference: the look angles (fc.look) at step 2,256, the track's grave key and its controls' bit 0x20 held: the original's elevation, this program's azimuth (M6g).
+args --play "New missions/MISSIONS/DOGFIGHT/SOS.TRK"
+until 2256

@@ -1,0 +1,4 @@
+# SM1-1000: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/SM1-1000.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 9818 of its 120763 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/SM1-1000.TRK" --steps 9818
+until 9818

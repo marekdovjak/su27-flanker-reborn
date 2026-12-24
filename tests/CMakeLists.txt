@@ -512,6 +512,22 @@ if(TARGET reborn-headless AND TARGET trace-diff)
   endforeach()
 endif()
 
+# M6g's survey: the game's other tracks (tests/tracks/survey/<flight>.txt, verification.md "M6g's survey"), each run by
+# reborn-headless and compared with the original's recording up to the step its file names, as the gate's flights;
+# sim- alone (no app-sim-, and not on Symbian: run-flights.sh flies tests/tracks/*.txt, these traces are large).
+if(TARGET reborn-headless AND TARGET trace-diff)
+  file(GLOB game_tracks CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tracks/survey/*.txt)
+  foreach(file IN LISTS game_tracks)
+    get_filename_component(flight "${file}" NAME_WE)
+    add_test(NAME sim-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/survey -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
+    set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:" LABELS survey)
+  endforeach()
+endif()
+
 # The debriefing (debrf.tmp): the same flights with --debriefing against the original's own file, byte for byte
 # (debriefing.md "Tests"; a flight the gate did not hold to its end would take -DPART=1: the events before its step).
 # Skipped without the files.

@@ -1,0 +1,4 @@
+# LNR1_ML: the track New missions/MISSIONS/Competition/KIROVSKO/LNR1_ML.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 2558 of its 65288 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/Competition/KIROVSKO/LNR1_ML.TRK" --steps 2558
+until 2558

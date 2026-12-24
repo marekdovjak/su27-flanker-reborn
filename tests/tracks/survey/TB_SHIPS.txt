@@ -1,0 +1,4 @@
+# TB_SHIPS: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_SHIPS.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 12868 of its 48813 steps.
+# First difference: the ground radar's point, which the original computes only at the pictures that draw the radar screen (M6e step 6).
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_SHIPS.TRK" --steps 12868
+until 6805

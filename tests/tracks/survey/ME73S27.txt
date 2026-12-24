@@ -1,0 +1,4 @@
+# ME73S27: the track New missions/MISSIONS/DOGFIGHT/ME73S27.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 3826 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/DOGFIGHT/ME73S27.TRK"
+until 3826

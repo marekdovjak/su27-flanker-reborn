@@ -1,0 +1,4 @@
+# 1VS4SU27: the track New missions/MISSIONS/DOGFIGHT/1VS4SU27.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 9621 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/DOGFIGHT/1VS4SU27.TRK"
+until 9621

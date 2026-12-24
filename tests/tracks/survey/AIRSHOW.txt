@@ -1,0 +1,4 @@
+# AIRSHOW: the track New missions/MISSIONS/FLYING/AIRSHOW.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 6497 steps.
+# This program agrees with the whole recording.
+args --play "New missions/MISSIONS/FLYING/AIRSHOW.TRK"
+until 6497

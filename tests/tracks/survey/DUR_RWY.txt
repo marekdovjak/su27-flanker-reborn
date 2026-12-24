@@ -1,0 +1,4 @@
+# DUR_RWY: the track New missions/MISSIONS/RUNWAY/DURANDAL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 5804 of its 23178 steps.
+# First difference: the player's record at the start when no player is placed (engines, decoys, axes, the landing phase; M6g).
+args --play "New missions/MISSIONS/RUNWAY/DURANDAL.TRK" --steps 5804
+until 0
