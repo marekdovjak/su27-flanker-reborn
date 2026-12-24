@@ -1,0 +1,4 @@
+# OFAB-250_N1: the track New missions/MISSIONS/Ground attack/OFAB-250.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), 5648 steps.
+# Flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too): the same to its pair's own first difference (4,172, a hit's place on the map; 4,156 at 8 times), with run b's moments whole against b.
+args --play "New missions/MISSIONS/Ground attack/OFAB-250.TRK" --clock-from @reference
+until 4172

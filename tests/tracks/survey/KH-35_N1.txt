@@ -1,0 +1,4 @@
+# KH-35_N1: the track New missions/MISSIONS/Ground attack/KH-35.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), 8134 steps.
+# Its pair the same at the normal speed (at 8 times it parts at 6,746). Flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too); first difference: a hit's place on the map at 6,744 (an effect at the impact, its y 0 against the original's 1).
+args --play "New missions/MISSIONS/Ground attack/KH-35.TRK" --clock-from @reference
+until 6744

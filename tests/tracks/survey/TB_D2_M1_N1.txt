@@ -1,0 +1,4 @@
+# TB_D2_M1_N1: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D2_M1.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), cut short after 29785 of its 49444 steps.
+# Flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too): the same to its pair's own first difference (20,648, a hit's place on the map, as at 8 times; with run b's moments to 24,981 against b).
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D2_M1.TRK" --steps 29785 --clock-from @reference
+until 20648

@@ -102,19 +102,7 @@ void Scene::picture(sim::World& world)
     if (overlay != nullptr && overlayData != nullptr)
     {
         buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);
-    }
-    if (snapshot_ != nullptr)
-    {
-        // The radar screen's camera, which its drawing placed: the renderers draw its world at the list's marker.
-        const RadarScreenCamera& screen = cockpitShown.instruments.screen.camera;
-        snapshot_->screenDrawn = screen.drawn;
-        snapshot_->screenScope = screen.scope;
-        snapshot_->screenCamera.pose = screen.pose;
-        snapshot_->screenCamera.rect.set(screen.left, screen.top, kRadarScreenCameraWidth, kRadarScreenCameraHeight);
-        snapshot_->screenCamera.corners = {screen.cornerLeft, screen.cornerTop, screen.cornerRight, screen.cornerBottom,
-                                           screen.cornerDistance};
-        snapshot_->screenCentre = screen.centre;
-        snapshot_->screenDistanceShift = screen.distanceShift;
+        takeScreenCamera();
     }
     // The mirrors drawn after the radar screen's choice, each moving the AI aircraft in its view on.
     drawMirrors(views, cockpitShown.instruments, world, snapshot_ != nullptr ? snapshot_->mirrors : mirrors_);
@@ -125,6 +113,25 @@ void Scene::picture(sim::World& world)
         clampRadarZoom(world);
     }
     ++pictures;
+}
+
+void Scene::takeScreenCamera()
+{
+    if (snapshot_ == nullptr)
+    {
+        return;
+    }
+    // The radar screen's camera, which this picture's drawing of the screen placed: the renderers draw its world at
+    // the list's marker.
+    const RadarScreenCamera& screen = cockpitShown.instruments.screen.camera;
+    snapshot_->screenDrawn = screen.drawn;
+    snapshot_->screenScope = screen.scope;
+    snapshot_->screenCamera.pose = screen.pose;
+    snapshot_->screenCamera.rect.set(screen.left, screen.top, kRadarScreenCameraWidth, kRadarScreenCameraHeight);
+    snapshot_->screenCamera.corners = {screen.cornerLeft, screen.cornerTop, screen.cornerRight, screen.cornerBottom,
+                                       screen.cornerDistance};
+    snapshot_->screenCentre = screen.centre;
+    snapshot_->screenDistanceShift = screen.distanceShift;
 }
 
 uint32_t Scene::nextStep(const sim::World& world) const

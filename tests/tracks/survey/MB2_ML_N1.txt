@@ -1,0 +1,4 @@
+# MB2_ML_N1: the track New missions/MISSIONS/Competition/KIROVSKO/MB2_ML.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), cut short after 6100 of its 14519 steps.
+# Its pair the same at the normal speed (at 8 times it parts at 5,494, a Su-27's kind 0 in one run); flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too) whole to the cut.
+args --play "New missions/MISSIONS/Competition/KIROVSKO/MB2_ML.TRK" --steps 6100 --clock-from @reference
+until 6100

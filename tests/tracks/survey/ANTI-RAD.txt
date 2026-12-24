@@ -1,11 +1,5 @@
 # ANTI-RAD: the track New missions/MISSIONS/Antiradar/ANTI-RAD.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 25830 of its 32718 steps.
-# The ground radar's point left out from its first difference (Marek, 2026-12-24): the original computes it only at the
-# pictures that draw the radar screen, whose moments a track's replay has with M6g step 7 (the rest to the recording's end).
-args --play "New missions/MISSIONS/Antiradar/ANTI-RAD.TRK" --steps 25830
-skip field fc.point_seen steps 5538-
-skip field fc.point.x steps 5538-
-skip field fc.point.y steps 5538-
-skip field fc.point.z steps 5538-
-skip field fc.point_angles.azimuth steps 5538-
-skip field fc.point_angles.elevation steps 5538-
+# The ground radar's point, which the original computes only at the pictures that draw the radar screen, at the
+# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end.
+args --play "New missions/MISSIONS/Antiradar/ANTI-RAD.TRK" --steps 25830 --clock-from @reference
 until 25830

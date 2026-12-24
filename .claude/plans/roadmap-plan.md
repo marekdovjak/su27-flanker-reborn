@@ -1326,7 +1326,7 @@ The steps:
 9. **Whole frames compared** (`tests`): every `allow-final` 0 or its reason named; the attack flights past their first
    release once M6c step 5 is in. Docs: `frames.md`, `verification.md`.
    **In part** (2026-12-24): `AIR6`, `GATTACK4`, `SHIP1_LIVE-clock` 0 / 2, `SHIP1_LIVE-ship` 9 / 9 (classic smooth too); the 2 a panel's edge the original never draws; modern `until`s past the release.
-   **Left**: the radar screen's camera drawn from the next step's poses (`sim`, the time loop; `PINPOINT`'s 1,455 then lowered).
+   **Done** (2026-12-24): the radar screen's camera, the picture's own (the snapshot took the last one's); `PINPOINT` 1,455 → 34.
    **Left**: the modern shares past the `until`s: causes first (`CAS_1-outside`, `GATTACK1-outside`, `CAS_1`'s smoke from 1,520, `GATTACK1`'s grey polygon in the tower view at 2,160).
 10. **Everywhere, and the phones' budget**, as M6c step 10.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
@@ -1424,7 +1424,7 @@ What is there (`verification.md` "M6g's survey", measured 2026-12-24): every tra
 and every mission (221) flown 64,000 steps headless without a fault or a hang; the 38 flights of the gate whole (22
 tracks, the live flights); the 102 other tracks recorded by the developer's harness (twice at 8 times, cut short near
 150 MB a trace: 50 whole, 52 to their cut) with their tests (`tests/tracks/survey/`, 105 with three again at the normal
-speed), each to the step this program agrees to: 61 to the recording's end, 6 to their pair's own first difference,
+speed, 115 with step 7's ten), each to the step this program agrees to: 61 to the recording's end, 6 to their pair's own first difference,
 35 differ before. A flight flown here replays from its trace (`--controls-from`, `--clock-from`), not from a track.
 
 What M6g needs from the original (to read, step by step; `verification.md` "M6g's survey" names each flight's field):
@@ -1434,12 +1434,13 @@ step for the player at rest after its flight's end; the missile of weapon type 3
 of a track (`*.TRK` written: its head, its step records).
 
 **The boundary**: the ground radar's point (`fc.point*`) is M6e step 6's (built: `SHIP2` whole with it; the 9 other
-flights whose first difference it is wait for its moments, step 7), the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
+flights whose first difference it is whole at their pictures' moments, step 7), the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
 earlier part (M6a..M6f) is fixed in this part's step, its doc that part's.
 
 **The references** (`verification.md` "M6g's survey"): the 102 tracks' recordings (`REBORN_TRACES_DIR`'s `m6g/`) and
-`SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1` at the normal speed; the 22 tracks and the live flights before. New ones
-come with steps 7 to 9.
+`SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1` at the normal speed, and since step 7 the 11 pairs that part at 8 times
+again at the normal speed with each step's pictures (`<flight>_N1`); the 22 tracks and the live flights before. New
+ones come with steps 8 and 9.
 
 The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 to 7; 9 and 10 beside any; 11 last):
 
@@ -1458,6 +1459,7 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    step turns the camera a step further, aircraft id 8 comes in the cone (cosine 14,220 against 14,188) and the
    padlock keeps the track's look. With the recording's moments (a trial of `--clock-from` for `--play`, not kept)
    `SOS` agrees whole, 9,261 steps: its test takes `--clock-from @reference` with step 7.
+   **Done** (2026-12-24) with step 7: `SOS` whole, 9,261 (no routine alone: no x86).
 3. **An AI wingman's wheel brakes in a formation's take-off** (`sim`): `AIRSHOW2` at 192 (the brakes let go, its AI
    flags `0x8`). Checked: `AIRSHOW2` whole; x86. Docs: `sim.md` "AI aircraft".
    **Done** (2026-12-24): the drawing's switches. The pictures move on the switches of the AI aircraft the camera
@@ -1483,12 +1485,17 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    later (3,313; 3,425): the original draws pictures that run no step there, which the recording does not hold, and
    they count for the refresh. Needed: step 7's `--clock-from` for `--play` (the 8 times flights), and for the normal
    speed a recording that holds each step's count of pictures (the harness, a new recording: Marek's yes).
+   **Done** (2026-12-24) with step 7: the four at 8 times and `SCRAMBLE_N1`, `DUR_SWP_N1` (recorded again with each
+   step's pictures) to their recordings' ends, with either run (no routine alone: no x86).
 7. **The pictures' moments of a track** (`app`, `sim`, tools; the measure, no simulation change): a track replayed
    with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
    sun, the ground point with M6e step 6, the shake, the padlock's camera and the drawn poses: steps 2 and 6) comes at
    the original's moments; the 11 pairs that part at 8
    times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
    their pairs' steps; the nine survey flights' `fc.point*` compared again (their skips gone, `decisions.md`). Docs: `app.md`, `verification.md`.
+   **Done** (2026-12-24): `--clock-from` for `--play`, with the recorder's `pictures` the pictures that ran no step too;
+   the ten ground points' flights whole without their skips; the 11 pairs at the normal speed (`<flight>_N1`): 5 whole,
+   6 to their pairs' steps, `KH-35_N1` to 6,744 (a hit's effect a unit off: its own first difference).
 8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where
    a fixed first difference reaches its cut (Marek, 2026-12-24, `decisions.md`); every `until` of
    `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.

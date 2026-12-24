@@ -1,0 +1,4 @@
+# DUR_RWY_N1: the track New missions/MISSIONS/RUNWAY/DURANDAL.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), cut short after 5804 of its 23178 steps.
+# Flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too): the same to its pair's own first difference (3,583, a hit's place on the map, as at 8 times).
+args --play "New missions/MISSIONS/RUNWAY/DURANDAL.TRK" --steps 5804 --clock-from @reference
+until 3583

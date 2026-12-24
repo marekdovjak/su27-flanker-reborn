@@ -276,8 +276,9 @@ simulation"); a flight with the clock's split (`--clock-from`) is headless only.
 its end.
 
 **Headless** (`app.md`): a picture after each step (its time the next step's first whole ms, so part 0), the split
-forced (0 by default); or each step's frame at a recorded time (`--clock-from`: the split the clock's); or with pictures
-that move no step put between (`--irregular-pictures`): the same trace.
+forced (0 by default); or each step's frame at a recorded time (`--clock-from`: a mission's split the clock's, a track's
+pictures where its recording's came, "What the simulation reads from the picture"); or with pictures that move no step
+put between (`--irregular-pictures`): the same trace.
 
 The simulation also keeps what the radar screen shows of its contacts (`RadarScreenContacts`, `scene.md` "The radar
 screen"): the radar's search step takes them again, as the original's does, and so does a picture that draws them whose
@@ -437,6 +438,13 @@ the events:
   held, pitch, roll, rudder, throttle) are the records' last values (0 before), whatever the keys set; the look angles
   too. The pilot's controls are not read (the trims, the keyboard's pitch step stay as they are: the step 4 the
   program starts with, **verified**).
+- Its pictures' moments: headless a picture after each step, as the original draws at the normal speed when every
+  step's frame comes in time; a recording at 8 times draws one every two steps or so, and what the picture writes for
+  the steps (the sun, the ground radar's point, the padlock's camera and the drawn poses) then comes at other steps.
+  `--clock-from` with the recording gives each step's frame its time (M6g step 7, **verified** 2026-12-24: `SOS`, the
+  ground point's ten and the four missiles that took the sun whole with it, `verification.md` "M6g's survey"). At the
+  normal speed the original draws about four pictures a step, most of them running no step; a recording since
+  2026-12-24 holds each step's count of pictures (`trace.md` `pictures`), and `--clock-from` puts those between too.
 - A track's keys can end the flight first: `AIR1`'s Escape in step 1,499 sets 7, the step runs whole, and the flight
   ends at the frame's end (the reference's 1,500 steps, **verified**).
 

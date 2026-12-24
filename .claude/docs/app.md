@@ -76,7 +76,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--mouse <script>] [--outside-<setting> <value>]                           (a flight in the window)
-reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]
+reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
        [--irregular-pictures <seed>] [--trace <file>] [--record <track>]
@@ -181,9 +181,17 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   8): recorded in the trace's head (`rates`, `trace.md`), and the quantities a step are not scaled to it yet, so the
   flight is not the original's (at `128+128` the path flies as at 128+16 but the engines, the fuel, the controls'
   keys, the autopilot and the time of day go eight times as fast; at `256+256` the aircraft also flies twice as fast).
-- `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): the split from the clock (`clock` in the head, the step field `time.ms` written): each step's
-  frame at the time that trace's `time.ms` gives (a live flight the original flew with its own split); a time that
-  reaches no step: exit 1. Not with `--split`.
+- `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): each step's frame at the time
+  that trace's `time.ms` gives, so the pictures come where the original's did (a frame that ran two steps there runs
+  two here); a time that reaches no step: exit 1. A mission's split is then the clock's (`clock` in the head, the step
+  field `time.ms` written: a live flight the original flew with its own split); not with `--split`. A track's (since
+  M6g step 7; its mode has no split) keeps its pictures' moments: what the picture writes for the steps (the sun, the
+  ground radar's point, the padlock's camera and the drawn poses: `sim.md` "What the simulation reads from the
+  picture") comes at the recording's pictures; past the trace's last step a picture after each step (the frame that
+  reads the track's last record among them). When the trace has the step field `pictures` (the recorder's, `trace.md`)
+  the pictures the original drew that ran no step come too: before a step's frame as many as its count says, at
+  times spread evenly between the last frame's and this one's and before the next step (the count is recorded, their
+  times are not); the log counts them ("Pictures: <n>, <m> of them put between without a step").
 - `--irregular-pictures <seed>`: before each frame up to two pictures more by chance, each at a time before the next
   step's start (they run no step, only the 128 Hz steps their part has reached): the same trace (`verification.md`
   "The independence of the simulation"). The log counts the pictures.
@@ -245,7 +253,8 @@ game's data"; a missing or damaged `FSIM.LBB`, `SHPLIB.LBB` or `shplib.bin` name
 (`mission.md`; refused with its reason and byte, exit 1), loads it into a world (`sim.md` "A mission loaded"), gives
 the world its ground from the map in the map's slot (`MAP0.LBB` for an `FM10` track, else `MAP.LBB`; each block read
 once and kept, `map.md`) and runs its frames (`sim.md` "The time loop"): a picture after each step, its time the next
-step's first whole ms, or each step's frame at the time `--clock-from` gives (a late picture's frame runs two steps),
+step's first whole ms, or each step's frame at the time `--clock-from` gives (a late picture's frame runs two steps;
+a track's past the trace's last step a picture after each),
 with `--irregular-pictures` pictures between. After each step the trace's record, then the script's keys of the next
 step into the key queue; the quit (7) ends the flight after its step's record (the end dialog), the step limit at
 once. A track's with its records to its end or its own quit (`sim.md` "A track played") or `--steps`, a mission's
@@ -642,7 +651,7 @@ In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps` (headless),
-`app-play-seed` (a track with `--seed`), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
+`app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,

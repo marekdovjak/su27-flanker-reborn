@@ -274,8 +274,9 @@ player's pose at the picture ("What the picture writes"), besides the modes' own
 **The ground radar's point** is computed only at the pictures that draw the radar screen ("What the picture writes"),
 as the original does: `SHIP1` agrees in every field at every one of its 3,624 steps (**verified** 2026-12-23), the
 stretches where its point stands still while the cursor does (steps 318..336 and 418..443) among them — the pan holds
-the screen's box outside the frame there. `T_DSHIP` agrees to step 7,855; past it the reference's own pictures do not
-fall on every step and a track takes no `--clock-from` (`verification.md` "The simulation's gate").
+the screen's box outside the frame there. `T_DSHIP` agrees to step 7,855 with a picture after each step; past it the
+reference's own pictures do not fall on every step, and flown at their moments (`--clock-from`, M6g step 7) it agrees
+whole, as do the nine of M6g's survey whose first difference was the point (`verification.md` "M6g's survey").
 
 ## What the picture writes
 

@@ -710,6 +710,10 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-play-seed
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK --headless --seed 5)
   set_tests_properties(app-play-seed PROPERTIES PASS_REGULAR_EXPRESSION "need --mission: a track carries its own")
+  # A track takes the clock's trace (M6g step 7): the command line passes, and the folder's check refuses the game.
+  add_test(NAME app-play-clock
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --play AIR1.TRK --headless --clock-from a.trace)
+  set_tests_properties(app-play-clock PROPERTIES PASS_REGULAR_EXPRESSION "was not found in")
   add_test(NAME app-split-range
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 8)
   set_tests_properties(app-split-range PROPERTIES PASS_REGULAR_EXPRESSION "--split needs a number from 0 to 7")
