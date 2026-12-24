@@ -4,8 +4,10 @@
 # by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
 # The overlay's shares measured anew with the cockpit's instruments (M6e step 5, Marek 2026-12-22, decisions.md): their
 # needles' and glyphs' edges are antialiased here and not in classic.
+# The overlay's shares measured anew with the radar screen (M6e step 6, 2026-12-23): its lines, texts and traced
+# glyphs are antialiased here and not in classic, as the instruments' are.
 until 722
 agree 96.3
 average 98.0
-overlay 98.3
-overlay-average 98.45
+overlay 98.15
+overlay-average 98.3

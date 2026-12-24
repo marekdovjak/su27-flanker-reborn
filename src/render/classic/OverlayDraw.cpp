@@ -19,7 +19,7 @@ void drawOverlayItem(Rasteriser& raster, const scene::OverlayItem& item)
         raster.setColour2(s.colour2);
         raster.setFillMode(s.fill);
         raster.setPattern(s.pattern.data());
-        std::array<Corner, 4> corners{};
+        std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
         for (size_t i = 0; i < item.cornerCount && i < corners.size(); ++i)
         {
             corners[i] = Corner{item.corners[i].x, item.corners[i].y};

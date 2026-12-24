@@ -278,6 +278,10 @@ its end.
 forced (0 by default); or each step's frame at a recorded time (`--clock-from`: the split the clock's); or with pictures
 that move no step put between (`--irregular-pictures`): the same trace.
 
+The simulation also keeps what the radar screen shows of its contacts (`RadarScreenContacts`, `scene.md` "The radar
+screen"): the radar's search step takes them again, as the original's does, and so does a picture that draws them whose
+clock has run out. No step reads them, so the trace leaves them out.
+
 ## What the simulation reads from the picture
 
 **Read** 2026-12-19 (the original's per-picture code against what its steps and its key handler read). The simulation
@@ -457,7 +461,9 @@ the events:
    the clock; both change only the advances, never a step.
 
 The master mode and the radar's zoom are kept in `KeyState`; the ground radar's step and the cursor are the fire
-control's (`FireControl::limitGroundStep` after each of the cockpit's keys).
+control's (`FireControl::limitGroundStep` after each of the cockpit's keys). The radar screen's drawing clamps the zoom
+in `KeyState` at every picture that draws the screen, as the original clamps its own global (`scene.md` "The radar
+screen").
 
 ## The pilot's controls
 

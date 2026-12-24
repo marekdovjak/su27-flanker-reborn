@@ -344,6 +344,9 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\AiAttackOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\RadarScreenOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\FireControlOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>

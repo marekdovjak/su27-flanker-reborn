@@ -94,7 +94,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
         drawHud(list, data, inputs, world.game.trigTables());
         list.hud().subjectId = views.subject.id();
     }
-    const InstrumentInputs instruments = instrumentInputs(world);
+    const InstrumentInputs instruments = instrumentInputs(world, data);
     const bool lookAway = (views.cockpit.state & kCockpitLookAway) != 0;
     const std::span<const uint8_t> tape = pictures.bytes(data.attitudeTape);
     shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);

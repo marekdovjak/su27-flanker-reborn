@@ -1,5 +1,7 @@
 #include "scene/Scene.h"
 
+#include "scene/RadarScreen.h"
+
 #include "sim/World.h"
 
 namespace reborn::scene
@@ -103,6 +105,11 @@ void Scene::picture(sim::World& world)
         buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);
     }
     world.radarScreenShown = radarScreenShown(views, cockpitShown, world);
+    if (world.radarScreenShown)
+    {
+        // The screen's drawing clamps the keys' zoom, as the original clamps its own (scene.md "The radar screen").
+        clampRadarZoom(world);
+    }
     ++pictures;
 }
 

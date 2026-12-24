@@ -2,6 +2,7 @@
 
 #include "core/X86.h"
 #include "scene/Hud.h"
+#include "scene/RadarScreen.h"
 #include "scene/HudDraw.h"
 #include "scene/TextFormat.h"
 #include "sim/World.h"
@@ -214,6 +215,7 @@ private:
 
     void readouts();
     void compass();
+    void radarScreen();
     void attitude();
     void climb();
     void hsi();
@@ -391,6 +393,17 @@ void InstrumentDraw::compass()
     colour(kColourLight);
     const int32_t turn = add(in_.heading & 0x3FFF, 0x44);
     symbol(data_.compassGlyph, neg(mulDivInt(turn, kCompassCardWidth, 0x4000)), kCompass.bottom);
+    list_.setCentre(before.centreX, before.centreY);
+    list_.setClip(before.clip);
+}
+
+// The radar screen among the instruments: at its place, within its box, then the centre and the clip back.
+void InstrumentDraw::radarScreen()
+{
+    const OverlayState before = list_.state();
+    moveTo(kRadarScreen.x, kRadarScreen.y);
+    list_.narrowClip(kRadarScreen.left, kRadarScreen.top, kRadarScreen.right, kRadarScreen.bottom);
+    drawRadarScreen(list_, data_, in_.screen, kept_.screen, trig_);
     list_.setCentre(before.centreX, before.centreY);
     list_.setClip(before.clip);
 }
@@ -576,6 +589,10 @@ void InstrumentDraw::draw(bool lookAway)
     {
         compass();
     }
+    if (shown(RadarScreen))
+    {
+        radarScreen();
+    }
     at(AlphaAndLoad, kAlphaAndLoad,
        [&]
        {
@@ -641,7 +658,7 @@ int32_t driftAngle(const core::fixed::Axes& axes, const core::fixed::Vector3s& s
     return along.x < 0x15 ? 0 : core::fixed::arctangent(trig, along.z, along.x);
 }
 
-InstrumentInputs instrumentInputs(const sim::World& world)
+InstrumentInputs instrumentInputs(const sim::World& world, const OverlayData& data)
 {
     const sim::PlayerAircraft& p = world.player;
     InstrumentInputs in;
@@ -689,6 +706,7 @@ InstrumentInputs instrumentInputs(const sim::World& world)
     in.selectedStations = p.fireControl.selectedStations;
     in.readyStations = p.fireControl.readyStations;
     in.cockpitFlags = p.cockpit;
+    in.screen = radarScreenInputs(world, data);
     return in;
 }
 

@@ -163,6 +163,9 @@
     <ClInclude Include="..\..\src\scene\InstrumentInputs.h" />
     <ClInclude Include="..\..\src\scene\Instruments.h" />
     <ClCompile Include="..\..\src\scene\Instruments.cpp" />
+    <ClInclude Include="..\..\src\scene\RadarScreenInputs.h" />
+    <ClInclude Include="..\..\src\scene\RadarScreen.h" />
+    <ClCompile Include="..\..\src\scene\RadarScreen.cpp" />
     <ClInclude Include="..\..\src\scene\ObjectModels.h" />
     <ClCompile Include="..\..\src\scene\ObjectModels.cpp" />
     <ClInclude Include="..\..\src\scene\TerrainBlocks.h" />

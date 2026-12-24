@@ -450,6 +450,11 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   motion does not turn a needle). A lamp, which classic draws as its box's pixels of the unlit colour recoloured, is
   that shape traced as a glyph (`colourGlyph` of the front picture, kept in the atlas) and drawn in the lit colour over
   the smoothed panel; the unlit colours are the same in every light, so a shape is traced once.
+- **The radar screen** (`scene.md` "The radar screen"; part `Instrument`, as the items it is drawn among): its frame,
+  grid, scale, map, route, airfields, emitters, contacts and texts are the same lines, polygons, glyphs and texts as
+  classic's, so they come out as vectors and traced glyphs at the window's resolution with no work of its own. Its
+  five-cornered patch at the top of the scope's frame is drawn as the box of its corners, as every other polygon of
+  the overlay here. **Left**: what its camera draws of the world inside the scope's and the TV's frames (M6e step 6).
 - **The HUD**: anchored at the nose: its items (part `Hud` and the world-bound parts) moved so the HUD's centre pixel's
   centre lies where the subject's axis 0 is projected (`noseOnOverlay`, half a pixel higher as the backdrop draws its
   horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the

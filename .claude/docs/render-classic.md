@@ -18,9 +18,10 @@ both views, the world's primitives are the original's in their order and its 3D 
 pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it item by item (M4 step 9; "The 2D
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
-cells (the mission's ground objects) are drawn as the original draws them. **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer and the radar screen's map (M6), classic smooth's picture (M6f step
-7). Classic smooth's primitives are built (M6f step 5, 2026-12-23): the scene's choices under the original's OpenGL
+cells (the mission's ground objects) are drawn as the original draws them. The radar screen's frame and map are drawn item by item as the original draws them (M6e step 6,
+2026-12-23; `scene.md` "The radar screen"). **Planned**: the smoke puffs and the effects
+(with their simulation), the cloud layer, what the radar screen's camera draws of the world (M6), classic smooth's
+picture (M6f step 7). Classic smooth's primitives are built (M6f step 5, 2026-12-23): the scene's choices under the original's OpenGL
 driver and the driver's look of each call ("Classic smooth: the original's OpenGL driver").
 
 ## Scope

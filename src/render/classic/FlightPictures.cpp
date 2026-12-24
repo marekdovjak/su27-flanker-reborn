@@ -839,7 +839,7 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
 void FlightPictures::drawOverlay(Rasteriser& raster)
 {
     // The overlay over the world: each item recorded as its call, then drawn.
-    std::array<Corner, 4> corners{};
+    std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
     for (size_t i = 0; i < overlay_->count(); ++i)
     {
         const scene::OverlayItem& item = overlay_->item(i);

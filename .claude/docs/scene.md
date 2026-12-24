@@ -11,14 +11,15 @@ F1, the outside views F2 (the aircraft), F4 (the ground units) and F8 (the ships
 the two views that follow a weapon, Outside+ F5 and Chase+ F7, the map F10 and the clock F11, with their cameras,
 keys and commands, the peek; the cockpit's shake; the palette and the glare; the cockpit's
 pictures mapped by the time of day's light; the frame snapshot and the reference frames' inputs written from it; the
-2D overlay: the cockpit's pictures, the HUD in every master mode, the instruments but the radar screen, the helmet's
+2D overlay: the cockpit's pictures, the HUD in every master mode, the instruments and the radar screen, the helmet's
 sight and the outside views' status line; the outside
 view turned and zoomed by the mouse and by touch, the picture's own look over the original's camera (after M5). The
 views'
 cameras, the time of day and the palette agree with every recorded reference frame's inputs, the overlay's primitives
 and pixels with every frame's (**verified** 2026-12-20, "Tests"). The
 padlock is built ("The padlock"); the map and the clock ("The map and the clock", **verified** 2026-12-22 by their
-reference frames). Not yet: the cockpit's radar screen (M6e), the radio's messages ("The radio's boxes",
+reference frames); the radar screen but its camera's picture ("The radar screen", **verified** 2026-12-23). Not yet:
+the radio's messages ("The radio's boxes",
 planned), the drawing itself (`render-classic.md`).
 
 ## Scope
@@ -77,6 +78,9 @@ layout"), the frames' file (`frames.md`).
 - `src/scene/TextFormat.h`, `src/scene/TextFormat.cpp` — the texts as the original's C library formats them.
 - `src/scene/Instruments.h`, `src/scene/Instruments.cpp` — the cockpit's instruments: which show, their drawing, what
   they read of the world; `src/scene/InstrumentInputs.h` — what they read and keep.
+- `src/scene/RadarScreen.h`, `src/scene/RadarScreenInputs.h`, `src/scene/RadarScreen.cpp` — the cockpit's radar
+  screen: what it reads and keeps, the heading-up map, the frame's marks, the map's items, the scope and the TV
+  picture ("The radar screen").
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the overlay's texts, formats and values in `FSIM.LBB`, the
   radio's texts ("The radio's boxes").
 - `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the instruments' tables in `FSIM.LBB`, a needle's
@@ -761,7 +765,9 @@ instruments read and kept, so a wider window draws them again (`render-modern.md
 The cockpit's multifunction screen, the item between the compass and the angle of attack's dial: its place
 `(0x223, 0x193)` from the cockpit picture's offset and its box `-0x42, -0x40 .. 0x42, 0x40`, so 133 x 129 pixels of the
 frame. Every item of it is drawn with the view centre at that place and the clip narrowed to that box. **Read**
-2026-12-23 from the analysis of the program; **planned**: its drawing (M6e step 6). Its fire control is `avionics.md`.
+2026-12-23 from the analysis of the program. **Built and verified** 2026-12-23 (M6e step 6): every item of the map and
+of the two frames, in both renderers; **left**: what its camera draws of the world inside the scope's and the TV's
+frames. Its fire control is `avionics.md`.
 
 **When it is drawn**: in the cockpit view (F1), with the cockpit shown (not ejected), the screen among the items chosen
 ("The instruments": its box meets the clip at the pan's offset, so the pan and the shake decide, and a padlock leaves
@@ -769,8 +775,9 @@ it out). With the screen's own failure (`0x4000`) only its background is drawn a
 ground point the steps read is written by its drawing and so only at these pictures (`sim.md` "What the simulation
 reads from the picture").
 
-**Its zoom** (the original's own, the key that changes it not built): held within 3..8, and within 4..8 in НАВ. The
-scale text is `1 << zoom`.
+**Its zoom** is the keys' (`- ` and `=` outside the ground radar's search, `sim.md` "The keys"), which the drawing
+clamps there, as the original clamps its own global: within 3..8, and within 4..8 in НАВ. The scale text is
+`1 << zoom`. A flight starts at 0, so the first picture that draws the screen puts it at 3 (4 in НАВ).
 
 **Its three looks**, by the master mode:
 
@@ -820,6 +827,11 @@ marks and the centre.
 then the side's reported contacts within 600 km that are not the player and not listed yet. They are taken again by the
 radar's search step and by a drawing whose own clock has run out (`0x48` steps), which the choice of the items sets to
 now.
+
+**Its code**: `src/scene/RadarScreen.h` with `RadarScreenInputs.h` (what it reads and keeps, which the instruments'
+inputs carry) and `src/scene/RadarScreen.cpp`; its tables come from `FSIM.LBB` with the other instruments'
+(`data.md`), its glyphs from `tv.dat` through `OverlayData::screenGlyph`. The screen's contacts live in the simulation
+(`src/sim/RadarScreenContacts.*`), because the radar's search step writes them too.
 
 **Its glyphs** are `tv.dat` of `FS.LBB` (1,229 bytes): 48 offsets of 16 bits, counted from 4 bytes before the file, then
 the symbols. `[0]` the own aircraft, `[1..7]` a contact by its kind's low three bits, `[9]` the marker, `[0xA]` the left

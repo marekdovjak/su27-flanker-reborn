@@ -59,8 +59,9 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
   `src/data/PictureTables.cpp`, `src/data/TimeOfDay.h`, `src/data/TimeOfDay.cpp`, `src/data/HudLayout.h`,
   `src/data/HudLayout.cpp` — the picture's data (`models.md`).
 - `src/data/ViewTables.h`, `src/data/ViewTables.cpp` — the views' tables of `FSIM.LBB` (`scene.md` "The views").
-- `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the cockpit's instruments' tables of `FSIM.LBB` and
-  the HSI's file (`scene.md` "The instruments").
+- `src/data/InstrumentTables.h`, `src/data/InstrumentTables.cpp` — the cockpit's instruments' tables of `FSIM.LBB`,
+  the HSI's file (`scene.md` "The instruments") and the radar screen's (its two colours, the scope's distance and frame
+  flags by the ground step, its formats and the name of its glyph file; `scene.md` "The radar screen").
 - `src/data/OverlayTables.h`, `src/data/OverlayTables.cpp` — the 2D overlay's texts, formats, names and values of
   `FSIM.LBB` (`scene.md` "The 2D overlay"), the wingmen's radio's texts (`ai.md` "The player's orders, the radio and
   the tail gunner").
