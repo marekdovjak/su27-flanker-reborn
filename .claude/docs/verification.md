@@ -614,12 +614,12 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   player's record without a player) the 16 tracks that place no player agree, 15 to their recordings' ends
   (`CB1-0600`, `CB1-1000`, `CB_MB1-0600`, `CB_MB1-1000`, `CB_MB1-1400`, `GAISAVEM`, `INCAP`, `SM_MB1-1400`, `TB1-0600`,
   `TB1-1000`, `TB1-1400`, `TB1-2200`, `TB_MB1-0600`, `TB_MB1-1000`, `TB_MB1-1400`) and `DUR_RWY` to its pair's 3,583;
-  with step 4 (an AI aircraft's largest speed below the height 0) `DUR_ASHP` and `DUR_ASHP_N1` to their cut, 3,754.
+  with step 4 (an AI aircraft's largest speed below the height 0) `DUR_ASHP` and `DUR_ASHP_N1` to their cut, 3,754;
+  with step 5 (the ejection's end code in the player's step) `6DONE` whole, 11,507, and `SPEED` to its pair's 14,807.
   The others, each's first difference (the step, the field, the object's id; "steps" the recorded of the track's):
 
 | Flight | Folder | Mode | Steps | The pair | This program's first difference |
 |---|---|---|---|---|---|
-| `6DONE` | DOGFIGHT | `FM11` | 11,507 | the same | 11,096 `player.pressure.per_mass` |
 | `AIRSHOW2` | FLYING | `FM11` | 7,847 | the same | 192 `ai.switches.on` (id 2) |
 | `ALTTES` | FLYING | `FM11` | 14,234 | apart from 7,287 | none to 7,287 |
 | `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | none to the cut; `fc.point*` left out from 5,538 |
@@ -637,7 +637,6 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `SHIP2` | demo | `FM10` | 2,790 | the same | none (with M6e step 6's ground point) |
 | `SM_MB1-0600` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 9,160 of 116,944 | the same | 5,634 `position.x` (id 193) |
 | `SOS` | DOGFIGHT | `FM11` | 9,261 | the same | 2,256 `fc.look.azimuth` |
-| `SPEED` | FLYING | `FM11` | 15,133 | apart from 14,807 | 14,806 `player.pressure.per_mass` |
 | `TB_D2_M1` | CAMPAIGN/TERRORIS | `FM11` | 29,785 of 49,444 | apart from 20,648 | none to 20,648 |
 | `TB_D2_M2` | CAMPAIGN/TERRORIS | `FM11` | 28,687 | the same | none; `fc.point*` left out from 13,528 |
 | `TB_SHIPS` | CAMPAIGN/FREEDOMF | `FM11` | 12,868 of 48,813 | the same | none to the cut; `fc.point*` left out from 6,805 |
@@ -661,7 +660,9 @@ The first differences by their system (**verified** where said, else read from t
   runs at the normal speed agree with each other and differ from this program at 3,312 all the same.
 - **The player at rest after its flight's end** (2: `6DONE`, `SPEED`): stopped on the ground, its cockpit word changing
   (`player.cockpit` `0x580F` to `0xD00F`); the original's pressure per mass is 0 for a step and its controls keep their
-  last values a step more, this program's not; `SPEED`'s two runs part there by a step too.
+  last values a step more, this program's not; `SPEED`'s two runs part there by a step too. **Verified** 2026-12-24
+  (M6g step 5): the cockpit's change is the ejection (Ctrl+E at rest), whose end code 4 ends the player's update in
+  НАВ after the navigation's step, before its controls and its regime (`sim.md` "The flight's end").
 - **An AI aircraft in its destroyed dive** (1: `DUR_ASHP`, id 63, mode 10): its speed 440 against this program's 444
   from step 2,368; the same at both speeds in the original. **Verified** 2026-12-24 (M6g step 4): diving into the sea
   it is below the height 0 there, its band of the largest speeds -1, and the original reads the word before the

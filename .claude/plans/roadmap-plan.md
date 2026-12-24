@@ -1461,6 +1461,8 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
 5. **The player at rest after its flight's end** (`sim`, `flight-model`): the step its cockpit word changes, the
    pressure per mass and the controls a step later in the original (`6DONE` 11,096, `SPEED` 14,806). Checked: `6DONE`
    whole, `SPEED` to its pair's 14,807. Docs: `sim.md` "The flight's end", `flight-model.md`.
+   **Done** (2026-12-24): the cockpit's change is the ejection; its end code ends the player's update in НАВ after the
+   navigation's step (the original's check there). `6DONE` whole, `SPEED` to 14,807 (no routine alone: no x86).
 6. **The missile of weapon type 3** (`sim`): its place a unit off (`SCRAMBLE_N1` 3,312 with the pair the same,
    `DUR_SWP` 3,381, `TB_SRUN` 15,201, `SM_MB1-0600` 5,634): read whether the seeker's sun (the picture's) or its own
    step. Checked: `SCRAMBLE_N1` whole, the others to their pairs' steps; x86. Docs: `weapons.md`.

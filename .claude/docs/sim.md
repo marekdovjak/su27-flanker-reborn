@@ -397,6 +397,13 @@ end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end 
 and the flight goes on, the view outside after a crash. (A network game keeps 7 and 10 for its session: with the
 network.) Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
 
+**The player's step and the code** (**read**; **verified** 2026-12-24 by `6DONE` and `SPEED`, M6g step 5): in НАВ the
+player's update ends after the navigation's step when any code but 7 is set by then, the ejection's 4 from the key
+handler at the step's start among them: the controls are not updated and the regime does not run in that step (at
+rest the pressure per mass stays 0, its least not applied), the flight left (`leaveFlight`), and the step reports
+the flight over, which the world takes by the code (4 keeps the player in it). The fire control's step (the other
+master modes) does not look.
+
 **After a crash** (2, 3, 6, 9) the player has left the world at that step's end: its state stays as its last step left
 it (the failures, the lamps, the switches), the track's records, the controls and the keys are read on, the other
 objects fly on, to the quit, the track's end or an empty world (8) (**verified** 2026-12-22: `SWEEP1`'s 427 steps after
