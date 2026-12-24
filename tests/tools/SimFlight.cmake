@@ -1,7 +1,9 @@
 # One reference flight run by this program's simulation and compared with the original's recording (the manifest's
 # trace a) up to the step the flight has reached so far (verification.md "The simulation's gate"). The flight's file
 # in tests/tracks/ gives its command line and that step:
-#   args <reborn's arguments for the flight>   @reference stands for the reference trace's path
+#   args <reborn's arguments for the flight>   @reference stands for the reference trace's path, @references/<path>
+#                                                for a file in the references' folder (a game's file under a name
+#                                                the harness can pass)
 #   until <step>                                 the steps before it must agree (raised as M3's steps land)
 #   reference <path>                             optional: the original's recording, relative to the references'
 #                                                folder, in place of the manifest's line (a flight recorded once)
@@ -16,7 +18,8 @@
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DTRACKS=<tests/tracks> -DOUT=<folder> -P SimFlight.cmake
 # With -DTRACE=<trace> (a trace another machine wrote: a phone, the emulator) that trace is compared instead; REBORN,
-# GAME and OUT are then not needed.
+# GAME and OUT are then not needed. With -DDROP=1 this program's trace is removed once it agrees (the survey's and the
+# live flights' traces, up to 1 GB each; one that differs is kept to be looked at).
 cmake_minimum_required(VERSION 3.28)
 
 if(NOT TRACE AND (NOT GAME OR NOT IS_DIRECTORY "${GAME}"))
@@ -91,6 +94,7 @@ else()
   endif()
 endif()
 list(TRANSFORM arguments REPLACE "^@reference$" "${DIR}/${reference}")
+list(TRANSFORM arguments REPLACE "^@references/" "${DIR}/")
 
 if(TRACE)
   # A trace another machine wrote (a phone, the emulator, the Mac): only compared.
@@ -139,4 +143,7 @@ string(REGEX REPLACE "Note: [^\n]*\n" "" output "${output}")
 message("${output}${errors}")
 if(NOT result STREQUAL "0")
   message(FATAL_ERROR "trace-diff ended with ${result}: ${FLIGHT} differs from its reference before step ${until}")
+endif()
+if(DROP AND NOT TRACE)
+  file(REMOVE "${trace}" "${trace}.noise.txt")
 endif()

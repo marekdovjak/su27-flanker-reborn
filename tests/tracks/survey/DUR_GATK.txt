@@ -1,5 +1,5 @@
-# DUR_GATK: the track New missions/MISSIONS/Ground attack/DURANDAL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3425 of its 17515 steps.
+# DUR_GATK: the track New missions/MISSIONS/Ground attack/DURANDAL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 17515 steps.
 # The ground radar's point, which the original computes only at the pictures that draw the radar screen, at the
-# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end.
-args --play "New missions/MISSIONS/Ground attack/DURANDAL.TRK" --steps 3425 --clock-from @reference
-until 3425
+# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end, recorded further too (M6g step 8, with either run).
+args --play "New missions/MISSIONS/Ground attack/DURANDAL.TRK" --clock-from @reference
+until 17515

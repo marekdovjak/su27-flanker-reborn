@@ -1,0 +1,4 @@
+# T_REV_LIVE: New missions/MISSIONS/SWEEP/T_REV.MIS (FM10) flown live (FM15, the split forced 0, seed 1234), H at step 8; recorded twice at the normal speed
+# on 2026-12-24 (M6g step 9), 3200 steps. About 680 objects made: air combat and attacks on the ground (modes 2 to 10). Whole.
+args --mission "New missions/MISSIONS/SWEEP/T_REV.MIS" --seed 1234 --split 0 --steps 3200 --keys H@8
+until 3200

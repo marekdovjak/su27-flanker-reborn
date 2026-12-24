@@ -353,6 +353,9 @@ only (MASM would take MSVC's C++ options as errors):
   `architecture.md` "Data").
 - MSVC: `/utf-8`, `/Zc:__cplusplus`, `/Zc:preprocessor`; the static run-time library (`/MT`, `/MTd`), so the program
   is one file.
+- **x86's programs address 4 GB** (`/LARGEADDRESSAWARE`, MSVC's 32-bit executables): the tools read a trace whole
+  (up to about 1 GB since M6g step 8, `verification.md` "M6g's survey"), `trace-diff` two of them, which 2 GB do not
+  hold.
 
 ## The third-party code
 

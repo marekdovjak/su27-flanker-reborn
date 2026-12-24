@@ -1,4 +1,4 @@
-# TB1-0600: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB/TB1-0600.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 2643 of its 127664 steps.
+# TB1-0600: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB/TB1-0600.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 15781 of its 127664 steps.
 # Whole to the recording's end since M6g step 1 (the player's record when no player is placed).
-args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB/TB1-0600.TRK" --steps 2643
-until 2643
+args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB/TB1-0600.TRK" --steps 15781
+until 15781

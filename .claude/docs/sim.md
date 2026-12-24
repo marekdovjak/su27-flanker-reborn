@@ -276,7 +276,7 @@ simulation"); a flight with the clock's split (`--clock-from`) is headless only.
 its end.
 
 **Headless** (`app.md`): a picture after each step (its time the next step's first whole ms, so part 0), the split
-forced (0 by default); or each step's frame at a recorded time (`--clock-from`: a mission's split the clock's, a track's
+forced (0 by default); or each step's frame at a recorded time (`--clock-from`: a mission's split the clock's, or with `--split` the one forced, a track's
 pictures where its recording's came, "What the simulation reads from the picture"); or with pictures that move no step
 put between (`--irregular-pictures`): the same trace.
 

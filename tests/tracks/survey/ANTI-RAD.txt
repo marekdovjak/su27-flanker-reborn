@@ -1,5 +1,5 @@
-# ANTI-RAD: the track New missions/MISSIONS/Antiradar/ANTI-RAD.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 25830 of its 32718 steps.
+# ANTI-RAD: the track New missions/MISSIONS/Antiradar/ANTI-RAD.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 32718 steps.
 # The ground radar's point, which the original computes only at the pictures that draw the radar screen, at the
-# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end.
-args --play "New missions/MISSIONS/Antiradar/ANTI-RAD.TRK" --steps 25830 --clock-from @reference
-until 25830
+# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end, recorded further too (M6g step 8, with either run).
+args --play "New missions/MISSIONS/Antiradar/ANTI-RAD.TRK" --clock-from @reference
+until 32718

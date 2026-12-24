@@ -70,6 +70,11 @@ function(reborn_compile_options target)
   if(WIN32 AND type STREQUAL "EXECUTABLE")
     target_sources(${target} PRIVATE ${PROJECT_SOURCE_DIR}/cmake/DebugReports.cpp)
   endif()
+  # A 32-bit program on Windows addresses 4 GB on a 64-bit system, not 2: the tools read a trace of up to 1 GB whole,
+  # trace-diff two of them (build.md "The compiler's settings").
+  if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND type STREQUAL "EXECUTABLE")
+    target_link_options(${target} PRIVATE /LARGEADDRESSAWARE)
+  endif()
 endfunction()
 
 # reborn_add_library(<name> [DEPENDS <library>...] [LIBRARIES <other target>...] [SOURCES <file>...])

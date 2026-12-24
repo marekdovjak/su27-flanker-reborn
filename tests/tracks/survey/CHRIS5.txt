@@ -1,4 +1,4 @@
-# CHRIS5: the track New missions/MISSIONS/Competition/KIROVSKO/CHRIS5.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 11871 of its 13850 steps.
+# CHRIS5: the track New missions/MISSIONS/Competition/KIROVSKO/CHRIS5.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 13850 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Competition/KIROVSKO/CHRIS5.TRK" --steps 11871
-until 11871
+args --play "New missions/MISSIONS/Competition/KIROVSKO/CHRIS5.TRK"
+until 13850

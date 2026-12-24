@@ -1,5 +1,5 @@
-# SM_MB1-0600: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/MB1-0600.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 9160 of its 116944 steps.
+# SM_MB1-0600: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/MB1-0600.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 38312 of its 116944 steps.
 # An infrared missile that took the sun flies along the sun's direction, which the picture refreshes every 9th
-# picture: flown at the recording's own pictures' moments (--clock-from, M6g steps 6 and 7), whole to the cut.
-args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/MB1-0600.TRK" --steps 9160 --clock-from @reference
-until 9160
+# picture: flown at the recording's own pictures' moments (--clock-from, M6g steps 6 and 7), whole to the cut, recorded further too (M6g step 8, with either run; its two runs part at 5,981).
+args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/SM_VS_MB/MB1-0600.TRK" --clock-from @reference --steps 38312
+until 38312

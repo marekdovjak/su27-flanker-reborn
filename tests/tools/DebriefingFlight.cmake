@@ -1,16 +1,21 @@
 # The debriefing of one reference flight (.claude/docs/debriefing.md "Tests"): flown by reborn-headless with
 # --debriefing and compared with the original's debrf.tmp of the same flight, whole, or with PART the events before the
 # step tests/tracks/<flight>.txt's gate has reached (until). The flight's arguments are that file's; the original's
-# file is <references>/debriefings/<flight>.tmp. Without the game or that file the test is reported as skipped.
+# file is <references>/debriefings/<flight>.tmp (with -DDEBRIEFINGS=<folder> in that folder of the references, M6g's
+# m6g/debriefings and m6g-live/debriefings). Without the game or that file the test is reported as skipped.
 #   cmake -DREBORN=<reborn-headless> -DCHECK=<reborn_debriefing_check> -DGAME=<folder> -DDIR=<references>
-#         -DFLIGHT=<name> -DTRACKS=<tests/tracks> -DOUT=<folder> [-DPART=1] -P DebriefingFlight.cmake
+#         -DFLIGHT=<name> -DTRACKS=<tests/tracks> -DOUT=<folder> [-DPART=1] [-DDEBRIEFINGS=<folder>]
+#         -P DebriefingFlight.cmake
 cmake_minimum_required(VERSION 3.28)
 
 if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
   message("Debriefing skipped: no game folder (REBORN_GAME_DIR '${GAME}')")
   return()
 endif()
-set(original "${DIR}/debriefings/${FLIGHT}.tmp")
+if(NOT DEBRIEFINGS)
+  set(DEBRIEFINGS debriefings)
+endif()
+set(original "${DIR}/${DEBRIEFINGS}/${FLIGHT}.tmp")
 if(NOT DIR OR NOT EXISTS "${original}")
   message("Debriefing skipped: no recording ${original} (REBORN_TRACES_DIR '${DIR}')")
   return()
@@ -50,6 +55,7 @@ if("@reference" IN_LIST arguments)
   endif()
   list(TRANSFORM arguments REPLACE "^@reference$" "${DIR}/${reference}")
 endif()
+list(TRANSFORM arguments REPLACE "^@references/" "${DIR}/")
 
 file(MAKE_DIRECTORY "${OUT}")
 set(own "${OUT}/${FLIGHT}.tmp")

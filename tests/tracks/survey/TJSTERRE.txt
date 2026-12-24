@@ -1,4 +1,4 @@
-# TJSTERRE: the track New missions/MISSIONS/Competition/KIROVSKO/TJSTERRE.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 8540 of its 16000 steps.
+# TJSTERRE: the track New missions/MISSIONS/Competition/KIROVSKO/TJSTERRE.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 16000 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Competition/KIROVSKO/TJSTERRE.TRK" --steps 8540
-until 8540
+args --play "New missions/MISSIONS/Competition/KIROVSKO/TJSTERRE.TRK"
+until 16000

@@ -1,4 +1,4 @@
-# TB_BEGIN: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_BEGIN.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 10669 of its 45452 steps.
+# TB_BEGIN: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_BEGIN.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 45452 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_BEGIN.TRK" --steps 10669
-until 10669
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_BEGIN.TRK"
+until 45452

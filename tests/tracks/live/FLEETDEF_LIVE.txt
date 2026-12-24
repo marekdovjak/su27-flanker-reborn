@@ -1,0 +1,4 @@
+# FLEETDEF_LIVE: New missions/MISSIONS/CAP/FLEETDEF.MIS (FM10) flown live (FM15, the split forced 0, seed 1234), H at step 8; recorded twice at the normal speed
+# on 2026-12-24 (M6g step 9), 3200 steps. Six AI aircraft at a rockets' waypoint from step 1,214 (mode 7), bombing and anti-ship attacks (mode 5), an AWACS, wingmen let go (mode 11). Whole.
+args --mission "New missions/MISSIONS/CAP/FLEETDEF.MIS" --seed 1234 --split 0 --steps 3200 --keys H@8
+until 3200

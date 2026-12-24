@@ -1154,8 +1154,11 @@ bool FlightRun::open()
         load.debriefing = &*p.debriefing;
     }
     load.seed = setup.seed;
-    load.split =
-        !setup.clock.empty() ? LoadOptions::kSplitFromClock : static_cast<int8_t>(setup.split < 0 ? 0 : setup.split);
+    // With --clock-from the split is the clock's, unless one is forced too (a live reference recorded with the split
+    // forced: its pictures' moments from its trace, its split the harness's).
+    load.split = setup.split >= 0       ? static_cast<int8_t>(setup.split)
+                 : !setup.clock.empty() ? LoadOptions::kSplitFromClock
+                                        : int8_t{0};
     load.track = isTrack ? &*p.track : nullptr;
     if (!p.chooseJoystick())
     {
@@ -1947,10 +1950,6 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     {
         return {"--joystick-calibration goes with --joystick", {}};
     }
-    if (!arguments.clockFrom.empty() && arguments.split >= 0)
-    {
-        return {"--clock-from and --split: the split is the clock's", {}};
-    }
     if (arguments.pictures.empty() != arguments.pictureSteps.empty())
     {
         return {"--pictures and --picture-steps go together: the folder and the steps written", {}};
@@ -2050,7 +2049,8 @@ std::string_view flightArgumentsUsage()
            "  --joystick <script>  a joystick's readings: name=value@step,... (x, y, rudder, throttle 0..32767;\n"
            "                    buttons 0..15), each from that step on; it reads the controls\n"
            "  --joystick-calibration <file>  its calibration (joywin.ini's format); default: the whole ranges\n"
-           "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's)\n"
+           "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's,\n"
+           "                    but one --split forces)\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --time            every step timed, the slowest logged (with --pictures their drawing too)\n"
            "  --pictures <folder>  the classic renderer's pictures written there as frames, with their digests\n"

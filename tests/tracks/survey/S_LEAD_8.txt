@@ -1,4 +1,4 @@
-# S_LEAD_8: the track New missions/MISSIONS/CAS/S_LEAD_8.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3074 of its 27098 steps.
+# S_LEAD_8: the track New missions/MISSIONS/CAS/S_LEAD_8.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 13458 of its 27098 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/CAS/S_LEAD_8.TRK" --steps 3074
-until 3074
+args --play "New missions/MISSIONS/CAS/S_LEAD_8.TRK" --steps 13458
+until 13458

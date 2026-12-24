@@ -1,5 +1,5 @@
-# T_PINP: the track New missions/MISSIONS/PINPOINT/T_PINP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3590 of its 13309 steps.
+# T_PINP: the track New missions/MISSIONS/PINPOINT/T_PINP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 13309 steps.
 # The ground radar's point, which the original computes only at the pictures that draw the radar screen, at the
 # recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end.
-args --play "New missions/MISSIONS/PINPOINT/T_PINP.TRK" --steps 3590 --clock-from @reference
-until 3590
+args --play "New missions/MISSIONS/PINPOINT/T_PINP.TRK" --clock-from @reference
+until 13309
