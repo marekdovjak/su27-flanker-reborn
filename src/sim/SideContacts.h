@@ -21,6 +21,7 @@ enum ContactMark : uint16_t
     kContactOtherSide = 0x1,   // an aircraft of another side than the reporting one's
     kContactOwnSide = 0x2,     // an aircraft of the reporting side
     kContactFireControl = 0x4, // the fire control's own contacts (M6c)
+    kContactGlyphMask = 0x7,   // the radar screen's glyph of a contact: (marks & 7) + 1 in tv.dat
     kContactHeading = 0x8,     // with a heading (every reporter sets it)
 };
 

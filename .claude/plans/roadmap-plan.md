@@ -193,6 +193,13 @@ _Last updated: 2026-12-19_
   `SHIP1_LIVE-map` exact, `SHIP1_LIVE-clock` but its digits (the original's fast time). `scene.md`.
 - **M6b step 10 — the picture of it**: ✅ Done (2026-12-23): the units' antennae aimed, the turret, F9, the radio's
   boxes (no sounds in the original); `GATTACK4` 1,457 → 3, `SHIP1_LIVE-ship` 11,988 → 366, `S_LEAD_LIVE-outside` exact. `scene.md`.
+- **M6e step 6 — the radar screen**: ✅ Done (2026-12-24): its facts read, the ground point only at the pictures that
+  draw it (`SHIP1` whole, `T_DSHIP` 7,155 → 7,855), the frame and the map in both renderers, every item the original's
+  (7,615 in ten flights; x86 for its map over 20,000 states); the cockpit views' `allow-final` 17,159 → 2, the modern
+  overlay's shares measured anew. Its camera's picture of the world too: classic with the original's own terrain for
+  that camera (x86 for its placement and a tile's transform, 2,400 states; `PINPOINT` 5,895 → 1,455, its vertices
+  within a pixel), the modern renderer with its own ground, which shows more than the original's (Marek). `scene.md`,
+  `render-modern.md`.
 - **M6f's steps written** (2026-12-23, below); the joystick's and the OpenGL driver's facts read (`sim.md` "The
   joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
 - **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
@@ -1295,6 +1302,13 @@ The steps:
    **Done** (2026-12-22); the needles' antialiased edges lower the `overlay` shares, measured anew (`decisions.md`).
 6. **The radar screen** (`scene`, both renderers) with the fire control's points it draws (`fc.point*`). Checked: as 2;
    then a cockpit view's `allow-final` is 0. Docs: `scene.md`, `avionics.md`.
+   **Done** (2026-12-24): the ground point is written only at the pictures that draw the screen (`SHIP1` whole), and
+   the screen's frame, map and markers are drawn by both renderers, every item the original's in all ten flights with
+   a cockpit frame; the cockpit views' `allow-final` fell from 17,159 to 2. What its camera draws of the world inside
+   the scope's and the TV's frames is drawn too: classic through the original's own terrain for that camera, every
+   colour and every primitive the original's and its vertices within a pixel (`PINPOINT` 5,895 → 1,455, that residue
+   left); the modern renderer with its own ground, smooth meshes where classic has the original's coarse tiles, so it
+   shows more than the original's and its `overlay` share was measured anew (Marek, `decisions.md`).
 7. **The views F3 to F8** (`scene`): the tower (F3), the ground units (F4), the chase (F6), the ships (F8); the
    two that follow a weapon (F5, F7) with M6c step 5. Checked: `frame-*` of `AIR6`'s step 6,160 (F3) and of
    new recordings, a view each; what of a view the simulation reads by the trace. Docs: `scene.md`.

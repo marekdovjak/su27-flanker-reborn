@@ -1,7 +1,7 @@
 // The cockpit's instruments (.claude/docs/scene.md "The instruments"): the dials with their needles, the attitude ball,
 // the HSI, the variometer, the compass, the counters, the bars and the lamps on the cockpit's pictures, and the
 // readouts beside the front while the pilot looks far off it; each at its place from the cockpit picture's offset, in
-// the original's order. The radar screen (between the compass and the angle of attack's dial) is not drawn yet.
+// the original's order, the radar screen among them (scene/RadarScreen.h).
 #pragma once
 
 #include "core/FixedMath.h"
@@ -19,7 +19,7 @@ namespace reborn::scene
 {
 
 // What the instruments read, from the world (the player's aircraft, the keys' master mode).
-InstrumentInputs instrumentInputs(const sim::World& world);
+InstrumentInputs instrumentInputs(const sim::World& world, const OverlayData& data);
 
 // The flight path's angle off the aircraft's nose, across (the HSI's drift): of the path's step in the aircraft's axes;
 // 0 while it moves along its nose by less than 0x15.

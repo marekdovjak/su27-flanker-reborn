@@ -3,13 +3,14 @@
 # (mode 9) and the air combat from 6,550 agree (M6b steps 4 to 8). The ground radar's point from 7,856 is the original's
 # own noise, in the flight's noise list.
 args --play "New missions/MISSIONS/ANTISHIP/T_DSHIP.TRK"
-# Open: the ground radar's point, which the original computes only at the pictures that draw the radar screen and this
-# program at every picture (as SHIP1's; avionics.md "What verifies the fire control"); left out from its first
-# difference on (Marek, 2026-12-23), back when the radar screen is drawn (M6e step 6). The rest of the track agrees.
-skip field fc.point_seen steps 7155-
-skip field fc.point.x steps 7155-
-skip field fc.point.y steps 7155-
-skip field fc.point.z steps 7155-
-skip field fc.point_angles.azimuth steps 7155-
-skip field fc.point_angles.elevation steps 7155-
+# Left out: the ground radar's point, which both the screen's drawing and the recording's pace decide. The screen's
+# rules (M6e step 6) carry the flight to 7,855; from there the reference's own pictures do not fall on every step (its
+# two runs hold the point still at steps where a picture of this program moves it, each at steps of its own), and a
+# track takes no --clock-from, so the six fields are left out from 7,855 on (Marek, 2026-12-23: from 7,155 then).
+skip field fc.point_seen steps 7855-
+skip field fc.point.x steps 7855-
+skip field fc.point.y steps 7855-
+skip field fc.point.z steps 7855-
+skip field fc.point_angles.azimuth steps 7855-
+skip field fc.point_angles.elevation steps 7855-
 until 26206

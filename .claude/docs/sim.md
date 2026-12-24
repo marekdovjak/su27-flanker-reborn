@@ -278,6 +278,10 @@ its end.
 forced (0 by default); or each step's frame at a recorded time (`--clock-from`: the split the clock's); or with pictures
 that move no step put between (`--irregular-pictures`): the same trace.
 
+The simulation also keeps what the radar screen shows of its contacts (`RadarScreenContacts`, `scene.md` "The radar
+screen"): the radar's search step takes them again, as the original's does, and so does a picture that draws them whose
+clock has run out. No step reads them, so the trace leaves them out.
+
 ## What the simulation reads from the picture
 
 **Read** 2026-12-19 (the original's per-picture code against what its steps and its key handler read). The simulation
@@ -290,7 +294,7 @@ a picture after each step: the original at the normal speed, where every step is
 | the sun's direction and light | every 9th picture, from the time's step ("The time of day"), in the map and the clock views too (their fixed palette hides it; leaving the map ends a picture at once, `scene.md` "The map and the clock") | an infrared missile's step: the target lost to the sun, and a missile that turned to the sun flies at it | missiles (M6c); `GENERAL5` (`verification.md` "Recording a reference" 7) |
 | the look angles | the cockpit view each picture (its pan, the padlock following its target; the padlock's hold counted in pictures: `scene.md` "The padlock" says what that changes); a flight nobody draws has the views too (`FlightViews`, `scene.md`) | the fire control (the missile's choice off the boresight, the helmet's lock cone) | the cockpit view, the padlock, the helmet; a track records them each step, so it replays them; where the view turns them in НАВ they are in the trace (**verified** 2026-12-22: `AIR6` from step 3,943) |
 | the padlock's target | chosen from the drawn poses and the camera (the fire control's step and the padlock key call it) | the look angles above | the close-combat radar mode with the contact button, the padlock key |
-| the ground point | the radar screen's drawing, from the player's pose at the picture | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown; here at every picture (`avionics.md` "What verifies the fire control", open) |
+| the ground point | the radar screen's drawing, from the player's pose at the picture: only at the pictures that draw the screen (the cockpit view, the cockpit shown, no padlock and the screen's box inside the frame at the pan's offset; `scene.md` "The radar screen") | the ground radar's lock (mode 5) and the line of sight (mode 6) | the ground master mode with the radar screen shown (**verified** 2026-12-23 by `SHIP1` whole) |
 | the end code | cleared at every frame's end ("The flight's end") | the ejection's code 4 in the navigation mode | an ejection in a picture that runs no step is lost (a track's keys come inside a step: it replays with it) |
 | the cockpit's shake | each picture takes one of its pictures left | the loads' and the Cobra's next shake, only while none is left (`flight-model.md` "The cockpit's shake") | nothing but the shake itself |
 | removed objects kept by a view | a view's reference let go in the picture removes the object then | a ground unit's fire channels and its map cell | a destroyed ground unit watched in a view (M6a); its effect not followed yet |
@@ -457,7 +461,9 @@ the events:
    the clock; both change only the advances, never a step.
 
 The master mode and the radar's zoom are kept in `KeyState`; the ground radar's step and the cursor are the fire
-control's (`FireControl::limitGroundStep` after each of the cockpit's keys).
+control's (`FireControl::limitGroundStep` after each of the cockpit's keys). The radar screen's drawing clamps the zoom
+in `KeyState` at every picture that draws the screen, as the original clamps its own global (`scene.md` "The radar
+screen").
 
 ## The pilot's controls
 

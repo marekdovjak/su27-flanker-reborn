@@ -542,7 +542,7 @@ std::array<uint8_t, 128> SmoothStipples::mask(uint64_t pattern)
     return out;
 }
 
-Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>& corners)
+Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, scene::OverlayItem::kMaxCorners>& corners)
 {
     const scene::OverlayState& s = item.state;
     Primitive p;
@@ -604,6 +604,8 @@ Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>
         p.size = static_cast<uint32_t>(item.picture.size());
         p.hash = primitiveHash(item.picture);
         break;
+    case scene::OverlayKind::Scene:
+        break; // the radar screen's camera picture: its own primitives are recorded, not this marker
     }
     return p;
 }

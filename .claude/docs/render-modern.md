@@ -450,6 +450,19 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   motion does not turn a needle). A lamp, which classic draws as its box's pixels of the unlit colour recoloured, is
   that shape traced as a glyph (`colourGlyph` of the front picture, kept in the atlas) and drawn in the lit colour over
   the smoothed panel; the unlit colours are the same in every light, so a shape is traced once.
+- **The radar screen** (`scene.md` "The radar screen"; part `Instrument`, as the items it is drawn among): its frame,
+  grid, scale, map, route, airfields, emitters, contacts and texts are the same lines, polygons, glyphs and texts as
+  classic's, so they come out as vectors and traced glyphs at the window's resolution with no work of its own. Its
+  five-cornered patch at the top of the scope's frame is drawn as the box of its corners, as every other polygon of
+  the overlay here.
+  **Its camera's picture** is drawn where the list's marker stands (`OverlayKind::Scene`), between the items before it
+  and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`), which sets a viewport
+  and a scissor over the screen's box on the target, clears its own depth, places a camera on that box from the
+  snapshot's screen camera and draws the ground through it, then puts the viewport, the depth test and the scissor
+  back. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
+  its reach and detail settings where classic has the original's coarse tiles. The look's colours come from the
+  ground's palette: where a chunk holds the view's style colour, the look's colour is shown instead
+  (`ModernGround::setStyleColours`), so the chunks keep the colours they were built with.
 - **The HUD**: anchored at the nose: its items (part `Hud` and the world-bound parts) moved so the HUD's centre pixel's
   centre lies where the subject's axis 0 is projected (`noseOnOverlay`, half a pixel higher as the backdrop draws its
   horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the

@@ -229,6 +229,8 @@
     <ClCompile Include="..\..\src\sim\Sensors.cpp" />
     <ClInclude Include="..\..\src\sim\Radio.h" />
     <ClCompile Include="..\..\src\sim\Radio.cpp" />
+    <ClInclude Include="..\..\src\sim\RadarScreenContacts.h" />
+    <ClCompile Include="..\..\src\sim\RadarScreenContacts.cpp" />
     <ClInclude Include="..\..\src\sim\Input.h" />
     <ClCompile Include="..\..\src\sim\Input.cpp" />
     <ClInclude Include="..\..\src\sim\Joystick.h" />

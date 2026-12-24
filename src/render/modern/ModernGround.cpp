@@ -1005,7 +1005,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
     }
     const Functions& f = *gl_;
     f.useProgram(program_);
-    if (!paletteSet_ || !(palette_ == snapshot.palette))
+    if (!paletteSet_ || !(palette_ == snapshot.palette) || styleColours_ != palettesStyles_)
     {
         std::array<uint8_t, 256 * 4> rgba{};
         for (size_t i = 0; i < snapshot.palette.size(); ++i)
@@ -1015,6 +1015,22 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
             rgba[i * 4 + 2] = snapshot.palette[i].b;
             rgba[i * 4 + 3] = 255;
         }
+        // A look's styles: where a chunk holds the view's style colour, the look's colour is shown instead.
+        if (styleColours_ != nullptr)
+        {
+            for (size_t style = 0; style < data::kGroundStyles; ++style)
+            {
+                const size_t from = (tables_.groundStyles[style].colour + data::kGameColourBase) & 0xFF;
+                const size_t to = ((*styleColours_)[style].colour + data::kGameColourBase) & 0xFF;
+                if (from < snapshot.palette.size() && to < snapshot.palette.size())
+                {
+                    rgba[from * 4] = snapshot.palette[to].r;
+                    rgba[from * 4 + 1] = snapshot.palette[to].g;
+                    rgba[from * 4 + 2] = snapshot.palette[to].b;
+                }
+            }
+        }
+        palettesStyles_ = styleColours_;
         f.activeTexture(kTexture0);
         f.bindTexture(kTexture2d, paletteTexture_);
         f.pixelStorei(kUnpackAlignment, 4);

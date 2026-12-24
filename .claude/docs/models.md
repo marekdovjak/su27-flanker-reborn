@@ -156,7 +156,10 @@ In `FSIM.LBB` (**read**; **verified** 2026-12-19 by reading the developer's file
 | the models' distance shift | `0x47BAB0` | a byte: an object's distance `<<` it chooses the level of detail (0 in SCE 1.5; nothing writes it) |
 | the object detail | `0x4659C8` | 32 bits, its low 2 bits: the cells' objects kept when the settings are not read (3 in SCE 1.5; `data.md` "The settings") |
 
-The tables used with remapped ramps (the ramps' brightness, the radar screen's ramps) are not read yet (M6).
+The tables used with remapped ramps are read with the rest (M6e step 6): the ramps' own brightness at `0x464820` (16
+bytes, the table the pointer at `0x464834` names at the start; a shade is scaled by its ramp's byte `<< 6` while the
+ramps are remapped) and the radar screen's camera's own ramps at `0x4646F8` with the ground styles of each of its two
+looks at `0x4646B0` (the TV's) and `0x464718` (the scope's) (`scene.md` "The radar screen", "The ramps remapped").
 
 ### The scene's slots
 

@@ -259,6 +259,24 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
     {
         return OverlayDataError::Instruments;
     }
+    // The radar screen's glyphs (tv.dat): its offsets must all be in the file and name a symbol that reads.
+    file_ = instruments.radarScreenGlyphName.view();
+    screenBytes = fetcher.copy(instruments.radarScreenGlyphName.view());
+    if (screenBytes.empty())
+    {
+        return OverlayDataError::NoFile;
+    }
+    if (screenBytes.size() < 2 * data::kRadarScreenGlyphs)
+    {
+        return OverlayDataError::Instruments;
+    }
+    for (size_t i = 0; i < data::kRadarScreenGlyphs; ++i)
+    {
+        if (screenGlyph(i).empty())
+        {
+            return OverlayDataError::Instruments;
+        }
+    }
 
     const std::pair<const data::OverlayText*, std::span<const uint8_t>*> fonts[] = {
         {&tables.font8x8Name, &font8x8}, {&tables.font8x16Name, &font8x16}, {&tables.statusFontName, &statusFont}};
@@ -329,6 +347,18 @@ std::span<uint8_t> OverlayData::glyph(uint16_t offset) const
 std::span<uint8_t> OverlayData::hsiGlyph(uint16_t offset) const
 {
     return offset < data::kHsiOffsetBase ? std::span<uint8_t>() : symbolIn(hsiBytes, offset - data::kHsiOffsetBase);
+}
+
+std::span<uint8_t> OverlayData::screenGlyph(size_t index) const
+{
+    if (index >= data::kRadarScreenGlyphs || 2 * index + 2 > screenBytes.size())
+    {
+        return {};
+    }
+    const uint32_t offset = static_cast<uint32_t>(screenBytes[2 * index] | screenBytes[2 * index + 1] << 8);
+    return offset < data::kRadarScreenOffsetBase
+               ? std::span<uint8_t>()
+               : symbolIn(screenBytes, offset - data::kRadarScreenOffsetBase);
 }
 
 std::span<uint8_t> OverlayData::rangeRing(size_t index) const

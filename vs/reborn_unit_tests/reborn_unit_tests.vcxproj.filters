@@ -354,6 +354,9 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\AiAttackOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\RadarScreenOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\FireControlOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>

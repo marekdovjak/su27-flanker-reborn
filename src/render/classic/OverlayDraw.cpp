@@ -19,7 +19,7 @@ void drawOverlayItem(Rasteriser& raster, const scene::OverlayItem& item)
         raster.setColour2(s.colour2);
         raster.setFillMode(s.fill);
         raster.setPattern(s.pattern.data());
-        std::array<Corner, 4> corners{};
+        std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
         for (size_t i = 0; i < item.cornerCount && i < corners.size(); ++i)
         {
             corners[i] = Corner{item.corners[i].x, item.corners[i].y};
@@ -42,6 +42,8 @@ void drawOverlayItem(Rasteriser& raster, const scene::OverlayItem& item)
     case scene::OverlayKind::Picture:
         raster.picture(item.picture, item.x1, item.y1);
         break;
+    case scene::OverlayKind::Scene:
+        break; // the radar screen's camera picture: the flight's pictures draw it, nothing here
     }
 }
 

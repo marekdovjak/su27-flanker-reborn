@@ -221,6 +221,9 @@ void FireControl::search(World& world)
     }
     contactCount = found;
     scanClock = x86::add(world.clock, static_cast<uint32_t>(radar.searchPeriod));
+    // The radar screen's contacts, which the original's search writes too (scene.md "The radar screen"). No step reads
+    // them.
+    world.radarScreenContacts.update(world);
 }
 
 bool FireControl::radarSees(World& world, const SimObject& object, int32_t tilt, int16_t& blipX, int16_t& blipY)
@@ -633,7 +636,7 @@ void FireControl::groundLocked(World& world)
 
 void FireControl::radarScreenPicture(World& world)
 {
-    if (world.keys.masterMode == kMasterGround && (flags & kRadarSearching) != 0 &&
+    if (world.radarScreenShown && world.keys.masterMode == kMasterGround && (flags & kRadarSearching) != 0 &&
         (world.player.failures & kFailRadarScreen) == 0)
     {
         groundPointAngles(world);

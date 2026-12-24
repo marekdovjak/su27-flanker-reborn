@@ -2,6 +2,7 @@
 
 #include "core/X86.h"
 #include "scene/Instruments.h"
+#include "scene/RadarScreen.h"
 #include "scene/Scene.h"
 #include "scene/TextFormat.h"
 #include "sim/GroundObjects.h"
@@ -64,7 +65,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     {
         record.pictures[i] = pictures.bytes(data.cockpitPicture[i]);
     }
-    if ((views.cockpit.state & (kCockpitChooseItems | kCockpitChooseItems2)) != 0)
+    if (shown.chosenNow)
     {
         // The pictures that show are drawn as they are chosen; then the HUD's box and the instruments'.
         for (size_t i = 0; i < kCockpitPictureCount; ++i)
@@ -78,7 +79,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
         }
         shown.hud = hudInView(state.centreX, state.centreY, state.clip);
         chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
-        views.cockpit.state = static_cast<uint8_t>(views.cockpit.state & ~(kCockpitChooseItems | kCockpitChooseItems2));
+        shown.chosenNow = false;
     }
     for (size_t i = 0; i < kCockpitPictureCount; ++i)
     {
@@ -94,7 +95,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
         drawHud(list, data, inputs, world.game.trigTables());
         list.hud().subjectId = views.subject.id();
     }
-    const InstrumentInputs instruments = instrumentInputs(world);
+    const InstrumentInputs instruments = instrumentInputs(world, data);
     const bool lookAway = (views.cockpit.state & kCockpitLookAway) != 0;
     const std::span<const uint8_t> tape = pictures.bytes(data.attitudeTape);
     shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);
@@ -115,7 +116,41 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     drawHelmetSight(list, data, inputs);
     list.setCentre(0, 0);
 }
+
+// The drawing state the cockpit's items are chosen in: the cockpit picture's offset as the view centre (the shake a
+// pixel lower), the whole frame as the clip (what the 3D world leaves the cockpit view).
+OverlayState cockpitItemState(const Views& views)
+{
+    OverlayState state;
+    state.centreX = views.cockpit.pictureX;
+    state.centreY = add(views.cockpit.pictureY, views.cockpitLower ? int16_t{1} : int16_t{0});
+    return state;
+}
 } // namespace
+
+void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& world)
+{
+    if ((world.player.cockpit & sim::kCockpitEjected) != 0 ||
+        (views.cockpit.state & (kCockpitChooseItems | kCockpitChooseItems2)) == 0)
+    {
+        return;
+    }
+    const OverlayState state = cockpitItemState(views);
+    shown.hud = hudInView(state.centreX, state.centreY, state.clip);
+    chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
+    // The radar screen's camera takes its rectangle here, as the original takes it when the item says it is visible,
+    // so a shake between two choices leaves it a row behind the screen's own items (scene.md "The radar screen").
+    shown.instruments.screen.camera.left = add(add(state.centreX, kRadarScreenX), -kRadarScreenHalfX);
+    shown.instruments.screen.camera.top = add(add(state.centreY, kRadarScreenY), -kRadarScreenHalfY);
+    views.cockpit.state = static_cast<uint8_t>(views.cockpit.state & ~(kCockpitChooseItems | kCockpitChooseItems2));
+    shown.chosenNow = true;
+}
+
+bool radarScreenShown(const Views& views, const CockpitShown& shown, const sim::World& world)
+{
+    return views.current == ViewKind::Cockpit && (world.player.cockpit & sim::kCockpitEjected) == 0 &&
+           shown.instruments.shown[static_cast<size_t>(Instrument::RadarScreen)];
+}
 
 HudFireControl hudFireControl(const sim::World& world)
 {

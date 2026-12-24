@@ -261,7 +261,7 @@ private:
 
 // A primitive of the scene's 2D overlay as the recorder sees the item's call (before it is drawn: a symbol's rows
 // hashed as its drawing will lay them); a polygon's corners put into `corners`.
-Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, 4>& corners);
+Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, scene::OverlayItem::kMaxCorners>& corners);
 
 // The kinds of the frames' KIND block as the recorder of the references writes them; with `smooth` the smooth
 // driver's kinds after them (a frame of classic smooth).

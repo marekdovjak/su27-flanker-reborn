@@ -542,7 +542,7 @@ void SmoothPicture::overlayItem(const scene::OverlayItem& item)
         text(item);
         return;
     }
-    std::array<Corner, 4> corners{};
+    std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
     Primitive p = overlayPrimitive(item, corners);
     p.bytes = item.kind == scene::OverlayKind::Symbol ? std::span<const uint8_t>(item.symbol) : item.picture;
     add(p);
