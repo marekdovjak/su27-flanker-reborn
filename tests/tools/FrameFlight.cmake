@@ -12,6 +12,8 @@
 #   refreshed <step> <time>                      the steps' time of the time of day's last refresh before that step's
 #                                                picture in run 1 (optional, the same)
 #   craters <heading>,...                        the craters' headings in the recording's run 1 (optional, the same)
+#   pictures recorded                            the slip balls moved by the pictures run 1 drew (optional, the same)
+#   time recorded                                the time each frame of run 1 showed (optional, the same)
 #   alone world                                  the world's pictures compared with run 1 alone, no pair's noise left
 #                                                out (optional: a flight whose random shapes the lines above give)
 #   allow <n>                                    the most differing pixels a world's picture may have inside the view
@@ -51,8 +53,8 @@ foreach(line IN LISTS lines)
     set(allow_final "${CMAKE_MATCH_1}")
   elseif(line STREQUAL "alone world")
     set(alone_world TRUE)
-  elseif(NOT line STREQUAL "" AND NOT line MATCHES "^(until [0-9]+|random [0-9]+ [0-9]+|refreshed [0-9]+ [0-9]+|without [0-9 ]+|craters [0-9,]+)$")
-    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'without <step> ...', 'random <step> <count>', 'refreshed <step> <time>', 'craters <heading>,...', 'alone world', 'allow <n>' or 'allow-final <n>'")
+  elseif(NOT line STREQUAL "" AND NOT line MATCHES "^(until [0-9]+|random [0-9]+ [0-9]+|refreshed [0-9]+ [0-9]+|without [0-9 ]+|craters [0-9,]+|pictures recorded|time recorded)$")
+    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'without <step> ...', 'random <step> <count>', 'refreshed <step> <time>', 'craters <heading>,...', 'pictures recorded', 'time recorded', 'alone world', 'allow <n>' or 'allow-final <n>'")
   endif()
 endforeach()
 if(arguments STREQUAL "" OR allow STREQUAL "" OR allow_final STREQUAL "")

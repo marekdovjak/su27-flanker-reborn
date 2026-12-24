@@ -7,14 +7,20 @@
 # map (M6e step 6) and their final pictures differ only where the world does.
 # `random`: what the original's run 1 had before its pictures and its frames do not record, found by reborn-headless
 # --find-random (scene.md "The drawing's random numbers"): the explosions' and the smoke's random corners then come out
-# the same as in the recording, so its world is compared alone.
+# the same as in the recording, so its world is compared alone. 2026-12-24, M6e step 9: 0 and 2. The 3 pixels at 340
+# were the shadows' corners by 1 under the sun the original refreshed at another step (`refreshed`, its input
+# camera.flags.step), the 1 at 380 a smoke polygon's random corner (`random 380`, a count that draws every polygon of
+# the recording, found as the others); the cockpit frames' final pictures differ in the
+# 2 pixels at the panel's left edge alone (verification.md "The reference frames").
 args --play GATTACK4.TRK
 random 320 192
 random 340 438
+random 380 882
 random 400 1127
 random 420 1424
 random 440 1776
 random 460 8866
+refreshed 340 739537
 alone world
-allow 3
-allow-final 3
+allow 0
+allow-final 2

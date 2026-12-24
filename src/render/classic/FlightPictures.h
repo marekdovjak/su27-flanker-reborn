@@ -374,6 +374,15 @@ private:
     bool pictured_ = false;  // a picture made
     bool timing_ = false;
     int32_t worldItems_ = 0;
+    // The 3D world's camera as its picture left it (the frame's inputs: the radar screen's camera draws after it).
+    struct WorldCamera
+    {
+        int16_t originX = 0;
+        int16_t originY = 0;
+        core::fixed::Vector3s scale{};
+        int16_t halfWidth = 0;
+        int16_t halfHeight = 0;
+    } worldCamera_{};
     int32_t objectDetail_ = 3;  // su27.ini's, else FSIM.LBB's
     uint64_t worldTicks_ = 0;   // the last picture's
     uint64_t overlayTicks_ = 0; //

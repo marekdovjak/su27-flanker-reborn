@@ -25,15 +25,21 @@ struct FrameManifestEntry
     // The steps' time of the last refresh of the time of day before the picture (the original counts pictures between
     // refreshes, so its time is the wall clock's; sim.md "The time of day"): a writer lights it as then; none: its own.
     std::optional<uint32_t> refreshed;
+    // How many pictures the original had drawn by this one (its frame's input `picture`): a writer moves the slip balls
+    // on by the pictures the original drew between the frames (scene.md "The slip balls"); none: one a step.
+    std::optional<uint32_t> pictures;
+    // The steps' time the picture shows (its frame's input `time.steps`; in the clock's fast time the original's ran
+    // ahead of the steps its pictures came at, scene.md "The map and the clock"): a writer shows that; none: its own.
+    std::optional<uint32_t> time;
     uint32_t line = 0;
 };
 
 enum class FrameManifestError : uint8_t
 {
     None,
-    UnknownWord, // a word that is not step, view, file, random or refreshed (or craters, first in its line)
+    UnknownWord, // a word that is not step, view, file, random, refreshed, pictures or time (or craters, first in its line)
     NoValue,     // a word without its value
-    BadStep,     // a step, a count of random numbers or a time that is no number
+    BadStep,     // a step, a count of random numbers or pictures or a time that is no number
     BadName,     // a view that is no name, a file name with a slash or of more than 255 bytes
     BadHeadings, // craters' headings that are no numbers below 65536 with commas between, or too many
     Twice,       // a word twice in a line

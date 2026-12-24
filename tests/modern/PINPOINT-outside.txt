@@ -1,9 +1,11 @@
-# PINPOINT-outside: the modern picture against classic flat at the reference frames' steps before step 722
+# PINPOINT-outside: the modern picture against classic flat at the reference frames' steps before step 1280
 # (tests/frames/PINPOINT-outside.txt; verification.md "The modern picture against classic flat"): the lowest share of
 # the view's pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the
 # measured by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
-until 722
+# M6e step 9 (2026-12-24): the frames past the first release to step 1,200 too; at 1,280 the overlay agrees in
+# 94.44 % (verification.md).
+until 1280
 agree 94.4
-average 95.5
+average 95.95
 overlay 94.6
 overlay-average 95.0

@@ -427,6 +427,77 @@ bool WorldDraw::drawCellObject(int16_t z, int16_t x, int16_t y, uint16_t entryKi
 
 // ---- a model's item ----
 
+// A model's item takes `0x2A + 2 × words` bytes of the pool and the next item taken starts right after it, so a model
+// that reads past its state words reads that item (the pool's bytes are not cleared). Its first four bytes (the item's
+// kind of drawing, an address of the original's) are left 0 here; then a model's item gives its kind, its sphere test,
+// its distance, its pose (the three axes' shorts, then the position's three 32-bit values) and its state words' count
+// and words; the ground's dots their count and each dot's symbol, x and y. Any other item's bytes, the dots' slots past
+// their count and the last item's tail (what an earlier picture left) are left 0.
+void WorldDraw::writePoolTails()
+{
+    const auto item = [&](int32_t number) -> const Item& { return items_[static_cast<size_t>(number)]; };
+    for (int32_t n = 0; n + 1 < list_.count(); ++n)
+    {
+        if (item(n).kind != DrawItemKind::Model)
+        {
+            continue;
+        }
+        ModelItem& model = modelItems_[item(n).first];
+        const Item& after = item(n + 1);
+        std::array<int16_t, 128> words{};
+        size_t count = 2; // the item's own first four bytes: not known here
+        const auto put = [&](int32_t value)
+        {
+            if (count < words.size())
+            {
+                words[count++] = static_cast<int16_t>(value);
+            }
+        };
+        if (after.kind == DrawItemKind::Model)
+        {
+            const ModelItem& next = modelItems_[after.first];
+            put(static_cast<int32_t>(next.kind));
+            put(next.clip);
+            put(next.lodDistance);
+            for (const Vector3s& axis : next.pose.axes.axis)
+            {
+                put(axis.x);
+                put(axis.y);
+                put(axis.z);
+            }
+            for (const int32_t value : {next.pose.position.x, next.pose.position.y, next.pose.position.z})
+            {
+                put(value & 0xFFFF);
+                put(static_cast<int32_t>(static_cast<uint32_t>(value) >> 16));
+            }
+            put(next.stateCount);
+            for (int16_t i = 0; i < next.stateCount; ++i)
+            {
+                put(static_cast<int16_t>(next.states[2 * static_cast<size_t>(i)] |
+                                         next.states[2 * static_cast<size_t>(i) + 1] << 8));
+            }
+        }
+        else if (after.kind == DrawItemKind::Dots)
+        {
+            put(after.count);
+            for (size_t i = 0; i < 3 * static_cast<size_t>(after.count); ++i)
+            {
+                put(arena_[after.first + i]);
+            }
+        }
+        else
+        {
+            continue;
+        }
+        for (size_t i = 0; i < count && static_cast<size_t>(model.stateCount) + i < model.states.size() / 2; ++i)
+        {
+            const size_t at = 2 * (static_cast<size_t>(model.stateCount) + i);
+            model.states[at] = static_cast<uint8_t>(words[i]);
+            model.states[at + 1] = static_cast<uint8_t>(static_cast<uint16_t>(words[i]) >> 8);
+        }
+    }
+}
+
 // ModelItem_draw: a transform of the item's pose linked and prepared, the item's sphere test and distance, the model
 // of its kind drawn with its state words as its colours (none: its own). A division fault leaves the rest of it.
 void WorldDraw::drawModelItem(const ModelItem& item, Painter& painter)

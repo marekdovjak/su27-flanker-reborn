@@ -376,7 +376,7 @@ if(TARGET frame-diff)
     b-missing.txt)
   frame_diff_test(manifest-noise 0 "Note: not in A's pair.*2 frames compared, 0 differ" --manifest --pair pair.txt a.txt
     b-noisy.txt)
-  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view, file, random or refreshed" --manifest bad.txt a.txt)
+  frame_diff_test(manifest-bad 3 "bad.txt:1: a word that is not step, view, file, random, refreshed, pictures or time" --manifest bad.txt a.txt)
   # --rgb: a frame against an RGB picture (the modern renderer's), the share of the pixels whose colours agree.
   frame_diff_test(rgb-same 0 "Colours .world.: 3072 pixels compared, 3072 agree .100.00%.; 0 left out.*The same: 100.00% agree, at least 100.00% wanted"
     --rgb a.bmp rgb-same.bmp)

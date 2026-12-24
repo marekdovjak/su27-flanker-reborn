@@ -6,9 +6,13 @@
 # corners and the craters' headings then come out the same as in the recording, so its world is compared alone.
 # The final picture's radar screen shows the TV-guided weapon's look, its frame and what its camera draws of the world
 # inside it (M6e step 6). Ten of its 22 frames differ in 2 pixels alone (the panel's left edge, (0, 368) and (1, 368),
-# which no picture covers, where the original keeps an older picture's); the twelve with the camera's picture differ in
+# which no picture covers, where the original keeps an older picture's), one (1,040, in F5) none; the eleven with the
+# camera's picture differ in
 # 81 to 1,455 of its box's pixels, every colour the original's and every primitive in its order, its terrain's and its
-# objects' vertices within a pixel (verification.md "The reference frames").
+# objects' vertices within a pixel (verification.md "The reference frames"). 2026-12-24, M6e step 9: the cause found,
+# the original's camera there stands at the next step's place and direction (this program's picture of step N + 1 is
+# the box of frame N, 0 pixels in 9 of the 11, 12 and 34 in two), a matter of the time loop and the drawn poses
+# (scene.md "The radar screen"), the rest of M6e step 9: the ratchet stays until then.
 args --play PINPOINT.TRK
 random 1440 6613
 random 1520 6663

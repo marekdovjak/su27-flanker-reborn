@@ -573,7 +573,8 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   `0x7FFA` for the craters (`0x80`), else the distance.
 - **A model's item** (`drawModelItem`): a transform of the item's pose, prepared at shift 0 with the item's sphere
   result; the model drawn with the item's state words as its colours (none: the model's own); a division fault ends
-  the item (`WorldAnomaly::ModelFault`).
+  the item (`WorldAnomaly::ModelFault`). Before the list is drawn the words past a model's own hold the pool's next
+  item's bytes (`writePoolTails`, `scene.md` "The model's state words").
 - **A model** (`drawModel`): an object's own model keeps half its size (the light points). Its colours: those given,
   else its own table (or the 64 default colours). Its **shadow** (an object's own model or one inside a part, the
   camera's flag 1, within the shadow's distance): the shadow's faces through the camera's pose sheared along the sun

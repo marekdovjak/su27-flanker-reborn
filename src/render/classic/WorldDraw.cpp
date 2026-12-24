@@ -300,6 +300,7 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         }
         world_.unlink();
 
+        writePoolTails();
         result.sort = list_.sort();
         result.entries = list_.count();
         for (const DrawEntry& entry : list_.entries())

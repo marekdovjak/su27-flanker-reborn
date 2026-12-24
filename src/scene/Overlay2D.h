@@ -36,6 +36,10 @@ struct CockpitShown
     // The slip balls moved on at every picture, for a window that shows the panel where the frame does not.
     int32_t sideClimbSlip = 0;
     int32_t sideAttitudeSlip = 0;
+    // The pictures the original drew beside this one in its step (a frame flight paced as its recording, the manifest's
+    // `pictures`): the slip balls move on by as many first, at the step's slip (scene.md "The slip balls");
+    // buildOverlay takes it back to 0 at every picture.
+    uint32_t slipPicturesBeside = 0;
 };
 
 // The overlay of the picture whose view was just placed (Views::frame drew): `start` the drawing state the 3D world

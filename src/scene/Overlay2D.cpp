@@ -98,6 +98,20 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
     const InstrumentInputs instruments = instrumentInputs(world, data);
     const bool lookAway = (views.cockpit.state & kCockpitLookAway) != 0;
     const std::span<const uint8_t> tape = pictures.bytes(data.attitudeTape);
+    for (; shown.slipPicturesBeside != 0; --shown.slipPicturesBeside)
+    {
+        InstrumentState& kept = shown.instruments;
+        if (kept.shown[static_cast<size_t>(Instrument::Climb)])
+        {
+            kept.climbSlip = nextClimbSlip(kept.climbSlip, instruments.slip);
+        }
+        if (kept.shown[static_cast<size_t>(Instrument::Attitude)])
+        {
+            kept.attitudeSlip = nextAttitudeSlip(kept.attitudeSlip, instruments.slip);
+        }
+        shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);
+        shown.sideAttitudeSlip = nextAttitudeSlip(shown.sideAttitudeSlip, instruments.slip);
+    }
     shown.sideClimbSlip = nextClimbSlip(shown.sideClimbSlip, instruments.slip);
     shown.sideAttitudeSlip = nextAttitudeSlip(shown.sideAttitudeSlip, instruments.slip);
     record.instrumentsStart = static_cast<uint16_t>(list.count());
@@ -521,6 +535,7 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     list.setFont(OverlayFont::Font8x8, data.font8x8);
     if (!data.loaded || !views.drawn)
     {
+        shown.slipPicturesBeside = 0;
         return;
     }
     // The view's own items, then the radio, then the outside views' status line.
@@ -538,6 +553,7 @@ void buildOverlay(OverlayList& list, const OverlayState& start, const OverlayDat
     default:
         break;
     }
+    shown.slipPicturesBeside = 0; // the cockpit's balls took them, no other view moves them
     drawRadio(list, data, world);
     const sim::SimObject* looked = nullptr;
     switch (views.current)

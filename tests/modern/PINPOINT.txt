@@ -1,4 +1,4 @@
-# PINPOINT: the modern picture against classic flat at the reference frames' steps before step 722
+# PINPOINT: the modern picture against classic flat at the reference frames' steps before step 1040
 # (tests/frames/PINPOINT.txt; verification.md "The modern picture against classic flat"): the lowest share of the
 # view's pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured
 # by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
@@ -8,8 +8,10 @@
 # glyphs are antialiased here and not in classic, as the instruments' are; and again (2026-12-24) with what its camera
 # draws of the world inside the TV-guided weapon's frame, which this renderer draws at its own detail -- smooth ground
 # where classic has the original's coarse tiles -- so its box agrees with classic only in part, as it should.
-until 722
+# M6e step 9 (2026-12-24): the frames past the first release to step 960 too; at 1,040 (the view F5) the overlay agrees
+# in 93.61 % (verification.md).
+until 1040
 agree 96.3
 average 98.0
-overlay 96.8
-overlay-average 97.5
+overlay 96.85
+overlay-average 97.6
