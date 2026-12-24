@@ -828,17 +828,14 @@ drawing gives, the focus the way to it from the eye, one ring below 5,000 m and 
 and the ramps remapped while it draws ("The ramps remapped"). Its placement is **verified** 2026-12-24 against the
 original's own routines (400 placements of both looks: the view rectangle, the origin, the corners, the scale, the pose
 and its inverse; 2,000 tile transforms through it). Against `PINPOINT`'s frames its 222 primitives come out in the
-original's order with its colours, patterns and point counts, and 81 to 1,455 pixels of its box differ. The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"); classic smooth in the cockpit's software picture, with the tiles cut convex (`render-classic.md` "Classic smooth: the map's polygons cut convex"). **Left**: that residue,
-whose cause is found (**verified** 2026-12-24, M6e step 9): the original's camera stands where the **next** step puts
-it. This program's picture of step N + 1 gives the box of the original's frame of step N pixel for pixel in 9 of the
-11 frames with the camera's picture and in all but 12 and 34 pixels in the other two (step N's: 81 to 1,455), while
-the rest of that frame, its 3D world, the HUD and the instruments, is step N's (N + 1's differs in thousands). Both
-the player's position and the fire control's direction must be the next step's (either alone leaves hundreds of
-pixels), and the trace's `fc.direction` of step N + 1 is the one drawn. So when the original draws the cockpit
-after a step N of a track below `FM15`, its objects' state is already a step on while its drawn poses are not
-(`player.fm.old_position` of step N + 1, a quarter of it, is where frame N's cockpit camera stands but the eye's
-offset; `sim.md` "The drawn poses"): a matter of
-the time loop and the drawn poses (`sim`), not of this drawing: the rest of M6e step 9 (`roadmap-plan.md`).
+original's order with its colours, patterns and point counts, and in 8 of the 11 frames with the camera's picture
+the box is the original's pixel for pixel, 12, 6 and 32 pixels of it differ in the other three (**verified** 2026-12-24,
+M6e step 9). The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"); classic smooth in the cockpit's software picture, with the tiles cut convex (`render-classic.md` "Classic smooth: the map's polygons cut convex").
+**The camera is this picture's**: the overlay's drawing of the screen places it (`cameraPicture`), and the scene's
+`takeScreenCamera` puts it into the frame's snapshot after the picture's overlay is built, before the renderers draw
+the box's world at the list's marker. Until 2026-12-24 the snapshot took it before the overlay, so the box showed the
+picture before's camera (the player's place and the fire control's direction a step old: 81 to 1,455 pixels of
+`PINPOINT`'s box, the same as this program's picture of the next step's box against the original's).
 
 **The ramps remapped** (`render/classic/Shading.cpp`): while the ramps in force are not the identity table — which is
 the radar camera's case alone — a shade is scaled by its ramp's own brightness (the byte `<< 6` against `0x4000`, the

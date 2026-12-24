@@ -165,6 +165,7 @@ Step fields:
 | `random.sim` | `u32` | the simulation's random generator, its state after the step (the AI, the hits, the effects, the air defence, ...) |
 | `random.clouds` | `u32` | the clouds' generator: seeded with the flight and used while the cloud layer is made, so the same at every step |
 | `time.ms` | `u64` | the time in ms as the picture that ran the step set it (the clock's input, `sim.md` "The time loop"): the recorder writes it always, this program with the split `clock`; a step's split follows from it |
+| `pictures` | `u32` | the pictures the original had drawn before the one that ran the step (its count of pictures, the first picture's among them): the recorder's alone, since 2026-12-24 (M6g step 7); two steps of one picture hold the same, and a difference of more than one between two steps counts the pictures between that ran no step. `--clock-from` reads it when the trace has it (`app.md`); this program does not write it |
 
 The drawing's own generator is not the simulation's and not recorded.
 
@@ -517,7 +518,7 @@ repository (C++20, nothing else of this project, no other library), gives a `Tra
 step sets the values by the names of "The fields of version 1", the player's and the other objects' fields and the
 sides' contacts included: `writer`
 `reference-recorder 1`, `split` as forced (or `clock`), `seed` as applied, the keys of a live flight as scripted
-controls, each step's `time.ms`. How a reference is recorded and what its two runs gave:
+controls, each step's `time.ms` and, since 2026-12-24, `pictures`. How a reference is recorded and what its two runs gave:
 `verification.md` "Recording a reference".
 
 ## Tests

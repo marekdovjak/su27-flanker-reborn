@@ -591,6 +591,9 @@ struct FlightRun::Parts
     Line joystickDevice;
     Line joystickCalibration;
     std::span<int64_t> stepTimes;
+    // The clock trace's pictures (its step field pictures, the recorder's): before each step's frame, the pictures
+    // drawn since the trace began; empty without the field.
+    std::span<uint32_t> stepPictures;
     Made<GroundStore> groundStore; // before the world: it outlives the world's objects in it
     Made<AiStore> aiStore;         // the same
     Made<TrailStore> trailStore;   // the same
@@ -1072,10 +1075,27 @@ bool FlightRun::open()
             p.failed();
             return false;
         }
+        // Each step's count of pictures too, when the trace has it (the original's pictures that ran no step).
+        const std::optional<size_t> picturesField = p.clockTrace->stepFields().find("pictures");
+        if (picturesField)
+        {
+            p.stepPictures = array<uint32_t>(host, count);
+            if (p.stepPictures.size() != count)
+            {
+                logNoMemory(host);
+                p.failed();
+                return false;
+            }
+        }
         size_t at = 0;
         for (data::TraceCursor cursor = p.clockTrace->steps(); at < count && cursor.next(step); ++at)
         {
             p.stepTimes[at] = data::traceValue(field, step.values).asInt();
+            if (picturesField)
+            {
+                p.stepPictures[at] = static_cast<uint32_t>(
+                    data::traceValue(p.clockTrace->stepFields().field(*picturesField), step.values).asInt());
+            }
         }
     }
 
@@ -1232,8 +1252,9 @@ bool FlightRun::open()
 
     // The frames: headless a picture after each step (its time the next step's first ms), or each step's frame at the
     // time the clock trace gives; with irregular pictures, pictures that move no step put between by chance; in a
-    // window by its clock.
-    if (!p.stepTimes.empty() && p.stepTimes.size() < steps)
+    // window by its clock. A mission flies as many steps as the clock trace has; a track to its end, its frames past
+    // the clock trace's last step a picture after each step (the frame that reads its last record among them).
+    if (!isTrack && !p.stepTimes.empty() && p.stepTimes.size() < steps)
     {
         steps = static_cast<uint32_t>(p.stepTimes.size());
     }
@@ -1288,7 +1309,7 @@ bool FlightRun::headlessFrame()
     }
     FrameClock& time = world.frameClock;
     const int64_t frameTime =
-        p.stepTimes.empty() ? time.firstMsOfStep(core::x86::add(world.clock, 1u)) : p.stepTimes[run.done];
+        run.done >= p.stepTimes.size() ? time.firstMsOfStep(core::x86::add(world.clock, 1u)) : p.stepTimes[run.done];
     if (setup.irregularPictures >= 0)
     {
         // Up to two pictures before it, each at a time before the next step's start.
@@ -1306,6 +1327,35 @@ bool FlightRun::headlessFrame()
             if (extraEnd != FrameEnd::Going)
             {
                 break;
+            }
+            p.emptyPictures += run.done == stepsBefore ? 1u : 0u;
+            run.frameStarts();
+            world.beginFrame();
+        }
+    }
+    // The clock trace's pictures that ran no step before this frame: each at a time between the last frame's and this
+    // one's, spread evenly and before the next step's start (the recording holds their count, not their times). The
+    // pictures before the first step's count the load's first picture, which this program's first picture is.
+    const uint32_t picturesBefore = run.done == 0                      ? 1u
+                                    : run.done < p.stepPictures.size() ? p.stepPictures[run.done - 1] + 1u
+                                                                       : 0u;
+    if (run.done < p.stepPictures.size() && p.stepPictures[run.done] > picturesBefore)
+    {
+        const uint32_t between = p.stepPictures[run.done] - picturesBefore;
+        const int64_t from = time.timeMs;
+        const int64_t before = time.firstMsOfStep(core::x86::add(world.clock, 1u)) - 1;
+        for (uint32_t k = 1; k <= between; ++k)
+        {
+            int64_t at = from + (frameTime - from) * static_cast<int64_t>(k) / static_cast<int64_t>(between + 1);
+            at = at > before ? before : at;
+            at = at < time.timeMs ? time.timeMs : at;
+            const uint32_t stepsBefore = run.done;
+            ++p.pictures;
+            const FrameEnd emptyEnd = world.runSteps(at - time.timeMs, &run);
+            p.picture(emptyEnd);
+            if (p.frameEnded(emptyEnd))
+            {
+                return false;
             }
             p.emptyPictures += run.done == stepsBefore ? 1u : 0u;
             run.frameStarts();
@@ -1827,11 +1877,10 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     {
         return {"one flight: --play <track> or --mission <file>", {}};
     }
-    if (arguments.mission.empty() && (arguments.seed != 0 || arguments.split >= 0 || !arguments.controlsFrom.empty() ||
-                                      !arguments.keys.empty() || !arguments.clockFrom.empty()))
+    if (arguments.mission.empty() &&
+        (arguments.seed != 0 || arguments.split >= 0 || !arguments.controlsFrom.empty() || !arguments.keys.empty()))
     {
-        return {"--seed, --split, --controls-from, --keys and --clock-from need --mission: a track carries its own",
-                {}};
+        return {"--seed, --split, --controls-from and --keys need --mission: a track carries its own", {}};
     }
     if (!arguments.keys.empty() && !arguments.controlsFrom.empty())
     {
@@ -1928,7 +1977,7 @@ bool mirrorsUseOf(std::string_view word, MirrorsUse& use)
 
 std::string_view flightArgumentsUsage()
 {
-    return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--time]\n"
+    return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--clock-from <trace>] [--time]\n"
            "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>]\n"
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
@@ -1947,7 +1996,7 @@ std::string_view flightArgumentsUsage()
            "  --joystick <script>  a joystick's readings: name=value@step,... (x, y, rudder, throttle 0..32767;\n"
            "                    buttons 0..15), each from that step on; it reads the controls\n"
            "  --joystick-calibration <file>  its calibration (joywin.ini's format); default: the whole ranges\n"
-           "  --clock-from <trace>  the split from the clock: each step's frame at that trace's time.ms\n"
+           "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's)\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --time            every step timed, the slowest logged (with --pictures their drawing too)\n"
            "  --pictures <folder>  the classic renderer's pictures written there as frames, with their digests\n"

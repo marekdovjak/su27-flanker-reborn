@@ -1,4 +1,4 @@
-# DUR_SWP_N1: the track New missions/MISSIONS/SWEEP/DURANDAL.TRK played (FM11), recorded twice at the normal speed on 2026-12-24 (M6g's survey), cut short after 3558 of its 15444 steps.
-# First difference: an infrared missile that took the sun flies along the sun's direction, which the picture refreshes every 9th picture: the pictures' moments decide (M6g step 7).
-args --play "New missions/MISSIONS/SWEEP/DURANDAL.TRK" --steps 3558
-until 3381
+# DUR_SWP_N1: the track New missions/MISSIONS/SWEEP/DURANDAL.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), cut short after 3558 of its 15444 steps.
+# An infrared missile that took the sun flies along the sun's direction, which the picture refreshes every 9th picture: flown at the recording's pictures' moments, the pictures that ran no step among them (--clock-from, M6g steps 6 and 7), whole to the cut (its two runs part at 3,409 where their own pictures refresh the sun at other steps: each agrees with its own).
+args --play "New missions/MISSIONS/SWEEP/DURANDAL.TRK" --steps 3558 --clock-from @reference
+until 3558

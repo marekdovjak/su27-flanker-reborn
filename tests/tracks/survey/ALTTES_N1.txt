@@ -1,0 +1,4 @@
+# ALTTES_N1: the track New missions/MISSIONS/FLYING/ALTTES.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), 14234 steps.
+# Flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too): the same to its pair's own first difference (7,287: the player's kind 0 for three steps in run a, as in one run at 8 times; cause not known), with run b's moments whole against b.
+args --play "New missions/MISSIONS/FLYING/ALTTES.TRK" --clock-from @reference
+until 7287

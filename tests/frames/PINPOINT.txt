@@ -9,10 +9,10 @@
 # which no picture covers, where the original keeps an older picture's), one (1,040, in F5) none; the eleven with the
 # camera's picture differ in
 # 81 to 1,455 of its box's pixels, every colour the original's and every primitive in its order, its terrain's and its
-# objects' vertices within a pixel (verification.md "The reference frames"). 2026-12-24, M6e step 9: the cause found,
-# the original's camera there stands at the next step's place and direction (this program's picture of step N + 1 is
-# the box of frame N, 0 pixels in 9 of the 11, 12 and 34 in two), a matter of the time loop and the drawn poses
-# (scene.md "The radar screen"), the rest of M6e step 9: the ratchet stays until then.
+# objects' vertices within a pixel (verification.md "The reference frames"). 2026-12-24, M6e step 9: the frame's
+# snapshot took the radar camera before the picture's overlay placed it (the picture before's); with this picture's
+# camera the box of 8 of the 11 is the original's, 12, 6 and 32 pixels of it differ in the other three (scene.md "The radar
+# screen"): 1,455 -> 34 with the panel's 2.
 args --play PINPOINT.TRK
 random 1440 6613
 random 1520 6663
@@ -21,4 +21,4 @@ random 1680 38368
 craters 10464
 alone world
 allow 0
-allow-final 1455
+allow-final 34

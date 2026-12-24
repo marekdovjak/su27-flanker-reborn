@@ -1,0 +1,4 @@
+# TB_SRUN_N1: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_SRUN.TRK played (FM11), recorded twice at the normal speed with each step's pictures on 2026-12-24 (M6g step 7), cut short after 15266 of its 40303 steps.
+# Its pair the same at the normal speed (at 8 times it parts at 15,202, where their pictures refresh the sun at other steps); flown at the recording's pictures' moments (--clock-from, the pictures that ran no step too) whole to the cut, with either run.
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/FREEDOMF/TB_SRUN.TRK" --steps 15266 --clock-from @reference
+until 15266

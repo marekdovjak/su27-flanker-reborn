@@ -69,6 +69,9 @@ public:
     void pictureEnd(sim::World& world, bool coloursChanged) override;
     // The step the next picture draws (its snapshot's step).
     uint32_t nextStep(const sim::World& world) const;
+    // The radar screen's camera into the snapshot, as the overlay's drawing of the screen placed it: after each
+    // picture's overlay is built (here when it is made in picture, else by the caller that builds it).
+    void takeScreenCamera();
 
     Views views;
     ScreenPalette palette;
