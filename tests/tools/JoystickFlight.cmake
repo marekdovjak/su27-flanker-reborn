@@ -11,14 +11,18 @@ if(NOT GAME OR NOT IS_DIRECTORY "${GAME}")
   return()
 endif()
 file(MAKE_DIRECTORY "${OUT}")
-set(joystick "x=8192@0,y=8192@0,rudder=8192@0,throttle=4000@0,x=13000@20,x=8192@60,y=12000@100,y=8192@140,rudder=2000@150,rudder=8192@170,throttle=0@180,buttons=8@200,buttons=0@210,x=9000@240")
-set(keys "Ctrl@250+3,C@251")
+# The flight's mission, steps and scripts: tests/joystick/T_FREEF.txt (Symbian's run-flights.sh flies the same).
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../joystick/T_FREEF.txt" lines REGEX "^[a-z]+ ")
+foreach(line IN LISTS lines)
+  string(REGEX MATCH "^([a-z]+) (.*)$" _ "${line}")
+  set(${CMAKE_MATCH_1} "${CMAKE_MATCH_2}")
+endforeach()
 foreach(run joystick replay keys)
   file(REMOVE "${OUT}/${run}.trace")
 endforeach()
 
 function(fly name)
-  execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission T_FREEF.MIS ${ARGN} --trace "${OUT}/${name}.trace"
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --mission ${mission} ${ARGN} --trace "${OUT}/${name}.trace"
     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 300)
   message("${name}: ${output}${errors}")
   if(NOT result STREQUAL "0")
@@ -26,9 +30,9 @@ function(fly name)
   endif()
 endfunction()
 
-fly(joystick --steps 320 --joystick "${joystick}" --keys "${keys}")
+fly(joystick --steps ${steps} --joystick "${joystick}" --keys "${keys}")
 fly(replay --controls-from "${OUT}/joystick.trace")
-fly(keys --steps 320 --keys "${keys}")
+fly(keys --steps ${steps} --keys "${keys}")
 
 execute_process(COMMAND "${DIFF}" "${OUT}/joystick.trace" "${OUT}/replay.trace"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
