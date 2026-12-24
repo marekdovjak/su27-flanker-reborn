@@ -85,9 +85,9 @@ None.
 
 ## Waiting for Marek
 
-- **M6g's survey (2026-12-24, `verification.md` "M6g's survey", `roadmap-plan.md` M6g)**: 
-  **The ground radar's point in the survey's ten flights** (`ANTI-RAD`, `DUR_GATK`, `IRONHAND`, `KAB500`, `KH-35`,
-     `PILOT_2`, `SHIP2`, `TB_D2_M2`, `TB_SHIPS`, `T_PINP`: their `until` is the point's first difference, 35 to
-     13,528): (a) `skip` the six `fc.point*` fields from there, as `SHIP1`'s and `T_DSHIP`'s (measured: all ten agree
-     to their recordings' ends or their pairs' steps without them), back with M6e step 6; (b) leave them until M6e
-     step 6. Recommended: (a), the rest of each flight compared now.
+- **The ground radar's point in nine of M6g's survey flights** (2026-12-24; `ANTI-RAD`, `DUR_GATK`, `IRONHAND`, `KAB500`,
+  `KH-35`, `PILOT_2`, `TB_D2_M2`, `TB_SHIPS`, `T_PINP`): with M6e step 6 built their first difference is still
+  `fc.point*` (35 to 13,528), the original computing it only at the pictures that draw the radar screen, whose moments
+  a track's replay has with M6g step 7. Measured with the six fields left out from there: eight agree to their
+  recordings' ends, `KH-35` to its pair's 6,746. (a) `skip` them from there, as `T_DSHIP`'s, back with step 7; (b)
+  leave each `until` at the point. Recommended: (a). (`SHIP2` agrees whole with the screen: raised.)

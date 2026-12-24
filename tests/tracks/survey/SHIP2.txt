@@ -1,4 +1,4 @@
 # SHIP2: the track SHIP2.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 2790 steps.
-# First difference: the ground radar's point, which the original computes only at the pictures that draw the radar screen (M6e step 6).
+# The same to the recording's end with the radar screen's ground point (M6e step 6).
 args --play SHIP2.TRK
-until 313
+until 2790

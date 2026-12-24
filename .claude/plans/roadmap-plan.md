@@ -1427,8 +1427,8 @@ AI wingman's wheel brakes in a formation's take-off; an AI aircraft's speed in i
 step for the player at rest after its flight's end; the missile of weapon type 3 (its seeker, the sun); the recorder
 of a track (`*.TRK` written: its head, its step records).
 
-**The boundary**: the ground radar's point (`fc.point*`, 10 of the survey's first differences and in 15 pairs' noise
-lists) is M6e step 6's, the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
+**The boundary**: the ground radar's point (`fc.point*`) is M6e step 6's (built: `SHIP2` whole with it; the 9 other
+flights whose first difference it is wait for its moments, step 7), the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
 earlier part (M6a..M6f) is fixed in this part's step, its doc that part's.
 
 **The references** (`verification.md` "M6g's survey"): the 102 tracks' recordings (`REBORN_TRACES_DIR`'s `m6g/`) and

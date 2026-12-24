@@ -634,7 +634,7 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `OFAB-250` | Ground attack | `FM11` | 5,648 | apart from 4,156 | none to 4,156 |
 | `PILOT_2` | Ground attack | `FM11` | 3,475 of 27,297 | the same | 35 `fc.point_seen` |
 | `SCRAMBLE` | SCRAMBLE | `FM10` | 3,407 of 22,942 | apart from 3,322 | 3,312 `position.x` (id 263) |
-| `SHIP2` | demo | `FM10` | 2,790 | the same | 313 `fc.point_seen` |
+| `SHIP2` | demo | `FM10` | 2,790 | the same | none (with M6e step 6's ground point) |
 | `SM_MB1-0600` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 9,160 of 116,944 | the same | 5,634 `position.x` (id 193) |
 | `SM_MB1-1400` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 8,210 of 126,656 | the same | 0 `player.engine.left.state` |
 | `SOS` | DOGFIGHT | `FM11` | 9,261 | the same | 2,256 `fc.look.azimuth` |
