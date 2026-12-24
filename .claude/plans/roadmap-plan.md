@@ -1454,6 +1454,8 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    `SOS` agrees whole, 9,261 steps: its test takes `--clock-from @reference` with step 7.
 3. **An AI wingman's wheel brakes in a formation's take-off** (`sim`): `AIRSHOW2` at 192 (the brakes let go, its AI
    flags `0x8`). Checked: `AIRSHOW2` whole; x86. Docs: `sim.md` "AI aircraft".
+   **Done** (2026-12-24): the drawing's switches. The pictures move on the switches of the AI aircraft the camera
+   draws as models (`Views::moveDrawnSwitches`); `AIRSHOW2` whole, 7,847 (no routine alone: no x86).
 4. **An AI aircraft's destroyed dive** (`sim`, mode 10): `DUR_ASHP`'s speed at 2,368, the same at both speeds in the
    original. Checked: `DUR_ASHP`, `DUR_ASHP_N1` to their cut; x86. Docs: `sim.md`, `weapons.md`.
    **Done** (2026-12-24): below the height 0 the band of the largest speeds is negative and the words before the

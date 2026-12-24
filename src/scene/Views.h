@@ -60,6 +60,11 @@ struct ViewRect
     void set(int16_t newLeft, int16_t newTop, int16_t newWidth, int16_t newHeight);
 };
 
+// The original's SphereInView (render-classic.md "The camera"): a sphere's centre in camera space, scaled by the
+// camera's scale, against the view pyramid widened by 3 radii; -1 outside, 0 in (`scale` the depth's, for the near
+// side). The map's objects and the drawn AI aircraft's switches (Views::moveDrawnSwitches) take it.
+int32_t sphereInView(int32_t x, int32_t y, int32_t z, int32_t radius, int32_t scale);
+
 // The view's corners at a distance, in the camera's units (a distance of 0 or less is kept as -1).
 struct ViewCorners
 {
@@ -294,6 +299,10 @@ public:
     // checked (the player gone: the first aircraft), the wanted view entered, then the current view's camera placed
     // (its draw without the drawing). False when there is no subject (nothing is drawn).
     bool frame(sim::World& world);
+    // What the picture's drawing writes into the world (the original's AiAircraft_drawState): each AI aircraft the
+    // view's camera draws as a model has its switches' parts moved on to the clock (sim.md "What the simulation reads
+    // from the picture"). Called by frame when the world is drawn.
+    void moveDrawnSwitches(sim::World& world) const;
 
     ViewKind current = ViewKind::None;
     ViewKind wanted = ViewKind::None;

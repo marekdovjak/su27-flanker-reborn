@@ -370,6 +370,7 @@ public:
     void keepCrater(const Crater& crater);
     // The AI aircraft an object is, null for any other object.
     const AiAircraft* asAiAircraft(const SimObject* object) const;
+    AiAircraft* asAiAircraft(const SimObject* object);
     // Called by the ground objects: a new one of the ground store's (null when its list is full or there is no
     // store); `count` channels or mounts in a row, the first's index (false when full). The rest: with a store only.
     GroundObject* newGroundObject();

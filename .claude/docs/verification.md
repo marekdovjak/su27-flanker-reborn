@@ -615,12 +615,12 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   (`CB1-0600`, `CB1-1000`, `CB_MB1-0600`, `CB_MB1-1000`, `CB_MB1-1400`, `GAISAVEM`, `INCAP`, `SM_MB1-1400`, `TB1-0600`,
   `TB1-1000`, `TB1-1400`, `TB1-2200`, `TB_MB1-0600`, `TB_MB1-1000`, `TB_MB1-1400`) and `DUR_RWY` to its pair's 3,583;
   with step 4 (an AI aircraft's largest speed below the height 0) `DUR_ASHP` and `DUR_ASHP_N1` to their cut, 3,754;
-  with step 5 (the ejection's end code in the player's step) `6DONE` whole, 11,507, and `SPEED` to its pair's 14,807.
+  with step 5 (the ejection's end code in the player's step) `6DONE` whole, 11,507, and `SPEED` to its pair's 14,807;
+  with step 3 (the drawn AI aircraft's switches moved on by the picture) `AIRSHOW2` whole, 7,847.
   The others, each's first difference (the step, the field, the object's id; "steps" the recorded of the track's):
 
 | Flight | Folder | Mode | Steps | The pair | This program's first difference |
 |---|---|---|---|---|---|
-| `AIRSHOW2` | FLYING | `FM11` | 7,847 | the same | 192 `ai.switches.on` (id 2) |
 | `ALTTES` | FLYING | `FM11` | 14,234 | apart from 7,287 | none to 7,287 |
 | `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | none to the cut; `fc.point*` left out from 5,538 |
 | `DUR_GATK` | Ground attack | `FM11` | 3,425 of 17,515 | the same | none to the cut; `fc.point*` left out from 1,812 |
@@ -672,6 +672,10 @@ The first differences by their system (**verified** where said, else read from t
   type's table (0); this program held the band at 0 (`sim.md` "AI aircraft"). With that both agree to their cut.
 - **An AI wingman's wheel brakes** (1: `AIRSHOW2`, id 2, in formation (mode 4) on the runway, phase 3): at step 192 the
   original lets its wheel brakes go (the switch `0x100` off, its AI flags `0x8` on), this program keeps them.
+  **Verified** 2026-12-24 (M6g step 3): the wingman takes the leader's switches with its flaps still moving more than
+  `0x50` steps after they last moved, so its switch's move resets the parts and drops the brakes; in the original the
+  picture's drawing of the wingman had moved its parts on to the end. Since the pictures move on the switches of the AI
+  aircraft they draw as models (`sim.md` "What the simulation reads from the picture") `AIRSHOW2` agrees whole.
 - **The look angles of a track** (1: `SOS`): at step 2,256, the track's grave key pressed and its controls' bit `0x20`
   held, the original's look elevation is 2,752 and its azimuth 0, this program's the other way round. **Verified**
   2026-12-24 (M6g step 2): the pictures' moments, not the track. The contact button in БВБ presses the padlock key,

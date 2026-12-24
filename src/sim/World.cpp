@@ -2,6 +2,8 @@
 
 #include "core/X86.h"
 
+#include <utility>
+
 namespace reborn::sim
 {
 
@@ -312,6 +314,12 @@ void World::keepCrater(const Crater& crater)
 const AiAircraft* World::asAiAircraft(const SimObject* object) const
 {
     return aiStore != nullptr ? aiStore->find(object) : nullptr;
+}
+
+AiAircraft* World::asAiAircraft(const SimObject* object)
+{
+    // The store is the world's own (an AI aircraft found in it can be changed).
+    return const_cast<AiAircraft*>(std::as_const(*this).asAiAircraft(object));
 }
 
 GroundObject* World::newGroundObject()
