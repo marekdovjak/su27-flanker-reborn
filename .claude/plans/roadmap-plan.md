@@ -207,6 +207,9 @@ _Last updated: 2026-12-19_
 - **M6f step 8 — everywhere**: in part (2026-12-24): Linux (GCC, Clang) and Symbian A and B in EKA2L1 pass, the
   joystick's flight and every picture the same as Windows'; left: the Mac (off), the phones. `verification.md`.
 - **M6e step 11 — the original's mirrors**: planned (Marek, 2026-12-23): needs recordings with the mirrors on.
+- **M6g's survey and steps written** (2026-12-24, below): the 102 tracks without a reference recorded (twice at 8
+  times, cut near 150 MB); 61 agree whole, 6 to their pair's own difference, 35 differ before (16 the player's record
+  without a player, 10 the ground point of M6e); every mission flies 64,000 steps. `verification.md` "M6g's survey".
 
 ## M0: the Symbian question
 
@@ -883,7 +886,7 @@ and the field) and the frames compare wherever it draws; its flights join the ga
   state kept and every quantity a step rescaled to the new step's length; the moment and the new rates written
   into the flight's own track so a replay switches at the same step (such a track no longer plays in the original).
 - M6g: every set of reference flights the same (the demos, the New missions tracks, the live flights) and every
-  mission of the game flies; record and replay of our own flights.
+  mission of the game flies; record and replay of our own flights. Its steps below (2026-12-24).
 
 The order (Marek, 2026-12-21, `decisions.md`): M6a, then M6c and M6d on the demos where the player attacks still targets alone
 (`CAS_*`, `GATTACK1..3`, `PINPOINT`: weapons and hits without AI), then M6b on the demos with AI (`SWEEP*`, `SHIP*`),
@@ -1394,6 +1397,79 @@ The steps:
 Done when a joystick flies the aircraft as the original's arithmetic says and its flight replays, the settings and
 the calibration are the original's, classic smooth's primitives are the original's as step 5 checks them and F12
 shows them, and every flight that was whole stays whole.
+
+### M6g: every set of reference flights the same, every mission flown, our own flights recorded and replayed
+
+What is there (`verification.md` "M6g's survey", measured 2026-12-24): every track of the game (124) played to its end
+and every mission (221) flown 64,000 steps headless without a fault or a hang; the 38 flights of the gate whole (22
+tracks, the live flights); the 102 other tracks recorded by the developer's harness (twice at 8 times, cut short near
+150 MB a trace: 50 whole, 52 to their cut) with their tests (`tests/tracks/survey/`, 105 with three again at the normal
+speed), each to the step this program agrees to: 61 to the recording's end, 6 to their pair's own first difference,
+35 differ before. A flight flown here replays from its trace (`--controls-from`, `--clock-from`), not from a track.
+
+What M6g needs from the original (to read, step by step; `verification.md` "M6g's survey" names each flight's field):
+the player's record when no player is placed; the cockpit's look in a track (its keys, the controls' bit `0x20`); an
+AI wingman's wheel brakes in a formation's take-off; an AI aircraft's speed in its destroyed dive; the flight model's
+step for the player at rest after its flight's end; the missile of weapon type 3 (its seeker, the sun); the recorder
+of a track (`*.TRK` written: its head, its step records).
+
+**The boundary**: the ground radar's point (`fc.point*`, 10 of the survey's first differences and in 15 pairs' noise
+lists) is M6e step 6's, the mirrors M6e step 11's; the menu and the editor M9. A first difference in a system of an
+earlier part (M6a..M6f) is fixed in this part's step, its doc that part's.
+
+**The references** (`verification.md` "M6g's survey"): the 102 tracks' recordings (`REBORN_TRACES_DIR`'s `m6g/`) and
+`SCRAMBLE_N1`, `DUR_SWP_N1`, `DUR_ASHP_N1` at the normal speed; the 22 tracks and the live flights before. New ones
+come with steps 7 to 9.
+
+The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 to 7; 9 and 10 beside any; 11 last):
+
+1. **The player's record without a player** (`sim`): what the original's player's record holds when no flight group
+   places a player (both engines' state `0xFF` and spinning, the fine path's axes, 32 decoys, the landing phase 0).
+   Checked: the 16 flights (13 of `EMAILCAM`, `GAISAVEM`, `INCAP`, `DUR_RWY`) to their recordings' ends. Docs: `sim.md`
+   "The player's aircraft".
+2. **A track's look angles with its keys** (`sim`, `scene`): `SOS` at 2,256 (the original's elevation, this program's
+   azimuth; no look record there: the grave key and the controls' bit `0x20`). Checked: `SOS` whole; x86 where the routine stands
+   alone. Docs: `sim.md` "A track played", `mission.md`.
+3. **An AI wingman's wheel brakes in a formation's take-off** (`sim`): `AIRSHOW2` at 192 (the brakes let go, its AI
+   flags `0x8`). Checked: `AIRSHOW2` whole; x86. Docs: `sim.md` "AI aircraft".
+4. **An AI aircraft's destroyed dive** (`sim`, mode 10): `DUR_ASHP`'s speed at 2,368, the same at both speeds in the
+   original. Checked: `DUR_ASHP`, `DUR_ASHP_N1` to their cut; x86. Docs: `sim.md`, `weapons.md`.
+5. **The player at rest after its flight's end** (`sim`, `flight-model`): the step its cockpit word changes, the
+   pressure per mass and the controls a step later in the original (`6DONE` 11,096, `SPEED` 14,806). Checked: `6DONE`
+   whole, `SPEED` to its pair's 14,807. Docs: `sim.md` "The flight's end", `flight-model.md`.
+6. **The missile of weapon type 3** (`sim`): its place a unit off (`SCRAMBLE_N1` 3,312 with the pair the same,
+   `DUR_SWP` 3,381, `TB_SRUN` 15,201, `SM_MB1-0600` 5,634): read whether the seeker's sun (the picture's) or its own
+   step. Checked: `SCRAMBLE_N1` whole, the others to their pairs' steps; x86. Docs: `weapons.md`.
+7. **The pictures' moments of a track** (`app`, `sim`, tools; the measure, no simulation change): a track replayed
+   with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
+   sun, the ground point with M6e step 6, the shake) comes at the original's moments; the 11 pairs that part at 8
+   times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
+   their pairs' steps. Docs: `app.md`, `verification.md`.
+8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB recorded further, as far as their first
+   difference lets a trace of a size the disk keeps (Marek's choice, `decisions.md`); every `until` of
+   `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.
+9. **Missions flown live by the original** (the harness, Marek's choice of which, `decisions.md`): the three `FM15`
+   files, a mission of each folder of `New missions` flown live with `H@8` (as `SHIP1_LIVE`), the branches no live
+   flight reached (a reload to its end, a tail gunner, the rockets' waypoint). Checked: each pair, then `sim-*` to their
+   first difference, a step of its own where one shows. Docs: `verification.md`.
+10. **Our own flights recorded as tracks** (`data`, `sim`, `app`): a flight flown here written as the original's
+    recorder writes a track (`FM15`, the head with the callsign record, the step records: the keys, the controls that
+    changed, the look angles; `mission.md`), played back by this program and by the original (the harness, the split
+    forced 0) to the same trace as the flight's own. Checked: units of the writer (every record kind, steps of 255
+    and more), `app-window-press`'s flight written and played back headless, its track played by the original.
+    Docs: `mission.md`, `sim.md` "A flight in a window", `app.md`, `verification.md` "Record and replay".
+11. **Everywhere**: the survey's `sim-*` on Linux and the Mac (`tools/check.sh`), a part of them on Symbian
+    (`run-flights.sh` with `REBORN_FLIGHTS`; Symbian low-key, left out if it costs). `tools/check-mac.sh` copies the
+    whole references' folder each run, now with the survey's 19 GB: copied once and kept there, or the survey's tests
+    skipped without their recordings. Docs: `verification.md`, `build.md`.
+
+Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests (the survey's too), before it
+lands.
+
+Done when every track of the game agrees with its recording to the recording's end or to its pair's own first
+difference (the ground point's ten with M6e step 6), the missions chosen in step 9 agree live, every mission of the
+game flies, a flight flown here written as a track replays the same in this program and in the original, and every
+flight that was whole stays whole.
 
 ## Later, each with its own plan
 

@@ -79,4 +79,19 @@ None.
 
 ## Waiting for Marek
 
-- Nothing now (2026-12-23). The real joystick is tried (`platform.md` "The joystick").
+- **M6g's survey (2026-12-24, `verification.md` "M6g's survey", `roadmap-plan.md` M6g)**, four questions:
+  1. **The ground radar's point in the survey's ten flights** (`ANTI-RAD`, `DUR_GATK`, `IRONHAND`, `KAB500`, `KH-35`,
+     `PILOT_2`, `SHIP2`, `TB_D2_M2`, `TB_SHIPS`, `T_PINP`: their `until` is the point's first difference, 35 to
+     13,528): (a) `skip` the six `fc.point*` fields from there, as `SHIP1`'s and `T_DSHIP`'s (measured: all ten agree
+     to their recordings' ends or their pairs' steps without them), back with M6e step 6; (b) leave them until M6e
+     step 6. Recommended: (a), the rest of each flight compared now.
+  2. **How far the survey's 52 cut tracks are recorded** (step 8; whole they are about 260 GB for two runs, the disk
+     has about 390 GB free): (a) as now, near 150 MB a trace (19 GB), longer only where a fixed first difference
+     reaches the cut; (b) up to about 1 GB a trace for all (about 100 GB, some hours at 8 times); (c) whole. Recommended:
+     (a).
+  3. **Missions flown live by the original** (step 9; today 221 fly headless, none against the original but the live
+     references'): (a) all 221, 3,200 steps each, twice at the normal speed (about 6 hours of the harness, 4 at once);
+     (b) the three `FM15` files and one mission of each folder of `New missions` (about 30, under an hour); (c) none.
+     Recommended: (b).
+  4. **The 11 pairs that part at 8 times again at the normal speed** (step 7, about an hour of the harness, 4 at
+     once; `SCRAMBLE`'s pair agrees there): yes or no. Recommended: yes.
