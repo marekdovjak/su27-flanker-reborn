@@ -307,7 +307,7 @@ private:
     // The fields of a world view the snapshot alone gives (the cells and the clock).
     void worldViewOf(WorldView& view) const;
     // The radar screen's camera picture, drawn where the overlay's marker stands.
-    void drawScreenCamera(Rasteriser& raster);
+    void drawScreenCamera(Rasteriser& raster, PaintDriver driver);
     template <typename T, typename... Arguments>
     T* make(Arguments&&... arguments);
     template <typename T>

@@ -1005,7 +1005,15 @@ void FlightPictures::drawSmoothOverlay(Rasteriser& raster)
         for (size_t i = 0; i < overlay_->count(); ++i)
         {
             const scene::OverlayItem& item = overlay_->item(i);
-            if (smoothGl_)
+            if (item.kind == scene::OverlayKind::Scene)
+            {
+                // The radar screen's camera in the cockpit view, its software flag set (the GL path has no cockpit).
+                if (!smoothGl_)
+                {
+                    drawScreenCamera(raster, PaintDriver::SmoothSoftware);
+                }
+            }
+            else if (smoothGl_)
             {
                 smoothPicture_->overlayItem(item);
             }
@@ -1086,7 +1094,7 @@ void FlightPictures::drawOverlay(Rasteriser& raster)
         const scene::OverlayItem& item = overlay_->item(i);
         if (item.kind == scene::OverlayKind::Scene)
         {
-            drawScreenCamera(raster);
+            drawScreenCamera(raster, PaintDriver::Software);
             continue;
         }
         recorder_->add(overlayPrimitive(item, corners));
@@ -1108,8 +1116,10 @@ void FlightPictures::worldViewOf(WorldView& view) const
 }
 
 // The radar screen's camera picture: the terrain through the screen's own camera, with the look's ground styles and
-// the radar's colour ramps (the original's RadarScreen::drawCamera), into the screen's box.
-void FlightPictures::drawScreenCamera(Rasteriser& raster)
+// the radar's colour ramps (the original's RadarScreen::drawCamera), into the screen's box. Under the smooth driver
+// (its software flag set) with the map's tiles that driver reads, their polygons cut convex, as the cockpit's world;
+// its primitives recorded only for classic flat's frame.
+void FlightPictures::drawScreenCamera(Rasteriser& raster, PaintDriver driver)
 {
     if (draw_ == nullptr || snapshot_ == nullptr || !snapshot_->screenDrawn)
     {
@@ -1138,7 +1148,9 @@ void FlightPictures::drawScreenCamera(Rasteriser& raster)
     view.radarCentre = snapshot_->screenCentre;
     view.radarScope = snapshot_->screenScope;
     view.distanceShift = snapshot_->screenDistanceShift;
-    Painter painter(raster, recorder_);
+    const bool smooth = driver != PaintDriver::Software && smoothDriver_ != nullptr;
+    draw_->setConvexTiles(smooth ? &smoothDriver_->convexTiles() : nullptr);
+    Painter painter(raster, smooth ? nullptr : recorder_, smooth ? driver : PaintDriver::Software);
     draw_->draw(view, painter);
 }
 

@@ -811,7 +811,7 @@ five-cornered patch at the top (`0x43`), the grid of thirds (`0x4C`); then in th
 right, a number at the top left, the marker glyph at the marker's place (14-bit fractions of the half box), a square of
 ±20 in the middle, the marker's place on the top and the left edges, and the marker glyph in the middle.
 
-**Its camera's picture** (built in the classic renderer 2026-12-24, parked on the branch `m6e/radar-camera-wip`): the
+**Its camera's picture** (built in the classic renderer 2026-12-24): the
 camera's own ground styles of each look and its colour ramps (`data.md`), the terrain alone through it (its chain is the
 terrain, so no sky, no sun and none of the object list), the tile tree's own branch (the tiles around the centre its
 drawing gives, the focus the way to it from the eye, one ring below 5,000 m and two above, every level's reach 0x5DC),
@@ -819,7 +819,7 @@ and the ramps remapped while it draws ("The ramps remapped"). Its placement is *
 original's own routines (400 placements of both looks: the view rectangle, the origin, the corners, the scale, the pose
 and its inverse; 2,000 tile transforms through it). Against `PINPOINT`'s frames its 222 primitives come out in the
 original's order with its colours, patterns and point counts, and 81 to 1,455 pixels of its box differ, the vertices
-within a pixel. The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"). **Left**: that residue
+within a pixel. The modern renderer draws it too, at its own detail (`render-modern.md` "The radar screen"); classic smooth in the cockpit's software picture, with the tiles cut convex (`render-classic.md` "Classic smooth: the map's polygons cut convex"). **Left**: that residue
 (neither the camera, nor a tile's transform, nor the shading explains it: the tile tree's choice of tiles is where to
 look next).
 

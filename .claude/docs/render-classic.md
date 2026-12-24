@@ -819,7 +819,7 @@ built and checked against the original's routine on x86 the same day. The origin
 chosen when a tile is read: under the software driver (mode 1) the tile's items are kept as the file has them; under
 any other (its OpenGL driver) each polygon item is cut into convex pieces first, because OpenGL's `GL_POLYGON` draws
 only convex polygons. Here the smooth driver's pictures (`PaintDriver::Smooth`, and the cockpit's software picture
-`SmoothSoftware`: the tiles are read so whatever draws them) take the tiles cut (`WorldDraw::setConvexTiles`), classic
+`SmoothSoftware`, the radar screen's camera in it too: the tiles are read so whatever draws them) take the tiles cut (`WorldDraw::setConvexTiles`), classic
 flat the tiles as the files hold them; the original's tiles read before a switch of the driver stay as they were read,
 which no flight here repeats (as if the game had run under OpenGL from the start).
 
