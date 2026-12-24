@@ -378,7 +378,10 @@ day (its tens not wrapped: from the 100th day none), the hour, the minutes, the 
 face lies at `(534, 408)`, its digits likewise.
 
 The step loop still runs (the simulation does not stop in either view), and the time of day goes on: the map and the
-clock's fixed palette hides it until the view is left.
+clock's fixed palette hides it until the view is left. In the fast time the steps' time runs ahead of the steps by
+advances the wall clock sets (`sim.md` "The time loop"), so a recording's frames show a time no headless flight
+reaches; a frame flight given each frame's time (the manifest's `time`, `frames.md` "The manifest") shows that time
+at that picture (`FlightPictures` sets the frame clock's steps for it and back after it).
 
 ## The padlock
 
@@ -742,7 +745,11 @@ the bank stand in the middle and the pitch's bar at the foot. Last its slip ball
 **The slip balls** (the ball's column by the slip, its row by a table) move a sixteenth of the way to the slip (within
 `0x222`) **at every picture**, so their place depends on how many pictures the original drew: about two a step in the
 recordings (161 in 80 steps), one here. The attitude ball's goes the last sixteenth at once from above and never from
-below (the original's slip, kept); the variometer's stays up to 15 below.
+below (the original's slip, kept); the variometer's stays up to 15 below. A frame flight paced as its recording (the
+manifest's `pictures`, `frames.md` "The manifest") moves both balls on by the pictures the original drew beside each
+one first, at the step's slip, before the picture's own move (`CockpitShown::slipPicturesBeside`, which `buildOverlay`
+takes back to 0): the pictures counted straight between the frames, as the unit case on the reference frames counts
+them ("Tests").
 
 **The HSI** from `hkurs.dat` (64 words, then glyphs, shapes and two tables of bytes by offsets counted from 4 bytes
 before the file): the card turned in steps of 2.5 degrees (`0x71`), one of six glyphs of ticks and four numbers a

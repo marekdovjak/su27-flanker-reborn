@@ -7,8 +7,11 @@
 # (scene.md "The drawing's random numbers"; found by reborn-headless --find-random), so that step's line of the copy
 # asks for it; `refreshed <step> <time>`: the steps' time of the last refresh of the time of day before that step's
 # picture in run 1 (its recorded sun and ambient's), the same; and `craters <heading>,...`: the headings the flight's
-# craters had in run 1 (found as the numbers are), the copy's line. The second file, when given, may say `until <step>`
-# too: the lower one holds. <variable> is then a copy of the manifest, in <folder> with its frames (a manifest's frames
+# craters had in run 1 (found as the numbers are), the copy's line; `pictures recorded`: each frame's line gives the
+# pictures the run had drawn by it (its input `picture`), whose slip balls moved on at every picture (scene.md "The slip
+# balls"); `time recorded`: each frame's line gives the time it showed (its input `time.steps`), which in the clock's
+# fast time ran ahead of the steps (scene.md "The map and the clock"); both read by ${DIFF} --dump. The second file,
+# when given, may say `until <step>` too: the lower one holds. <variable> is then a copy of the manifest, in <folder> with its frames (a manifest's frames
 # lie beside it); without these the manifest itself.
 function(frames_until flight_file manifest folder variable)
   file(STRINGS "${flight_file}" lines REGEX "^until ")
@@ -24,6 +27,8 @@ function(frames_until flight_file manifest folder variable)
   file(STRINGS "${flight_file}" refreshed_lines REGEX "^refreshed ")
   file(STRINGS "${flight_file}" craters REGEX "^craters ")
   file(STRINGS "${flight_file}" without REGEX "^without ")
+  file(STRINGS "${flight_file}" pictures_recorded REGEX "^pictures recorded$")
+  file(STRINGS "${flight_file}" time_recorded REGEX "^time recorded$")
   string(REGEX MATCHALL "[0-9]+" without "${without}")
   set(random_steps "")
   set(random_counts "")
@@ -34,7 +39,8 @@ function(frames_until flight_file manifest folder variable)
     list(APPEND random_steps "${CMAKE_MATCH_1}")
     list(APPEND random_counts "${CMAKE_MATCH_2}")
   endforeach()
-  if(lines STREQUAL "" AND NOT "${random_steps}${refreshed_lines}${craters}${without}" STREQUAL "")
+  if(lines STREQUAL "" AND NOT "${random_steps}${refreshed_lines}${craters}${without}${pictures_recorded}${time_recorded}"
+      STREQUAL "")
     set(lines "until 4294967295")
   endif()
   if(lines STREQUAL "")
@@ -83,6 +89,25 @@ function(frames_until flight_file manifest folder variable)
           string(APPEND frame " refreshed ${CMAKE_MATCH_1}")
         endif()
       endforeach()
+      if(NOT "${pictures_recorded}${time_recorded}" STREQUAL "")
+        execute_process(COMMAND "${DIFF}" --dump "${source}/${name}.bmp" RESULT_VARIABLE dumped
+          OUTPUT_VARIABLE dump ERROR_VARIABLE dump_errors TIMEOUT 60)
+        if(NOT dumped STREQUAL "0")
+          message(FATAL_ERROR "${source}/${name}.bmp: frame-diff --dump ended with ${dumped}: ${dump_errors}")
+        endif()
+        if(NOT pictures_recorded STREQUAL "")
+          if(NOT dump MATCHES "\n  picture u32 = ([0-9]+)\n")
+            message(FATAL_ERROR "${source}/${name}.bmp: no input picture")
+          endif()
+          string(APPEND frame " pictures ${CMAKE_MATCH_1}")
+        endif()
+        if(NOT time_recorded STREQUAL "")
+          if(NOT dump MATCHES "\n  time.steps i32 = ([0-9]+)\n")
+            message(FATAL_ERROR "${source}/${name}.bmp: no input time.steps")
+          endif()
+          string(APPEND frame " time ${CMAKE_MATCH_1}")
+        endif()
+      endif()
       string(APPEND text "${frame}\n")
       math(EXPR count "${count} + 1")
     endif()

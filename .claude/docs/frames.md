@@ -245,10 +245,15 @@ their values, each word at most once:
 | `file` | the frame's file in the manifest's folder; none: `frameFileName`'s, the step in five digits or more and the view after a dash (`00080.bmp`, `00080-outside.bmp`) |
 | `random` | for a writer: how many of the drawing's random numbers were drawn before this picture (`scene.md` "The drawing's random numbers"); a frame does not record it |
 | `refreshed` | for a writer: the time (in steps) the time of day was last refreshed at before this picture, where the original's refresh fell on another step |
+| `pictures` | for a writer: how many pictures the original had drawn by this one (its frame's input `picture`); the slip balls move on by the pictures it drew between the frames, straight between them (`scene.md` "The slip balls") |
+| `time` | for a writer: the steps' time this picture shows (its frame's input `time.steps`, which the clock's fast time ran ahead of the steps by the wall clock: `scene.md` "The map and the clock") |
 
 A line of its own, `craters <heading>,...`, gives a writer the flight's craters' headings in the order they are made
-(the original leaves what its memory held). The three come from the flight's file in `tests/frames/`
-(`verification.md` "The pictures' ratchet"), found by `reborn-headless --find-random`.
+(the original leaves what its memory held). `random`, `refreshed` and the craters come from the flight's file in
+`tests/frames/` (`verification.md` "The pictures' ratchet"), found by `reborn-headless --find-random` (`refreshed` also
+from the recorded input `camera.flags.step`); `pictures` and `time` from the recorded frames themselves when the
+flight's file says `pictures recorded` or `time recorded` (`tests/tools/FramesUntil.cmake` reads them with
+`frame-diff --dump`).
 
 A step and view twice is refused, as a file name with a folder. The same text asks a writer for its frames (the
 steps, `reborn --picture-steps`, M4 step 7) and names the frames written. This code's limit: 512 frames.

@@ -67,6 +67,8 @@ public:
     void firstPicture(sim::World& world) override;
     void picture(sim::World& world) override;
     void pictureEnd(sim::World& world, bool coloursChanged) override;
+    // The step the next picture draws (its snapshot's step).
+    uint32_t nextStep(const sim::World& world) const;
 
     Views views;
     ScreenPalette palette;

@@ -206,6 +206,31 @@ void destroyObject(void* object)
 {
     static_cast<T*>(object)->~T();
 }
+
+// How many pictures the original had drawn by a step, by the manifest's `pictures`: straight between its frames (from
+// step 0 and none), one a step after the last; none of them: one a step.
+int64_t picturesBy(const data::FrameManifest& manifest, int64_t step)
+{
+    int64_t beforeStep = 0;
+    int64_t beforePictures = 0;
+    for (size_t i = 0; i < manifest.count(); ++i)
+    {
+        const data::FrameManifestEntry& entry = manifest.entry(i);
+        if (!entry.pictures || entry.step <= beforeStep)
+        {
+            continue;
+        }
+        const int64_t at = entry.step;
+        const int64_t pictures = *entry.pictures;
+        if (step <= at)
+        {
+            return beforePictures + (pictures - beforePictures) * (step - beforeStep) / (at - beforeStep);
+        }
+        beforeStep = at;
+        beforePictures = pictures;
+    }
+    return beforePictures + step - beforeStep;
+}
 } // namespace
 
 // The primitives of a picture kept as they are handed over (their corners and texts copied), laid out as the frame's
@@ -606,6 +631,22 @@ void FlightPictures::picture(sim::World& world)
     {
         return;
     }
+    // A frame flight paced as its recording (the manifest's `pictures` and `time`, frames.md "The manifest"): the slip
+    // balls moved on by the pictures the original drew beside this one in the step, and the time the frame showed.
+    const uint32_t nextStep = scene_->nextStep(world);
+    const uint32_t steps = world.frameClock.steps;
+    if (manifest_ != nullptr)
+    {
+        const int64_t beside = picturesBy(*manifest_, nextStep) - picturesBy(*manifest_, int64_t{nextStep} - 1) - 1;
+        scene_->cockpitShown.slipPicturesBeside = beside > 0 ? static_cast<uint32_t>(beside) : 0u;
+        for (size_t i = 0; i < manifest_->count(); ++i)
+        {
+            if (manifest_->entry(i).step == nextStep && manifest_->entry(i).time)
+            {
+                world.frameClock.steps = *manifest_->entry(i).time;
+            }
+        }
+    }
     // The scene's picture without its overlay: the overlay starts from the state the 3D world leaves, so it is made
     // here after the world (at every picture: the cockpit's shown items go on from picture to picture).
     scene_->picture(world);
@@ -753,6 +794,7 @@ void FlightPictures::picture(sim::World& world)
         ++times_.pictures;
     }
     pending_ = wanted;
+    world.frameClock.steps = steps;
 }
 
 void FlightPictures::turnCrater(const sim::World& world, size_t crater, int16_t heading)

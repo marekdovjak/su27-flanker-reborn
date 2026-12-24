@@ -170,6 +170,14 @@ The first references, M2's gate (`decisions.md` 2026-12-19), each recorded twice
   `allow` 0 for all six, every one of the 192 world's pictures the same pixel for pixel (and its primitives the
   recorded ones in order); `allow-final` 2 for the cockpit views (the 2 pixels at the panel's left edge that no
   picture covers, where the original keeps an older picture's), the outside views 0. Skipped without the game or the frames.
+  **The 2 pixels** (**verified** 2026-12-24): `(0, 368)` and `(1, 368)` (`(0, 128)` and `(1, 128)` with the panel
+  looked down at), which no item of the original's frame changes (`frame-replay --pixel`) and whose world's picture
+  holds the same value: what the last picture of a view whose world reaches there drew, the original's frame buffer
+  not cleared between pictures. In `AIR1` the cockpit frame at 640 keeps 205 from the outside one at 560, in `AIR6`
+  10 to step 1,760 (from before the flight), then 191, 196 or 195 after its outside pictures and 95 or 31 after
+  others it drew between the frames; after the clock F11, which clears the frame, 0 as here (`SHIP1_LIVE-clock`
+  1,200 to 1,960). This program clears its frame for each picture, and a headless flight draws no picture between the
+  frames, so no flight of it can give those values: the reason of every `allow-final 2` (the cockpit views).
 - **Recording them again**: the harness's list (`flights.txt`) recorded with two runs each, all at once (the 8 runs
   took 206 s: the live flights' 3,200 steps are 200 s); then `trace-diff` on each pair. A field that differs goes
   into the flight's noise list (`trace.md` "The noise list"); a flight whose state differs in more than noise is no
@@ -297,7 +305,10 @@ the tracks at 8 times the speed, the live flights at the normal speed with the s
   step 3's navigation and step 6's drag chutes (2026-12-22) `AIR6` agrees whole and `frame-AIR6` and
   `frame-AIR6-outside` compare its frames: since M6c step 9 95 of the 97, without the two in the view F3 (6,160 and
   7,280; Marek, `decisions.md`), all 97 since M6e step 7 built F3 (2026-12-22), all the same but five in the outside view
-  from 7,120 on (ratchets 4,287 and 17,223; 207,915 and 208,732 with the two in another view); in F2
+  from 7,120 on (ratchets 4,287 and 17,223; 207,915 and 208,732 with the two in another view); since M6e step 9
+  (2026-12-24) all 97 the original's, those five with the drawing's random numbers found (`random`, the open chute)
+  and the cockpit's slip balls moved by the recording's own pictures (`pictures recorded`, `scene.md` "The slip
+  balls"): ratchets 0 and 2 (the panel's 2 pixels, "The pictures' ratchet"); in F2
   all the same since M6c step 9 (ratchet 0, 1,483 before): the player's open chute at steps 7,120 and 7,200 flutters by
   the drawing's random numbers (**verified** 2026-12-22: with the count found for each, every pixel).
 - **The tests**: `reference-<flight>` for the eight, `reference-frames-<flight>` for the six frame flights,
@@ -547,7 +558,9 @@ speed, every frame's inputs and pictures (`frames/GATTACK4`, `frames/SHIP1_LIVE-
   3 pixels at most (a polygon's point by 1, which the pair disagrees on too), `SHIP1_LIVE-ship` 366 at most (the
   Udaloy's two dish antennae from step 1,040, whose model reads words past those its unit writes: the original's draw
   pool's leftovers, `scene.md` "The model's state words"; the gun turret and every other antenna the original's). Those
-  are their ratchets (`tests/frames/`).
+  are their ratchets (`tests/frames/`). Since M6e step 9 (2026-12-24) `GATTACK4` 0 and 2: its 3 pixels at 340 were
+  shadows' corners by 1 under a sun the original refreshed at another step (`refreshed`, from the frame's input
+  `camera.flags.step`), its 1 at 380 a polygon's random corner (`random`, as its others).
 
 The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`frames/SHIP1_LIVE-map`,
 `frames/SHIP1_LIVE-clock`), both `SHIP1.MIS` flown live as `SHIP1_LIVE`, a frame every 40th step:
@@ -565,8 +578,11 @@ The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`f
   the map's world in it the original's; its digits differ (18 to 85 pixels): in fast time the original's time ran
   32 s a picture ahead of the steps its pictures came at (the recording's pictures 40 steps apart), and its clock
   shows that time while this program's headless flight shows the steps'; after it the world's colours of that later
-  time of day, up to 8 pixels at 1,840 to 1,960; the cockpit's frames draw the radar screen (M6e step 6). Those are
-  its ratchets (`allow 8`, `allow-final 85`); a flight replayed with the clock's own advances (`--clock-from`)
+  time of day, up to 8 pixels at 1,840 to 1,960; the cockpit's frames draw the radar screen (M6e step 6). Those were
+  its ratchets (`allow 8`, `allow-final 85`) until M6e step 9 (2026-12-24): each picture given the time its frame
+  showed (`time recorded`, the frame's `time.steps`) and the time of day refreshed at the original's time at 1,840 to
+  1,960 (`refreshed`, where the original drew a picture every 40 steps after the fast time), every picture is the
+  original's but the cockpit's 2 pixels ("The pictures' ratchet"): 0 and 2. Before, a flight replayed with the clock's own advances (`--clock-from`)
   would close them, but cannot be split as the frames' flights are.
 
 ### M6g's survey
@@ -701,7 +717,7 @@ can play one back yet.
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
 size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights,
-later M6a's live ones and M6c's attacks up to their first release (`tests/tools/ModernAgree.cmake`; `until <step>` in
+later M6a's live ones and M6c's attacks up to their first release, since M6e step 9 further (below) (`tests/tools/ModernAgree.cmake`; `until <step>` in
 `tests/modern/<flight>.txt`: the shares were measured on the pictures before it): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
 and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
 hidden window at 640 x 480 in the flat look with the original's field of view and reach (the user's folder's settings
@@ -754,6 +770,26 @@ classic has the original's coarse tiles, so its box agrees with classic only in 
 | Flight | Lowest, average | The ratchets before | The ratchets |
 |---|---|---|---|
 | `PINPOINT` | 96.90 %, 97.64 % | 98.15, 98.3 | 96.8, 97.5 |
+
+2026-12-24, M6e step 9 (the attack flights past their first release, whose classic frames are the original's whole):
+each `until` raised to the first picture where a share falls below its ratchet, every ratchet kept (raised where the
+script said; the world's, the world's average, the overlay's, its average):
+
+| Flight | `until` before, now | Lowest, average (the world; the overlay) | The ratchets | Where it stops |
+|---|---|---|---|---|
+| `CAS_1` | 702, 800 | 92.80 %, 97.12 %; 97.88 %, 98.09 % | 92.75, 97.05; 97.8, 98 | 800, the view F6: its status line's overlay 94.92 % (outside views' are about 95 %, as `CAS_1-outside`'s) |
+| `GATTACK1` | 192, 480 | 96.47 %, 97.26 %; 94.95 %, 95.12 % | 96.4, 97.2; 94.9, 95.05 | 480, F6: the overlay 94.78 % |
+| `PINPOINT` | 722, 1,040 | 96.38 %, 98.06 %; 96.90 %, 97.65 % | 96.3, 98.0; 96.85, 97.6 | 1,040, F5: the overlay 93.61 % |
+| `PINPOINT-outside` | 722, 1,280 | 94.43 %, 96.04 %; 94.66 %, 95.02 % | 94.4, 95.95; 94.6, 95.0 | 1,280: the overlay 94.44 % |
+| `CAS_1-outside` | 702 | | 94.6, 96.2; 94.5, 94.8 | 720 would bring the world's average to 96.07 % |
+| `GATTACK1-outside` | 192 | | 98.0, 98.0; 94.9, 94.9 | 240: the overlay 94.80 % |
+
+Past those steps the views F5, F6 and the tower's status line agree as the outside views' do (about 94.5 to 95 %),
+below these flights' cockpit ratchets, and the weapons' effects are drawn by the modern renderer in its own way: the
+lowest of the rest `CAS_1` at 1,520 (36.65 %: classic's world, the original's, a patterned grey over the whole view,
+**guess**: the smoke the cockpit is in; the modern one clear) and `GATTACK1` at 2,160 (82.17 %: a large grey polygon
+before the tower's camera that classic does not draw; **not looked into yet**). The rest of each flight waits for
+ratchets of its own (Marek).
 
 What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
 of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the

@@ -99,7 +99,7 @@ std::string_view frameManifestErrorText(FrameManifestError error)
     case FrameManifestError::None:
         return "no error";
     case FrameManifestError::UnknownWord:
-        return "a word that is not step, view, file, random or refreshed";
+        return "a word that is not step, view, file, random, refreshed, pictures or time";
     case FrameManifestError::NoValue:
         return "a word without its value";
     case FrameManifestError::BadStep:
@@ -198,7 +198,8 @@ FrameManifestError FrameManifest::parse(std::string_view text)
                 any = false; // no frame's line
                 break;
             }
-            if (word != "step" && word != "view" && word != "file" && word != "random" && word != "refreshed")
+            const bool counted = word == "random" || word == "refreshed" || word == "pictures" || word == "time";
+            if (word != "step" && word != "view" && word != "file" && !counted)
             {
                 error = FrameManifestError::UnknownWord;
             }
@@ -213,9 +214,12 @@ FrameManifestError FrameManifest::parse(std::string_view text)
                                                         : FrameManifestError::None;
                 haveStep = true;
             }
-            else if (word == "random" || word == "refreshed")
+            else if (counted)
             {
-                std::optional<uint32_t>& into = word == "random" ? entry.random : entry.refreshed;
+                std::optional<uint32_t>& into = word == "random"      ? entry.random
+                                                : word == "refreshed" ? entry.refreshed
+                                                : word == "pictures"  ? entry.pictures
+                                                                      : entry.time;
                 uint32_t number = 0;
                 error = into                        ? FrameManifestError::Twice
                         : !parseStep(value, number) ? FrameManifestError::BadStep

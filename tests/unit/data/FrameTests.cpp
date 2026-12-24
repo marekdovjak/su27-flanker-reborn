@@ -692,12 +692,16 @@ TEST_CASE("frame: the manifest")
 
     // What the original had before a picture and its frame does not record.
     REQUIRE(manifest.parse("craters 224,65535,0 # by the flight's order\n"
-                           "step 80 random 5281 refreshed 1225120\n"
+                           "step 80 random 5281 refreshed 1225120 pictures 161 time 706497\n"
                            "step 160\n") == FrameManifestError::None);
     CHECK(manifest.entry(0).random == std::optional<uint32_t>(5281));
     CHECK(manifest.entry(0).refreshed == std::optional<uint32_t>(1225120));
+    CHECK(manifest.entry(0).pictures == std::optional<uint32_t>(161));
+    CHECK(manifest.entry(0).time == std::optional<uint32_t>(706497));
     CHECK_FALSE(manifest.entry(1).random);
     CHECK_FALSE(manifest.entry(1).refreshed);
+    CHECK_FALSE(manifest.entry(1).pictures);
+    CHECK_FALSE(manifest.entry(1).time);
     REQUIRE(manifest.craterHeadings().size() == 3);
     CHECK(manifest.craterHeadings()[0] == 224);
     CHECK(manifest.craterHeadings()[1] == -1);
@@ -719,6 +723,8 @@ TEST_CASE("frame: the manifest")
     CHECK(error("step 1 random 1 random 2") == FrameManifestError::Twice);
     CHECK(error("step 1 random x") == FrameManifestError::BadStep);
     CHECK(error("step 1 refreshed -1") == FrameManifestError::BadStep);
+    CHECK(error("step 1 pictures 1 pictures 2") == FrameManifestError::Twice);
+    CHECK(error("step 1 time x") == FrameManifestError::BadStep);
     CHECK(error("craters 65536\nstep 1") == FrameManifestError::BadHeadings);
     CHECK(error("craters 1,x\nstep 1") == FrameManifestError::BadHeadings);
     CHECK(error("step 1 view a/b") == FrameManifestError::BadName);

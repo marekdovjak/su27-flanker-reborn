@@ -95,8 +95,7 @@ void Scene::picture(sim::World& world)
     }
     if (snapshot_ != nullptr)
     {
-        const uint32_t step = static_cast<uint32_t>(world.clock - loadClock_ - 1u);
-        takeSnapshot(world, views, glare, step, pictures, *snapshot_);
+        takeSnapshot(world, views, glare, nextStep(world), pictures, *snapshot_);
     }
     // The cockpit's items chosen at every picture, drawn or not: what the radar screen leaves the steps.
     chooseCockpitItems(views, cockpitShown, world);
@@ -124,6 +123,11 @@ void Scene::picture(sim::World& world)
         clampRadarZoom(world);
     }
     ++pictures;
+}
+
+uint32_t Scene::nextStep(const sim::World& world) const
+{
+    return static_cast<uint32_t>(world.clock - loadClock_ - 1u);
 }
 
 void Scene::pictureEnd(sim::World& world, bool coloursChanged)

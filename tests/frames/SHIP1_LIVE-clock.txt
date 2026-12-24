@@ -5,7 +5,16 @@
 # 32 s a picture ahead of the steps the recording's pictures came at, its clock shows that time, this program's headless
 # flight the steps' (verification.md "M6e's references"); after it the world's colours of that later time of day, up to 8
 # pixels at 1,840 to 1,960. The cockpit's frames draw the radar screen (M6e step 6); the 85 pixels left are the clock's
-# own digits and those colours.
+# own digits and those colours. 2026-12-24, M6e step 9: 0 and 2. `time recorded`: each picture shows the time run 1's
+# showed (its input time.steps, which the fast time's advances by the wall clock gave); `refreshed`: the time of day
+# refreshed at run 1's time at 1,840 to 1,960 (the original drew a picture every 40 steps there, after the fast time).
+# The cockpit's final pictures differ in the 2 pixels at the panel's left edge alone (verification.md "The reference
+# frames").
 args --mission SHIP1.MIS --steps 3200 --seed 1234 --split 0 --keys H@8,0x57@400,0x3B@1200,0x57@2000,0x44@2400,0x57@2800
-allow 8
-allow-final 85
+refreshed 1840 718971
+refreshed 1880 718971
+refreshed 1920 718972
+refreshed 1960 718973
+time recorded
+allow 0
+allow-final 2

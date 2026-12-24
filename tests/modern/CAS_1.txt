@@ -1,4 +1,4 @@
-# CAS_1: the modern picture against classic flat at the reference frames' steps before step 702
+# CAS_1: the modern picture against classic flat at the reference frames' steps before step 800
 # (tests/frames/CAS_1.txt; verification.md "The modern picture against classic flat"): the lowest share of the view's
 # pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured by
 # about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
@@ -6,8 +6,10 @@
 # needles' and glyphs' edges are antialiased here and not in classic.
 # The overlay's shares measured anew with the radar screen (M6e step 6, 2026-12-23): its lines, texts and traced
 # glyphs are antialiased here and not in classic, as the instruments' are.
-until 702
-agree 92.7
-average 97.0
-overlay 97.75
+# M6e step 9 (2026-12-24): the frames past the first release to step 720 too; at 800 the track's view F6 shows the status
+# line, whose overlay agrees in about 95 % (as CAS_1-outside's), so the frames from there wait (verification.md).
+until 800
+agree 92.75
+average 97.05
+overlay 97.8
 overlay-average 98

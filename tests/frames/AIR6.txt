@@ -4,7 +4,20 @@
 # pixels at most) and 7,360 to 7,520 (1,428 at most); before a track's keys in F3 were kept from it, up to 73,431 in
 # twelve. The two in the view F3 (6,160 and 7,280), left out until M6e step 7 built it, the same since.
 # The final pictures of the cockpit draw the radar screen's map (M6e step 6); the original draws about two pictures a
-# step, so its slip balls stand a little further on in some frames (64 pixels at most), which the world's 4,287 covers.
+# step, so its slip balls stand a little further on in some frames (64 pixels at most), which the world's 4,287 covered.
+# 2026-12-24, M6e step 9: 0 and 2. `random`: what the original's run 1 had drawn before the five outside pictures,
+# found by reborn-headless --find-random (scene.md "The drawing's random numbers"): the player's open drag chute
+# flutters by them (at 7,200 one polygon's corners apart and none of its pixels), so the world is compared with run 1
+# alone; `pictures recorded`: the slip balls moved by the pictures run 1 drew (scene.md "The slip balls"). The final
+# pictures of the cockpit differ in the 2 pixels at the panel's left edge alone (verification.md "The reference
+# frames").
 args --play AIR6.TRK
-allow 4287
-allow-final 4287
+random 7120 870
+random 7200 1842
+random 7360 2760
+random 7440 3732
+random 7520 4158
+alone world
+pictures recorded
+allow 0
+allow-final 2
