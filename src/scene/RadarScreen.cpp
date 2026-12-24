@@ -351,7 +351,11 @@ void ScreenDraw::drawMap(uint32_t parts, uint32_t frameFlags, bool ahead)
             const int32_t across = mulFrac14(sine(trig_, angle), 7);
             int32_t down = mulFrac14(cosine(trig_, angle), 7);
             down = mulDivInt(down, data_.screenAspect[0], data_.screenAspect[1]);
-            list_.thickLine(sub(point[0], across), sub(point[1], down), add(point[0], across), add(point[1], down), 3);
+            // In the screen's 16-bit coordinates, as the original.
+            const int16_t across16 = static_cast<int16_t>(across);
+            const int16_t down16 = static_cast<int16_t>(down);
+            list_.thickLine(sub(point[0], across16), sub(point[1], down16), add(point[0], across16), add(point[1], down16),
+                            3);
         }
         if (in_.approachShown)
         {
