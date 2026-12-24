@@ -204,6 +204,8 @@ _Last updated: 2026-12-19_
 - **M6f step 6 — its verification**: option (d) (Marek, 2026-12-23): done by step 5's x86 tests. `decisions.md`.
 - **M6f step 7 — classic smooth drawn**: ✅ Done (2026-12-23): through the GL layer, F12's cycle of three, the map's
   polygons cut convex (x86 the same as the original's cut), the `smooth-*` tests on 23 flights. `render-classic.md`.
+- **M6f step 8 — everywhere**: in part (2026-12-24): Linux (GCC, Clang) and Symbian A and B in EKA2L1 pass, the
+  joystick's flight and every picture the same as Windows'; left: the Mac (off), the phones. `verification.md`.
 - **M6e step 11 — the original's mirrors**: planned (Marek, 2026-12-23): needs recordings with the mirrors on.
 
 ## M0: the Symbian question
@@ -1384,6 +1386,10 @@ The steps:
    (`ConvexTiles`, x86), `--renderer classic-smooth` (the window and the pictures), `smooth-<flight>`.
 8. **Everywhere**: the joystick's tests and the smooth picture on Linux and the Mac; the phones have no joystick, and
    classic smooth needs only ES 2.0 (Symbian low-key: left out if it costs).
+   **In part** (2026-12-24): Linux (GCC, Clang) and A and B in EKA2L1: the joystick's and classic smooth's units, the
+   joystick's flight (`tests/joystick/T_FREEF.txt`) the same as Windows x64 Release's, every flight and picture
+   whole (`verification.md` "Determinism across builds"). Classic smooth's drawing waits for a window there (Linux:
+   no app; Symbian: M8). Left: the Mac (`tools/check.sh --mac`, off that day) and the phones (`--phone`).
 
 Done when a joystick flies the aircraft as the original's arithmetic says and its flight replays, the settings and
 the calibration are the original's, classic smooth's primitives are the original's as step 5 checks them and F12

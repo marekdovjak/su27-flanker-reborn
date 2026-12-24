@@ -256,7 +256,10 @@ with M8.
   phone only the two lists (the frames, about 200 MB, stay on its card). `REBORN_PICTURES=0` leaves them out. Last
   the budget's flights (`verification.md` "Performance"): the seven tracks of the New missions' `TB_VS_MB` (736 units,
   115,000 to 128,000 steps each) played whole with `--time` and no trace, each required to end by its track's end
-  (`REBORN_BUDGET=0` leaves them out; so does a game folder without them). The run's limit: 1,800 s (EKA2L1 and the
+  (`REBORN_BUDGET=0` leaves them out; so does a game folder without them). Then the joystick's flight
+  (`tests/joystick/T_FREEF.txt`, as `joystick-flight` flies it on the desktop), its `Traces\joystick.trace` compared
+  with Windows x64 Release's (`REBORN_JOYSTICK_BASE`, else `build/windows-msvc-x64/tests/joystick/joystick.trace`) by
+  `trace-diff`; `REBORN_JOYSTICK=0` leaves it out, and so does a missing base. The run's limit: 1,800 s (EKA2L1 and the
   phone). On a phone CODA is asked nothing for the first `REBORN_PHONE_QUIET` seconds (15), then every 10 s; each
   question stalls the phone for about 16 ms, which a longer run shows as its slowest step: for the budget measure the
   budget's flights alone (`REBORN_FLIGHTS=- REBORN_PICTURES=0`) with a quiet time longer than the run (420 s on the
@@ -285,7 +288,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `windows-msvc` | the x64 preset's Release then Debug builds and their `ctest` (`-j 4`, the GL tests one at a time; configures first when the build folder is new, with `REBORN_TRACES_DIR` and `REBORN_GAME_DIR` where they exist), the flights in the window among them (with the game: `app-window-*`, the independence tests, M5's gate; the only part with a window: Linux through Mesa in WSL does not run them yet); then Debug's pictures (`frame-*`) against Release's, the base of every other part's |
 | `windows-msvc-x86` | the x86 preset's Release build and its `ctest` (`-j 4`, the unit tests in parts): with the game folder configured, the comparison with the original's routines (a new build folder configured as `windows-msvc`'s) |
 | `windows-vs` | the Visual Studio solution: `tools/vs/generate.py` run again must leave `vs/` as committed (else it fails: commit the regenerated files), then the solution built (x64 Debug, 4 nodes, none kept after) by the newest Visual Studio's MSBuild (`vswhere`); its toolset can warn where CMake's preset build does not |
-| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its pictures against Windows x64 Release's |
+| `linux-gcc`, `linux-clang` | `tools/check-linux.sh` in WSL: Release, warnings as errors, no app (`REBORN_BUILD_APP=OFF`), `ctest` with `reborn-headless`'s flights and pictures; the game folder and the reference traces passed as `REBORN_GAME_DIR` and `REBORN_TRACES_DIR`; then its `joystick-flight` trace (by `trace-diff`) and its pictures against Windows x64 Release's |
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
@@ -522,7 +525,9 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   - A plain literal first in a call of the x86 layer (`mul(3, x)`): `int32_t` is `long` there, so the literal's
     `int` is not one of the layer's types (written `mul(int32_t{3}, x)`).
   - `std::make_unique` in a portable test: A's freestanding `<memory>` has no `make_unique`; a test owns a large
-    object by `new` and `delete` (`AiAircraftTests.cpp`'s `OwnedAircraft`).
+    object by `new` and `delete` (`AiAircraftTests.cpp`'s `OwnedAircraft`), or by `tests/unit/Test.h`'s
+    `test::Owned<T>` (since M6f step 8: `SmoothPictureTests.cpp`, `ConvexTilesTests.cpp`). Windows, Linux and B
+    build `<memory>` there and do not show it.
   - `-Wunused-value` on `T value;` of an aggregate with default member initialisers of `std::string_view`: written
     `T value{};` (the tests' `SampleFlight`).
 - Clang (Linux, the Mac) refuses deleting a class with virtual functions and no virtual destructor
