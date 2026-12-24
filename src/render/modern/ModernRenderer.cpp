@@ -82,7 +82,19 @@ constexpr const char* kSunFragment =
                               "    fragmentColour = texture2D(palette, vec2((texel.r * 255.0 + 0.5) / 256.0, 0.5));\n"
                               "}\n";
 
+// A mirror's picture shown: rectangles in the target's pixels, each with its place in the mirror's picture.
+constexpr const char* kMirrorAttributes[] = {"position", "texel"};
+constexpr const char* kMirrorFragment = REBORN_FRAGMENT_PRECISION "uniform sampler2D picture;\n"
+                                                                  "varying vec2 place;\n"
+                                                                  "void main()\n"
+                                                                  "{\n"
+                                                                  "    fragmentColour = vec4(texture2D(picture, "
+                                                                  "place).rgb, 1.0);\n"
+                                                                  "}\n";
+
 #undef REBORN_FRAGMENT_PRECISION
+
+constexpr GLenum kFramebufferBinding = 0x8CA6;
 
 // The most sides of the sun's picture kept.
 constexpr int32_t kMaxSunSide = 256;
@@ -107,7 +119,9 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     }
     backdropProgram_ = makeProgram(f, kBackdropVertex, kBackdropFragment, kBackdropAttributes, 4, log, logSize);
     sunProgram_ = backdropProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kSunFragment, kSunAttributes, 2, log, logSize);
-    if (backdropProgram_ == 0 || sunProgram_ == 0 || !overlay_.create(f, log, logSize))
+    mirrorProgram_ =
+        sunProgram_ == 0 ? 0 : makeProgram(f, kSunVertex, kMirrorFragment, kMirrorAttributes, 2, log, logSize);
+    if (backdropProgram_ == 0 || sunProgram_ == 0 || mirrorProgram_ == 0 || !overlay_.create(f, log, logSize))
     {
         destroy();
         return false;
@@ -122,8 +136,12 @@ bool ModernRenderer::create(const Functions& functions, char* log, size_t logSiz
     f.useProgram(sunProgram_);
     f.uniform1i(f.getUniformLocation(sunProgram_, "picture"), 0);
     f.uniform1i(f.getUniformLocation(sunProgram_, "palette"), 1);
+    mirrorSize_ = f.getUniformLocation(mirrorProgram_, "size");
+    f.useProgram(mirrorProgram_);
+    f.uniform1i(f.getUniformLocation(mirrorProgram_, "picture"), 0);
     f.genBuffers(1, &backdropBuffer_);
     f.genBuffers(1, &sunBuffer_);
+    f.genBuffers(1, &mirrorBuffer_);
     f.genTextures(1, &sunTexture_);
     f.genTextures(1, &paletteTexture_);
     f.activeTexture(kTexture0 + 1);
@@ -155,7 +173,16 @@ void ModernRenderer::destroy()
     {
         f.deleteProgram(sunProgram_);
     }
-    for (GLuint* buffer : {&backdropBuffer_, &sunBuffer_})
+    if (mirrorProgram_ != 0)
+    {
+        f.deleteProgram(mirrorProgram_);
+    }
+    for (Target& target : mirrorTargets_)
+    {
+        deleteTarget(f, target);
+        target = Target{};
+    }
+    for (GLuint* buffer : {&backdropBuffer_, &sunBuffer_, &mirrorBuffer_})
     {
         if (*buffer != 0)
         {
@@ -170,6 +197,8 @@ void ModernRenderer::destroy()
         }
     }
     backdropProgram_ = sunProgram_ = backdropBuffer_ = sunBuffer_ = sunTexture_ = paletteTexture_ = 0;
+    mirrorProgram_ = mirrorBuffer_ = 0;
+    mirrorSamples_ = {};
     sunWidth_ = sunHeight_ = 0;
     gl_ = nullptr;
 }
@@ -294,7 +323,7 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     report_.placed = true;
 
     // The backdrop and the sun, behind everything: no depth.
-    drawBackdrop(camera, snapshot);
+    drawBackdrop(camera, motion_.camera(), snapshot);
     drawSun(camera, snapshot);
 
     // The parts' CPU times (the report's) by the clock given.
@@ -341,9 +370,186 @@ void ModernRenderer::draw(const scene::FrameSnapshot& snapshot, int64_t sinceSte
     report_.ground = ground_.report();
     lap(report_.passesUs);
 
-    // The 2D overlay over the world.
+    // The 2D overlay over the world (the mirrors drawn and shown where their items stand).
     drawOverlay(&camera, snapshot, width, height);
     lap(report_.overlayUs);
+}
+
+void ModernRenderer::startMirrors()
+{
+    mirrorsDrawn_ = {};
+    // The mirrors' pictures sampled as the picture they are shown in (the window's antialiasing; one sample in a
+    // capture), cut to what the driver has.
+    samples_ = 0;
+    gl_->getIntegerv(kSamples, &samples_);
+}
+
+bool ModernRenderer::drawMirror(const scene::FrameSnapshot& snapshot, size_t index, int32_t width, int32_t height)
+{
+    const scene::MirrorCamera& m = snapshot.mirrors[index];
+    if (snapshot.view != scene::ViewKind::Cockpit || !m.made || m.file == nullptr)
+    {
+        return false;
+    }
+    // Its picture at the target's scale.
+    const OverlayMapping mapping = overlayMapping(width, height);
+    const int32_t w = static_cast<int32_t>(static_cast<float>(m.file->head.width) * mapping.scale + 0.5f);
+    const int32_t h = static_cast<int32_t>(static_cast<float>(m.file->head.height) * mapping.scale + 0.5f);
+    if (w <= 0 || h <= 0)
+    {
+        return false;
+    }
+    const Functions& f = *gl_;
+    // The overlay's target, before a new picture's making binds its own.
+    GLint framebuffer = 0;
+    f.getIntegerv(kFramebufferBinding, &framebuffer);
+    Target& target = mirrorTargets_[index];
+    if (target.width != w || target.height != h || target.texture == 0 || mirrorSamples_[index] != samples_)
+    {
+        mirrorSamples_[index] = samples_;
+        if (!makeTarget(f, target, w, h, samples_, true))
+        {
+            target = Target{};
+            f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
+            return false;
+        }
+    }
+    f.bindFramebuffer(kFramebuffer, target.framebuffer);
+    drawMirrorWorld(snapshot, index, target);
+    resolveTarget(f, target);
+    // Back to the overlay's target and state (each of its draws sets its own program, buffers, blend and clip).
+    f.bindFramebuffer(kFramebuffer, static_cast<GLuint>(framebuffer));
+    f.viewport(0, 0, width, height);
+    f.disable(kScissorTest);
+    f.disable(kDepthTest);
+    f.disable(kStencilTest);
+    f.disable(kCullFace);
+    f.disable(kBlend);
+    f.colorMask(kTrue, kTrue, kTrue, kTrue);
+    f.depthMask(kFalse);
+    mirrorsDrawn_[index] = true;
+    return true;
+}
+
+void ModernRenderer::drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_t index, Target& target)
+{
+    const Functions& f = *gl_;
+    const scene::MirrorCamera& m = snapshot.mirrors[index];
+    f.viewport(0, 0, target.width, target.height);
+    f.disable(kScissorTest);
+    f.disable(kDepthTest);
+    f.disable(kBlend);
+    f.colorMask(kTrue, kTrue, kTrue, kTrue);
+    f.depthMask(kTrue);
+    const data::Rgb sky = skyColour(snapshot);
+    f.clearColor(static_cast<GLfloat>(sky.r) / 255.0f, static_cast<GLfloat>(sky.g) / 255.0f,
+                 static_cast<GLfloat>(sky.b) / 255.0f, 1.0f);
+    clearDepth(f, 1.0f);
+    f.clear(kColorBufferBit | kDepthBufferBit);
+    // Its camera: the snapshot's, moved with the player's pose of the moment when the poses are smoothed.
+    scene::ViewCamera view = m.camera;
+    ModernCamera camera;
+    if (!camera.place(view, CameraTarget{target.width, target.height, kFieldOfViewOriginal}))
+    {
+        return;
+    }
+    scene::smooth::SmoothPose moment;
+    if (motion_.subjectCamera(snapshot, view.subject, moment))
+    {
+        camera.refine(moment);
+    }
+    drawBackdrop(camera, view, snapshot);
+    drawSun(camera, snapshot);
+    // Its objects: the player's own aircraft where its file shows it.
+    objects_.setHidden(true, m.showsPlayer ? uint16_t{0} : m.playerId);
+    objects_.build(snapshot, camera, &motion_);
+    objects_.setHidden(false, 0);
+    const bool objects = !objects_.draws().empty() || !objects_.marks().empty() || !objects_.trailVertices().empty();
+    if (objects)
+    {
+        setPalette(snapshot.palette);
+    }
+    const sim::TimeOfDayState& day = motion_.report().smoothed ? motion_.timeOfDay() : snapshot.timeOfDay;
+    const ObjectPainter::Light light{static_cast<float>(day.ambient), static_cast<float>(day.sunLight)};
+    ground_.prepare(camera, view, snapshot, completeGround_);
+    std::array<DepthPass, 4> passes{};
+    const size_t count = depthPasses(kNear, kFar, target.depthBits, passes);
+    f.enable(kDepthTest);
+    f.depthFunc(kLequal);
+    for (size_t i = 0; i < count; ++i)
+    {
+        f.clear(kDepthBufferBit);
+        ground_.draw(camera, snapshot, passes[i]);
+        if (objects)
+        {
+            painter_.draw(objects_, camera, passes[i], look_, light, paletteTexture_, target.stencilBits > 0);
+        }
+    }
+    f.disable(kDepthTest);
+    f.disable(kBlend);
+}
+
+void ModernRenderer::showMirror(const scene::FrameSnapshot& snapshot, const scene::OverlayItem& item, int32_t width,
+                                int32_t height)
+{
+    const size_t index = static_cast<size_t>(item.count);
+    if (gl_ == nullptr || index >= mirrorsDrawn_.size() ||
+        (!mirrorsDrawn_[index] && !drawMirror(snapshot, index, width, height)))
+    {
+        return;
+    }
+    const data::MirrorFile* file = snapshot.mirrors[index].file;
+    if (file == nullptr || file->spanCount == 0)
+    {
+        return;
+    }
+    // Each span a rectangle of the box at the item's place, its part of the mirror's picture (the picture's first
+    // row at the texture's top: its last row of GL's).
+    const OverlayMapping mapping = overlayMapping(width, height);
+    const float left = mapping.x(static_cast<float>(item.state.centreX));
+    const float top = mapping.y(static_cast<float>(item.state.centreY));
+    const float s = mapping.scale;
+    const float w = static_cast<float>(file->head.width);
+    const float h = static_cast<float>(file->head.height);
+    size_t n = 0;
+    for (size_t i = 0; i < file->spanCount && i < data::kMirrorSpansMax; ++i)
+    {
+        const data::MirrorSpan& span = file->spans[i];
+        const float x0 = static_cast<float>(span.x1);
+        const float x1 = static_cast<float>(span.x2) + 1.0f;
+        const float y0 = static_cast<float>(span.y);
+        const float y1 = y0 + 1.0f;
+        const std::array<GLfloat, 4 * 6> corners = {
+            left + x0 * s, top + y1 * s, x0 / w, 1.0f - y1 / h, left + x1 * s, top + y1 * s, x1 / w, 1.0f - y1 / h,
+            left + x0 * s, top + y0 * s, x0 / w, 1.0f - y0 / h, left + x0 * s, top + y0 * s, x0 / w, 1.0f - y0 / h,
+            left + x1 * s, top + y1 * s, x1 / w, 1.0f - y1 / h, left + x1 * s, top + y0 * s, x1 / w, 1.0f - y0 / h};
+        for (const GLfloat v : corners)
+        {
+            mirrorQuads_[n++] = v;
+        }
+    }
+    const Functions& f = *gl_;
+    GLint blend = 0;
+    f.getIntegerv(kBlend, &blend);
+    f.disable(kBlend);
+    f.disable(kScissorTest);
+    f.useProgram(mirrorProgram_);
+    f.uniform2f(mirrorSize_, static_cast<GLfloat>(width), static_cast<GLfloat>(height));
+    f.activeTexture(kTexture0);
+    f.bindTexture(kTexture2d, mirrorTargets_[index].texture);
+    f.bindBuffer(kArrayBuffer, mirrorBuffer_);
+    streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(n * sizeof(GLfloat)), mirrorQuads_.data());
+    f.enableVertexAttribArray(0);
+    f.enableVertexAttribArray(1);
+    f.vertexAttribPointer(0, 2, kFloat, kFalse, 4 * sizeof(GLfloat), nullptr);
+    f.vertexAttribPointer(1, 2, kFloat, kFalse, 4 * sizeof(GLfloat), offsetPointer(2 * sizeof(GLfloat)));
+    f.drawArrays(kTriangles, 0, static_cast<GLsizei>(n / 4));
+    f.disableVertexAttribArray(0);
+    f.disableVertexAttribArray(1);
+    if (blend != 0)
+    {
+        f.enable(kBlend);
+    }
 }
 
 void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width,
@@ -353,6 +559,7 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
     {
         return;
     }
+    startMirrors();
     // The HUD anchored where its aircraft's nose is projected, its attitude the step's moved by the aircraft's turn
     // to the picture's moment (none with the smooth motion off).
     const scene::HudRecord& hud = overlayList_->hud();
@@ -385,7 +592,7 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
     }
     ScreenScene screen(*this, snapshot, width, height);
     overlay_.draw(*overlayList_, *overlayData_, snapshot.palette, snapshot.camera.rect, attitude, shift, anchored,
-                  width, height, snapshot.screenDrawn ? &screen : nullptr);
+                  width, height, &screen);
 }
 
 // The radar screen's camera picture: the ground through the screen's own camera into its box on the target, at this
@@ -394,7 +601,7 @@ void ModernRenderer::drawOverlay(const ModernCamera* camera, const scene::FrameS
 void ModernRenderer::ScreenScene::drawScene()
 {
     ModernRenderer& r = owner_;
-    if (r.gl_ == nullptr)
+    if (r.gl_ == nullptr || !snapshot_.screenDrawn)
     {
         return;
     }
@@ -436,9 +643,10 @@ void ModernRenderer::ScreenScene::drawScene()
     f.viewport(0, 0, width_, height_);
 }
 
-void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
+void ModernRenderer::drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view,
+                                  const scene::FrameSnapshot& snapshot)
 {
-    const size_t count = skyBackdrop(camera, motion_.camera(), tables_, snapshot.palette, look_, backdrop_);
+    const size_t count = skyBackdrop(camera, view, tables_, snapshot.palette, look_, backdrop_);
     report_.backdropVertices = count;
     if (count == 0)
     {

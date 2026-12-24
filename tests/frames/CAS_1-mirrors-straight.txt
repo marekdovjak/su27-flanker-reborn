@@ -1,0 +1,40 @@
+# CAS_1-mirrors-straight: CAS_1.TRK played (FM10), the whole track, with the rear-view mirrors on (M6e step 11), every
+# 80th step looking ahead: the cockpit's pictures of the set with the mirrors, no mirror in view; the ground mode, the
+# rockets, their explosions, smoke and craters. The pictures' ratchet (verification.md "The pictures' ratchet"), never
+# raised.
+# `random`, `craters`: what the original's run 1 had before its pictures and its frames do not record, found by
+# reborn-headless --find-random 20000 (scene.md "The drawing's random numbers"), so its world is compared alone.
+# 2026-12-24, M6e step 11, the first measured: the world 27 pixels at most, the final picture 24, all of them the
+# craters' polygons at 800 to 2,640 (colours 28 and 194, 195), whose headings the search found only near the
+# recording's; every other pixel the original's (the cockpit's 2 at the panel's left edge but where the world differs).
+args --play CAS_1.TRK --mirrors on
+random 720 318
+random 800 47168
+random 880 153422
+random 960 208580
+random 1040 240734
+random 1120 242054
+random 1200 242859
+random 1280 242859
+random 1360 242914
+random 1440 267512
+random 1520 356475
+random 1600 381065
+random 1680 381065
+random 1760 381065
+random 1840 381065
+random 1920 381065
+random 2000 389441
+random 2080 426859
+random 2160 429358
+random 2240 429358
+random 2320 429358
+random 2400 429358
+random 2480 429358
+random 2560 429866
+random 2640 446270
+random 2720 455559
+craters 130,146,32731,10415,1205,167,137,49312,32728,3232,5032,15520,1032,8432,464,9960,9960,15552,992,15584,200,1008
+alone world
+allow 27
+allow-final 24

@@ -1,0 +1,7 @@
+# T_FREEF_TURNS-mirrors-straight: T_FREEF_TURNS with the rear-view mirrors on (M6e step 11), every 80th step looking
+# ahead: the cockpit's pictures of the set with the mirrors (sw03.img .. sw07.img), no mirror in view. The pictures'
+# ratchet (verification.md "The pictures' ratchet"), never raised. 2026-12-24, M6e step 11: every world the original's;
+# the final pictures differ in the 2 pixels at the panel's left edge alone.
+args --mission T_FREEF.MIS --steps 3200 --seed 1234 --mirrors on --keys H@8,Left@300+10,Right@700+10,Right@1100+10,Left@1500+10,Left@1900+10,Right@2300+10,Right@2600+10,Left@3000+10
+allow 0
+allow-final 2

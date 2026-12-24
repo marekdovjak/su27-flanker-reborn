@@ -134,6 +134,11 @@ public:
     {
         return report_.smoothed || lookTurned_;
     }
+    // A camera that turns with its subject (a mirror's: CameraSubject::turnsWithIt) at the moment: its eye and look in
+    // the subject's pose of the moment. false when the poses are not smoothed or the subject is not among them (the
+    // camera's own pose stands).
+    bool subjectCamera(const scene::FrameSnapshot& snapshot, const scene::CameraSubject& subject,
+                       scene::smooth::SmoothPose& out) const;
     // The pose of the snapshot's object i at the moment (its drawn pose when not smoothed).
     const scene::smooth::SmoothPose& object(size_t i) const
     {

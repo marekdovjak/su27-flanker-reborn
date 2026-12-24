@@ -1,0 +1,7 @@
+# T_FTOFF_CLIMB-mirrors: T_FTOFF_CLIMB flown with the rear-view mirrors on (M6e step 11), every 40th step, the cockpit
+# panned by the numpad to the mirrors as T_FREEF_TURNS-mirrors: the take-off and the climb seen in them. The pictures'
+# ratchet (verification.md "The pictures' ratchet"), never raised. 2026-12-24, M6e step 11: every world and every
+# mirror the original's; the final pictures differ in the 2 pixels at the panel's left edge alone.
+args --mission T_FTOFF.MIS --steps 3200 --seed 1234 --mirrors on --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640,NumPad8@400,NumPad5@720,NumPad4@880,NumPad5@1200,NumPad6@1360,NumPad5@1680,NumPad7@1840,NumPad5@2160,NumPad9@2320,NumPad5@2640,NumPad8@2800,NumPad8@2840,NumPad5@3120
+allow 0
+allow-final 2

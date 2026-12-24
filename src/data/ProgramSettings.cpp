@@ -299,6 +299,33 @@ std::string_view joystickSettingName(JoystickSetting joystick)
     return "on";
 }
 
+std::string_view mirrorsSettingName(MirrorsSetting mirrors)
+{
+    switch (mirrors)
+    {
+    case MirrorsSetting::Off:
+        return "off";
+    case MirrorsSetting::Game:
+        return "game";
+    case MirrorsSetting::On:
+        return "on";
+    }
+    return "game";
+}
+
+bool mirrorsSettingOf(std::string_view name, MirrorsSetting& mirrors)
+{
+    for (const MirrorsSetting value : {MirrorsSetting::Off, MirrorsSetting::Game, MirrorsSetting::On})
+    {
+        if (sameWord(name, mirrorsSettingName(value)))
+        {
+            mirrors = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
 {
     for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
@@ -510,6 +537,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
             }
         }
+        else if (sameWord(name, "mirrors"))
+        {
+            if (!mirrorsSettingOf(value, settings.mirrors))
+            {
+                problem(lineNumber, "mirrors takes off, game or on");
+            }
+        }
         else if (sameWord(name, "joystick"))
         {
             if (!joystickSettingOf(value, settings.joystick))
@@ -684,7 +718,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 26> kSettingLines = {{
+constexpr std::array<SettingLine, 27> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -703,6 +737,8 @@ constexpr std::array<SettingLine, 26> kSettingLines = {{
              "(the\n# original's flat colours and patterns).\n"},
     {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
                       "shows more at the\n# sides) or 20 to 120 degrees.\n"},
+    {"mirrors", "\n# The cockpit's rear-view mirrors (the original's, seen with the cockpit turned up or to the sides "
+                "by the\n# numpad): off, game (when the game's su27.ini says so, as the original) or on.\n"},
     {"sound", "\n# The sound: off, original (the original's: 11 kHz, 8 bits, its mixer) or modern (the same sounds "
               "smooth at the\n# device's rate). Ctrl+S in a flight cycles it: on with the engine, without it, off.\n"},
     {"sound-volume", "\n# The sound's volume in %, 0 to 100.\n"},
@@ -826,6 +862,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "outside-ease")
     {
         text.add(settings.outsideEase);
+    }
+    else if (name == "mirrors")
+    {
+        text.add(mirrorsSettingName(settings.mirrors));
     }
     else if (name == "joystick")
     {

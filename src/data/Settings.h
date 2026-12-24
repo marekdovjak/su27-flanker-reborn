@@ -1,7 +1,7 @@
 // The player's settings file su27.ini as the simulation's start reads it (.claude/docs/data.md "The settings"): its
 // head ("SU27", version 0x10A), a block of 0x3A bytes, the network settings (0x4E bytes), the sides' map colours.
-// The block counts only when the network settings were read whole; of it the picture takes the object detail, the
-// controls the option to fly with the joystick.
+// The block counts only when the network settings were read whole; of it the picture takes the object detail and the
+// option of the rear-view mirrors, the controls the option to fly with the joystick.
 #pragma once
 
 #include <cstddef>
@@ -18,12 +18,14 @@ inline constexpr size_t kSettingsBlock = 0x3A;
 inline constexpr size_t kSettingsNetwork = 0x4E;
 inline constexpr size_t kSettingsJoystick = 0x34;     // in the block: fly with the joystick (not 0)
 inline constexpr size_t kSettingsObjectDetail = 0x35; // in the block: the cells' objects kept (its low 2 bits)
+inline constexpr size_t kSettingsMirrors = 0x39;      // in the block: the rear-view mirrors (not 0: shown)
 
 struct Settings
 {
     bool read = false;         // the block counts (the head right, the network settings whole)
     int32_t objectDetail = 0;  // 0..3, when read
     bool flyWithJoystick = false; // the editor's option (sim.md "The joystick"), when read
+    bool mirrors = false;         // the editor's option of the rear-view mirrors (scene.md "The mirrors"), when read
 };
 
 // The settings of a file's bytes; `read` false when the file is short, its head or version wrong.

@@ -76,6 +76,13 @@ struct WorldView
     core::fixed::Vector3i radarCentre{};
     bool radarScope = false;
     int16_t distanceShift = 5; // the camera's (the radar screen's looks set their own)
+    // A rear-view mirror's camera (scene.md "The mirrors"): the model of the object `keptId` (the player's) drawn in
+    // the pose `kept` holds once `poseKept` is set, else that pose kept there and `poseKept` set (the mirror's parts);
+    // and the ground polygons' first style drawn in the colour 0xFF.
+    uint16_t keptId = 0;
+    core::fixed::Pose* kept = nullptr;
+    bool* poseKept = nullptr;
+    bool firstStyleCleared = false;
 };
 
 // The radar screen's camera, the same at every picture (the original's Init_00483104): the terrain alone in its

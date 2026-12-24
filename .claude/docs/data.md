@@ -68,6 +68,8 @@ program's messages (`app.md`), the rules of portable code (`.claude/rules/core-c
 - `src/data/MapTables.h`, `src/data/MapTables.cpp` — the map's and the clock's tables of `FSIM.LBB`, the fixed palette
   read from the code that writes it (`scene.md` "The map and the clock").
 - `src/data/Settings.h`, `src/data/Settings.cpp` — the player's settings file `su27.ini` ("The settings").
+- `src/data/MirrorFile.h`, `src/data/MirrorFile.cpp` — the rear-view mirrors' files and their names in `FSIM.LBB`
+  ("The mirrors' files").
 - `src/data/JoystickCalibration.h`, `src/data/JoystickCalibration.cpp` — the joystick's calibration in `joywin.ini`'s
   format, its default ("The joystick's calibration").
 - `src/data/Sound.h`, `src/data/Sound.cpp` — the sounds' names and their check, the engine's tables (`audio.md`).
@@ -362,10 +364,26 @@ the version are right and the network settings were read whole. Of the block the
 cells (`sim.md` "Ground objects and units") take the **object detail** (`+0x35`, its low 2 bits): the cells' objects
 kept (`map.md` "The cells' objects"); without the block it stays what
 `FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The controls take the **option to fly with the joystick** (`+0x34`, not
-0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"). The block's
-`+0x36` (the sound: 0 and 1 set two of the sound's flags) and `+0x39` (the mirrors) are read by the original too, not
-here yet (the mirrors: `roadmap-plan.md` M6e step 11). `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
+0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"), the picture
+the **option for the rear-view mirrors** (`+0x39`, not 0: on; **verified** 2026-12-24 by the recordings with it on:
+`scene.md` "The mirrors"; without the block off). The block's `+0x36` (the sound: 0 and 1 set two of the sound's flags)
+is read by the original too, not here yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
 platform), the frames for the game's file.
+
+## The mirrors' files
+
+**Verified** 2026-12-24 (M6e step 11, the recordings with the mirrors on; `scene.md` "The mirrors"). Three files of
+`FS.LBB` (found by the data lookup), named by `FSIM.LBB`'s strings at `0x46331C`, `0x463328` and `0x463334`
+(`mirror1.bin`, `mirror2.bin`, `mirror3.bin`; `readMirrorNames`). A file (`readMirrorFile`, 16-bit words): its place
+`x`, `y` from the cockpit picture's offset, its `width` and `height`, the spans' count, the eye's offset `x`, `y`, `z`
+in the aircraft's axes, its `pitch` and `heading`, a word the simulator does not read, the field's half size along the
+longer side, and whether it shows the player's own aircraft (not 0); then at `0x1A` the spans, three words each: the
+row, the first and the last column. Refused: a size not positive, a count below 0 or above 512, a file shorter than its
+spans. In SCE 1.5 (518, 1,808 and 1,802 bytes): `mirror1` `(152, -77)` 338×73, 82 spans (some rows two), its eye
+`(960, 96, 0)` pitched `-91`, without the player; `mirror2` `(-143, 76)` 131×297 and `mirror3` `(663, 75)` 130×296, a
+span a row, their eyes `(608, 75, -49)` and `(608, 75, 49)` turned `1137` and `-1137`, with the player; every half size
+`4000`. Tests: `tests/unit/data/PictureDataTests.cpp` (a made file), `PictureDataGameTests.cpp` (the game's),
+`tests/unit/fsimcode/MirrorOriginalTests.cpp` (the original's `Mirror_load` on them).
 
 ## The joystick's calibration
 

@@ -58,6 +58,7 @@ void OverlayList::setColour(uint8_t engineColour)
 void OverlayList::setColour2(uint8_t engineColour)
 {
     state_.colour2 = static_cast<uint8_t>(engineColour + data::kGameColourBase);
+    state_.inherited = static_cast<uint8_t>(state_.inherited & ~kInheritedColour2);
 }
 
 bool OverlayList::narrowClip(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
@@ -242,6 +243,16 @@ void OverlayList::polygon(std::span<const OverlayCorner> corners)
 void OverlayList::scene()
 {
     add(OverlayKind::Scene);
+}
+
+void OverlayList::mirror(size_t index)
+{
+    if (OverlayItem* item = add(OverlayKind::Mirror))
+    {
+        item->count = static_cast<int32_t>(index);
+    }
+    // What its world leaves the drawing state, the items after it inherit.
+    state_.inherited = kInheritedAll;
 }
 
 void OverlayList::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)

@@ -589,6 +589,21 @@ void InstrumentDraw::draw(bool lookAway)
     {
         compass();
     }
+    // The mirrors after the compass, each at its place within its box (the original's ViewBox), its picture there.
+    for (size_t i = 0; i < kept_.mirrors.size(); ++i)
+    {
+        const MirrorChoice& mirror = kept_.mirrors[i];
+        if (!mirror.shown)
+        {
+            continue;
+        }
+        const OverlayState before = list_.state();
+        moveTo(mirror.x, mirror.y);
+        list_.narrowClip(0, 0, mirror.width, mirror.height);
+        list_.mirror(i);
+        list_.setCentre(before.centreX, before.centreY);
+        list_.setClip(before.clip);
+    }
     if (shown(RadarScreen))
     {
         radarScreen();
@@ -745,6 +760,41 @@ void chooseInstruments(const OverlayState& state, bool padlock, InstrumentState&
     show(Range, inView(state, kRangeText));
     instruments.decoysLength = 0;
     instruments.rangeLength = 0;
+}
+
+void chooseMirrors(const OverlayState& state, const sim::World& world, InstrumentState& instruments)
+{
+    for (size_t i = 0; i < instruments.mirrors.size(); ++i)
+    {
+        MirrorChoice& choice = instruments.mirrors[i];
+        choice = MirrorChoice{};
+        const std::optional<data::MirrorFile>& file = world.game.mirrors[i];
+        if (!world.mirrors || !file)
+        {
+            continue;
+        }
+        const data::MirrorHead& head = file->head;
+        choice.x = head.x;
+        choice.y = head.y;
+        choice.width = head.width;
+        choice.height = head.height;
+        choice.shown = inView(state, head.x, head.y, 0, 0, head.width, head.height);
+        // Mirror_syncCamera: the view camera's as it is now.
+        const sim::TimeOfDayState& t = world.timeOfDay.state;
+        choice.cameraFlags = t.cameraFlags;
+        choice.sunDirection = t.sunDirection;
+        choice.sunLight = t.sunLight;
+        choice.ambient = t.ambient;
+    }
+}
+
+void showMirrorsIn(const OverlayState& state, InstrumentState& instruments)
+{
+    for (MirrorChoice& choice : instruments.mirrors)
+    {
+        choice.shown = choice.width > 0 && choice.height > 0 &&
+                       inView(state, choice.x, choice.y, 0, 0, choice.width, choice.height);
+    }
 }
 
 void drawInstruments(OverlayList& list, const OverlayData& data, std::span<const uint8_t> tape,

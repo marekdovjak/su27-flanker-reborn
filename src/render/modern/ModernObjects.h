@@ -189,6 +189,14 @@ public:
         recordLevels_ = on;
     }
 
+    // The object the next builds leave out (a mirror's: the player's own aircraft, or none with 0) in place of the
+    // cockpit view's subject; `use` false: the view's again.
+    void setHidden(bool use, uint16_t id)
+    {
+        hiddenSet_ = use;
+        hiddenId_ = id;
+    }
+
     // The objects of a picture of the snapshot through the camera; with the smooth motion's refresh made (its poses
     // smoothed), the list's objects at its poses and the scene's slots and the time of day at its moment.
     void build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion = nullptr);
@@ -348,6 +356,8 @@ private:
     uint64_t seedMoment_ = UINT64_MAX; // the half step of the smooth motion the last build drew
     Look look_ = Look::Smooth;
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{};
+    bool hiddenSet_ = false;
+    uint16_t hiddenId_ = 0;
     bool recordLevels_ = false;
 
     // The picture's.

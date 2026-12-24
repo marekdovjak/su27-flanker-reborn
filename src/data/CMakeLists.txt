@@ -12,6 +12,6 @@ reborn_add_library(data
     Model.h Model.cpp Symbol.h Symbol.cpp PictureTables.h PictureTables.cpp TimeOfDay.h TimeOfDay.cpp
     HudLayout.h HudLayout.cpp ViewTables.h ViewTables.cpp OverlayTables.h OverlayTables.cpp MapTables.h MapTables.cpp
     InstrumentTables.h InstrumentTables.cpp
-    Settings.h Settings.cpp JoystickCalibration.h JoystickCalibration.cpp ProgramSettings.h ProgramSettings.cpp FrameTimes.h FrameTimes.cpp Png.h Png.cpp
+    MirrorFile.h MirrorFile.cpp Settings.h Settings.cpp JoystickCalibration.h JoystickCalibration.cpp ProgramSettings.h ProgramSettings.cpp FrameTimes.h FrameTimes.cpp Png.h Png.cpp
     Sound.h Sound.cpp
 )

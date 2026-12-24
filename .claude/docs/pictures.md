@@ -90,7 +90,8 @@ straight ahead: every one of its pixels that no instrument covers has the frame 
 again with that light; the first mapping alone differs in 18,627 of them). The kept colours' frame indices lie among
 the day's colours (225..229 in that frame), so their RGB in the frame is the time of day's, not `FSIM.LBB`'s table's.
 In that view `SW00.IMG` lies with its hot spot (0, 53) at the frame's top left (**verified** 2026-12-19); the other
-seven are the cockpit's other pans and the set with the mirrors (**read**), not checked against a frame.
+seven are the cockpit's other pans and the set with the mirrors (`SW03.IMG` to `SW07.IMG`, its front `SW05.IMG`
+640×801; **verified** 2026-12-24 by the recordings with the mirrors on: `scene.md` "The mirrors").
 
 ## The PCX picture
 

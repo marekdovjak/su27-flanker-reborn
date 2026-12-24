@@ -463,6 +463,23 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   its reach and detail settings where classic has the original's coarse tiles. The look's colours come from the
   ground's palette: where a chunk holds the view's style colour, the look's colour is shown instead
   (`ModernGround::setStyleColours`), so the chunks keep the colours they were built with.
+- **The mirrors** (`scene.md` "The mirrors"; **built** 2026-12-24, M6e step 11; part `Instrument`): real mirrors at
+  the window's resolution. Where a mirror's item stands (`OverlayKind::Mirror`, `SceneDraw::drawMirror`) its picture
+  is made the first time in the picture (`ModernRenderer::drawMirror`): the world through its own camera into a
+  picture of its own (`gl::Target` with a depth and a stencil, as many samples as the picture it is shown in: the
+  window's antialiasing, one in a capture) at the target's scale, its width and height times the overlay's scale; then
+  the overlay's target, viewport and state put back. Its camera is the snapshot's mirror camera (`MirrorCamera::made`:
+  every mirror's in the cockpit view), moved between the steps with the player's pose of the moment when the poses are
+  smoothed (`SmoothMotion::subjectCamera`: the eye and the look in the player's axes, as the cockpit's camera is);
+  through it the backdrop and the sun, the ground (`ModernGround::prepare` with its camera) and the objects (the
+  player's own aircraft left out where the file says, `ModernObjects::setHidden`) in their depth passes, as the view's
+  world. The picture is shown through the file's spans (`showMirror`): a rectangle a span, each the span's part of the
+  picture, over the mirror's whole box at the item's place; the frame's clip is not applied. In a window wider than
+  4:3 the side list's instruments chose the mirrors again in the widened clip (`scene::showMirrorsIn`), so the side
+  mirrors are shown in the cockpit's sides too, where the original's choice (the 4:3 view) leaves them out. More than
+  the original's: its own reach, detail and smooth motion; its rows at their own places (classic's copy slips the rows
+  after a row without a span: none in SCE 1.5's files). Checked by `modern-agree-` and `modern-es2-T_FREEF_TURNS-mirrors`
+  and `-T_FTOFF_CLIMB-mirrors` (the panned cockpit, the mirrors in the overlay's share).
 - **The HUD**: anchored at the nose: its items (part `Hud` and the world-bound parts) moved so the HUD's centre pixel's
   centre lies where the subject's axis 0 is projected (`noseOnOverlay`, half a pixel higher as the backdrop draws its
   horizon; `hudShift`), so the pitch line at 0 lies on the drawn horizon at any aspect and field of view (the
@@ -571,7 +588,8 @@ half a shade of classic's, both at the ramp's top at the brightest light. `tests
 game: every model of `SHPLIB.LBB` builds (no mesh short of room); with the reference frames, the six reference
 flights flown headless and at each frame's step classic flat's world drawn (its levels told by
 `WorldDraw::setLevelFunction`) and the modern objects built at the original's settings: every model classic drew is
-among the modern objects (the list's by kind and distance, the cells' within 2 m) at the same level; every model's
+among the modern objects (the list's by kind and distance, the cells' within 2 m, or up to 4 m above where classic's
+16-bit products cut its distance down in a turned view: the cockpit panned to the mirrors) at the same level; every model's
 shaded colour at the frame's light within its ramp in the smooth look from facing away to facing the sun, and where
 classic's facing the sun is the ramp's top (the Su-27's white by day: hundreds in the outside flights) the smooth
 look's within half a shade of it. Its third case (M6a step 9): `SHIP1.MIS` flown headless to step 40 and a camera

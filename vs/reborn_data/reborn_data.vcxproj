@@ -200,6 +200,8 @@
     <ClCompile Include="..\..\src\data\MapTables.cpp" />
     <ClInclude Include="..\..\src\data\InstrumentTables.h" />
     <ClCompile Include="..\..\src\data\InstrumentTables.cpp" />
+    <ClInclude Include="..\..\src\data\MirrorFile.h" />
+    <ClCompile Include="..\..\src\data\MirrorFile.cpp" />
     <ClInclude Include="..\..\src\data\Settings.h" />
     <ClCompile Include="..\..\src\data\Settings.cpp" />
     <ClInclude Include="..\..\src\data\JoystickCalibration.h" />

@@ -155,6 +155,7 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     const data::Settings settings = data::readSettings(files.file(data::kSettingsName));
     game.objectDetail = settings.read ? settings.objectDetail : defaultObjectDetail(fsim);
     game.flyWithJoystick = settings.read && settings.flyWithJoystick;
+    game.mirrorsOption = settings.read && settings.mirrors;
 
     game.mapLibrary.open(files.file(data::kMapLibraryName));
     game.demoMapLibrary.open(files.file(data::kDemoMapLibraryName));
@@ -206,6 +207,20 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
             return fail(GameDataError::NoTimeKey, name);
         }
         game.timeKeys[i] = *key;
+    }
+
+    // The rear-view mirrors' files, by their names in FSIM.LBB (FS.LBB's), loaded whether they are shown or not.
+    if (const std::optional<std::array<data::MirrorName, data::kMirrors>> names = data::readMirrorNames(fsim))
+    {
+        for (size_t i = 0; i < data::kMirrors; ++i)
+        {
+            std::span<const uint8_t> bytes;
+            game.mirrors[i].reset();
+            if (fetch(lookup, files, (*names)[i].view(), scratch.first(half), bytes) == Fetch::Found)
+            {
+                game.mirrors[i] = data::readMirrorFile(bytes);
+            }
+        }
     }
     return result;
 }

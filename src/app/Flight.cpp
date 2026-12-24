@@ -105,6 +105,10 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     setup.controls = files.controls;
     setup.keys = files.keys;
     setup.joystick = options.joystick;
+    if (!options.mirrors.empty())
+    {
+        sim::mirrorsUseOf(options.mirrors, setup.mirrors);
+    }
     setup.joystickCalibrationPath = files.joystickCalibrationPath;
     setup.joystickCalibration = files.joystickCalibration;
     setup.clockPath = options.clockFrom;

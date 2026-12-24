@@ -499,6 +499,7 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
     setup.pictures = &pictures;
     // The references of the tracks below FM15 are recorded with the prediction off.
     setup.drawnPrediction = false;
+    setup.mirrors = reborn::test::mirrorsFlight(line.name) ? sim::MirrorsUse::On : sim::MirrorsUse::Off;
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     if (outcome.exitCode != 0)
     {
