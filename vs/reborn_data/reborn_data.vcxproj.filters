@@ -210,6 +210,12 @@
     <ClCompile Include="..\..\src\data\InstrumentTables.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\MirrorFile.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\MirrorFile.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\Settings.h">
       <Filter>src\data</Filter>
     </ClInclude>

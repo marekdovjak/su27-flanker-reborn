@@ -51,6 +51,7 @@ inline constexpr size_t kClassicPrimitiveKinds = static_cast<size_t>(PrimitiveKi
 struct Primitive
 {
     PrimitiveKind kind = PrimitiveKind::Polygon;
+    uint8_t target = 1; // 1 drawn into the frame shown, 0 into another picture (a mirror's)
     int16_t centreX = 0;
     int16_t centreY = 0;
     ClipRect clip{};
@@ -153,6 +154,12 @@ public:
     void markers(int32_t count, std::span<const Corner> points, uint8_t colour);
     void picture(std::span<const uint8_t> bytes, int32_t x, int32_t y);
 
+    // The primitives drawn into another picture than the frame (a mirror's): their `target` 0.
+    void setOffscreen(bool offscreen)
+    {
+        target_ = offscreen ? uint8_t{0} : uint8_t{1};
+    }
+
     // The depth of the draw list's item being drawn, handed over with its primitives.
     void setDepth(int32_t depth)
     {
@@ -196,6 +203,7 @@ private:
     PaintDriver driver_;
     const uint8_t* pattern_ = nullptr;
     int32_t depth_ = 0;
+    uint8_t target_ = 1;
     bool smokeMarked_ = false;
 };
 

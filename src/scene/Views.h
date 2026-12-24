@@ -75,6 +75,14 @@ struct ViewCorners
     int16_t distance = 0;
 };
 
+// The camera's scale of a view's corners (Camera_prepare): false when it faults (the original draws no world then).
+bool cameraScale(const ViewCorners& corners, core::fixed::Vector3s& scale);
+
+// What a camera's drawing of the world writes into it (the original's AiAircraft_drawState): each AI aircraft that
+// camera draws as a model, but the one of `hiddenId`, has its switches' parts moved on to the clock (sim.md "What
+// the simulation reads from the picture").
+void moveDrawnSwitches(sim::World& world, const core::fixed::Pose& pose, const ViewCorners& corners, uint16_t hiddenId);
+
 // The camera relative to the object it follows (scene.md "The views"), so a renderer that draws the objects between
 // the simulation's steps composes the camera each refresh from its subject's smoothed pose (render-modern.md
 // "Smooth motion"): the cockpit view's eye and look turned in the subject's axes, the outside view's offset in the

@@ -382,6 +382,9 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\TimeOfDayOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\MirrorOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\FixedMathOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>

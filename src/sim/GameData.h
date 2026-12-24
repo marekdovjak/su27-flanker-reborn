@@ -7,6 +7,7 @@
 #include "data/GroundUnitTypes.h"
 #include "data/Library.h"
 #include "data/MapTables.h"
+#include "data/MirrorFile.h"
 #include "data/ObjectKinds.h"
 #include "data/Palette.h"
 #include "data/SimTables.h"
@@ -15,6 +16,7 @@
 #include "data/WeaponTables.h"
 
 #include <array>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -58,6 +60,10 @@ struct GameData
     int32_t objectDetail = 3;
     // su27.ini's option to fly with the joystick (data.md "The settings"; 0 in FSIM.LBB without the file).
     bool flyWithJoystick = false;
+    // su27.ini's option of the rear-view mirrors (data.md "The settings"; off without the file), and the mirrors'
+    // files as the original's start loads them (scene.md "The mirrors"): none where a file cannot be had or read.
+    bool mirrorsOption = false;
+    std::array<std::optional<data::MirrorFile>, data::kMirrors> mirrors{};
     // What the picture's part of the simulation's frame reads (the time of day, the views).
     data::GamePalette palette{};
     data::TimeOfDayTables timeOfDay{};

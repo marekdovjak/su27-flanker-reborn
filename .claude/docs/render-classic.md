@@ -66,6 +66,8 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `src/render/classic/OverlayDraw.h`, `src/render/classic/OverlayDraw.cpp` — the scene's 2D overlay drawn.
 - `src/render/classic/FlightPictures.h`, `src/render/classic/FlightPictures.cpp` — a flight's pictures drawn and
   written as frames with their digests, timed ("A flight's pictures").
+- `src/render/classic/SpanCopy.h`, `src/render/classic/SpanCopy.cpp` — a picture copied into the target through a
+  list of spans, as the original's mirrors are ("The mirrors").
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
 - `src/render/classic/SmoothPicture.h`, `src/render/classic/SmoothPicture.cpp` — classic smooth's picture as GL draws
@@ -649,6 +651,35 @@ for pixel; one that rises from an object (a burning aircraft) **read**, looked a
 - Standing: upward, leaning by a quarter of the size a puff; rising: against its object's velocity.
 - A puff: a polygon of eight corners about its place, at most 540 pixels; its depth its own less 4 sizes.
 - The original's slip, kept: the count is the age's low 16 bits, so a plume older than `0x7FFF` steps draws nothing.
+
+### The mirrors
+
+**Built and verified** 2026-12-24 (M6e step 11; `scene.md` "The mirrors"): every frame of the five recordings with the
+mirrors on, each mirror's primitives (`target` 0) and the final picture, the original's (`verification.md` "M6e step
+11's references"). `FlightPictures::drawMirror` at the overlay's `Mirror` item, as the original's `Mirror_draw`:
+
+- The software target switched to the mirror's own picture (its rows its width rounded up to 4, made at the flight's
+  first picture), the view centre 0 and the clip moved by the item's centre; the world drawn through the mirror's camera
+  (`drawMirrorWorld`: its light, sun and flags of the choice, the player hidden where the file says, the painter's
+  primitives `target` 0, `Painter::setOffscreen`); then the target, the centre and the clip put back (the original's
+  `0x1E` bytes of the software state: not the colours, which stay as the mirror's world left them).
+- The copy (`copySpans`): from the mirror's row at its clip's top into the frame's row at the item's clip top, at the
+  item's centre's column; the spans above the clip's top passed, the copy ended at the first span below its bottom;
+  a span of the row met copied within the clip's columns; the copy moves to the next row by one whenever the next
+  span's row is past the one it is at (a row without a span would slip the rest up: none of SCE 1.5's files has one).
+  **Verified** by x86 (`MirrorOriginalTests.cpp`): the game's three files and 2,000 random ones, from random centres
+  and clips, the same frame as the original's `Mirror_draw` byte for byte.
+- The player's model: the first drawing of it in a mirror keeps its pose in the mirror's camera, and every later one
+  draws it there (the original's mirror parts, `WorldView::kept`); a picture not drawn keeps it too where it would be the
+  first (`keepMirrorPoses`, the drawing's random numbers put back).
+- The ground polygons' first style in the colour `0xFF` near the place the camera gives, then its colour the second's
+  less one after every mirror (`WorldView::firstStyleCleared`, `scene.md` "The mirrors").
+- What the mirror's world left of the drawing state (the second colour, the fill mode, the pattern, the bitmap mode)
+  the items after it inherit (`OverlayState::inherited`, the overlay's `inheriting`): the lamps' rectangles take the
+  pattern the mirror drew last, as the original's.
+
+Classic smooth draws them the same way through its software fallback (`PaintDriver::SmoothSoftware`), as the cockpit's
+world: the original's driver has its software flag set in the cockpit view.
 
 ### The primitives recorded
 

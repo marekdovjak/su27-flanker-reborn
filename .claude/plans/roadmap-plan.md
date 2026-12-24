@@ -213,7 +213,8 @@ _Last updated: 2026-12-19_
   polygons cut convex (x86 the same as the original's cut), the `smooth-*` tests on 23 flights. `render-classic.md`.
 - **M6f step 8 — everywhere**: in part (2026-12-24): Linux (GCC, Clang) and Symbian A and B in EKA2L1 pass, the
   joystick's flight and every picture the same as Windows'; left: the Mac (off), the phones. `verification.md`.
-- **M6e step 11 — the original's mirrors**: planned (Marek, 2026-12-23): needs recordings with the mirrors on.
+- **M6e step 11 — the original's mirrors**: ✅ Done (2026-12-24): the option (`su27.ini`, `mirrors`, `--mirrors`), the
+  three in classic flat and smooth the original's (five recordings, x86 for the files and the copy), real ones in modern. `scene.md`.
 - **M6g's survey and steps written** (2026-12-24, below): the 102 tracks without a reference recorded (twice at 8
   times, cut near 150 MB); 61 agree whole, 6 to their pair's own difference, 35 differ before (16 the player's record
   without a player, 10 the ground point of M6e); every mission flies 64,000 steps. `verification.md` "M6g's survey".
@@ -1338,6 +1339,8 @@ The steps:
     draws them, the modern picture a real one at the window's resolution in the mirrors' places (E16 with it).
     Checked: new recordings with the mirrors on (Marek's harness; a mirror's drawing is the frame's `target` 0), as 7;
     x86 for the files and the spans; everywhere as 10. Docs: `scene.md`, `data.md`, `render-modern.md`.
+    **Done** (2026-12-24): every frame of the five recordings the original's but `CAS_1-mirrors-straight`'s craters
+    (27 / 24); left: everywhere as 10 (Linux, Symbian, the Mac).
 
 Done when every recorded frame of every view, its final picture with it, is the original's pixel for pixel in the
 classic renderer, and the modern one shows the same instruments at the window's resolution.

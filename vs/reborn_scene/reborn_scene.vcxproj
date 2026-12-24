@@ -135,6 +135,8 @@
   <ItemGroup>
     <ClInclude Include="..\..\src\scene\Views.h" />
     <ClCompile Include="..\..\src\scene\Views.cpp" />
+    <ClInclude Include="..\..\src\scene\Mirrors.h" />
+    <ClCompile Include="..\..\src\scene\Mirrors.cpp" />
     <ClCompile Include="..\..\src\scene\ChaseView.cpp" />
     <ClCompile Include="..\..\src\scene\TowerView.cpp" />
     <ClCompile Include="..\..\src\scene\MapView.cpp" />

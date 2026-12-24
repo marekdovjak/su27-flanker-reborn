@@ -11,6 +11,7 @@
 #include "render/classic/OverlayDraw.h"
 #include "render/classic/Primitives.h"
 #include "render/classic/SmoothPicture.h"
+#include "render/classic/SpanCopy.h"
 #include "render/classic/WorldDraw.h"
 #include "scene/FrameSnapshot.h"
 #include "scene/Overlay.h"
@@ -88,6 +89,55 @@ public:
 private:
     SmoothPicture* picture_;
 };
+
+// The drawing state a mirror's world leaves noted, its primitives handed on (classic flat's recorder) or not.
+class NoteSink final : public PrimitiveSink
+{
+public:
+    NoteSink(PrimitiveSink* next, const scene::OverlayState& start) : end(start), next_(next) {}
+    scene::OverlayState end;
+    void add(const Primitive& primitive) override
+    {
+        noteDrawingState(end, primitive);
+        if (next_ != nullptr)
+        {
+            next_->add(primitive);
+        }
+    }
+
+private:
+    PrimitiveSink* next_;
+};
+
+// An overlay item with the fields it inherits from a mirror's drawing taken from what that drawing left (`carried`);
+// `copy` holds it when it inherits any.
+const scene::OverlayItem& inheriting(const scene::OverlayItem& item, const scene::OverlayState& carried,
+                                     scene::OverlayItem& copy)
+{
+    const uint8_t inherited = item.state.inherited;
+    if (inherited == 0)
+    {
+        return item;
+    }
+    copy = item;
+    if ((inherited & scene::kInheritedColour2) != 0)
+    {
+        copy.state.colour2 = carried.colour2;
+    }
+    if ((inherited & scene::kInheritedFill) != 0)
+    {
+        copy.state.fill = carried.fill;
+    }
+    if ((inherited & scene::kInheritedPattern) != 0)
+    {
+        copy.state.pattern = carried.pattern;
+    }
+    if ((inherited & scene::kInheritedBitmapMode) != 0)
+    {
+        copy.state.bitmapMode = carried.bitmapMode;
+    }
+    return copy;
+}
 
 // A line of text built in place.
 class Text
@@ -559,7 +609,8 @@ void FlightPictures::firstPicture(sim::World& world)
         return; // no memory: already failed
     }
     // The overlay's data (its cockpit pictures added to the scene's) before the scene's first picture.
-    const scene::OverlayDataError overlayError = overlayData_->load(files_, world.game, host_, scene_->cockpitPictures);
+    const scene::OverlayDataError overlayError =
+        overlayData_->load(files_, world.game, host_, scene_->cockpitPictures, world.mirrors);
     if (overlayError != scene::OverlayDataError::None)
     {
         fail(scene::overlayDataErrorText(overlayError), ": ", overlayData_->file());
@@ -618,6 +669,21 @@ void FlightPictures::firstPicture(sim::World& world)
     {
         fail("the pictures have no memory");
         return;
+    }
+    // The mirrors' own pictures, with the option (their buffers, as Mirror_load makes them).
+    for (size_t i = 0; i < mirrorPictures_.size(); ++i)
+    {
+        const std::optional<data::MirrorFile>& file = world.game.mirrors[i];
+        if (world.mirrors && file)
+        {
+            mirrorPictures_[i] =
+                array<uint8_t>(static_cast<size_t>(file->stride()) * static_cast<size_t>(file->head.height));
+            if (mirrorPictures_[i].empty())
+            {
+                fail("the pictures have no memory");
+                return;
+            }
+        }
     }
     // The cells' objects kept: the settings' object detail (su27.ini in the game folder), else FSIM.LBB's.
     const data::Settings settings = data::readSettings(files_.file(data::kSettingsName));
@@ -734,6 +800,10 @@ void FlightPictures::picture(sim::World& world)
     if (drawn)
     {
         start = drawPicture(world, raster, timed);
+    }
+    else if (snapshot_->viewDrawn)
+    {
+        keepMirrorPoses();
     }
     Rasteriser smoothRaster; // the smooth driver's 8-bit frame
     if (smoothWorld)
@@ -1048,15 +1118,25 @@ void FlightPictures::drawSmoothOverlay(Rasteriser& raster)
 {
     if (overlayData_->loaded)
     {
+        scene::OverlayState carried{};
+        scene::OverlayItem copy;
         for (size_t i = 0; i < overlay_->count(); ++i)
         {
-            const scene::OverlayItem& item = overlay_->item(i);
+            const scene::OverlayItem& item = inheriting(overlay_->item(i), carried, copy);
             if (item.kind == scene::OverlayKind::Scene)
             {
                 // The radar screen's camera in the cockpit view, its software flag set (the GL path has no cockpit).
                 if (!smoothGl_)
                 {
                     drawScreenCamera(raster, PaintDriver::SmoothSoftware);
+                }
+            }
+            else if (item.kind == scene::OverlayKind::Mirror)
+            {
+                // The mirrors too (only the cockpit view has them).
+                if (!smoothGl_)
+                {
+                    carried = drawMirror(raster, item, PaintDriver::SmoothSoftware, nullptr);
                 }
             }
             else if (smoothGl_)
@@ -1134,13 +1214,21 @@ void FlightPictures::drawOverlay(Rasteriser& raster)
 {
     // The overlay over the world: each item recorded as its call, then drawn; at the radar screen's marker its
     // camera's world instead, into the clip the items left (scene.md "The radar screen").
+    // The items after a mirror inherit what its world's drawing left of the drawing state.
     std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
+    scene::OverlayState carried{};
+    scene::OverlayItem copy;
     for (size_t i = 0; i < overlay_->count(); ++i)
     {
-        const scene::OverlayItem& item = overlay_->item(i);
+        const scene::OverlayItem& item = inheriting(overlay_->item(i), carried, copy);
         if (item.kind == scene::OverlayKind::Scene)
         {
             drawScreenCamera(raster, PaintDriver::Software);
+            continue;
+        }
+        if (item.kind == scene::OverlayKind::Mirror)
+        {
+            carried = drawMirror(raster, item, PaintDriver::Software, recorder_);
             continue;
         }
         recorder_->add(overlayPrimitive(item, corners));
@@ -1198,6 +1286,110 @@ void FlightPictures::drawScreenCamera(Rasteriser& raster, PaintDriver driver)
     draw_->setConvexTiles(smooth ? &smoothDriver_->convexTiles() : nullptr);
     Painter painter(raster, smooth ? nullptr : recorder_, smooth ? driver : PaintDriver::Software);
     draw_->draw(view, painter);
+}
+
+void FlightPictures::drawMirrorWorld(Rasteriser& raster, size_t index, PaintDriver driver, PrimitiveSink* sink)
+{
+    const scene::MirrorCamera& m = snapshot_->mirrors[index];
+    const scene::ViewCamera& c = m.camera;
+    WorldView view;
+    worldViewOf(view);
+    view.pose = c.pose;
+    view.left = c.rect.left;
+    view.top = c.rect.top;
+    view.width = c.rect.width;
+    view.height = c.rect.height;
+    view.right = c.rect.right;
+    view.bottom = c.rect.bottom;
+    view.cornerLeft = c.corners.left;
+    view.cornerTop = c.corners.top;
+    view.cornerRight = c.corners.right;
+    view.cornerBottom = c.corners.bottom;
+    view.cornerDistance = c.corners.distance;
+    // Its camera's light, sun and flags as its choice synced them; the objects as the view's, the player's own
+    // aircraft drawn only where its file says so, its model in the pose of the mirror's first drawing of it.
+    view.cameraFlags = m.cameraFlags;
+    view.sunDirection = m.sunDirection;
+    view.sunLight = m.sunLight;
+    view.ambient = m.ambient;
+    view.sunHeight = snapshot_->timeOfDay.sunHeight;
+    view.objects = std::span<const scene::DrawnObject>(snapshot_->objects.data(), snapshot_->objectCount);
+    view.trails = std::span<const scene::DrawnTrail>(snapshot_->trails.data(), snapshot_->trailCount);
+    view.plumes = std::span<const scene::DrawnPlume>(snapshot_->plumes.data(), snapshot_->plumeCount);
+    view.hiddenId = m.showsPlayer ? uint16_t{0} : m.playerId;
+    view.keptId = m.playerId;
+    view.kept = &mirrorPlayerPose_[index];
+    view.poseKept = &mirrorPoseKept_[index];
+    view.firstStyleCleared = m.firstStyleCleared;
+    const bool smooth = driver != PaintDriver::Software && smoothDriver_ != nullptr;
+    draw_->setConvexTiles(smooth ? &smoothDriver_->convexTiles() : nullptr);
+    Painter painter(raster, sink, smooth ? driver : PaintDriver::Software);
+    painter.setOffscreen(true);
+    draw_->draw(view, painter);
+}
+
+// Mirror_draw: the software target switched to the mirror's own picture with the view centre at 0 and the clip moved
+// with it, its scene drawn, the target put back; then its picture copied into the frame through its spans, clipped
+// by the clip in the mirror's own place. The original's slip kept: the copy goes on to the next row by one whenever
+// the next span's row is past the one it is at, whatever that row is.
+scene::OverlayState FlightPictures::drawMirror(Rasteriser& raster, const scene::OverlayItem& item, PaintDriver driver,
+                                               PrimitiveSink* sink)
+{
+    const size_t index = static_cast<size_t>(item.count);
+    if (draw_ == nullptr || snapshot_ == nullptr || index >= snapshot_->mirrors.size())
+    {
+        return item.state;
+    }
+    const scene::MirrorCamera& m = snapshot_->mirrors[index];
+    const std::span<uint8_t> picture = mirrorPictures_[index];
+    if (!m.drawn || m.file == nullptr || picture.empty())
+    {
+        return item.state;
+    }
+    const data::MirrorFile& file = *m.file;
+    // ViewBox_push: the item's centre and clip.
+    const int16_t centreX = item.state.centreX;
+    const int16_t centreY = item.state.centreY;
+    const ClipRect frameClip{item.state.clip.x1, item.state.clip.y1, item.state.clip.x2, item.state.clip.y2};
+    const Target frame = raster.target();
+    raster.setTarget({picture.data(), static_cast<uint32_t>(picture.size()), static_cast<uint16_t>(m.stride)});
+    raster.setViewCentre(0, 0);
+    raster.setClipRect({core::x86::sub(frameClip.x1, centreX), core::x86::sub(frameClip.y1, centreY),
+                        core::x86::sub(frameClip.x2, centreX), core::x86::sub(frameClip.y2, centreY)});
+    NoteSink noted(sink, item.state);
+    drawMirrorWorld(raster, index, driver, &noted);
+    const ClipRect local = raster.clipRect();
+    raster.setTarget(frame);
+    raster.setViewCentre(centreX, centreY);
+    raster.setClipRect(frameClip);
+
+    // The copy, as the original's: from the mirror's row at the clip's top, into the frame's row at its own clip's top.
+    copySpans(std::span<const data::MirrorSpan>(file.spans.data(), file.spanCount), picture, m.stride, frame,
+              frameClip.y1, centreX, local);
+    return noted.end;
+}
+
+void FlightPictures::keepMirrorPoses()
+{
+    if (draw_ == nullptr || snapshot_ == nullptr)
+    {
+        return;
+    }
+    for (size_t i = 0; i < snapshot_->mirrors.size(); ++i)
+    {
+        const scene::MirrorCamera& m = snapshot_->mirrors[i];
+        if (!m.drawn || !m.showsPlayer || mirrorPoseKept_[i] || mirrorPictures_[i].empty())
+        {
+            continue;
+        }
+        Rasteriser raster;
+        raster.setTarget({mirrorPictures_[i].data(), static_cast<uint32_t>(mirrorPictures_[i].size()),
+                          static_cast<uint16_t>(m.stride)});
+        raster.setClipRect({0, 0, static_cast<int16_t>(m.file->head.width), static_cast<int16_t>(m.file->head.height)});
+        const uint32_t seed = draw_->randomSeed();
+        drawMirrorWorld(raster, i, PaintDriver::Software, nullptr);
+        draw_->setRandomSeed(seed);
+    }
 }
 
 bool FlightPictures::drawLatest(const sim::World& world)

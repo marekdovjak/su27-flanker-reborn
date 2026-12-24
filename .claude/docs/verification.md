@@ -590,6 +590,28 @@ The map F10 and the clock F11 (M6e step 8), recorded 2026-12-22 the same way (`f
   original's but the cockpit's 2 pixels ("The pictures' ratchet"): 0 and 2. Before, a flight replayed with the clock's own advances (`--clock-from`)
   would close them, but cannot be split as the frames' flights are.
 
+### M6e step 11's references
+
+The rear-view mirrors on (`scene.md` "The mirrors"), recorded 2026-12-24 by the developer's harness, each twice at the
+normal speed, with the option set in the harness's copies of the game (`su27.ini`'s block `+0x39` = 1); the flights'
+lines as their flights' but the names (`<flight>-mirrors...`, which the unit cases read as the option:
+`FrameFlightLimit.h`'s `mirrorsFlight`) and their `tests/frames/` files' `--mirrors on`:
+
+- **`T_FREEF_TURNS-mirrors`**, **`T_FTOFF_CLIMB-mirrors`**: every 40th step, the cockpit panned by the numpad at 400
+  (8), 720 (5), 880 (4), 1200 (5), 1360 (6), 1680 (5), 1840 (7), 2160 (5), 2320 (9), 2640 (5), 2800 and 2840 (8),
+  3120 (5): each mirror drawn into its own buffer (100 to 300 primitives of `target` 0 a frame) and copied through its
+  spans. **`AIR1-`**, **`CAS_1-`**, **`T_FREEF_TURNS-mirrors-straight`**: every 80th step looking ahead, the mirrors'
+  set of cockpit pictures and no mirror in view.
+- **The pairs**: each run's trace equals its flight's reference trace (but `time.ms`); the frames, palettes and items
+  the same in four flights; `CAS_1-mirrors-straight` six frames apart by its explosions' and smoke's random corners
+  (1,440, 1,840, 1,920, 2,000, 2,560, 2,640, up to 1,821 pixels: `manifest-noise.txt`, the rest `manifest-agree.txt`).
+- **This program** (**verified** 2026-12-24, `frame-*`, `app-frame-*`): every world and every mirror of the four
+  flights the original's pixel for pixel, every primitive of the mirrors (their camera, light and clip, the player's
+  model in the side mirrors, the lamps after them in the pattern the mirrors left) the same; the final pictures but the
+  2 pixels at the panel's left edge. `CAS_1-mirrors-straight` (its `random` and `craters` found by `--find-random`,
+  `alone world`) 27 and 24 pixels at most: the craters' polygons, whose headings the search found only near the
+  recording's (its ratchet, the first measured).
+
 ### M6g's survey
 
 M6g's measure (`.claude/plans/roadmap-plan.md` M6g): every track of the game against the original, every mission

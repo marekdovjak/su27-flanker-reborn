@@ -318,6 +318,10 @@ public:
     // The cockpit's radar screen is drawn at this picture (the scene's choice): the ground radar's point is computed
     // then and only then (avionics.md "What the picture writes").
     bool radarScreenShown = false;
+    // The cockpit has the original's rear-view mirrors (FlightSetup::mirrors, decided at the load): the cockpit's
+    // pictures of their set, the mirrors drawn where they show (scene.md "The mirrors"); their drawing moves the AI
+    // aircraft's parts in them on, as the view's does.
+    bool mirrors = false;
     // The contacts that screen shows: the radar's search step writes them, as the original's, and the picture that
     // draws them takes them again when their clock has run out (scene.md "The radar screen").
     RadarScreenContacts radarScreenContacts;

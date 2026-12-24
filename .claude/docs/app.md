@@ -68,7 +68,8 @@ reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] 
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--debriefing <file>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
-       [--joystick <script>] [--joystick-calibration <file>] [--frames <n>] [--renderer modern|classic|classic-smooth] [--fullscreen] [--size <w>x<h>]
+       [--joystick <script>] [--joystick-calibration <file>] [--mirrors off|game|on] [--frames <n>]
+       [--renderer modern|classic|classic-smooth] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
@@ -79,6 +80,7 @@ reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--s
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
        [--irregular-pictures <seed>] [--trace <file>]
 both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]
+       [--mirrors off|game|on]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
        --picture-steps <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [--gl es2|core]
                                                      (the modern pictures beside the classic frames)
@@ -162,6 +164,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--joystick-calibration <file>`: the joystick's calibration in `joywin.ini`'s format (`data.md` "The joystick's
   calibration"); not 86 bytes: the joystick does not fly (logged, as the original). Without it the default one, in the
   window the user's folder's `joywin.ini` when there is one.
+- `--mirrors off|game|on` (any flight; `reborn-headless` too): the original's rear-view mirrors in the cockpit
+  (`scene.md` "The mirrors"): never, as the game's `su27.ini` says (the default without the window and of
+  `reborn-headless`), or always; in the window it goes above the setting `mirrors`. Anything else: exit 2.
 - `--rates <player>+<world>` (any flight; `reborn-headless` too): the player's flight model's and the world's steps a
   second, `128+16` (the original's, the default), `128+128` or `256+256` (`sim.md` "The rates"); anything else: exit
   2. Another than the original's is a deliberate deviation for measurements (the CPU's cost of a faster world, M5 step
@@ -444,7 +449,7 @@ settings' version 2: <n> values that were the defaults made comments, the defaul
 version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
 it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`, `--outside-*`). The tests'
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`, `--outside-*`, `--mirrors`). The tests'
 files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
 they are.
 
@@ -468,6 +473,7 @@ they are.
 | `outside-wheel` | 1 to 100 | 15 | a notch of the wheel: the distance so many percent nearer (away from the player) or farther |
 | `outside-nearest`, `outside-farthest` | 1 to 100, 100 to 10000 | 10, 1000 | the mouse's distance within these percent of the numpad's (the original's least and most distance stay) |
 | `outside-ease` | 0 to 1000 | 60 | the modern picture follows the mouse by this time constant in ms (0 at once); classic flat follows the simulation's frames |
+| `mirrors` | `off`, `game`, `on` | `game` | the original's rear-view mirrors in the cockpit, seen with the cockpit turned up or to the sides by the numpad: never, when the game's `su27.ini` says so (the original's option), or always; in every picture, the cockpit's pictures then the set with them (`scene.md` "The mirrors") |
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |

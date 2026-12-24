@@ -1,0 +1,9 @@
+# T_FREEF_TURNS-mirrors: T_FREEF_TURNS flown with the rear-view mirrors on (M6e step 11), every 40th step, the cockpit
+# panned by the numpad to the mirror above (8), the sides (4, 6), the corners above (7, 9) and back (5): each mirror's
+# world drawn into its own picture and copied through its spans (scene.md "The mirrors"). The pictures' ratchet
+# (verification.md "The pictures' ratchet"), never raised. 2026-12-24, M6e step 11: every world and every mirror the
+# original's; the final pictures differ in the 2 pixels at the panel's left edge alone ((0, 368), (1, 368)), which no
+# picture covers and the original keeps an older picture's.
+args --mission T_FREEF.MIS --steps 3200 --seed 1234 --mirrors on --keys H@8,Left@300+10,Right@700+10,Right@1100+10,Left@1500+10,Left@1900+10,Right@2300+10,Right@2600+10,Left@3000+10,NumPad8@400,NumPad5@720,NumPad4@880,NumPad5@1200,NumPad6@1360,NumPad5@1680,NumPad7@1840,NumPad5@2160,NumPad9@2320,NumPad5@2640,NumPad8@2800,NumPad8@2840,NumPad5@3120
+allow 0
+allow-final 2

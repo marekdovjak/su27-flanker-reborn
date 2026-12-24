@@ -28,6 +28,13 @@ inline std::filesystem::path tracksFolder()
 
 inline constexpr uint32_t kWholeFlight = std::numeric_limits<uint32_t>::max();
 
+// A frame flight recorded with the rear-view mirrors on (the option of the harness's copy of the game): its name says
+// so, `<flight>-mirrors...` (the list's lines have no word for it; .claude/docs/scene.md "The mirrors").
+inline bool mirrorsFlight(const std::string& name)
+{
+    return name.find("-mirrors") != std::string::npos;
+}
+
 // A frame flight's gate file as text and whether the flight is its flight's outside view; empty without a file.
 struct FrameFlightGate
 {

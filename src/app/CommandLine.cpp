@@ -96,6 +96,21 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.hiddenWindow = true;
         }
+        else if (argument == "--mirrors")
+        {
+            std::string_view use;
+            if (!value(use))
+            {
+                return false;
+            }
+            sim::MirrorsUse read = sim::MirrorsUse::Game;
+            if (!sim::mirrorsUseOf(use, read))
+            {
+                error = "--mirrors takes off, game or on: " + std::string(use);
+                return false;
+            }
+            options.mirrors = use;
+        }
         else if (argument == "--look")
         {
             std::string_view look;
@@ -634,6 +649,8 @@ const char* usage()
            "                    it the user's folder's joywin.ini in the window, else the whole ranges\n"
            "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's)\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
+           "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says) or on; default: the\n"
+           "                    settings' mirrors in the window, the game's without it\n"
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     with a flight: the view chosen at the first step: outside (the key F2), tower (F3),\n"

@@ -104,6 +104,8 @@ void Scene::picture(sim::World& world)
         buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);
         takeScreenCamera();
     }
+    // The mirrors drawn after the radar screen's choice, each moving the AI aircraft in its view on.
+    drawMirrors(views, cockpitShown.instruments, world, snapshot_ != nullptr ? snapshot_->mirrors : mirrors_);
     world.radarScreenShown = radarScreenShown(views, cockpitShown, world);
     if (world.radarScreenShown)
     {

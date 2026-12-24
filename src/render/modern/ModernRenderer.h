@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "data/MirrorFile.h"
 #include "data/Palette.h"
 #include "data/PictureTables.h"
 #include "render/gl/Gl.h"
@@ -16,6 +17,7 @@
 #include "render/modern/ObjectPainter.h"
 #include "render/modern/SkyBackdrop.h"
 #include "render/modern/SmoothMotion.h"
+#include "scene/InstrumentInputs.h"
 
 #include <array>
 #include <cstddef>
@@ -204,11 +206,23 @@ public:
     }
 
 private:
-    void drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
+    void drawBackdrop(const ModernCamera& camera, const scene::ViewCamera& view, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
+    // The rear-view mirrors (render-modern.md "The overlay"): before the overlay, none drawn yet and the samples of
+    // the picture they are shown in. A mirror's picture is made when its item is first drawn (drawMirror): the world
+    // through its own camera (moved with the player's pose of the moment) into a picture of its own at the target's
+    // scale; the bound framebuffer, the viewport and the overlay's state put back.
+    void startMirrors();
+    bool drawMirror(const scene::FrameSnapshot& snapshot, size_t index, int32_t width, int32_t height);
+    void drawMirrorWorld(const scene::FrameSnapshot& snapshot, size_t index, gl::Target& target);
+    // A mirror's picture through its spans where its item stands, over the whole box (in a wide window the cockpit's
+    // sides too).
+    void showMirror(const scene::FrameSnapshot& snapshot, const scene::OverlayItem& item, int32_t width,
+                    int32_t height);
     // The radar screen's camera picture, drawn where the overlay's marker stands (render-modern.md "The radar
-    // screen"): the ground through the screen's own camera into its box, at this renderer's own detail.
+    // screen"): the ground through the screen's own camera into its box, at this renderer's own detail; and the
+    // mirrors' pictures where their items stand.
     class ScreenScene final : public ModernOverlay::SceneDraw
     {
     public:
@@ -217,6 +231,10 @@ private:
         {
         }
         void drawScene() override;
+        void drawMirror(const scene::OverlayItem& item) override
+        {
+            owner_.showMirror(snapshot_, item, width_, height_);
+        }
 
     private:
         ModernRenderer& owner_;
@@ -241,6 +259,16 @@ private:
     gl::GLint backdropSize_ = -1;
     gl::GLuint backdropBuffer_ = 0;
     std::array<BackdropVertex, kMaxBackdropVertices> backdrop_{};
+
+    // The mirrors' pictures and the program that shows them (a texture's rectangles in the target's pixels).
+    std::array<gl::Target, scene::kCockpitMirrors> mirrorTargets_{};
+    std::array<gl::GLint, scene::kCockpitMirrors> mirrorSamples_{}; // what each target was asked for
+    gl::GLint samples_ = 0;                                         // the picture's the mirrors are shown in
+    std::array<bool, scene::kCockpitMirrors> mirrorsDrawn_{};
+    gl::GLuint mirrorProgram_ = 0;
+    gl::GLint mirrorSize_ = -1;
+    gl::GLuint mirrorBuffer_ = 0;
+    std::array<gl::GLfloat, data::kMirrorSpansMax * 6 * 4> mirrorQuads_{};
 
     gl::GLuint sunProgram_ = 0;
     gl::GLint sunSize_ = -1;

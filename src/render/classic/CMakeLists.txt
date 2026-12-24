@@ -3,7 +3,7 @@
 # (every platform, Symbian included, without GL), and beside them with the app the frame presenter, which shows the
 # 8-bit frame through GL (build.md "The libraries and their rules").
 set(sources
-  Rasteriser.h Rasteriser.cpp RasteriserFill.cpp RasteriserBlit.cpp RasteriserMath.h
+  SpanCopy.h SpanCopy.cpp Rasteriser.h Rasteriser.cpp RasteriserFill.cpp RasteriserBlit.cpp RasteriserMath.h
   Camera.h Camera.cpp
   Clipper.h Clipper.cpp
   DrawList.h DrawList.cpp

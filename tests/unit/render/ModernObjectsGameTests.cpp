@@ -28,6 +28,7 @@
 #include "sim/World.h"
 #include "unit/FrameFlightLimit.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -509,6 +510,9 @@ private:
         shades(t);
         std::vector<modern::LevelChoice> ours(objects_->levels().begin(), objects_->levels().end());
         std::vector<bool> used(ours.size(), false);
+        std::stable_sort(classic_.begin(), classic_.end(),
+                         [](const render::classic::ModelLevelChoice& a, const render::classic::ModelLevelChoice& b)
+                         { return a.lodDistance < b.lodDistance; });
         for (const render::classic::ModelLevelChoice& theirs : classic_)
         {
             ++result_.classicModels;
@@ -538,7 +542,11 @@ private:
             {
                 // A cell's object (its distance measured in the cell's frame): classic's distance through the
                 // modern mesh's levels.
-                // The nearest of the same kind within 2 m.
+                // Of the same kind, the nearest within 2 m; failing that the nearest above within 4 m: classic's
+                // distance is made of 16-bit products each cut down by its shift, so in a turned view (the cockpit
+                // panned to the mirrors) it lies up to 4 below the float one. Classic's in rising order (below), so
+                // those of one kind close together take ours in the same order. (Its level is checked from classic's
+                // own distance below.)
                 size_t best = ours.size();
                 int32_t bestApart = 3;
                 for (size_t k = 0; k < ours.size(); ++k)
@@ -549,6 +557,16 @@ private:
                     {
                         best = k;
                         bestApart = apart;
+                    }
+                }
+                int32_t nearestAbove = 5;
+                for (size_t k = 0; k < ours.size() && bestApart == 3; ++k)
+                {
+                    const int32_t above = ours[k].lodDistance - static_cast<int32_t>(theirs.lodDistance);
+                    if (!used[k] && ours[k].cell && ours[k].kind == theirs.kind && above > 0 && above < nearestAbove)
+                    {
+                        best = k;
+                        nearestAbove = above;
                     }
                 }
                 const bool foundCell = best < ours.size();
@@ -658,6 +676,7 @@ LevelResult runLevels(Game& game, const FlightLine& line, const std::filesystem:
     setup.writer = "reborn-tests 1";
     setup.pictures = &levels;
     setup.drawnPrediction = false;
+    setup.mirrors = reborn::test::mirrorsFlight(line.name) ? sim::MirrorsUse::On : sim::MirrorsUse::Off;
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     if (outcome.exitCode != 0)
     {

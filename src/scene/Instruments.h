@@ -30,6 +30,13 @@ int32_t driftAngle(const core::fixed::Axes& axes, const core::fixed::Vector3s& s
 // box meets it (the readouts and the lamps always); with a padlock only the readouts and the compass.
 void chooseInstruments(const OverlayState& state, bool padlock, InstrumentState& instruments);
 
+// The rear-view mirrors that show around the list's view centre within its clip (scene.md "The mirrors"): with the
+// flight's option, each whose file was read and whose box meets the clip, a padlock or not; each keeps the time of
+// day's light, sun and flags of this choice.
+void chooseMirrors(const OverlayState& state, const sim::World& world, InstrumentState& instruments);
+// The mirrors shown again in another clip (a renderer's wider one), at the places the last choice kept.
+void showMirrorsIn(const OverlayState& state, InstrumentState& instruments);
+
 // Whether the slip balls move on by this drawing (the picture's) or stay (the same picture drawn again).
 enum class SlipBalls : uint8_t
 {

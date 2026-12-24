@@ -78,6 +78,7 @@ void cockpit(OverlayList& list, const OverlayData& data, const CockpitPictures& 
             }
         }
         shown.hud = hudInView(state.centreX, state.centreY, state.clip);
+        // The mirrors stay as the ask chose them (and synced their cameras then).
         chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
         shown.chosenNow = false;
     }
@@ -152,6 +153,7 @@ void chooseCockpitItems(Views& views, CockpitShown& shown, const sim::World& wor
     const OverlayState state = cockpitItemState(views);
     shown.hud = hudInView(state.centreX, state.centreY, state.clip);
     chooseInstruments(state, (views.cockpit.state & kCockpitPadlockAny) != 0, shown.instruments);
+    chooseMirrors(state, world, shown.instruments);
     // The radar screen's camera takes its rectangle here, as the original takes it when the item says it is visible,
     // so a shake between two choices leaves it a row behind the screen's own items (scene.md "The radar screen").
     shown.instruments.screen.camera.left = add(add(state.centreX, kRadarScreenX), -kRadarScreenHalfX);

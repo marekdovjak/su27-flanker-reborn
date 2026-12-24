@@ -26,6 +26,7 @@ enum class OverlayKind : uint8_t
     Text,    // `count` characters of the font, the top left of the first at the place
     Picture, // an 'I' picture with its hot spot at the place
     Scene,   // the radar screen's camera picture is drawn here (the snapshot's screen camera; nothing of its own)
+    Mirror,  // a rear-view mirror's picture is drawn here (the snapshot's mirror `count`; nothing of its own)
 };
 
 // The fonts as the reference frames name them (frames.md "KIND and ITEM": 1 the 8 x 8, 2 the 8 x 16, 3 the status
@@ -87,7 +88,16 @@ struct OverlayState
     OverlayFont font = OverlayFont::None;
     std::span<const uint8_t> fontBytes; // the converted font (data's Font)
     OverlayPart part = OverlayPart::None;
+    // The fields a renderer's own drawing at a mirror's item left (its world, drawn there) and the list has not set
+    // since: the renderer takes those from what its drawing left (kInherited*).
+    uint8_t inherited = 0;
 };
+
+inline constexpr uint8_t kInheritedColour2 = 0x1;
+inline constexpr uint8_t kInheritedFill = 0x2;
+inline constexpr uint8_t kInheritedPattern = 0x4;
+inline constexpr uint8_t kInheritedBitmapMode = 0x8;
+inline constexpr uint8_t kInheritedAll = 0xF;
 
 struct OverlayCorner
 {
@@ -232,10 +242,12 @@ public:
     void setFillMode(uint8_t mode)
     {
         state_.fill = mode;
+        state_.inherited = static_cast<uint8_t>(state_.inherited & ~kInheritedFill);
     }
     void setBitmapMode(uint8_t mode)
     {
         state_.bitmapMode = mode;
+        state_.inherited = static_cast<uint8_t>(state_.inherited & ~kInheritedBitmapMode);
     }
     void setFont(OverlayFont font, std::span<const uint8_t> bytes)
     {
@@ -270,6 +282,9 @@ public:
     // The radar screen's camera picture belongs here: a renderer draws the world through the snapshot's screen camera
     // into the clip in force, then goes on with the items after it (.claude/docs/scene.md "The radar screen").
     void scene();
+    // A rear-view mirror's picture belongs here: a renderer draws the world through the snapshot's mirror camera into
+    // its own picture and copies it through the mirror's spans into the clip in force (scene.md "The mirrors").
+    void mirror(size_t index);
     void symbol(std::span<uint8_t> bytes, int32_t x, int32_t y);
     // `count` characters; the item keeps the first kMaxText of them.
     void text(int32_t x, int32_t y, std::span<const char> characters, int32_t count);

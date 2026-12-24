@@ -40,6 +40,9 @@ struct Options
     // the controls; --joystick-calibration <file>: its calibration (joywin.ini's format), else the default one.
     std::string joystick;
     std::string joystickCalibration;
+    // --mirrors off|game|on: the cockpit's rear-view mirrors (scene.md "The mirrors"); empty: the settings' in the
+    // window, the game's su27.ini without it.
+    std::string mirrors;
     std::string clockFrom;          // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
     std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none

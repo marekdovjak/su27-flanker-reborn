@@ -1,0 +1,10 @@
+# T_FREEF_TURNS-mirrors: the modern picture against classic flat at the reference frames' steps (verification.md "The modern
+# picture against classic flat"), the rear-view mirrors on and the cockpit panned to them: the lowest share of the
+# view's pixels whose colours agree (agree) and their average, in percent, kept below the measured by less than 0.1;
+# the same for the overlay's pixels (overlay, overlay-average), with the mirrors' own pictures in them (the modern ones
+# antialiased at their edges and drawn at its own reach). The first measured values (M6e step 11, 2026-12-24: 91.05, 97.14, 95.06 and 98.05),
+# never lowered.
+agree 91.0
+average 97.1
+overlay 95.0
+overlay-average 98.0

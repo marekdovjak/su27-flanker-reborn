@@ -11,6 +11,8 @@ namespace reborn::scene
 namespace
 {
 constexpr std::string_view kFsimName = "FSIM.LBB";
+// The cockpit pictures' name's last digit with the rear-view mirrors (LoadCockpitFiles writes it).
+constexpr char kMirrorsPictureDigit = '3';
 
 // A copy of a data file as the original's loader finds it: in the libraries first, then in the game folder (its
 // files' names upper case, as on the CD). Empty when it cannot be had or the host has no memory.
@@ -153,7 +155,7 @@ std::string_view overlayDataErrorText(OverlayDataError error)
 }
 
 OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& game, sim::FlightHost& host,
-                                   CockpitPictures& pictures)
+                                   CockpitPictures& pictures, bool mirrors)
 {
     loaded = false;
     file_ = kFsimName;
@@ -290,9 +292,14 @@ OverlayDataError OverlayData::load(sim::GameFiles& files, const sim::GameData& g
         }
     }
 
-    // The cockpit's pictures: the name's two digits count up from the file's (sw00.img .. sw04.img).
+    // The cockpit's pictures: the name's two digits count up from the file's (sw00.img .. sw04.img); with the mirrors
+    // its last digit from 3 (sw03.img .. sw07.img).
     data::OverlayText name = tables.cockpitPictureName;
     const size_t digits = name.length >= 6 ? 2u : 0u; // "swNN.img": the digits before ".img"
+    if (mirrors && digits != 0)
+    {
+        name.bytes[name.length - 5] = kMirrorsPictureDigit;
+    }
     for (size_t i = 0; i < kCockpitPictureCount; ++i)
     {
         file_ = tables.cockpitPictureName.view();

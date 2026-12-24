@@ -58,6 +58,19 @@ protected:
 };
 
 // The flight as the program found it.
+// Whether the cockpit shows the original's rear-view mirrors (scene.md "The mirrors"): never, as the game's su27.ini
+// says, or always.
+enum class MirrorsUse : uint8_t
+{
+    Off,
+    Game,
+    On,
+};
+
+// The word of a MirrorsUse (off, game, on) and back; false for another word.
+std::string_view mirrorsUseName(MirrorsUse use);
+bool mirrorsUseOf(std::string_view word, MirrorsUse& use);
+
 struct FlightSetup
 {
     bool play = false;                 // --play: a track played (or a file without step records flown without keys)
@@ -75,9 +88,10 @@ struct FlightSetup
     std::string_view joystickCalibrationPath;     // the calibration's file, for messages
     std::span<const uint8_t> joystickCalibration; // its bytes
     JoystickUse joystickUse = JoystickUse::Game;
-    JoystickDevice windowJoystick;       // a device the window reads; not present: none
-    JoystickReading windowJoystickStart; // its readings when the flight starts
-    std::string_view clockPath;          // --clock-from's file, for messages
+    JoystickDevice windowJoystick;         // a device the window reads; not present: none
+    JoystickReading windowJoystickStart;   // its readings when the flight starts
+    MirrorsUse mirrors = MirrorsUse::Game; // the rear-view mirrors (World::mirrors)
+    std::string_view clockPath;            // --clock-from's file, for messages
     std::span<const uint8_t> clock; // its bytes: each step's frame at its time.ms; empty: a picture after each step
     int64_t irregularPictures = -1; // --irregular-pictures: the seed of the pictures put between; -1: none
     int64_t steps = -1;             // --steps; -1: a track's own, the controls' trace's, else no limit
@@ -183,12 +197,13 @@ struct FlightArguments
     std::string_view controlsFrom;
     std::string_view keys;
     std::string_view clockFrom;
-    std::string_view pictures;            // --pictures <folder>: the pictures at the manifest's steps written there
-    std::string_view pictureSteps;        // --picture-steps <manifest>
-    std::string_view debriefing;          // --debriefing <file>
-    std::string_view joystick;            // --joystick <script>
-    std::string_view joystickCalibration; // --joystick-calibration <file>
-    std::string_view viewKeys;            // --view <view>: its key at step 0 (startViewKeys), empty: none
+    std::string_view pictures;             // --pictures <folder>: the pictures at the manifest's steps written there
+    std::string_view pictureSteps;         // --picture-steps <manifest>
+    std::string_view debriefing;           // --debriefing <file>
+    std::string_view joystick;             // --joystick <script>
+    std::string_view joystickCalibration;  // --joystick-calibration <file>
+    std::string_view viewKeys;             // --view <view>: its key at step 0 (startViewKeys), empty: none
+    MirrorsUse mirrors = MirrorsUse::Game; // --mirrors off|game|on
     int64_t irregularPictures = -1;
     int64_t steps = -1;
     uint32_t seed = 0;

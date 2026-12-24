@@ -94,6 +94,25 @@ struct InstrumentInputs
     RadarScreenInputs screen{};
 };
 
+// The rear-view mirrors (scene.md "The mirrors"), three items of the cockpit between the compass and the radar screen.
+inline constexpr size_t kCockpitMirrors = 3;
+
+// A mirror as the cockpit's choice left it: shown when its box meets the clip (with the option on and its file read),
+// its place and box from its file, and the view camera's light, sun and flags at that choice, which its own camera
+// keeps until the next (the original's Mirror_syncCamera).
+struct MirrorChoice
+{
+    bool shown = false;
+    int16_t x = 0;
+    int16_t y = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    uint16_t cameraFlags = 0;
+    core::fixed::Vector3s sunDirection{};
+    int16_t sunLight = 0;
+    int16_t ambient = 0;
+};
+
 // What the instruments keep from picture to picture: which show (chosen when the pan or the padlock changes), the
 // slip balls' smoothed places and the counters' lengths (an old text is cleared by its length).
 struct InstrumentState
@@ -105,6 +124,7 @@ struct InstrumentState
     int32_t decoysLength = 0;
     int32_t rangeLength = 0;
     RadarScreenState screen{}; // the radar screen's zoom, marker and number
+    std::array<MirrorChoice, kCockpitMirrors> mirrors{};
 };
 
 } // namespace reborn::scene

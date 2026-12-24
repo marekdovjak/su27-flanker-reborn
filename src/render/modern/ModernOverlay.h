@@ -72,11 +72,13 @@ public:
     }
 
     // What draws the radar screen's camera picture where the list's marker stands (.claude/docs/render-modern.md
-    // "The radar screen"): the renderer's own, which puts the state it changes back.
+    // "The radar screen") and a rear-view mirror's where its item stands ("The mirrors"): the renderer's own, which
+    // puts the state it changes back.
     class SceneDraw
     {
     public:
         virtual void drawScene() = 0;
+        virtual void drawMirror(const scene::OverlayItem& item) = 0;
 
     protected:
         ~SceneDraw() = default;
