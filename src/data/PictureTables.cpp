@@ -97,6 +97,13 @@ std::optional<PictureTables> readPictureTables(std::span<const uint8_t> fsim)
         return std::nullopt;
     }
     tables.radarColourRamps = *radarRamps;
+    const std::optional<std::array<uint8_t, kColourRamps>> scale =
+        recordAt<std::array<uint8_t, kColourRamps>>(*image, kRampScaleAddress);
+    if (!scale)
+    {
+        return std::nullopt;
+    }
+    tables.rampScale = *scale;
 
     const std::optional<uint32_t> ramps = recordAt<uint32_t>(*image, kColourRampsAddress);
     const std::optional<std::array<uint8_t, kColourRamps>> rampTable =

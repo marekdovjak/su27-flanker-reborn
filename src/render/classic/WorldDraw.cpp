@@ -259,6 +259,18 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
     const bool visible = raster.narrowClipRect(
         int32_t{camera_.view.left} - camera_.view.originX, int32_t{camera_.view.top} - camera_.view.originY,
         int32_t{camera_.view.right} - camera_.view.originX, int32_t{camera_.view.bottom} - camera_.view.originY);
+    // The radar screen's camera has the terrain alone in its chain, and draws with its look's ground styles and the
+    // radar's colour ramps, which the original swaps in around the whole of its scene -- the draw list's own drawing
+    // with it -- and puts back after.
+    const bool radarMap = (view.cameraFlags & kFlagRadarMap) != 0 && (view.cameraFlags & kFlagMapView) == 0;
+    const std::array<data::GroundStyleRecord, data::kGroundStyles> savedStyles = tables_.groundStyles;
+    const std::array<uint8_t, data::kColourRamps> savedRamps = tables_.colourRamps;
+    if (radarMap)
+    {
+        tables_.groundStyles = view.radarScope ? tables_.scopeGroundStyles : tables_.tvGroundStyles;
+        tables_.colourRamps = tables_.radarColourRamps;
+        tables_.rampsRemapped = true;
+    }
     if (visible)
     {
         result.drawn = true;
@@ -274,15 +286,9 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         // terrain alone in its chain, and draws with its look's ground styles and the radar's colour ramps, which the
         // original swaps in and puts back the same way.
         world_.beginFromCurrent(camera_);
-        if ((view.cameraFlags & kFlagRadarMap) != 0 && (view.cameraFlags & kFlagMapView) == 0)
+        if (radarMap)
         {
-            const std::array<data::GroundStyleRecord, data::kGroundStyles> styles = tables_.groundStyles;
-            const std::array<uint8_t, data::kColourRamps> ramps = tables_.colourRamps;
-            tables_.groundStyles = view.radarScope ? tables_.scopeGroundStyles : tables_.tvGroundStyles;
-            tables_.colourRamps = tables_.radarColourRamps;
             drawTerrain();
-            tables_.groundStyles = styles;
-            tables_.colourRamps = ramps;
         }
         else
         {
@@ -304,6 +310,12 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         painter_ = nullptr;
         list_.end();
         camera_.endScene(root_);
+    }
+    if (radarMap)
+    {
+        tables_.groundStyles = savedStyles;
+        tables_.colourRamps = savedRamps;
+        tables_.rampsRemapped = false;
     }
     raster.setViewCentre(savedCentreX, savedCentreY);
     raster.setClipRect(savedClip);

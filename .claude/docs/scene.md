@@ -811,15 +811,22 @@ five-cornered patch at the top (`0x43`), the grid of thirds (`0x4C`); then in th
 right, a number at the top left, the marker glyph at the marker's place (14-bit fractions of the half box), a square of
 ±20 in the middle, the marker's place on the top and the left edges, and the marker glyph in the middle.
 
-**What its camera's picture needs** (tried 2026-12-23, parked on the branch `m6e/radar-camera-wip`; **planned**): the
-camera's own ground styles of each look and its colour ramps (`data.md`), the terrain alone through that camera (its
-chain is the terrain, so no sky, no sun and none of the object list), the tile tree's own branch (the tiles around the
-centre its drawing gives, the focus the way to it from the eye, one ring below 5,000 m and two above, every level's
-reach 0x5DC) and a second pass of the modern renderer over the screen's box. Measured against `PINPOINT`'s frames, the
-camera's 222 primitives come out in the original's order with its colours and patterns, and its terrain's vertices
-within a pixel or two: the reference's lie about 0.2 % further from the picture's centre, which the scale of its
-corners does not explain (the ratio is not constant), so the depth or a tile's transform precision is where to look
-next.
+**Its camera's picture** (built in the classic renderer 2026-12-24, parked on the branch `m6e/radar-camera-wip`): the
+camera's own ground styles of each look and its colour ramps (`data.md`), the terrain alone through it (its chain is the
+terrain, so no sky, no sun and none of the object list), the tile tree's own branch (the tiles around the centre its
+drawing gives, the focus the way to it from the eye, one ring below 5,000 m and two above, every level's reach 0x5DC),
+and the ramps remapped while it draws ("The ramps remapped"). Its placement is **verified** 2026-12-24 against the
+original's own routines (400 placements of both looks: the view rectangle, the origin, the corners, the scale, the pose
+and its inverse; 2,000 tile transforms through it). Against `PINPOINT`'s frames its 222 primitives come out in the
+original's order with its colours, patterns and point counts, and 81 to 1,455 pixels of its box differ, the vertices
+within a pixel. **Left**: that residue (neither the camera, nor a tile's transform, nor the shading explains it: the
+tile tree's choice of tiles is where to look next) and the modern renderer's own pass over the screen's box.
+
+**The ramps remapped** (`render/classic/Shading.cpp`): while the ramps in force are not the identity table — which is
+the radar camera's case alone — a shade is scaled by its ramp's own brightness (the byte `<< 6` against `0x4000`, the
+product in 32 bits of two 16-bit values) and the ramp is taken through the table, before the shade becomes a colour.
+Both the lit and the unlit shading do it, the unlit one after its own first look-up, so its ramp goes through the table
+twice (the original's own).
 
 **The scope** (ЗЕМЛЯ, the radar searching): the ground point's angles computed first, its distance `>> 15` as the
 frame's number, its place on the scope as the marker; beyond the scope's half width the marker goes to that edge and
