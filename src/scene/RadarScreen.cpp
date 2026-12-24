@@ -186,7 +186,7 @@ void ScreenDraw::frame(uint32_t flags)
         list_.setColour((flags & kFramePicture) != 0 ? kPictureColour : kPlainColour);
         list_.rectangle(-kRadarScreenHalfX, -kRadarScreenHalfY, kRadarScreenHalfX, kRadarScreenHalfY);
     }
-    if ((flags & kFrameTopPatch) != 0)
+    if ((flags & kFrameSectorPatch) != 0)
     {
         list_.setColour(kPatchColour);
         const OverlayCorner patch[5] = {{0, kRadarScreenHalfY},

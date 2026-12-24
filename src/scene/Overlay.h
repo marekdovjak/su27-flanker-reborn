@@ -115,7 +115,7 @@ struct OverlayItem
     int32_t y1 = 0;
     int32_t x2 = 0;
     int32_t y2 = 0;
-    // A polygon's corners: four for a rectangle, five for the radar screen's patch at the top.
+    // A polygon's corners: four for a rectangle, five for the radar screen's patch over its lower corners.
     static constexpr size_t kMaxCorners = 5;
     std::array<OverlayCorner, kMaxCorners> corners{};
     uint8_t cornerCount = 0;
@@ -277,7 +277,7 @@ public:
     void thickLine(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t width, const std::array<float, 4>& ends);
     // The polygon of the rectangle's four corners (x1, y1), (x2, y1), (x2, y2), (x1, y2), each cut to 16 bits.
     void rectangle(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
-    // The polygon of up to kMaxCorners corners (the radar screen's patch at the top).
+    // The polygon of up to kMaxCorners corners (the radar screen's patch over its lower corners).
     void polygon(std::span<const OverlayCorner> corners);
     // The radar screen's camera picture belongs here: a renderer draws the world through the snapshot's screen camera
     // into the clip in force, then goes on with the items after it (.claude/docs/scene.md "The radar screen").

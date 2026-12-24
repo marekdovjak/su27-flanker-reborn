@@ -428,7 +428,14 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   the rasteriser's; an instrument's thick line drawn once over its whole width, from its ends unrounded), a pixel more
   round it; the fragment's cover the box filter's on each axis (analytic, no
   multisampling needed). A rectangle the box of its corners (columns both included, the last row not), solid. At 640 x
-  480 a level line and a rectangle fill exactly classic's pixels.
+  480 a level line and a rectangle fill exactly classic's pixels. **A polygon that is not a box** (`OverlayLayout`'s
+  `overlayTrapezoids`; the radar screen's patch) as the original fills it (`render-classic.md` "The polygon": the
+  sides that are not across, each row's in pairs by x, a span from the first's column to the second's, both
+  included, the last row not; so a polygon that is not convex too), as trapezoids between the corners' rows and where
+  two sides cross: a side's line through its corners at their rows' middles, the right one of a pair a pixel further
+  right, so each row's middle has the original's span. Each trapezoid smoothed across its two sides by the same box
+  filter (the fragment's distances to them), a pixel more beyond each; its top and bottom hard, so the trapezoids join
+  without a seam. Solid, as the rectangles.
 - **Texts and symbols** as outlines: each glyph (a font's character, a HUD symbol) traced once (`scene`'s
   `GlyphTracer`), its triangles drawn into a 2048 x 2048 atlas at up to 8 texels per pixel with a pixel's border,
   then its mipmaps made; a glyph drawn as a quad of its cell, sampled trilinearly. A symbol's hot spot at its place;
@@ -453,8 +460,9 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
 - **The radar screen** (`scene.md` "The radar screen"; part `Instrument`, as the items it is drawn among): its frame,
   grid, scale, map, route, airfields, emitters, contacts and texts are the same lines, polygons, glyphs and texts as
   classic's, so they come out as vectors and traced glyphs at the window's resolution with no work of its own. Its
-  five-cornered patch at the top of the scope's frame is drawn as the box of its corners, as every other polygon of
-  the overlay here.
+  five-cornered patch over the scope's lower corners (outside the radar's sector: two triangles that meet at the
+  lowest corner, where the aircraft is) is a polygon that is not a box, filled as the original fills it (above, "Lines
+  and rectangles"; until 2026-12-24 the box of its corners, which hid the scope's whole lower part).
   **Its camera's picture** is drawn where the list's marker stands (`OverlayKind::Scene`), between the items before it
   and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`), which sets a viewport
   and a scissor over the screen's box on the target, clears its own depth, places a camera on that box from the
@@ -462,7 +470,10 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   back. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
   its reach and detail settings where classic has the original's coarse tiles. The look's colours come from the
   ground's palette: where a chunk holds the view's style colour, the look's colour is shown instead
-  (`ModernGround::setStyleColours`), so the chunks keep the colours they were built with.
+  (`ModernGround::setScreenLook`), so the chunks keep the colours they were built with. The ground reads the screen
+  camera's own flags (`scene::kScreenCameraFlags`), not the view's: no dots near the camera (the view's were drawn
+  black there, which the original's screen has not: Marek, 2026-12-24), no points, no style 1 dots, every style
+  filled; the view's meshes' flags are kept (this renderer's more detail).
 - **The mirrors** (`scene.md` "The mirrors"; **built** 2026-12-24, M6e step 11; part `Instrument`): real mirrors at
   the window's resolution. Where a mirror's item stands (`OverlayKind::Mirror`, `SceneDraw::drawMirror`) its picture
   is made the first time in the picture (`ModernRenderer::drawMirror`): the world through its own camera into a
