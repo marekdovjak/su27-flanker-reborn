@@ -838,14 +838,68 @@ scene::OverlayState FlightPictures::drawWorld(const sim::World& world, Rasterise
 
 void FlightPictures::drawOverlay(Rasteriser& raster)
 {
-    // The overlay over the world: each item recorded as its call, then drawn.
+    // The overlay over the world: each item recorded as its call, then drawn; at the radar screen's marker its
+    // camera's world instead, into the clip the items left (scene.md "The radar screen").
     std::array<Corner, scene::OverlayItem::kMaxCorners> corners{};
     for (size_t i = 0; i < overlay_->count(); ++i)
     {
         const scene::OverlayItem& item = overlay_->item(i);
+        if (item.kind == scene::OverlayKind::Scene)
+        {
+            drawScreenCamera(raster);
+            continue;
+        }
         recorder_->add(overlayPrimitive(item, corners));
         drawOverlayItem(raster, item);
     }
+}
+
+// The fields of a world view that come from the snapshot alone (the cells, their objects and the units' words, the
+// clock and the object detail), which both the view's camera and the radar screen's draw with.
+void FlightPictures::worldViewOf(WorldView& view) const
+{
+    view.cells = std::span<const scene::DrawnCell>(snapshot_->cells.data(), snapshot_->cellCount);
+    view.cellEntries = std::span<const scene::DrawnCellEntry>(snapshot_->cellEntries.data(), snapshot_->cellEntryCount);
+    view.unitWords = std::span<const int16_t>(snapshot_->unitWords.data(), snapshot_->unitWordCount);
+    view.cloudLayer = snapshot_->cloudLayer;
+    view.cloudHeight = snapshot_->cloudHeight;
+    view.clock = snapshot_->stepClock;
+    view.objectDetail = objectDetail_;
+}
+
+// The radar screen's camera picture: the terrain through the screen's own camera, with the look's ground styles and
+// the radar's colour ramps (the original's RadarScreen::drawCamera), into the screen's box.
+void FlightPictures::drawScreenCamera(Rasteriser& raster)
+{
+    if (draw_ == nullptr || snapshot_ == nullptr || !snapshot_->screenDrawn)
+    {
+        return;
+    }
+    const scene::ViewCamera& c = snapshot_->screenCamera;
+    WorldView view;
+    worldViewOf(view);
+    view.pose = c.pose;
+    view.left = c.rect.left;
+    view.top = c.rect.top;
+    view.width = c.rect.width;
+    view.height = c.rect.height;
+    view.right = c.rect.right;
+    view.bottom = c.rect.bottom;
+    view.cornerLeft = c.corners.left;
+    view.cornerTop = c.corners.top;
+    view.cornerRight = c.corners.right;
+    view.cornerBottom = c.corners.bottom;
+    view.cornerDistance = c.corners.distance;
+    // The radar camera's own scene: the terrain alone, its light and its sun the same at every picture.
+    view.cameraFlags = kScreenCameraFlags;
+    view.sunDirection = kScreenSunDirection;
+    view.sunLight = kScreenSunLight;
+    view.ambient = kScreenAmbient;
+    view.radarCentre = snapshot_->screenCentre;
+    view.radarScope = snapshot_->screenScope;
+    view.distanceShift = snapshot_->screenDistanceShift;
+    Painter painter(raster, recorder_);
+    draw_->draw(view, painter);
 }
 
 bool FlightPictures::drawLatest(const sim::World& world)

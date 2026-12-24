@@ -247,6 +247,7 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
     }
     camera_.view.right = view.right;
     camera_.view.bottom = view.bottom;
+    camera_.distanceShift = view.distanceShift;
     camera_.setPose(view.pose.position, view.pose.axes.axis[2], view.pose.axes.axis[1], view.pose.axes.axis[0]);
 
     // ClipState_push: the view centre the view's, the clip rectangle narrowed to the view.
@@ -258,6 +259,18 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
     const bool visible = raster.narrowClipRect(
         int32_t{camera_.view.left} - camera_.view.originX, int32_t{camera_.view.top} - camera_.view.originY,
         int32_t{camera_.view.right} - camera_.view.originX, int32_t{camera_.view.bottom} - camera_.view.originY);
+    // The radar screen's camera has the terrain alone in its chain, and draws with its look's ground styles and the
+    // radar's colour ramps, which the original swaps in around the whole of its scene -- the draw list's own drawing
+    // with it -- and puts back after.
+    const bool radarMap = (view.cameraFlags & kFlagRadarMap) != 0 && (view.cameraFlags & kFlagMapView) == 0;
+    const std::array<data::GroundStyleRecord, data::kGroundStyles> savedStyles = tables_.groundStyles;
+    const std::array<uint8_t, data::kColourRamps> savedRamps = tables_.colourRamps;
+    if (radarMap)
+    {
+        tables_.groundStyles = view.radarScope ? tables_.scopeGroundStyles : tables_.tvGroundStyles;
+        tables_.colourRamps = tables_.radarColourRamps;
+        tables_.rampsRemapped = true;
+    }
     if (visible)
     {
         result.drawn = true;
@@ -269,13 +282,22 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         camera_.beginScene(root_);
 
         // World_draw: its own transform from the current one; the objects but the smoke, the trails and the effects,
-        // the sky and the sun, the ground (with the cells' objects), then those.
+        // the sky and the sun, the ground (with the cells' objects), then those. The radar screen's camera has the
+        // terrain alone in its chain, and draws with its look's ground styles and the radar's colour ramps, which the
+        // original swaps in and puts back the same way.
         world_.beginFromCurrent(camera_);
-        drawObjects(false);
-        drawSky();
-        drawSun();
-        drawTerrain();
-        drawObjects(true);
+        if (radarMap)
+        {
+            drawTerrain();
+        }
+        else
+        {
+            drawObjects(false);
+            drawSky();
+            drawSun();
+            drawTerrain();
+            drawObjects(true);
+        }
         world_.unlink();
 
         result.sort = list_.sort();
@@ -288,6 +310,12 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         painter_ = nullptr;
         list_.end();
         camera_.endScene(root_);
+    }
+    if (radarMap)
+    {
+        tables_.groundStyles = savedStyles;
+        tables_.colourRamps = savedRamps;
+        tables_.rampsRemapped = false;
     }
     raster.setViewCentre(savedCentreX, savedCentreY);
     raster.setClipRect(savedClip);
@@ -576,15 +604,24 @@ void WorldDraw::drawTerrain()
     const Pose outer = terrain_.saved->pose;
 
     const uint16_t flags = static_cast<uint16_t>(c.flags);
-    if ((flags & kFlagMapView) == 0 && (flags & kFlagRadarMap) != 0)
+    const bool radarMap = (flags & kFlagMapView) == 0 && (flags & kFlagRadarMap) != 0;
+    if (radarMap)
     {
-        report(WorldAnomaly::RadarMap, "the radar screen's map is not drawn yet");
-        terrain_.unlink();
-        return;
+        // The radar screen's map: the tiles around the centre its drawing gave, the focus the way to it from the eye.
+        const Vector3i& centre = view_->radarCentre;
+        focus_ = low16(x86::sar(fixed::approxLength3(x86::sub(centre.x, c.pose.position.x),
+                                                     x86::sub(centre.y, c.pose.position.y),
+                                                     x86::sub(centre.z, c.pose.position.z)),
+                                8));
+        blockZ_ = static_cast<uint16_t>(x86::sar(centre.z, 17) & 0xFFF0);
+        blockX_ = static_cast<uint16_t>(x86::sar(centre.x, 17) & 0xFFF0);
     }
-    focus_ = 0;
-    blockZ_ = static_cast<uint16_t>(x86::sar(c.pose.position.z, 17) & 0xFFF0);
-    blockX_ = static_cast<uint16_t>(x86::sar(c.pose.position.x, 17) & 0xFFF0);
+    else
+    {
+        focus_ = 0;
+        blockZ_ = static_cast<uint16_t>(x86::sar(c.pose.position.z, 17) & 0xFFF0);
+        blockX_ = static_cast<uint16_t>(x86::sar(c.pose.position.x, 17) & 0xFFF0);
+    }
     edgeZ_ = scaled(terrain_.pose.axes.axis[0], 0x200000);
     edgeX_ = scaled(terrain_.pose.axes.axis[1], 0x200000);
     drop_ = scaled(terrain_.pose.axes.axis[2], 0x200);
@@ -608,6 +645,11 @@ void WorldDraw::drawTerrain()
     {
         rings = altitude > 0x30D400 ? 16 : (altitude > 0x138800 ? 8 : ringsByAltitude());
         reach_ = {0xE947, 0x5DC, 0x5DC, 0x5DC, 0x5DC, 0, 0};
+    }
+    else if (radarMap)
+    {
+        rings = (altitude > 0x27100 ? 1 : 0) + 1;
+        reach_ = {0x5DC, 0x5DC, 0x5DC, 0x5DC, 0x5DC, 0x5DC, 0x5DC};
     }
     else
     {

@@ -239,6 +239,11 @@ void OverlayList::polygon(std::span<const OverlayCorner> corners)
     }
 }
 
+void OverlayList::scene()
+{
+    add(OverlayKind::Scene);
+}
+
 void OverlayList::symbol(std::span<uint8_t> bytes, int32_t x, int32_t y)
 {
     if (OverlayItem* item = add(OverlayKind::Symbol))

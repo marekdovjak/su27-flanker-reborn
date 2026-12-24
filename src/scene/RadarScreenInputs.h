@@ -92,6 +92,9 @@ struct RadarScreenInputs
     int32_t pointElevation = 0;
     int32_t scopeHalfX = 0; // the ground radar's cursor limits
     int32_t scopeHalfY = 0;
+    core::fixed::Vector3s direction{}; // the fire control's: the TV camera looks along it
+    core::fixed::Vector3i aimPoint{};  // the TV camera's terrain is centred on it
+    core::fixed::Vector3s noseUp{};    // the player's nose axis, which the scope's camera takes reversed as its up
     bool tvPicture = false;        // the TV's picture is on (the fire control's line of sight)
     bool groundTargetHeld = false; // the aim point's object
     int32_t contactCount = 0;      // the fire control's own
@@ -114,14 +117,39 @@ struct RadarScreenInputs
     sim::RadarScreenContacts contacts{};
 };
 
+// The radar screen's camera as its drawing places it (the original's g_radarCamera): its pose in the world, its
+// rectangle in the frame (the choice of the items sets it, so a shake between two choices leaves it a row behind the
+// items', as the original's), its corners at their distance, the shift of a distance and the point its terrain is
+// centred on. `drawn` says this picture draws its scene, `scope` which of the two looks' ground styles.
+struct RadarScreenCamera
+{
+    bool drawn = false;
+    bool scope = false;
+    core::fixed::Pose pose{};
+    int16_t left = 0; // the rectangle, as the choice of the items left it
+    int16_t top = 0;
+    int16_t cornerLeft = 0;
+    int16_t cornerTop = 0;
+    int16_t cornerRight = 0;
+    int16_t cornerBottom = 0;
+    int16_t cornerDistance = 0;
+    int16_t distanceShift = 0;
+    core::fixed::Vector3i centre{};
+};
+
+// The screen's camera rectangle: its box, 0x84 x 0x80 pixels (the original's setViewRect).
+inline constexpr int16_t kRadarScreenCameraWidth = 0x84;
+inline constexpr int16_t kRadarScreenCameraHeight = 0x80;
+
 // What the screen keeps from picture to picture: the marker's place and the frame's number, which the two looks with a
-// camera's picture set before the frame is drawn. The zoom is the keys' (`sim::KeyState::radarZoom`), which the
-// drawing clamps there, as the original clamps its own global.
+// camera's picture set before the frame is drawn, and its camera. The zoom is the keys'
+// (`sim::KeyState::radarZoom`), which the drawing clamps there, as the original clamps its own global.
 struct RadarScreenState
 {
     int32_t markerX = 0; // 14-bit fractions of the box's half
     int32_t markerY = 0;
     int32_t number = 0;
+    RadarScreenCamera camera{};
 };
 
 } // namespace reborn::scene

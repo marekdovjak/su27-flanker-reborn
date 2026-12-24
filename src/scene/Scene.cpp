@@ -104,6 +104,19 @@ void Scene::picture(sim::World& world)
     {
         buildOverlay(*overlay, overlayStart, *overlayData, cockpitPictures, views, cockpitShown, world);
     }
+    if (snapshot_ != nullptr)
+    {
+        // The radar screen's camera, which its drawing placed: the renderers draw its world at the list's marker.
+        const RadarScreenCamera& screen = cockpitShown.instruments.screen.camera;
+        snapshot_->screenDrawn = screen.drawn;
+        snapshot_->screenScope = screen.scope;
+        snapshot_->screenCamera.pose = screen.pose;
+        snapshot_->screenCamera.rect.set(screen.left, screen.top, kRadarScreenCameraWidth, kRadarScreenCameraHeight);
+        snapshot_->screenCamera.corners = {screen.cornerLeft, screen.cornerTop, screen.cornerRight, screen.cornerBottom,
+                                           screen.cornerDistance};
+        snapshot_->screenCentre = screen.centre;
+        snapshot_->screenDistanceShift = screen.distanceShift;
+    }
     world.radarScreenShown = radarScreenShown(views, cockpitShown, world);
     if (world.radarScreenShown)
     {

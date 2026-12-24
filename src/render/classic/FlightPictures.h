@@ -45,6 +45,7 @@ namespace reborn::render::classic
 {
 
 class WorldDraw;
+struct WorldView;
 class Rasteriser;
 struct Primitive;
 
@@ -244,6 +245,10 @@ private:
     // The world (and the map's face over it, kept), or the map's or the clock's kept picture copied.
     scene::OverlayState drawPicture(const sim::World& world, Rasteriser& raster, bool timed);
     void drawOverlay(Rasteriser& raster);
+    // The fields of a world view the snapshot alone gives (the cells and the clock).
+    void worldViewOf(WorldView& view) const;
+    // The radar screen's camera picture, drawn where the overlay's marker stands.
+    void drawScreenCamera(Rasteriser& raster);
     template <typename T, typename... Arguments>
     T* make(Arguments&&... arguments);
     template <typename T>

@@ -42,6 +42,8 @@ void drawOverlayItem(Rasteriser& raster, const scene::OverlayItem& item)
     case scene::OverlayKind::Picture:
         raster.picture(item.picture, item.x1, item.y1);
         break;
+    case scene::OverlayKind::Scene:
+        break; // the radar screen's camera picture: the flight's pictures draw it, nothing here
     }
 }
 

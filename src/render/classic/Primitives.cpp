@@ -602,6 +602,8 @@ Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, sc
         p.size = static_cast<uint32_t>(item.picture.size());
         p.hash = primitiveHash(item.picture);
         break;
+    case scene::OverlayKind::Scene:
+        break; // the radar screen's camera picture: its own primitives are recorded, not this marker
     }
     return p;
 }

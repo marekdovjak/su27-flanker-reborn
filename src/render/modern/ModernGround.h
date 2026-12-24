@@ -97,12 +97,23 @@ public:
     // In a depth pass (its depth cleared): the ground at sea level, the dots, the meshes; `camera` the one prepared.
     void draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
 
+    // The radar screen's look: its ground styles, whose colours stand in for the view's in the palette the ground
+    // draws through, so the chunks keep the colours they were built with (render-modern.md "The radar screen"). None
+    // puts the frame's own palette back.
+    void setStyleColours(const std::array<data::GroundStyleRecord, data::kGroundStyles>* styles)
+    {
+        styleColours_ = styles;
+    }
+
     const GroundReport& report() const
     {
         return report_;
     }
 
 private:
+    const std::array<data::GroundStyleRecord, data::kGroundStyles>* styleColours_ = nullptr;
+    const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ = nullptr; // whose the texture holds
+
     struct Part
     {
         gl::GLuint vertices = 0;

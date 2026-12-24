@@ -207,6 +207,24 @@ private:
     void drawBackdrop(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawSun(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
     void drawOverlay(const ModernCamera* camera, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height);
+    // The radar screen's camera picture, drawn where the overlay's marker stands (render-modern.md "The radar
+    // screen"): the ground through the screen's own camera into its box, at this renderer's own detail.
+    class ScreenScene final : public ModernOverlay::SceneDraw
+    {
+    public:
+        ScreenScene(ModernRenderer& owner, const scene::FrameSnapshot& snapshot, int32_t width, int32_t height)
+            : owner_(owner), snapshot_(snapshot), width_(width), height_(height)
+        {
+        }
+        void drawScene() override;
+
+    private:
+        ModernRenderer& owner_;
+        const scene::FrameSnapshot& snapshot_;
+        int32_t width_;
+        int32_t height_;
+    };
+    friend class ScreenScene;
     void setPalette(const data::FramePalette& palette);
 
     const gl::Functions* gl_ = nullptr;

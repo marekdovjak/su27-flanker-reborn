@@ -680,6 +680,13 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
     case scene::OverlayKind::Picture:
         drawPicture(item);
         break;
+    case scene::OverlayKind::Scene:
+        // The radar screen's camera picture, over the items drawn so far and under those that follow.
+        if (scene_ != nullptr)
+        {
+            scene_->drawScene();
+        }
+        break;
     }
 }
 
@@ -1378,9 +1385,10 @@ bool ModernOverlay::prepareSides(const scene::CockpitRecord& record)
 void ModernOverlay::draw(const scene::OverlayList& list, const scene::OverlayData& data,
                          const data::FramePalette& palette, const scene::ViewRect& view,
                          const scene::HudAttitude& attitude, const HudShift& shift, bool anchored, int32_t width,
-                         int32_t height)
+                         int32_t height, SceneDraw* scene)
 {
     report_ = OverlayReport{};
+    scene_ = scene;
     if (gl_ == nullptr || width <= 0 || height <= 0 || list.count() == 0)
     {
         return;

@@ -615,24 +615,31 @@ private:
         }
         const scene::OverlayList& ours = *overlay_;
 
-        // The primitives.
+        // Our items but the radar screen's camera marker, which draws no primitive of its own (its camera's are the
+        // reference's `screen`, left out above).
+        std::vector<const scene::OverlayItem*> drawn;
         for (size_t i = 0; i < ours.count(); ++i)
         {
+            if (ours.item(i).kind == scene::OverlayKind::Scene)
+            {
+                continue;
+            }
+            drawn.push_back(&ours.item(i));
             result_.kinds[kindName(ours.item(i).kind)]++;
         }
-        if (ours.count() != items.size())
+        if (drawn.size() != items.size())
         {
             ++result_.countDiffer;
-            differ(where + ": " + std::to_string(items.size()) + " items recorded, " + std::to_string(ours.count()) +
+            differ(where + ": " + std::to_string(items.size()) + " items recorded, " + std::to_string(drawn.size()) +
                    " ours");
         }
-        const size_t compared = ours.count() < items.size() ? ours.count() : items.size();
+        const size_t compared = drawn.size() < items.size() ? drawn.size() : items.size();
         result_.screenItems += static_cast<uint32_t>(screen.size());
         for (size_t i = 0; i < compared; ++i)
         {
             ++result_.itemsCompared;
             const data::FrameItem& t = items[i];
-            const scene::OverlayItem& o = ours.item(i);
+            const scene::OverlayItem& o = *drawn[i];
             std::string problem;
             // The pattern the radar screen left stays for the polygons after it (none of them is drawn in it).
             std::optional<int64_t> screenPattern;
