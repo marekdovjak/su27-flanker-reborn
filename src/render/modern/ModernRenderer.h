@@ -248,6 +248,9 @@ private:
     const gl::Functions* gl_ = nullptr;
     bool haveTables_ = false;
     data::PictureTables tables_{};
+    // The radar screen's camera's tables (the radar's colour ramps in force, remapped) and its scene (ModernObjects).
+    data::PictureTables screenTables_{};
+    RadarScreenScene screenScene_{};
     Look look_ = Look::Smooth;
     uint32_t fieldOfView_ = kFieldOfViewOriginal;
     int32_t depthBits_ = 24;

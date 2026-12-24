@@ -20,19 +20,20 @@ namespace
 {
 constexpr float kOne = 16384.0f;
 constexpr float kFlatPartLayers = 4.0f; // a flat part over what it lies on (its plane may only near the curved one)
-constexpr float kSamePlane = 0.999f; // two flat parts' normals this near parallel ...
-constexpr float kPlaneApart = 4.0f;  // ... and their planes this near (world units): the later drawn over the earlier
-constexpr float kNearest = 8.0f; // nothing nearer the camera than this (world units) is drawn
+constexpr float kSamePlane = 0.999f;    // two flat parts' normals this near parallel ...
+constexpr float kPlaneApart = 4.0f; // ... and their planes this near (world units): the later drawn over the earlier
+constexpr float kNearest = 8.0f;    // nothing nearer the camera than this (world units) is drawn
 
 // The original's numbers the objects' drawing reads (render-classic.md "The objects").
-constexpr int32_t kNearKinds = 20000;     // a kind drawn nearer than this: beyond half of it a dot (aircraft only)
+constexpr int32_t kNearKinds = 20000;      // a kind drawn nearer than this: beyond half of it a dot (aircraft only)
 constexpr int32_t kKindsWithShape = 0x16B; // a part's kind below this
 constexpr uint16_t kKindFlat = 0x40;
 constexpr uint16_t kKindCrater = 0x80;
+constexpr uint16_t kKindOnGround = 0x800;
 constexpr uint8_t kColourBase = kEngineColourBase;
-constexpr uint8_t kFarColour = 8;   // the marks'
-constexpr size_t kFarGlyph = 4;     // the dots' fifth symbol: the far objects' and the nearest light points'
-constexpr uint16_t kFlagDay = 0x1;  // the camera's flag: the shadows drawn
+constexpr uint8_t kFarColour = 8;            // the marks'
+constexpr size_t kFarGlyph = 4;              // the dots' fifth symbol: the far objects' and the nearest light points'
+constexpr uint16_t kFlagDay = 0x1;           // the camera's flag: the shadows drawn
 constexpr float kLowestSun = 9502.0f / kOne; // the shadow's sun at least this high (0x251E)
 constexpr int kMaxDepth = 16;                // the parts' nesting followed
 constexpr float kGroundLayers = 2.0f;        // a flat kind's and a crater's layers over the ground
@@ -202,7 +203,7 @@ int32_t ModernObjects::chooseLevel(const ModelMeshes& meshes, const ModelMesh& m
         return 0;
     }
     size_t n = 0;
-    while (n < mesh.levelCount && static_cast<float>(meshes.level(mesh, n).distance) > distance)
+    while (n<mesh.levelCount&& static_cast<float>(meshes.level(mesh, n).distance)> distance)
     {
         ++n;
     }
@@ -240,6 +241,19 @@ float ModernObjects::groundUnder(int32_t x, int32_t z)
 
 void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion)
 {
+    // The radar screen's scene through its own tables (the radar's ramps), as the original swaps them in around it.
+    const data::PictureTables* const viewTables = tables_;
+    if (screen_ != nullptr && tables_ != nullptr && screen_->tables != nullptr)
+    {
+        tables_ = screen_->tables;
+    }
+    buildScene(snapshot, camera, screen_ != nullptr ? nullptr : motion);
+    tables_ = viewTables;
+}
+
+void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const ModernCamera& camera,
+                               const SmoothMotion* motion)
+{
     drawCount_ = 0;
     markCount_ = 0;
     entryCount_ = 0;
@@ -266,7 +280,14 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
     snapshot_ = &snapshot;
     cameraAt_ = camera.position;
     camera_ = &camera;
-    const sim::TimeOfDayState& t = smoothed ? motion->timeOfDay() : snapshot.timeOfDay;
+    sim::TimeOfDayState t = smoothed ? motion->timeOfDay() : snapshot.timeOfDay;
+    if (screen_ != nullptr)
+    {
+        t.cameraFlags = screen_->flags;
+        t.sunDirection = screen_->sun;
+        t.ambient = screen_->ambient;
+        t.sunLight = screen_->sunLight;
+    }
     if (smoothed)
     {
         slots_.set(*tables_, t.cameraFlags, motion->momentSteps(), motion->momentFraction());
@@ -284,7 +305,7 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
 
     // The size factor: the target's pixels per unit of tangent over the original's (its view's half height over its
     // corner's tangent), times the detail.
-    const scene::ViewCorners& corners = snapshot.camera.corners;
+    const scene::ViewCorners& corners = screen_ != nullptr ? snapshot.screenCamera.corners : snapshot.camera.corners;
     const int32_t top = corners.top < 0 ? -corners.top : corners.top;
     const int32_t bottom = corners.bottom < 0 ? -corners.bottom : corners.bottom;
     const int32_t across = top > bottom ? top : bottom;
@@ -292,6 +313,8 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
         across > 0 ? static_cast<float>(camera.halfHeight) * corners.distance / static_cast<float>(across) : 0.0f;
     const float detail = settings_.detail == 0 ? 1.0f : static_cast<float>(settings_.detail);
     sizeFactor_ = original > 0.0f ? camera.pixelsY / original * detail : detail;
+    // The distances' shift: the camera's (the radar screen's looks their own).
+    distanceShift_ = screen_ != nullptr ? (snapshot.screenDistanceShift & 0x1F) : 5;
     cameraScale_ = camera.scale > 0.0f ? camera.scale : 1.0f;
     const auto side = [&](size_t symbol)
     {
@@ -310,7 +333,10 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
         smoothed ? static_cast<float>(int64_t{motion->momentSteps()} - static_cast<int64_t>(snapshot.timeSteps)) +
                        static_cast<float>(motion->momentFraction()) / 65536.0f
                  : 0.0f;
-    for (size_t i = 0; i < snapshot.plumeCount; ++i)
+    // The radar screen's camera: the cells' objects alone.
+    const size_t plumeCount = screen_ != nullptr ? 0 : snapshot.plumeCount;
+    const size_t objectCount = screen_ != nullptr ? 0 : snapshot.objectCount;
+    for (size_t i = 0; i < plumeCount; ++i)
     {
         const scene::DrawnPlume& smoke = snapshot.plumes[i];
         const size_t at = static_cast<size_t>(smoke.followed);
@@ -322,7 +348,7 @@ void ModernObjects::build(const scene::FrameSnapshot& snapshot, const ModernCame
         }
         plume(smoke, steps, nullptr, camera);
     }
-    for (size_t i = 0; i < snapshot.objectCount; ++i)
+    for (size_t i = 0; i < objectCount; ++i)
     {
         const scene::DrawnObject& object = snapshot.objects[i];
         if (object.plume >= 0)
@@ -363,8 +389,8 @@ bool ModernObjects::inView(const ModernCamera& camera, const Vec3& centre, float
     const auto outside = [&](float tangent, float across, bool positive)
     {
         // The side x = tangent * z (or y): the centre beyond it by more than the radius.
-        const float distance = (positive ? across - tangent * c.z : tangent * c.z - across) /
-                               squareRoot(1.0f + tangent * tangent);
+        const float distance =
+            (positive ? across - tangent * c.z : tangent * c.z - across) / squareRoot(1.0f + tangent * tangent);
         return distance > radius;
     };
     return !(outside(camera.tangentX(static_cast<float>(camera.width)), c.x, true) ||
@@ -467,16 +493,16 @@ void ModernObjects::listObject(const scene::DrawnObject& object, const scene::sm
     {
         return;
     }
-    if (type.drawDistance < kNearKinds &&
-        static_cast<float>(distance) > static_cast<float>(type.drawDistance >> 1) * sizeFactor_)
+    if (type.drawDistance<kNearKinds&& static_cast<float>(distance)> static_cast<float>(type.drawDistance >> 1) *
+        sizeFactor_)
     {
         if (!object.farMark)
         {
             return;
         }
         const bool pixel =
-            static_cast<float>(distance) > static_cast<float>(x86::mul(static_cast<int32_t>(type.drawDistance >> 2), int32_t{3})) *
-                                               sizeFactor_;
+            static_cast<float>(distance) >
+            static_cast<float>(x86::mul(static_cast<int32_t>(type.drawDistance >> 2), int32_t{3})) * sizeFactor_;
         mark(at, pixel ? cameraScale_ : markSize_, camera);
         return;
     }
@@ -833,6 +859,8 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
         along = sum(along, growth);
         size *= 1.0f + grow;
     }
+    // The original draws a puff at the eye only while the plume's sphere (32 sizes) is not wholly before it.
+    const bool anyAtEye = originalSphereSeen(camera, puffs[0].at, static_cast<float>(p.size) * 32.0f) != 0;
     // The farthest first (translucent, over each other).
     std::array<uint8_t, 24> order{};
     for (size_t i = 0; i < count; ++i)
@@ -856,22 +884,89 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
         const float pattern = static_cast<float>((static_cast<int32_t>(s.dense) & 0xC) + 2); // the original's
         if (s.thin)
         {
-            puff(s.at, s.size, kThinColour, s.share * share, pattern, camera);
+            puff(s.at, s.size, kThinColour, s.share * share, pattern, anyAtEye, camera);
         }
         else
         {
-            puff(s.at, s.size, kDarkUnder, s.share, kFullPattern, camera);
-            puff(s.at, s.size, kDarkColour, s.share * share, pattern, camera);
+            puff(s.at, s.size, kDarkUnder, s.share, kFullPattern, anyAtEye, camera);
+            puff(s.at, s.size, kDarkColour, s.share * share, pattern, anyAtEye, camera);
         }
     }
 }
 
+int32_t ModernObjects::originalSphereSeen(const ModernCamera& camera, const Vec3& centre, float radius)
+{
+    // The original's camera space scaled so that the wider of the view's half tangents is 1 and the depth by the
+    // narrower (inOriginalView); the sphere's radius not scaled.
+    const Vec3 c = camera.toCamera(centre);
+    const auto wider = [](float a, float b)
+    {
+        a = a < 0.0f ? -a : a;
+        b = b < 0.0f ? -b : b;
+        return a > b ? a : b;
+    };
+    const float tx = wider(camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width)));
+    const float ty = wider(camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height)));
+    if (!(tx > 0.0f) || !(ty > 0.0f))
+    {
+        return -1;
+    }
+    const float k = tx < ty ? tx : ty;
+    const float reach = c.z * k + radius;
+    const float x = c.x * k / tx;
+    const float y = c.y * k / ty;
+    if (reach < 1.0f || reach < (x < 0.0f ? -x : x) || reach < (y < 0.0f ? -y : y))
+    {
+        return -1;
+    }
+    return 2.0f * radius < reach ? 0 : 1;
+}
+
 // One puff facing the eye: in the smooth look a soft disc, in the flat one the original's eight-cornered polygon in its
 // pattern. The original draws it as if it stood four of its sizes nearer, so the ground does not cut it: moved so far
-// along the line of sight, as large on the target as before.
-void ModernObjects::puff(const Vec3& at, float radius, uint8_t colour, float share, float pattern,
+// along the line of sight, as large on the target as before. A puff whose sphere reaches the eye (the eye in the
+// smoke) the original draws at the eye, its largest, over the whole view: here a quad over the view just past the
+// nearest depth, the puff's colour and pattern whole (the smooth look's disc at its middle).
+void ModernObjects::puff(const Vec3& at, float radius, uint8_t colour, float share, float pattern, bool anyAtEye,
                          const ModernCamera& camera)
 {
+    if (share > 0.0f && anyAtEye && originalSphereSeen(camera, at, radius) > 0)
+    {
+        if (trailVertexCount_ + 6 > trailVertices_.size())
+        {
+            ++report_.leftOut;
+            return;
+        }
+        constexpr float kAtEye = 2.0f * kNearest; // the eye's quad's depth
+        constexpr float kOver = 1.25f;            // past the view's edges
+        const float left = camera.tangentX(0.0f) * kAtEye * kOver;
+        const float right = camera.tangentX(static_cast<float>(camera.width)) * kAtEye * kOver;
+        const float top = camera.tangentY(0.0f) * kAtEye * kOver;
+        const float bottom = camera.tangentY(static_cast<float>(camera.height)) * kAtEye * kOver;
+        const auto corner = [&](float x, float y)
+        {
+            const Vec3& r = camera.axes[0];
+            const Vec3& d = camera.axes[1];
+            const Vec3& a = camera.axes[2];
+            return TrailVertex{Vec3{x * r.x + y * d.x + kAtEye * a.x, x * r.y + y * d.y + kAtEye * a.y,
+                                    x * r.z + y * d.z + kAtEye * a.z},
+                               static_cast<float>(kEngineColourBase + colour),
+                               share,
+                               pattern,
+                               0.0f,
+                               0.0f};
+        };
+        const TrailVertex a = corner(left, top);
+        const TrailVertex b = corner(right, top);
+        const TrailVertex c = corner(right, bottom);
+        const TrailVertex d = corner(left, bottom);
+        for (const TrailVertex& v : {a, b, c, a, c, d})
+        {
+            trailVertices_[trailVertexCount_++] = v;
+        }
+        ++report_.puffs;
+        return;
+    }
     constexpr float kSoftEdge = 1.15f; // the soft disc's edge over the original's, whose fall-off begins inside it
     constexpr float kFar = 59.0f / 64.0f;
     constexpr float kNear = 17.0f / 64.0f;
@@ -995,8 +1090,8 @@ void ModernObjects::readCell(int32_t bz, int32_t bx, const data::MapSubBlock& su
 
 const ModernObjects::CellSlot& ModernObjects::cellSlot(int32_t bz, int32_t bx)
 {
-    CellSlot& slot = cells_->slots[static_cast<size_t>((bz & (kCellSlotsSide - 1)) * kCellSlotsSide +
-                                                       (bx & (kCellSlotsSide - 1)))];
+    CellSlot& slot =
+        cells_->slots[static_cast<size_t>((bz & (kCellSlotsSide - 1)) * kCellSlotsSide + (bx & (kCellSlotsSide - 1)))];
     if (slot.used && slot.z == bz && slot.x == bx)
     {
         return slot;
@@ -1065,7 +1160,9 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
     {
         return;
     }
-    const core::fixed::Vector3i& c = cameraAt_;
+    // The radar screen's tree is centred on the point its drawing gives (the scope's ground point, the TV's aim
+    // point), so its cells are measured from there.
+    const core::fixed::Vector3i& c = screen_ != nullptr ? snapshot_->screenCentre : cameraAt_;
     // The cells' reach as the original's tiles' tree gives it at level 4 (render-classic.md "The tiles' tree"), in
     // units of 256, by the altitude; times the objects' multiplier.
     const int32_t altitude = c.y;
@@ -1079,7 +1176,10 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
                 x86::idiv(int64_t{x86::shl(int32_t{static_cast<int16_t>(altitude)}, 14)}, int32_t{0x2580}).quotient);
         }
     }
-    const int32_t reach4 = static_cast<uint16_t>(x86::sar(x86::mul(share, int32_t{1500}), 14) + 0x16B);
+    // The radar screen's camera: its own branch of the tree, every level's reach 0x5DC (scene.md "The radar screen"),
+    // here every cell within it of the centre (more than the original's, which keeps to the way there from the eye).
+    const int32_t reach4 =
+        screen_ != nullptr ? 0x5DC : static_cast<uint16_t>(x86::sar(x86::mul(share, int32_t{1500}), 14) + 0x16B);
     const int64_t multiplier = settings_.distance == 0 ? 1 : settings_.distance;
     int64_t reach = int64_t{reach4} * 256 * multiplier;
     if (reach > kMaxCellReach)
@@ -1133,12 +1233,11 @@ void ModernObjects::cellObjects(const ModernCamera& camera)
             ++report_.cells;
             if (!slot.cached)
             {
-                const data::MapSubBlock* sub =
-                    blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
+                const data::MapSubBlock* sub = blocks_->subBlock(static_cast<uint16_t>(bz), static_cast<uint16_t>(bx));
                 if (sub != nullptr)
                 {
-                    readCell(bz, bx, *sub, [&](const CellObject& object)
-                             { cellObject(camera, object, fullMultiplier); });
+                    readCell(bz, bx, *sub,
+                             [&](const CellObject& object) { cellObject(camera, object, fullMultiplier); });
                 }
                 continue;
             }
@@ -1201,11 +1300,17 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     const uint32_t kind = object.kind;
     const int32_t meshIndex = object.mesh;
     const data::ObjectKind& type = models_->kinds[kind];
+    // The radar screen's camera draws no kind whose flags say no more than that it stands on the ground.
+    if (screen_ != nullptr && (type.flags & static_cast<uint16_t>(~kKindOnGround)) == 0)
+    {
+        return;
+    }
     const core::fixed::Vector3i& p = object.at;
     const int32_t distance =
-        x86::sar(fixed::approxLength3(x86::sub(c.x, p.x), x86::sub(c.y, p.y), x86::sub(c.z, p.z)), 5);
+        x86::sar(fixed::approxLength3(x86::sub(c.x, p.x), x86::sub(c.y, p.y), x86::sub(c.z, p.z)), distanceShift_);
     // The original measures it from the eye's place in the cell's frame, which its 16-bit transforms round by a unit or
-    // two of 8: an object at the draw distance may come out 1 farther here (render-modern.md "The objects", which objects).
+    // two of 8: an object at the draw distance may come out 1 farther here (render-modern.md "The objects", which
+    // objects).
     if (static_cast<float>(distance) > static_cast<float>(type.drawDistance) * fullMultiplier + kCellDistanceSlack)
     {
         return;
@@ -1216,8 +1321,7 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     {
         return;
     }
-    const float over =
-        sizeFactor_ == 1.0f ? static_cast<float>(distance) : static_cast<float>(distance) / sizeFactor_;
+    const float over = sizeFactor_ == 1.0f ? static_cast<float>(distance) : static_cast<float>(distance) / sizeFactor_;
     if (static_cast<int32_t>(type.radius) < (static_cast<int32_t>(over) >> 7))
     {
         mark(at, markSize_, camera);
@@ -1226,10 +1330,10 @@ void ModernObjects::cellObject(const ModernCamera& camera, const CellObject& obj
     Item item;
     const int32_t held = distance > 0x7FFF ? 0x7FFF : distance;
     const int32_t lodInt = static_cast<int16_t>(x86::shl(held, tables_->modelLodShift & 0x1F));
-    item.lodDistance = sizeFactor_ == 1.0f ? static_cast<float>(static_cast<uint16_t>(lodInt))
-                                           : static_cast<float>(distance) *
-                                                 static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) /
-                                                 sizeFactor_;
+    item.lodDistance =
+        sizeFactor_ == 1.0f
+            ? static_cast<float>(static_cast<uint16_t>(lodInt))
+            : static_cast<float>(distance) * static_cast<float>(1u << (tables_->modelLodShift & 0x1F)) / sizeFactor_;
     item.halfSize = static_cast<float>(models_->shape(kind)->head().size >> 1);
     item.object = static_cast<uint32_t>(report_.listObjects + report_.cellObjects);
     item.shadows = day_;
@@ -1290,24 +1394,42 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
 ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient)
 {
     ShadeEntry out;
+    // The ramps remapped (classic's Shading.cpp): the ramp's brightness (<< 6 a 0x4000 scale) and the table again.
+    const auto remapRamp = [&](uint8_t& ramp)
+    {
+        const size_t at = ramp & (data::kColourRamps - 1);
+        const int32_t factor = static_cast<int16_t>(x86::shl(int32_t{tables.rampScale[at]}, 6));
+        ramp = tables.colourRamps[at];
+        return factor;
+    };
     if (lit)
     {
-        const scene::ColourShade shade = scene::litShade(tables, word);
+        scene::ColourShade shade = scene::litShade(tables, word);
+        float value = static_cast<float>(shade.brightness) / kOne;
+        if (tables.rampsRemapped)
+        {
+            value *= static_cast<float>(remapRamp(shade.ramp)) / kOne;
+        }
         rampOf(shade.ramp, out);
         out.kind = 3.0f;
-        out.value = static_cast<float>(shade.brightness) / kOne;
+        out.value = value;
         return out;
     }
-    const scene::ColourShade shade = scene::flatShade(tables, word);
+    scene::ColourShade shade = scene::flatShade(tables, word);
     if (shade.own)
     {
         out.kind = 1.0f;
         out.base = static_cast<float>(kColourBase + shade.ramp);
         return out;
     }
+    int32_t light = static_cast<int16_t>(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
+    if (tables.rampsRemapped)
+    {
+        const int32_t factor = remapRamp(shade.ramp);
+        light = static_cast<int16_t>(x86::sar(x86::mul(factor, light), 14));
+    }
     rampOf(shade.ramp, out);
     out.kind = 2.0f;
-    int32_t light = static_cast<int16_t>(x86::sar(x86::mul(int32_t{ambient}, int32_t{shade.brightness}), 14));
     light = light < 0 ? 0 : (light > 0xFF ? 0xFF : light);
     out.value = static_cast<float>(light);
     return out;
@@ -1387,6 +1509,34 @@ void ModernObjects::resolveEntries(ModelDraw& draw, const ModelMesh& mesh, const
     lastEntryCount_ = mesh.entryCount;
 }
 
+namespace
+{
+// The side a model's faces are chosen by from the eye's place in its frame (render-classic.md "The objects", a model's
+// side): the one whose normal is most toward the eye (the first of equals); -1 when none is toward it (the original
+// draws nothing of the model), -2 when the model has no sides.
+int32_t sideFacing(const data::ModelShape& shape, const Vec3& eye)
+{
+    if (shape.head().sides == 0 || shape.sideCount() == 0)
+    {
+        return -2;
+    }
+    int32_t chosen = -1;
+    float best = 0.0f;
+    for (int32_t i = 0; i < static_cast<int32_t>(shape.sideCount()); ++i)
+    {
+        const data::ModelSideRecord side = shape.side(i);
+        const float toward = eye.x * static_cast<float>(side.normal[0]) + eye.y * static_cast<float>(side.normal[1]) +
+                             eye.z * static_cast<float>(side.normal[2]);
+        if (toward > best)
+        {
+            best = toward;
+            chosen = i;
+        }
+    }
+    return chosen;
+}
+} // namespace
+
 void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::ColourWords* colours, bool nested,
                           const Item& item, int depth)
 {
@@ -1410,12 +1560,21 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
     {
         return;
     }
+    // A model with sides: the faces and parts of the side the eye is most in front of, as the original draws them
+    // (the faces of the level within it, the depth hiding the far ones); with none toward the eye, nothing of it.
+    const int32_t faceSide = sideFacing(mesh.shape, inverseAlong(frame.axes, negated(frame.origin)));
+    if (faceSide == -1)
+    {
+        return;
+    }
+    const bool bySide = faceSide >= 0 && mesh.sideCount > 0;
     const MeshLevel& chosen = meshes_->level(mesh, static_cast<size_t>(level));
     ModelDraw* draw = addDraw(meshIndex, frame, item);
     if (draw != nullptr)
     {
         draw->level = static_cast<uint16_t>(level);
         draw->levelFlags = chosen.flags;
+        draw->side = bySide ? faceSide : -1;
         if (item.flatten)
         {
             draw->shadow = ShadowMode::Flattened;
@@ -1452,7 +1611,8 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
     for (size_t i = 0; i < mesh.partCount; ++i)
     {
         const MeshPart& part = meshes_->part(mesh, i);
-        if (!part.inModel || part.faceNumber >= chosen.faceCount)
+        if (!part.inModel || part.faceNumber >= chosen.faceCount ||
+            (bySide && (part.sides & (uint32_t{1} << faceSide)) == 0))
         {
             continue;
         }
@@ -1654,8 +1814,9 @@ bool ModernObjects::posePart(const ModelMesh& mesh, const MeshPart& part, const 
     const int16_t shift = mesh.shape.head().shift;
     const float unitSize = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
     std::array<Vec3, 3>& axes = out.axes;
-    out.origin = add(out.origin, along(axes, Vec3{record.pivot[0] * unitSize, record.pivot[1] * unitSize,
-                                                  record.pivot[2] * unitSize}));
+    out.origin =
+        add(out.origin,
+            along(axes, Vec3{record.pivot[0] * unitSize, record.pivot[1] * unitSize, record.pivot[2] * unitSize}));
     // Two axes turned: first = c * first + s * second, second = c * second - s * first.
     const auto turn = [&](size_t first, size_t second, int32_t angle)
     {

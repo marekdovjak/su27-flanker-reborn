@@ -57,8 +57,21 @@ struct ShadeEntry
 inline constexpr uint8_t kEngineColourBase = 10;
 
 // A face's resolved colour word as its entry: lit by the normal (`lit`: the word's scene bit and the level's lit flag,
-// scene's colourLit), else flat by the ambient (its light computed as classic's) or the ramp's own index.
+// scene's colourLit), else flat by the ambient (its light computed as classic's) or the ramp's own index. With the
+// tables' ramps remapped (the radar screen's camera, render-classic.md "The ramps remapped") the light is scaled by
+// its ramp's brightness and the ramp taken through the table again, as classic's.
 ShadeEntry shadeEntry(const data::PictureTables& tables, uint16_t word, bool lit, int16_t ambient);
+
+// The radar screen's camera's scene (scene.md "The radar screen"): its tables (the radar's colour ramps in force,
+// remapped), its camera's flags and its light, the same at every picture.
+struct RadarScreenScene
+{
+    const data::PictureTables* tables = nullptr;
+    uint16_t flags = 0;
+    int16_t ambient = 0;
+    int16_t sunLight = 0;
+    core::fixed::Vector3s sun{}; // its direction in the world (1.14)
+};
 
 // The shade an entry gives where the face's normal meets the sun's direction by `facing` (their dot product; the light
 // added only when above 0), as the models' shader makes it: a frame index, continuous in the smooth look (from the
@@ -80,7 +93,8 @@ struct ModelDraw
     uint16_t level = 0;
     uint8_t levelFlags = 0;
     ShadowMode shadow = ShadowMode::None;
-    float layers = 0.0f; // drawn over what lies under it: a flat kind on the ground, a flat part (a marking) on its model
+    float layers =
+        0.0f; // drawn over what lies under it: a flat kind on the ground, a flat part (a marking) on its model
     std::array<Vec3, 3> axes{}; // the model's axes in the world (their lengths its scale), relative to the camera
     Vec3 origin{};
     Vec3 eye{};
@@ -91,6 +105,7 @@ struct ModelDraw
     float radius = 0.0f;    // world units
     float pointSize = 0.0f; // the light points' size in the target's pixels; 0 by day
     uint32_t object = 0;    // its object's number in the picture
+    int32_t side = -1;      // the side whose faces are drawn (a mesh with sides); -1 every face
 };
 
 // An object too small for its model: a mark at its place, its side in the target's pixels.
@@ -131,12 +146,12 @@ struct ObjectsReport
     uint32_t marks = 0;
     uint32_t draws = 0;
     uint32_t shadows = 0;
-    uint32_t cells = 0;   // the cells looked at
-    uint32_t cellsOut = 0; // of them, skipped whole: their objects' sphere out of the view
+    uint32_t cells = 0;     // the cells looked at
+    uint32_t cellsOut = 0;  // of them, skipped whole: their objects' sphere out of the view
     uint32_t cellsRead = 0; // of them, read from the map into the cells' cache in this picture
-    uint32_t trails = 0;  // trails drawn
-    uint32_t puffs = 0;   // the smoke plumes' puffs drawn
-    uint32_t leftOut = 0; // past the tables' room
+    uint32_t trails = 0;    // trails drawn
+    uint32_t puffs = 0;     // the smoke plumes' puffs drawn
+    uint32_t leftOut = 0;   // past the tables' room
 };
 
 class ModernObjects
@@ -195,6 +210,14 @@ public:
     {
         hiddenSet_ = use;
         hiddenId_ = id;
+    }
+
+    // The radar screen's camera's scene the next builds make (null: the view's again): the cells' objects alone (its
+    // chain is the terrain, whose tree draws them; none of the list, no smoke), through its tables, flags and light,
+    // the size factor by the screen camera's corners; the snapshot's step, never the smooth motion's moment.
+    void setScreen(const RadarScreenScene* screen)
+    {
+        screen_ = screen;
     }
 
     // The objects of a picture of the snapshot through the camera; with the smooth motion's refresh made (its poses
@@ -261,7 +284,8 @@ private:
         bool flatten = false; // its draws flattened into a shadow
     };
 
-    void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
+    void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose,
+                    const ModernCamera& camera);
     // Where a trail begins: its offset's place on the object it follows as the picture draws it, relative to the
     // camera, and that object's way (world units a step).
     struct TrailStart
@@ -272,19 +296,26 @@ private:
     static TrailStart trailStart(const scene::DrawnTrail& t, const scene::DrawnObject& object,
                                  const scene::smooth::SmoothPose* pose, const ModernCamera& camera);
     void trail(const scene::DrawnTrail& trail, const TrailStart* start, const ModernCamera& camera);
+    void buildScene(const scene::FrameSnapshot& snapshot, const ModernCamera& camera, const SmoothMotion* motion);
     // A smoke plume's puffs; `steps` the picture's moment from the snapshot's step, `source` where it rises from on the
     // object it follows as the picture draws it.
     void plume(const scene::DrawnPlume& plume, float steps, const Vec3* source, const ModernCamera& camera);
-    void puff(const Vec3& at, float radius, uint8_t colour, float share, float pattern, const ModernCamera& camera);
+    // One puff; `anyAtEye` false when the plume's sphere lies wholly before the eye (the original then draws none at
+    // the eye).
+    void puff(const Vec3& at, float radius, uint8_t colour, float share, float pattern, bool anyAtEye,
+              const ModernCamera& camera);
+    // The original's test of a sphere against its camera's view (classic WorldSmoke's cull, in that camera's scaled
+    // space): -1 out of the view, 0 wholly before the eye, 1 reaching it.
+    static int32_t originalSphereSeen(const ModernCamera& camera, const Vec3& centre, float radius);
     float patternShare(size_t pattern) const;
     void cellObjects(const ModernCamera& camera);
     struct CellObject
     {
         core::fixed::Vector3i at{}; // its place in the world
         int32_t mesh = -1;
-        uint16_t kind = 0;    // the low 9 bits
-        int16_t heading = 0;  // the entry's
-        float reach = 0.0f;   // reachOf
+        uint16_t kind = 0;   // the low 9 bits
+        int16_t heading = 0; // the entry's
+        float reach = 0.0f;  // reachOf
     };
     struct CellSlot
     {
@@ -305,8 +336,8 @@ private:
     void readCell(int32_t bz, int32_t bx, const data::MapSubBlock& sub, Visit&& visit);
     void cellObject(const ModernCamera& camera, const CellObject& object, float fullMultiplier,
                     std::span<const int16_t> stateWords = {});
-    void changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ,
-                            int64_t centreX, float fullMultiplier);
+    void changedCellObjects(const ModernCamera& camera, const scene::DrawnCell& cell, int64_t centreZ, int64_t centreX,
+                            float fullMultiplier);
     void forgetCells();
     float reachOf(const data::ObjectKind& type, int32_t mesh) const;
     bool inView(const ModernCamera& camera, const Vec3& centre, float radius, float& depth) const;
@@ -352,12 +383,13 @@ private:
     std::optional<sim::Ground> ground_;
     scene::SceneSlots slots_{};
     uint32_t seed_ = 0;
-    uint32_t buildSeed_ = 0; // seed_ when the last build began
+    uint32_t buildSeed_ = 0;           // seed_ when the last build began
     uint64_t seedMoment_ = UINT64_MAX; // the half step of the smooth motion the last build drew
     Look look_ = Look::Smooth;
     std::array<uint8_t, 2 * data::kModelColourSlots> defaultColours_{};
     bool hiddenSet_ = false;
     uint16_t hiddenId_ = 0;
+    const RadarScreenScene* screen_ = nullptr;
     bool recordLevels_ = false;
 
     // The picture's.
@@ -373,6 +405,7 @@ private:
     bool day_ = false;
     bool night_ = false;
     float sizeFactor_ = 1.0f;
+    int32_t distanceShift_ = 5; // a distance's shift (the camera's units)
     float cameraScale_ = 1.0f;
     std::array<float, 3> lightSizes_{}; // the light points' symbols' sides (1 x 1, the middle, the largest)
     float markSize_ = 1.0f;

@@ -26,13 +26,13 @@ namespace reborn::render::modern
 struct MeshVertex
 {
     float x = 0.0f, y = 0.0f, z = 0.0f;
-    float nx = 0.0f, ny = 0.0f, nz = 0.0f;              // the normal Gouraud shades by (a smooth face's corner's)
-    float px = 0.0f, py = 0.0f, pz = 0.0f, pd = -1.0f;  // the face's plane (normal, distance); lines and lights none
-    float front = -1.0f, back = -1.0f;                  // the colour entries (-1: not drawn on that side)
-    float second = kNoSecond;                           // a patterned face's second colour (-1: its clear bits clear)
-    float pattern = -1.0f;                              // the fill pattern (-1: solid)
-    float layer = 0.0f;                                 // a decal's layer over the faces under it
-    float unused = 0.0f;
+    float nx = 0.0f, ny = 0.0f, nz = 0.0f;             // the normal Gouraud shades by (a smooth face's corner's)
+    float px = 0.0f, py = 0.0f, pz = 0.0f, pd = -1.0f; // the face's plane (normal, distance); lines and lights none
+    float front = -1.0f, back = -1.0f;                 // the colour entries (-1: not drawn on that side)
+    float second = kNoSecond;                          // a patterned face's second colour (-1: its clear bits clear)
+    float pattern = -1.0f;                             // the fill pattern (-1: solid)
+    float layer = 0.0f;                                // a decal's layer over the faces under it
+    float sides = 0.0f; // the sides whose face lists name its face, a bit each (a mesh with sides, ModelMesh)
 
     static constexpr float kNoSecond = -2.0f; // a plain face
 };
@@ -83,6 +83,7 @@ struct MeshPart
     int32_t nested = -1;
     bool inModel = false;  // among the model's faces
     bool inShadow = false; // among the shadow's faces
+    uint32_t sides = 0;    // the sides whose face lists name it, a bit each (a mesh with sides)
 };
 
 // A built mesh's description (its vertices and indices are handed to the GPU, not kept).
@@ -102,10 +103,16 @@ struct ModelMesh
     uint16_t shadowDistance = 0;
     float radius = 0.0f; // the farthest vertex from the model's origin (world units)
     bool planar = false; // its polygons all in one plane (a marking drawn over the model it lies on)
-    Vec3 planeNormal{};       // a planar mesh's plane (model units): its unit normal and its distance from the origin
+    Vec3 planeNormal{};  // a planar mesh's plane (model units): its unit normal and its distance from the origin
     float planeDistance = 0.0f;
-    uint32_t gpu = 0;    // the GPU's handle (the renderer's)
+    // Its sides (models.md "The tables"): a draw shows only the faces of the side the eye is most in front of (each
+    // vertex's `sides`), none while no side faces the eye; 0: every face (no sides, or more than kMaxMeshSides).
+    uint8_t sideCount = 0;
+    uint32_t gpu = 0; // the GPU's handle (the renderer's)
 };
+
+// The most sides a mesh chooses its faces by (a vertex's bits, exact in a float).
+inline constexpr size_t kMaxMeshSides = 24;
 
 // Why a mesh could not be built whole.
 enum class MeshError : uint8_t

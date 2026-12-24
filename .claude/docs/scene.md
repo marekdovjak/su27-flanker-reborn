@@ -826,7 +826,8 @@ marker's place on the top and the left edges, and the marker glyph in the middle
 
 **Its camera's picture** (built in the classic renderer 2026-12-24): the
 camera's own ground styles of each look and its colour ramps (`data.md`), the terrain alone through it (its chain is the
-terrain, so no sky, no sun and none of the object list), the tile tree's own branch (the tiles around the centre its
+terrain, so no sky, no sun and none of the object list; the cells' objects its tree draws, but no kind whose flags say
+no more than that it stands on the ground, `0x800`), the tile tree's own branch (the tiles around the centre its
 drawing gives, the focus the way to it from the eye, one ring below 5,000 m and two above, every level's reach 0x5DC),
 and the ramps remapped while it draws ("The ramps remapped"). Its placement is **verified** 2026-12-24 against the
 original's own routines (400 placements of both looks: the view rectangle, the origin, the corners, the scale, the pose

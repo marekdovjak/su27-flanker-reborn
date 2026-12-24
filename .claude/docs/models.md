@@ -73,7 +73,7 @@ and its tables count from the same base.
 | levels | a count, then 7 bytes each: the distance (16 bits), the flags (8), the count of faces and of vertices drawn (16 each). The level drawn is the last of the leading levels whose distance is above the object's; when even the first's is not, nothing (or the first, when the caller asks for a level of detail other than 0). Flags: 1 the faces of kind 4 too, 2 the lines and the patterned faces' outlines, 4 the lit colours shaded by their normals. Without levels the model draws all its faces and vertices with 2 \| 4 |
 | vertices | a count, then (x, y, z), 16 bits each: x the nose, y up, z the right wing; about 64 units a metre before the shift |
 | faces | a count, then each face's offset |
-| sides | a count, then 8 bytes each: a normal (x, y, z) and the offset of a face list (a count and the face numbers). The side the eye is most in front of chooses the faces drawn; a face number at or past the level's count of faces is passed over |
+| sides | a count, then 8 bytes each: a normal (x, y, z) and the offset of a face list (a count and the face numbers). The side the eye (its place in the model's frame) is most in front of chooses the faces drawn, none toward it nothing of the model; a face number at or past the level's count of faces is passed over |
 | shadow | the distance within which it is drawn, the count of faces and of vertices, then the face numbers: those faces flattened onto the ground along the sun, by day, in black with the shadow's pattern |
 | colours | a count, then the colour words (the model's own slots, when the object gives none) |
 

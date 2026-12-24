@@ -826,12 +826,34 @@ script said; the world's, the world's average, the overlay's, its average):
 | `CAS_1-outside` | 702 | | 94.6, 96.2; 94.5, 94.8 | 720 would bring the world's average to 96.07 % |
 | `GATTACK1-outside` | 192 | | 98.0, 98.0; 94.9, 94.9 | 240: the overlay 94.80 % |
 
-Past those steps the views F5, F6 and the tower's status line agree as the outside views' do (about 94.5 to 95 %),
-below these flights' cockpit ratchets, and the weapons' effects are drawn by the modern renderer in its own way: the
-lowest of the rest `CAS_1` at 1,520 (36.65 %: classic's world, the original's, a patterned grey over the whole view,
-**guess**: the smoke the cockpit is in; the modern one clear) and `GATTACK1` at 2,160 (82.17 %: a large grey polygon
-before the tower's camera that classic does not draw; **not looked into yet**). The rest of each flight waits for
-these causes first (the rest of M6e step 9, `roadmap-plan.md`).
+2026-12-24, M6e step 9's rest: the causes past the `until`s, each picture of the six attack flights compared (the
+world; the overlay). **Errors of the modern renderer, fixed** (`render-modern.md`):
+
+| Where | What | Fix |
+|---|---|---|
+| the radar screen's scope (Marek's `T_FTOFF` step 1,061) | its patch over the lower corners drawn as the box of its corners: a dark band over the scope's lower third | a polygon that is not a box filled as the original's spans |
+| the radar screen's camera | the view's dots near the camera drawn black in it | the screen camera's own flags |
+| the TV picture (`PINPOINT` 400 to 960) | none of the cells' objects (the target, its hangars) | the cells' objects through the screen's tables and light, in the view's depth passes (in one pass the ground hid them) |
+| `GATTACK1` 2,160, the tower | a wall of a large object near the tower that its side's face list leaves out | a model's faces by its side |
+| `CAS_1` 1,520, the cockpit in a plume's thin smoke | the puff at the eye left out (36.65 %) | drawn over the view (74.15 %) |
+
+**Deliberate differences**, what stops each `until` now:
+
+- **The status line's glyphs**: in the outside views and F5, F6 and the tower the overlay is the status line alone
+  (640 x 18 = 11,520 pixels), its traced glyphs antialiased: 93.5 to 95.3 % by its text (`PINPOINT` 1,040, F5,
+  93.61 %; `GATTACK1` 2,000, 93.56 %), below every cockpit flight's overlay ratchet and the outside flights' own
+  measured on their first pictures. `PINPOINT` (1,040), `CAS_1` (800), `GATTACK1` (480), `GATTACK1-outside` (240)
+  and `PINPOINT-outside` (1,280) stop there.
+- **The world by what a picture shows**: the bands' and the far styles' edges a row apart, the roads a pixel apart,
+  the far meshes this renderer keeps, the effects in its own way (an explosion's random shapes; a plume's density
+  moving with the age, so a puff's pattern differs from classic's between its steps: the rest of `CAS_1` at 1,520).
+  `CAS_1-outside` stops at 720 by its average (96.07 % with it, the ratchet 96.2 measured on 8 pictures); past the
+  status line `GATTACK1` would stop at 960 (95.81 %), `CAS_1-outside` at 880 (94.48 %), `GATTACK1-outside` at 320
+  (97.07 %, a ratchet of 2 pictures), `CAS_1` at 1,280 (a cockpit panned up: the HUD's antialiased lines are most of
+  its overlay, 97.28 %).
+
+The `until`s stay; `PINPOINT`'s overlay ratchets rise (96.85 and 97.6 to 97.45 and 97.95: its lowest 97.57 %, its average 98.05 %). What would let the flights run on is
+Marek's (`decisions.md` "Waiting for Marek").
 
 What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
 of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the

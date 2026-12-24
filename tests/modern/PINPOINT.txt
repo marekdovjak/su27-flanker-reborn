@@ -12,8 +12,9 @@
 # in 93.61 % (verification.md).
 # M6e step 9's rest (2026-12-24): the radar screen's patch over the scope's lower corners filled as the original fills
 # it (it was the box of its corners) and no dots in its camera's picture: the overlay's shares rise.
+# Then the cells' objects in its TV picture (they were missing): 97.57 % lowest, 98.05 % on average.
 until 1040
 agree 96.3
 average 98.0
-overlay 97.05
-overlay-average 97.8
+overlay 97.45
+overlay-average 97.95
