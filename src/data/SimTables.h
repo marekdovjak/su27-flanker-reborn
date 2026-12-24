@@ -288,6 +288,8 @@ struct AircraftAiData
     int32_t cornerSpeed = 0;
     int32_t fuel = 0;
     std::array<int16_t, kAircraftSpeedBands> maxSpeeds{};
+    // The words before the table, which a height below 0 reads as its band (-8..-1: the original's slip, kept).
+    std::array<int16_t, kAircraftSpeedBands> belowMaxSpeeds{};
     std::array<int16_t, kAircraftPieces> pieceKinds{};
 };
 

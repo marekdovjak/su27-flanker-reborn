@@ -507,7 +507,12 @@ int32_t PlayerAircraft::update(World& world)
     if (world.keys.masterMode == kMasterNavigation)
     {
         navigation.step(*this, world);
-        // (A flight the navigation ends: none of its steps ends one.)
+        // Any end code but the quit's set by then ends the player's flight here, before its controls and its regime:
+        // the ejection's (the key handler's at the step's start, sim.md "The flight's end").
+        if (world.flightEnd != kFlightOn && world.flightEnd != kFlightQuit)
+        {
+            return 2;
+        }
     }
     else
     {

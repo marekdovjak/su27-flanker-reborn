@@ -1441,22 +1441,46 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    places a player (both engines' state `0xFF` and spinning, the fine path's axes, 32 decoys, the landing phase 0).
    Checked: the 16 flights (13 of `EMAILCAM`, `GAISAVEM`, `INCAP`, `DUR_RWY`) to their recordings' ends. Docs: `sim.md`
    "The player's aircraft".
+   **Done** (2026-12-24): the 16 agree, 15 to their recordings' ends, `DUR_RWY` to its pair's 3,583.
 2. **A track's look angles with its keys** (`sim`, `scene`): `SOS` at 2,256 (the original's elevation, this program's
    azimuth; no look record there: the grave key and the controls' bit `0x20`). Checked: `SOS` whole; x86 where the routine stands
    alone. Docs: `sim.md` "A track played", `mission.md`.
+   **Waits for step 7** (read and measured 2026-12-24): no look slip. The contact button in БВБ presses the padlock key
+   (numpad *); the padlock's choice reads the camera of the last picture and the drawn poses (predicted by the
+   picture's ms below `FM15`). At 2,256 the original's camera is of the picture before step 2,255 (two steps a picture
+   at 8 times), so it chooses no aircraft and the pan writes the look (0, 2,752); this program's picture after each
+   step turns the camera a step further, aircraft id 8 comes in the cone (cosine 14,220 against 14,188) and the
+   padlock keeps the track's look. With the recording's moments (a trial of `--clock-from` for `--play`, not kept)
+   `SOS` agrees whole, 9,261 steps: its test takes `--clock-from @reference` with step 7.
 3. **An AI wingman's wheel brakes in a formation's take-off** (`sim`): `AIRSHOW2` at 192 (the brakes let go, its AI
    flags `0x8`). Checked: `AIRSHOW2` whole; x86. Docs: `sim.md` "AI aircraft".
+   **Done** (2026-12-24): the drawing's switches. The pictures move on the switches of the AI aircraft the camera
+   draws as models (`Views::moveDrawnSwitches`); `AIRSHOW2` whole, 7,847 (no routine alone: no x86).
 4. **An AI aircraft's destroyed dive** (`sim`, mode 10): `DUR_ASHP`'s speed at 2,368, the same at both speeds in the
    original. Checked: `DUR_ASHP`, `DUR_ASHP_N1` to their cut; x86. Docs: `sim.md`, `weapons.md`.
+   **Done** (2026-12-24): below the height 0 the band of the largest speeds is negative and the words before the
+   table are read (`belowMaxSpeeds`); both to their cut, 3,754 (the routine does not stand alone: no x86).
 5. **The player at rest after its flight's end** (`sim`, `flight-model`): the step its cockpit word changes, the
    pressure per mass and the controls a step later in the original (`6DONE` 11,096, `SPEED` 14,806). Checked: `6DONE`
    whole, `SPEED` to its pair's 14,807. Docs: `sim.md` "The flight's end", `flight-model.md`.
+   **Done** (2026-12-24): the cockpit's change is the ejection; its end code ends the player's update in НАВ after the
+   navigation's step (the original's check there). `6DONE` whole, `SPEED` to 14,807 (no routine alone: no x86).
 6. **The missile of weapon type 3** (`sim`): its place a unit off (`SCRAMBLE_N1` 3,312 with the pair the same,
    `DUR_SWP` 3,381, `TB_SRUN` 15,201, `SM_MB1-0600` 5,634): read whether the seeker's sun (the picture's) or its own
    step. Checked: `SCRAMBLE_N1` whole, the others to their pairs' steps; x86. Docs: `weapons.md`.
+   **Waits for step 7** (read and measured 2026-12-24): the sun. Each is an infrared missile that took the sun
+   (`kAtSun`): it flies along the sun's direction, which the picture refreshes every 9th picture; at 8 times the
+   original draws a picture every two steps or so, headless one after each step, so the refresh comes at other steps.
+   With the recording's frames (a trial of `--clock-from` for `--play`, not kept) `SCRAMBLE`, `DUR_SWP`, `TB_SRUN` and
+   `SM_MB1-0600` agree with run a to their recordings' ends, and `SCRAMBLE` and `TB_SRUN` with run b by b's frames
+   too: their pairs part by the same refresh. At the normal speed `SCRAMBLE_N1` and `DUR_SWP_N1` still part, a step
+   later (3,313; 3,425): the original draws pictures that run no step there, which the recording does not hold, and
+   they count for the refresh. Needed: step 7's `--clock-from` for `--play` (the 8 times flights), and for the normal
+   speed a recording that holds each step's count of pictures (the harness, a new recording: Marek's yes).
 7. **The pictures' moments of a track** (`app`, `sim`, tools; the measure, no simulation change): a track replayed
    with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
-   sun, the ground point with M6e step 6, the shake) comes at the original's moments; the 11 pairs that part at 8
+   sun, the ground point with M6e step 6, the shake, the padlock's camera and the drawn poses: steps 2 and 6) comes at
+   the original's moments; the 11 pairs that part at 8
    times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
    their pairs' steps; the nine survey flights' `fc.point*` compared again (their skips gone, `decisions.md`). Docs: `app.md`, `verification.md`.
 8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where

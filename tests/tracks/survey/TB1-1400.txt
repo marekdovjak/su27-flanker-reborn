@@ -1,4 +1,4 @@
 # TB1-1400: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB/TB1-1400.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3203 of its 116257 steps.
-# First difference: the player's record at the start when no player is placed (engines, decoys, axes, the landing phase; M6g).
+# Whole to the recording's end since M6g step 1 (the player's record when no player is placed).
 args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/TB_VS_MB/TB1-1400.TRK" --steps 3203
-until 0
+until 3203

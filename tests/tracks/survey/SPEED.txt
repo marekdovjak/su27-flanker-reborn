@@ -1,4 +1,4 @@
 # SPEED: the track New missions/MISSIONS/FLYING/SPEED.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), 15133 steps.
-# First difference: the player at rest after its flight's end (its cockpit word changes): its pressure per mass and its controls a step apart (M6g).
+# The same to its pair's own first difference (14,807) since M6g step 5 (the ejection's end code ends the player's step in the navigation mode).
 args --play "New missions/MISSIONS/FLYING/SPEED.TRK"
-until 14806
+until 14807

@@ -748,6 +748,9 @@ TEST_CASE("AI combat: the player: a launch at it or at a wingman near it warned 
     for (const uint32_t clock : {127u, 128u})
     {
         world.clock = clock;
+        // (The player here is in the ground's regime in the air: each step ends its flight (2), which the frame's end
+        // clears; an end code left set would end the next step's update before its sightings.)
+        world.flightEnd = kFlightOn;
         player.step(world);
         std::array<int32_t, 3> told{};
         while (!world.messages.empty())

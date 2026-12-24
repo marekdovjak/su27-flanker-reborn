@@ -36,6 +36,68 @@ constexpr int32_t kCockpitCornerDistance = 0x43A8;
 // The status line's top: the outside views' view rectangle ends above it.
 constexpr int16_t kStatusLineTop = 0x1CD;
 
+// The world's drawing of an object (the original's SimObject_draw): the camera's distance shift, and the kinds drawn
+// nearer than kNearKinds are a dot or a glyph beyond half their distance, a model within it.
+constexpr int32_t kDrawDistanceShift = 5;
+constexpr int32_t kDrawDistanceMost = 0x7FFF;
+constexpr int32_t kNearKinds = 20000;
+
+// The camera's scale of the view's corners (Camera_prepare): the larger span's axis 1.0, the other's in proportion, the
+// depth's by the corners' distance; false when it faults (the original draws no world then).
+bool cameraScale(const ViewCorners& corners, Vector3s& scale)
+{
+    const auto magnitude = [](int32_t v) { return v < 0 ? -v : v; };
+    const auto larger = [](int32_t a, int32_t b) { return a > b ? a : b; };
+    const int32_t acrossX = larger(magnitude(corners.left), magnitude(corners.right));
+    const int32_t acrossY = larger(magnitude(corners.top), magnitude(corners.bottom));
+    int32_t smaller = 0;
+    if (acrossY > acrossX)
+    {
+        scale.x = 0x4000;
+        smaller = x86::shl(acrossX, 14);
+        scale.y = static_cast<int16_t>(x86::idiv(int64_t{smaller}, acrossY).quotient);
+    }
+    else
+    {
+        scale.y = 0x4000;
+        smaller = x86::shl(acrossY, 14);
+        const auto q = x86::idiv(int64_t{smaller}, acrossX);
+        if (q.faulted())
+        {
+            return false;
+        }
+        scale.x = static_cast<int16_t>(q.quotient);
+    }
+    const int32_t distance = corners.distance > 0 ? int32_t{corners.distance} : -1;
+    const auto depth = x86::idiv(int64_t{smaller}, distance);
+    if (depth.faulted())
+    {
+        return false;
+    }
+    scale.z = static_cast<int16_t>(depth.quotient);
+    return true;
+}
+
+} // namespace
+
+int32_t sphereInView(int32_t x, int32_t y, int32_t z, int32_t radius, int32_t scale)
+{
+    const int32_t scaled = fixed::mulShift14Wide(radius, scale);
+    if (!(x86::add(z, scaled) > 0))
+    {
+        return -1;
+    }
+    const int32_t reach = x86::add(x86::mul(radius, int32_t{3}), z);
+    const int32_t minusReach = x86::neg(reach);
+    if (!(reach > y) || !(y > minusReach) || !(reach > x) || !(x > minusReach))
+    {
+        return -1;
+    }
+    return 0;
+}
+
+namespace
+{
 // A ship's camera place: a key's step and its limit (1.14), the distance up to which the eye is kept out of the box.
 constexpr int16_t kShipPlaceStep = 0x3FF;
 constexpr int16_t kShipPlaceMost = 0x2000;
@@ -472,6 +534,10 @@ bool Views::frame(sim::World& world)
     if (current != ViewKind::Map && current != ViewKind::Clock)
     {
         worldDrawn = drawn;
+    }
+    if (worldDrawn)
+    {
+        moveDrawnSwitches(world);
     }
     int16_t& shaking = world.player.shake.pictures;
     cockpitLower = (shaking & 1) != 0;
@@ -1333,6 +1399,56 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
                                x86::sub(eye.z, watchedPose.position.z)},
                       camera.pose.axes};
     drawn = true;
+}
+
+void Views::moveDrawnSwitches(sim::World& world) const
+{
+    // The camera as the world's drawing prepares it: its scale by the corners, the world into camera space by its
+    // inverted pose (WorldDraw's Camera). The cockpit view hides its subject's own aircraft.
+    Vector3s scale;
+    if (!cameraScale(camera.corners, scale))
+    {
+        return;
+    }
+    const fixed::Pose toCamera = fixed::invertRigid(camera.pose);
+    const uint16_t hidden = current == ViewKind::Cockpit ? subject.id() : uint16_t{0};
+    const std::array<int16_t, 7>& travel = world.game.tables.switchTravel;
+    for (sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
+    {
+        sim::AiAircraft* const aircraft = world.asAiAircraft(object);
+        if (aircraft == nullptr || object->id == hidden)
+        {
+            continue;
+        }
+        const uint32_t kind = object->kind & 0x1FF;
+        if (kind >= world.game.kinds.size() || !world.game.kinds[kind].hasShape)
+        {
+            continue;
+        }
+        const data::ObjectKind& type = world.game.kinds[kind];
+        const Vector3i& at = object->drawn.position;
+        const int32_t length = fixed::approxLength3(x86::sub(camera.pose.position.x, at.x),
+                                                    x86::sub(camera.pose.position.y, at.y),
+                                                    x86::sub(camera.pose.position.z, at.z));
+        const int32_t shifted = x86::sar(length, kDrawDistanceShift);
+        const int32_t distance = shifted > kDrawDistanceMost ? kDrawDistanceMost : shifted;
+        if (type.drawDistance < distance)
+        {
+            continue;
+        }
+        Vector3i inCamera = fixed::toOuter(toCamera, at);
+        inCamera = {fixed::mulShift14Wide(inCamera.x, scale.x), fixed::mulShift14Wide(inCamera.y, scale.y),
+                    fixed::mulShift14Wide(inCamera.z, scale.z)};
+        if (sphereInView(inCamera.x, inCamera.y, inCamera.z, x86::shl(int32_t{type.radius}, 5), scale.z) < 0)
+        {
+            continue;
+        }
+        if (type.drawDistance < kNearKinds && x86::sar(int32_t{type.drawDistance}, 1) < distance)
+        {
+            continue; // a dot or a glyph: no model, no state
+        }
+        aircraft->switches.advance(world.clock, travel);
+    }
 }
 
 } // namespace reborn::scene

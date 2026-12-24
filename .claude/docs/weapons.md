@@ -190,7 +190,9 @@ at the launcher, along its aim at speed 10 or straight up at `0x3C` (guidance 4)
    line of sight's dot: its slip, kept).
 2. From step 36 (not for another computer's) the seeker by its kind: infrared (`0x411`, `0x412`): with the sun's light
    not 0 and the line of sight within cosine `0x3DD1` of the sun it takes the sun (state 1, it flies at the sun from
-   then on; the sun is the picture's, `sim.md` "What the simulation reads from the picture"); within 12 km every 16
+   then on, along the sun's direction as the picture last refreshed it, every 9th picture: so its path follows the
+   pictures' moments, `sim.md` "What the simulation reads from the picture"; **verified** 2026-12-24 by four survey
+   tracks flown with their recordings' frames, `verification.md` "M6g's survey"); within 12 km every 16
    steps (every step while the target lost its flag 1) the seeker's pick (flag 1, cone `0x3FFD`) may give another
    target. Semi-active (`0x413`) and command (`0x428`): only while the owner's radar target (`avionics.md`: the player's
    lock) is there and the owner alive; they fall through to the active's code. Active (`0x414`): beyond 15 km as those;

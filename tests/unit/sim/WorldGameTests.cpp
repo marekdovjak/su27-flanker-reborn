@@ -188,6 +188,10 @@ TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
     CHECK(tables.engineNozzles[1].x == -371);
     CHECK(tables.engineNozzles[1].y == -32);
     CHECK(tables.engineNozzles[1].z == 74);
+    // The words before an AI's largest speeds, which a height below 0 reads: the Su-27's table is the first of the
+    // run (zeros before it), the fifth type's lies after the sixth's.
+    CHECK(tables.aircraftTypes[0].ai.belowMaxSpeeds[7] == 0);
+    CHECK(tables.aircraftTypes[4].ai.belowMaxSpeeds == tables.aircraftTypes[5].ai.maxSpeeds);
     CHECK_FALSE(tables.weaponTypes[0].present);
     CHECK(tables.weaponTypes[1].present); // the gun
     CHECK(tables.weaponTypes[1].kind == 0x100u);
@@ -195,6 +199,35 @@ TEST_CASE("world (game): FSIM.LBB's tables and SHPLIB.LBB's kinds")
     CHECK(g.data.kinds[0x44].hasShape);
     CHECK((g.data.kinds[0x44].flags & 0x7FF) == 0x41F);
     MESSAGE(g.result.kindsKept, " object kinds kept");
+}
+
+TEST_CASE("world (game): the player's aircraft before a flight group places it, as the original's")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not given: the game's data are not read");
+        return;
+    }
+    Game& g = game();
+    REQUIRE(g.result.error == GameDataError::None);
+    // What the original's trace holds at every step of a track that places no player (M6g's survey, verified
+    // 2026-12-24 with the 16 such tracks).
+    auto world = std::make_unique<World>(g.data);
+    const PlayerAircraft& player = world->player;
+    CHECK_FALSE(world->playerPlaced);
+    CHECK(player.engines.state[0] == EngineState::None);
+    CHECK(player.engines.state[1] == EngineState::None);
+    CHECK(player.engines.spinning[0] == 1);
+    CHECK(player.engines.spinning[1] == 1);
+    for (const core::fixed::Vector3i& axis : player.pathFine.axis)
+    {
+        CHECK(axis.x == 0);
+        CHECK(axis.y == 0x20000);
+        CHECK(axis.z == 0);
+    }
+    CHECK(player.decoys.count == 0x20);
+    CHECK(player.decoys.nextClock == 0);
+    CHECK(player.navigation.landingPhase == 0);
 }
 
 TEST_CASE("world (game): AIR1.TRK's player on the runway, as the original places it")

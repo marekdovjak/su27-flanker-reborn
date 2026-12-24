@@ -31,6 +31,7 @@ enum class EngineState : uint8_t
     Running = 0,
     Burning = 1, // failed: hotter until it burns out
     Stopped = 2, // spinning down; restarts with fuel unless burnt out
+    None = 0xFF, // no step chosen: the player's aircraft before any flight places it (the original's none)
 };
 
 class Engines
