@@ -441,7 +441,7 @@ the split 0.
   stands where the next step puts the player and points along the next step's direction, the rest of its picture is
   the step's (`scene.md` "The radar screen", "Its camera's picture"): this program's picture of step N + 1 gives that
   box of frame N pixel for pixel in 9 of the 11 frames, 12 and 34 pixels in the other two. A matter of the time loop
-  and the drawn poses (`sim`), left for Marek; the ratchet stays 1,455.
+  and the drawn poses (`sim`), the rest of M6e step 9; the ratchet stays 1,455 until then.
 - **What a frame does not record** of its machine's run is given in the flight's file (`tests/frames/`;
   `tests/tools/FramesUntil.cmake` writes it into a copy of the recording's manifest): `random <step> <count>`, how many
   of the drawing's random numbers were drawn before that picture, `craters <heading>,...`, the headings the original's
@@ -795,7 +795,7 @@ below these flights' cockpit ratchets, and the weapons' effects are drawn by the
 lowest of the rest `CAS_1` at 1,520 (36.65 %: classic's world, the original's, a patterned grey over the whole view,
 **guess**: the smoke the cockpit is in; the modern one clear) and `GATTACK1` at 2,160 (82.17 %: a large grey polygon
 before the tower's camera that classic does not draw; **not looked into yet**). The rest of each flight waits for
-ratchets of its own (Marek).
+these causes first (the rest of M6e step 9, `roadmap-plan.md`).
 
 What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
 of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the

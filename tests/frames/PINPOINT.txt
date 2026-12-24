@@ -12,7 +12,7 @@
 # objects' vertices within a pixel (verification.md "The reference frames"). 2026-12-24, M6e step 9: the cause found,
 # the original's camera there stands at the next step's place and direction (this program's picture of step N + 1 is
 # the box of frame N, 0 pixels in 9 of the 11, 12 and 34 in two), a matter of the time loop and the drawn poses
-# (scene.md "The radar screen"), left for Marek: the ratchet stays.
+# (scene.md "The radar screen"), the rest of M6e step 9: the ratchet stays until then.
 args --play PINPOINT.TRK
 random 1440 6613
 random 1520 6663

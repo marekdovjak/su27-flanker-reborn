@@ -83,19 +83,8 @@ None.
 | 2026-12-24 | **The first version for Windows** (Marek): a step of its own after M6 (`roadmap-plan.md` R1): Windows 11 x64, the simulator without the menu, the game folder and the mission chosen in dialogs, a zip with a readme, checked on a clean Windows. M6h is not part of it. |
 | 2026-12-24 | **M6g's recordings** (Marek): the survey's 52 cut tracks stay near 150 MB a trace, one recorded further only where a fixed first difference reaches its cut; about 30 missions flown live by the original (the three `FM15` files and one of each folder of `New missions`); the 11 pairs that part at 8 times recorded again at the normal speed. |
 | 2026-12-24 | **The ground radar's point left out in nine of M6g's survey flights** (Marek): `ANTI-RAD`, `DUR_GATK`, `IRONHAND`, `KAB500`, `KH-35`, `PILOT_2`, `TB_D2_M2`, `TB_SHIPS`, `T_PINP` skip the six `fc.point*` fields from their first difference (35 to 13,528), as `T_DSHIP`'s, until M6g step 7 gives a track's replay the original's moments of the pictures; the rest of each compared to its recording's end (`KH-35` to its pair's 6,746). |
+| 2026-12-24 | **The draw pool's next item in classic smooth too** (Marek): classic smooth gives a model the words past its own from the pool's next item as classic flat and the original do (M6e step 9, `SHIP1_LIVE-ship` 366 → 9), and `smooth-SHIP1_LIVE-ship`'s fewest colours fall to the measured 183 (from 184: the dish antennae in a colour the picture has already; `scene.md` "The model's state words"). |
 
 ## Waiting for Marek
 
-- **The radar screen's camera a step ahead** (2026-12-24, M6e step 9): in `PINPOINT` the original's camera picture
-  inside the radar screen is this program's of the next step (0 pixels in 9 of 11 frames), the rest of the frame the
-  step's. Matching it means drawing that camera from the next step's player and fire control, a change in the time
-  loop and the drawn poses (`sim`); until Marek says, `PINPOINT`'s `allow-final` stays 1,455 (`scene.md` "The radar
-  screen").
-- **The draw pool's next item in classic smooth** (2026-12-24, M6e step 9): classic flat now gives a model the words
-  past its own from the pool's next item, as the original (`SHIP1_LIVE-ship` 366 → 9); classic smooth would too, but
-  then `smooth-SHIP1_LIVE-ship`'s fewest colours fall from 184 to 183 (the dish antennae in a colour the picture has
-  already), a ratchet that is only raised, so classic smooth keeps the 0s until Marek says (`scene.md` "The model's
-  state words").
-- **The modern shares after a flight's first release** (2026-12-24, M6e step 9): `CAS_1-outside`, `GATTACK1-outside`
-  and the frames past the `until`s now in `tests/modern/` fall below their flights' ratchets (smoke, a tower view's
-  ground; `verification.md` "The modern picture against classic flat"): ratchets of their own, or the cause first.
+- Nothing now (2026-12-24).

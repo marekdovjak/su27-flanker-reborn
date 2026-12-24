@@ -1191,7 +1191,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
    Its first half before step 5 (`decisions.md`), done (2026-12-22): the HUD's master modes, the helmet sight, the padlock.
    The T key's smoke ahead of the wings: done (2026-12-22): the original's own (its newest place a step ahead); classic
    keeps it, the modern picture begins a trail at its object as drawn (`render-modern.md` "Where a trail begins").
-   **Done** (2026-12-22): the rest. The modern shares after a flight's first release measured with M6e step 9 (`until` raised; `CAS_1-outside`, `GATTACK1-outside` and the later frames wait for ratchets of their own, Marek).
+   **Done** (2026-12-22): the rest. The modern shares after a flight's first release measured with M6e step 9 (`until` raised; `CAS_1-outside`, `GATTACK1-outside` and the later frames: their causes first, M6e step 9's rest).
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
@@ -1324,7 +1324,9 @@ The steps:
    time's clock, ratchet 8 / 17,162); both renderers, the mouse on the map; `Views::elsewhere` gone.
 9. **Whole frames compared** (`tests`): every `allow-final` 0 or its reason named; the attack flights past their first
    release once M6c step 5 is in. Docs: `frames.md`, `verification.md`.
-   **Done** (2026-12-24): `AIR6`, `GATTACK4`, `SHIP1_LIVE-clock` 0 / 2 and `SHIP1_LIVE-ship` 9 / 9; the 2 a panel's edge the original never draws, `PINPOINT`'s 1,455 its radar camera a step ahead (the time loop, Marek); modern `until`s past the release.
+   **In part** (2026-12-24): `AIR6`, `GATTACK4`, `SHIP1_LIVE-clock` 0 / 2, `SHIP1_LIVE-ship` 9 / 9 (classic smooth too); the 2 a panel's edge the original never draws; modern `until`s past the release.
+   **Left**: the radar screen's camera drawn from the next step's poses (`sim`, the time loop; `PINPOINT`'s 1,455 then lowered).
+   **Left**: the modern shares past the `until`s: causes first (`CAS_1-outside`, `GATTACK1-outside`, `CAS_1`'s smoke from 1,520, `GATTACK1`'s grey polygon in the tower view at 2,160).
 10. **Everywhere, and the phones' budget**, as M6c step 10.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
     pictures); left: the phones, the Mac, the Windows part's run.

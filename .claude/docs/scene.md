@@ -835,7 +835,7 @@ pixels), and the trace's `fc.direction` of step N + 1 is the one drawn. So when 
 after a step N of a track below `FM15`, its objects' state is already a step on while its drawn poses are not
 (`player.fm.old_position` of step N + 1, a quarter of it, is where frame N's cockpit camera stands but the eye's
 offset; `sim.md` "The drawn poses"): a matter of
-the time loop and the drawn poses (`sim`), not of this drawing, and not changed here (Marek).
+the time loop and the drawn poses (`sim`), not of this drawing: the rest of M6e step 9 (`roadmap-plan.md`).
 
 **The ramps remapped** (`render/classic/Shading.cpp`): while the ramps in force are not the identity table — which is
 the radar camera's case alone — a shade is scaled by its ramp's own brightness (the byte `<< 6` against `0x4000`, the
@@ -1163,8 +1163,8 @@ distance, pose and state words) or the ground's dots (their count and dots); the
 the original's), any other item's and the last item's tail read 0. The Udaloy's (`SHIP1_LIVE-ship`) two dish antennae
 do so (**verified** 2026-12-23: words past its 55 read, the picture differing whatever the unit's words; 2026-12-24,
 M6e step 9: the item after it the ground's dots, written so, its 366 pixels to 9, the rest a polygon's point by 1 as the
-two recordings disagree on too). Classic smooth keeps the 0s for now: with the tails its `SHIP1_LIVE-ship` picture has
-one colour fewer than its ratchet's 184 (`decisions.md` "Waiting for Marek").
+two recordings disagree on too). Classic smooth the same (Marek, 2026-12-24, `decisions.md`): its `SHIP1_LIVE-ship`
+picture then has a colour fewer, its ratchet 183.
 
 ## Tests
 

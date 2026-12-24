@@ -300,10 +300,7 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         }
         world_.unlink();
 
-        if (!smooth_)
-        {
-            writePoolTails(); // classic smooth keeps 0 there until Marek says (decisions.md "Waiting for Marek")
-        }
+        writePoolTails();
         result.sort = list_.sort();
         result.entries = list_.count();
         for (const DrawEntry& entry : list_.entries())
