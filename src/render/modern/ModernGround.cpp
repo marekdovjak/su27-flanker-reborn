@@ -729,7 +729,7 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
 {
     // The frame index the original's picture has under the first dot when the dots are drawn: the topmost polygon
     // there (the tiles at sea level; the meshes are drawn after the dots), else the ground's band at its elevation.
-    const uint16_t flags = snapshot.timeOfDay.cameraFlags;
+    const uint16_t flags = cameraFlags(snapshot);
     const uint16_t blockZ = data::mapBlockOf(z);
     const uint16_t blockX = data::mapBlockOf(x);
     int32_t bestRank = -1;
@@ -799,12 +799,22 @@ uint8_t ModernGround::underFirstDot(const ModernCamera& camera, const scene::Fra
     return 0;
 }
 
+uint16_t ModernGround::cameraFlags(const scene::FrameSnapshot& snapshot) const
+{
+    const uint16_t view = snapshot.timeOfDay.cameraFlags;
+    if (styleColours_ == nullptr)
+    {
+        return view;
+    }
+    return static_cast<uint16_t>(scene::kScreenCameraFlags | (view & (kFlagMeshes | kFlagMeshesFar)));
+}
+
 void ModernGround::makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot)
 {
     // The original's dots (render-classic.md "The tiles' items"): on the tiles of level 6 (1 km) near the camera
     // that the tree reaches unprojected (every tile around them no farther ahead than 1.25 of its sphere), each 24
     // points of FSIM.LBB's table (8 when the tile's centre is beyond 0x3E), a dot whose size grows as it nears.
-    if ((snapshot.timeOfDay.cameraFlags & kFlagDots) == 0)
+    if ((cameraFlags(snapshot) & kFlagDots) == 0)
     {
         return;
     }
@@ -908,7 +918,7 @@ void ModernGround::setUniforms(const ModernCamera& camera, const scene::FrameSna
     f.uniformMatrix4fv(u_.matrix, 1, kFalse, matrix.data());
     const float m = static_cast<float>(multiplier_);
     const bool smooth = look_ == Look::Smooth;
-    const uint16_t flags = snapshot.timeOfDay.cameraFlags;
+    const uint16_t flags = cameraFlags(snapshot);
     const auto capped = [&](size_t level)
     {
         const float r = m * reach_.metres[level];
@@ -1103,7 +1113,7 @@ void ModernGround::draw(const ModernCamera& camera, const scene::FrameSnapshot& 
         f.drawElements(kTriangles, static_cast<GLsizei>(dotVertices_ / 4 * 6), kUnsignedShort, nullptr);
     }
     // The meshes over it, with depth.
-    if ((snapshot.timeOfDay.cameraFlags & kFlagMeshes) != 0)
+    if ((cameraFlags(snapshot) & kFlagMeshes) != 0)
     {
         f.enable(kDepthTest);
         f.depthFunc(kLess);

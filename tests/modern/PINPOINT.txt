@@ -10,8 +10,10 @@
 # where classic has the original's coarse tiles -- so its box agrees with classic only in part, as it should.
 # M6e step 9 (2026-12-24): the frames past the first release to step 960 too; at 1,040 (the view F5) the overlay agrees
 # in 93.61 % (verification.md).
+# M6e step 9's rest (2026-12-24): the radar screen's patch over the scope's lower corners filled as the original fills
+# it (it was the box of its corners) and no dots in its camera's picture: the overlay's shares rise.
 until 1040
 agree 96.3
 average 98.0
-overlay 96.85
-overlay-average 97.6
+overlay 97.05
+overlay-average 97.8

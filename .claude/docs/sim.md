@@ -115,8 +115,8 @@ units and the AI aircraft decide (`ai.md`).
 - `tests/unit/sim/SensorsTests.cpp` — the sensors, the sides' contacts and the radar warning on tables written by the
   test (every platform); `tests/unit/fsimcode/SensorsOriginalTests.cpp` the radar's reach against the original's
   ("Tests").
-- `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played, the sound's requests and
-  the warnings, without the game (every platform).
+- `tests/unit/sim/KeysTests.cpp` — the keys, the controls, the switches' moves, a track played and written, the
+  sound's requests and the warnings, without the game (every platform).
 - `tests/unit/sim/AiAircraftTests.cpp`, `tests/unit/fsimcode/AiOriginalTests.cpp` — the AI aircraft's links and moves
   (every platform) and its routines against the original's (Windows x86); its fight's: `ai.md`.
 - `tests/unit/sim/TrailTests.cpp`, `tests/unit/fsimcode/TrailOriginalTests.cpp` — the trails and the T key's smoke
@@ -201,7 +201,8 @@ A frame runs the steps its time reaches ("The time loop"). One step:
 
 1. A track played: its records due ("A track played"; at its end nothing more of the step runs), then the pilot's six
    controls and the look angles as the records last gave them. Else, while the player's health is above 0 and it has
-   not ejected, the pilot's controls read ("The pilot's controls").
+   not ejected, the pilot's controls read ("The pilot's controls"). A track being written: the six and the look
+   angles that changed into its record (`mission.md` "Writing a track").
 2. The events due.
 3. Files above `FM12`: the 128 Hz steps due before the objects (`fmStepsDue`), each over every object with `0x4000`.
 4. Every object of the list with `0x2000` steps, from the list's head as the step began: result 1 finishes it
@@ -211,7 +212,7 @@ A frame runs the steps its time reaches ("The time loop"). One step:
 6. The finished objects removed.
 7. The messages delivered.
 8. Files below `FM15`: the older step of every object with `0x4000`.
-9. `fmStepsLeft += 8`, the clock + 1, `fmStepsDue = 8 - split`, `fmStepsLeft -= fmStepsDue`; above `FM12` the 128 Hz
+9. `fmStepsLeft += 8`, the clock + 1 (a track being written: the step's record ends), `fmStepsDue = 8 - split`, `fmStepsLeft -= fmStepsDue`; above `FM12` the 128 Hz
    steps left run now (8: the sub-steps, "The rates").
 
 The split is the frame's part of the time past its last whole step ("The time loop"), or forced (`LoadOptions::split`,
@@ -1170,7 +1171,8 @@ before), and a window's keys read before step N end a flight of N steps either w
 `parseFlightArguments` reads the command line of `reborn-headless` and of the Symbian program, the flight's part of
 `reborn`'s with its rules (`app.md` "The command line"): `--game <folder>` and one of `--play <track>` or `--mission
 <file>` (with `--steps`); `--trace`, `--steps`, `--seed`, `--split`, `--controls-from` or `--keys`, `--clock-from`,
-`--irregular-pictures` as `reborn` takes them; `--time`; `--headless` taken and ignored; `--pictures <folder>` with
+`--irregular-pictures`, `--record` (with `--mission`; `reborn-headless` writes the track straight through, the
+Symbian program refuses it) as `reborn` takes them; `--time`; `--headless` taken and ignored; `--pictures <folder>` with
 `--picture-steps <manifest>` and `--view <view>` (`outside`, `tower`, `ground`, `chase`, `ship`), which the program
 itself acts on: its pictures by `render/classic`'s `FlightPictures` (`render-classic.md` "A flight's pictures"; with
 `--time` their drawing timed) and the view's key at step 0 (`startViewKeys`: `F2@0` .. `F8@0`) put before the script's
@@ -1192,6 +1194,16 @@ the flight replays headless from its own controls (`--controls-from`, `verificat
 16,384 controls in all (more are logged and not kept: that trace does not replay). The split is forced (0 by default,
 `decisions.md`), so the steps never depend on the advances: a flight flown with a key script in the window gives the
 headless trace (`verification.md` "The independence of the simulation").
+
+**A flight written as a track** (`FlightSetup::track`, a mission flown; `mission.md` "Writing a track"): after the
+load the track's head (the mission as read, the head as applied, the game's callsign) goes into the program's sink,
+and the world's `recorder` (a `data::TrackStepWriter`) takes from then on every key `World::readKeys` hands to the key
+handler (but three the original leaves out), the controls and look angles at each step's start and each step's end; the log says
+"The track: <n> records over <m> steps". A track played, or a mission whose records run past its end, is refused (the
+log says why, exit 1). The keys are written where the original's main loop writes them, before the step they come
+before, so a window's frames without a step write the same file as their replay headless (`verification.md` "Record
+and replay"); the track played gives the flight's own trace up to its last record's step, but the pilot's own state
+the controls do not carry (`player.input.pitch_step`, the trims).
 
 What a window's keys do that their replay does not: a key read in a frame that runs no step is replayed at the loop's
 top after the step before, where it is read before the frame's end, not after it. The end code is the only state the
@@ -1244,7 +1256,7 @@ gives them).
   modes and buttons, the radar's keys, the throttle's detents, the trim keys), the keyboard's controls and the buttons
   copied each step, S and Ctrl+A on the clock's speed, the switches' moves, the aircraft's commands (the flaps, air
   brake, wheel brakes, refuelling, the autopilot's holds, the gear, the chute, the ejection), the frame's end, a track's records at their clock and its two
-  ends; the window's keys (each place's code, the extended keys, the system's keys, the Shifts let go) and a script's
+  ends; a track written (the keys but three, the controls at the step's start) and played back; the window's keys (each place's code, the extended keys, the system's keys, the Shifts let go) and a script's
   key given as the window's coming back as its code.
 - `tests/unit/sim/JoystickTests.cpp` (every platform): the calibration's file read and written, its default, `su27.ini`'s
   option; an axis's deflection on values worked out by hand (the dead zone, the ends, the squares' steps); the reader

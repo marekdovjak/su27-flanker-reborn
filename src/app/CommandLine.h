@@ -34,6 +34,9 @@ struct Options
     // --debriefing <file>: the flight's debriefing written there; empty: a window's flight writes debrf.tmp into the
     // user's folder, a headless one none.
     std::string debriefing;
+    // --record <track>: the mission flown written there as a track as the original records one (mission.md "Writing a
+    // track"); empty: in the window the settings' record says, headless none.
+    std::string record;
     std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
     // --joystick <script>: a joystick's readings (name=value@step,...: sim.md "The joystick"), the joystick that reads

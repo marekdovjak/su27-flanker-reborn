@@ -20,6 +20,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/data/TraceTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/TraceCompareTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/MissionTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/data/TrackWriterTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/MapTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/sim/GroundTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/data/SimTablesTests.cpp

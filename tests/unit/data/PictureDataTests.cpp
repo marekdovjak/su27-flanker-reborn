@@ -527,6 +527,43 @@ TEST_CASE("settings: su27.ini's object detail, only with its head, version and n
     CHECK_FALSE(readSettings({}).read);
 }
 
+TEST_CASE("settings: the player's callsign, the file's as far as it goes, else the original's Remote")
+{
+    std::array<uint8_t, 8 + kSettingsBlock + kSettingsNetwork> file{};
+    const auto put32 = [&file](size_t at, uint32_t v)
+    {
+        for (size_t i = 0; i < 4; ++i)
+        {
+            file[at + i] = static_cast<uint8_t>(v >> (8 * i));
+        }
+    };
+    const std::array<uint8_t, kCallsignSize> remote{'R', 'e', 'm', 'o', 't', 'e'};
+    CHECK(readSettings({}).callsign == remote);
+    put32(0, kSettingsMagic);
+    put32(4, kSettingsVersion);
+    constexpr size_t at = 8 + kSettingsBlock + kSettingsCallsign;
+    for (size_t i = 0; i < kCallsignSize; ++i)
+    {
+        file[at + i] = static_cast<uint8_t>('A' + i);
+    }
+    Settings s = readSettings(file);
+    CHECK(s.read);
+    for (size_t i = 0; i < kCallsignSize; ++i)
+    {
+        CHECK(s.callsign[i] == 'A' + i);
+    }
+    // Cut inside it: its first bytes the file's, the rest Remote's; not read for the rest of the settings.
+    s = readSettings(std::span<const uint8_t>(file.data(), at + 3));
+    CHECK_FALSE(s.read);
+    CHECK(s.callsign[0] == 'A');
+    CHECK(s.callsign[2] == 'C');
+    CHECK(s.callsign[3] == 'o');
+    CHECK(s.callsign[6] == 0);
+    // A wrong version: the original's own.
+    put32(4, kSettingsVersion + 1);
+    CHECK(readSettings(file).callsign == remote);
+}
+
 TEST_CASE("mirror file: the head and the spans, refused when short or empty")
 {
     // A mirror of 10 x 3 pixels at (5, -7) with two spans, its eye at (100, -20, 3) turned by 0x40 and -0x80.

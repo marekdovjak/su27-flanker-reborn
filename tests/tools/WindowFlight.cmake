@@ -11,6 +11,11 @@
 #               user's folder's Screenshots\ read back (reborn_capture_check --report: the modern picture's PNG of the
 #               window's size, classic flat's PNG its frame's picture) and the frame drawn again by frame-replay
 #               (REPLAY) the same; REPORTS of them; the trace as press's (the key reached no game)
+#   MODE record  as press, the window's flight written as a track by the setting record (SETTINGS record=on: the
+#               user's folder's tracks\<mission>-1.TRK) and the headless replay by --record: the two files the same;
+#               the track played headless (--play): the window's trace up to the track's last record's step, the heads
+#               and the keyboard's pitch step left out (mission.md "Writing a track"); and played in the window (at
+#               a display clock of 60 Hz): the same trace as headless
 #   MODE capture  the window's last picture read back through the frame presenter (--capture): every pixel the
 #               8-bit picture it was given through its palette (reborn_capture_check --frame, CHECK); then compared
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
@@ -27,7 +32,7 @@
 # as skipped. Every run has a time limit; the window closes itself after FRAMES pictures at most (--frames; also
 # --steps, Escape).
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DCHECK=<reborn_capture_check> -DTIMES_CHECK=<reborn_frame_times_check>
-#         [-DREPLAY=<frame-replay>] -DGAME=<folder> -DMODE=keys|press|report|capture -DMISSION=<file>
+#         [-DREPLAY=<frame-replay>] -DGAME=<folder> -DMODE=keys|press|report|record|capture -DMISSION=<file>
 #         "-DARGS=<the flight's arguments>" -DFRAMES=<n> [-DREPORTS=<n>]
 #         -DOUT=<folder> -DNAME=<test> ["-DTIMES=<the check's options>"] ["-DSETTINGS=<name=value,...>"]
 #         ["-DNOTE=<text>"] -P WindowFlight.cmake
@@ -196,11 +201,16 @@ if(MODE STREQUAL "capture")
   return()
 elseif(MODE STREQUAL "keys")
   set(headless_arguments ${flight_arguments})
-elseif(MODE STREQUAL "press" OR MODE STREQUAL "report")
+elseif(MODE STREQUAL "press" OR MODE STREQUAL "report" OR MODE STREQUAL "record")
   # The window's keys replayed from its trace; the seed and the split as the window's.
   set(headless_arguments ${flight_arguments} --controls-from "${window_trace}")
 else()
-  message(FATAL_ERROR "MODE must be keys, press, report or capture: '${MODE}'")
+  message(FATAL_ERROR "MODE must be keys, press, report, record or capture: '${MODE}'")
+endif()
+set(headless_track "${OUT}/${NAME}-headless.TRK")
+if(MODE STREQUAL "record")
+  file(REMOVE "${headless_track}")
+  list(APPEND headless_arguments --record "${headless_track}")
 endif()
 if(MODE STREQUAL "report")
   if(NOT "${output}${errors}" MATCHES "([0-9]+) x ([0-9]+) pixels")
@@ -252,6 +262,53 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${OUT}/${NAME}-user
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
 if(NOT result STREQUAL "0")
   message(FATAL_ERROR "The window's debriefing in its user's folder and the headless one differ: ${output}${errors}")
+endif()
+
+# The track: the window's and the headless replay's the same file; played headless, the window's flight to its last
+# record's step; played in the window, the same as headless.
+if(MODE STREQUAL "record")
+  get_filename_component(mission_name "${MISSION}" NAME_WE)
+  set(window_track "${OUT}/${NAME}-user/tracks/${mission_name}-1.TRK")
+  if(NOT EXISTS "${window_track}")
+    message(FATAL_ERROR "The window's flight wrote no track ${window_track}")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${window_track}" "${headless_track}"
+    RESULT_VARIABLE result TIMEOUT 60)
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The window's track and the headless replay's differ: ${window_track}, ${headless_track}")
+  endif()
+  set(played_trace "${OUT}/${NAME}-played.trace")
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --play "${window_track}" --headless --trace "${played_trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("The track played: ${output}${errors}")
+  if(NOT result STREQUAL "0" OR NOT "${output}${errors}" MATCHES "Played [^:]*: FM15, ([0-9]+) steps, ended by the track's end")
+    message(FATAL_ERROR "reborn --play of the window's track ended with ${result}")
+  endif()
+  set(played_steps "${CMAKE_MATCH_1}")
+  # What a track does not carry: the keyboard's pitch step (the pilot's controls are not read while it plays).
+  file(WRITE "${OUT}/${NAME}-played.noise.txt" "field player.input.pitch_step\n")
+  execute_process(COMMAND "${DIFF}" --no-heads --noise "${OUT}/${NAME}-played.noise.txt" --until ${played_steps}
+      "${window_trace}" "${played_trace}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The window's flight and its track played differ (trace-diff ${result})")
+  endif()
+  set(window_played "${OUT}/${NAME}-played-window.trace")
+  file(REMOVE "${window_played}")
+  execute_process(COMMAND "${REBORN}" --game "${GAME}" --play "${window_track}" --frames 20000 --display-clock 60
+      --trace "${window_played}" --user "${OUT}/${NAME}-user" --hidden-window
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 120)
+  message("The track played in the window: ${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "reborn's window played the track with ${result}")
+  endif()
+  execute_process(COMMAND "${DIFF}" "${played_trace}" "${window_played}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 60)
+  message("${output}${errors}")
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "The track played in the window and headless differ (trace-diff ${result})")
+  endif()
 endif()
 
 # The frame times read back.

@@ -9,6 +9,7 @@
 #include "data/MapTables.h"
 #include "data/MirrorFile.h"
 #include "data/ObjectKinds.h"
+#include "data/Settings.h"
 #include "data/Palette.h"
 #include "data/SimTables.h"
 #include "data/TimeOfDay.h"
@@ -64,6 +65,8 @@ struct GameData
     // files as the original's start loads them (scene.md "The mirrors"): none where a file cannot be had or read.
     bool mirrorsOption = false;
     std::array<std::optional<data::MirrorFile>, data::kMirrors> mirrors{};
+    // The player's callsign as su27.ini gives it (data.md "The settings"): a track recorded writes it.
+    std::array<uint8_t, data::kCallsignSize> callsign{};
     // What the picture's part of the simulation's frame reads (the time of day, the views).
     data::GamePalette palette{};
     data::TimeOfDayTables timeOfDay{};

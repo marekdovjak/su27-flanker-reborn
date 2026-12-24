@@ -26,7 +26,7 @@ constexpr int kWrongCommandLine = 2;
 constexpr int kBadFile = 3;
 
 constexpr std::string_view kUsage =
-    "Usage: trace-diff [--noise <file>] [--max <n>] [--until <step>] <A> <B>\n"
+    "Usage: trace-diff [--noise <file>] [--max <n>] [--until <step>] [--no-heads] <A> <B>\n"
     "       trace-diff --dump <trace> [--steps <first>[-[<last>]]]\n"
     "\n"
     "Compares two state traces of a flight (A, usually the reference, and B) and names the first step, object and\n"
@@ -35,6 +35,8 @@ constexpr std::string_view kUsage =
     "  --noise <file>    the flight's noise list: what two runs of the original disagree on is not compared\n"
     "  --max <n>         name up to n differences (default 1)\n"
     "  --until <step>    compare only the steps before this one (a flight that agrees so far)\n"
+    "  --no-heads        the heads' properties and scripted controls not compared (a mission flown against\n"
+    "                    its track played)\n"
     "  --dump <trace>    print the trace's head and, with --steps, its steps as text\n"
     "  --steps <a>[-<b>] the steps --dump prints; a- to the end\n"
     "  --help            this text\n"
@@ -50,6 +52,7 @@ struct Options
     std::string dump;
     uint32_t max = 1;
     uint32_t until = UINT32_MAX;
+    bool heads = true;
     bool steps = false;
     uint32_t firstStep = 0;
     uint32_t lastStep = UINT32_MAX;
@@ -98,6 +101,10 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
         if (argument == "--help" || argument == "-h")
         {
             options.help = true;
+        }
+        else if (argument == "--no-heads")
+        {
+            options.heads = false;
         }
         else if (argument == "--noise")
         {
@@ -169,9 +176,9 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     }
     if (!options.dump.empty())
     {
-        if (!files.empty() || !options.noise.empty() || options.until != UINT32_MAX)
+        if (!files.empty() || !options.noise.empty() || options.until != UINT32_MAX || !options.heads)
         {
-            return "--dump takes one trace, without --noise or --until";
+            return "--dump takes one trace, without --noise, --until or --no-heads";
         }
         return std::nullopt;
     }
@@ -575,7 +582,7 @@ int compare(const Options& options)
 
     Printer printer(options.max);
     printer.ends(a.end(), b.end());
-    const TraceComparison result = compareTraces(a, b, noise, printer, options.until);
+    const TraceComparison result = compareTraces(a, b, noise, printer, options.until, options.heads);
     if (result.differences != 0)
     {
         std::printf("They differ (%u difference%s named; --max sets how many).\n",
@@ -596,6 +603,10 @@ int compare(const Options& options)
     if (options.until != UINT32_MAX)
     {
         std::printf("; the steps from %u on not compared", static_cast<unsigned>(options.until));
+    }
+    if (!options.heads)
+    {
+        std::printf("; the heads' properties and controls not compared");
     }
     std::printf(".\n");
     return kSame;

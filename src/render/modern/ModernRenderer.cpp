@@ -630,13 +630,13 @@ void ModernRenderer::ScreenScene::drawScene()
     f.enable(kDepthTest);
     f.depthFunc(kLequal);
     f.clear(kDepthBufferBit);
-    r.ground_.setStyleColours(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
+    r.ground_.setScreenLook(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
     r.ground_.prepare(camera, snapshot_.screenCamera, snapshot_, true);
     DepthPass pass{};
     pass.nearPlane = kNear;
     pass.farPlane = kFar;
     r.ground_.draw(camera, snapshot_, pass);
-    r.ground_.setStyleColours(nullptr);
+    r.ground_.setScreenLook(nullptr);
     // Back to the overlay's own state.
     f.disable(kDepthTest);
     f.disable(kScissorTest);

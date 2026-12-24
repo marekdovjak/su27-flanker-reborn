@@ -3,6 +3,40 @@
 namespace reborn::render::modern
 {
 
+namespace
+{
+
+// A few items sorted in place (no <algorithm> in the portable libraries: architecture.md "The language and the
+// rules of the code").
+template <typename T, typename Less>
+void sortFew(T* items, size_t count, Less less)
+{
+    for (size_t i = 1; i < count; ++i)
+    {
+        const T item = items[i];
+        size_t k = i;
+        for (; k > 0 && less(item, items[k - 1]); --k)
+        {
+            items[k] = items[k - 1];
+        }
+        items[k] = item;
+    }
+}
+
+template <typename T>
+T lesser(T a, T b)
+{
+    return b < a ? b : a;
+}
+
+template <typename T>
+T greater(T a, T b)
+{
+    return a < b ? b : a;
+}
+
+} // namespace
+
 OverlayMapping overlayMapping(int32_t width, int32_t height)
 {
     OverlayMapping m;
@@ -11,6 +45,133 @@ OverlayMapping overlayMapping(int32_t width, int32_t height)
     m.scale = height > 0 ? static_cast<float>(height) / kOverlayHeight : 1.0f;
     m.left = (static_cast<float>(width) - kOverlayWidth * m.scale) * 0.5f;
     return m;
+}
+
+bool overlayBox(std::span<const scene::OverlayCorner> corners)
+{
+    if (corners.empty())
+    {
+        return false;
+    }
+    int32_t x1 = corners[0].x;
+    int32_t x2 = x1;
+    int32_t y1 = corners[0].y;
+    int32_t y2 = y1;
+    for (const scene::OverlayCorner& c : corners)
+    {
+        x1 = lesser<int32_t>(x1, c.x);
+        x2 = greater<int32_t>(x2, c.x);
+        y1 = lesser<int32_t>(y1, c.y);
+        y2 = greater<int32_t>(y2, c.y);
+    }
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        const scene::OverlayCorner& a = corners[i];
+        const scene::OverlayCorner& b = corners[(i + 1) % corners.size()];
+        if ((a.x != x1 && a.x != x2) || (a.y != y1 && a.y != y2) || (a.x != b.x && a.y != b.y))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+size_t overlayTrapezoids(std::span<const scene::OverlayCorner> corners,
+                         std::array<OverlayTrapezoid, kMaxOverlayTrapezoids>& out)
+{
+    // The sides that are not across, from their upper corner: x at the upper corner's row's middle, its change a row.
+    struct Side
+    {
+        float top = 0.0f;
+        float bottom = 0.0f;
+        float x = 0.0f;
+        float slope = 0.0f;
+        float at(float y) const
+        {
+            return x + (y - top - 0.5f) * slope;
+        }
+    };
+    constexpr size_t kMaxSides = scene::OverlayItem::kMaxCorners;
+    std::array<Side, kMaxSides> sides{};
+    size_t sideCount = 0;
+    constexpr size_t kMaxHeights = kMaxSides + kMaxSides * (kMaxSides - 1) / 2; // the corners' and the crossings'
+    std::array<float, kMaxHeights> heights{};
+    size_t heightCount = 0;
+    const size_t n = lesser(corners.size(), kMaxSides);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const scene::OverlayCorner& a = corners[i];
+        const scene::OverlayCorner& b = corners[(i + 1) % n];
+        heights[heightCount++] = static_cast<float>(a.y);
+        if (a.y == b.y)
+        {
+            continue;
+        }
+        const scene::OverlayCorner& upper = a.y < b.y ? a : b;
+        const scene::OverlayCorner& lower = a.y < b.y ? b : a;
+        Side& s = sides[sideCount++];
+        s.top = static_cast<float>(upper.y);
+        s.bottom = static_cast<float>(lower.y);
+        s.x = static_cast<float>(upper.x);
+        s.slope = static_cast<float>(lower.x - upper.x) / static_cast<float>(lower.y - upper.y);
+    }
+    // Where two sides cross between both their rows' middles, a height more: the pairs change order there. (Half a
+    // row above a side's first middle its line may cross a neighbour's that starts at the same corner: no row's span
+    // lies there.)
+    for (size_t i = 0; i < sideCount; ++i)
+    {
+        for (size_t k = i + 1; k < sideCount; ++k)
+        {
+            const Side& a = sides[i];
+            const Side& b = sides[k];
+            if (a.slope == b.slope)
+            {
+                continue;
+            }
+            // a.x + (y - a.top - 0.5) a.slope = b.x + (y - b.top - 0.5) b.slope
+            const float y = (b.x - b.slope * (b.top + 0.5f) - a.x + a.slope * (a.top + 0.5f)) / (a.slope - b.slope);
+            const float from = greater(a.top, b.top) + 0.5f;
+            const float to = lesser(a.bottom, b.bottom) - 0.5f;
+            if (y > from && y < to)
+            {
+                heights[heightCount++] = y;
+            }
+        }
+    }
+    sortFew(heights.data(), heightCount, [](float a, float b) { return a < b; });
+    size_t count = 0;
+    for (size_t h = 0; h + 1 < heightCount; ++h)
+    {
+        const float top = heights[h];
+        const float bottom = heights[h + 1];
+        if (!(bottom > top))
+        {
+            continue;
+        }
+        const float middle = (top + bottom) * 0.5f;
+        std::array<const Side*, kMaxSides> active{};
+        size_t activeCount = 0;
+        for (size_t i = 0; i < sideCount; ++i)
+        {
+            if (sides[i].top <= top && sides[i].bottom >= bottom)
+            {
+                active[activeCount++] = &sides[i];
+            }
+        }
+        sortFew(active.data(), activeCount,
+                  [&](const Side* a, const Side* b) { return a->at(middle) < b->at(middle); });
+        for (size_t i = 0; i + 1 < activeCount && count < out.size(); i += 2)
+        {
+            OverlayTrapezoid& t = out[count++];
+            t.top = top;
+            t.bottom = bottom;
+            t.leftTop = active[i]->at(top);
+            t.leftBottom = active[i]->at(bottom);
+            t.rightTop = active[i + 1]->at(top) + 1.0f;
+            t.rightBottom = active[i + 1]->at(bottom) + 1.0f;
+        }
+    }
+    return count;
 }
 
 bool noseOnOverlay(const ModernCamera& camera, const OverlayMapping& mapping, const Vec3& nose, float& x, float& y)

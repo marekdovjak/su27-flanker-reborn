@@ -97,10 +97,12 @@ public:
     // In a depth pass (its depth cleared): the ground at sea level, the dots, the meshes; `camera` the one prepared.
     void draw(const ModernCamera& camera, const scene::FrameSnapshot& snapshot, const DepthPass& pass);
 
-    // The radar screen's look: its ground styles, whose colours stand in for the view's in the palette the ground
-    // draws through, so the chunks keep the colours they were built with (render-modern.md "The radar screen"). None
-    // puts the frame's own palette back.
-    void setStyleColours(const std::array<data::GroundStyleRecord, data::kGroundStyles>* styles)
+    // The radar screen's look (render-modern.md "The radar screen"): its ground styles, whose colours stand in for
+    // the view's in the palette the ground draws through, so the chunks keep the colours they were built with; and its
+    // camera's flags, the terrain alone as the original's screen draws it (no dots, no points, no style 1 dots,
+    // every style filled), the view's meshes kept (this renderer's more detail). None puts the frame's own palette
+    // and the view's flags back.
+    void setScreenLook(const std::array<data::GroundStyleRecord, data::kGroundStyles>* styles)
     {
         styleColours_ = styles;
     }
@@ -111,6 +113,9 @@ public:
     }
 
 private:
+    // The camera's flags the ground reads: the view's, or with the screen's look the screen's (setScreenLook).
+    uint16_t cameraFlags(const scene::FrameSnapshot& snapshot) const;
+
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* styleColours_ = nullptr;
     const std::array<data::GroundStyleRecord, data::kGroundStyles>* palettesStyles_ = nullptr; // whose the texture holds
 

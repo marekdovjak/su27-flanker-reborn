@@ -26,6 +26,19 @@ struct Antenna;
 namespace reborn::scene
 {
 
+// The radar screen's camera, the same at every picture (the original's own, set once at its start; scene.md "The radar
+// screen"): the flag that says it is the screen's map (with it none of the view's: the terrain alone in its chain, no
+// dots, no shadows), its light and its sun from (0, 1, -1) normalised.
+inline constexpr uint16_t kScreenCameraFlags = 0x4000;
+inline constexpr int16_t kScreenSunLight = 0x2333;
+inline constexpr int16_t kScreenAmbient = 0x2999;
+inline constexpr core::fixed::Vector3s kScreenSunDirection = []
+{
+    core::fixed::Vector3s v{0, 1, -1};
+    core::fixed::normalize(v);
+    return v;
+}();
+
 // The most state words an object of the object list gives its model (an aircraft's).
 inline constexpr size_t kModelStateWords = 0x1C;
 // The most a ground unit gives (the original's model item has room for 128).

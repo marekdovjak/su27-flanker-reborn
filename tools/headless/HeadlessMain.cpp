@@ -523,8 +523,21 @@ int main(int argc, char** argv)
             return 1;
         }
     }
+    // The track written straight through, each record as it comes (as the original's file stream writes it).
+    std::FILE* trackFile = nullptr;
+    if (!arguments.record.empty())
+    {
+        trackFile = std::fopen(std::string(arguments.record).c_str(), "wb");
+        if (trackFile == nullptr)
+        {
+            logLine(std::string(arguments.record) + ": cannot be written");
+            return 1;
+        }
+        std::setvbuf(trackFile, nullptr, _IONBF, 0);
+    }
     FileSink sink(traceFile);
     FileSink debriefingSink(debriefingFile);
+    FileSink trackSink(trackFile);
     FolderFiles files(arguments.game);
     Host host;
     const std::string writer = std::string("reborn-headless ") + REBORN_VERSION;
@@ -555,6 +568,7 @@ int main(int argc, char** argv)
     setup.writer = writer;
     setup.trace = traceFile != nullptr ? &sink : nullptr;
     setup.debriefing = debriefingFile != nullptr ? &debriefingSink : nullptr;
+    setup.track = trackFile != nullptr ? &trackSink : nullptr;
     setup.time = arguments.time;
 
     // --pictures: the classic renderer's pictures at the manifest's steps, drawn as the reference frames are recorded
@@ -608,6 +622,19 @@ int main(int argc, char** argv)
         }
         logLine("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " +
                 std::string(arguments.pictures));
+    }
+    if (trackFile != nullptr)
+    {
+        const bool closed = std::fclose(trackFile) == 0;
+        if (outcome.exitCode == 0 && !closed)
+        {
+            logLine(std::string(arguments.record) + ": cannot be written");
+            return 1;
+        }
+        if (outcome.exitCode == 0)
+        {
+            logLine("Wrote " + std::string(arguments.record) + ": the flight as a track");
+        }
     }
     if (debriefingFile != nullptr)
     {

@@ -4,6 +4,7 @@
 
 #include "core/Random.h"
 #include "data/Mission.h"
+#include "data/TrackWriter.h"
 #include "sim/AiAircraft.h"
 #include "sim/Airfields.h"
 #include "sim/DebriefingLog.h"
@@ -312,6 +313,9 @@ public:
     SoundRequests sounds;  // what the steps ask of the sound: written only, never read by the steps
     FrameClock frameClock; // the time and the pictures' pacing: never read by the steps
     TrackPlayer track;
+    // A track being written of the flight (a mission flown; FlightSetup::track): the keys read before each step, the
+    // controls and look angles at its start, its end (mission.md "Writing a track"). None: not recorded.
+    data::TrackStepWriter* recorder = nullptr;
     // The picture's part of the simulation's frame (sim.md "What the simulation reads from the picture").
     TimeOfDay timeOfDay;
     ViewKeys* viewKeys = nullptr; // the views' keys handed on (the scene's views); none: dropped

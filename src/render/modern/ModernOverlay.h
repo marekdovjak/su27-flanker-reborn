@@ -168,6 +168,8 @@ private:
     bool scissor(const scene::OverlayItem& item);
     void drawLine(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawPolygon(const scene::OverlayItem& item);
+    void drawTrapezoids(const scene::OverlayItem& item);
+    void drawVectors(const scene::OverlayItem& item, size_t floats);
     void drawText(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawSymbol(const scene::OverlayItem& item, float shiftX, float shiftY);
     void drawPicture(const scene::OverlayItem& item);

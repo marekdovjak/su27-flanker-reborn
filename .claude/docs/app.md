@@ -27,12 +27,13 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/GameCheck.h`, `src/app/GameCheck.cpp` — reads the expected files of the game folder and compares their
   SHA-256s.
 - `src/app/Files.h`, `src/app/Files.cpp` — a name in a folder, absolute paths, whole files read and written through
-  the platform.
+  the platform, the user's folder, a track's free name in its `tracks`.
 - `src/app/ViewerPages.h`, `src/app/ViewerPages.cpp` — the data viewer's pages from the game folder.
 - `src/app/Capture.h`, `src/app/Capture.cpp` — the capture's BMP, where it goes.
 - `src/app/Display.h`, `src/app/Display.cpp` — the window with its GL functions and the frame presenter.
-- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight's files read through the platform and its setup; the flight
-  without a window, `sim`'s headless run (`sim.md` "A flight run headless").
+- `src/app/Flight.h`, `src/app/Flight.cpp` — a flight's files read through the platform and its setup, the track's
+  file written as it goes (`--record`); the flight without a window, `sim`'s headless run (`sim.md` "A flight run
+  headless").
 - `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
@@ -66,7 +67,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>] [--gl es2|core]
        [--size <w>x<h>]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
-       [--debriefing <file>]
+       [--debriefing <file>] [--record <track>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
        [--joystick <script>] [--joystick-calibration <file>] [--mirrors off|game|on] [--frames <n>]
        [--renderer modern|classic|classic-smooth] [--fullscreen] [--size <w>x<h>]
@@ -78,7 +79,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
-       [--irregular-pictures <seed>] [--trace <file>]
+       [--irregular-pictures <seed>] [--trace <file>] [--record <track>]
 both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]
        [--mirrors off|game|on]
 reborn --game <folder> (--play <track> | --mission <file>) [the headless flight's options] --pictures <folder>
@@ -140,6 +141,13 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--trace <file>`: the flight's state trace (`trace.md`) written there at the end.
 - `--debriefing <file>`: the flight's debriefing (`debriefing.md`) written there at the end. Without it a flight in the
   window writes `debrf.tmp` into the user's folder, a headless one none.
+- `--record <track>` (a mission flown, headless or in the window; else exit 2): the flight written there as a track
+  (`*.TRK`) as the original's recorder writes one (`mission.md` "Writing a track"), straight through as it goes;
+  "Wrote <path>: the flight as a track" at the end, before it "The track: <n> records over <m> steps". The path as
+  given (relative: the current folder). Without it a mission flown in the window is recorded when the setting
+  `record` is on ("The settings"). A file that cannot be made: exit 1 before the flight. Played by `--play` (in this
+  program or the original's): the flight's own trace up to its last record's step (`verification.md` "Record and
+  replay").
 - `--steps <n>`: at most n steps. A track runs to its end without it (`mission.md` "Where a track ends"); a mission
   flown with `--controls-from` as many steps as that trace has; any other mission headless needs it (a flight without
   a pilot has no end of its own); in the window a mission has no limit without it. At the limit the next step's keys
@@ -479,6 +487,7 @@ they are.
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
+| `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
 
 ### The joystick
@@ -665,7 +674,11 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   the way: the window's trace and the headless one the same), `app-window-joystick` (the same with a joystick's
   script, `--joystick`: its readings and Ctrl+C's centring in the window's trace as headless), `app-window-press` (`T_FTOFF.MIS` flown by keys given as
   the window's, `--press`: full throttle, the take-off, the gear, Shift+F, the autopilot, F2, the numpad, F1, Escape;
-  its trace replayed headless from its own controls: the same), `app-window-capture` (`T_FREEF.MIS`'s last picture
+  its trace replayed headless from its own controls: the same), `app-window-record` (the same flight with the setting
+  `record = on`: its track in the user's folder's `tracks` the same file as the headless replay's `--record`; played
+  headless the window's trace up to its last record's step, the heads and the pitch step left out; played in the
+  window at a display clock of 60 Hz the same as headless: `verification.md` "Record and replay"),
+  `app-window-capture` (`T_FREEF.MIS`'s last picture
   in classic flat (`--renderer classic`) read back through the frame presenter: every pixel the 8-bit picture it was given through its palette; against the
   headless picture of the same step only reported: the palette's fade follows the g picture by picture, `scene.md`
   "The palette", so a picture depends on the pictures before it), `app-window-f12` (`app-window-keys`' flight at a

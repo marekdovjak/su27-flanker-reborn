@@ -5,6 +5,7 @@
 
 #include "app/CommandLine.h"
 #include "data/Trace.h"
+#include "platform/Platform.h"
 #include "sim/HeadlessFlight.h"
 
 #include <map>
@@ -57,6 +58,32 @@ private:
     std::vector<uint8_t> bytes_;
 };
 
+// A track written into its file as the flight goes, each record as the original's file stream writes it (a flight
+// cut off leaves its track whole up to its last record).
+class TrackFile final : public data::TraceSink
+{
+public:
+    // The file made or emptied; false with the reason in error.
+    bool open(const std::string& path, std::string& error);
+    bool write(std::span<const uint8_t> bytes) override;
+    // The file closed; false with the reason in error when a write failed.
+    bool close(std::string& error);
+    bool isOpen() const
+    {
+        return open_;
+    }
+    const std::string& path() const
+    {
+        return path_;
+    }
+
+private:
+    platform::OutputFile file_;
+    std::string path_;
+    bool open_ = false;
+    bool failed_ = false;
+};
+
 // What a flight reads before it runs, kept while it runs (the setup's spans point into it).
 struct FlightFiles
 {
@@ -75,6 +102,7 @@ struct FlightFiles
     MemorySink trace;
     MemorySink debriefing;
     MemorySink traceHead; // a window's flight: the trace's head, written at its end
+    TrackFile track;      // the flight written as a track (--record, the settings' record)
 };
 
 // The flight's file (the path as given, else in the game folder, else in its MISSION folder), the scripted controls'
@@ -87,6 +115,11 @@ bool writeFlightTrace(const Options& options, const FlightFiles& files, uint32_t
 
 // The debriefing of the flight written into `path`; false when it cannot be (logged).
 bool writeFlightDebriefing(const std::string& path, const FlightFiles& files);
+
+// The track's file opened at `path` for the setup (sim::FlightSetup::track); false when it cannot be (logged).
+bool openFlightTrack(const std::string& path, FlightFiles& files, sim::FlightSetup& setup);
+// The track's file closed after the flight (when one was opened); false when it was not written whole (logged).
+bool closeFlightTrack(FlightFiles& files);
 
 // The flight of the options without a window; the exit code (0 run, 1 a file or the game's data that cannot be had
 // or loaded).

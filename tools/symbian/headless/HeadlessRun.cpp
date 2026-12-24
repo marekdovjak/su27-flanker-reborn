@@ -119,6 +119,11 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
         log(io, "--debriefing is not written by this program");
         return 2;
     }
+    if (!arguments.record.empty())
+    {
+        log(io, "--record is not written by this program");
+        return 2;
+    }
     const bool tracing = !arguments.trace.empty();
     if (tracing && !io.openTrace(io.context, arguments.trace.data(), static_cast<unsigned>(arguments.trace.size())))
     {

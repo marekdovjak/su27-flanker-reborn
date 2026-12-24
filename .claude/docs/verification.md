@@ -1169,6 +1169,23 @@ Escape) and replays it to the same trace (**verified** 2026-12-20, 640 steps). F
 hand". What a replay cannot give back: an ejection read before a frame's first step whose step is also a crash
 (`sim.md` "A flight in a window").
 
+**Our own flights as tracks** (M6g step 10, `mission.md` "Writing a track"): a mission flown here is written as the
+original's recorder writes a track (`--record`, the window's setting `record`) and played back by `--play`, in this
+program and in the original. A track played ends in its last record's step, which does not run, so its replay is the
+flight's steps before that one; the pilot's own state the track does not carry differs (`player.input.pitch_step`,
+the trims, as in the original), and a look turned up or down alone replays sideways (the original's slip). Checked
+(**verified** 2026-12-24):
+
+- `app-window-record`: `app-window-press`'s flight in the window with the setting `record`, its track the same file
+  as the headless replay's from its trace (`--controls-from ... --record`); played headless, the window's trace to
+  the track's last record's step (`trace-diff --no-heads`, the pitch step left out); played in the window (a display
+  clock of 60 Hz), the same trace as headless.
+- `sim-OWN_FTOFF`, `sim-OWN_FREEF` (`tests/tracks/own/`): `T_FTOFF.MIS` and `T_FREEF.MIS` flown headless by a key
+  script and written by `--record` (the file the same at every run), played by `reborn-headless` and compared with
+  the original's two runs of the same track (the developer's harness, the split forced 0, 8 times the speed;
+  `REBORN_TRACES_DIR`'s `m6g-own/` with its `README.txt`), the heads too (the same file, the same hash).
+  `OWN_FREEF` turns the cockpit's look up alone at step 900: both programs replay it sideways from 901.
+
 ## The simulation's gate
 
 Each reference flight is run by this program's simulation and compared with the original's recording (the manifest's

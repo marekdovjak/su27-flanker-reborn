@@ -85,18 +85,11 @@ struct WorldView
     bool firstStyleCleared = false;
 };
 
-// The radar screen's camera, the same at every picture (the original's Init_00483104): the terrain alone in its
-// chain, its light, its sun from (0, 1, -1) normalised and the flag that says it is the screen's map
-// (.claude/docs/scene.md "The radar screen").
-inline constexpr uint16_t kScreenCameraFlags = 0x4000;
-inline constexpr int16_t kScreenSunLight = 0x2333;
-inline constexpr int16_t kScreenAmbient = 0x2999;
-inline constexpr core::fixed::Vector3s kScreenSunDirection = []
-{
-    core::fixed::Vector3s v{0, 1, -1};
-    core::fixed::normalize(v);
-    return v;
-}();
+// The radar screen's camera, the same at every picture: scene's (FrameSnapshot.h).
+using scene::kScreenAmbient;
+using scene::kScreenCameraFlags;
+using scene::kScreenSunDirection;
+using scene::kScreenSunLight;
 
 // Where the drawing met what the original does not survive, or what this code does not draw yet; each counted, the
 // first of each kind logged.

@@ -35,6 +35,7 @@ add_executable(reborn_unit_tests
   unit/data/TraceTests.cpp
   unit/data/TraceCompareTests.cpp
   unit/data/MissionTests.cpp
+  unit/data/TrackWriterTests.cpp
   unit/data/MissionGameTests.cpp
   unit/data/MapTests.cpp
   unit/data/MapGameTests.cpp
@@ -250,6 +251,10 @@ if(TARGET trace-diff)
   trace_diff_test(head 1
     "property mode: A 'FM15', B 'FM11'.*scripted control 1: A step 16: stick.x = -200, B step 16: stick.x = -201.*field damage of another type: A i8 .1 bytes., B i16 .2 bytes.*3 differences"
     --max 5 a.trace head.trace)
+  trace_diff_test(no-heads 1 "First difference: .*field damage of another type: A i8.*They differ .1 difference named"
+    --max 5 --no-heads a.trace head.trace)
+  trace_diff_test(no-heads-same 0 "The same: 10 steps.*the heads' properties and controls not compared" --no-heads
+    a.trace same.trace)
   trace_diff_test(max 1 "They differ .3 differences" --max 3 a.trace order.trace)
   trace_diff_test(until 0 "The same: 6 steps.*the steps from 6 on not compared" --until 6 a.trace field.trace)
   trace_diff_test(until-not-enough 1 "First difference: step 6" --until 7 a.trace field.trace)
@@ -538,6 +543,22 @@ if(TARGET reborn-headless AND TARGET trace-diff)
         -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/live -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim -DDROP=1
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:" LABELS live)
+  endforeach()
+endif()
+
+# M6g step 10: this program's own flights written as tracks (tests/tracks/own/<flight>.txt: the mission flown with
+# --record, its track played) and compared with the original's recording of the same track (verification.md "Record
+# and replay"); sim- alone, not on Symbian.
+if(TARGET reborn-headless AND TARGET trace-diff)
+  file(GLOB own_tracks CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tracks/own/*.txt)
+  foreach(file IN LISTS own_tracks)
+    get_filename_component(flight "${file}" NAME_WE)
+    add_test(NAME sim-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/own -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
+    set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:")
   endforeach()
 endif()
 
@@ -902,6 +923,14 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-press -DFRAMES=300
           "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # The same flight written as a track by the setting record (mission.md "Writing a track"): the window's track
+      # and the headless replay's the same file, the track played headless the window's trace to its last record,
+      # played in the window the same as headless (verification.md "Record and replay").
+      add_test(NAME app-window-record
+        COMMAND ${window_test} -DMODE=record -DMISSION=T_FTOFF.MIS -DNAME=app-window-record -DFRAMES=300
+          "-DARGS=--seed 1234 --press ctrl@1+4,a@1,a@2,a@3,pageup@5,pageup@7,down@47+4,up@58+3,g@67,leftshift@70+3,f@71,h@80,f2@85,num4@88+2,f1@95,escape@100"
+          "-DSETTINGS=record = on"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       add_test(NAME app-window-capture
         COMMAND ${window_test} -DMODE=capture -DMISSION=T_FREEF.MIS -DNAME=app-window-capture -DFRAMES=60
           "-DARGS=--seed 1234 --renderer classic --keys H@8,Left@30+10"
@@ -937,8 +966,8 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-map -DFRAMES=2000
           "-DARGS=--seed 1234 --steps 600 --keys H@8,F10@100,F11@300,F10@400,F2@500 --mouse click@150=0/0,click@200=40/-20"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
-      set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-capture app-window-f12
-        app-window-report app-window-map
+      set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-record app-window-capture
+        app-window-f12 app-window-report app-window-map
         PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.
