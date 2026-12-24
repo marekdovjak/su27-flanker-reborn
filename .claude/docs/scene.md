@@ -44,6 +44,8 @@ layout"), the frames' file (`frames.md`).
   pan and the outside view's object, their commands, the peek, the camera of each picture; the outside camera placed
   with the mouse's look (`placeOutside`); the drawn AI aircraft's switches moved on (`moveDrawnSwitches`), the view's
   sphere test (`sphereInView`).
+- `src/scene/Mirrors.h`, `src/scene/Mirrors.cpp` — the rear-view mirrors' cameras: the eye and the corners from a
+  mirror's file, each picture's mirror cameras and the AI aircraft they draw moved on ("The mirrors").
 - `src/scene/ChaseView.cpp` — the chase view's camera and commands (members of `Views`; "The chase view").
 - `src/scene/TowerView.cpp` — the tower view's place, zoom and camera (members of `Views`; "The tower view").
 - `src/scene/MapView.cpp` — the map F10 and the clock F11 (members of `Views`): the map's commands, its camera, its
@@ -714,7 +716,7 @@ the points, cut towards 0; the ends' angle beyond them), 0 to the right, a quart
 | the flags' lamps, the ground's right lamp | on the panel | by the cockpit's flags |
 
 The clock's face on the panel is its picture's; the clock itself is a view (F11, "The map and the clock"). Between the compass and
-the first dial the original has three mirrors, shown only with its option for them (**read**; **planned**, `roadmap-plan.md` M6e step 11), and the
+the first dial the original has three mirrors, shown only with its option for them ("The mirrors"), and the
 radar screen ("The radar screen").
 
 **A needle** is a thick line (1 or 2 wide) from its start to its length along the angle, the height by the screen's
@@ -870,6 +872,44 @@ inputs carry) and `src/scene/RadarScreen.cpp`; its tables come from `FSIM.LBB` w
 the symbols. `[0]` the own aircraft, `[1..7]` a contact by its kind's low three bits, `[9]` the marker, `[0xA]` the left
 edge's mark, `[0xB]` the top edge's, `[0xC]` the current waypoint or contact, `[0xD]` an emitter, `[0xE]` a waypoint,
 `[0xF]` a waypoint of kind 3..8, `[0x10 + n]` waypoint `n`'s number.
+
+### The mirrors
+
+**Built and verified** 2026-12-24 (M6e step 11; `verification.md` "M6e step 11's references"). With the option
+"Rearview mirrors" (`su27.ini`'s block `+0x39`, `data.md` "su27.ini"; this program's `mirrors` setting and
+`--mirrors`, `app.md`, give it or override it: `World::mirrors`) the cockpit has three more items and the other set of
+pictures (`SW03` .. `SW07`, `pictures.md`; `OverlayData::load`'s `mirrors`), whose panel has the mirrors' frames.
+
+- **The files** (`data.md` "The mirrors' files"): each mirror's place on the cockpit's picture, its size, its spans,
+  its eye in the aircraft's axes (an offset, a pitch and a heading), its field's half size and whether the player's own
+  aircraft is drawn in it. In SCE 1.5 the top one (338 × 73) looks straight back and hides the player's aircraft; the
+  two side ones (131 × 297, 130 × 296) look back and out, turned by ±1,137, and show it.
+- **The choice** (`chooseMirrors`, among the instruments' choice): a mirror is shown when its box at its place is in
+  the cockpit's view (the instruments' `inView`), and takes the light, the sun and the camera's flags of the time of
+  day then; kept as the instruments are between the choices.
+- **The item** (`InstrumentDraw::draw`, after the compass): at the mirror's place, the clip narrowed to its box, a
+  `Mirror` item (`OverlayList::mirror`), whose drawing is the renderer's: the world through the mirror's camera, copied
+  through the spans. The items after it inherit what that drawing left of the drawing state (`OverlayState::inherited`:
+  the second colour, the fill mode, the pattern, the bitmap mode), as the original's mirrors leave them in the
+  software's state.
+- **The camera** (`drawMirrors`, `Mirrors.cpp`, each picture after the snapshot): only in the cockpit view F1 with
+  the cockpit shown, the player not ejected. The eye (`mirrorEye`): the axes looking back (axis 0 `-0x4000` x, axis 1
+  `-0x4000` y, axis 2 `+0x4000` z) turned by the pitch, then by the heading, at the file's offset. The pose: the
+  player's drawn pose composed with the eye, its axes 0 and 2 swapped (the picture mirrored: the original's
+  `Camera_setPose` given them the other way round). The view rectangle its own picture's (`0, 0, width, height`); the
+  corners (`mirrorCorners`) at the distance `0x43A8`, the longer side's half the file's half size, the shorter in
+  proportion and by the screen's aspect, the original's integer divisions. A mirror the choice shows is drawn
+  (`MirrorCamera::drawn`), and the AI aircraft it draws have their parts moved on, as the view's
+  (`moveDrawnSwitches`); every mirror's camera is made in the cockpit view all the same (`made`, no part moved), for a
+  renderer whose window shows more than the 4:3 view (`showMirrorsIn`: the modern cockpit's sides).
+- **The ground's first style** is drawn in the colour `0xFF` while a mirror draws when the player's drawn pose is
+  below `0x8C0` and within 96,000 of the place `(-0x173180, -0x13F880)` along x and z (the original's one place low
+  over the ground, `firstStyleCleared`); after each mirror the style's colour is the second's less one.
+- **The player's model** in a mirror is kept in the pose of its first drawing there (the original's saved parts): every
+  later picture draws it in that pose (classic, `render-classic.md` "The mirrors").
+
+How each renderer draws them: `render-classic.md` "The mirrors" (classic flat and smooth, the original's),
+`render-modern.md` "The overlay" (real mirrors at the window's resolution).
 
 ### The status line
 
@@ -1305,7 +1345,14 @@ picture then has a colour fewer, its ratchet 183.
   against its final picture, wherever the runs agree and no primitive of the radar screen lies. The slip balls are
   moved by the recording's own number of pictures. **Verified** 2026-12-22 on all 18 flights: every item the same (of
   the cockpit's AIR1 1,012, T_FTOFF_CLIMB 4,456, AIR6 5,410, CAS_1 1,208, PINPOINT 1,152) and every compared pixel the
-  same.
+  same. With the mirrors (the flights `-mirrors`, the option on): the mirrors' own primitives (`target` 0) put apart,
+  the items after them in the state they left, the mirrors' boxes left out of the pixels (their pictures are the
+  world's, compared by `frame-*`).
+- `tests/unit/fsimcode/MirrorOriginalTests.cpp` (Windows x86, with the game): the original's `Mirror_load` of the
+  game's three files and 2,000 random ones with random screen aspects (the item's place and box, the picture's row and
+  size, the eye, the corners, the view rectangle and scale the same as `mirrorEye`'s and `mirrorCorners`'), and its
+  `Mirror_draw` (the scene left out) copying a random picture through the spans from random centres and clips, 2,600
+  times: the frame the same as `copySpans`' byte for byte (**verified** 2026-12-24).
 - `tests/unit/fsimcode/InstrumentsOriginalTests.cpp` (Windows x86, with the game): the original's own instruments, made
   by its start's routines, asked whether they show and drawn over 60,000 random pans and padlocks, two random states
   each (7.0 million calls of its driver): the same, none skipped (**verified** 2026-12-22). `instrumentInputs`' reading

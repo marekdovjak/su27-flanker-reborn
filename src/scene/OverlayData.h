@@ -40,10 +40,11 @@ std::string_view overlayDataErrorText(OverlayDataError error);
 class OverlayData
 {
 public:
-    // Everything read; the cockpit's pictures added to `pictures` (mapped then, and again with its light). On an
-    // error file() names the file.
+    // Everything read; the cockpit's pictures added to `pictures` (mapped then, and again with its light): with the
+    // rear-view mirrors the set that has them (its name's last digit from 3: sw03.img .. sw07.img, the original's
+    // LoadCockpitFiles). On an error file() names the file.
     OverlayDataError load(sim::GameFiles& files, const sim::GameData& game, sim::FlightHost& host,
-                          CockpitPictures& pictures);
+                          CockpitPictures& pictures, bool mirrors = false);
     std::string_view file() const
     {
         return file_;

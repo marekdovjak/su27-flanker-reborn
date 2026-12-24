@@ -42,6 +42,8 @@ constexpr int32_t kDrawDistanceShift = 5;
 constexpr int32_t kDrawDistanceMost = 0x7FFF;
 constexpr int32_t kNearKinds = 20000;
 
+} // namespace
+
 // The camera's scale of the view's corners (Camera_prepare): the larger span's axis 1.0, the other's in proportion, the
 // depth's by the corners' distance; false when it faults (the original draws no world then).
 bool cameraScale(const ViewCorners& corners, Vector3s& scale)
@@ -77,8 +79,6 @@ bool cameraScale(const ViewCorners& corners, Vector3s& scale)
     scale.z = static_cast<int16_t>(depth.quotient);
     return true;
 }
-
-} // namespace
 
 int32_t sphereInView(int32_t x, int32_t y, int32_t z, int32_t radius, int32_t scale)
 {
@@ -1403,15 +1403,21 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
 
 void Views::moveDrawnSwitches(sim::World& world) const
 {
+    // The cockpit view hides its subject's own aircraft.
+    scene::moveDrawnSwitches(world, camera.pose, camera.corners,
+                             current == ViewKind::Cockpit ? subject.id() : uint16_t{0});
+}
+
+void moveDrawnSwitches(sim::World& world, const fixed::Pose& pose, const ViewCorners& corners, uint16_t hidden)
+{
     // The camera as the world's drawing prepares it: its scale by the corners, the world into camera space by its
-    // inverted pose (WorldDraw's Camera). The cockpit view hides its subject's own aircraft.
+    // inverted pose (WorldDraw's Camera).
     Vector3s scale;
-    if (!cameraScale(camera.corners, scale))
+    if (!cameraScale(corners, scale))
     {
         return;
     }
-    const fixed::Pose toCamera = fixed::invertRigid(camera.pose);
-    const uint16_t hidden = current == ViewKind::Cockpit ? subject.id() : uint16_t{0};
+    const fixed::Pose toCamera = fixed::invertRigid(pose);
     const std::array<int16_t, 7>& travel = world.game.tables.switchTravel;
     for (sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
@@ -1427,9 +1433,8 @@ void Views::moveDrawnSwitches(sim::World& world) const
         }
         const data::ObjectKind& type = world.game.kinds[kind];
         const Vector3i& at = object->drawn.position;
-        const int32_t length = fixed::approxLength3(x86::sub(camera.pose.position.x, at.x),
-                                                    x86::sub(camera.pose.position.y, at.y),
-                                                    x86::sub(camera.pose.position.z, at.z));
+        const int32_t length = fixed::approxLength3(x86::sub(pose.position.x, at.x), x86::sub(pose.position.y, at.y),
+                                                    x86::sub(pose.position.z, at.z));
         const int32_t shifted = x86::sar(length, kDrawDistanceShift);
         const int32_t distance = shifted > kDrawDistanceMost ? kDrawDistanceMost : shifted;
         if (type.drawDistance < distance)

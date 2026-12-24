@@ -8,6 +8,7 @@
 #pragma once
 
 #include "data/Frame.h"
+#include "scene/InstrumentInputs.h"
 #include "scene/OutsideLook.h"
 #include "scene/Views.h"
 #include "sim/HeadlessFlight.h"
@@ -38,6 +39,7 @@ struct FrameSnapshot;
 class OverlayData;
 class OverlayList;
 struct OverlayState;
+struct OverlayItem;
 class TerrainBlocks;
 } // namespace reborn::scene
 
@@ -308,6 +310,17 @@ private:
     void worldViewOf(WorldView& view) const;
     // The radar screen's camera picture, drawn where the overlay's marker stands.
     void drawScreenCamera(Rasteriser& raster, PaintDriver driver);
+    // A rear-view mirror's picture where the overlay's item stands (scene.md "The mirrors"): the world through its
+    // camera into its own picture, its primitives handed to the sink (when there is one) as drawn into another
+    // buffer, then copied through its spans into the frame within the item's clip. Returned: the drawing state its
+    // world left (the item's where it drew nothing), which the items after it inherit.
+    scene::OverlayState drawMirror(Rasteriser& raster, const scene::OverlayItem& item, PaintDriver driver,
+                                   PrimitiveSink* sink);
+    // The world of a mirror through its camera into its picture (the target, the centre and the clip set first).
+    void drawMirrorWorld(Rasteriser& raster, size_t index, PaintDriver driver, PrimitiveSink* sink);
+    // A picture not drawn: each mirror it draws that shows the player and has not yet kept the player's model's pose
+    // keeps it now (its picture drawn for that alone, the drawing's random numbers as they were).
+    void keepMirrorPoses();
     template <typename T, typename... Arguments>
     T* make(Arguments&&... arguments);
     template <typename T>
@@ -347,10 +360,15 @@ private:
     size_t madeCount_ = 0;
 
     std::span<uint8_t> sun_;
-    std::span<uint8_t> target_;                              // the final picture
-    std::span<uint8_t> world_;                               // the 3D world's picture
-    std::span<uint8_t> background_;                          // the map's or the clock's kept picture
-    std::span<uint8_t> smoothFrame_;                         // the smooth driver's 8-bit frame
+    std::span<uint8_t> target_;      // the final picture
+    std::span<uint8_t> world_;       // the 3D world's picture
+    std::span<uint8_t> background_;  // the map's or the clock's kept picture
+    std::span<uint8_t> smoothFrame_; // the smooth driver's 8-bit frame
+    // The rear-view mirrors' own pictures (their files' rows rounded up to 4), and the pose of the player's model in
+    // each one's camera as its first drawing of it left it (the original's mirror parts).
+    std::array<std::span<uint8_t>, scene::kCockpitMirrors> mirrorPictures_{};
+    std::array<core::fixed::Pose, scene::kCockpitMirrors> mirrorPlayerPose_{};
+    std::array<bool, scene::kCockpitMirrors> mirrorPoseKept_{};
     scene::ViewKind backgroundView_ = scene::ViewKind::None; // whose it is (None: neither)
     uint32_t backgroundVersion_ = 0;
     std::span<uint8_t> frameBytes_;

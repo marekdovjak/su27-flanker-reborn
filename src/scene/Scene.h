@@ -84,6 +84,7 @@ public:
 
 private:
     FrameSnapshot* snapshot_ = nullptr;
+    MirrorCameras mirrors_{}; // without a snapshot
     uint32_t loadClock_ = 0;
 };
 

@@ -23,6 +23,8 @@ constexpr uint16_t kFlagMeshes = 0x1000;
 constexpr uint16_t kFlagMeshesFar = 0x2000;
 constexpr uint16_t kFlagRadarMap = 0x4000;
 constexpr uint16_t kFlagMapView = 0x8000;
+// The ground polygons' first style's colour while a mirror draws near the place its camera gives (WorldView).
+constexpr uint8_t kClearedStyleColour = 0xFF;
 
 // The draw list's depths of the world's fixed items.
 constexpr int32_t kDepthGroundBand = 0x7FFE;
@@ -271,6 +273,11 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         tables_.colourRamps = tables_.radarColourRamps;
         tables_.rampsRemapped = true;
     }
+    // A mirror near one place low over the ground: the first style's colour 0xFF while it draws (the original's).
+    if (view.firstStyleCleared)
+    {
+        tables_.groundStyles[0].colour = kClearedStyleColour;
+    }
     if (visible)
     {
         result.drawn = true;
@@ -311,6 +318,12 @@ WorldDrawResult WorldDraw::draw(const WorldView& view, Painter& painter)
         painter_ = nullptr;
         list_.end();
         camera_.endScene(root_);
+    }
+    // After a mirror's drawing the first style's colour is the second's less one, as the original writes it (in SCE
+    // 1.5 the colour it had).
+    if (view.kept != nullptr)
+    {
+        tables_.groundStyles[0].colour = static_cast<uint8_t>(tables_.groundStyles[1].colour - 1);
     }
     if (radarMap)
     {

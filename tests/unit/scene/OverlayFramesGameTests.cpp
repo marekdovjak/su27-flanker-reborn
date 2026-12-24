@@ -382,7 +382,8 @@ public:
 
     void firstPicture(sim::World& world) override
     {
-        const scene::OverlayDataError error = data_->load(files_, world.game, host_, scene_.cockpitPictures);
+        const scene::OverlayDataError error =
+            data_->load(files_, world.game, host_, scene_.cockpitPictures, world.mirrors);
         if (error != scene::OverlayDataError::None)
         {
             result_.error = std::string(scene::overlayDataErrorText(error)) + ": " + std::string(data_->file());
@@ -581,6 +582,7 @@ private:
         // narrowed clip (a pixel short of the screen's box each way). The screen's own items are compared.
         std::vector<data::FrameItem> items;
         std::vector<data::FrameItem> screen;
+        std::vector<data::FrameItem> mirrors; // the mirrors' worlds, drawn into their own pictures (target 0)
         std::optional<std::pair<int64_t, int64_t>> offset; // the cockpit picture's
         data::FrameItemCursor cursor = theirs.items();
         data::FrameItem item;
@@ -594,6 +596,11 @@ private:
             // The kept pictures copied and the faces stamped are the picture's, not the overlay's (the final
             // pictures compare them, tests/frames).
             const std::string& kindName = fields.kind(item);
+            if (fields.get(item, "target").value_or(1) == 0)
+            {
+                mirrors.push_back(item);
+                continue;
+            }
             if (kindName == "frame.restore" || kindName == "frame.clear" || kindName == "stamp")
             {
                 if (kindName == "stamp")
@@ -615,11 +622,17 @@ private:
         }
         const scene::OverlayList& ours = *overlay_;
 
-        // Our items but the radar screen's camera marker, which draws no primitive of its own (its camera's are the
-        // reference's `screen`, left out above).
+        // Our items but the radar screen's camera marker and the mirrors', which draw no primitive of their own (their
+        // cameras' are the reference's `screen` and `mirrors`, left out above).
         std::vector<const scene::OverlayItem*> drawn;
+        std::vector<const scene::OverlayItem*> mirrorItems;
         for (size_t i = 0; i < ours.count(); ++i)
         {
+            if (ours.item(i).kind == scene::OverlayKind::Mirror)
+            {
+                mirrorItems.push_back(&ours.item(i));
+                continue;
+            }
             if (ours.item(i).kind == scene::OverlayKind::Scene)
             {
                 continue;
@@ -657,6 +670,34 @@ private:
             else
             {
                 std::map<std::string, int64_t> mine = ourFields(o, *data_);
+                // What a mirror's world left of the drawing state, for the fields the item inherits from it (scene.md
+                // "The mirrors"): its last polygon's second colour, fill and pattern, its last bitmap mode.
+                for (const data::FrameItem& m : mirrors)
+                {
+                    if (m.index > t.index)
+                    {
+                        break;
+                    }
+                    const uint8_t inherited = o.state.inherited;
+                    const bool polygon = fields.kind(m) == "polygon";
+                    const auto take = [&](uint8_t bit, const char* field, int64_t value)
+                    {
+                        if ((inherited & bit) != 0 && mine.count(field) != 0)
+                        {
+                            mine[field] = value;
+                        }
+                    };
+                    if (polygon)
+                    {
+                        take(scene::kInheritedColour2, "colour2", fields.get(m, "colour2").value_or(0));
+                        take(scene::kInheritedFill, "fill", fields.get(m, "fill").value_or(0));
+                        take(scene::kInheritedPattern, "pattern", static_cast<int64_t>(fields.bits(m, "pattern")));
+                    }
+                    else if (const std::optional<int64_t> mode = fields.get(m, "bitmap_mode"))
+                    {
+                        take(scene::kInheritedBitmapMode, "bitmap_mode", *mode);
+                    }
+                }
                 if (screenPattern && mine.count("pattern") != 0)
                 {
                     mine["pattern"] = *screenPattern;
@@ -749,8 +790,20 @@ private:
         raster.setTarget({target.data(), static_cast<uint32_t>(target.size()), static_cast<uint16_t>(width)});
         render::classic::drawOverlay(raster, ours);
 
-        // The camera picture's pixels left out: its lines and polygons drawn into a mask, the boxes of the rest.
+        // The camera picture's pixels left out: its lines and polygons drawn into a mask, the boxes of the rest; the
+        // mirrors' boxes within their clips (their pictures copied there).
         std::vector<uint8_t> mask(target.size(), 0);
+        for (const scene::OverlayItem* m : mirrorItems)
+        {
+            const scene::OverlayClip& clip = m->state.clip;
+            for (int64_t y = clip.y1 < 0 ? 0 : clip.y1; y <= clip.y2 && y < int64_t{height}; ++y)
+            {
+                for (int64_t x = clip.x1 < 0 ? 0 : clip.x1; x <= clip.x2 && x < int64_t{width}; ++x)
+                {
+                    mask[static_cast<size_t>(y) * width + static_cast<size_t>(x)] = 1;
+                }
+            }
+        }
         if (cockpit)
         {
             render::classic::Rasteriser masker;
@@ -907,6 +960,7 @@ FlightResult runOne(const FlightLine& line, const std::filesystem::path& framesF
     setup.writer = "reborn-tests 1";
     setup.pictures = &pictures;
     setup.drawnPrediction = false;
+    setup.mirrors = reborn::test::mirrorsFlight(line.name) ? sim::MirrorsUse::On : sim::MirrorsUse::Off;
     const sim::FlightOutcome outcome = sim::runFlight(files, setup, host);
     if (outcome.exitCode != 0)
     {

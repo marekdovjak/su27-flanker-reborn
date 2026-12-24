@@ -125,7 +125,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   set(fsimcode_ai Ai AiOrders Joystick)
   set(fsimcode_ai-combat AiCombat AiAttack RadarScreen)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
-  set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
+  set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay Mirror)
   set(fsimcode_math FixedMath RandomPose Ground Trail Smooth Convex)
   set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
@@ -427,7 +427,8 @@ if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6 AIR6-outside AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside
       CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship
-      SHIP1_LIVE-map SHIP1_LIVE-clock S_LEAD_LIVE-outside)
+      SHIP1_LIVE-map SHIP1_LIVE-clock S_LEAD_LIVE-outside T_FREEF_TURNS-mirrors T_FTOFF_CLIMB-mirrors
+      T_FREEF_TURNS-mirrors-straight AIR1-mirrors-straight CAS_1-mirrors-straight)
     add_test(NAME reference-frames-${flight}
       COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:frame-diff> "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ReferenceFrames.cmake)
@@ -567,12 +568,15 @@ endif()
 # references"). M6c's (CAS_1, GATTACK1, PINPOINT and their outside views) from M6c step 9 (what their files
 # say, tools/FramesUntil.cmake; verification.md "M6c's references"). M6e step 7's views (GATTACK4 in its own views,
 # SHIP1_LIVE-ship in F8) from their recording, step 8's (SHIP1_LIVE-map in the map F10, SHIP1_LIVE-clock in the clock
-# F11) from theirs; M6b step 10's (S_LEAD_LIVE-outside, the wingmen's radio) from its.
+# F11) from theirs; M6b step 10's (S_LEAD_LIVE-outside, the wingmen's radio) from its; M6e step 11's (the rear-view
+# mirrors on: T_FREEF_TURNS-mirrors and T_FTOFF_CLIMB-mirrors panned to them, the -straight ones looking ahead) from
+# theirs.
 if(TARGET frame-diff)
   foreach(flight AIR1 AIR1-outside T_FTOFF_CLIMB T_FTOFF_CLIMB-outside T_FREEF_TURNS T_FREEF_TURNS-outside
       AIR6_ROUTE AIR6_ROUTE-outside KVOTCHUR_TURNS KVOTCHUR_TURNS-outside AIR6 AIR6-outside
       CAS_1 CAS_1-outside GATTACK1 GATTACK1-outside PINPOINT PINPOINT-outside GATTACK4 SHIP1_LIVE-ship
-      SHIP1_LIVE-map SHIP1_LIVE-clock S_LEAD_LIVE-outside)
+      SHIP1_LIVE-map SHIP1_LIVE-clock S_LEAD_LIVE-outside T_FREEF_TURNS-mirrors T_FTOFF_CLIMB-mirrors
+      T_FREEF_TURNS-mirrors-straight AIR1-mirrors-straight CAS_1-mirrors-straight)
     if(TARGET reborn-headless)
       add_test(NAME frame-${flight}
         COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:frame-diff>
@@ -638,6 +642,8 @@ if(TARGET reborn-headless)
   set_tests_properties(headless-mission-no-steps PROPERTIES PASS_REGULAR_EXPRESSION "--mission needs --steps")
   add_test(NAME headless-rates-wrong COMMAND reborn-headless --game . --mission A.MIS --steps 1 --rates 128+64)
   set_tests_properties(headless-rates-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--rates takes 128\\+16")
+  add_test(NAME headless-mirrors-wrong COMMAND reborn-headless --game . --mission A.MIS --steps 1 --mirrors sometimes)
+  set_tests_properties(headless-mirrors-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--mirrors takes off, game or on")
   add_test(NAME headless-missing COMMAND reborn-headless --game ${CMAKE_CURRENT_SOURCE_DIR} --play NO_SUCH.TRK)
   set_tests_properties(headless-missing PROPERTIES
     PASS_REGULAR_EXPRESSION "NO_SUCH.TRK: cannot be read in the current folder")
@@ -689,6 +695,9 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-rates-wrong
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --rates 64+64)
   set_tests_properties(app-rates-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--rates takes 128\\+16")
+  add_test(NAME app-mirrors-wrong
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --mirrors sometimes)
+  set_tests_properties(app-mirrors-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--mirrors takes off, game or on")
   add_test(NAME app-pacing-headless
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --frame-pacing original)
   set_tests_properties(app-pacing-headless PROPERTIES PASS_REGULAR_EXPRESSION "--frame-pacing needs a flight in the window")

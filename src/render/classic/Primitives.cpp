@@ -140,6 +140,7 @@ Primitive Painter::state(PrimitiveKind kind) const
 {
     Primitive p;
     p.kind = kind;
+    p.target = target_;
     p.centreX = raster_.viewCentreX();
     p.centreY = raster_.viewCentreY();
     p.clip = raster_.clipRect();
@@ -606,6 +607,8 @@ Primitive overlayPrimitive(const scene::OverlayItem& item, std::array<Corner, sc
         break;
     case scene::OverlayKind::Scene:
         break; // the radar screen's camera picture: its own primitives are recorded, not this marker
+    case scene::OverlayKind::Mirror:
+        break; // a mirror's picture: its own primitives are recorded, not this marker
     }
     return p;
 }
@@ -629,7 +632,7 @@ bool framePrimitiveRecord(const Primitive& primitive, data::FrameValues& record,
         return false;
     }
     const auto set = [&record](size_t field, int64_t value) { record.setInt(field, value); };
-    set(0, 1);
+    set(0, primitive.target);
     set(1, primitive.centreX);
     set(2, primitive.centreY);
     set(3, primitive.clip.x1);

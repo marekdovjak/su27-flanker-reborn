@@ -1128,6 +1128,7 @@ bool FlightRun::open()
         return false;
     }
     world.joystick = p.joystick;
+    world.mirrors = setup.mirrors == MirrorsUse::On || (setup.mirrors == MirrorsUse::Game && p.game->mirrorsOption);
     world.input.joystick = !p.joystickReadings.empty() ? startReading(p.joystickReadings) : setup.windowJoystickStart;
     p.result = world.load(*p.mission, load);
     if (p.result.error != LoadError::None)
@@ -1726,6 +1727,18 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
             }
             continue;
         }
+        if (word == "--mirrors")
+        {
+            if (i + 1 >= words.size())
+            {
+                return {"a value is missing after ", word};
+            }
+            if (!mirrorsUseOf(words[++i], arguments.mirrors))
+            {
+                return {"--mirrors takes off, game or on: ", words[i]};
+            }
+            continue;
+        }
         if (word == "--view")
         {
             if (i + 1 >= words.size())
@@ -1886,6 +1899,33 @@ std::string_view startViewKeys(std::string_view view)
     return {};
 }
 
+std::string_view mirrorsUseName(MirrorsUse use)
+{
+    switch (use)
+    {
+    case MirrorsUse::Off:
+        return "off";
+    case MirrorsUse::Game:
+        return "game";
+    case MirrorsUse::On:
+        return "on";
+    }
+    return "game";
+}
+
+bool mirrorsUseOf(std::string_view word, MirrorsUse& use)
+{
+    for (const MirrorsUse candidate : {MirrorsUse::Off, MirrorsUse::Game, MirrorsUse::On})
+    {
+        if (word == mirrorsUseName(candidate))
+        {
+            use = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string_view flightArgumentsUsage()
 {
     return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--time]\n"
@@ -1893,7 +1933,7 @@ std::string_view flightArgumentsUsage()
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
            "    [--trace <file>] [--time]\n"
            "both also [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]\n"
-           "    [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]]\n"
+           "    [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]] [--mirrors <use>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
            "  --play <track>    a track played (a path, or a name in the game folder or its MISSION folder)\n"
            "  --mission <file>  a mission flown (found as --play's track)\n"
@@ -1914,6 +1954,7 @@ std::string_view flightArgumentsUsage()
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     the view from the first step: outside (F2), tower (F3), ground (F4), chase (F6),\n"
            "                    ship (F8)\n"
+           "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says, default) or on\n"
            "  --rates <p>+<w>   the player's and the world's steps a second: 128+16 (the original's, default),\n"
            "                    128+128 or 256+256; for measurements: the per-step quantities are not scaled\n"
            "  --headless        taken and ignored, as reborn's command line has it\n";

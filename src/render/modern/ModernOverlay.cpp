@@ -687,6 +687,13 @@ void ModernOverlay::drawItem(const scene::OverlayItem& item, float shiftX, float
             scene_->drawScene();
         }
         break;
+    case scene::OverlayKind::Mirror:
+        // A mirror's picture, over the items drawn so far and under those that follow.
+        if (scene_ != nullptr)
+        {
+            scene_->drawMirror(item);
+        }
+        break;
     }
 }
 
@@ -1019,6 +1026,9 @@ void ModernOverlay::makeSideInstruments(const scene::CockpitRecord& record, cons
     side_->setClip(scene::widenedClip(record.instrumentsState.clip, extra));
     scene::InstrumentState kept = record.instruments;
     scene::chooseInstruments(side_->state(), record.padlock, kept);
+    // The mirrors too in the widened clip (the list's own instruments are not drawn with the sides): those in the
+    // cockpit's sides shown as well.
+    scene::showMirrorsIn(side_->state(), kept);
     scene::drawInstruments(*side_, data, record.attitudeTape, record.inputs, record.lookAway, *record.trig,
                            scene::SlipBalls::Stay, kept);
 }

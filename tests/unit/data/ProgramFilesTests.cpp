@@ -411,6 +411,32 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(problems[0].reason == std::string_view("outside-turn takes 10 to 1440 degrees"));
 }
 
+TEST_CASE("program settings: the rear-view mirrors, as the game says by default")
+{
+    const ProgramSettings defaults;
+    CHECK(defaults.mirrors == MirrorsSetting::Game);
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# mirrors = game\n") == 1);
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 8> problems{};
+    CHECK(readProgramSettings("mirrors = ON\n", settings, problems) == 0);
+    CHECK(settings.mirrors == MirrorsSetting::On);
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    const std::string_view own(out.data(), ownLength);
+    CHECK(countOf(own, "\nmirrors = on\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(own, back, problems) == 0);
+    CHECK(back == settings);
+    CHECK(readProgramSettings("mirrors = off\n", back, problems) == 0);
+    CHECK(back.mirrors == MirrorsSetting::Off);
+    CHECK(readProgramSettings("mirrors = sometimes\n", back, problems) == 1);
+    CHECK(back.mirrors == MirrorsSetting::Off);
+    CHECK(problems[0].reason == std::string_view("mirrors takes off, game or on"));
+}
+
 TEST_CASE("program settings: the joystick, whether it flies and its axes")
 {
     const ProgramSettings defaults;

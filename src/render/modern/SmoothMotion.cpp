@@ -518,6 +518,36 @@ void SmoothMotion::composeCamera(const scene::FrameSnapshot& snapshot)
     }
 }
 
+bool SmoothMotion::subjectCamera(const scene::FrameSnapshot& snapshot, const scene::CameraSubject& subject,
+                                 sm::SmoothPose& out) const
+{
+    if (!report_.smoothed || subject.id == 0 || !subject.turnsWithIt)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < snapshot.objectCount && i < poseCount_; ++i)
+    {
+        if (snapshot.objects[i].id != subject.id)
+        {
+            continue;
+        }
+        const sm::SmoothPose& s = poses_[i];
+        const sm::Vec3d offset = positionOf(subject.offset);
+        const sm::Axes3d look = axesOf(subject.look);
+        out.position = s.position + offset.x * s.axes[0] + offset.y * s.axes[1] + offset.z * s.axes[2];
+        for (size_t k = 0; k < 3; ++k)
+        {
+            out.axes[k] = look[k].x * s.axes[0] + look[k].y * s.axes[1] + look[k].z * s.axes[2];
+        }
+        if (!sm::quatFromAxes(out.axes, out.orientation))
+        {
+            out.orientation = sm::Quat{};
+        }
+        return true;
+    }
+    return false;
+}
+
 void SmoothMotion::turnToLook(const scene::FrameSnapshot& snapshot)
 {
     const scene::OutsidePlacement& placed = snapshot.camera.outside;

@@ -7,6 +7,7 @@
 #include "core/Types.h"
 #include "data/Frame.h"
 #include "data/Palette.h"
+#include "scene/Mirrors.h"
 #include "scene/Views.h"
 #include "sim/TimeOfDay.h"
 
@@ -166,6 +167,8 @@ struct FrameSnapshot
     ViewCamera screenCamera{};
     core::fixed::Vector3i screenCentre{};
     int16_t screenDistanceShift = 0;
+    // The rear-view mirrors this picture draws (scene.md "The mirrors"), each through its own camera.
+    MirrorCameras mirrors{};
     int32_t eyeHeight = 0;
     int16_t fadeTarget = 0;
     int32_t glare = 0;

@@ -4,6 +4,7 @@
 // ground point).
 #pragma once
 
+#include "scene/Mirrors.h"
 #include "scene/Overlay2D.h"
 #include "scene/Views.h"
 #include "sim/HeadlessFlight.h"
@@ -21,6 +22,8 @@ public:
     Views views;
     // The cockpit's items as last chosen: only the radar screen's choice is read (nothing is drawn).
     CockpitShown shown;
+    // The mirrors drawn: what their drawing leaves the AI aircraft in their view.
+    MirrorCameras mirrors{};
 };
 
 } // namespace reborn::scene

@@ -392,6 +392,13 @@ int runWindowFlight(const Options& options)
     const bool scripted = !options.keys.empty() || !options.controlsFrom.empty() || !options.press.empty() ||
                           !options.joystick.empty() || !options.mouse.empty();
     platform::JoystickState joystickNow;
+    // The mirrors: --mirrors' (readFlightFiles), else the settings'.
+    if (options.mirrors.empty())
+    {
+        setup.mirrors = settings.mirrors == data::MirrorsSetting::Off    ? sim::MirrorsUse::Off
+                        : settings.mirrors == data::MirrorsSetting::Game ? sim::MirrorsUse::Game
+                                                                         : sim::MirrorsUse::On;
+    }
     setup.joystickUse = settings.joystick == data::JoystickSetting::Off    ? sim::JoystickUse::Off
                         : settings.joystick == data::JoystickSetting::Game ? sim::JoystickUse::Game
                                                                            : sim::JoystickUse::On;

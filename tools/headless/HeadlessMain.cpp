@@ -531,6 +531,7 @@ int main(int argc, char** argv)
                                       : std::string(arguments.viewKeys) + "," + std::string(arguments.keys));
     setup.keys = keys;
     setup.joystick = arguments.joystick;
+    setup.mirrors = arguments.mirrors;
     setup.joystickCalibrationPath = arguments.joystickCalibration;
     setup.joystickCalibration = joystickCalibration;
     setup.clockPath = arguments.clockFrom;

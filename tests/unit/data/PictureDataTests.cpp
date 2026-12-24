@@ -2,6 +2,7 @@
 // FSIM.LBB has them), the time of day's choices of keys and flags, a key's file, the HUD's layout written here, whole
 // and damaged; every platform. The player's own files: PictureDataGameTests.cpp (the desktop, with the game).
 #include "data/HudLayout.h"
+#include "data/MirrorFile.h"
 #include "data/PictureTables.h"
 #include "data/Settings.h"
 #include "data/TimeOfDay.h"
@@ -511,6 +512,10 @@ TEST_CASE("settings: su27.ini's object detail, only with its head, version and n
     Settings s = readSettings(file);
     CHECK(s.read);
     CHECK(s.objectDetail == 2);
+    CHECK_FALSE(s.mirrors);
+    file[8 + kSettingsMirrors] = 1;
+    CHECK(readSettings(file).mirrors);
+    file[8 + kSettingsMirrors] = 0;
     // The sides' colours are not needed; the network settings are.
     CHECK(readSettings(std::span<const uint8_t>(file.data(), 8 + kSettingsBlock + kSettingsNetwork)).read);
     CHECK_FALSE(readSettings(std::span<const uint8_t>(file.data(), 8 + kSettingsBlock + kSettingsNetwork - 1)).read);
@@ -520,4 +525,46 @@ TEST_CASE("settings: su27.ini's object detail, only with its head, version and n
     file[0] = 's';
     CHECK_FALSE(readSettings(file).read);
     CHECK_FALSE(readSettings({}).read);
+}
+
+TEST_CASE("mirror file: the head and the spans, refused when short or empty")
+{
+    // A mirror of 10 x 3 pixels at (5, -7) with two spans, its eye at (100, -20, 3) turned by 0x40 and -0x80.
+    const std::array<int16_t, 13 + 6> words{5, -7, 10, 3, 2, 100, -20, 3, 0x40, -0x80, 77, 5000, 1, 0, 2, 7, 1, 0, 9};
+    std::array<uint8_t, words.size() * 2> file{};
+    for (size_t i = 0; i < words.size(); ++i)
+    {
+        file[2 * i] = static_cast<uint8_t>(words[i]);
+        file[2 * i + 1] = static_cast<uint8_t>(static_cast<uint16_t>(words[i]) >> 8);
+    }
+    const std::optional<MirrorFile> mirror = readMirrorFile(file);
+    REQUIRE(mirror.has_value());
+    CHECK(mirror->head.x == 5);
+    CHECK(mirror->head.y == -7);
+    CHECK(mirror->head.width == 10);
+    CHECK(mirror->head.height == 3);
+    CHECK(mirror->head.eyeX == 100);
+    CHECK(mirror->head.eyeY == -20);
+    CHECK(mirror->head.eyeZ == 3);
+    CHECK(mirror->head.pitch == 0x40);
+    CHECK(mirror->head.heading == -0x80);
+    CHECK(mirror->head.halfSize == 5000);
+    CHECK(mirror->head.showsPlayer == 1);
+    CHECK(mirror->spanCount == 2);
+    CHECK(mirror->spans[0].y == 0);
+    CHECK(mirror->spans[0].x1 == 2);
+    CHECK(mirror->spans[0].x2 == 7);
+    CHECK(mirror->spans[1].y == 1);
+    CHECK(mirror->spans[1].x2 == 9);
+    CHECK(mirror->stride() == 12);
+    // One byte short of its spans, of its head, a width of 0, or more spans than kept.
+    CHECK_FALSE(readMirrorFile(std::span<const uint8_t>(file.data(), file.size() - 1)).has_value());
+    CHECK_FALSE(readMirrorFile(std::span<const uint8_t>(file.data(), kMirrorSpansAt - 1)).has_value());
+    std::array<uint8_t, file.size()> wrong = file;
+    wrong[4] = 0;
+    CHECK_FALSE(readMirrorFile(wrong).has_value());
+    wrong = file;
+    wrong[8] = 0x01;
+    wrong[9] = 0x02; // 513 spans
+    CHECK_FALSE(readMirrorFile(wrong).has_value());
 }

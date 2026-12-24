@@ -245,6 +245,19 @@ void WorldDraw::drawObject(const scene::DrawnObject& object)
                     low16(fixed::mulShift14(int32_t{axis.z}, int32_t{object.modelScale}))};
         }
     }
+    // The player's drawState in a mirror: its model's pose as that mirror's first drawing of it left it.
+    if (view_->kept != nullptr && view_->poseKept != nullptr && object.id == view_->keptId)
+    {
+        if (*view_->poseKept)
+        {
+            model.pose = *view_->kept;
+        }
+        else
+        {
+            *view_->kept = model.pose;
+            *view_->poseKept = true;
+        }
+    }
     model.stateCount = object.stateCount;
     for (size_t i = 0; i < object.states.size() && i < object.stateCount; ++i)
     {

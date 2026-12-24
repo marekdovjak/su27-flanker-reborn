@@ -8,6 +8,7 @@
 #include "data/Library.h"
 #include "data/Map.h"
 #include "data/MapTables.h"
+#include "data/MirrorFile.h"
 #include "data/Model.h"
 #include "data/ObjectKinds.h"
 #include "data/PictureTables.h"
@@ -338,6 +339,59 @@ TEST_CASE("picture data game: the time of day's tables and every key file")
     }
     CHECK(keyFiles == 16);
     CHECK(named.size() == 16);
+}
+
+TEST_CASE("picture data game: the rear-view mirrors' names and files")
+{
+    const std::optional<std::vector<uint8_t>> fsim = readGameFile("FSIM.LBB");
+    GameLibrary fs;
+    if (!fsim || !openLibrary(kFsLibraryName, fs))
+    {
+        MESSAGE("skipped: no game folder (REBORN_GAME_DIR)");
+        return;
+    }
+    const auto names = readMirrorNames(*fsim);
+    REQUIRE(names.has_value());
+    // SCE 1.5 (verified 2026-12-24): mirror1.bin above the panel, 338 x 73 in 82 spans, without the player's own
+    // aircraft; mirror2.bin and mirror3.bin at the sides, 131 x 297 and 130 x 296, a span a row, with it.
+    std::array<MirrorFile, kMirrors> mirrors{};
+    for (size_t i = 0; i < kMirrors; ++i)
+    {
+        CHECK((*names)[i].view() == "mirror" + std::to_string(i + 1) + ".bin");
+        const auto file = fs.files.find(std::string((*names)[i].view()));
+        REQUIRE(file != fs.files.end());
+        const std::optional<MirrorFile> mirror = readMirrorFile(file->second);
+        REQUIRE(mirror.has_value());
+        mirrors[i] = *mirror;
+        // Every span within the mirror's box, the rows in order.
+        for (size_t s = 0; s < mirror->spanCount; ++s)
+        {
+            const MirrorSpan& span = mirror->spans[s];
+            CHECK(span.y >= 0);
+            CHECK(span.y < mirror->head.height);
+            CHECK(span.x1 >= 0);
+            CHECK(span.x1 <= span.x2);
+            CHECK(span.x2 < mirror->head.width);
+            if (s > 0)
+            {
+                CHECK(span.y >= mirror->spans[s - 1].y);
+            }
+        }
+    }
+    CHECK(mirrors[0].head.x == 152);
+    CHECK(mirrors[0].head.y == -77);
+    CHECK(mirrors[0].head.width == 338);
+    CHECK(mirrors[0].head.height == 73);
+    CHECK(mirrors[0].spanCount == 82);
+    CHECK(mirrors[0].head.showsPlayer == 0);
+    CHECK(mirrors[1].head.width == 131);
+    CHECK(mirrors[1].head.height == 297);
+    CHECK(mirrors[1].spanCount == 297);
+    CHECK(mirrors[1].head.showsPlayer == 1);
+    CHECK(mirrors[2].head.width == 130);
+    CHECK(mirrors[2].head.height == 296);
+    CHECK(mirrors[2].spanCount == 296);
+    CHECK(mirrors[2].head.heading == -mirrors[1].head.heading);
 }
 
 TEST_CASE("picture data game: the HUD's layout")
