@@ -35,6 +35,8 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 - `tests/tracks/survey/` — the same for the game's other tracks, recorded for M6g's survey ("M6g's survey"; `sim-*`
   alone, not on Symbian).
+- `tests/tracks/live/` — the same for M6g step 9's missions flown live ("M6g's live missions"; `sim-*` and
+  `debriefing-*`, label `live`, not on Symbian).
 - `tests/tools/FramesUntil.cmake` — a recording's manifest cut at a flight's `until`, for the pictures' tests.
 - `tests/tools/FrameFlight.cmake`, `tests/frames/` — a reference flight's pictures written by `reborn` and compared
   with the recorded frames within its ratchet (the `ctest` tests `frame-*`, "The reference frames").
@@ -524,8 +526,9 @@ Chosen from the files' records (the units' types, the groups' tasks and waypoint
   step 7: every attack on the ground; `OUCH`, `S_LEAD_LIVE` and `SWEEP4_LIVE` since M6b step 8: the AWACS, the attack
   orders and the radio. `T_DSHIP` agrees whole since 2026-12-23, the ground radar's point the picture writes left out
   from step 7,155 (M6e); since M6g step 7 (2026-12-24) with the point too, at its recording's pictures' moments.
-- **Not recorded**: a reload to its end, a tail gunner's target and gun (`OUCH`'s bomber is a tail gunner's type, but
-  nothing comes within 1 km of it), the rockets' waypoint (6).
+- **Not recorded** then: a reload to its end, a tail gunner's target and gun (`OUCH`'s bomber is a tail gunner's type,
+  but nothing comes within 1 km of it), the rockets' waypoint (6); since M6g step 9 each in missions flown live ("M6g's
+  live missions": `T_CAP_1_LIVE`, `GENERAL4_LIVE`, `PILOT_6__LIVE`, `FLEETDEF_LIVE`), whole.
 - **The time**: the tracks at 8 times, 14 runs, 4 at once, and `ROCKETS_LIVE`: 922 s; the other live flights, 6 runs: 434 s.
 - **Their picture** (M6b step 10, recorded 2026-12-23 as "M6e's references", twice at the normal speed):
   `S_LEAD_LIVE-outside` (`frames/S_LEAD_LIVE-outside`), `S_LEAD_1.MIS` flown live as `S_LEAD_LIVE` to step 1,000 (its keys
@@ -744,18 +747,81 @@ The first differences by their system (**verified** where said, else read from t
 `reborn-headless --mission --seed 1234 --keys H@8` for 8,000 and again for 64,000 steps (an hour and 7 minutes of
 flight), 2 at once, a hard limit of 600 s each (**verified** 2026-12-24): all 221 fly every step, exit 0, none hangs
 (64,000 steps in 9.9 s at most, 320 s for all); the four damaged missions of `HMASP` (`mission.md`) fly with their
-warning, without their records. None of them is compared with the original but the live references' (`T_FTOFF`,
-`T_FREEF`, `AIR6`, `SHIP1`, `S_LEAD_1`, `4X4SWEEP` and five tracks' files flown): what the original does with each
-mission flown live is not recorded (`decisions.md` "Waiting for Marek").
+warning, without their records. Compared with the original: the live references' (`T_FTOFF`, `T_FREEF`, `AIR6`,
+`SHIP1`, `S_LEAD_1`, `4X4SWEEP` and five tracks' files flown) and, since M6g step 9, 30 more ("M6g's live missions"):
+the other 180 are not recorded.
 
 **The live flights**: the 13 references flown live (`FM15`: "M2's four", "M6a's references", "M6a's live flights",
-"M6c's references", "M6b's references"; the two `*_CLOCK` and `T_FTOFF_PICTURES`) all whole in the gate. Not recorded
-live: the three `FM15` missions, a reload to its end, a tail gunner's target and gun, the rockets' waypoint (6), a
-flight with a joystick ("M6b's references", `roadmap-plan.md` M6f), and the 210 other missions.
+"M6c's references", "M6b's references"; the two `*_CLOCK` and `T_FTOFF_PICTURES`) all whole in the gate, and M6g step
+9's 30 ("M6g's live missions"): the three `FM15` files, a mission of each folder of `New missions`, a reload to its end,
+a tail gunner's target and gun, the rockets' waypoint (6). Not recorded live: a flight with a joystick ("M6b's
+references", `roadmap-plan.md` M6f).
 
 **Record and replay** ("Record and replay"): what there is replays from a trace (its scripted controls, the window's
 keys, `--clock-from`); this program writes no track (`*.TRK`) of a flight flown here, so neither it nor the original
 can play one back yet.
+
+### M6g's live missions
+
+M6g step 9 (`.claude/plans/roadmap-plan.md`; about 30, Marek 2026-12-24, `decisions.md`): missions flown live by the
+original as `SHIP1_LIVE` ("M6a's live flights"): the seed 1234, the split forced 0, H (the autopilot) at step 8, 3,200
+steps (`GENERAL4_LIVE` 6,400), twice each at the normal speed by the developer's harness on 2026-12-24
+(`REBORN_TRACES_DIR`'s `m6g-live/`, its `README.txt`; three lists, 4 at once, lanes 171..174: 1,021 + 1,022 +
+1,223 s). Chosen by this program's own flights of all 221 missions (3,200 and 6,400 steps, a probe not kept): the most
+of each folder's systems in 3,200 steps, and for the branches no live flight had reached the first missions where they
+come. The missions of `New missions` were copied into the lanes' `MISSION` folders under their own names (none is also
+in the game's `MISSION`); `BVR Level TEN.mis`, whose name the harness cannot pass, as `BVR_TEN.MIS` (its copy in
+`m6g-live/files/`, which its test flies: `@references/`, "The simulation's gate").
+
+- **The pairs**: 29 the same at every step and field but each step's `time.ms` and `pictures` (their noise lists);
+  `MA2A16_LIVE`'s part at step 1,809 in an infrared missile's pose (weapon type 59, kind 256), one that took the sun,
+  whose direction the picture refreshes every 9th picture (M6g step 6, "M6g's survey"): two runs' pictures at the
+  normal speed fall on other steps.
+- **This program** (**verified** 2026-12-24; the tests `sim-<flight>` of `tests/tracks/live/`, label `live`): all 30
+  whole, and their debriefings the original's byte for byte (`debriefing-<flight>`, the original's
+  `m6g-live/debriefings/`). Flown as recorded (a picture after each step) `MA2A16_LIVE` is run b's to its end and
+  parts from run a at the pair's 1,809; flown at run a's pictures with the split still forced (`--split 0
+  --clock-from`, allowed together since M6g step 9, `app.md`) it is run a's whole, and run b's by b's. No first
+  difference of this program: none to fix, no step of its own.
+- **Where the player is**: H does not take off, so in 19 of them the player stays on its airfield (Marek 2026-12-24:
+  as it is); it flies in 6 and is destroyed in 4 by step 3,199.
+
+| Flight | File | What it holds (from this program's flight of it, the same as the original's) |
+|---|---|---|
+| `BATTLE1_LIVE`, `BATTLE2_LIVE`, `TEST_LIVE` | `MISC/battle1.mis`, `battle2.mis`, `test.mis` (`FM15` files) | 114, 122 and 206 objects: air combat, formations, an AWACS |
+| `PILOT_6__LIVE` | `ANTISHIP/PILOT_6_.MIS` | eleven AI aircraft at a rockets' waypoint (6) from the start, attacks on the ground, mounts reloaded from step 799, the missile defence |
+| `IRONHAND_LIVE` | `Antiradar/IRONHAND.MIS` | anti-radar attacks (mode 8), attacks on the ground, an AWACS, destructions |
+| `BVR_TEN_LIVE` | `BVR/BVR Level TEN.mis` | 53 objects, about 1,400 made: air combat's missiles, the missile defence, destructions |
+| `D01-1000_LIVE` | `CAMPAIGN/EMAILCAM/CB_VS_MB/D01-1000.MIS` | 121 objects: take-offs, air combat, wingmen let go (mode 11), an AWACS |
+| `BEGIN_LIVE` | `CAMPAIGN/MISSIONS/FREEDOMF/BEGIN.MIS` | air combat, formations, an anti-radar attack |
+| `D1_M1_LIVE` | `CAMPAIGN/MISSIONS/TERRORIS/D1_M1.MIS` | take-offs, air combat, the missile defence, destructions |
+| `RUS3_LIVE` | `CAMPAIGN/MISSIONS/X-CAMPAI/RUS3.MIS` | take-offs, air combat, bombing (mode 5), an anti-radar attack |
+| `FLEETDEF_LIVE` | `CAP/FLEETDEF.MIS` | six AI aircraft at a rockets' waypoint from step 1,214, bombing and anti-ship attacks, an AWACS |
+| `FURBALL_LIVE` | `CAP/FURBALL.MIS` | twenty aircraft's air combat, about 680 objects made |
+| `T_CAS1_C_LIVE` | `CAS/T_CAS1_C.MIS` | guided bodies' runs at the ground (mode 6), nine mounts reloaded from step 831, a tail gunner's target at 1,280 |
+| `BUFF_LIVE` | `Competition/HMASP/BUFF.MIS` | the folder's one whole mission: take-offs, air combat, an AWACS |
+| `MB4_LIVE` | `Competition/KIROVSKO/MB4.MIS` | a course of 84 objects on the ground, no AI aircraft |
+| `T_A2A_CO_LIVE` | `DOGFIGHT/T_A2A_CO.MIS` | air combat in formations, the enemies destroyed, a landing |
+| `ESCORT2_LIVE` | `ESCORT/ESCORT2.MIS` | an escort: air combat, an AWACS, about 280 objects made |
+| `LAND_LIVE` | `FLYING/LAND.MIS` | the folder's one mission: the player alone |
+| `GROUND2_LIVE` | `Ground attack/GROUND2.MIS` | take-offs, air combat, bombing, an AWACS, mounts reloaded, destructions |
+| `PILOT_2__LIVE` | `Ground attack/PILOT_2_.MIS` | about 740 objects made: attacks on the ground (modes 5 to 7), air combat |
+| `INTRCPT7_LIVE` | `Intercept/INTRCPT7.MIS` | 79 objects: air combat, formations, an AWACS, the missile defence |
+| `PILOT_8__LIVE` | `PINPOINT/PILOT_8_.MIS` | about 630 objects made: every attack on the ground, rockets' waypoints, destructions |
+| `T_RWY_CO_LIVE` | `RUNWAY/T_RWY_CO.MIS` | attacks on the ground, eight mounts reloaded from step 1,231, the missile defence |
+| `SCRAMBLE_LIVE` | `SCRAMBLE/SCRAMBLE.MIS` | take-offs, air combat, an AWACS |
+| `T_REV_LIVE` | `SWEEP/T_REV.MIS` | about 680 objects made: air combat and attacks on the ground (modes 2 to 10) |
+| `WOLFHOUN_LIVE` | `SWEEP/WOLFHOUN.MIS` | 95 objects: take-offs, air combat, an anti-radar attack, destructions |
+| `MA2G13_LIVE` | `Special Edition/MA2G13.MIS` | about 690 objects made: attacks on the ground, the missile defence, a mount reloaded |
+| `MA2A16_LIVE` | `Special Edition/MA2A16.MIS` | air combat and attacks on the ground, three mounts reloaded; its pair parts at 1,809 (below) |
+| `T_CAP_1_LIVE` | `MISSION/T_CAP_1.MIS` (the branches) | mounts reloaded to their end from step 783 (8), a tail gunner's target from 1,203 and its gun from 1,260 |
+| `GENERAL4_LIVE` | `MISSION/GENERAL4.MIS`, 6,400 steps (the branches) | a tail gunner's target from 5,667 and its gun, 57 shells |
+
+The branches that no live flight had reached before ("M6b's references" "Not recorded"; `ai.md`): a ground unit's
+reload to its end (`T_CAP_1_LIVE`, `PILOT_6__LIVE`, `T_CAS1_C_LIVE`), a tail gunner's target and gun (`T_CAP_1_LIVE`,
+`GENERAL4_LIVE`), the rockets' waypoint (`PILOT_6__LIVE`, `FLEETDEF_LIVE`; mode 7 from the waypoint's kind 6). Each
+was found by a count in this program's own flights of every mission (where the reload ends, the tail gunner's search
+finds a target and its gun fires, the waypoint of kind 6 is set), then recorded.
 
 ### The modern picture against classic flat
 
@@ -1097,7 +1163,8 @@ with the flight's arguments (`app-sim-<flight>` the same with `reborn --headless
 ("Determinism across builds"). `tests/tracks/<flight>.txt` holds two lines: `args` (the flight's arguments;
 `@reference` stands for the reference trace's path, for its scripted controls or its clock) and `until` (the steps
 before it must agree), and may name a recording of its own (`reference <path>` from the references' folder, no noise
-list) in place of the manifest's. A line `skip <a line of a noise list>` leaves out what this program does not compute as
+list) in place of the manifest's; `@references/<path>` stands for a file in the references' folder (a game's file
+under a name the harness can pass: `BVR_TEN_LIVE`). A line `skip <a line of a noise list>` leaves out what this program does not compute as
 the original yet, beside the original's own noise; the test prints what it left out. Only with Marek's yes
 (`decisions.md`), only from its first difference on, and gone once the part is built (today `SHIP1`'s alone). A frame flight's file may hold `frames <step>`: the unit cases that check the picture's
 inputs and parts against its reference frames (`tests/unit/FrameFlightLimit.h`) compare only the frames before it
@@ -1105,8 +1172,10 @@ where the picture's own parts still to build come before the simulation's first 
 alone), `frames-without <step> ...` all but these; without it they stop at `until`. The test passes while the first difference is not before that step, so what once
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 115 flights of M6g's survey (105, and since step 7 ten more at the normal speed) have their files in
-`tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them): not in the table below, nor in
-`app-sim-*` and `run-flights.sh`, whose traces of them would be large.
+`tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them), and M6g step 9's 30 missions
+flown live in `tests/tracks/live/` (label `live`, "M6g's live missions"): not in the table below, nor in `app-sim-*`
+and `run-flights.sh`, whose traces of them would be large; each removes this program's trace once it agrees
+(`SimFlight.cmake`'s `DROP`: up to 1 GB a flight), one that differs is kept.
 
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |
 |---|---|---|---|

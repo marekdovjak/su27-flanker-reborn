@@ -96,7 +96,7 @@ struct FlightSetup
     int64_t irregularPictures = -1; // --irregular-pictures: the seed of the pictures put between; -1: none
     int64_t steps = -1;             // --steps; -1: a track's own, the controls' trace's, else no limit
     uint32_t seed = 0;              // --seed
-    int32_t split = -1;             // --split; -1: 0
+    int32_t split = -1;             // --split; -1: 0, or the clock's with --clock-from
     // --rates: the simulation's rates (sim.md "The rates"); the original's by default. Another is a deliberate
     // deviation, recorded in the trace's head (`rates`); the per-step quantities are not scaled to it yet.
     SimRates rates{};

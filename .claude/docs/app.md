@@ -76,7 +76,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--mouse <script>] [--outside-<setting> <value>]                           (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
-reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n> | --clock-from <trace>]
+reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
        [--irregular-pictures <seed>] [--trace <file>]
 both headless flights also [--debriefing <file>] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]
@@ -176,7 +176,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--clock-from <trace>` (headless only, as `--irregular-pictures` and `--pictures`): each step's frame at the time
   that trace's `time.ms` gives, so the pictures come where the original's did (a frame that ran two steps there runs
   two here); a time that reaches no step: exit 1. A mission's split is then the clock's (`clock` in the head, the step
-  field `time.ms` written: a live flight the original flew with its own split); not with `--split`. A track's (since
+  field `time.ms` written: a live flight the original flew with its own split); with `--split` too (since M6g step 9)
+  the split stays the one forced and the clock gives only the frames and the pictures (a live reference recorded with
+  the split forced, whose pictures decide a step: `MA2A16_LIVE`, `verification.md` "M6g's live missions"). A track's (since
   M6g step 7; its mode has no split) keeps its pictures' moments: what the picture writes for the steps (the sun, the
   ground radar's point, the padlock's camera and the drawn poses: `sim.md` "What the simulation reads from the
   picture") comes at the recording's pictures; past the trace's last step a picture after each step (the frame that
@@ -642,7 +644,7 @@ In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps` (headless),
-`app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split`, `app-keys-and-controls`,
+`app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split` (`--clock-from` with `--split` passes it), `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,

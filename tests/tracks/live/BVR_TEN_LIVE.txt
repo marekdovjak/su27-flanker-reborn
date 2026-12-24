@@ -1,0 +1,6 @@
+# BVR_TEN_LIVE: New missions/MISSIONS/BVR/BVR Level TEN.mis (FM10) flown live (FM15, the split forced 0, seed 1234), H at
+# step 8; recorded twice at the normal speed on 2026-12-24 (M6g step 9), 3200 steps, from a copy named BVR_TEN.MIS (the
+# harness passes no name with spaces; the references' m6g-live/files/, the same bytes). 53 objects, about 1,400 made:
+# air combat's missiles, the missile defence (mode 12), destructions (mode 10). Whole.
+args --mission @references/m6g-live/files/BVR_TEN.MIS --seed 1234 --split 0 --steps 3200 --keys H@8
+until 3200

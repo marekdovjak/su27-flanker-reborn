@@ -1503,6 +1503,9 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    files, a mission of each folder of `New missions` flown live with `H@8` (as `SHIP1_LIVE`), the branches no live
    flight reached (a reload to its end, a tail gunner, the rockets' waypoint). Checked: each pair, then `sim-*` to their
    first difference, a step of its own where one shows. Docs: `verification.md`.
+   **Done** (2026-12-24): 30 recorded (`m6g-live/`; the three `FM15` files, one of each folder, `T_CAP_1`, `GENERAL4`
+   for the reload, the tail gunner, the rockets' waypoint), all whole with their debriefings; `MA2A16_LIVE`'s pair parts
+   at a missile at the sun (1,809), whole by its pictures (`--split 0 --clock-from`). No first difference found.
 10. **Our own flights recorded as tracks** (`data`, `sim`, `app`): a flight flown here written as the original's
     recorder writes a track (`FM15`, the head with the callsign record, the step records: the keys, the controls that
     changed, the look angles; `mission.md`), played back by this program and by the original (the harness, the split

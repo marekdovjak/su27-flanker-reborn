@@ -1,0 +1,8 @@
+# MA2A16_LIVE: New missions/Special Edition/MA2A16.MIS (FM10) flown live (FM15, the split forced 0, seed 1234), H at step
+# 8; recorded twice at the normal speed on 2026-12-24 (M6g step 9), 3200 steps. About 450 objects made: air combat and
+# attacks on the ground (modes 5, 6), three mounts reloaded from step 1,615. Its pair parts at 1,809: a missile of
+# weapon type 59 that took the sun, whose direction the picture refreshes every 9th picture (weapons.md "Missiles").
+# Flown at its recording's pictures' moments with the split forced as recorded (--split 0 --clock-from): whole, with
+# either run.
+args --mission "New missions/Special Edition/MA2A16.MIS" --seed 1234 --split 0 --steps 3200 --keys H@8 --clock-from @reference
+until 3200

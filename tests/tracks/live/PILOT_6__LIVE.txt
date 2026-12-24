@@ -1,0 +1,4 @@
+# PILOT_6__LIVE: New missions/MISSIONS/ANTISHIP/PILOT_6_.MIS (FM10) flown live (FM15, the split forced 0, seed 1234), H at step 8; recorded twice at the normal speed
+# on 2026-12-24 (M6g step 9), 3200 steps. Eleven AI aircraft at a rockets' waypoint from the start (mode 7), attacks on the ground (modes 5, 6), mounts reloaded from step 799, the missile defence (mode 12), destructions. Whole.
+args --mission "New missions/MISSIONS/ANTISHIP/PILOT_6_.MIS" --seed 1234 --split 0 --steps 3200 --keys H@8
+until 3200

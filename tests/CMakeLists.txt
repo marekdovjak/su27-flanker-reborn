@@ -523,9 +523,21 @@ if(TARGET reborn-headless AND TARGET trace-diff)
     add_test(NAME sim-${flight}
       COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
         "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
-        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/survey -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/survey -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim -DDROP=1
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
     set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:" LABELS survey)
+  endforeach()
+  # M6g step 9's missions flown live by the original (tests/tracks/live/<flight>.txt, verification.md "M6g's live
+  # missions"), the same way, label live.
+  file(GLOB live_flights CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tracks/live/*.txt)
+  foreach(file IN LISTS live_flights)
+    get_filename_component(flight "${file}" NAME_WE)
+    add_test(NAME sim-${flight}
+      COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DDIFF=$<TARGET_FILE:trace-diff>
+        "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+        -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/live -DOUT=${CMAKE_CURRENT_BINARY_DIR}/sim -DDROP=1
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SimFlight.cmake)
+    set_tests_properties(sim-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Simulation skipped:" LABELS live)
   endforeach()
 endif()
 
@@ -554,6 +566,24 @@ if(TARGET reborn-headless)
         -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks -DOUT=${CMAKE_CURRENT_BINARY_DIR}/debriefing
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/DebriefingFlight.cmake)
     set_tests_properties(debriefing-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Debriefing skipped:")
+  endforeach()
+  # M6g's: the survey's tracks recorded to their end (m6g/debriefings) and the missions flown live (m6g-live/debriefings),
+  # each held whole by its sim- test; the others are reported as skipped (no file).
+  foreach(set survey live)
+    set(folder m6g/debriefings)
+    if(set STREQUAL "live")
+      set(folder m6g-live/debriefings)
+    endif()
+    file(GLOB set_flights CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tracks/${set}/*.txt)
+    foreach(file IN LISTS set_flights)
+      get_filename_component(flight "${file}" NAME_WE)
+      add_test(NAME debriefing-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn-headless> -DCHECK=$<TARGET_FILE:reborn_debriefing_check>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight} -DDEBRIEFINGS=${folder}
+          -DTRACKS=${CMAKE_CURRENT_SOURCE_DIR}/tracks/${set} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/debriefing
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/DebriefingFlight.cmake)
+      set_tests_properties(debriefing-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Debriefing skipped:" LABELS ${set})
+    endforeach()
   endforeach()
 endif()
 
@@ -707,7 +737,8 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-pacing-headless PROPERTIES PASS_REGULAR_EXPRESSION "--frame-pacing needs a flight in the window")
   add_test(NAME app-clock-and-split
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --split 0 --clock-from a.trace)
-  set_tests_properties(app-clock-and-split PROPERTIES PASS_REGULAR_EXPRESSION "--clock-from and --split: the split is the clock's")
+  # Since M6g step 9 the two go together (a live reference's pictures' moments with its forced split): past the line.
+  set_tests_properties(app-clock-and-split PROPERTIES PASS_REGULAR_EXPRESSION "was not found in")
   add_test(NAME app-keys-and-controls
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --keys H@8 --controls-from a.trace)
   set_tests_properties(app-keys-and-controls PROPERTIES PASS_REGULAR_EXPRESSION "--keys and --controls-from: one script at a time")

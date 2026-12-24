@@ -1,0 +1,4 @@
+# PILOT_8__LIVE: New missions/MISSIONS/PINPOINT/PILOT_8_.MIS (FM10) flown live (FM15, the split forced 0, seed 1234), H at step 8; recorded twice at the normal speed
+# on 2026-12-24 (M6g step 9), 3200 steps. 80 objects, about 630 made: every attack on the ground (modes 5 to 7), rockets' waypoints, destructions. Whole.
+args --mission "New missions/MISSIONS/PINPOINT/PILOT_8_.MIS" --seed 1234 --split 0 --steps 3200 --keys H@8
+until 3200

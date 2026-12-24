@@ -536,11 +536,6 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--keys and --controls-from: one script at a time";
         return false;
     }
-    if (!options.clockFrom.empty() && options.split >= 0)
-    {
-        error = "--clock-from and --split: the split is the clock's";
-        return false;
-    }
     if (!options.joystick.empty() && (options.mission.empty() || !options.controlsFrom.empty()))
     {
         error = "--joystick needs --mission, and not --controls-from (its trace has its own joystick)";
@@ -647,7 +642,8 @@ const char* usage()
            "                    buttons 0..15), each from that step on; it reads the controls (no device then)\n"
            "  --joystick-calibration <file>  the joystick's calibration (joywin.ini's format, 86 bytes); without\n"
            "                    it the user's folder's joywin.ini in the window, else the whole ranges\n"
-           "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's)\n"
+           "  --clock-from <trace>  each step's frame at that trace's time.ms (a mission's split the clock's,\n"
+           "                    but one --split forces)\n"
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says) or on; default: the\n"
            "                    settings' mirrors in the window, the game's without it\n"
