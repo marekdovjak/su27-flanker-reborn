@@ -23,7 +23,8 @@ int main(int argc, char** argv)
 {
     if (argc < 2)
     {
-        std::fputs("Usage: reborn_frame_times_check <file> [--switches <n>] [--clock <hz>] [--start modern|classic]\n"
+        std::fputs("Usage: reborn_frame_times_check <file> [--switches <n>] [--clock <hz>]\n"
+                   "                                [--start modern|classic|classic-smooth] [--cycle]\n"
                    "                                [--smooth off|interpolate|predict]\n",
                    stderr);
         return 2;
@@ -32,9 +33,22 @@ int main(int argc, char** argv)
     long long clockHz = 0;
     int startMode = -1;
     int smoothWay = -1;
-    for (int i = 2; i + 1 < argc; i += 2)
+    bool cycle = false;
+    for (int i = 2; i < argc; i += 2)
     {
         const std::string_view option = argv[i];
+        if (option == "--cycle")
+        {
+            // Each switch the next mode of F12's cycle: modern, classic flat, classic smooth (app.md).
+            cycle = true;
+            --i;
+            continue;
+        }
+        if (i + 1 >= argc)
+        {
+            std::fprintf(stderr, "%s needs a value\n", argv[i]);
+            return 2;
+        }
         if (option == "--switches")
         {
             switchesExpected = std::atoll(argv[i + 1]);
@@ -45,7 +59,8 @@ int main(int argc, char** argv)
         }
         else if (option == "--start")
         {
-            startMode = std::string_view(argv[i + 1]) == "classic" ? 1 : 0;
+            const std::string_view start = argv[i + 1];
+            startMode = start == "classic" ? 1 : start == "classic-smooth" ? 2 : 0;
         }
         else if (option == "--smooth")
         {
@@ -95,6 +110,7 @@ int main(int argc, char** argv)
     uint64_t switches = 0;
     uint64_t modern = 0;
     uint64_t classic = 0;
+    uint64_t classicSmooth = 0;
     uint64_t missed = 0;
     uint64_t gpuMeasured = 0;
     int64_t cpuMax = 0;
@@ -113,8 +129,7 @@ int main(int argc, char** argv)
         {
             fail(record.refresh, "not the next refresh");
         }
-        if (count == 0 && startMode >= 0 && (record.mode == FrameTimesMode::Classic) != (startMode == 1) &&
-            !record.switched)
+        if (count == 0 && startMode >= 0 && static_cast<int>(record.mode) != startMode && !record.switched)
         {
             fail(record.refresh, "the first refresh is not in the mode the flight started in");
         }
@@ -125,9 +140,18 @@ int main(int argc, char** argv)
         if (record.switched)
         {
             ++switches;
+            const FrameTimesMode next = mode == FrameTimesMode::Modern    ? FrameTimesMode::Classic
+                                        : mode == FrameTimesMode::Classic ? FrameTimesMode::ClassicSmooth
+                                                                          : FrameTimesMode::Modern;
+            if (cycle && count != 0 && record.mode != next)
+            {
+                fail(record.refresh, "a switch not to the next mode of F12's cycle");
+            }
         }
         mode = record.mode;
-        (record.mode == FrameTimesMode::Modern ? modern : classic) += 1;
+        (record.mode == FrameTimesMode::Modern    ? modern
+         : record.mode == FrameTimesMode::Classic ? classic
+                                                  : classicSmooth) += 1;
         if (record.frameUs >= 0)
         {
             ++frames;
@@ -195,13 +219,14 @@ int main(int argc, char** argv)
                      switchesExpected);
         ++failures;
     }
-    std::printf("%s: %llu refreshes (%llu modern, %llu classic), %llu frames, %llu F12 switches, %llu missed; the "
-                "slowest: renderer CPU %lld us, GPU %lld us (%llu measured), simulation frame %lld us\n",
-                argv[1], static_cast<unsigned long long>(count), static_cast<unsigned long long>(modern),
-                static_cast<unsigned long long>(classic), static_cast<unsigned long long>(frames),
-                static_cast<unsigned long long>(switches), static_cast<unsigned long long>(missed),
-                static_cast<long long>(cpuMax), static_cast<long long>(gpuMax),
-                static_cast<unsigned long long>(gpuMeasured), static_cast<long long>(frameMax));
+    std::printf(
+        "%s: %llu refreshes (%llu modern, %llu classic, %llu classic smooth), %llu frames, %llu F12 switches, "
+        "%llu missed; the slowest: renderer CPU %lld us, GPU %lld us (%llu measured), simulation frame %lld us\n",
+        argv[1], static_cast<unsigned long long>(count), static_cast<unsigned long long>(modern),
+        static_cast<unsigned long long>(classic), static_cast<unsigned long long>(classicSmooth),
+        static_cast<unsigned long long>(frames), static_cast<unsigned long long>(switches),
+        static_cast<unsigned long long>(missed), static_cast<long long>(cpuMax), static_cast<long long>(gpuMax),
+        static_cast<unsigned long long>(gpuMeasured), static_cast<long long>(frameMax));
     if (smoothWay >= 0)
     {
         if (behindCount == 0)

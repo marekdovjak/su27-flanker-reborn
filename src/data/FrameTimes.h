@@ -50,7 +50,8 @@ enum class FrameTimesSmooth : uint8_t
 enum class FrameTimesMode : uint8_t
 {
     Modern,
-    Classic
+    Classic,       // classic flat
+    ClassicSmooth, // classic smooth
 };
 
 struct FrameTimesHead

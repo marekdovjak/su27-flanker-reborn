@@ -26,7 +26,8 @@ inline constexpr uint32_t kProgramSettingsVersion = 2;
 enum class RendererSetting : uint8_t
 {
     Modern,
-    Classic
+    Classic,       // classic flat
+    ClassicSmooth, // the original's OpenGL driver's picture
 };
 
 enum class SwapSetting : uint8_t

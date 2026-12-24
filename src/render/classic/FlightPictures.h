@@ -48,6 +48,10 @@ class WorldDraw;
 struct WorldView;
 class Rasteriser;
 struct Primitive;
+class PrimitiveSink;
+class SmoothPicture;
+class SmoothDriver;
+enum class PaintDriver : uint8_t;
 
 // Where the frames go: a whole file by its name in the program's folder of pictures.
 class PictureFiles
@@ -115,6 +119,46 @@ public:
     {
         everyPicture_ = every;
     }
+    // Classic smooth (render-classic.md "Classic smooth: the picture drawn"): with true every picture made also as
+    // the original's OpenGL driver makes it (a window's flight while classic smooth is shown: classic flat's 8-bit
+    // picture then only where that driver shows it, the map and the clock); with false again not. The smooth
+    // driver's state (the stipples, the pictures made into points, the smoke's flag) goes on from one such picture to
+    // the next. false without memory for it.
+    bool drawSmooth(bool every = true);
+    // The pictures the manifest names also made by the smooth driver (--pictures' smooth pictures), from the same
+    // random numbers as classic flat's, whose frames stay as they are; the overlay's list as classic flat's made it.
+    bool drawSmoothAtSteps(bool steps = true);
+    // How the latest smooth picture is shown: drawn by GL (smoothPicture()), the 8-bit frame through the palette
+    // (smoothFrame(): the cockpit view's software fallback, the map, the clock, a view without a subject, a picture
+    // that drew nothing), or the GL picture before kept (fewer than 6 calls drawn: no swap).
+    enum class SmoothShown : uint8_t
+    {
+        None, // no smooth picture made yet
+        Gl,
+        Frame,
+        Kept,
+    };
+    SmoothShown smoothShown() const
+    {
+        return smoothShown_;
+    }
+    const SmoothPicture* smoothPicture() const
+    {
+        return smoothPicture_;
+    }
+    std::span<const uint8_t> smoothFrame() const
+    {
+        return smoothFrame_;
+    }
+    // Counts the smooth pictures made (a new one: its value changes).
+    uint32_t smoothVersion() const
+    {
+        return smoothVersion_;
+    }
+    // The latest picture made by the smooth driver now if it was not when it was made (classic smooth shown again by
+    // F12 between two frames): the world from the latest snapshot, the overlay's list as that picture made it, the
+    // palette after its end. false before the first picture or without the renderer's data.
+    bool drawLatestSmooth(const sim::World& world);
     // The latest picture drawn now if it was not when it was made (classic flat shown again by F12 between two
     // frames): the world from the latest snapshot, the overlay's list as that picture made it (from an empty start,
     // so its items that inherit the state the world leaves may differ from the original's for this one picture).
@@ -232,6 +276,11 @@ public:
     {
         return written_;
     }
+    // The manifest's view of the latest picture it named (its frame's name is made with it).
+    std::string_view frameView() const
+    {
+        return view_;
+    }
     const PictureTimes& times() const
     {
         return times_;
@@ -242,6 +291,16 @@ public:
 private:
     class MapFiles;
     scene::OverlayState drawWorld(const sim::World& world, Rasteriser& raster, bool timed);
+    // The world into `target` through a painter of the driver handing its calls to the sink; the drawing state the
+    // world leaves is the sink's to keep.
+    void drawWorldInto(const sim::World& world, Rasteriser& raster, std::span<uint8_t> target, PrimitiveSink* sink,
+                       PaintDriver driver, bool timed);
+    bool makeSmooth();
+    // The smooth driver's picture of the picture being made: its world (the overlay's start state returned), then its
+    // overlay; or the 8-bit frame given (classic flat's: the map, the clock) or none (no subject).
+    scene::OverlayState drawSmoothWorld(const sim::World& world, Rasteriser& raster);
+    void drawSmoothOverlay(Rasteriser& raster);
+    void smoothFromFrame(bool fromTarget);
     // The world (and the map's face over it, kept), or the map's or the clock's kept picture copied.
     scene::OverlayState drawPicture(const sim::World& world, Rasteriser& raster, bool timed);
     void drawOverlay(Rasteriser& raster);
@@ -281,6 +340,8 @@ private:
     WorldDraw* draw_ = nullptr;
     Recorder* recorder_ = nullptr;
     sim::Ground* lookGround_ = nullptr;
+    SmoothPicture* smoothPicture_ = nullptr;
+    SmoothDriver* smoothDriver_ = nullptr;
     std::array<void (*)(void*), 16> destroy_{};
     std::array<void*, 16> made_{};
     size_t madeCount_ = 0;
@@ -289,6 +350,7 @@ private:
     std::span<uint8_t> target_;                              // the final picture
     std::span<uint8_t> world_;                               // the 3D world's picture
     std::span<uint8_t> background_;                          // the map's or the clock's kept picture
+    std::span<uint8_t> smoothFrame_;                         // the smooth driver's 8-bit frame
     scene::ViewKind backgroundView_ = scene::ViewKind::None; // whose it is (None: neither)
     uint32_t backgroundVersion_ = 0;
     std::span<uint8_t> frameBytes_;
@@ -300,6 +362,14 @@ private:
     bool pending_ = false;
     std::string_view view_; // the manifest's view of the picture being written
     bool everyPicture_ = false;
+    bool smoothEvery_ = false;
+    bool smoothSteps_ = false;
+    bool smoothLatest_ = false; // the latest picture made by the smooth driver
+    bool smoothGl_ = false;     // the picture being made by the smooth driver is drawn by GL
+    bool smokeMarked_ = false;  // the smooth driver's smoke flag between pictures
+    SmoothShown smoothShown_ = SmoothShown::None;
+    uint32_t smoothVersion_ = 0;
+    bool smoothFullLogged_ = false;
     bool lastDrawn_ = false; // the last picture's 8-bit picture drawn
     bool pictured_ = false;  // a picture made
     bool timing_ = false;

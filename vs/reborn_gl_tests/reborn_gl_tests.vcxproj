@@ -95,6 +95,7 @@
     <ClInclude Include="..\..\tests\gl\GlTestContext.h" />
     <ClCompile Include="..\..\tests\gl\ModernTests.cpp" />
     <ClCompile Include="..\..\tests\gl\ModernOverlayTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\SmoothTests.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>
@@ -109,6 +110,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_platform\reborn_platform.vcxproj">
       <Project>{0BB5F24E-33E2-5563-BEFC-67A8E06F566B}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_classic\reborn_render_classic.vcxproj">
+      <Project>{36F5E423-FEDF-5207-8F4D-603D53BEE13A}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_gl\reborn_render_gl.vcxproj">
       <Project>{5FB61B0E-8624-5A03-AE3E-7AA09BC15795}</Project>

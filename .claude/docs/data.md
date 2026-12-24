@@ -364,7 +364,7 @@ kept (`map.md` "The cells' objects"); without the block it stays what
 `FSIM.LBB` holds (`0x4659C8`, 3 in SCE 1.5). The controls take the **option to fly with the joystick** (`+0x34`, not
 0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"). The block's
 `+0x36` (the sound: 0 and 1 set two of the sound's flags) and `+0x39` (the mirrors) are read by the original too, not
-here yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
+here yet (the mirrors: `roadmap-plan.md` M6e step 11). `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
 platform), the frames for the game's file.
 
 ## The joystick's calibration

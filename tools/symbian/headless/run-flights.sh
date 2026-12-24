@@ -10,7 +10,9 @@
 # and `craters`: tests/tools/FramesUntil.cmake) and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
 # verification.md "Determinism across builds"), the world's and the overlay's drawing timed. Then the budget's flights:
 # the New missions' TB_VS_MB tracks (736 units, about 120,000 steps each) played whole without a trace, their steps
-# timed (verification.md "Performance"). In WSL or on Linux.
+# timed (verification.md "Performance"). Then the joystick's flight (tests/joystick/T_FREEF.txt: T_FREEF.MIS by a
+# joystick's script and Ctrl+C) and its trace compared with Windows x64 Release's of joystick-flight, byte for byte
+# (trace-diff: every field at every step). In WSL or on Linux.
 #   run-flights.sh emulator TAG               TAG gcc14 or clang: build/symbian/reborn_headless_TAG.sisx in EKA2L1
 #   run-flights.sh phone HOST:PORT NAME [TAG ...]
 #                                             on a phone through CODA (both builds unless tags are given)
@@ -19,7 +21,8 @@
 # reborn-headless-<tag>.txt, Traces/, Pictures/: in the emulator the frames, from a phone their manifests and digests).
 # REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, default all of them, - none); REBORN_PICTURES=0 leaves the
 # pictures out (so does a missing frames/ in the references), REBORN_BUDGET=0 the budget's flights (so do the tracks
-# missing from the game folder). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else the
+# missing from the game folder), REBORN_JOYSTICK=0 the joystick's flight (so does its base trace missing:
+# REBORN_JOYSTICK_BASE, else the Windows x64 build's tests/joystick/joystick.trace). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else the
 # Windows x64 build's tests/frames/Release. REBORN_PHONE_QUIET: the seconds a phone is asked nothing after the start
 # (default 15; CODA's questions stall the phone for about 16 ms, which shows as the slowest step of a longer run).
 # Ends with 1 unless every flight of every build ran and equals its reference (and its pictures the base's), and every
@@ -66,6 +69,11 @@ if [ "${REBORN_BUDGET:-1}" != 0 ] && [ -d "$game/$budget_folder" ]; then
     done
 fi
 pictures_base="${REBORN_PICTURES_BASE:-$repo/build/windows-msvc-x64/tests/frames/Release}"
+# The joystick's flight: its trace against the desktop's (joystick-flight's, tests/tools/JoystickFlight.cmake).
+joystick_base="${REBORN_JOYSTICK_BASE:-$repo/build/windows-msvc-x64/tests/joystick/joystick.trace}"
+joystick=0
+[ "${REBORN_JOYSTICK:-1}" != 0 ] && [ -f "$joystick_base" ] && [ -f "$game/MISSION/T_FREEF.MIS" ] && joystick=1
+joystick_word() { tr -d '\r' < "$repo/tests/joystick/T_FREEF.txt" | sed -n "s/^$1 //p"; } # NAME: its line's word
 
 # A flight's command line (the args of its tests/tracks/ or tests/frames/ file) as the headless program on Symbian
 # takes it: its flight's file (--play or --mission; a path in the game folder or a name in its MISSION folder) copied
@@ -164,6 +172,12 @@ for flight in "${budgeted[@]}"; do
     line=$(symbian_line "--play \"$budget_folder/$flight.TRK\"") || exit 2
     echo "$line --time" >> "$base/Test/flights.txt"
 done
+if [ $joystick = 1 ]; then
+    line=$(symbian_line "--mission $(joystick_word mission) --steps $(joystick_word steps) --joystick $(joystick_word joystick) --keys $(joystick_word keys)") || exit 2
+    echo "$line --trace Traces\\joystick.trace" >> "$base/Test/flights.txt"
+else
+    echo "the joystick's flight left out: no $joystick_base (the Windows x64 Release's joystick-flight) or no T_FREEF.MIS"
+fi
 
 # The traces of one build compared, its slowest steps shown; 0 when all are the same as their references.
 compare() { # OUT_DIR TAG
@@ -193,6 +207,15 @@ compare() { # OUT_DIR TAG
             status=1
         fi
     done
+    if [ $joystick = 1 ]; then
+        if "$diff" "$joystick_base" "$out/Traces/joystick.trace" > "$out/joystick.diff.txt" 2>&1; then
+            echo "$tag: the joystick's flight the same as Windows x64 Release's ($(head -1 "$out/joystick.diff.txt"))"
+        else
+            echo "$tag: the joystick's flight DIFFERS from Windows x64 Release's (see $out/joystick.diff.txt):" >&2
+            tail -5 "$out/joystick.diff.txt" >&2
+            status=1
+        fi
+    fi
     if [ ${#pictured[@]} -gt 0 ]; then
         if [ -d "$pictures_base" ]; then
             bash "$repo/tools/compare-pictures.sh" "$pictures_base" "$out/Pictures" "${pictured[@]}" | sed "s/^/$tag: pictures /" ||
@@ -244,7 +267,7 @@ phone)
         mkdir -p "$out/Traces"
         test="E:\\Data\\Su27FlankerReborn\\Test"
         coda remove "$test\\reborn-headless-$tag.txt" --missing-ok > /dev/null
-        for flight in "${flights[@]}"; do
+        for flight in "${flights[@]}" joystick; do
             coda remove "$test\\Traces\\$flight.trace" --missing-ok > /dev/null
         done
         for flight in "${pictured[@]}"; do
@@ -258,6 +281,7 @@ phone)
         for flight in "${flights[@]}"; do
             coda get "$test\\Traces\\$flight.trace" "$out/Traces/$flight.trace" || status=1
         done
+        [ $joystick = 0 ] || coda get "$test\\Traces\\joystick.trace" "$out/Traces/joystick.trace" || status=1
         # The pictures' manifests and digests (the frames stay on the phone).
         for flight in "${pictured[@]}"; do
             mkdir -p "$out/Pictures/$flight"

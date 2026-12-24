@@ -266,8 +266,7 @@ int reborn::platform::programMain(int argc, char** argv)
     }
     if (!options.play.empty() || !options.mission.empty())
     {
-        return options.headless || options.modernPictures ? app::runHeadlessFlight(options)
-                                                          : app::runWindowFlight(options);
+        return options.headless || options.glPictures ? app::runHeadlessFlight(options) : app::runWindowFlight(options);
     }
     if (options.view)
     {

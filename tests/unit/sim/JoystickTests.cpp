@@ -12,7 +12,6 @@
 
 #include <array>
 #include <cstdint>
-#include <vector>
 
 using namespace reborn;
 using namespace reborn::sim;
@@ -54,8 +53,9 @@ TEST_CASE("joystick: the calibration's 86 bytes read and written; another size r
     REQUIRE(read.has_value());
     CHECK(*read == c);
     CHECK_FALSE(data::readJoystickCalibration(std::span<const uint8_t>(bytes).first(85)).has_value());
-    std::vector<uint8_t> longer(bytes.begin(), bytes.end());
-    longer.push_back(0);
+    std::array<uint8_t, 87> longer{};
+    for (size_t i = 0; i < bytes.size(); ++i)
+        longer[i] = bytes[i];
     CHECK_FALSE(data::readJoystickCalibration(longer).has_value());
 
     const data::JoystickCalibration d = data::defaultJoystickCalibration();
@@ -75,7 +75,7 @@ TEST_CASE("joystick: the calibration's 86 bytes read and written; another size r
 
 TEST_CASE("joystick: su27.ini's option to fly with the joystick, the block's byte 0x34")
 {
-    std::vector<uint8_t> file(8 + data::kSettingsBlock + data::kSettingsNetwork + 5, 0);
+    std::array<uint8_t, 8 + data::kSettingsBlock + data::kSettingsNetwork + 5> file{};
     file[0] = 'S';
     file[1] = 'U';
     file[2] = '2';

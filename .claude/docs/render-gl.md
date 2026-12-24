@@ -8,7 +8,8 @@ over them. State (M5 step 2): what a 3D renderer needs of OpenGL ES 2.0 (vertex 
 streamed; textures of RGBA and of one channel with sub-images, clamp and repeat, nearest, linear and mipmaps;
 programs with uniforms; the depth test, the stencil test, culling, polygon offset, blending, the scissor; framebuffers
 with a 16-bit depth renderbuffer and an 8-bit stencil), the optional features above it, a mesh cut into parts that 16-bit indices draw. Its users: the
-classic renderer's frame presenter (`render-classic.md` "The frame presenter"), the modern renderer from M5 step 3.
+classic renderer's frame presenter (`render-classic.md` "The frame presenter") and classic smooth's renderer
+(`render-classic.md` "Classic smooth: the picture drawn", M6f step 7), the modern renderer from M5 step 3.
 
 ## Scope
 
@@ -131,11 +132,13 @@ vertex and index buffers static, streamed and in part replaced, 16- and 32-bit i
 with nearest sampling, sub-images, clamp and repeat); within 1 where the specification leaves the rounding (blending,
 linear filtering), a range for the mipmap's grey; a multisampled target resolved (inside exact, the edge between) and
 a timer query where the context has them; the modern renderer's own cases (`tests/gl/ModernTests.cpp`, `tests/gl/ModernOverlayTests.cpp`,
-`render-modern.md` "Tests") with the same context (`tests/gl/GlTestContext.h`). Without a context: `nextMeshPart` (the order kept, the limit, 65,536 vertices
+`render-modern.md` "Tests") and classic smooth's (`tests/gl/SmoothTests.cpp`, `render-classic.md` "Tests") with the same
+context (`tests/gl/GlTestContext.h`). Without a context: `nextMeshPart` (the order kept, the limit, 65,536 vertices
 a part) and Alt+Enter (`platform.md`). ctest runs it three times: `gl` (desktop GL 3.3), `gl-es2` (OpenGL ES 2.0), and
 `gl-no-optional`; each skipped (exit 77) where no window with that context opens (no display, no driver), with a
 timeout of 60 s. The modern renderer's whole pictures in OpenGL ES 2.0 against GL 3.3 core: `modern-es2-<flight>`
-(`verification.md` "The modern picture in OpenGL ES 2.0").
+(`verification.md` "The modern picture in OpenGL ES 2.0"); classic smooth's: `smooth-<flight>` (`verification.md`
+"Classic smooth's pictures").
 
 Where it runs (2026-12-20): Windows (Intel Iris Xe: GL 3.3 core with every feature; "OpenGL ES 2.0" through the
 driver's ES profile with anisotropy, timer queries, 32-bit indices and any-size textures, no multisampled
@@ -151,3 +154,6 @@ this WSL), so both skip (`build.md` "Traps").
   drivers (AMD's): there only the packed form gives one, so `--no-optional` (no `packedDepthStencil`) leaves a
   target without a stencil, and the shadows take the depth's fallback (`render-modern.md` "Drawing").
 - `glGetString(GL_EXTENSIONS)` is an error in desktop GL's core profile: `hasExtension` uses `getStringi` there.
+- A pattern by the window's pixels (classic smooth's stipple, `render-classic.md`) reads `gl_FragCoord` in `highp`
+  where the fragment shader has it (`GL_FRAGMENT_PRECISION_HIGH`): `mediump`'s 10 bits of mantissa may round a pixel's
+  centre past 1024 into its neighbour, and the shader takes `floor` and `mod` of it.

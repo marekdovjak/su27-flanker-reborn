@@ -853,8 +853,9 @@ void WorldDraw::drawTileTree(int32_t visible)
 
 // TerrainTile_drawItems: each item's draw. False when one faulted (the original's catch takes over: the rest of the
 // tile is left out).
-bool WorldDraw::drawTile(const data::TerrainTile& tile)
+bool WorldDraw::drawTile(const data::TerrainTile& file)
 {
+    const data::TerrainTile tile = convexTiles_ != nullptr ? convexTiles_->tile(file) : file;
     data::TerrainItemCursor cursor = tile.items();
     data::TerrainItem item;
     while (cursor.next(item))
@@ -1339,9 +1340,9 @@ bool WorldDraw::drawMeshSmooth(const data::TerrainMesh& mesh, int32_t start, int
     // to single precision is the single's own). Heights all one: the original divides by 0, and every product is then
     // not a number or infinite (below).
     const int32_t heights = mostHeight - leastHeight;
-    const float share = heights == 0 ? 0.0f
-                                     : static_cast<float>(static_cast<double>(mostColour - leastColour) /
-                                                          static_cast<double>(heights));
+    const float share =
+        heights == 0 ? 0.0f
+                     : static_cast<float>(static_cast<double>(mostColour - leastColour) / static_cast<double>(heights));
 
     // The faces.
     std::array<uint8_t, kClipPoints> colours{};

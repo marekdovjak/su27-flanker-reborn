@@ -404,6 +404,21 @@ public:
         return count_;
     }
     TerrainItemCursor items() const;
+    // The items' records as the tile's body holds them after its head.
+    std::span<const uint8_t> itemBytes() const
+    {
+        return items_;
+    }
+    // A tile of items made elsewhere (classic smooth's tiles cut convex, .claude/docs/render-classic.md "Classic
+    // smooth: the map's polygons cut convex"): the count and the records, which must hold as a block's tile is checked.
+    static TerrainTile ofItems(int16_t count, std::span<const uint8_t> items)
+    {
+        TerrainTile tile;
+        tile.present_ = true;
+        tile.count_ = count;
+        tile.items_ = items;
+        return tile;
+    }
 
 private:
     friend class MapBlockReader;

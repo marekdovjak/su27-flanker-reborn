@@ -11,6 +11,7 @@ add_executable(reborn
   Flight.h Flight.cpp
   FlightPictures.h FlightPictures.cpp
   ModernPictures.h ModernPictures.cpp
+  SmoothPictures.h SmoothPictures.cpp
   WindowFlight.h WindowFlight.cpp
   Settings.h Settings.cpp
   FrameTimesFile.h FrameTimesFile.cpp

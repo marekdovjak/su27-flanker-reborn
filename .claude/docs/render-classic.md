@@ -18,11 +18,11 @@ both views, the world's primitives are the original's in their order and its 3D 
 pixel (**verified** 2026-12-20, "Tests"). The scene's 2D overlay is drawn by it item by item (M4 step 9; "The 2D
 overlay"). The trails (M6a step 9, "The trails"; `AIR6_ROUTE`'s outside frames with the T key's smoke the original's
 pixel for pixel, **verified** 2026-12-22), the AI aircraft's and the ground units' state words and the flight's own
-cells (the mission's ground objects) are drawn as the original draws them. The radar screen's frame and map are drawn item by item as the original draws them (M6e step 6,
-2026-12-23; `scene.md` "The radar screen"). **Planned**: the smoke puffs and the effects
-(with their simulation), the cloud layer, what the radar screen's camera draws of the world (M6), classic smooth's
-picture (M6f step 7). Classic smooth's primitives are built (M6f step 5, 2026-12-23): the scene's choices under the original's OpenGL
-driver and the driver's look of each call ("Classic smooth: the original's OpenGL driver").
+cells (the mission's ground objects) are drawn as the original draws them. The radar screen's frame and map are drawn item by item as the original draws them, and what its camera draws of the world by the original's rules (M6e step 6, 2026-12-23 and 24; `scene.md` "The radar screen"). **Planned**: the smoke puffs and the effects
+(with their simulation), the cloud layer. Classic smooth's primitives are built (M6f
+step 5, 2026-12-23): the scene's choices under the original's OpenGL driver and the driver's look of each call
+("Classic smooth: the original's OpenGL driver"); its picture is drawn through the GL layer and shown by F12 (M6f step
+7, 2026-12-23: "Classic smooth: the picture drawn").
 
 ## Scope
 
@@ -68,9 +68,19 @@ window (`platform.md`), the views that place the camera and the time of day that
   written as frames with their digests, timed ("A flight's pictures").
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
+- `src/render/classic/SmoothPicture.h`, `src/render/classic/SmoothPicture.cpp` — classic smooth's picture as GL draws
+  it, portable: the smooth driver's calls of a picture made into vertices and draws (`SmoothPicture`), the state that
+  outlives a picture (`SmoothDriver`), the original's projection (`smoothWindowX`, `smoothWindowY`), the entries past
+  the palette (`smoothEntry`), a stipple's texels.
+- `src/render/classic/ConvexTiles.h`, `src/render/classic/ConvexTiles.cpp` — the map's polygons cut into convex
+  pieces as the original reads a tile under its OpenGL driver (`ConvexCut`), the tiles made of them and kept
+  (`ConvexTiles`), portable.
+- `src/render/classic/SmoothRenderer.h`, `src/render/classic/SmoothRenderer.cpp` — classic smooth's picture drawn
+  through the GL layer into the original's 640 x 480 window, shown scaled into the window or read back (with the app).
 - `src/render/classic/ScreenPicture.h`, `src/render/classic/ScreenPicture.cpp` — the 8-bit picture scaled to 480 x
   360 for a small screen without GL ("The picture on a small screen").
-- `src/render/classic/CMakeLists.txt` — the target: portable, the presenter only with the app (`build.md`).
+- `src/render/classic/CMakeLists.txt` — the target: portable, the presenter and the smooth renderer only with the app
+  (`build.md`).
 - `tests/unit/render/` — the rasteriser's primitives on small frames, the pipeline on values worked out by hand, the
   world's and the objects' drawing on tables and models written by the tests; every platform.
 - `src/render/classic/Shading.h`, `src/render/classic/Shading.cpp` — a ramp's shade, a colour word flat and lit as frame
@@ -78,6 +88,10 @@ window (`platform.md`), the views that place the camera and the time of day that
 - `tests/unit/fsimcode/RasteriserOriginalTests.cpp`, `tests/unit/fsimcode/PipelineOriginalTests.cpp`,
   `tests/unit/fsimcode/ShadingOriginalTests.cpp`, `tests/unit/fsimcode/SmoothOriginalTests.cpp` — against the
   original's own routines (Windows x86, with the game).
+- `tests/unit/render/ConvexTilesTests.cpp`, `tests/unit/fsimcode/ConvexOriginalTests.cpp` — the convex cut, the
+  latter against the original's routine (Windows x86, with the game).
+- `tests/unit/render/SmoothPictureTests.cpp`, `tests/gl/SmoothTests.cpp`, `tests/tools/SmoothPictures.cmake`,
+  `tests/smooth/` — classic smooth's picture: its vertices, drawn and read back, a reference flight's pictures ("Tests").
 - `tests/frames/`, `tests/tools/FrameFlight.cmake` — the pictures' ratchet of each reference flight (`verification.md`
   "The pictures' ratchet").
 
@@ -661,8 +675,8 @@ flat's kinds and these after them, so classic flat's frames are as before. `smoo
 **Read** 2026-12-23 (the original's OpenGL 1.1 driver, "Smooth Shading", and the scene's code that decides by the
 driver); its primitives **built and verified** 2026-12-23 (M6f step 5: the scene's choices and the driver's look of
 each call, against the original's own routines, "Tests"; the way it is verified, option (d), Marek's 2026-12-23,
-`decisions.md`); its picture **planned** (M6f step 7, `roadmap-plan.md`: checked by the GL tests' captures and by eye,
-no references of the original). The same 3D pipeline and draw list hand the same 2D primitives to another table of drawing
+`decisions.md`); its picture **built** 2026-12-23 (M6f step 7, "Classic smooth: the picture drawn": checked by the GL
+tests' captures and by eye, no references of the original). The same 3D pipeline and draw list hand the same 2D primitives to another table of drawing
 routines; what differs is where the scene asks the driver for something else, and how the routines draw.
 
 - **The frame**: 640 x 480, an orthographic projection with y down and the view's centre at the middle (its scale 639
@@ -724,8 +738,8 @@ routines; what differs is where the scene asks the driver for something else, an
   text; the sun's picture as points in its colours at its first drawing (kept so after), the other pictures not shown.
 - **Other choices the scene makes under it**, which then stay in the software fallback too: the sky flat without
   dither (fill 0 for a band that fills the view), the shadows solid (fill mode 6 is solid in software), the terrain's
-  map polygons cut convex as their tiles are read (the polygon must be; **not built**: about 5 KB of floating-point
-  code, left for step 7). The models' faces go through the driver's polygon routine, the software driver's own
+  map polygons cut convex as their tiles are read (the polygon must be; built in step 7: "Classic smooth: the map's
+  polygons cut convex"). The models' faces go through the driver's polygon routine, the software driver's own
   polygon routine under it: the same either way. A band's next colour after the last is `FSIM.LBB`'s record after the
   table (all zeros in SCE 1.5, `PictureTables::skyBands`).
 - **What can be compared exactly**: the routines' calls, their arguments (the corners, the corners' colours, the
@@ -734,6 +748,118 @@ routines; what differs is where the scene asks the driver for something else, an
   more than three corners is cut into triangles for its shading, rounding of the blend and the interpolation,
   dithering in a 16-bit mode, the bitmaps' bit order on some drivers). Even the calls depend on the machine's speed
   where the frame's time picks the detail, unless the timing is pinned as the references pin it.
+
+## Classic smooth: the picture drawn
+
+M6f step 7 (**built** 2026-12-23). A flight's pictures made by the smooth driver (`FlightPictures::drawSmooth`: every
+picture, the window while classic smooth is shown; `drawSmoothAtSteps`: the manifest's, `--pictures` with `--renderer
+classic-smooth`, `app.md` "The classic smooth pictures") and drawn through the GL layer. What the driver does beyond the
+calls' looks above is **read** 2026-12-23 (its present, glyph, text box and picture routines):
+
+- **Which picture is shown**, per picture: the cockpit view's (F1) is drawn by the software routines with the scene's
+  smooth choices (`PaintDriver::SmoothSoftware`) into an 8-bit frame of the smooth driver's own and shown through the
+  palette after the picture's end, as classic flat's frame is (the frame presenter); the map's and the clock's are the
+  software driver's, classic flat's picture itself; a view without a subject shows a black frame. Every other view is
+  drawn by GL (`PaintDriver::Smooth`), its world then its 2D overlay. The driver counts the calls it draws (a polygon,
+  a shaded one, the smoke's fan, a line, a polyline, a span, a glyph; a points or markers call once in the original,
+  here once a point; not a text, not a picture): none and the 8-bit frame is shown, fewer than 6 and the picture
+  before stays (no swap) (`FlightPictures::SmoothShown`: `Gl`, `Frame`, `Kept`).
+- **The overlay's list** is made from the drawing state the smooth world leaves (the window); with `--pictures` from
+  classic flat's, which draws the same picture first (its frames stay as they are; the smooth world is drawn from the
+  same random numbers, `WorldDraw::randomSeed`, and they go on as classic flat's left them).
+- **The window**: never cleared (the sky's bands cover the view; the first picture over black). GL clips to the window
+  only: the scene's polygons run on below the 3D view's rectangle, where the software's clip rectangle stops them (in
+  the outside views the ground's band reaches the status line's rows).
+- **Colours**: each vertex's from the palette as it is at the call, the palette of the picture before's end (the time
+  of day, the fades and the glare of this picture are set at its end). The driver's table starts at the palette's entry
+  10: a colour below the base reads past the 256 entries, into the clear palette after it (**read** in `FSIM.LBB`'s data
+  and its start: an entry 0 of a word 0, then its head {0x300, 256} as the entry (0, 3, 0), then its entries black;
+  `smoothEntry`). The outside views' status line is a polygon of frame index 7 at rows 463 to 480 relative to a view
+  centre of (0, 0): every corner beyond the window's half height, so the driver skips it; its black line is drawn.
+- **A text** (the text box): a text longer than 10 characters (its length to its end, not the count given) first lays
+  a grey band over the status line's rows (rows 221 to 239 below the middle across the window, (0.8, 0.8, 0.8) blended
+  at 0.3: here the alpha 77, the nearest byte) unless the camera's flag `0x8000` is set; then the font's glyphs as
+  bitmaps from the raster position (the view centre plus x, y less the window's middle), each moving it by the font's
+  width; a raster position outside the projection's volume draws nothing of the text. The font's rows are a byte each,
+  the least significant bit the left pixel (the converted font as it is).
+- **A glyph** (a symbol): one bitmap of the symbol's rows, the most significant bit the left pixel, from the symbol's
+  own bits (the original makes its display list at the symbol's first drawing, before the software routine reverses
+  them; a symbol prepared by the software here has them reversed back), its top row at the raster position less the
+  hot spot, in the colour set; counted as drawn even when the raster position is outside the volume and nothing shows.
+- **A picture**: one of runs (form 2: the sun's) becomes points at its first drawing: drawn by the software routine
+  into a rectangle cleared to 0xFF, each pixel neither 0xFF nor 0x0D a point of the palette's colour then (kept so for
+  the whole run, `SmoothDriver`), drawn at the place less its hot spot, the point size 1; any other picture goes to the
+  8-bit frame, which this driver does not show. Not counted.
+- **The projection**: `glOrtho(-320, 319, 239, -240)` on 640 x 480: x goes to `(x + 320) * 640 / 639`, y (down) to
+  `(239 - y) * 480 / 479` from the bottom (`smoothWindowX`, `smoothWindowY`), so the vertices drift from the pixels'
+  edges at the sides to their middles in the middle.
+- **Drawn** (`SmoothPicture`, portable): a polygon as a fan of triangles from its first corner (OpenGL's `GL_POLYGON`
+  of a convex polygon), flat (each corner the one colour), shaded (each corner its colour), blended by its alpha, or
+  stippled; the smoke's fan from its middle (alpha 255) to its corners (0) and the first again; lines as lines; points
+  (2 pixels, a points call), markers and spans (1 pixel), glyphs, texts and the pictures' points as squares of whole
+  pixels where OpenGL 1.1's rules put them (a point of an odd size on the pixel it falls in, of an even size around
+  the pixels' corner nearest; a bitmap's lower left at its raster position less its origin, floored), the bitmaps' set
+  bits in runs. The draws of one state merge (`SmoothCommand`: triangles or lines, blended, stippled with a pattern).
+  The stipple's pattern is `SmoothStipples`' choice, the state lasting the run.
+- **Through GL** (`SmoothRenderer`, with the app): the vertices into a target of 640 x 480 (`gl::makeTarget`), the
+  window's pixels mapped by the vertex shader, no depth test; blending by the source's alpha; the stipple by the
+  fragment shader: the fragment's pixel (`gl_FragCoord`, `highp` where the platform has it) in its 8 x 8 cell looked up
+  in a texture of the pattern's bits (`smoothStippleTexels`: the pattern's first byte the cell's bottom row, its bit 7
+  the left pixel), discarded where clear. Shown scaled into the window as the frame presenter shows classic flat
+  (`picturePlace`), or read back (the capture, the pictures).
+- **Not drawn**: the thick lines (`Gl_thickLine`, the HUD's: the cockpit view's only), the scissor (set only while
+  the cockpit's flags are, so never in a view GL draws); the cockpit's display lists and the 8-bit overlay of the
+  panorama (never reached in SCE 1.5, above). The smoke's flag is carried between the pictures the smooth driver
+  makes (`FlightPictures`), not through classic flat's.
+
+## Classic smooth: the map's polygons cut convex
+
+**Read** 2026-12-23 (the tile reader `TerrainTile_read`, the cut `ConvexDecompose` with its start and its split);
+built and checked against the original's routine on x86 the same day. The original's tile reader looks at the driver
+chosen when a tile is read: under the software driver (mode 1) the tile's items are kept as the file has them; under
+any other (its OpenGL driver) each polygon item is cut into convex pieces first, because OpenGL's `GL_POLYGON` draws
+only convex polygons. Here the smooth driver's pictures (`PaintDriver::Smooth`, and the cockpit's software picture
+`SmoothSoftware`: the tiles are read so whatever draws them) take the tiles cut (`WorldDraw::setConvexTiles`), classic
+flat the tiles as the files hold them; the original's tiles read before a switch of the driver stay as they were read,
+which no flight here repeats (as if the game had run under OpenGL from the start).
+
+- **A tile**: its items in their order; a polygon item cut into n pieces is replaced by n polygon items in the pieces'
+  order, each with the polygon's style, word and detail size and the polygon's corners the piece names; a polygon the
+  cut leaves whole (0 pieces), and every points and mesh item, as it is (`ConvexTiles`; the original's case of a
+  negative count, dropped, never happens). A polygon of 202 corners is cut without its corners 101 to 111 (the later
+  ones moved down): the original's slip, whose pieces then take, from corner 101 on, the polygon's corner 11 before the
+  one cut against (one polygon of the map has 202 corners; kept as the original).
+- **The cut** (`ConvexCut`), in doubles (the corners' z and x), with a tolerance of 1 × 1e-6 (the program's two
+  numbers: 1.0 and the single-precision 1e-6 read as a double) on every test; no fused products, and the diagonal's
+  length's square root rounded to the nearest double as the x87's is (its squared length a whole number below 2^34:
+  computed on whole numbers, the portable code has no `<cmath>`):
+  - The twice signed area from the first corner with the last before it (`x_i z_{i-1} - x_{i-1} z_i` added up): within
+    the tolerance of 0 the polygon stays whole; below it the cut works on the polygon mirrored (z negated).
+  - A piece of fewer than 4 corners stays. Its reflex corners: the turn `(b - c) × (a - c)` (z then x) below minus
+    the tolerance, `a` the corner before, `b` the one after; none: convex; more than the piece's corners less 3: it
+    stays (the original's list has no room).
+  - The diagonals between two reflex corners `a` before `b` (not neighbours in the ring), from each `a` to the later
+    `b` in turn: blocked when a side of the ring not touching either end meets the line (both tests within the
+    tolerance; the closing side from the last corner to the first is not tested, the original's slip). Rated even
+    when blocked, when both ends see it inside their angle (the neighbours' distances along the diagonal's unit normal):
+    it leaves `a` reflex: class 2 for `a` and, when it leaves `b` reflex too, class 2 for `b` (only when it has none),
+    else class 4 for `b`; it leaves only `b` reflex: 4 for `a`; it makes both convex: 5 for both, 6 when they are next
+    to each other in the list of reflex corners (the last and the first too). A higher class replaces a lower one, the
+    same class a shorter diagonal. A blocked diagonal, or one of class 5 or 6, ends the search from `a`.
+  - Only when no class above 2 was found: from each reflex corner to each corner that is not reflex: class 1 when it
+    leaves the corner reflex on one side, else 3 (the shorter replacing); with exactly two reflex corners, a diagonal
+    of class 3 from the first to a corner the second one's angle also sees takes class 4 at once and ends the search.
+    The original passes over the reflex corners by walking its list of them beside the ring and, past the list's
+    last, reads one entry beyond it: what the C library's heap left there; here nothing lies there (a slip whose
+    effect depends on the heap: the x86 test gives the original's routine zeroed memory, where the two agree).
+  - The best class's shortest diagonal (the first of equal length) cuts: a new piece from the lower end to the higher
+    one in the ring, the old piece keeps the rest; the new piece is cut again first, then the old one. The pieces come
+    out in the order they were made, the polygon's own piece first. No class found: the piece stays.
+- **Kept**: a tile made at its first drawing is kept by the place of its bytes (the map's files are read once for the
+  flight), in 1 MB of tiles and 8,192 entries (SCE 1.5's map: 2,165 tiles, 616 with a polygon cut); full, it starts
+  again.
+- **Checked**: every one of the 14,387 polygons of each map (892 cut into 5,430 pieces) and 39,550 random polygons
+  (36,230 cut) the same pieces as the original's routine (`tests/unit/fsimcode/ConvexOriginalTests.cpp`).
 
 ## Tests
 
@@ -802,6 +928,29 @@ routines; what differs is where the scene asks the driver for something else, an
   `Gl_smoothPoly`, `Gl_line`, `Gl_polyline`, `Gl_point`, `Gl_marker`, `Gl_span`; their GL imports caught: each
   `glBegin` .. `glEnd` with its vertices, colours and GL's state) against `smoothLook` and `SmoothStipples`: 400,000
   random calls, no difference (845 of them stippled with another pattern's stipple). About 2 minutes in Release.
+- `tests/unit/render/SmoothPictureTests.cpp` (every platform): the projection, the entries past the palette, the
+  stipple's texels; a polygon flat, blended (its alpha), stippled (the cache's slip), its first corner left out, beyond
+  one side skipped, not moved down; a shaded polygon's corners, the smoke's fan; a polyline open, points of 2 pixels,
+  markers and a span of 1 on their pixels; a glyph from its bits prepared or not, lost outside the volume and counted;
+  a text's glyphs and its band, none in the map's camera; a picture of runs as its points latched at the first
+  drawing; the draws merged, the calls counted, a full storage.
+- `tests/gl/SmoothTests.cpp` (`gl`, `gl-es2`, `gl-no-optional`, with a window): drawn and read back: a flat polygon
+  on the pixels OpenGL's rule gives (every one counted), the target kept; the stipple of fill 6 every pixel, anchored at
+  the window's bottom left; a blended fill (within 1); a shaded polygon and the smoke's fan between their colours
+  (within 3 and 8); a glyph's and a 2-pixel point's pixels exact, a line on its row. **Verified** 2026-12-23 in GL 3.3,
+  ES 2.0 and without the optional features (Intel Iris Xe).
+- `tests/unit/render/ConvexTilesTests.cpp` (every platform): a triangle, a square, a flat and a convex polygon whole;
+  an L in two convex pieces of its corners either way round; a tile of the pieces (the other items as they are, the
+  head kept), kept, a tile without a cut as it is; the polygon of 202 corners. `tests/unit/fsimcode/ConvexOriginalTests.cpp`
+  (Windows x86, with the game): the cut against the original's routine (its C library's memory given zeroed),
+  every polygon of both maps and 39,550 random ones, the same pieces; the tiles made of them, as many items. About 10 s.
+- `smooth-<flight>` (`tests/tools/SmoothPictures.cmake`, `tests/smooth/<flight>.txt`; with the game, the reference
+  frames and a window; on the integrated card where there are two): all 23 reference flights' pictures by
+  `--renderer classic-smooth`, twice in GL 3.3 and once in ES 2.0, and the classic frames alone: the classic frames
+  beside the smooth pictures are those written without them (their digests); two GL 3.3 runs the same in every pixel;
+  ES 2.0 within the flight's bounds (the lowest share of GL 3.3's colour, the largest difference of a channel); the
+  pictures shown as the 8-bit frame that frame through its palette, every pixel; no GL picture of fewer colours than
+  its bound. The bounds are the first measured (`verification.md` "Classic smooth's pictures").
 - `tests/unit/render/WorldDrawGameTests.cpp` (the desktop, with the game and the reference frames): every frame of both
   runs of the six flights drawn from its own recorded inputs: the camera's scale and half sizes, the glare, and our
   primitives found among the recorded world's, each depth's as a block in the depths' order (inside a block in any

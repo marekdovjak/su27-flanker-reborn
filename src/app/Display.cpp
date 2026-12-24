@@ -60,8 +60,29 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
     return true;
 }
 
+bool Display::makeSmooth()
+{
+    if (smoothMade_)
+    {
+        return true;
+    }
+    char log[1024];
+    if (!smooth.create(gl, log, sizeof log))
+    {
+        platform::log((std::string("Classic smooth's renderer cannot be made: ") + log).c_str());
+        return false;
+    }
+    smoothMade_ = true;
+    return true;
+}
+
 void Display::close()
 {
+    if (smoothMade_)
+    {
+        smooth.destroy();
+        smoothMade_ = false;
+    }
     if (presenterMade_)
     {
         presenter.destroy();

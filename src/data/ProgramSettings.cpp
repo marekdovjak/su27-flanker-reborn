@@ -123,7 +123,9 @@ struct Text
 
 std::string_view rendererSettingName(RendererSetting renderer)
 {
-    return renderer == RendererSetting::Modern ? "modern" : "classic";
+    return renderer == RendererSetting::Modern    ? "modern"
+           : renderer == RendererSetting::Classic ? "classic"
+                                                  : "classic-smooth";
 }
 
 std::string_view smoothSettingName(SmoothSetting smooth)
@@ -204,7 +206,8 @@ bool lookSettingOf(std::string_view name, LookSetting& look)
 
 bool rendererSettingOf(std::string_view name, RendererSetting& renderer)
 {
-    for (const RendererSetting value : {RendererSetting::Modern, RendererSetting::Classic})
+    for (const RendererSetting value :
+         {RendererSetting::Modern, RendererSetting::Classic, RendererSetting::ClassicSmooth})
     {
         if (sameWord(name, rendererSettingName(value)))
         {
@@ -373,7 +376,7 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
             ok = rendererSettingOf(value, settings.renderer);
             if (!ok)
             {
-                problem(lineNumber, "renderer takes modern or classic");
+                problem(lineNumber, "renderer takes modern, classic or classic-smooth");
             }
         }
         else if (sameWord(name, "fullscreen"))
@@ -682,7 +685,8 @@ struct SettingLine
 };
 
 constexpr std::array<SettingLine, 26> kSettingLines = {{
-    {"renderer", "# The picture at the start: modern or classic (classic flat, the original's). F12 cycles them.\n"},
+    {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
+                 "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
     {"antialiasing", "\n# Antialiasing: the window's samples, 0 (none), 2, 4, 8 or 16 (fewer where the driver has not "
                      "so many).\n"},

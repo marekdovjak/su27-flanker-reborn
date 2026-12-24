@@ -257,6 +257,8 @@
     <ClCompile Include="..\..\tests\unit\render\ClipperTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\ScreenPictureTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\SmoothPictureTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\ConvexTilesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldObjectsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawGameTests.cpp">
@@ -393,6 +395,9 @@
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SmoothOriginalTests.cpp">
+      <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\ConvexOriginalTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\RasteriserOriginalTests.cpp">

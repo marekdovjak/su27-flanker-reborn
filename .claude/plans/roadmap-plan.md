@@ -203,12 +203,17 @@ _Last updated: 2026-12-19_
 - **M6f's steps written** (2026-12-23, below); the joystick's and the OpenGL driver's facts read (`sim.md` "The
   joystick", `render-classic.md` "Classic smooth: the original's OpenGL driver").
 - **M6f steps 1 to 3 — the joystick**: built (2026-12-23), checked without a device (units, x86 the same as the
-  original's, a script's and a window's flight replayed); the real device and Marek's choices left (`decisions.md`).
+  original's, a script's and a window's flight replayed); tried with Marek's stick the same day (`platform.md` "The joystick").
 - **M6f step 4 — an axis turned round**: ✅ Done (2026-12-23): `joystick-invert`, none by default; the rest of the
   modern devices with the menu (M9). `app.md`.
 - **M6f step 5 — classic smooth's primitives**: ✅ Done (2026-12-23): the scene's choices under the OpenGL driver and
   its look of each call, the original's on every random scene and call (x86); classic flat unchanged. `render-classic.md`.
 - **M6f step 6 — its verification**: option (d) (Marek, 2026-12-23): done by step 5's x86 tests. `decisions.md`.
+- **M6f step 7 — classic smooth drawn**: ✅ Done (2026-12-23): through the GL layer, F12's cycle of three, the map's
+  polygons cut convex (x86 the same as the original's cut), the `smooth-*` tests on 23 flights. `render-classic.md`.
+- **M6f step 8 — everywhere**: in part (2026-12-24): Linux (GCC, Clang) and Symbian A and B in EKA2L1 pass, the
+  joystick's flight and every picture the same as Windows'; left: the Mac (off), the phones. `verification.md`.
+- **M6e step 11 — the original's mirrors**: planned (Marek, 2026-12-23): needs recordings with the mirrors on.
 
 ## M0: the Symbian question
 
@@ -668,7 +673,7 @@ go beside 5 to 8, its HUD at the refresh rate after 7; 10 starts with 3 and clos
 3. **The display's rate and F12's cycle** (`app`, `render/modern`): the window's loop parts the simulation's frames
    (paced as the original, at most 32 a second, as now) from the display's refreshes (each vsync): each refresh draws
    the current mode from the latest snapshot and the wall clock's time since the latest step. Modern is the default,
-   F12 cycles modern and classic flat (classic smooth joins in M6f) at the next refresh; classic flat draws its 8-bit
+   F12 cycles modern and classic flat (classic smooth joined in M6f step 7) at the next refresh; classic flat draws its 8-bit
    picture only while it is shown (the scene, the time of day and the views run at every simulation frame whatever
    is shown). Modern draws only the clear colour of the day's sky so far. `--renderer modern|classic` (the start),
    `--fullscreen`; `--display-clock <hz>` (tests and agents): the loop's clock goes on by a refresh of that rate per
@@ -857,7 +862,7 @@ optional per platform. Value for the player, cost of the work, risk; Marek choos
 | E13 | **Brightness, gamma** and the shading in linear light; palette editions (other colour sets of the game's 236 colours, the player's own) | low to medium | low | low |
 | E14 | **Ultra-wide and several monitors**: the field of view by setting (30 to 150 degrees), three screens each with its own projection | low (few have them) | medium | low |
 | E15 | **The HUD in the outside views** (a setting), the cockpit's panel hidden (the HUD alone) | low to medium | low | low |
-| E16 | **Rear-view mirrors** in the cockpit: a second picture backwards in the mirrors' places | low to medium | medium | low |
+| E16 | **Rear-view mirrors** in the cockpit: a second picture backwards in the mirrors' places (the original's own: M6e step 11) | low to medium | medium | low |
 | E17 | **Smoke, trails, contrails, the afterburner, explosions** as soft particles; the cloud layer as soft clouds; their draw distance by the multiplier | high | medium to high | needs their simulation: with M6a, M6c, M6d |
 | E18 | **VR** (OpenXR): stereo, the head tracked; the original's cockpit is a flat picture, so only outside views or a floating panel | high for a few | high | high: later, a milestone of its own |
 
@@ -1319,6 +1324,14 @@ The steps:
 10. **Everywhere, and the phones' budget**, as M6c step 10.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
     pictures); left: the phones, the Mac, the Windows part's run.
+11. **The original's mirrors** (`data`, `scene`, the renderers; Marek, 2026-12-23): the option for them (`su27.ini`'s
+    `+0x39`), the cockpit's pictures of the set with the mirrors, the three mirrors' files (`mirror1.bin` to
+    `mirror3.bin`: the place, the spans, the eye's offset and angles), the scene drawn backwards from the player's pose
+    into each mirror's own buffer and copied through its spans, the player's parts each mirror keeps (`scene.md` "The
+    instruments", **read**). Classic flat the original's pixel for pixel, classic smooth as the original's OpenGL driver
+    draws them, the modern picture a real one at the window's resolution in the mirrors' places (E16 with it).
+    Checked: new recordings with the mirrors on (Marek's harness; a mirror's drawing is the frame's `target` 0), as 7;
+    x86 for the files and the spans; everywhere as 10. Docs: `scene.md`, `data.md`, `render-modern.md`.
 
 Done when every recorded frame of every view, its final picture with it, is the original's pixel for pixel in the
 classic renderer, and the modern one shows the same instruments at the window's resolution.
@@ -1362,8 +1375,8 @@ The steps:
 3. **The device** (`platform`, `app`): SDL's first joystick, its axes made the original's readings, the settings
    `joystick` and `joystick-axes`, the window's readings into the trace. Checked: units of the mapping, a window's
    flight by its readings replayed byte for byte (`JoystickGameTests`), `app-window-joystick`. Docs: `platform.md`,
-   `app.md`. **Done** (2026-12-23) but **with a real device** (Marek): a stick's axes and buttons as SDL numbers them,
-   the throttle's direction, the centring at the start and by Ctrl+C, a joystick pulled out and back.
+   `app.md`. **Done** (2026-12-23), tried with Marek's stick the same day: his axes `0 1 3 2`, the throttle and the
+   rudder the right way, Ctrl+C's centring, the joystick pulled out and back.
 4. **Modern devices** (`platform`, `app`): an axis turned round, the setting `joystick-invert` (Marek, 2026-12-23).
    Checked: units. Docs: `platform.md`, `app.md`. **Done** (2026-12-23); the gamepad, the hat, the buttons past four
    and a calibration of the program's own moved to M9.
@@ -1373,7 +1386,7 @@ The steps:
    of drawing routines caught by the test: every call and its arguments). Docs:
    `render-classic.md`, `frames.md`.
    **Done** (2026-12-23): `PaintDriver`, the smooth kinds, `smoothLook`, `SmoothStipples`; the sky, meshes, models and
-   smoke the original's call for call and its driver's GL calls the looks' (x86). Left: the map polygons' convex cut.
+   smoke the original's call for call and its driver's GL calls the looks' (x86). The map polygons' convex cut: step 7.
 6. **Its verification**: option (d), decided by Marek (2026-12-23, `decisions.md`): no recording, the routines'
    calls by x86 in this repository, the picture by eye; Marek's tool unchanged, (a) (the primitives handed to the
    OpenGL routines recorded by the developer's harness) possible later for whole flights' primitives.
@@ -1383,8 +1396,14 @@ The steps:
    the window like classic flat; F12 cycles modern, classic flat, classic smooth (`decisions.md` 2026-12-17).
    Checked: the GL tests' captures, `app-window-f12` and by eye; no references of the original. Docs:
    `render-classic.md`, `app.md`.
+   **Done** (2026-12-23): `SmoothPicture`, `SmoothRenderer`, the smoke's flag carried, the map's polygons cut convex
+   (`ConvexTiles`, x86), `--renderer classic-smooth` (the window and the pictures), `smooth-<flight>`.
 8. **Everywhere**: the joystick's tests and the smooth picture on Linux and the Mac; the phones have no joystick, and
    classic smooth needs only ES 2.0 (Symbian low-key: left out if it costs).
+   **In part** (2026-12-24): Linux (GCC, Clang) and A and B in EKA2L1: the joystick's and classic smooth's units, the
+   joystick's flight (`tests/joystick/T_FREEF.txt`) the same as Windows x64 Release's, every flight and picture
+   whole (`verification.md` "Determinism across builds"). Classic smooth's drawing waits for a window there (Linux:
+   no app; Symbian: M8). Left: the Mac (`tools/check.sh --mac`, off that day) and the phones (`--phone`).
 
 Done when a joystick flies the aircraft as the original's arithmetic says and its flight replays, the settings and
 the calibration are the original's, classic smooth's primitives are the original's as step 5 checks them and F12

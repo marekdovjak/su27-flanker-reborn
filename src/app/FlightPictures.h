@@ -71,6 +71,35 @@ public:
     {
         return pictures_.backgroundVersion();
     }
+    // Classic smooth's pictures (render/classic's FlightPictures::drawSmooth, drawSmoothAtSteps, smoothShown, ...).
+    bool drawSmooth(bool every = true)
+    {
+        return pictures_.drawSmooth(every);
+    }
+    bool drawSmoothAtSteps(bool steps = true)
+    {
+        return pictures_.drawSmoothAtSteps(steps);
+    }
+    render::classic::FlightPictures::SmoothShown smoothShown() const
+    {
+        return pictures_.smoothShown();
+    }
+    const render::classic::SmoothPicture* smoothPicture() const
+    {
+        return pictures_.smoothPicture();
+    }
+    std::span<const uint8_t> smoothFrame() const
+    {
+        return pictures_.smoothFrame();
+    }
+    uint32_t smoothVersion() const
+    {
+        return pictures_.smoothVersion();
+    }
+    bool drawLatestSmooth(const sim::World& world)
+    {
+        return pictures_.drawLatestSmooth(world);
+    }
     // The latest picture drawn now if it was not when it was made (render/classic's FlightPictures::drawLatest).
     bool drawLatest(const sim::World& world)
     {
@@ -150,6 +179,10 @@ public:
     uint32_t framesWritten() const
     {
         return pictures_.framesWritten();
+    }
+    std::string_view frameView() const
+    {
+        return pictures_.frameView();
     }
 
 private:

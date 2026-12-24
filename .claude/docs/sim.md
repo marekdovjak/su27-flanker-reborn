@@ -1230,8 +1230,11 @@ gives them).
 - `tests/unit/sim/JoystickGameTests.cpp` (the desktop, with the game): `T_FREEF.MIS` flown frame by frame as the
   window flies it, a joystick's readings given before each frame (several a step, changes within a step), its trace
   replayed headless from its controls: the same byte for byte. `joystick-flight` (`tests/tools/JoystickFlight.cmake`,
-  `reborn-headless`): a flight by `--joystick` and Ctrl+C replayed from its trace the same, the stick's roll and the
-  throttle at step 30 the values worked out by hand, the same keys without the joystick another trace.
+  `reborn-headless`; its mission, steps and scripts in `tests/joystick/T_FREEF.txt`): a flight by `--joystick` and
+  Ctrl+C replayed from its trace the same, the stick's roll and the throttle at step 30 the values worked out by hand,
+  the same keys without the joystick another trace. The same flight's trace of every other build (Linux's by
+  `tools/check.sh`, Symbian's by `run-flights.sh`) against Windows x64 Release's, byte for byte (`verification.md`
+  "Determinism across builds").
 - `tests/unit/fsimcode/JoystickOriginalTests.cpp` (Windows x86 with the game): 400,000 deflections over random axes
   and readings against the original's; 2,000 random flights of 40 steps through the original's step of the controls
   (the trim keys, its joystick's reader, the buttons copied) with its joystick answered by the test, and its

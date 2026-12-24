@@ -79,6 +79,8 @@ add_executable(reborn_unit_tests
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
   unit/render/ScreenPictureTests.cpp
+  unit/render/SmoothPictureTests.cpp
+  unit/render/ConvexTilesTests.cpp
   unit/render/WorldDrawTests.cpp
   unit/render/WorldObjectsTests.cpp
   unit/render/WorldDrawGameTests.cpp
@@ -124,7 +126,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   set(fsimcode_ai-combat AiCombat AiAttack RadarScreen)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay)
-  set(fsimcode_math FixedMath RandomPose Ground Trail Smooth)
+  set(fsimcode_math FixedMath RandomPose Ground Trail Smooth Convex)
   set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
@@ -592,6 +594,19 @@ if(TARGET frame-diff)
       set_tests_properties(modern-es2-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Modern ES 2.0 pictures skipped:"
         TIMEOUT 600)
     endif()
+    if(REBORN_BUILD_APP AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/smooth/${flight}.txt)
+      # M6f's classic smooth pictures at the same steps (render-classic.md "Tests"): the same in two runs, in OpenGL
+      # ES 2.0 as in GL 3.3 within tests/smooth/<flight>.txt's bounds, none empty, the 8-bit frames shown as they are,
+      # the classic frames beside them unchanged.
+      add_test(NAME smooth-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DSMOOTH=${CMAKE_CURRENT_SOURCE_DIR}/smooth
+          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/smooth-pictures/$<CONFIG>
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/SmoothPictures.cmake)
+      set_tests_properties(smooth-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Smooth pictures skipped:"
+        TIMEOUT 600)
+    endif()
   endforeach()
 endif()
 
@@ -682,9 +697,12 @@ if(REBORN_BUILD_APP)
   # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
   # without a context; the backdrop and the sun drawn and read back with one; gl/SmoothMotionTests.cpp: the smooth
   # motion on snapshots the tests write; gl/ModernOverlayTests.cpp: the 2D overlay; render-modern.md "Tests").
-  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp)
+  # gl/SmoothTests.cpp: classic smooth's picture drawn and read back (render-classic.md "Tests").
+  add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
+    gl/SmoothTests.cpp)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_gl reborn::platform
+  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_gl
+    reborn::platform
     reborn::doctest)
   reborn_compile_options(reborn_gl_tests)
   add_test(NAME gl COMMAND reborn_gl_tests --gl core)
@@ -696,7 +714,7 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-gl-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--gl takes es2 or core: es3")
   # The display's options: --renderer's names, --display-clock's range, all three only with a flight in the window.
   add_test(NAME app-renderer-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --renderer smooth)
-  set_tests_properties(app-renderer-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--renderer takes modern or classic: smooth")
+  set_tests_properties(app-renderer-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--renderer takes modern, classic or classic-smooth: smooth")
   add_test(NAME app-display-clock-range
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --display-clock 0)
   set_tests_properties(app-display-clock-range PROPERTIES
@@ -738,7 +756,7 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --steps 1 --pictures p --picture-steps m.txt
       --renderer modern --display-clock 60)
   set_tests_properties(app-modern-pictures-window-options PROPERTIES
-    PASS_REGULAR_EXPRESSION "--pictures with --renderer modern flies as headless: no --press, --display-clock")
+    PASS_REGULAR_EXPRESSION "--pictures with --renderer modern or classic-smooth flies as headless: no --press, --display-clock")
   add_test(NAME app-pictures-classic-window
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --pictures p --renderer classic)
   set_tests_properties(app-pictures-classic-window PROPERTIES
@@ -802,7 +820,8 @@ if(REBORN_BUILD_APP)
     # Shift, the flaps, the autopilot, the views, Escape at the end), the same trace again from its own controls
     # headless; T_FREEF.MIS's last picture in the window, read back through the frame presenter, the same as headless;
     # T_FREEF.MIS as app-window-keys flies it at a display clock of 144 Hz with F12 pressed five times (--press), the
-    # same trace as headless, its --frame-times read back (five switches, a refresh of 144 Hz per line).
+    # same trace as headless, its --frame-times read back (five switches, each to the next of F12's cycle: modern,
+    # classic flat, classic smooth; a refresh of 144 Hz per line).
     if(TARGET trace-diff)
       set(window_test ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:trace-diff>
         -DCHECK=$<TARGET_FILE:reborn_capture_check> -DTIMES_CHECK=$<TARGET_FILE:reborn_frame_times_check>
@@ -830,7 +849,7 @@ if(REBORN_BUILD_APP)
       add_test(NAME app-window-f12
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-f12 -DFRAMES=400
           "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10 --press f12@10,f12@30,f12@32,f12@50,f12@70 --display-clock 144"
-          "-DTIMES=--switches 5 --clock 144 --start modern"
+          "-DTIMES=--switches 5 --clock 144 --start modern --cycle"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       # Each smooth way given on the command line (--smooth): the same flight at 144 Hz in the modern picture with
       # F2 and F1 on the way and F12 twice, the same trace as headless; its --frame-times read back (every modern
@@ -903,11 +922,12 @@ set(REBORN_TEST_GPUS ${reborn_test_gpus_default} CACHE STRING
 get_property(reborn_tests DIRECTORY PROPERTY TESTS)
 set(reborn_gpu 0)
 foreach(test IN LISTS reborn_tests)
-  if(test MATCHES "^(gl|modern-agree-|modern-es2-|app-window-|app-game$|app-view$|app-play|app-capture-)")
-    if(REBORN_TEST_GPUS EQUAL 2 AND test MATCHES "^modern-agree-")
+  if(test MATCHES "^(gl|modern-agree-|modern-es2-|smooth-|app-window-|app-game$|app-view$|app-play|app-capture-)")
+    if(REBORN_TEST_GPUS EQUAL 2 AND test MATCHES "^(modern-agree-|smooth-)")
       # The modern pictures' ratchets (tests/modern/) were measured on the integrated card, and the cards' drivers
       # draw a few of the ground's polygons near the camera apart (KVOTCHUR_TURNS-outside: 95.61 % on average there,
-      # 95.48 % on the NVIDIA card): always on the integrated card, whatever tests come before.
+      # 95.48 % on the NVIDIA card): always on the integrated card, whatever tests come before. So are classic smooth's
+      # pictures' bounds (tests/smooth/, M6f step 7).
       set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu-0)
       set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT SHIM_MCCOMPAT=0x800000000)
     elseif(REBORN_TEST_GPUS EQUAL 2)

@@ -30,7 +30,7 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
   (the `ctest` tests `sim-*`, "The simulation's gate"), or a trace a phone or the emulator wrote.
 - `tools/symbian/headless/run-flights.sh` — the reference flights on Symbian (M3's, M6a's), in EKA2L1 or on a
-  phone, compared here, and the budget's flights timed
+  phone, compared here, the budget's flights timed, the joystick's flight against Windows'
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 - `tests/tools/FramesUntil.cmake` — a recording's manifest cut at a flight's `until`, for the pictures' tests.
@@ -41,6 +41,9 @@ libraries and the time loop's design (`architecture.md`).
   flat").
 - `tests/tools/ModernEs2.cmake` — a reference flight's modern pictures in OpenGL ES 2.0 against desktop GL 3.3 (the
   `ctest` tests `modern-es2-*`, "The modern picture in OpenGL ES 2.0").
+- `tests/tools/SmoothPictures.cmake`, `tests/smooth/` — a reference flight's classic smooth pictures: stable, in ES 2.0
+  as in GL 3.3, not empty, the 8-bit frames shown as they are, the classic frames unchanged (the `ctest` tests
+  `smooth-*`, "Classic smooth's pictures").
 - `tools/smooth-measure/` — the smooth motion measured on a recorded flight's steps against the truth between them
   ("Performance", M5 step 8).
 
@@ -676,6 +679,24 @@ shaders apart. The window in an ES 2.0 context: `app-window-independence-gl-es2`
 simulation"). Mesa's ES 2.0 in WSL is not installed on this machine (`render-gl.md` "Tests"): the comparison runs on
 Windows only.
 
+### Classic smooth's pictures
+
+The original's OpenGL driver's picture (M6f, `render-classic.md` "Classic smooth: the picture drawn") has no references
+of the original: its calls are verified against the original's routines by x86 (`render-classic.md` "Tests",
+Marek's option (d), `decisions.md` 2026-12-23), its picture by eye. Kept by `ctest`'s `smooth-<flight>`, all 23
+reference flights (`tests/tools/SmoothPictures.cmake`): `reborn --pictures ... --renderer classic-smooth` draws the
+smooth picture of each step of the recording's first run beside the classic frame, in a hidden window, twice with `--gl
+core` and once with `--gl es2`, and `reborn --headless --pictures` the classic frames alone. **The rules**: the classic
+frames written beside the smooth pictures are those written without them (`digests.txt`); the two GL 3.3 runs draw
+the same pictures, every pixel; in ES 2.0 every picture has GL 3.3's colour in at least the flight's `es2-agree` share
+of its pixels and no channel differs by more than its `es2-within`; the pictures shown as the 8-bit frame are, every
+pixel, that frame through its palette converted on the CPU; no picture drawn by GL has fewer colours than the flight's
+`colours`. The bounds in `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe;
+the tests stay on that card where there are two, as `modern-agree-*`), never loosened. ES 2.0's differences are of 1
+(the drivers' rounding of the shading between corners and of the blending): 5 flights the same in every pixel (the
+views of the 8-bit frame), the others from 93.70 % (`CAS_1`) to 98.99 %. The bounds were measured with the map's
+polygons cut convex (`render-classic.md`).
+
 ## The oracle
 
 Defined in M2 before any simulation code, so that a first difference is never a doubt about the measurement. The
@@ -985,6 +1006,18 @@ A, B), and the seven `TB_VS_MB` tracks played to their ends on A and B. On Symbi
 their steps as the desktop's tests ask (`random`, `refreshed`, `craters`, `without`: before 2026-12-23 they did not,
 and the frames with the original's random shapes differed on both builds). Not yet run: the phones, the Mac (off),
 the Windows part (run separately).
+
+M6f's joystick and classic smooth too (M6f step 8). The joystick's flight (`tests/joystick/T_FREEF.txt`:
+`T_FREEF.MIS` by a joystick's script and Ctrl+C, 320 steps) is flown by every build and its trace compared with
+Windows x64 Release's `joystick-flight` trace by `trace-diff`, every field at every step (Linux: `tools/check.sh`;
+Symbian: `run-flights.sh`, whose program reads no `joywin.ini` and takes the default calibration, as the desktop's
+headless flight does without `--joystick-calibration`). **Verified** 2026-12-24: the joystick's flight the same with
+GCC and Clang on Linux and A and B in EKA2L1; the joystick's units (`JoystickTests.cpp`) and classic smooth's
+(`SmoothPictureTests.cpp`, `ConvexTilesTests.cpp`) pass there (522 cases on Symbian, no failure); the 38 `sim-*`
+flights on Linux and the 35 of `run-flights.sh` equal their references, all 954 frames of the 23 flights of pictures
+the same byte for byte as Windows x64 Release's (GCC, Clang, A, B), the seven `TB_VS_MB` tracks played to their ends
+on A and B. Classic smooth's picture itself is drawn only with a window (Windows; Symbian's with M8). Not yet run: the
+Mac (off), the phones.
 
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.

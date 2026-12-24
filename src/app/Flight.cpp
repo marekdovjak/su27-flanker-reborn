@@ -4,6 +4,7 @@
 #include "app/FlightPictures.h"
 #include "app/ModernPictures.h"
 #include "app/Settings.h"
+#include "app/SmoothPictures.h"
 #include "platform/Platform.h"
 #include "scene/FlightViews.h"
 #include "sim/GameData.h"
@@ -162,6 +163,7 @@ int runHeadlessFlight(const Options& options)
     // poses without the older files' prediction, verification.md "Known differences").
     std::unique_ptr<FlightPictures> pictures;
     std::unique_ptr<ModernPictures> modern;
+    std::unique_ptr<SmoothPictures> smooth;
     if (!options.pictures.empty())
     {
         std::vector<uint8_t> manifest;
@@ -182,8 +184,18 @@ int runHeadlessFlight(const Options& options)
         }
         setup.pictures = pictures.get();
         setup.drawnPrediction = false;
-        // With --renderer modern: the modern pictures of the same snapshots beside the frames, in a hidden window.
-        if (options.modernPictures)
+        // With --renderer modern: the modern pictures of the same snapshots beside the frames, in a hidden window;
+        // with classic-smooth classic smooth's.
+        if (options.glPictures && options.renderer == "classic-smooth")
+        {
+            smooth = std::make_unique<SmoothPictures>(*pictures, options.pictures);
+            if (!smooth->open(options))
+            {
+                return kExitFailed;
+            }
+            setup.pictures = smooth.get();
+        }
+        else if (options.glPictures)
         {
             modern = std::make_unique<ModernPictures>(*pictures, options.pictures);
             if (!modern->open(options, loadSettings(options), std::string(manifest.begin(), manifest.end())))
@@ -215,6 +227,11 @@ int runHeadlessFlight(const Options& options)
         }
         platform::log(
             ("Wrote " + std::to_string(pictures->framesWritten()) + " pictures into " + options.pictures).c_str());
+        if (smooth && !smooth->finish(error))
+        {
+            platform::log(error.c_str());
+            return kExitFailed;
+        }
         if (modern)
         {
             if (!modern->finish(error))

@@ -110,8 +110,10 @@ The hat and a gamepad's own mapping (SDL's gamepad layer) are not used: a gamepa
 The program's use: `sim.md` "The joystick" makes the axes the original's readings (a quarter, 0..`0x3FFF`), the setting
 `joystick-axes` names which of them and `joystick-invert` which are turned round (`0x3FFF` less the reading: the
 device's lowest the highest, every step the same step back; `app.md` "The settings"). Turning round is the device's
-matter, before the readings are the original's: the trace holds them turned, the flight's replay needs no setting. Without a joystick connected here nothing of it is
-tried in a window (**verified** without a device only: the state of no joystick; a real device: Marek).
+matter, before the readings are the original's: the trace holds them turned, the flight's replay needs no setting. **Verified** 2026-12-23 with Marek's
+stick (a twist and a slider): it flies the aircraft; SDL numbers its twist 2 and its throttle 3, so his settings say
+`joystick-axes = 0 1 3 2` (the default stays `0 1 2 3`), and with them the throttle and the rudder go the right way;
+Ctrl+C centres it; pulled out and plugged back in, it flies on. The hat is not read (the original reads none).
 
 The original's own (**read** 2026-12-23): `winmm`'s `joyGetPosEx` of joystick 0 with raw data, X, Y, Z, R and the
 buttons asked: X and Y the stick, Z the throttle (a slider), R the rudder (a twist), the buttons' four bits; no hat

@@ -121,7 +121,14 @@ A polygon item after its class number: its style (the ground's styles, `models.m
 copied and never read, its detail size, the count of points, the points (z, x: 16 bits each, from the tile's block's
 centre in its level's units: a region's tile 4 m (`2^7` world units), a sub-block's 1 m, a cell's 1/4 m; the classic
 renderer's tiles' tree scales them so, `render-classic.md`); a points item: its colour (8 bits, its low 5 a colour ramp), the count, the points. `TerrainItem::polygon()`
-and `points()` give their heads and points.
+and `points()` give their heads and points. `TerrainTile::ofItems` makes a tile of items written elsewhere (the tiles cut convex).
+
+**Read** 2026-12-23: the original's tile reader keeps a tile's items as the file holds them under its software driver
+and, under its OpenGL driver, cuts each polygon item into convex pieces as it reads the tile (the pieces polygon items
+of the polygon's style, word and detail size in its place; the polygon of 202 corners cut without its corners 101 to
+111). This program's tiles stay as the files hold them; classic smooth draws them cut (`render-classic.md` "Classic
+smooth: the map's polygons cut convex", where the cut is described). SCE 1.5's map: 14,387 polygons, 892 of them cut
+into 5,430 pieces, the most corners 315.
 
 ## The cells' objects
 

@@ -107,6 +107,7 @@ constexpr int32_t kHalfHeight = kFrameHeight / 2;
 // A symbol's head and the hash of its rows as drawn into a primitive.
 void symbolFields(Primitive& p, std::span<const uint8_t> bytes)
 {
+    p.bytes = bytes;
     p.width = static_cast<int16_t>(read16(bytes, 0));
     const uint16_t height = read16(bytes, 2);
     p.height = static_cast<int16_t>(height & 0x7FFF);
@@ -335,6 +336,7 @@ void Painter::picture(std::span<const uint8_t> bytes, int32_t x, int32_t y)
         p.height = static_cast<int16_t>(read16(bytes, 4));
         p.size = static_cast<uint32_t>(bytes.size());
         p.hash = primitiveHash(bytes);
+        p.bytes = bytes;
         sink_->add(p);
     }
     if (drawn())
