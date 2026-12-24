@@ -39,6 +39,7 @@ constexpr const char* kModelVertex =
     "uniform vec4 patterns[17];\n"
     "uniform float pointSize;\n"
     "uniform float shadowMode;\n"
+    "uniform float side;\n" // the side whose faces are drawn (a vertex's extra.y its sides' bits); -1 every face
     "uniform float bias;\n"
     "varying float shade;\n"
     "varying float shade2;\n"
@@ -92,6 +93,10 @@ constexpr const char* kModelVertex =
     "    }\n"
     "    float facing = dot(eye, plane.xyz) - plane.w;\n"
     "    float index = facing < 0.0 ? colours.y : colours.x;\n"
+    "    if (side >= 0.0 && mod(floor(extra.y / exp2(side)), 2.0) < 0.5)\n"
+    "    {\n"
+    "        index = -1.0;\n"
+    "    }\n"
     "    if (index < 0.0)\n"
     "    {\n"
     "        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
@@ -277,6 +282,7 @@ bool ObjectPainter::create(const Functions& functions, char* log, size_t logSize
     patterns_ = f.getUniformLocation(program_, "patterns");
     pointSize_ = f.getUniformLocation(program_, "pointSize");
     shadowMode_ = f.getUniformLocation(program_, "shadowMode");
+    side_ = f.getUniformLocation(program_, "side");
     bias_ = f.getUniformLocation(program_, "bias");
     lookUniform_ = f.getUniformLocation(program_, "look");
     f.useProgram(program_);
@@ -429,6 +435,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     }
     boundBuffers_ = 0xFFFFFFFFu;
     shadowValue_ = biasValue_ = pointValue_ = -1.0f;
+    sideValue_ = -2.0f;
     entriesFirst_ = 0xFFFFFFFFu;
     entriesCount_ = 0;
     // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
@@ -485,8 +492,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
         {
             return;
         }
-        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kMarkFloats * sizeof(float)),
-                   markVertices_.data());
+        streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(count * kMarkFloats * sizeof(float)), markVertices_.data());
         f.vertexAttribPointer(0, 3, kFloat, kFalse, kMarkFloats * sizeof(float), nullptr);
         f.vertexAttribPointer(1, 2, kFloat, kFalse, kMarkFloats * sizeof(float), offsetPointer(3 * sizeof(float)));
         f.drawArrays(kPoints, 0, static_cast<GLsizei>(count));
@@ -530,8 +536,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
             streamData(f, kArrayBuffer, static_cast<GLsizeiptr>(vertices * kTrailFloats * sizeof(float)),
                        markVertices_.data());
             f.vertexAttribPointer(0, 3, kFloat, kFalse, kTrailFloats * sizeof(float), nullptr);
-            f.vertexAttribPointer(1, 3, kFloat, kFalse, kTrailFloats * sizeof(float),
-                                  offsetPointer(3 * sizeof(float)));
+            f.vertexAttribPointer(1, 3, kFloat, kFalse, kTrailFloats * sizeof(float), offsetPointer(3 * sizeof(float)));
             f.vertexAttribPointer(2, 2, kFloat, kFalse, kTrailFloats * sizeof(float), offsetPointer(6 * sizeof(float)));
             f.drawArrays(kTriangles, 0, static_cast<GLsizei>(vertices));
             vertices = 0;
@@ -574,8 +579,8 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
     }
     const Functions& f = *gl_;
     const Buffers& b = buffers_[mesh.gpu];
-    const std::array<float, 16> model = {d.axes[0].x, d.axes[0].y, d.axes[0].z, 0.0f, d.axes[1].x, d.axes[1].y,
-                                         d.axes[1].z, 0.0f, d.axes[2].x, d.axes[2].y, d.axes[2].z, 0.0f,
+    const std::array<float, 16> model = {d.axes[0].x, d.axes[0].y, d.axes[0].z, 0.0f,        d.axes[1].x, d.axes[1].y,
+                                         d.axes[1].z, 0.0f,        d.axes[2].x, d.axes[2].y, d.axes[2].z, 0.0f,
                                          d.origin.x,  d.origin.y,  d.origin.z,  1.0f};
     f.uniformMatrix4fv(model_, 1, kFalse, model.data());
     f.uniform3f(eye_, d.eye.x, d.eye.y, d.eye.z);
@@ -591,6 +596,12 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
     {
         f.uniform1f(bias_, biasValue);
         biasValue_ = biasValue;
+    }
+    const float sideValue = d.shadow != ShadowMode::None ? -1.0f : static_cast<float>(d.side);
+    if (sideValue != sideValue_)
+    {
+        f.uniform1f(side_, sideValue);
+        sideValue_ = sideValue;
     }
     if (d.pointSize != pointValue_)
     {

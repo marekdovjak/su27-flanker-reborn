@@ -206,6 +206,11 @@ void ModernRenderer::destroy()
 void ModernRenderer::setTables(const data::PictureTables& tables)
 {
     tables_ = tables;
+    screenTables_ = tables;
+    screenTables_.colourRamps = tables.radarColourRamps;
+    screenTables_.rampsRemapped = true;
+    screenScene_ = RadarScreenScene{&screenTables_, scene::kScreenCameraFlags, scene::kScreenAmbient,
+                                    scene::kScreenSunLight, scene::kScreenSunDirection};
     haveTables_ = scene::horizonSkyBand(tables_) != nullptr;
     painter_.setTables(tables_);
     ground_.setTables(tables_);
@@ -608,10 +613,14 @@ void ModernRenderer::ScreenScene::drawScene()
     const gl::Functions& f = *r.gl_;
     // The screen's box on the target (the overlay's own mapping), as whole pixels.
     const OverlayMapping mapping = overlayMapping(width_, height_);
-    const int32_t left = static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX - scene::kRadarScreenHalfX)) + 0.5f);
-    const int32_t right = static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX + scene::kRadarScreenHalfX + 1)) + 0.5f);
-    const int32_t top = static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY - scene::kRadarScreenHalfY)) + 0.5f);
-    const int32_t bottom = static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY + scene::kRadarScreenHalfY + 1)) + 0.5f);
+    const int32_t left =
+        static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX - scene::kRadarScreenHalfX)) + 0.5f);
+    const int32_t right =
+        static_cast<int32_t>(mapping.x(static_cast<float>(scene::kRadarScreenX + scene::kRadarScreenHalfX + 1)) + 0.5f);
+    const int32_t top =
+        static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY - scene::kRadarScreenHalfY)) + 0.5f);
+    const int32_t bottom =
+        static_cast<int32_t>(mapping.y(static_cast<float>(scene::kRadarScreenY + scene::kRadarScreenHalfY + 1)) + 0.5f);
     const int32_t boxWidth = right - left;
     const int32_t boxHeight = bottom - top;
     if (boxWidth <= 0 || boxHeight <= 0)
@@ -629,13 +638,32 @@ void ModernRenderer::ScreenScene::drawScene()
     f.scissor(left, height_ - bottom, boxWidth, boxHeight);
     f.enable(kDepthTest);
     f.depthFunc(kLequal);
-    f.clear(kDepthBufferBit);
     r.ground_.setScreenLook(snapshot_.screenScope ? &r.tables_.scopeGroundStyles : &r.tables_.tvGroundStyles);
     r.ground_.prepare(camera, snapshot_.screenCamera, snapshot_, true);
-    DepthPass pass{};
-    pass.nearPlane = kNear;
-    pass.farPlane = kFar;
-    r.ground_.draw(camera, snapshot_, pass);
+    // The cells' objects, which the original's terrain draws in its tree: through the screen's tables and light.
+    r.objects_.setScreen(&r.screenScene_);
+    r.objects_.build(snapshot_, camera);
+    r.objects_.setScreen(nullptr);
+    const bool objects = !r.objects_.draws().empty() || !r.objects_.marks().empty();
+    if (objects)
+    {
+        r.setPalette(snapshot_.palette);
+    }
+    const ObjectPainter::Light light{static_cast<float>(scene::kScreenAmbient),
+                                     static_cast<float>(scene::kScreenSunLight)};
+    // The depth in the view's passes (the screen's camera looks at the ground from far: one pass would leave an
+    // object on it behind the ground).
+    std::array<DepthPass, 4> passes{};
+    const size_t count = depthPasses(kNear, kFar, r.depthBits_, passes);
+    for (size_t i = 0; i < count; ++i)
+    {
+        f.clear(kDepthBufferBit);
+        r.ground_.draw(camera, snapshot_, passes[i]);
+        if (objects)
+        {
+            r.painter_.draw(r.objects_, camera, passes[i], r.look_, light, r.paletteTexture_, false);
+        }
+    }
     r.ground_.setScreenLook(nullptr);
     // Back to the overlay's own state.
     f.disable(kDepthTest);

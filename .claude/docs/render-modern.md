@@ -213,8 +213,13 @@ here is how they are drawn and the multipliers.
   faces reach (the original's face counts; a model without levels one level of all its faces, lines and lit). Each
   vertex holds its face's plane, its front and back colour entries (none: not drawn from that side; the side is the
   eye's, per draw, as the original's), a patterned face's second colour and pattern, and a smooth face's corner normal.
-  A model's side lists (`models.md` "The tables") are not used: every face of the level is drawn and the depth hides
-  the far ones. A face lying on an earlier overlapping face of the same plane is a decal a layer over it; a mesh whose polygons are
+  A model's sides (`models.md` "The tables") choose its faces as the original's: each vertex holds the sides whose
+  face lists name its face (a bit each, up to `kMaxMeshSides`), a part the same; a draw takes the side whose normal is
+  most toward the eye in the model's frame and its vertex shader leaves out every face that side does not name, its
+  parts too; with no side toward the eye nothing of the model is drawn (its shadow still is). Within the side every
+  face of the level is drawn and the depth hides the far ones. Until 2026-12-24 every face was drawn: `GATTACK1`'s
+  tower view at step 2,160 showed a wall of a large object near the tower, 300 m away, that its side's list leaves
+  out (the original's sides are chosen from the model's middle, for a viewer far off). A face lying on an earlier overlapping face of the same plane is a decal a layer over it; a mesh whose polygons are
   all in one plane is planar (a marking).
 - **The colour entries**: the model's colour words, each once by its use (a polygon's, a flat one's, a light's),
   resolved per draw with the object's state words and the scene's slots (`scene`'s `resolveColour`) into a ramp, a
@@ -306,6 +311,11 @@ here is how they are drawn and the multipliers.
   pattern. Between the original's 8 steps the column rises smoothly, its farthest puff coming in; a dark puff is its under
   colour and its pattern's share over it. The farthest first, after the marks, depth tested, none written, each drawn
   4 of its sizes nearer (as classic's order); a plume that rises from an object from where the smooth motion has it.
+  **The eye in the smoke**: a puff whose sphere is not wholly before the eye but in the view (the original's test in
+  its scaled camera space, `originalSphereSeen`) the original draws at the eye, its largest, over the whole view,
+  while the plume's own sphere (32 sizes) is not wholly before the eye; here a quad over the view just past the
+  nearest depth in the puff's colour and pattern (the smooth look's disc at its middle). Until 2026-12-24 such a puff
+  was left out (`CAS_1` at step 1,520, the cockpit in a plume's thin smoke).
 - **The bodies in the air** (M6c step 9) are objects as any other, with their state words (`scene.md` "The bodies'
   state words"), an effect's model times its scale, a guided missile's mark far away. The random shapes (an
   explosion, a canopy's flutter) are drawn new every half step, about as often as the original's machine drew: at every
@@ -465,15 +475,27 @@ resolution, after the depth's passes; without a placed camera (no tables, no vie
   and rectangles"; until 2026-12-24 the box of its corners, which hid the scope's whole lower part).
   **Its camera's picture** is drawn where the list's marker stands (`OverlayKind::Scene`), between the items before it
   and those after: the overlay's drawing calls the renderer back (`ModernOverlay::SceneDraw`), which sets a viewport
-  and a scissor over the screen's box on the target, clears its own depth, places a camera on that box from the
-  snapshot's screen camera and draws the ground through it, then puts the viewport, the depth test and the scissor
+  and a scissor over the screen's box on the target, places a camera on that box from the snapshot's screen camera
+  and draws the ground and the objects through it in the view's depth passes (each clearing the depth: the screen
+  looks at the ground from far, where one pass from near to far would hide an object in the ground), then puts the viewport, the depth test and the scissor
   back. The ground is this renderer's own, so the screen shows **more than the original's**: its smooth meshes and
   its reach and detail settings where classic has the original's coarse tiles. The look's colours come from the
   ground's palette: where a chunk holds the view's style colour, the look's colour is shown instead
   (`ModernGround::setScreenLook`), so the chunks keep the colours they were built with. The ground reads the screen
   camera's own flags (`scene::kScreenCameraFlags`), not the view's: no dots near the camera (the view's were drawn
   black there, which the original's screen has not: Marek, 2026-12-24), no points, no style 1 dots, every style
-  filled; the view's meshes' flags are kept (this renderer's more detail).
+  filled; the view's meshes' flags are kept (this renderer's more detail). Then **the cells' objects** (the mission's
+  ground objects and the map's), which the original's terrain draws in its tree (`ModernObjects::setScreen`, built
+  again after the view's, as a mirror's): none of the object list and no smoke (the original's chain is the terrain
+  alone), no kind whose flags say no more than that it stands on the ground (`0x800`, as classic's), the cells within
+  the screen tree's reach (`0x5DC` at every level) of the screen's centre (the scope's ground point, the TV's aim
+  point) — more than the original's branch on the way there from the eye —,
+  the distances by the screen camera's own shift (`screenDistanceShift`: the TV's 7, the scope's by the ground step),
+  the size factor by its corners, the scene's slots by its flags (no shadows), its light and sun, and the
+  colour entries through its tables: the radar's colour ramps in force and remapped as classic's
+  (`render-classic.md`'s and `scene.md`'s "The ramps remapped": a light scaled by its ramp's brightness, the ramp
+  through the table again; `shadeEntry`). Until 2026-12-24 the screen drew no objects, so the TV picture showed the
+  ground without the targets classic draws.
 - **The mirrors** (`scene.md` "The mirrors"; **built** 2026-12-24, M6e step 11; part `Instrument`): real mirrors at
   the window's resolution. Where a mirror's item stands (`OverlayKind::Mirror`, `SceneDraw::drawMirror`) its picture
   is made the first time in the picture (`ModernRenderer::drawMirror`): the world through its own camera into a

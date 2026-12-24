@@ -206,6 +206,7 @@ struct ModelMeshes::Scratch
     std::array<uint16_t, kScratchIndices> indices{};
     std::array<FaceSpan, 8192> faces{};
     std::array<std::array<uint32_t, kMeshLists>, 8193> faceStarts{};
+    std::array<uint32_t, 8192> faceSides{};
 };
 
 ModelMeshes::~ModelMeshes()
@@ -402,6 +403,7 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         part.faceNumber = number;
         part.face = face;
         part.inModel = inModel;
+        part.sides = number < faceTotal ? scratch_->faceSides[number] : 0u;
         if (face.kind() == data::ModelFaceKind::PartModel && face.part().reference != 0)
         {
             part.nested = find(shape.nested(face.part().reference));
@@ -413,8 +415,8 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
     std::array<Vec3, kMaxPolygonCorners> corners{};
     std::array<uint16_t, 3 * kMaxPolygonCorners> cut{};
     // A polygon's vertices and triangles: its corners (cut to kMaxPolygonCorners), each corner's normal, its plane.
-    const auto polygon = [&](const data::ModelFace& face, MeshList list, int32_t cornerCount, bool smooth,
-                             Vec3 normal, const MeshVertex& base, FaceSpan* span) -> bool
+    const auto polygon = [&](const data::ModelFace& face, MeshList list, int32_t cornerCount, bool smooth, Vec3 normal,
+                             const MeshVertex& base, FaceSpan* span) -> bool
     {
         if (cornerCount > static_cast<int32_t>(kMaxPolygonCorners))
         {
@@ -545,9 +547,32 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         }
     };
 
+    // The sides that name each face (the original draws the faces of one side's list).
+    for (size_t i = 0; i < faceTotal; ++i)
+    {
+        scratch_->faceSides[i] = 0;
+    }
+    mesh.sideCount = 0;
+    if (head.sides != 0 && shape.sideCount() > 0 && shape.sideCount() <= kMaxMeshSides)
+    {
+        mesh.sideCount = static_cast<uint8_t>(shape.sideCount());
+        for (int32_t i = 0; i < static_cast<int32_t>(shape.sideCount()); ++i)
+        {
+            const data::ModelFaceList list = shape.sideFaces(i);
+            for (int32_t k = 0; k < static_cast<int32_t>(list.count()); ++k)
+            {
+                const uint16_t number = list.face(k);
+                if (number < faceTotal)
+                {
+                    scratch_->faceSides[number] |= uint32_t{1} << i;
+                }
+            }
+        }
+    }
     for (int32_t f = 0; f < faceTotal; ++f)
     {
         scratch_->faceStarts[static_cast<size_t>(f)] = counts;
+        const uint32_t faceFirst = made;
         FaceSpan& span = scratch_->faces[static_cast<size_t>(f)];
         span = FaceSpan{};
         const data::ModelFace face = shape.face(f);
@@ -583,8 +608,9 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
             {
                 MeshVertex base;
                 base.front = base.back = entryOf(record.colour, EntryUse::Flat);
-                base.second =
-                    record.secondColour == data::kModelColourNone ? -1.0f : entryOf(record.secondColour, EntryUse::Flat);
+                base.second = record.secondColour == data::kModelColourNone
+                                  ? -1.0f
+                                  : entryOf(record.secondColour, EntryUse::Flat);
                 base.pattern = static_cast<float>(record.pattern);
                 (void)polygon(face, kListFaces, face.cornerCount(), false, Vec3{}, base, &span);
             }
@@ -620,6 +646,10 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
             break;
         default:
             break;
+        }
+        for (uint32_t v = faceFirst; v < made; ++v)
+        {
+            scratch.vertices[v].sides = static_cast<float>(scratch_->faceSides[static_cast<size_t>(f)]);
         }
     }
     scratch_->faceStarts[static_cast<size_t>(faceTotal)] = counts;
@@ -712,9 +742,9 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
             {
                 MeshVertex base;
                 base.front = base.back = 0.0f;
-                (void)polygon(face, kListShadow, face.kind() == data::ModelFaceKind::Patterned || !face.smooth()
-                                                     ? face.cornerCount()
-                                                     : face.cornerCount() - 1,
+                (void)polygon(face, kListShadow,
+                              face.kind() == data::ModelFaceKind::Patterned || !face.smooth() ? face.cornerCount()
+                                                                                              : face.cornerCount() - 1,
                               false, Vec3{}, base, nullptr);
                 break;
             }

@@ -69,7 +69,7 @@ private:
     const gl::Functions* gl_ = nullptr;
     gl::GLuint program_ = 0;
     gl::GLint model_ = -1, projection_ = -1, eye_ = -1, sun_ = -1, light_ = -1, entries_ = -1, patterns_ = -1;
-    gl::GLint pointSize_ = -1, shadowMode_ = -1, bias_ = -1, lookUniform_ = -1;
+    gl::GLint pointSize_ = -1, shadowMode_ = -1, bias_ = -1, lookUniform_ = -1, side_ = -1;
     gl::GLuint markProgram_ = 0;
     gl::GLint markProjection_ = -1;
     gl::GLuint markBuffer_ = 0;
@@ -86,6 +86,7 @@ private:
     uint32_t boundBuffers_ = 0xFFFFFFFFu;
     float shadowValue_ = -1.0f;
     float biasValue_ = -1.0f;
+    float sideValue_ = -2.0f;
     float pointValue_ = -1.0f;
     uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
     uint32_t entriesCount_ = 0;

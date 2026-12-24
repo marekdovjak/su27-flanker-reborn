@@ -567,7 +567,8 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   objects", the object detail of `data.md` "The settings"); a cell the flight changed (`scene.md` "The frame
   snapshot": the mission's ground objects live there, `sim.md` "The map's cells") is drawn from the snapshot instead,
   all its entries (the original's cells hold only those kept), a unit's with its state words (at most 128), and a
-  sub-block the map has not but the flight has is drawn as an empty one with them. Each: no model: nothing; its distance (16 bits) beyond the
+  sub-block the map has not but the flight has is drawn as an empty one with them. Each: no model: nothing; in the radar screen's camera (its flag `0x4000`) a kind whose
+  flags have no bit but `0x800` (on the ground): nothing; its distance (16 bits) beyond the
   draw distance: nothing; its sphere (radius shifted by `5 - unit`) out of view: nothing. While the kind's radius is at
   least the distance `>> 7` a model's item: the distance `<<` the shift, the ground's axes reordered (1, 2, 0) turned by
   the entry's heading (negated), at its place `<< 3` (64-bit); a full pool ends the cell. Else a dot: a pixel when
