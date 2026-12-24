@@ -397,7 +397,7 @@ bool isTraceWriterProperty(std::string_view key)
 }
 
 TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const TraceNoise& noise,
-                              TraceDifferenceSink& sink, uint32_t until)
+                              TraceDifferenceSink& sink, uint32_t until, bool heads)
 {
     TraceComparison result;
     bool going = true;
@@ -409,7 +409,7 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
     };
 
     // The heads: the properties (both ways), the controls, the types of the fields both name.
-    for (uint16_t i = 0; i < a.propertyCount() && going; ++i)
+    for (uint16_t i = 0; i < a.propertyCount() && going && heads; ++i)
     {
         const TraceProperty property = a.property(i);
         if (isTraceWriterProperty(property.key))
@@ -428,7 +428,7 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             emit(difference);
         }
     }
-    for (uint16_t i = 0; i < b.propertyCount() && going; ++i)
+    for (uint16_t i = 0; i < b.propertyCount() && going && heads; ++i)
     {
         const TraceProperty property = b.property(i);
         if (!isTraceWriterProperty(property.key) && !a.property(property.key))
@@ -441,7 +441,7 @@ TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const 
             emit(difference);
         }
     }
-    const uint32_t controls = a.controlCount() > b.controlCount() ? a.controlCount() : b.controlCount();
+    const uint32_t controls = !heads ? 0 : a.controlCount() > b.controlCount() ? a.controlCount() : b.controlCount();
     for (uint32_t i = 0; i < controls && going; ++i)
     {
         TraceDifference difference;

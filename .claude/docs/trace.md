@@ -446,11 +446,14 @@ recorder and the tests write the same bytes.
 
 ## Comparing two traces
 
-`compareTraces(a, b, noise, sink, until)` gives every difference in order to the sink until it says stop; `trace-diff`
+`compareTraces(a, b, noise, sink, until, heads)` gives every difference in order to the sink until it says stop; `trace-diff`
 prints the first (or the first `--max`). A is usually the reference. With `until` only the steps before it are
 compared (`trace-diff --until`): the records of later steps are not, nor the end when either trace reaches such a step;
 a trace that ends before `until` while the other has a record before it still differs in its length. So a flight that
-agrees up to a step is checked without its later steps (`verification.md` "The simulation's gate").
+agrees up to a step is checked without its later steps (`verification.md` "The simulation's gate"). Without `heads`
+(`trace-diff --no-heads`) step 1 compares only the fields' types: the same flight from other files, a mission flown
+against its track played (`verification.md` "Record and replay"), whose flight, file, hash and scripted controls
+differ.
 
 1. **The heads**: each compared property (both ways), the scripted controls entry by entry, the type and size of each
    field both traces name (a field of another type is a difference, and its values are not compared).
@@ -494,7 +497,7 @@ entries.
 ## trace-diff
 
 ```
-trace-diff [--noise <file>] [--max <n>] [--until <step>] <A> <B>
+trace-diff [--noise <file>] [--max <n>] [--until <step>] [--no-heads] <A> <B>
 trace-diff --dump <trace> [--steps <first>[-[<last>]]]
 ```
 
@@ -502,6 +505,8 @@ trace-diff --dump <trace> [--steps <first>[-[<last>]]]
   then the first difference (or the first `--max`) with the step, the object's place and `id`, the field and both
   values (integers in decimal with their bits in hexadecimal, floating values with their bits); or "The same" with the
   counts of what was compared and what the noise left out (with `--until`, that the later steps were not compared).
+- `--no-heads`: the heads' properties and scripted controls not compared ("Comparing two traces"); "The same" then
+  says so.
 - `--dump` prints the head (the properties, the controls, the fields) and, with `--steps`, those steps' values as
   text, an object a line.
 - **Exit codes**: 0 the same, 1 they differ, 2 a wrong command line, 3 a file that cannot be read or is no valid trace
@@ -533,5 +538,5 @@ controls, each step's `time.ms`. How a reference is recorded and what its two ru
 - **ctest** (`trace-samples` writes the traces; `trace-diff-*` run the program, each with its exit code and the line it
   must print): the command line's errors, a missing file, equal, a field changed, another order, shorter, cut short,
   one more object, another head, `--max`, `--until` (the same before a differing step, not before it, a shorter trace,
-  a bad number), a newer trace, another version, a damaged trace, noise (enough and not enough), a bad and an unknown
+  a bad number), `--no-heads` (another head, the same), a newer trace, another version, a damaged trace, noise (enough and not enough), a bad and an unknown
   noise list, `--dump`.
