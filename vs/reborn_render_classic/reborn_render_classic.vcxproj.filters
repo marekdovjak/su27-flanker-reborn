@@ -12,6 +12,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\render\classic\SpanCopy.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\SpanCopy.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\Rasteriser.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>

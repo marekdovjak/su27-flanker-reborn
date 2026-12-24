@@ -133,6 +133,8 @@
     </ProjectReference>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\render\classic\SpanCopy.h" />
+    <ClCompile Include="..\..\src\render\classic\SpanCopy.cpp" />
     <ClInclude Include="..\..\src\render\classic\Rasteriser.h" />
     <ClCompile Include="..\..\src\render\classic\Rasteriser.cpp" />
     <ClCompile Include="..\..\src\render\classic\RasteriserFill.cpp" />

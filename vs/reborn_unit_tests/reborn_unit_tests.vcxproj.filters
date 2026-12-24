@@ -390,6 +390,9 @@
     <ClCompile Include="..\..\tests\unit\fsimcode\TimeOfDayOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\MirrorOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\FixedMathOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
