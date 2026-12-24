@@ -1,4 +1,6 @@
-# LST_KILL: the track New missions/MISSIONS/Ground attack/LST_KILL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 5838 of its 16815 steps.
+# LST_KILL: the track New missions/MISSIONS/Ground attack/LST_KILL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 16815 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Ground attack/LST_KILL.TRK" --steps 5838
-until 5838
+# Recorded further, its pair parts at 12,881 at a missile of weapon type 5 (the pictures' moments); flown at its
+# recording's pictures' moments (--clock-from) whole, with either run.
+args --play "New missions/MISSIONS/Ground attack/LST_KILL.TRK" --clock-from @reference
+until 16815

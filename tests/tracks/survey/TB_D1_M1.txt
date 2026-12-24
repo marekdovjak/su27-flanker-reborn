@@ -1,4 +1,5 @@
-# TB_D1_M1: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D1_M1.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 25560 of its 34251 steps.
-# This program agrees with the whole recording.
-args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D1_M1.TRK" --steps 25560
-until 25560
+# TB_D1_M1: the track New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D1_M1.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 34251 steps.
+# Recorded further: its pair parts at 34,249 (two steps before the end) in an AI aircraft's wanted height, a value the
+# original's memory gives run a (503,340,644; run b's and this program's 0); this program agrees to there.
+args --play "New missions/MISSIONS/CAMPAIGN/MISSIONS/TERRORIS/TB_D1_M1.TRK"
+until 34249

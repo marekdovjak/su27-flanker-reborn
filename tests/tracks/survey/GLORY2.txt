@@ -1,4 +1,6 @@
-# GLORY2: the track New missions/MISSIONS/Competition/KIROVSKO/GLORY2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 2800 of its 17086 steps.
+# GLORY2: the track New missions/MISSIONS/Competition/KIROVSKO/GLORY2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 16216 of its 17086 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Competition/KIROVSKO/GLORY2.TRK" --steps 2800
-until 2800
+# Recorded further, its pair parts at 4,080 at a missile of weapon type 59 (the pictures' moments); flown at its
+# recording's pictures' moments (--clock-from) whole, with either run.
+args --play "New missions/MISSIONS/Competition/KIROVSKO/GLORY2.TRK" --steps 16216 --clock-from @reference
+until 16216

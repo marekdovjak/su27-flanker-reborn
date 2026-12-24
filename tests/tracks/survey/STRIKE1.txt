@@ -1,4 +1,5 @@
-# STRIKE1: the track New missions/MISSIONS/PINPOINT/STRIKE1.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 7887 of its 27606 steps.
-# This program agrees with the whole recording.
-args --play "New missions/MISSIONS/PINPOINT/STRIKE1.TRK" --steps 7887
-until 7887
+# STRIKE1: the track New missions/MISSIONS/PINPOINT/STRIKE1.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 27606 steps.
+# Recorded further: its pair parts at 21,700 by hits' places on the map (craters' boxes turned by the heading each run's
+# memory gives them, weapons.md "Hits", guess); this program agrees to there (with run b to 25,129).
+args --play "New missions/MISSIONS/PINPOINT/STRIKE1.TRK"
+until 21700

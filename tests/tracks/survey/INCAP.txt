@@ -1,4 +1,6 @@
-# INCAP: the track New missions/MISSIONS/CAP/INCAP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 9025 of its 36644 steps.
+# INCAP: the track New missions/MISSIONS/CAP/INCAP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 36644 steps.
 # Whole to the recording's end since M6g step 1 (the player's record when no player is placed).
-args --play "New missions/MISSIONS/CAP/INCAP.TRK" --steps 9025
-until 9025
+# Recorded further, its pair parts at 17,876 at a missile of weapon type 2 (the pictures' moments); flown
+# at its recording's pictures' moments (--clock-from) whole, with either run.
+args --play "New missions/MISSIONS/CAP/INCAP.TRK" --clock-from @reference
+until 36644

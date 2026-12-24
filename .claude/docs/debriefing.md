@@ -91,8 +91,8 @@ The log holds 65,536 events; one more is counted, and logged at the end.
   `tests/tools/DebriefingFlight.cmake` would compare only the events before a flight's gate step).
   M6g's too (`-DDEBRIEFINGS=<folder>`, `verification.md` "M6g's survey", "M6g's live missions"): the missions flown live
   of `tests/tracks/live/` against `m6g-live/debriefings/` (all 30 the same, **verified** 2026-12-24), the survey's
-  tracks recorded to their end by M6g step 8 of `tests/tracks/survey/` against `m6g/debriefings/` (the others have no
-  file there: skipped).
+  tracks recorded to their end by M6g step 8 and whole of `tests/tracks/survey/` against `m6g/debriefings/` (all 19 the
+  same, **verified** 2026-12-24; the others have no file there: skipped).
 - **A recording stopped in the end dialog** has no events' length (`AIR1`, `AIR6`, `PINPOINT` quit by their own key; the
   missions flown live end at the script's step): the harness ends the game there, before the flight is closed. The check
   takes those events to the file's end and compares all else.

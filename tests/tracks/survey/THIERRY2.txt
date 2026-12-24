@@ -1,4 +1,4 @@
-# THIERRY2: the track New missions/MISSIONS/Competition/KIROVSKO/THIERRY2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 6169 of its 59678 steps.
+# THIERRY2: the track New missions/MISSIONS/Competition/KIROVSKO/THIERRY2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 33027 of its 59678 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Competition/KIROVSKO/THIERRY2.TRK" --steps 6169
-until 6169
+args --play "New missions/MISSIONS/Competition/KIROVSKO/THIERRY2.TRK" --steps 33027
+until 33027

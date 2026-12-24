@@ -1,4 +1,4 @@
-# GAISAVEM: the track New missions/MISSIONS/Intercept/GAISAVEM.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 6142 of its 14743 steps.
+# GAISAVEM: the track New missions/MISSIONS/Intercept/GAISAVEM.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 14743 steps.
 # Whole to the recording's end since M6g step 1 (the player's record when no player is placed).
-args --play "New missions/MISSIONS/Intercept/GAISAVEM.TRK" --steps 6142
-until 6142
+args --play "New missions/MISSIONS/Intercept/GAISAVEM.TRK"
+until 14743

@@ -1,5 +1,5 @@
-# SCRAMBLE: the track New missions/MISSIONS/SCRAMBLE/SCRAMBLE.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3407 of its 22942 steps.
+# SCRAMBLE: the track New missions/MISSIONS/SCRAMBLE/SCRAMBLE.TRK played (FM10), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 17834 of its 22942 steps.
 # An infrared missile that took the sun flies along the sun's direction, which the picture refreshes every 9th
-# picture: flown at the recording's own pictures' moments (--clock-from, M6g steps 6 and 7), whole to the cut (its two runs part where their own pictures refresh the sun at other steps: each agrees with its own).
-args --play "New missions/MISSIONS/SCRAMBLE/SCRAMBLE.TRK" --steps 3407 --clock-from @reference
-until 3407
+# picture: flown at the recording's own pictures' moments (--clock-from, M6g steps 6 and 7), whole to the cut, recorded further too (M6g step 8, with either run; its two runs part where their own pictures refresh the sun at other steps: each agrees with its own).
+args --play "New missions/MISSIONS/SCRAMBLE/SCRAMBLE.TRK" --clock-from @reference --steps 17834
+until 17834

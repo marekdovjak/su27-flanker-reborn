@@ -655,12 +655,27 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   `DUR_SWP_N1` at 3,409, where their pictures refresh the sun at other steps. This program flown at each run's
   pictures (`--clock-from`, the pictures that ran no step too) agrees with it to the pair's step or the end
   (**verified** 2026-12-24; `tests/tracks/survey/<flight>_N1.txt`): whole `TB_SRUN_N1` 15,266, `SPEED_N1` 15,133,
-  `MB2_ML_N1` 6,100, `SCRAMBLE_N1` 3,407 and `DUR_SWP_N1` 3,558 (with either run); to the pair's step `URBACK_N1`
+  `MB2_ML_N1` 6,100 (since step 8 14,519, the whole track), `SCRAMBLE_N1` 3,407 and `DUR_SWP_N1` 3,558 (with either run); to the pair's step `URBACK_N1`
   10,205, `TB_D2_M1_N1` 20,648 (with run b to 24,981), `KMGU_N1` 5,106, `DUR_RWY_N1` 3,583, `ALTTES_N1` 7,287 (with run
   b whole), `OFAB-250_N1` 4,172 (with run b whole); and `KH-35_N1`, whose pair is the same, to 6,744: an effect at a
   hit placed a unit off (its y 0 against the original's 1), the first difference of this program at the normal speed:
   a shell that meets a crater's box in the original, turned by the heading the original's memory gives it (`weapons.md`
   "Hits", **verified** 2026-12-24), which no program can know; it stays at 6,744.
+- **Recorded further** (M6g step 8, 2026-12-24; each step's pictures in the trace): the 48 flights this program agreed
+  with to their cut (`until` the cut) and `MB2_ML_N1`, twice again at 8 times (`MB2_ML_N1` at 1), to the track's end
+  (21) or to about 0.9 GB a trace (28), 1,200,778 steps, 73 GB (8 lists, 4 at once, 2 hours; the pairs they
+  replace kept aside). The other `_N1` flights at the normal speed stay as recorded. Their pairs: the same to the end
+  but 14. Where two runs' pictures fall on other steps: a missile's pose (`DUR_SWP` 3,381, `TB_SRUN` 15,201,
+  `SCRAMBLE` 3,321, `SM_MB1-0600` 5,981, `GLORY2` 4,080, `INCAP` 17,876, `LST_KILL` 12,881) and the ground radar's point
+  (`2IFBYSEA` 19,535, `DUR_GATK` 1,812, `ANTI-RAD` 5,537, `PILOT_2` 35; the last three's noise lists from there). Not by
+  the pictures: a hit's place on the map (`DUR_ASHP` 5,502, `STRIKE1` 21,700, as `KH-35_N1`'s, **guess**) and an AI
+  aircraft's wanted height in run a two steps before `TB_D1_M1`'s end (34,249: 503,340,644 where run b and this program
+  have 0, **guess**: memory the original never set). This program (**verified** 2026-12-24, the `sim-` tests to the new
+  `until`): every one whole or to its pair's step. 35 to their recordings' ends as recorded; the 11 that part by the
+  pictures whole at their recording's pictures' moments (`--clock-from @reference`, each with either run, `PILOT_2`
+  with its noise list); `DUR_ASHP`, `STRIKE1` (with run b to 25,129) and `TB_D1_M1` to their pair's step. No first
+  difference of its own. The debriefings of the 19 whole ones the original's (`debriefing-<flight>`,
+  `REBORN_TRACES_DIR`'s `m6g/debriefings/`).
 - **This program against them** (**verified** 2026-12-24; the tests `sim-<flight>` of `tests/tracks/survey/`, each to
   the step measured): 61 agree with the whole recording (38 tracks whole, 23 to their cut), 6 up to their pair's own
   first difference, and 35 differ before. The 61: `1V1SU-27`, `1V5`, `1VS3SU27`, `1VS4SU27`, `2IFBYSEA`, `73S27`,

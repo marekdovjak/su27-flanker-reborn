@@ -1,4 +1,4 @@
-# INTERCEP: the track New missions/MISSIONS/Intercept/INTERCEP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 20354 of its 27139 steps.
+# INTERCEP: the track New missions/MISSIONS/Intercept/INTERCEP.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 27139 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Intercept/INTERCEP.TRK" --steps 20354
-until 20354
+args --play "New missions/MISSIONS/Intercept/INTERCEP.TRK"
+until 27139

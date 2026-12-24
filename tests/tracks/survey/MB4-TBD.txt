@@ -1,4 +1,4 @@
-# MB4-TBD: the track New missions/MISSIONS/Competition/KIROVSKO/MB4-TBD.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3699 of its 38082 steps.
+# MB4-TBD: the track New missions/MISSIONS/Competition/KIROVSKO/MB4-TBD.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 19974 of its 38082 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Competition/KIROVSKO/MB4-TBD.TRK" --steps 3699
-until 3699
+args --play "New missions/MISSIONS/Competition/KIROVSKO/MB4-TBD.TRK" --steps 19974
+until 19974

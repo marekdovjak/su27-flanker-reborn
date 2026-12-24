@@ -1495,10 +1495,13 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    their pairs' steps; the nine survey flights' `fc.point*` compared again (their skips gone, `decisions.md`). Docs: `app.md`, `verification.md`.
    **Done** (2026-12-24): `--clock-from` for `--play`, with the recorder's `pictures` the pictures that ran no step too;
    the ten ground points' flights whole without their skips; the 11 pairs at the normal speed (`<flight>_N1`): 5 whole,
-   6 to their pairs' steps, `KH-35_N1` to 6,744 (a hit's effect a unit off: its own first difference).
+   6 to their pairs' steps, `KH-35_N1` to 6,744 (a hit's effect a unit off: its own first difference; its cause the
+   crater's heading the original never sets, unknowable, `weapons.md` "Hits": it stays).
 8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where
    a fixed first difference reaches its cut (Marek, 2026-12-24, `decisions.md`); every `until` of
    `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.
+   **Done** (2026-12-24): the 48 that agreed to their cut and `MB2_ML_N1` recorded further (21 to the end); this
+   program whole or to the pair's step in all 49, the 19 whole ones' debriefings the original's.
 9. **Missions flown live by the original** (the harness; about 30, Marek 2026-12-24, `decisions.md`): the three `FM15`
    files, a mission of each folder of `New missions` flown live with `H@8` (as `SHIP1_LIVE`), the branches no live
    flight reached (a reload to its end, a tail gunner, the rockets' waypoint). Checked: each pair, then `sim-*` to their

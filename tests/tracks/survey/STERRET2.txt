@@ -1,4 +1,4 @@
-# STERRET2: the track New missions/MISSIONS/Competition/KIROVSKO/STERRET2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 2269 of its 10638 steps.
+# STERRET2: the track New missions/MISSIONS/Competition/KIROVSKO/STERRET2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 10638 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/Competition/KIROVSKO/STERRET2.TRK" --steps 2269
-until 2269
+args --play "New missions/MISSIONS/Competition/KIROVSKO/STERRET2.TRK"
+until 10638

@@ -1,4 +1,4 @@
-# DUR_PINP: the track New missions/MISSIONS/PINPOINT/DURANDAL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3024 of its 16334 steps.
+# DUR_PINP: the track New missions/MISSIONS/PINPOINT/DURANDAL.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): whole, 16334 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/PINPOINT/DURANDAL.TRK" --steps 3024
-until 3024
+args --play "New missions/MISSIONS/PINPOINT/DURANDAL.TRK"
+until 16334

@@ -1,5 +1,5 @@
-# PILOT_2: the track New missions/MISSIONS/Ground attack/PILOT_2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 3475 of its 27297 steps.
+# PILOT_2: the track New missions/MISSIONS/Ground attack/PILOT_2.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 16783 of its 27297 steps.
 # The ground radar's point, which the original computes only at the pictures that draw the radar screen, at the
-# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end.
-args --play "New missions/MISSIONS/Ground attack/PILOT_2.TRK" --steps 3475 --clock-from @reference
-until 3475
+# recording's own pictures' moments (--clock-from, M6g step 7): whole to the recording's end, recorded further too (M6g step 8, with either run; its pair parts there from step 35, so the point stays in the noise list).
+args --play "New missions/MISSIONS/Ground attack/PILOT_2.TRK" --clock-from @reference --steps 16783
+until 16783

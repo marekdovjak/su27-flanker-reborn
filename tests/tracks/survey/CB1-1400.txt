@@ -1,4 +1,4 @@
-# CB1-1400: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/CB_VS_MB/CB1-1400.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey), cut short after 2604 of its 122338 steps.
+# CB1-1400: the track New missions/MISSIONS/CAMPAIGN/EMAILCAM/CB_VS_MB/CB1-1400.TRK played (FM11), recorded twice at 8 times the speed on 2026-12-24 (M6g's survey); recorded further (M6g step 8): cut short after 15906 of its 122338 steps.
 # This program agrees with the whole recording.
-args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/CB_VS_MB/CB1-1400.TRK" --steps 2604
-until 2604
+args --play "New missions/MISSIONS/CAMPAIGN/EMAILCAM/CB_VS_MB/CB1-1400.TRK" --steps 15906
+until 15906
