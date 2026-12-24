@@ -108,6 +108,10 @@ struct FlightSetup
     data::TraceSink* traceHead = nullptr;
     // The flight's debriefing written into it at the end (.claude/docs/debriefing.md); null: none kept.
     data::TraceSink* debriefing = nullptr;
+    // The flight written into it as a track as the original's recorder writes one (a mission flown, not a track
+    // played; mission.md "Writing a track"): the head as the mission is loaded, each record as its step ends. Null:
+    // not recorded.
+    data::TraceSink* track = nullptr;
     bool time = false;                   // every step timed (FlightHost::ticks), the slowest logged
     PictureListener* pictures = nullptr; // told of each picture; none: the pictures' simulation part only
     bool drawnPrediction = true;         // World::drawnPrediction
@@ -185,7 +189,7 @@ FlightOutcome runFlight(GameFiles& files, const FlightSetup& setup, FlightHost& 
 //   --game <folder> (--play <track> | --mission <file>) [--headless] [--trace <file>] [--steps <n>] [--seed <n>]
 //   [--split <n>] [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]
 //   [--time] [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <player>+<world>]
-//   [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]]
+//   [--debriefing <file>] [--record <track>] [--joystick <script> [--joystick-calibration <file>]]
 // The pictures and the view are the program's (render/classic's FlightPictures; the view's key at step 0:
 // startViewKeys).
 struct FlightArguments
@@ -200,6 +204,7 @@ struct FlightArguments
     std::string_view pictures;             // --pictures <folder>: the pictures at the manifest's steps written there
     std::string_view pictureSteps;         // --picture-steps <manifest>
     std::string_view debriefing;           // --debriefing <file>
+    std::string_view record;               // --record <track>: the mission flown written as a track
     std::string_view joystick;             // --joystick <script>
     std::string_view joystickCalibration;  // --joystick-calibration <file>
     std::string_view viewKeys;             // --view <view>: its key at step 0 (startViewKeys), empty: none

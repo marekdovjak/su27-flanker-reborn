@@ -154,11 +154,78 @@ bool writeFlightDebriefing(const std::string& path, const FlightFiles& files)
     return true;
 }
 
+bool TrackFile::open(const std::string& path, std::string& error)
+{
+    path_ = path;
+    failed_ = false;
+    open_ = file_.open(path.c_str());
+    if (!open_)
+    {
+        error = path + ": cannot be made (" + platform::lastError() + ")";
+    }
+    return open_;
+}
+
+bool TrackFile::write(std::span<const uint8_t> bytes)
+{
+    if (!open_ || failed_ || !file_.write(bytes.data(), bytes.size()))
+    {
+        failed_ = true;
+        return false;
+    }
+    return true;
+}
+
+bool TrackFile::close(std::string& error)
+{
+    if (!open_)
+    {
+        return true;
+    }
+    open_ = false;
+    const bool closed = file_.close();
+    if (failed_ || !closed)
+    {
+        error = path_ + ": cannot be written (" + platform::lastError() + ")";
+        return false;
+    }
+    return true;
+}
+
+bool openFlightTrack(const std::string& path, FlightFiles& files, sim::FlightSetup& setup)
+{
+    std::string error;
+    if (!files.track.open(path, error))
+    {
+        platform::log(error.c_str());
+        return false;
+    }
+    setup.track = &files.track;
+    return true;
+}
+
+bool closeFlightTrack(FlightFiles& files)
+{
+    if (!files.track.isOpen())
+    {
+        return true;
+    }
+    std::string error;
+    if (!files.track.close(error))
+    {
+        platform::log(error.c_str());
+        return false;
+    }
+    platform::log(("Wrote " + files.track.path() + ": the flight as a track").c_str());
+    return true;
+}
+
 int runHeadlessFlight(const Options& options)
 {
     FlightFiles files(options);
     sim::FlightSetup setup;
-    if (!readFlightFiles(options, files, setup))
+    if (!readFlightFiles(options, files, setup) ||
+        (!options.record.empty() && !openFlightTrack(options.record, files, setup)))
     {
         return kExitFailed;
     }
@@ -217,6 +284,7 @@ int runHeadlessFlight(const Options& options)
     }
 
     const sim::FlightOutcome outcome = sim::runFlight(files.files, setup, files.host);
+    const bool recorded = closeFlightTrack(files);
     if (outcome.exitCode != 0)
     {
         return outcome.exitCode;
@@ -250,7 +318,7 @@ int runHeadlessFlight(const Options& options)
     }
     const bool traced = writeFlightTrace(options, files, outcome.traceSteps);
     const bool debriefed = options.debriefing.empty() || writeFlightDebriefing(options.debriefing, files);
-    return traced && debriefed ? 0 : kExitFailed;
+    return traced && debriefed && recorded ? 0 : kExitFailed;
 }
 
 } // namespace reborn::app

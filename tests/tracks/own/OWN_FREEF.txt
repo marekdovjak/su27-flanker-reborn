@@ -1,0 +1,10 @@
+# OWN_FREEF: this program's own flight written as a track (M6g step 10, mission.md "Writing a track"): T_FREEF.MIS
+# flown live (seed 1234, the split forced 0, 1,300 steps) by a key script (the autopilot, rolls, the outside view
+# turned, the cockpit turned up and aside, then up alone: the original's recorder writes that look's elevation in the
+# azimuth's bit, so both programs replay it sideways from step 901; 300 steps without a record: a bare 0xFF), written
+# by --record and played; the original played the same track (the developer's harness, the split forced 0, twice at 8
+# times) on 2026-12-24. The track's last record is read in step 1,296: both play the 1,296 steps before it.
+record --mission T_FREEF.MIS --seed 1234 --steps 1300 --keys H@8,Left@300+10,F2@400,Num4@450+4,Right@700+10,F1@800,Num7@850+3,Num8@900+2,Num5@950,Right@1250+10,Left@1290+5
+args --play @track
+reference m6g-own/OWN_FREEF-a.trace
+until 1296

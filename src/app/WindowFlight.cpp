@@ -376,6 +376,18 @@ int runWindowFlight(const Options& options)
         return kExitFailed;
     }
     const data::ProgramSettings settings = loadSettings(options);
+    // The flight written as a track (app.md "The settings"): --record's file, else with the settings' record a
+    // mission's into the user's folder's tracks.
+    std::string trackPath = options.record;
+    if (trackPath.empty() && settings.record && !options.mission.empty() &&
+        !trackPathFor(options, files.path, trackPath))
+    {
+        return kExitFailed;
+    }
+    if (!trackPath.empty() && !openFlightTrack(trackPath, files, setup))
+    {
+        return kExitFailed;
+    }
     // The keys the window gives go into the trace's scripted controls: its head is written at the end.
     if (!options.trace.empty())
     {
@@ -1287,6 +1299,7 @@ int runWindowFlight(const Options& options)
                        std::to_string(reports.failed()) + " not whole")
                           .c_str());
     }
+    const bool recorded = closeFlightTrack(files);
     if (failed || outcome.exitCode != 0)
     {
         return kExitFailed;
@@ -1302,7 +1315,7 @@ int runWindowFlight(const Options& options)
         }
         debriefing = pathIn(user, "debrf.tmp");
     }
-    return writeFlightDebriefing(debriefing, files) && traced ? 0 : kExitFailed;
+    return writeFlightDebriefing(debriefing, files) && traced && recorded ? 0 : kExitFailed;
 }
 
 } // namespace reborn::app

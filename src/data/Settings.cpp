@@ -16,8 +16,17 @@ Settings readSettings(std::span<const uint8_t> file)
 {
     Settings settings;
     constexpr size_t kBlockAt = 8;
-    if (file.size() < kBlockAt + kSettingsBlock + kSettingsNetwork || read32(file, 0) != kSettingsMagic ||
-        read32(file, 4) != kSettingsVersion)
+    if (file.size() < kBlockAt || read32(file, 0) != kSettingsMagic || read32(file, 4) != kSettingsVersion)
+    {
+        return settings;
+    }
+    // The original reads the network settings over its own as far as the file goes, whole or not.
+    constexpr size_t kCallsignAt = kBlockAt + kSettingsBlock + kSettingsCallsign;
+    for (size_t i = 0; i < kCallsignSize && kCallsignAt + i < file.size(); ++i)
+    {
+        settings.callsign[i] = file[kCallsignAt + i];
+    }
+    if (file.size() < kBlockAt + kSettingsBlock + kSettingsNetwork)
     {
         return settings;
     }

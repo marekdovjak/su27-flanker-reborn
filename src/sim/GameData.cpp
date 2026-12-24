@@ -156,6 +156,7 @@ GameDataResult loadGameData(GameFiles& files, GameData& game, std::span<uint8_t>
     game.objectDetail = settings.read ? settings.objectDetail : defaultObjectDetail(fsim);
     game.flyWithJoystick = settings.read && settings.flyWithJoystick;
     game.mirrorsOption = settings.read && settings.mirrors;
+    game.callsign = settings.callsign;
 
     game.mapLibrary.open(files.file(data::kMapLibraryName));
     game.demoMapLibrary.open(files.file(data::kDemoMapLibraryName));

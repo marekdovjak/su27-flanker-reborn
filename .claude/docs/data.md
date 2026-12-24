@@ -367,7 +367,11 @@ kept (`map.md` "The cells' objects"); without the block it stays what
 0: on; **read** 2026-12-23; without the block off, as `FSIM.LBB`'s start value: `sim.md` "The joystick"), the picture
 the **option for the rear-view mirrors** (`+0x39`, not 0: on; **verified** 2026-12-24 by the recordings with it on:
 `scene.md` "The mirrors"; without the block off). The block's `+0x36` (the sound: 0 and 1 set two of the sound's flags)
-is read by the original too, not here yet. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
+is read by the original too, not here yet. Of the network settings a track recorded takes the **player's callsign**
+(`+0x3`, 11 bytes: the record `0x1E`, `mission.md` "Writing a track"; **read** 2026-12-24): the original reads the
+network settings over its own as far as the file goes once the head and the version are right, so the callsign is the
+file's bytes as far as it has them; without them its own, "Remote" (the shim's documentation; the 5 bytes after it 0,
+a **guess**). The game folder's `su27.ini` has 11 zero bytes there. `readSettings`; tests: `tests/unit/data/PictureDataTests.cpp`, `tests/unit/sim/JoystickTests.cpp` (every
 platform), the frames for the game's file.
 
 ## The mirrors' files

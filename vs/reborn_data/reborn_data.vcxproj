@@ -172,6 +172,8 @@
     <ClCompile Include="..\..\src\data\Debriefing.cpp" />
     <ClInclude Include="..\..\src\data\TrackSteps.h" />
     <ClCompile Include="..\..\src\data\TrackSteps.cpp" />
+    <ClInclude Include="..\..\src\data\TrackWriter.h" />
+    <ClCompile Include="..\..\src\data\TrackWriter.cpp" />
     <ClInclude Include="..\..\src\data\Map.h" />
     <ClCompile Include="..\..\src\data\Map.cpp" />
     <ClInclude Include="..\..\src\data\SimTables.h" />

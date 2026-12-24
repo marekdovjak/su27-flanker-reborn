@@ -1,0 +1,391 @@
+// data's track writer (mission.md "Writing a track"): the head of a mission flown and the step records of every kind
+// as the original's recorder writes them, read back by the track's own readers; every platform.
+#include "data/Mission.h"
+#include "data/TrackSteps.h"
+#include "data/TrackWriter.h"
+
+#include "unit/Test.h"
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+using namespace reborn::data;
+
+namespace
+{
+// A sink into a buffer of its own (static: a Symbian thread's stack is small); `failAt` makes the write that would
+// reach that size fail.
+class Bytes final : public TraceSink
+{
+public:
+    bool write(std::span<const uint8_t> bytes) override
+    {
+        if (size_ + bytes.size() > failAt || size_ + bytes.size() > data_.size())
+        {
+            return false;
+        }
+        for (const uint8_t b : bytes)
+        {
+            data_[size_++] = b;
+        }
+        return true;
+    }
+    std::span<const uint8_t> bytes() const
+    {
+        return std::span<const uint8_t>(data_.data(), size_);
+    }
+    size_t size() const
+    {
+        return size_;
+    }
+    uint8_t at(size_t index) const
+    {
+        return data_[index];
+    }
+    void clear()
+    {
+        size_ = 0;
+        failAt = SIZE_MAX;
+    }
+    // A mission file's parts, for the head's source.
+    void u8(uint32_t value)
+    {
+        data_[size_++] = static_cast<uint8_t>(value);
+    }
+    void u16(uint32_t value)
+    {
+        u8(value);
+        u8(value >> 8);
+    }
+    void u32(uint32_t value)
+    {
+        u16(value);
+        u16(value >> 16);
+    }
+    void text(std::string_view chars)
+    {
+        for (const char c : chars)
+        {
+            u8(static_cast<uint8_t>(c));
+        }
+    }
+    void string(std::string_view chars)
+    {
+        u16(static_cast<uint32_t>(chars.size()));
+        text(chars);
+    }
+
+    size_t failAt = SIZE_MAX;
+
+private:
+    std::array<uint8_t, 8192> data_{};
+    size_t size_ = 0;
+};
+
+Bytes source;
+Bytes out;
+
+using Six = std::array<int16_t, kTrackControlCount>;
+
+// An FM10 mission: its head, a title with a 0 inside, a briefing, a flight group of an older file's size, a unit, a
+// record of a type the original walks past, the records' end.
+void olderMission()
+{
+    source.clear();
+    source.text("FM10");
+    source.u16(0x27);
+    for (uint32_t i = 0; i < 0x27; ++i)
+    {
+        source.u8(i + 1);
+    }
+    source.string(std::string_view("Take-off\0junk", 13));
+    source.string("Fly the circuit.");
+    // A flight group: 20 bytes, one waypoint, no extras, no starting waypoint (older than FM15).
+    source.u16(2 + 20 + 18);
+    source.u16(1);
+    source.u8(0);
+    source.u8(1);
+    source.u8(1); // side
+    source.u8(0); // type
+    source.u8(0); // one aircraft
+    source.u8(1); // task
+    source.u8(1); // waypoints
+    source.u8(0); // extras
+    for (uint32_t i = 0; i < 8; ++i)
+    {
+        source.u8(i == 0 ? 4 : 2);
+    }
+    source.u32(0);
+    source.u32(100);
+    source.u32(200);
+    source.u32(300);
+    source.u16(250);
+    source.u16(1);
+    source.u16(1);
+    // A unit.
+    source.u16(2 + 21);
+    source.u16(2);
+    for (uint32_t i = 0; i < 21; ++i)
+    {
+        source.u8(i == 2 ? 1 : i + 0x40);
+    }
+    // A type walked past.
+    source.u16(2 + 3);
+    source.u16(0x33);
+    source.u8(7);
+    source.u8(8);
+    source.u8(9);
+    source.u16(0);
+}
+} // namespace
+
+TEST_CASE("track writer: the head of a mission flown, read back as a track")
+{
+    olderMission();
+    Mission mission;
+    REQUIRE(mission.open(source.bytes(), MissionStart::Fly) == MissionError::None);
+    MissionHeadRecord head = mission.head();
+    head.stamp = 1234; // the flight's seed
+    const std::array<uint8_t, 11> callsign{'A', 'L', 'P', 'H', 'A'};
+    out.clear();
+    REQUIRE(writeTrackHead(out, mission, head, callsign));
+    // The steps: one record of one key read in step 0.
+    out.u8(0);
+    out.u8(kTrackWritten | 1);
+    out.u8(0x23);
+
+    Mission track;
+    REQUIRE(track.open(out.bytes(), MissionStart::Play) == MissionError::None);
+    CHECK(track.version() == MissionVersion::FM15);
+    CHECK(track.head().stamp == 1234);
+    CHECK(track.head().clock == mission.head().clock);
+    CHECK(track.head().damageLevel == mission.head().damageLevel);
+    CHECK(track.title() == "Take-off"); // as the original keeps it: to its first 0 byte
+    CHECK(track.briefing() == "Fly the circuit.");
+    CHECK(track.isTrack());
+    CHECK(track.recordCount() == mission.recordCount() + 1);
+    MissionRecordCursor read = track.records();
+    MissionRecordCursor flown = mission.records();
+    MissionRecord record;
+    MissionRecord original;
+    REQUIRE(read.next(record));
+    CHECK(record.is(MissionRecordType::Callsign));
+    CHECK(record.callsign() == "ALPHA");
+    // Every record as it lay in the mission: the group of the older size reads its starting waypoint after it, as the
+    // mission flown did.
+    while (flown.next(original))
+    {
+        REQUIRE(read.next(record));
+        CHECK(record.length == original.length);
+        CHECK(record.type == original.type);
+        REQUIRE(record.whole.size() == original.whole.size());
+        for (size_t i = 0; i < record.whole.size(); ++i)
+        {
+            CHECK(record.whole[i] == original.whole[i]);
+        }
+        if (record.is(MissionRecordType::FlightGroup))
+        {
+            CHECK(record.flightGroup().startWaypoint == original.flightGroup().startWaypoint);
+            CHECK(record.flightGroup().startWaypoint == 2 + 21); // the unit's length
+        }
+    }
+    CHECK_FALSE(read.next(record));
+    TrackSteps steps;
+    REQUIRE(steps.open(out.bytes(), track.stepsOffset()) == TrackError::None);
+    CHECK(steps.recordCount() == 1);
+
+    // A write that fails at any place: false.
+    for (size_t at = 0; at < track.stepsOffset(); ++at)
+    {
+        out.clear();
+        out.failAt = at;
+        CHECK_FALSE(writeTrackHead(out, mission, head, callsign));
+    }
+}
+
+TEST_CASE("track writer: every kind of step record, read back at its step")
+{
+    out.clear();
+    TrackStepWriter writer;
+    CHECK_FALSE(writer.recording());
+    writer.key(0x30); // not begun: nothing
+    writer.stepEnd();
+    writer.begin(out);
+    CHECK(writer.recording());
+    // Step 0: two keys and the throttle from 0.
+    writer.key(0x30);
+    writer.key(0);
+    writer.key(0xB0);
+    writer.controls(Six{0, 0, 0, 0, 0, 0x333}, 0, 0);
+    writer.stepEnd();
+    // Step 1: nothing. Step 2: the pitch and the roll, the look azimuth.
+    writer.controls(Six{0, 0, 0, 0, 0, 0x333}, 0, 0);
+    writer.stepEnd();
+    writer.controls(Six{0, 0, -0x100, 0x200, 0, 0x333}, 0x400, 0);
+    writer.stepEnd();
+    // Step 3: the look elevation alone (the next free bit: the azimuth's).
+    writer.controls(Six{0, 0, -0x100, 0x200, 0, 0x333}, 0x400, -0x80);
+    writer.stepEnd();
+    // Step 4: both angles and every control.
+    writer.controls(Six{1, 2, 3, 4, 5, 6}, 0x401, -0x81);
+    writer.stepEnd();
+    CHECK(writer.recordsWritten() == 4);
+    CHECK(writer.stepsEnded() == 5);
+    CHECK_FALSE(writer.failed());
+
+    const std::array<uint8_t, 40> expected{
+        0, 0xE2, 0x30, 0xB0, 0x20, 0x33, 0x03,                   // step 0: keys, the throttle (bit 5)
+        2, 0xE0, 0x4C, 0x00, 0xFF, 0x00, 0x02, 0x00, 0x04,       // step 2: pitch, roll, the azimuth
+        1, 0xE0, 0x40, 0x80, 0xFF,                               // step 3: the elevation in 0x40
+        1, 0xE0, 0xFF, 1,    0,    2,    0,    3,    0,    4, 0, // step 4: all of them
+        5, 0,    6,    0,    0x01, 0x04, 0x7F, 0xFF,
+    };
+    REQUIRE(out.size() == expected.size());
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        CHECK(out.at(i) == expected[i]);
+    }
+
+    // Read back: each at its step; the elevation alone reads as the azimuth (the original's slip).
+    TrackSteps steps;
+    REQUIRE(steps.open(out.bytes(), 0) == TrackError::None);
+    CHECK(steps.recordCount() == 4);
+    CHECK(steps.lastStep() == 4);
+    TrackCursor cursor = steps.records();
+    TrackRecord record;
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 0);
+    CHECK(record.keyCount == 2);
+    CHECK(record.keys[0] == 0x30);
+    CHECK(record.keys[1] == 0xB0);
+    CHECK(record.hasControl(TrackControl::Throttle));
+    CHECK(record.controls[5] == 0x333);
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 2);
+    CHECK(record.controls[2] == -0x100);
+    CHECK(record.controls[3] == 0x200);
+    CHECK(record.lookAzimuth == 0x400);
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 3);
+    CHECK(record.controlsMask == kTrackLookAzimuth);
+    CHECK(record.lookAzimuth == -0x80);
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 4);
+    CHECK(record.controlsMask == 0xFF);
+    CHECK(record.lookAzimuth == 0x401);
+    CHECK(record.lookElevation == -0x81);
+    CHECK_FALSE(cursor.next(record));
+}
+
+TEST_CASE("track writer: 15 keys write the record at once, the next starts with 0 steps")
+{
+    out.clear();
+    TrackStepWriter writer;
+    writer.begin(out);
+    writer.stepEnd();
+    for (uint8_t key = 1; key <= 17; ++key)
+    {
+        writer.key(key);
+    }
+    CHECK(writer.recordsWritten() == 1); // the 15 keys at once
+    writer.controls(Six{0, 0, 0, 0, 7, 0}, 0, 0);
+    writer.stepEnd();
+    CHECK(writer.recordsWritten() == 2);
+    TrackSteps steps;
+    REQUIRE(steps.open(out.bytes(), 0) == TrackError::None);
+    TrackCursor cursor = steps.records();
+    TrackRecord record;
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 1);
+    CHECK(record.flags == (kTrackWritten | 15));
+    CHECK(record.keyCount == 15);
+    CHECK(record.keys[14] == 15);
+    CHECK(record.controlsMask == 0);
+    REQUIRE(cursor.next(record));
+    CHECK(record.step == 1); // the same step: 0 steps after the first
+    CHECK(record.keyCount == 2);
+    CHECK(record.keys[0] == 16);
+    CHECK(record.keys[1] == 17);
+    CHECK(record.hasControl(TrackControl::Rudder));
+    CHECK(record.controls[4] == 7);
+    CHECK_FALSE(cursor.next(record));
+}
+
+TEST_CASE("track writer: steps of 255 and more, a bare 0xFF byte each")
+{
+    for (const uint32_t gap : {254u, 255u, 256u, 509u, 510u, 511u, 1000u})
+    {
+        CAPTURE(gap);
+        out.clear();
+        TrackStepWriter writer;
+        writer.begin(out);
+        writer.key(0x22);
+        writer.stepEnd(); // step 0
+        for (uint32_t i = 1; i < gap; ++i)
+        {
+            writer.controls(Six{}, 0, 0);
+            writer.stepEnd();
+        }
+        writer.key(0xA2); // read before step `gap`
+        writer.stepEnd();
+        CHECK(writer.recordsWritten() == 2);
+        // The bare 0xFF bytes: one each time the second record's count of steps reached 255.
+        size_t bare = 0;
+        for (size_t i = 3; i + 3 < out.size(); ++i)
+        {
+            bare += out.at(i) == 0xFF ? 1 : 0;
+        }
+        CHECK(bare == gap / 255);
+        TrackSteps steps;
+        REQUIRE(steps.open(out.bytes(), 0) == TrackError::None);
+        TrackCursor cursor = steps.records();
+        TrackRecord record;
+        REQUIRE(cursor.next(record));
+        CHECK(record.step == 0);
+        REQUIRE(cursor.next(record));
+        CHECK(record.step == gap);
+        CHECK(record.keys[0] == 0xA2);
+        CHECK(steps.lastStep() == gap);
+        CHECK(steps.end() == TrackEnd::FileEnd);
+    }
+    // Steps after the last record: counted, never closed by one (0xFF bytes alone after it).
+    out.clear();
+    TrackStepWriter writer;
+    writer.begin(out);
+    writer.key(0x22);
+    writer.stepEnd();
+    for (uint32_t i = 0; i < 600; ++i)
+    {
+        writer.stepEnd();
+    }
+    CHECK(out.size() == 3 + 2);
+    TrackSteps steps;
+    REQUIRE(steps.open(out.bytes(), 0) == TrackError::None);
+    CHECK(steps.recordCount() == 1);
+    CHECK(steps.lastStep() == 0);
+}
+
+TEST_CASE("track writer: a write that fails, a record that would not fit")
+{
+    out.clear();
+    out.failAt = 3;
+    TrackStepWriter writer;
+    writer.begin(out);
+    writer.key(0x22);
+    writer.key(0x23);
+    writer.stepEnd();
+    CHECK(writer.failed());
+    writer.key(0x24);
+    writer.stepEnd();
+    CHECK(out.size() == 0);
+
+    // The controls twice in a step (the simulation gives them once): the second that would not fit fails.
+    out.clear();
+    writer.begin(out);
+    writer.controls(Six{1, 2, 3, 4, 5, 6}, 7, 8);
+    CHECK_FALSE(writer.failed());
+    writer.controls(Six{9, 9, 9, 9, 9, 9}, 9, 9);
+    CHECK(writer.failed());
+}

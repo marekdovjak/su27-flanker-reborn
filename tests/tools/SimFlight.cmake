@@ -8,6 +8,10 @@
 #   skip <a line of a noise list>                optional: what this program does not compute as the original yet, left
 #                                                out (or, with `within`, tolerated) beside the original's own noise
 #                                                (Marek's yes, decisions.md)
+#   record <reborn's arguments of a mission>     optional: that mission flown first and written as a track
+#                                                (--record <OUT>/<flight>.TRK, mission.md "Writing a track"), which
+#                                                @track stands for in args (a track of this program's the original
+#                                                played: verification.md "Record and replay")
 # Without the game or the references the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<trace-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DTRACKS=<tests/tracks> -DOUT=<folder> -P SimFlight.cmake
@@ -31,6 +35,7 @@ set(own_reference "")
 set(arguments "")
 set(until "")
 set(skipped "")
+set(recorded "")
 foreach(line IN LISTS lines)
   string(REGEX REPLACE "#.*$" "" line "${line}")
   string(STRIP "${line}" line)
@@ -44,8 +49,11 @@ foreach(line IN LISTS lines)
     set(own_reference "${CMAKE_MATCH_1}")
   elseif(line MATCHES "^skip (.+)$")
     list(APPEND skipped "${CMAKE_MATCH_1}")
+  elseif(line MATCHES "^record (.+)$")
+    separate_arguments(recorded UNIX_COMMAND "${CMAKE_MATCH_1}")
   elseif(NOT line STREQUAL "")
-    message(FATAL_ERROR "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'reference <path>' or 'skip ...'")
+    message(FATAL_ERROR
+      "${flight_file}: '${line}' is not 'args ...', 'until <step>', 'reference <path>', 'skip ...' or 'record ...'")
   endif()
 endforeach()
 if(arguments STREQUAL "" OR until STREQUAL "")
@@ -89,6 +97,18 @@ if(TRACE)
   set(trace "${TRACE}")
 else()
   file(MAKE_DIRECTORY "${OUT}")
+  if(recorded)
+    # The track of this program's flight the original played, written again (the same file each time).
+    set(track "${OUT}/${FLIGHT}.TRK")
+    file(REMOVE "${track}")
+    execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless ${recorded} --record "${track}"
+      RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
+    message("${output}${errors}")
+    if(NOT result STREQUAL "0")
+      message(FATAL_ERROR "reborn ended with ${result}: ${FLIGHT}'s track was not written")
+    endif()
+    list(TRANSFORM arguments REPLACE "^@track$" "${track}")
+  endif()
   set(trace "${OUT}/${FLIGHT}.trace")
   execute_process(COMMAND "${REBORN}" --game "${GAME}" --headless --trace "${trace}" ${arguments}
     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)

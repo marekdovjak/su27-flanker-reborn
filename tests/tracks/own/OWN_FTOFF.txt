@@ -1,0 +1,9 @@
+# OWN_FTOFF: this program's own flight written as a track (M6g step 10, mission.md "Writing a track"): T_FTOFF.MIS
+# flown live (seed 1234, the split forced 0, 1,600 steps) by a key script (the throttle, the stick, the gear, a Shift
+# with the flaps, the autopilot, the outside view and back, the cockpit turned aside, rolls), written by --record and
+# played; the original played the same track (the developer's harness, the split forced 0, twice at 8 times) on
+# 2026-12-24. The track's last record is read in step 1,596: both play the 1,596 steps before it.
+record --mission T_FTOFF.MIS --seed 1234 --steps 1600 --keys PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,LeftShift@420+3,F@421,H@640,F2@700,F1@760,Num4@800+6,Right@1000+10,Left@1300+10,Right@1590+5
+args --play @track
+reference m6g-own/OWN_FTOFF-a.trace
+until 1596

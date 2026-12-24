@@ -602,6 +602,8 @@ struct FlightRun::Parts
     Made<HitStore> hitStore;       // the same
     // The same; only with FlightSetup::debriefing.
     Made<DebriefingLog> debriefing;
+    // The track written of the flight; only with FlightSetup::track.
+    Made<data::TrackStepWriter> trackWriter;
     Made<World> world;
     LoadResult result;
     Made<KeptMapFiles> mapFiles;
@@ -831,6 +833,19 @@ bool FlightRun::open()
         host.log((Line() << setup.path << std::string_view(": ") << data::missionErrorText(opened)
                          << std::string_view(" (at byte ") << static_cast<uint64_t>(p.mission->badOffset())
                          << std::string_view(")"))
+                     .view());
+        p.failed();
+        return false;
+    }
+    if (setup.track != nullptr && (playing || p.mission->recordsEnd() == data::MissionRecordsEnd::PastEnd))
+    {
+        // The original's recorder copies each record as it is read: past the file's end its read fails, its fatal
+        // error 6.
+        host.log((Line() << fileName
+                         << std::string_view(playing ? ": a track played is not written as a track here (a mission "
+                                                       "flown is)"
+                                                     : ": a record runs past the file's end, which the original's "
+                                                       "recorder stops at with its fatal error 6: not recorded"))
                      .view());
         p.failed();
         return false;
@@ -1158,6 +1173,25 @@ bool FlightRun::open()
         return false;
     }
     world.drawnPrediction = setup.drawnPrediction;
+    // The track written: its head as the mission is read (the head as applied, its stamp the flight's seed), then a
+    // record as each step ends.
+    if (setup.track != nullptr)
+    {
+        if (!p.trackWriter.make(host))
+        {
+            logNoMemory(host);
+            p.failed();
+            return false;
+        }
+        if (!data::writeTrackHead(*setup.track, *p.mission, world.head, p.game->callsign))
+        {
+            host.log("The track cannot be written");
+            p.failed();
+            return false;
+        }
+        p.trackWriter->begin(*setup.track);
+        world.recorder = &*p.trackWriter;
+    }
     if (setup.pictures != nullptr)
     {
         setup.pictures->firstPicture(world);
@@ -1695,6 +1729,20 @@ FlightOutcome FlightRun::finish()
             return failed(p.outcome);
         }
     }
+    if (world.recorder != nullptr)
+    {
+        // The record being written when the flight ended is not: the original's ends so too (its last steps are
+        // counted but never closed by a record, and a played track ends at its last record's step).
+        if (world.recorder->failed())
+        {
+            host.log("The track cannot be written");
+            return failed(p.outcome);
+        }
+        host.log((Line() << std::string_view("The track: ") << world.recorder->recordsWritten()
+                         << std::string_view(" records over ") << world.recorder->stepsEnded()
+                         << std::string_view(" steps"))
+                     .view());
+    }
     if (world.debriefing != nullptr)
     {
         if (world.debriefing->lost() != 0)
@@ -1805,7 +1853,7 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
         const bool text = word == "--game" || word == "--play" || word == "--mission" || word == "--trace" ||
                           word == "--controls-from" || word == "--keys" || word == "--clock-from" ||
                           word == "--pictures" || word == "--picture-steps" || word == "--debriefing" ||
-                          word == "--joystick" || word == "--joystick-calibration";
+                          word == "--record" || word == "--joystick" || word == "--joystick-calibration";
         const bool number =
             word == "--steps" || word == "--seed" || word == "--split" || word == "--irregular-pictures";
         if (!text && !number)
@@ -1832,6 +1880,7 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
                                        : word == "--pictures"             ? arguments.pictures
                                        : word == "--picture-steps"        ? arguments.pictureSteps
                                        : word == "--debriefing"           ? arguments.debriefing
+                                       : word == "--record"               ? arguments.record
                                        : word == "--joystick"             ? arguments.joystick
                                        : word == "--joystick-calibration" ? arguments.joystickCalibration
                                                                           : arguments.controlsFrom;
@@ -1885,6 +1934,10 @@ FlightArgumentsError parseFlightArguments(std::span<const std::string_view> word
     if (!arguments.keys.empty() && !arguments.controlsFrom.empty())
     {
         return {"--keys and --controls-from: one script at a time", {}};
+    }
+    if (!arguments.record.empty() && arguments.mission.empty())
+    {
+        return {"--record needs --mission: a mission flown is written as a track", {}};
     }
     if (!arguments.joystick.empty() && (arguments.mission.empty() || !arguments.controlsFrom.empty()))
     {
@@ -1980,7 +2033,7 @@ std::string_view flightArgumentsUsage()
     return "--game <folder> --play <track> [--trace <file>] [--steps <n>] [--clock-from <trace>] [--time]\n"
            "--game <folder> --mission <file> --steps <n> [--seed <n>] [--split <n>]\n"
            "    [--controls-from <trace> | --keys <script>] [--clock-from <trace>] [--irregular-pictures <seed>]\n"
-           "    [--trace <file>] [--time]\n"
+           "    [--trace <file>] [--record <track>] [--time]\n"
            "both also [--pictures <folder> --picture-steps <manifest>] [--view <view>] [--rates <p>+<w>]\n"
            "    [--debriefing <file>] [--joystick <script> [--joystick-calibration <file>]] [--mirrors <use>]\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5\n"
@@ -1988,6 +2041,7 @@ std::string_view flightArgumentsUsage()
            "  --mission <file>  a mission flown (found as --play's track)\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
            "  --debriefing <file>  the debriefing (the original's debrf.tmp), written at the flight's end\n"
+           "  --record <track>  the mission flown written as a track (*.TRK) as the original records one\n"
            "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its trace's)\n"
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"
            "  --split <n>       FM15's 1/128 s part of every step, 0..7 (default 0)\n"

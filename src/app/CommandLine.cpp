@@ -302,7 +302,8 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         else if (argument == "--play" || argument == "--mission" || argument == "--trace" ||
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
                  argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
-                 argument == "--debriefing" || argument == "--joystick" || argument == "--joystick-calibration")
+                 argument == "--debriefing" || argument == "--record" || argument == "--joystick" ||
+                 argument == "--joystick-calibration")
         {
             std::string_view text;
             if (!value(text))
@@ -326,6 +327,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--mouse"                ? options.mouse
                                   : argument == "--frame-times"          ? options.frameTimes
                                   : argument == "--debriefing"           ? options.debriefing
+                                  : argument == "--record"               ? options.record
                                   : argument == "--joystick"             ? options.joystick
                                   : argument == "--joystick-calibration" ? options.joystickCalibration
                                                                          : options.controlsFrom;
@@ -489,6 +491,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             "--headless, --trace, --debriefing, --steps and --press need a flight: --play <track> or --mission <file>";
         return false;
     }
+    if (!options.record.empty() && options.mission.empty())
+    {
+        error = "--record needs a mission flown: --mission <file> (headless or in the window)";
+        return false;
+    }
     if (flight && !options.headless && !options.glPictures &&
         (!options.clockFrom.empty() || options.irregularPictures >= 0 || !options.pictures.empty()))
     {
@@ -581,7 +588,7 @@ const char* usage()
     return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
            "              [--gl es2|core] [--size <w>x<h>]\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
-           "              [--debriefing <file>]\n"
+           "              [--debriefing <file>] [--record <track>]\n"
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--joystick <script>] [--joystick-calibration <file>]\n"
            "              [--view <view>] [--capture <file>] [--frames <n>]\n"
@@ -595,7 +602,7 @@ const char* usage()
            "              [--clock-from <trace>] [--debriefing <file>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
            "              [--controls-from <trace> | --keys <script>] [--clock-from <trace>]\n"
-           "              [--irregular-pictures <seed>] [--trace <file>]\n"
+           "              [--irregular-pictures <seed>] [--trace <file>] [--record <track>]\n"
            "       (both headless flights also [--pictures <folder> --picture-steps <manifest>] [--view <view>])\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) --pictures <folder> --picture-steps\n"
            "              <manifest> --renderer modern [--size <w>x<h>] [--look smooth|flat] [the headless options]\n"
@@ -634,6 +641,8 @@ const char* usage()
            "  --trace <file>    the flight's state trace, written after every step\n"
            "  --debriefing <file>  the flight's debriefing, written at its end as the original writes its debrf.tmp\n"
            "                    (in the window without it: debrf.tmp in the user's folder)\n"
+           "  --record <track>  a mission flown written as a track (*.TRK) as the original records one (in the\n"
+           "                    window without it: the settings' record = on writes it into the user's tracks)\n"
            "  --steps <n>       at most n steps (a track: up to its last record; with --controls-from: its\n"
            "                    trace's steps; in the window: no limit)\n"
            "  --seed <n>        a mission's seed (the original takes the system's time)\n"

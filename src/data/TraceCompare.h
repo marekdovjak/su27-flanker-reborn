@@ -153,8 +153,9 @@ struct TraceComparison
 // then the length and the end. Every difference goes to the sink until it says stop. The noise must have passed
 // traceNoiseUnknownField. With `until`, the records of steps from `until` on are not compared, nor the end when either
 // trace goes on to such a step (a trace that ends before `until` while the other has a record before it still
-// differs in its length).
+// differs in its length). Without `heads` the heads' properties and scripted controls are not compared (the types of
+// the fields still are): a flight against the same flight from other files (a mission flown and its track played).
 TraceComparison compareTraces(const TraceReader& a, const TraceReader& b, const TraceNoise& noise,
-                              TraceDifferenceSink& sink, uint32_t until = UINT32_MAX);
+                              TraceDifferenceSink& sink, uint32_t until = UINT32_MAX, bool heads = true);
 
 } // namespace reborn::data

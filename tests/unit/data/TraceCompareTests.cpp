@@ -251,6 +251,12 @@ TEST_CASE("trace compare: one more object, another head")
     CHECK(head[2].name == "damage");
     CHECK(head[2].valueA.type == static_cast<uint8_t>(TraceType::I8));
     CHECK(head[2].valueB.type == static_cast<uint8_t>(TraceType::I16));
+    // Without the heads: the field's type alone.
+    Differences fields;
+    compareTraces(a.reader, c.reader, TraceNoise(), fields, UINT32_MAX, false);
+    REQUIRE(fields.count() == 1);
+    CHECK(fields[0].kind == TraceDifferenceKind::FieldType);
+    CHECK(fields[0].name == "damage");
 }
 
 TEST_CASE("trace compare: a newer trace's extra fields are not compared")
