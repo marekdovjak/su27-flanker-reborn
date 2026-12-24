@@ -196,6 +196,16 @@ bool readFile(const std::string& path, std::vector<uint8_t>& bytes)
         return false;
     }
     bytes.clear();
+    // Its size first, so a trace of a gigabyte takes it once (a 32-bit program has no room for it grown by doubling).
+    if (std::fseek(file, 0, SEEK_END) == 0)
+    {
+        const long size = std::ftell(file);
+        if (size > 0)
+        {
+            bytes.reserve(static_cast<size_t>(size));
+        }
+        std::rewind(file);
+    }
     std::vector<uint8_t> part(1 << 20);
     bool ok = true;
     for (;;)
