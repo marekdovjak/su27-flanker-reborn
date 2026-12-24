@@ -667,7 +667,13 @@ The first differences by their system (**verified** where said, else read from t
 - **An AI wingman's wheel brakes** (1: `AIRSHOW2`, id 2, in formation (mode 4) on the runway, phase 3): at step 192 the
   original lets its wheel brakes go (the switch `0x100` off, its AI flags `0x8` on), this program keeps them.
 - **The look angles of a track** (1: `SOS`): at step 2,256, the track's grave key pressed and its controls' bit `0x20`
-  held, the original's look elevation is 2,752 and its azimuth 0, this program's the other way round.
+  held, the original's look elevation is 2,752 and its azimuth 0, this program's the other way round. **Verified**
+  2026-12-24 (M6g step 2): the pictures' moments, not the track. The contact button in БВБ presses the padlock key,
+  whose choice reads the last picture's camera and the drawn poses ("What the simulation reads from the picture"):
+  the original's camera is of the picture two steps before (two steps a picture at 8 times), it chooses nothing and
+  the cockpit's pan writes the look; this program's, a step later, takes aircraft id 8 (its cosine 14,220 against the
+  limit 14,188) and keeps the track's look. Flown with the recording's frames (`--clock-from`, a trial for `--play`)
+  `SOS` agrees whole: M6g step 7.
 
 **The game's missions**: 221 (218 `FM10`, 3 `FM15`: `MISC`'s `battle1`, `battle2`, `test`). Each flown by
 `reborn-headless --mission --seed 1234 --keys H@8` for 8,000 and again for 64,000 steps (an hour and 7 minutes of
