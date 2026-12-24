@@ -62,3 +62,25 @@ bool check(bool condition, const char* file, int line, const char* expression);
     } while (false)
 
 #endif
+
+namespace reborn::test
+{
+
+// An object of a case on the heap, deleted at the case's end: for what is larger than a Symbian thread's stack allows
+// beside the case (build.md "Traps"). <memory>'s std::make_unique is not in compiler A's library.
+template <class T>
+class Owned
+{
+public:
+    Owned() : object_(new T()) {}
+    ~Owned() { delete object_; }
+    Owned(const Owned&) = delete;
+    Owned& operator=(const Owned&) = delete;
+    T& operator*() const { return *object_; }
+    T* operator->() const { return object_; }
+
+private:
+    T* object_;
+};
+
+} // namespace reborn::test

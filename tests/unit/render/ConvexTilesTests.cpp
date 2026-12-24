@@ -10,7 +10,6 @@
 
 #include <array>
 #include <cstdint>
-#include <memory>
 #include <span>
 
 using namespace reborn::render::classic;
@@ -101,7 +100,7 @@ std::array<CutPoint, 6> lPoints(bool reversed)
 
 TEST_CASE("convex cut: a triangle, a square, a flat polygon and a convex one stay whole")
 {
-    auto cut = std::make_unique<ConvexCut>();
+    reborn::test::Owned<ConvexCut> cut;
     const std::array<CutPoint, 3> triangle{{{0, 0}, {10, 0}, {0, 10}}};
     CHECK(cut->cut(triangle) == 0);
     const std::array<CutPoint, 4> square{{{0, 0}, {10, 0}, {10, 10}, {0, 10}}};
@@ -114,7 +113,7 @@ TEST_CASE("convex cut: a triangle, a square, a flat polygon and a convex one sta
 
 TEST_CASE("convex cut: an L in two convex pieces of its corners, either way round")
 {
-    auto cut = std::make_unique<ConvexCut>();
+    reborn::test::Owned<ConvexCut> cut;
     for (const bool reversed : {false, true})
     {
         const std::array<CutPoint, 6> points = lPoints(reversed);
@@ -144,9 +143,9 @@ TEST_CASE("convex cut: an L in two convex pieces of its corners, either way roun
 
 TEST_CASE("convex tiles: a tile made of the pieces, kept; a tile without a cut as it is")
 {
-    auto tiles = std::make_unique<ConvexTiles>();
-    auto bytes = std::make_unique<std::array<uint8_t, 8192>>();
-    auto table = std::make_unique<std::array<ConvexTiles::Entry, 16>>();
+    reborn::test::Owned<ConvexTiles> tiles;
+    reborn::test::Owned<std::array<uint8_t, 8192>> bytes;
+    reborn::test::Owned<std::array<ConvexTiles::Entry, 16>> table;
     tiles->setStorage(*bytes, *table);
 
     Items items;
@@ -160,7 +159,7 @@ TEST_CASE("convex tiles: a tile made of the pieces, kept; a tile without a cut a
     CHECK(made.itemBytes().data() != tile.itemBytes().data());
     CHECK(tiles->polygonsCut() == 1);
 
-    auto cut = std::make_unique<ConvexCut>();
+    reborn::test::Owned<ConvexCut> cut;
     REQUIRE(cut->cut(lPoints(false)) == 2);
     TerrainItemCursor cursor = made.items();
     TerrainItem item;
@@ -199,7 +198,7 @@ TEST_CASE("convex tiles: a tile made of the pieces, kept; a tile without a cut a
     CHECK(tiles->tile(plain).itemBytes().data() == plain.itemBytes().data());
 
     // Without storage: every tile as it is.
-    auto none = std::make_unique<ConvexTiles>();
+    reborn::test::Owned<ConvexTiles> none;
     CHECK(none->tile(tile).itemBytes().data() == tile.itemBytes().data());
 }
 
@@ -224,15 +223,15 @@ TEST_CASE("convex tiles: the polygon of 202 corners cut without its corners 101 
     REQUIRE(n == 202);
     outline[20][1] = 10;
 
-    auto tiles = std::make_unique<ConvexTiles>();
-    auto bytes = std::make_unique<std::array<uint8_t, 8192>>();
-    auto table = std::make_unique<std::array<ConvexTiles::Entry, 16>>();
+    reborn::test::Owned<ConvexTiles> tiles;
+    reborn::test::Owned<std::array<uint8_t, 8192>> bytes;
+    reborn::test::Owned<std::array<ConvexTiles::Entry, 16>> table;
     tiles->setStorage(*bytes, *table);
-    auto items = std::make_unique<Items>();
+    reborn::test::Owned<Items> items;
     items->polygon(1, 0, 20, outline);
     const TerrainTile made = tiles->tile(items->tile());
 
-    auto points = std::make_unique<std::array<CutPoint, 191>>();
+    reborn::test::Owned<std::array<CutPoint, 191>> points;
     size_t k = 0;
     for (size_t i = 0; i < outline.size(); ++i)
     {
@@ -241,7 +240,7 @@ TEST_CASE("convex tiles: the polygon of 202 corners cut without its corners 101 
             (*points)[k++] = CutPoint{static_cast<double>(outline[i][0]), static_cast<double>(outline[i][1])};
         }
     }
-    auto cut = std::make_unique<ConvexCut>();
+    reborn::test::Owned<ConvexCut> cut;
     const int32_t pieces = cut->cut(*points);
     REQUIRE(pieces >= 2);
     REQUIRE(made.count() == pieces);

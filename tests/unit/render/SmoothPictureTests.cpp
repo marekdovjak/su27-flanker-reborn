@@ -11,7 +11,6 @@
 
 #include <array>
 #include <cstdint>
-#include <memory>
 #include <span>
 
 using namespace reborn::render::classic;
@@ -42,9 +41,9 @@ struct Storage
     }
 };
 
-std::unique_ptr<Storage> storage()
+reborn::test::Owned<Storage> storage()
 {
-    return std::make_unique<Storage>();
+    return reborn::test::Owned<Storage>();
 }
 
 bool about(float a, float b)
@@ -119,7 +118,7 @@ TEST_CASE("classic smooth: the entries past the palette and the stipple's texels
 
 TEST_CASE("classic smooth: a polygon flat, blended and stippled as a fan, its draws merged")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     const std::array<Corner, 4> square{Corner{-100, -50}, Corner{100, -50}, Corner{100, 50}, Corner{-100, 50}};
     s->picture.add(polygonOf(square, 40));
     s->picture.add(polygonOf(square, 41));
@@ -165,7 +164,7 @@ TEST_CASE("classic smooth: a polygon flat, blended and stippled as a fan, its dr
 
 TEST_CASE("classic smooth: the first corner on its neighbours' line left out, a polygon beyond one side skipped")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     // The first corner between the last and the second on one column: three corners drawn, one triangle.
     const std::array<Corner, 4> column{Corner{0, 0}, Corner{0, -20}, Corner{30, 0}, Corner{0, 20}};
     s->picture.add(polygonOf(column, 40));
@@ -199,7 +198,7 @@ TEST_CASE("classic smooth: the first corner on its neighbours' line left out, a 
 
 TEST_CASE("classic smooth: a shaded polygon's corners in their colours, the smoke's fan from its box's centre")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     const std::array<Corner, 3> triangle{Corner{-10, -10}, Corner{10, -10}, Corner{0, 10}};
     const std::array<uint8_t, 3> colours{30, 31, 32};
     Primitive shaded = polygonOf(triangle, 40);
@@ -231,7 +230,7 @@ TEST_CASE("classic smooth: a shaded polygon's corners in their colours, the smok
 
 TEST_CASE("classic smooth: a polyline open, points of 2 pixels, markers and a span of 1, in whole pixels")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     const std::array<Corner, 3> path{Corner{0, 0}, Corner{20, 0}, Corner{20, 20}};
     Primitive polyline;
     polyline.kind = PrimitiveKind::Polyline;
@@ -286,7 +285,7 @@ TEST_CASE("classic smooth: a polyline open, points of 2 pixels, markers and a sp
 
 TEST_CASE("classic smooth: a glyph's bitmap from the symbol's own bits, prepared or not; lost outside the volume")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     // A symbol 3 wide, 2 high, its hot spot (1, 0): rows 0b101 and 0b010 (the file's bits, the most significant left).
     std::array<uint8_t, 12> symbol{3, 0, 2, 0, 1, 0, 0, 0, 1, 0, 0xA0, 0x40};
     Primitive glyph;
@@ -335,7 +334,7 @@ TEST_CASE("classic smooth: a glyph's bitmap from the symbol's own bits, prepared
 
 TEST_CASE("classic smooth: a text's glyphs from its font, the grey band under a long one, none in the map's camera")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     // A font of the drawing form, 8 x 2: glyph 'A' rows 0x01 (its left pixel, the least significant bit first) and
     // 0x80 (its right pixel).
     std::array<uint8_t, 6 + 256 * 2> font{};
@@ -384,7 +383,7 @@ TEST_CASE("classic smooth: a text's glyphs from its font, the grey band under a 
 
 TEST_CASE("classic smooth: a picture of runs as points of the palette at its first drawing, kept so")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     // A form 2 picture 3 x 1, its hot spot (1, 0), one colour (index 0 -> 70), a run of two pixels after a gap of one.
     std::array<uint8_t, 34> picture{0x49, 0x02, 3, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0};
     // The colours: none mapped (the picture's own indices are frame indices here); the rows' offsets and the size.
@@ -420,7 +419,7 @@ TEST_CASE("classic smooth: a picture of runs as points of the palette at its fir
 
 TEST_CASE("classic smooth: a picture's room full leaves the rest out")
 {
-    std::unique_ptr<Storage> s = storage();
+    reborn::test::Owned<Storage> s = storage();
     std::array<SmoothVertex, 4> few{};
     std::array<SmoothCommand, 4> commands{};
     s->picture.setStorage(few, commands);
