@@ -1458,7 +1458,7 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
    with its recording's frames (`--clock-from` for `--play`, now a mission's alone), so what the picture writes (the
    sun, the ground point with M6e step 6, the shake) comes at the original's moments; the 11 pairs that part at 8
    times recorded again at the normal speed (the harness, Marek's yes: `decisions.md`). Checked: those flights past
-   their pairs' steps. Docs: `app.md`, `verification.md`.
+   their pairs' steps; the nine survey flights' `fc.point*` compared again (their skips gone, `decisions.md`). Docs: `app.md`, `verification.md`.
 8. **The survey whole** (the harness, `tests`): the 52 tracks cut near 150 MB kept so; one recorded further only where
    a fixed first difference reaches its cut (Marek, 2026-12-24, `decisions.md`); every `until` of
    `tests/tracks/survey/` raised; their debriefings (`debriefing.md`) with them. Docs: `verification.md`.

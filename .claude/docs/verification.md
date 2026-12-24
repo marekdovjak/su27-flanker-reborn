@@ -607,6 +607,9 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
   `MA2G13`, `MA2G7`, `MB4-TBD`, `ME73S27`, `MGUNS27`, `MIN`, `MISSILEB`, `MSLS27`, `NOECM`, `NTMRLAND`, `SM1-0600`,
   `SM1-1000`, `SM1-1400`, `SM_MB1-1000`, `SPD_REC`, `STERRET2`, `STRIKE1`, `STUNTX`, `SURVLNCE`, `SWEEP2`, `SWEEP96`,
   `S_LEAD_8`, `TAIR6`, `TAIR7`, `TB_BEGIN`, `TB_D1_M1`, `TB_D1_M2`, `THE_LOT`, `THIERRY2`, `TJSTERRE`, `WESS`, `ZAB`.
+  With M6e step 6 joined `SHIP2` agrees whole too, and nine whose first difference is the ground radar's point leave
+  `fc.point*` out from there until M6g step 7 (Marek, 2026-12-24; the original computes it only at the pictures that
+  draw the radar screen): with that, eight agree to their recordings' ends and `KH-35` to its pair's step.
   The others, each's first difference (the step, the field, the object's id; "steps" the recorded of the track's):
 
 | Flight | Folder | Mode | Steps | The pair | This program's first difference |
@@ -614,25 +617,25 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `6DONE` | DOGFIGHT | `FM11` | 11,507 | the same | 11,096 `player.pressure.per_mass` |
 | `AIRSHOW2` | FLYING | `FM11` | 7,847 | the same | 192 `ai.switches.on` (id 2) |
 | `ALTTES` | FLYING | `FM11` | 14,234 | apart from 7,287 | none to 7,287 |
-| `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | 5,538 `fc.point.x` |
+| `ANTI-RAD` | Antiradar | `FM11` | 25,830 of 32,718 | the same | none to the cut; `fc.point*` left out from 5,538 |
 | `CB1-0600` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,040 of 116,285 | the same | 0 `player.engine.left.state` |
 | `CB1-1000` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,291 of 118,811 | the same | 0 `player.engine.left.state` |
 | `CB_MB1-0600` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,043 of 130,403 | the same | 0 `player.engine.left.state` |
 | `CB_MB1-1000` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,348 of 129,741 | the same | 0 `player.engine.left.state` |
 | `CB_MB1-1400` | CAMPAIGN/EMAILCAM/CB_VS_MB | `FM11` | 2,635 of 118,771 | the same | 0 `player.engine.left.state` |
 | `DUR_ASHP` | ANTISHIP | `FM11` | 3,754 of 25,853 | the same | 2,368 `speed` (id 63) |
-| `DUR_GATK` | Ground attack | `FM11` | 3,425 of 17,515 | the same | 1,812 `fc.point.x` |
+| `DUR_GATK` | Ground attack | `FM11` | 3,425 of 17,515 | the same | none to the cut; `fc.point*` left out from 1,812 |
 | `DUR_RWY` | RUNWAY | `FM11` | 5,804 of 23,178 | apart from 3,583 | 0 `player.engine.left.state` |
 | `DUR_SWP` | SWEEP | `FM11` | 3,558 of 15,444 | the same | 3,381 `position.x` (id 665) |
 | `GAISAVEM` | Intercept | `FM11` | 6,142 of 14,743 | the same | 0 `player.engine.left.state` |
 | `INCAP` | CAP | `FM11` | 9,025 of 36,644 | the same | 0 `player.engine.left.state` |
-| `IRONHAND` | Antiradar | `FM11` | 11,694 | the same | 1,965 `fc.point_seen` |
-| `KAB500` | Ground attack | `FM12` | 4,265 | the same | 85 `fc.point.z` |
-| `KH-35` | Ground attack | `FM11` | 8,134 | apart from 6,746 | 39 `fc.point.x` |
+| `IRONHAND` | Antiradar | `FM11` | 11,694 | the same | none; `fc.point*` left out from 1,965 |
+| `KAB500` | Ground attack | `FM12` | 4,265 | the same | none; `fc.point*` left out from 85 |
+| `KH-35` | Ground attack | `FM11` | 8,134 | apart from 6,746 | none to 6,746; `fc.point*` left out from 39 |
 | `KMGU` | Ground attack | `FM11` | 6,746 | apart from 5,106 | none to 5,106 |
 | `MB2_ML` | Competition/KIROVSKO | `FM11` | 6,100 of 14,519 | apart from 5,494 | none to 5,494 |
 | `OFAB-250` | Ground attack | `FM11` | 5,648 | apart from 4,156 | none to 4,156 |
-| `PILOT_2` | Ground attack | `FM11` | 3,475 of 27,297 | the same | 35 `fc.point_seen` |
+| `PILOT_2` | Ground attack | `FM11` | 3,475 of 27,297 | the same | none to the cut; `fc.point*` left out from 35 |
 | `SCRAMBLE` | SCRAMBLE | `FM10` | 3,407 of 22,942 | apart from 3,322 | 3,312 `position.x` (id 263) |
 | `SHIP2` | demo | `FM10` | 2,790 | the same | none (with M6e step 6's ground point) |
 | `SM_MB1-0600` | CAMPAIGN/EMAILCAM/SM_VS_MB | `FM11` | 9,160 of 116,944 | the same | 5,634 `position.x` (id 193) |
@@ -644,13 +647,13 @@ developer's harness, each twice at 8 times the speed (`REBORN_TRACES_DIR`'s `m6g
 | `TB1-1400` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,203 of 116,257 | the same | 0 `player.engine.left.state` |
 | `TB1-2200` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,781 of 115,229 | the same | 0 `player.engine.left.state` |
 | `TB_D2_M1` | CAMPAIGN/TERRORIS | `FM11` | 29,785 of 49,444 | apart from 20,648 | none to 20,648 |
-| `TB_D2_M2` | CAMPAIGN/TERRORIS | `FM11` | 28,687 | the same | 13,528 `fc.point_seen` |
+| `TB_D2_M2` | CAMPAIGN/TERRORIS | `FM11` | 28,687 | the same | none; `fc.point*` left out from 13,528 |
 | `TB_MB1-0600` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 2,672 of 115,292 | the same | 0 `player.engine.left.state` |
 | `TB_MB1-1000` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,174 of 123,741 | the same | 0 `player.engine.left.state` |
 | `TB_MB1-1400` | CAMPAIGN/EMAILCAM/TB_VS_MB | `FM11` | 3,361 of 125,376 | the same | 0 `player.engine.left.state` |
-| `TB_SHIPS` | CAMPAIGN/FREEDOMF | `FM11` | 12,868 of 48,813 | the same | 6,805 `fc.point_seen` |
+| `TB_SHIPS` | CAMPAIGN/FREEDOMF | `FM11` | 12,868 of 48,813 | the same | none to the cut; `fc.point*` left out from 6,805 |
 | `TB_SRUN` | CAMPAIGN/FREEDOMF | `FM11` | 15,266 of 40,303 | apart from 15,202 | 15,201 `position.x` (id 98) |
-| `T_PINP` | PINPOINT | `FM11` | 3,590 of 13,309 | the same | 3,335 `fc.point.x` |
+| `T_PINP` | PINPOINT | `FM11` | 3,590 of 13,309 | the same | none to the cut; `fc.point*` left out from 3,335 |
 | `URBACK` | CAS | `FM11` | 15,118 of 23,484 | apart from 10,205 | none to 10,205 |
 
 The first differences by their system (**verified** where said, else read from the traces):
