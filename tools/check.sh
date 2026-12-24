@@ -127,8 +127,20 @@ part_windows_x86() {
     msvc_build msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
     msvc_x86 ctest --preset windows-msvc-x86-release -j 4
 }
+# The joystick's flight (joystick-flight, tests/joystick/T_FREEF.txt) of a Linux build against Windows x64 Release's,
+# byte for byte by trace-diff (verification.md "Determinism across builds"); skipped without the game or the base.
+joystick_base=build/windows-msvc-x64/tests/joystick/joystick.trace
+compare_joystick() { # BUILD FOLDER in WSL's paths
+    if [ -z "$game" ] || [ ! -f "$joystick_base" ]; then
+        echo "the joystick's flight not compared: no game folder or no $joystick_base"
+        return 0
+    fi
+    in_wsl "$1/tools/trace-diff/trace-diff '$joystick_base' $1/tests/joystick/joystick.trace" &&
+        echo "the joystick's flight the same as Windows x64 Release's"
+}
 part_linux() { # gcc|clang
     in_wsl "$flights_env bash tools/check-linux.sh $1" || return 1
+    compare_joystick "\$HOME/reborn-build/linux-$1" || return 1
     with_pictures || { compare_pictures; return 0; }
     in_wsl "bash tools/compare-pictures.sh '$pictures_base' \$HOME/reborn-build/linux-$1/tests/frames/Release"
 }

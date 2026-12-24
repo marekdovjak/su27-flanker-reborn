@@ -30,7 +30,7 @@ libraries and the time loop's design (`architecture.md`).
 - `tests/tools/SimFlight.cmake` — a reference flight run by the simulation and compared up to the step it has reached
   (the `ctest` tests `sim-*`, "The simulation's gate"), or a trace a phone or the emulator wrote.
 - `tools/symbian/headless/run-flights.sh` — the reference flights on Symbian (M3's, M6a's), in EKA2L1 or on a
-  phone, compared here, and the budget's flights timed
+  phone, compared here, the budget's flights timed, the joystick's flight against Windows'
   ("Determinism across builds", "Performance"; `build.md` "Building for Symbian").
 - `tests/tracks/` — per reference flight its command line and the step it agrees to.
 - `tests/tools/FramesUntil.cmake` — a recording's manifest cut at a flight's `until`, for the pictures' tests.
@@ -981,6 +981,18 @@ A, B), and the seven `TB_VS_MB` tracks played to their ends on A and B. On Symbi
 their steps as the desktop's tests ask (`random`, `refreshed`, `craters`, `without`: before 2026-12-23 they did not,
 and the frames with the original's random shapes differed on both builds). Not yet run: the phones, the Mac (off),
 the Windows part (run separately).
+
+M6f's joystick and classic smooth too (M6f step 8). The joystick's flight (`tests/joystick/T_FREEF.txt`:
+`T_FREEF.MIS` by a joystick's script and Ctrl+C, 320 steps) is flown by every build and its trace compared with
+Windows x64 Release's `joystick-flight` trace by `trace-diff`, every field at every step (Linux: `tools/check.sh`;
+Symbian: `run-flights.sh`, whose program reads no `joywin.ini` and takes the default calibration, as the desktop's
+headless flight does without `--joystick-calibration`). **Verified** 2026-12-24: the joystick's flight the same with
+GCC and Clang on Linux and A and B in EKA2L1; the joystick's units (`JoystickTests.cpp`) and classic smooth's
+(`SmoothPictureTests.cpp`, `ConvexTilesTests.cpp`) pass there (522 cases on Symbian, no failure); the 38 `sim-*`
+flights on Linux and the 35 of `run-flights.sh` equal their references, all 954 frames of the 23 flights of pictures
+the same byte for byte as Windows x64 Release's (GCC, Clang, A, B), the seven `TB_VS_MB` tracks played to their ends
+on A and B. Classic smooth's picture itself is drawn only with a window (Windows; Symbian's with M8). Not yet run: the
+Mac (off), the phones.
 
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.

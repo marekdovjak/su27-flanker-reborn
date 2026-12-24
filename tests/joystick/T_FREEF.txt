@@ -1,0 +1,8 @@
+# The joystick's flight (sim.md "The joystick", "Tests"): T_FREEF.MIS flown by a joystick's script (the stick rolled
+# and pulled, the rudder, the throttle, a button) and Ctrl+C by the keys' script. Read by tests/tools/JoystickFlight.cmake
+# (the desktop: replayed from its trace, against the keys alone) and tools/symbian/headless/run-flights.sh (Symbian:
+# its trace against Windows x64 Release's, byte for byte). One word a line after its name, no spaces.
+mission T_FREEF.MIS
+steps 320
+joystick x=8192@0,y=8192@0,rudder=8192@0,throttle=4000@0,x=13000@20,x=8192@60,y=12000@100,y=8192@140,rudder=2000@150,rudder=8192@170,throttle=0@180,buttons=8@200,buttons=0@210,x=9000@240
+keys Ctrl@250+3,C@251
