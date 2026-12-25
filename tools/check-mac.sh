@@ -41,7 +41,7 @@ there() {
 # keep_folder FOLDER NAME LIST: ~/reborn-check/NAME made the same as LIST's files of FOLDER: what is new or changed
 # sent (a trace is some twenty times smaller by xz, which tar on the Mac reads by itself), what is no longer here removed.
 keep_folder() {
-    local folder=$1 name=$2 list=$3 batch
+    local folder=$1 name=$2 list=$3 batch try
     there "$name" > "$tmp/have"
     LC_ALL=C comm -13 "$list" "$tmp/have" | cut -f3 | tr '\n' '\0' |
         ssh_ "mkdir -p ~/reborn-check/$name && cd ~/reborn-check/$name && xargs -0 rm -f"
@@ -52,7 +52,14 @@ keep_folder() {
     awk -F '\t' -v name="$name" '{ sum += $1 } END { printf "%s: %d files to send, %.1f GB\n", name, NR, sum / 1e9 }' "$tmp/send"
     for batch in "$tmp"/batch.*; do
         [ -f "$batch" ] || continue
-        cut -f3 "$batch" | tr '\n' '\0' | tar c -C "$folder" --null -T - | xz -1 -T2 | ssh_ "tar x -C ~/reborn-check/$name"
+        # Three tries, half a minute apart: the network to the Mac may fail for a moment.
+        for try in 1 2 3; do
+            cut -f3 "$batch" | tr '\n' '\0' | tar c -C "$folder" --null -T - | xz -1 -T2 |
+                ssh_ "tar x -C ~/reborn-check/$name" && break
+            [ $try -lt 3 ] || return 1
+            echo "$name: $(basename "$batch") not sent, again in 30 s"
+            sleep 30
+        done
         echo "$name: $(basename "$batch") sent"
     done
 }
