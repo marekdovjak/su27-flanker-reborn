@@ -7,7 +7,8 @@ itself can be one of them. What is still to do and how each step is checked; wha
 ## Status
 _Last updated: 2026-12-25_
 
-- The protocol **read** whole and written down (`network.md`); nothing built yet.
+- The protocol **read** whole and written down (`network.md`).
+- **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows; POSIX not compiled yet).
 
 ## Decided
 

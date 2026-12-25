@@ -9,7 +9,8 @@ There is no server. One of the players is the **host**: it holds the mission and
 the ground units; every other player joins it by its address. Each computer simulates its own objects and sends their
 states; what the others simulate it shows from the states it receives, run on by the time they were on their way.
 
-State: **planned**; the parts and their order: `.claude/plans/m10-network-plan.md`.
+State: the transport and the socket are built, tested over a network the test makes and over this computer's own
+address; the rest is **planned**, its order in `.claude/plans/m10-network-plan.md`.
 
 ## Scope
 
@@ -21,17 +22,21 @@ and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the s
 
 ## Key Files
 
-None yet.
+- `src/net/Datagrams.h` — what the transport needs of a network, given by the program or by a test.
+- `src/net/Packet.h`, `src/net/Packet.cpp`, `src/net/Bytes.h` — a packet, its head and sum; numbers into bytes and back.
+- `src/net/Transport.h`, `src/net/Transport.cpp` — the players' table, joining and leaving, the delivery.
+- `src/platform/UdpSocket.h` and its backend — the system's socket (`platform.md` "The network").
+- `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`); `tests/net/` — the socket's.
 
 ## The parts
 
-**Planned.** Three layers, each tried without the one below it:
+Three layers, each tried without the one below it:
 
 - **The transport** (`net`): packets with their head, the sum, acknowledged and repeated delivery, the table of the
   players. It sends and takes datagrams through an interface, so a test gives it a network of its own (late, lost,
   doubled and swapped packets) and the app the platform's UDP socket.
-- **The session** (`net`): the control messages, the objects' states, the clock.
-- **The simulation's side** (`sim`): an interface the world tells of what another computer must know (an object that
+- **The session** (`net`, **planned**): the control messages, the objects' states, the clock.
+- **The simulation's side** (`sim`, **planned**): an interface the world tells of what another computer must know (an object that
   comes or goes, a message to another's object, a hit), and the object that stands for another player's aircraft.
   Without a network game the interface is not there, and a flight is what it was, step by step.
 
@@ -47,7 +52,7 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
 | 1 | 1 | 1: reliable (it is acknowledged and repeated), 0: sent once |
 | 2 | 1 | the kind: 0 data, 1 an acknowledgement, 2 join, 3 the table of the players, 4 left |
 | 3 | 2 | the number: `1..0x3FF`, then 1 again; one count for all receivers |
-| 5 | 1 | how many times this packet was sent |
+| 5 | 1 | the players it waits for so far; read by nothing |
 | 6 | 2 | the CRC-16 of the bytes after the head (the libraries' sum, `lbb.md`), 0 when there are none |
 | 8 | 2 | the packet's size with the head |
 | 10 | 2 | the size's complement |
@@ -65,6 +70,8 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
 - **Slips of the original**: an acknowledgement is matched only with the newest packet waiting (the others are repeated
   until each is the newest); half of the received bits are not cleared when a player comes into the table. A
   receiver cannot tell a computer without them, so this program does not copy them.
+- **This program besides**: a computer that joins again after it has already spoken and was silent since (more than
+  1.5 s) has started again: the player it was is gone and it comes in anew, with nothing of its earlier numbers kept.
 
 ### Joining
 
@@ -75,7 +82,10 @@ The rest of this doc is the original's protocol, **read** unless marked. Numbers
 - **The table** (kind 3, reliable, `0x14C` bytes): 16 entries, each a 32-bit "there" and the `sockaddr_in`; the entry 0
   is the host, an entry's number is the player's. The joiner waits 2 s for it and asks again; it finds itself among
   the entries by its own addresses. Tables that come later add and take out players; one without the reader or the
-  host ends its game.
+  host ends its game. This program's host gives each player the address by which that player reached it, so that
+  players of two networks of the host can both be in; the port belongs to an address, so a joiner may have another
+  than 10325 (the original's host takes it too, **read**), two programs on one computer among them. Only the host has to
+  have 10325.
 - **Left** (kind 4): the number of the player who leaves (32 bits), three times, not reliable; the host's own ends
   everybody's game.
 
@@ -199,4 +209,9 @@ packets come from the file, nothing is sent and the ids are the recorded player'
 
 ## Tests
 
-**Planned**: `.claude/plans/m10-network-plan.md`.
+- `tests/unit/net/TransportTests.cpp` (every platform): the bytes of a packet, a join, a table and an acknowledgement;
+  damaged packets, a stranger's, noise; four and sixteen players, a seventeenth; 1,500 reliable packets each way over a
+  network that loses a fifth, doubles a tenth and swaps the rest, each come once; a player silent, leaving, starting
+  again; the host leaving.
+- `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over
+  them; nothing leaves the computer.

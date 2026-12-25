@@ -355,7 +355,7 @@ libraries are needed and that no folder of the Mac is named in it. The files' ti
   included from `src/` (`"core/Types.h"`). A library without sources yet is an interface target with the same
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
-  `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
+  `core` nothing; `data` `core`; `sim` `core`, `data`; `net`, `scene` and `audio` those and `sim`; `render_gl` `core` and
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through

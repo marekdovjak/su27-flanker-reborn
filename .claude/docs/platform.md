@@ -40,6 +40,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
   gives them: the quit and a window closed told apart, the Mac's Command; `tests/gl/TouchBarTests.mm` (the Mac) — the
   Touch Bar's keys touched.
+- `src/platform/UdpSocket.h`, `src/platform/sdl/UdpSocket.cpp` — the network ("The network");
+  `tests/net/SocketTests.cpp` — its tests.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
 ## The interface
@@ -166,6 +168,16 @@ lower face button `kSouth`, whatever the pad calls it); opened when it comes, cl
 device that says it is a flight stick, a throttle or a wheel is a joystick even when SDL has a mapping for it. SDL keeps
 back the buttons pressed while the program is behind another. **Verified** with SDL's virtual devices on Windows
 (`tests/gl/GamepadTests.cpp`), with no real pad yet. The program's use: `gamepad.md`.
+
+## The network
+
+For the network game (`network.md`): a UDP socket of IPv4 that never waits (`UdpSocket`), this computer's own addresses
+(`ownAddresses`: those of a network with a way out first, 127.0.0.1 last), a computer's address by its name
+(`lookUpAddress`, which waits for the answer). Winsock on Windows, POSIX sockets elsewhere; SDL has none of its own.
+
+- **A datagram to a computer that does not listen** comes back to the socket as an error of a later receive: turned
+  off on Windows, passed over elsewhere, so the next datagram is read as if nothing happened.
+- The header is apart from `Platform.h`, which `render/gl` includes.
 
 ## The clipboard
 
