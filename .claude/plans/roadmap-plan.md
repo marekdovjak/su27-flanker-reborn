@@ -1553,12 +1553,9 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
    (Marek, 2026-12-25, away from it): his stick worked on 2026-12-23, and the joystick's tests run in the gate. Docs:
    `app.md`, `build.md`.
 
-6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25, after trying the zip: it worked; into
-   this version, for the first impression): in the modern picture the numpad turns and zooms F2 (and F4, F5, F8 with its
-   camera) smoothly, as the mouse does; the original's pictures (classic flat and smooth) keep the original's steps. The
-   original's state and steps unchanged, the modern picture easing after them at each refresh (`scene.md` "The outside
-   view by the mouse and touch"). Checked: the trace and the classic pictures the same, a held key's motion even at 60
-   and 144 Hz. Then the zip again.
+6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25: into this version, for the first
+   impression). **Done** (2026-12-25): the modern picture follows the numpad's steps evenly, classic keeps the original's
+   (`scene.md` "The numpad's steps followed"); the zip made again and tested.
 
 Done when Marek takes the zip as the first version.
 
@@ -1567,10 +1564,14 @@ Done when Marek takes the zip as the first version.
 Marek, 2026-12-25: after R1 and before the next milestone, a video of the first version on YouTube: the same flight in
 classic flat (the whole height) and in the modern picture, compared.
 
+**The order** (Marek, 2026-12-25): first the content, a rough sketch of the proposed shots (very low resolution, 10
+pictures a second, one renderer, the flight's sound, no comparison) on which he chooses; then where the old and the new
+picture change; only then the final video rendered, **with the flight's sound**.
+
 1. **What is better than the original**, a list where every line is measured or checked: the resolution, the wide
    window, the smooth motion at the display's rate (the original: at most 32 pictures a second), the ground's detail and
    the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` and in the
-   video's description. **Done** (2026-12-25): `video.md`; the line of the smooth camera by the keys once it is in.
+   video's description. **Done** (2026-12-25): `video.md`.
 2. **The flight**: one of the game's demo tracks or a new one (`--record`) that shows as much of 1's list as it can,
    the smooth motion first; a shortlist with sample pictures, chosen by Marek. **The shortlist made** (2026-12-25,
    six tracks of 124, outside the repository; `video.md` "A flight shown in the video"); the choice waits for Marek.
@@ -1584,6 +1585,10 @@ classic flat (the whole height) and in the modern picture, compared.
    on a sketch of the modern picture alone, 11 shots and 4 in reserve (outside the repository); it waits for Marek.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
+   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is
+   ("Original game" on the left, "Reborn" on the right), readable on a phone, not large. Both may be seen at once and
+   need not be covered by the line as it passes; clear of the HUD and the status line. The description says that the left
+   side is this program's classic flat, the original's picture pixel for pixel.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in

@@ -29,7 +29,7 @@ tools\msvc.cmd cmake --build --preset windows-msvc-x64-release
 - Smooth edges, and near things always hide far ones (antialiasing, a depth buffer).
 - The ground, the towns and the aircraft drawn in detail much farther away, under a sky without visible bands.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
-- The outside view turned and zoomed by the mouse too.
+- The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
 - The sound mixed at your sound card's quality.
 - A program for Windows 11, 64 bits, with a joystick; no emulator, no patched game.
 - The original's own picture one key away (F12), and the same flight in both.
