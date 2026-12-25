@@ -103,6 +103,10 @@ too): the path without them, for the tests.
   texture in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the
   feature a plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
   texture's framebuffer, where `readPixels` reads the picture; `deleteTarget` frees it all.
+- **The window's own framebuffer** is 0 on the desktop; on iOS the window makes one, and its swap shows the
+  renderbuffer that is bound. `load`, called right after the context is made, reads both
+  (`Functions::windowFramebuffer`, `windowRenderbuffer`), and whoever binds another binds these afterwards, never 0
+  (with 0 the iPad stays black and no call fails).
 
 ## The platforms' differences
 

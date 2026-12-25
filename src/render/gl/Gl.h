@@ -110,6 +110,8 @@ inline constexpr GLenum kFuncReverseSubtract = 0x800B;
 inline constexpr GLenum kViewport = 0x0BA2;
 inline constexpr GLenum kScissorBox = 0x0C10;
 inline constexpr GLenum kMaxTextureSize = 0x0D33;
+inline constexpr GLenum kFramebufferBinding = 0x8CA6;
+inline constexpr GLenum kRenderbufferBinding = 0x8CA7;
 inline constexpr GLenum kDepthBits = 0x0D56;
 inline constexpr GLenum kStencilBits = 0x0D57; // OpenGL ES 2.0 (desktop GL's core profile has it not)
 inline constexpr GLenum kSamples = 0x80A9;
@@ -358,6 +360,10 @@ struct Functions
     bool es = false;
     int versionMajor = 0;
     int versionMinor = 0;
+    // The window's own framebuffer and its renderbuffer, bound when nothing else is: 0, but on iOS ones that the window
+    // made, whose swap shows the renderbuffer bound (load reads them, called right after the context was made).
+    GLuint windowFramebuffer = 0;
+    GLuint windowRenderbuffer = 0;
     // The format of a texture of one 8-bit channel, read in a shader as .r: LUMINANCE in OpenGL ES 2.0, RED in
     // desktop GL's core profile (which has no LUMINANCE).
     GLenum singleChannelFormat = kRed;

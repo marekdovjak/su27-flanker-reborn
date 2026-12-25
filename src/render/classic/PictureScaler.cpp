@@ -123,7 +123,7 @@ bool PictureScaler::begin(const PicturePlace& place, int32_t pictureWidth, int32
     }
     if (!usable_)
     {
-        gl.bindFramebuffer(kFramebuffer, 0);
+        gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
         return false;
     }
     gl.viewport(0, 0, width, height);
@@ -132,7 +132,7 @@ bool PictureScaler::begin(const PicturePlace& place, int32_t pictureWidth, int32
 
 void PictureScaler::end()
 {
-    gl_->bindFramebuffer(kFramebuffer, 0);
+    gl_->bindFramebuffer(kFramebuffer, gl_->windowFramebuffer);
 }
 
 void PictureScaler::draw(const PicturePlace& place, int32_t areaHeight) const

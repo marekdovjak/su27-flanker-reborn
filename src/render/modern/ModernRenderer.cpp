@@ -94,8 +94,6 @@ constexpr const char* kMirrorFragment = REBORN_FRAGMENT_PRECISION "uniform sampl
 
 #undef REBORN_FRAGMENT_PRECISION
 
-constexpr GLenum kFramebufferBinding = 0x8CA6;
-
 // The most sides of the sun's picture kept.
 constexpr int32_t kMaxSunSide = 256;
 
@@ -775,7 +773,7 @@ bool ModernRenderer::capture(const scene::FrameSnapshot& snapshot, int64_t since
     resolveTarget(f, target);
     f.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words
     f.readPixels(0, 0, width, height, kRgba, kUnsignedByte, rgba.data());
-    f.bindFramebuffer(kFramebuffer, 0);
+    f.bindFramebuffer(kFramebuffer, f.windowFramebuffer);
     deleteTarget(f, target);
     return f.getError() == kNoError;
 }

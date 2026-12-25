@@ -355,6 +355,15 @@ void setAttributes(const WindowSettings& settings, int32_t stencilBits, int32_t 
 }
 } // namespace
 
+GlContext nativeContext()
+{
+#if defined(SDL_PLATFORM_IOS)
+    return GlContext::Es2;
+#else
+    return GlContext::Core33;
+#endif
+}
+
 bool Window::open(const WindowSettings& settings)
 {
     close();

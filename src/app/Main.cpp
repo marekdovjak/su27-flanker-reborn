@@ -235,6 +235,7 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
 {
     using namespace reborn;
     std::string error;
+    options.glEs2 = platform::nativeContext() == platform::GlContext::Es2; // --gl asks for another
     const bool parsed = app::parseCommandLine(argc, argv, options, error);
     if (!options.help && !options.version)
     {

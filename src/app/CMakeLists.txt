@@ -35,10 +35,15 @@ if(WIN32)
   set_source_files_properties(windows/reborn.rc PROPERTIES COMPILE_DEFINITIONS
     "REBORN_VERSION_MAJOR=${PROJECT_VERSION_MAJOR};REBORN_VERSION_MINOR=${PROJECT_VERSION_MINOR};REBORN_VERSION_PATCH=${PROJECT_VERSION_PATCH}")
 endif()
-# The Mac's application: reborn.app, its Info.plist from the project's VERSION (build.md "The application on the Mac").
+# The Mac's application, and the iPad's and the iPhone's: reborn.app, its Info.plist from the project's VERSION (build.md
+# "The application on the Mac", "The application on the iPad and the iPhone").
 if(APPLE)
+  set(description macos/Info.plist.in)
+  if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(description ios/Info.plist.in)
+  endif()
   set_target_properties(reborn PROPERTIES
     MACOSX_BUNDLE TRUE
-    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in)
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/${description})
 endif()
 reborn_compile_options(reborn)

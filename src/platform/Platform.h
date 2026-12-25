@@ -122,6 +122,9 @@ enum class GlContext : uint8_t
     Es2     // OpenGL ES 2.0 (a driver may give a later ES): the desktop driver's ES profile, Mesa's, Symbian's
 };
 
+// The kind this platform's system has of its own: Es2 on the iPad and the iPhone, which have no desktop OpenGL.
+GlContext nativeContext();
+
 // How a swap waits for the display.
 enum class SwapInterval : uint8_t
 {

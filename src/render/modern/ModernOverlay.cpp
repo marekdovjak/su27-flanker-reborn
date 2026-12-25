@@ -13,8 +13,6 @@ using namespace gl;
 namespace
 {
 
-constexpr GLenum kFramebufferBinding = 0x8CA6;
-
 #define REBORN_OVERLAY_PRECISION                                                                                       \
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"                                                                              \
     "precision highp float;\n"                                                                                         \

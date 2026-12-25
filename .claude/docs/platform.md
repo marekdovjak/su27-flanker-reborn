@@ -50,7 +50,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   - `context`: `Core33` (desktop OpenGL 3.3, core profile; the default) or `Es2` (OpenGL ES 2.0: on the desktop the
     driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
     M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
-    (`app.md`).
+    (`app.md`). `nativeContext()` is the kind the system has of its own, the program's without `--gl`: `Es2` on the
+    iPad and the iPhone (SDL's UIKit window over Apple's OpenGL ES, which have no desktop OpenGL), else `Core33`.
   - `samples` (the window's own multisampling, 0 none), `depthBits` (24 by default) and `stencilBits` (8 by
     default; the modern picture's shadows use it, `render-modern.md` "The objects"): a driver without the samples
     refuses the pixel format, so `open` tries half as many down to none, then the same again without the stencil;
