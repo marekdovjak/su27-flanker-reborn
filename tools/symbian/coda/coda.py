@@ -24,7 +24,8 @@ client answers with its own Hello. Facts: .claude/docs/architecture.md "Running 
                                                                    breakpoints, a crash's registers and stack, its end
     python coda.py HOST:PORT call SERVICE COMMAND [JSON ...]      one raw command, its answer and events printed
 
-The address is the one CODA shows on the phone when its connection is WLAN. Add -v to see every message.
+The address is the one CODA shows on the phone when its connection is WLAN; over USB it is 127.0.0.1:1534, served by
+usb_bridge.py. Add -v to see every message.
 """
 
 import base64

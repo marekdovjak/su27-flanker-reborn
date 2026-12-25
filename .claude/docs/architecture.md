@@ -312,9 +312,22 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   and the 808 both listen on port 1534). Over USB the phone's serial
   port appears only with Nokia's cable driver: without it Windows 11 binds the phone in "Nokia Suite" mode to its MTP
   driver alone (`wpdmtp`). **Verified** 2026-12-25: with the driver on the host (Nokia 7.1.32.72) the E7 is there as
-  "Nokia E7-00 USB Serial Port" (a COM port). CODA can be set to USB on the phone, but `coda.py` speaks TCP only, so
-  the checks go over WLAN. The VM's USB filters for the phones are then off (`VBoxManage usbfilter modify
-  <n> --target W7 --active no`), so they stay with the host.
+  "Nokia E7-00 USB Serial Port" (a COM port). The VM's USB filters for the phones are off (`VBoxManage usbfilter
+  modify <n> --target W7 --active no`), so they stay with the host.
+- **Connection: USB**, without WLAN: CODA on the phone set to USB listens on that serial port, and
+  `python -I tools/symbian/coda/usb_bridge.py COM3` on Windows serves it at 127.0.0.1:1534 as CODA serves WLAN, so
+  `coda.py` and every script take that address and stay as they are. It listens on this PC alone (no firewall rule);
+  WSL reaches it with mirrored networking (`networkingMode=mirrored` in `.wslconfig`). One client at a time.
+  `usb_bridge.py test` checks the framing without a phone.
+  - **The frame** (**verified** 2026-12-25 on the E7, CODA 4.0.23): `01`, `92`, the length in two bytes (the high one
+    first), the message without TCP's `03 01`. The PC asks with a frame of `FC 1F`; the phone answers `FC F1` and its
+    version (`4.0.23:app`), stays silent to the same ping under the protocol's number `90`, and greets with
+    `Locator Hello` only after the PC's own. A long message goes in chunks of up to 1022 bytes, each in a frame behind
+    two bytes: `FE` for the first or `00`, then how many chunks still come; both ways.
+  - **Speed**, a file of 1 MB, the phone otherwise idle: 166 KB/s to the phone, 279 KB/s from it; 35 and 40 KB/s while
+    a program computes there.
+  - **Traps** (seen that day): with CODA not set to USB the port opens, but nothing answers, and after a few writes it
+    takes no byte more; it did again after CODA was started with USB (whether replugging the cable helped is not known).
 - **TCF as CODA speaks it**: a message is fields separated by NUL and ends with the bytes `03 01`; a command is `C`,
   token, service, command, then each argument as JSON; the answer `R`, token, JSON values (the first an error object
   or empty); an event `E`, service, name, values; `N` means an unknown command. The phone greets with

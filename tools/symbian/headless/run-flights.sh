@@ -28,7 +28,8 @@
 # tests/joystick/joystick.trace). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else
 # the Windows x64 build's tests/frames/Release. REBORN_PHONE_QUIET: the seconds a phone is asked nothing after the
 # start (default 15; CODA's questions stall the phone for about 16 ms, which shows as the slowest step of a longer
-# run).
+# run). REBORN_PHONE_TIMEOUT: the seconds a phone's run may take (default 3600; the E7 needs more than 1800 for the
+# default pictures).
 # Ends with 1 unless every flight of every build ran and equals its reference (and its pictures the base's), and every
 # budget flight played to its track's end.
 # Only E:\Data\Su27FlankerReborn\ is written on the drive: Game\ (only the files the flights need, put when missing or
@@ -222,7 +223,11 @@ compare() { # OUT_DIR TAG
     fi
     grep -E '^(headless\.(flight|result|failures|end|panic|error)=|Played|Flew|Steps timed|Pictures timed|Wrote [0-9]+ pictures)' "$log" |
         sed "s/^/$tag: /"
-    grep -qx 'headless.failures=0' "$log" && grep -qx 'headless.end=ok' "$log" || status=1
+    if ! grep -qx 'headless.end=ok' "$log"; then
+        echo "$tag: the log has no end after $(grep -c '^headless.result=' "$log" || true) of $(grep -c . "$base/Test/flights.txt") flights: the program did not finish in time or died" >&2
+        status=1
+    fi
+    grep -qx 'headless.failures=0' "$log" || status=1
     for flight in "${flights[@]}"; do
         if cmake -DDIFF="$diff" -DDIR="$traces" -DFLIGHT="$flight" -DTRACKS="${tracks_of[$flight]}" \
             -DTRACE="$out/Traces/$flight.trace" -P "$repo/tests/tools/SimFlight.cmake" > "$out/$flight.diff.txt" 2>&1; then
@@ -281,7 +286,8 @@ phone)
     shift 3
     tags=("$@")
     [ ${#tags[@]} -gt 0 ] || tags=(gcc14 clang)
-    coda() { timeout 2000 "$py" -I "$repo/tools/symbian/coda/coda.py" "$address" "$@"; }
+    limit=${REBORN_PHONE_TIMEOUT:-3600}
+    coda() { timeout $((limit + 300)) "$py" -I "$repo/tools/symbian/coda/coda.py" "$address" "$@"; }
     # The files: the game's when missing or of another size, the test's always.
     (cd "$stage" && find . -type f) | while read -r file; do
         remote="E:\\$(printf '%s' "${file#./}" | tr '/' '\\')"
@@ -310,7 +316,7 @@ phone)
         done
         # Nothing asked of the phone for the first REBORN_PHONE_QUIET seconds (asking stalls it, which shows in the
         # steps' times: a step of about 16 ms on the 808), then every 10 s.
-        coda run "reborn_headless_$tag.exe" --timeout 1800 --after "${REBORN_PHONE_QUIET:-15}" --poll 10 || status=1
+        coda run "reborn_headless_$tag.exe" --timeout "$limit" --after "${REBORN_PHONE_QUIET:-15}" --poll 10 || status=1
         coda get "$test\\reborn-headless-$tag.txt" "$out/reborn-headless-$tag.txt" || status=1
         for flight in "${flights[@]}"; do
             coda get "$test\\Traces\\$flight.trace" "$out/Traces/$flight.trace" || status=1

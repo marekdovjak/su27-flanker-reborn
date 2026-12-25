@@ -99,7 +99,7 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
    `Z:\gcce4symbian\gcc-14.2.0`; set `GCC14_SOURCE` in the command for another place).
 5. **The signing key**: `tools/symbian/build-hello.cmd` through the runner once makes `C:\reborn-keys`.
 6. **USB**: the VM's USB filters for the phones off (`VBoxManage usbfilter modify <n> --target W7 --active no`), so
-   the phones stay with the host; the work goes over WLAN.
+   the phones stay with the host; the work goes over WLAN or the host's USB.
 7. **Check**: `printf 'call R:\\tools\\symbian\\probe\\build-gcc14.cmd\n' | tools/symbian/vm/send.sh probe 600`
    ends with 0 and leaves `build/symbian/reborn_probe_gcc14.sisx`. The runner takes a command within seconds; when it
    does not for a minute, its window in the VM has stopped: close it and start `runner.cmd` again.
@@ -107,7 +107,11 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
 ## The phones
 
 1. **CODA** on each phone (`public_coda_installer_1-0-6_build1_signed.sis`, Nokia-signed), its connection set to
-   WLAN; it shows the address, the port is 1534. The PC and the phone on the same network.
+   WLAN; it shows the address, the port is 1534. The PC and the phone on the same network. Or over USB, when the
+   phone's WLAN drops: Nokia's cable driver on Windows, the phone in "Nokia Suite" mode, CODA's connection set to USB,
+   `python -I tools/symbian/coda/usb_bridge.py COM3` left running (the number of "Nokia ... USB Serial Port" in the
+   Device Manager), and 127.0.0.1:1534 as the address everywhere below (`architecture.md` "Running on the phone
+   without hands: CODA").
 2. **Self-signed packages**: both phones need ROMPatcher with the InstallServer patch on (on the 808 it also lets the
    unsigned debuggable packages of B install). A phone that restarted (an empty battery) has it off until ROMPatcher
    applies it again: set the patch to apply at start, or the install fails with "Certificate is invalid or expired".
