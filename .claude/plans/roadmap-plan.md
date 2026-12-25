@@ -1579,6 +1579,18 @@ classic flat (the whole height) and in the modern picture, compared.
 
 Done when Marek takes the videos and the description. What comes next is decided after it.
 
+## The next version for Windows
+
+Marek's wishes after trying R1's zip, not begun; its place among the milestones is decided after the video.
+
+1. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25): in the modern picture, turning and
+   zooming F2 with the numpad moves the camera smoothly, as the mouse does; the original's pictures (classic flat
+   and smooth) keep the original's steps. Today the numpad's step is taken at once in both, only the mouse's look is
+   eased (`outside-ease`, `scene.md` "The outside view by the mouse and touch"). The way: the original's state and its
+   steps unchanged, the modern picture easing towards the camera they give at each refresh; the same for the other views
+   with this camera (F4, F5, F8). Checked: the simulation's trace and the classic pictures the same with it on and
+   off, a held key's motion even at 60 and 144 Hz.
+
 ## Later, each with its own plan
 
 - M7: macOS, iPadOS, iOS (the remote build on a Mac, ANGLE, touch and gamepad, the data through the Files app).
