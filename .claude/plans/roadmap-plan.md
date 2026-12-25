@@ -1568,12 +1568,13 @@ classic flat (the whole height) and in the modern picture, compared.
    window, the smooth motion at the display's rate (the original: at most 32 pictures a second), the ground's detail and
    the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` (its "Status" still says the
    skeleton) and in the video's description.
-2. **The flight**: one of the game's demo tracks or a new one (`--record`), chosen with Marek by looking at several.
+2. **The flight**: one of the game's demo tracks or a new one (`--record`) that shows as much of 1's list as it can,
+   the smooth motion first; a shortlist with sample pictures, chosen by Marek.
 3. **Two videos of it**, not captured from the screen: each video frame drawn at its own exact time (60 a second, or
    as chosen), written to disk however long it takes, so nothing stutters and the two agree frame by frame; the sound
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
-   its right; made by a script from the two videos or in Marek's editor, decided then.
+   its right; made whole by a script from the two videos, so that Marek edits nothing.
 
 Done when Marek takes the videos and the description. What comes next is decided after it.
 
