@@ -1599,6 +1599,10 @@ picture change; only then the final video rendered, **with the flight's sound**.
    calm: about 3 s and more in one picture, the line's passage of about 4.5 s, then some seconds in the other before the
    next cut. In some shots the line stands in the middle for about 5 s, classic on the left and modern on the right.
    No shot shorter than about 8 s. The second sketch's content is right (Marek: "100x better"); the third has these.
+   **The take-off** (Marek, 2026-12-25): after the cockpit, from outside and from a standstill, where the smooth motion
+   shows best: modern first, the run begins, the line comes to the middle and stands there while both run side by side
+   and the aircraft leaves the ground, then the passage is finished to the modern picture. The shots with the line are
+   drawn at 60 pictures a second in the sketch too: at 10 the difference cannot be seen.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
