@@ -1591,10 +1591,10 @@ picture change; only then the final video rendered, **with the flight's sound**.
    missions. The text sent to him; the second sketch after his yes.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
-   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is
-   ("Original game" on the left, "Reborn" on the right), readable on a phone, not large. Both may be seen at once and
-   need not be covered by the line as it passes; clear of the HUD and the status line. The description says that the left
-   side is this program's classic flat, the original's picture pixel for pixel.
+   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is,
+   readable on a phone, not large. Both may be seen at once and need not be covered by the line as it passes; clear of
+   the HUD and the status line. Not "Original game": the left side is this program's classic flat (its 3D world the
+   original's pixel for pixel), not the original program; "Classic look" and "Modern look" in the second sketch.
    **The pace** (Marek, 2026-12-25): the new picture is what is shown; the old one only in a few shots. Such a shot is
    calm: about 3 s and more in one picture, the line's passage of 2 to 3 s, then some seconds in the other before the
    next cut. No shot shorter than about 8 s.

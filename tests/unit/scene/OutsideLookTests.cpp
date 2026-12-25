@@ -15,6 +15,7 @@
 #include "unit/Test.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 using namespace reborn;
@@ -693,6 +694,46 @@ TEST_CASE("camera keys: a held key's motion is even at the refreshes, though its
     }
 }
 
+TEST_CASE("camera keys: a held zoom key's motion is even, 1 : 3 a second, and never turns back when let go")
+{
+    using scene::CameraKeysHeld;
+    std::array<CameraKeysHeld::Again, CameraKeysHeld::kKeys> again{};
+    for (const uint16_t place : {uint16_t{0x0D}, uint16_t{0x0C}})
+    {
+        const double step = place == 0x0D ? 0x3333 / 16384.0 : 0x5000 / 16384.0;
+        CameraKeysHeld keys;
+        keys.pressed(place);
+        scene::OutsidePlacement placed;
+        placed.placed = true;
+        placed.baseDistance = placed.distance = 1 << 24;
+        placed.nearest = 1;
+        placed.farthest = 0x7FFFFFFF;
+        (void)keys.frame(1000000, true, again);
+        double given = 0.0; // the steps given, and those the camera shown has come to
+        double last = 0.0;
+        uint64_t startUs = 0;
+        for (uint64_t nowUs = 1007000; nowUs < 3000000; nowUs += 7000)
+        {
+            const size_t count = keys.frame(nowUs, true, again);
+            for (size_t i = 0; i < count; ++i)
+            {
+                given += again[i].times;
+            }
+            if (given == 0.0)
+            {
+                continue;
+            }
+            startUs = startUs != 0 ? startUs : nowUs;
+            const double shown = given + std::log(keys.ahead(nowUs, 0, placed).distance) / std::log(step);
+            CHECK(closeTo(shown, static_cast<double>(nowUs - startUs) / CameraKeysHeld::kZoomEveryUs, 1e-3));
+            CHECK(shown >= last);
+            CHECK(shown <= given + 1e-9);
+            last = shown;
+        }
+        CHECK(closeTo(std::pow(0x5000 / 16384.0, 1000000.0 / CameraKeysHeld::kZoomEveryUs), 3.05, 0.01));
+    }
+}
+
 TEST_CASE("camera keys: what a held key has come to stays within the views' limits")
 {
     using scene::CameraKeysHeld;
@@ -709,12 +750,19 @@ TEST_CASE("camera keys: what a held key has come to stays within the views' limi
     (void)keys.frame(1000000, true, again);
     (void)keys.frame(1120000, true, again);
     CHECK(keys.ahead(1120000 + 31000, 0, placed).none());
+    CameraKeysHeld away; // the farthest, a whole number of radii
+    away.pressed(0x0C);
+    (void)away.frame(1000000, true, again);
+    (void)away.frame(1120000, true, again);
+    placed.baseDistance = placed.distance = 95000;
+    CHECK(away.ahead(1120000 + 31000, 0, placed).none());
     placed.pitch = 10;
     placed.baseDistance = 10000;
     const scene::OutsideLag ahead = keys.ahead(1120000 + 31250, 0, placed);
     CHECK(closeTo(ahead.pitch, 0x44, 1e-6));
-    // The zoom's steps come half as often: half of one here.
-    CHECK(closeTo(ahead.distance * ahead.distance, 0x3333 / 16384.0, 1e-6));
+    // The zoom's step is given as it begins: the camera shown comes from the last one to it.
+    const double part = 1.0 - 31250.0 / CameraKeysHeld::kZoomEveryUs;
+    CHECK(closeTo(ahead.distance, std::pow(16384.0 / 0x3333, part), 1e-6));
     CHECK(closeTo(keys.ahead(1120000 + 31250, 0x10, placed).pitch, 0x111, 1e-6)); // with Ctrl: the faster turn
     placed.placed = false;
     CHECK(keys.ahead(1120000 + 31250, 0, placed).none());

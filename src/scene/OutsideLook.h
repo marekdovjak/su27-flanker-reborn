@@ -245,10 +245,10 @@ inline constexpr uint16_t kOutsideFasterModifiers = 0x3C;
 class CameraKeysHeld
 {
 public:
-    static constexpr double kWaitUs = 110000.0;     // from the press to the first given again (a short press: one step)
-    static constexpr double kEveryUs = 31250.0;     // from one to the next: the original's fastest pictures
-    static constexpr double kZoomEveryUs = 62500.0; // the zoom's: 1 : 60 from the nearest to the farthest in a second
-    static constexpr uint32_t kMostAtOnce = 8;      // after a stall
+    static constexpr double kWaitUs = 110000.0; // from the press to the first given again (a short press: one step)
+    static constexpr double kEveryUs = 31250.0; // from one to the next: the original's fastest pictures
+    static constexpr double kZoomEveryUs = 200000.0; // the zoom's: 1 : 3 in a second
+    static constexpr uint32_t kMostAtOnce = 8;       // after a stall
     static constexpr size_t kKeys = 16;
 
     // A key's place on the keyboard (its scan code, 0x100 added for an extended key) is one of the camera's: numpad 7 8
@@ -272,9 +272,13 @@ public:
     // At a frame: how many times each held key's camera key is given again, into `again`, their count. Not `even`
     // (another picture or view: the keyboard's own repeat stands): none, the time held passed over.
     size_t frame(uint64_t nowUs, bool even, std::array<Again, kKeys>& again);
+    static bool zooms(uint16_t key)
+    {
+        return key == 0x37 || key == 0x135;
+    }
     static double everyUs(uint16_t key)
     {
-        return key == 0x37 || key == 0x135 ? kZoomEveryUs : kEveryUs;
+        return zooms(key) ? kZoomEveryUs : kEveryUs;
     }
 
     // At a refresh: what the held 4 6 8 2 * / (or the keys that stand for them) have come to by the clock less what was
