@@ -637,9 +637,9 @@ TEST_CASE("camera keys: without a numpad the cursor's and the radar zoom's keys 
         keys.released(pair[0]);
         CHECK(keys.frame(1500000, true, again) == 0);
     }
-    for (const uint16_t place : {0x4B, 0x135, 0x135 + 1, 0x28, 0x0E, 0x147})
+    for (const int place : {0x4B, 0x135, 0x135 + 1, 0x28, 0x0E, 0x147})
     {
-        CHECK(CameraKeysHeld::standsFor(place) == 0);
+        CHECK(CameraKeysHeld::standsFor(static_cast<uint16_t>(place)) == 0);
     }
 }
 
