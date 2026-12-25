@@ -122,8 +122,8 @@ layout"), the frames' file (`frames.md`).
   the steps (every platform).
 - `tests/unit/scene/CockpitSidesTests.cpp` — the cockpit's sides composed on pictures the test writes (every
   platform).
-- `tests/unit/scene/OutsideLookTests.cpp` — the outside view by the mouse and touch on inputs the tests give (every
-  platform).
+- `tests/unit/scene/OutsideLookTests.cpp` — the outside view by the mouse and touch, and the numpad's steps followed, on
+  inputs the tests give (every platform).
 - `tests/unit/scene/OutsideLookGameTests.cpp` — the game's flights turned and zoomed: the eye above the ground, the
   trace unmoved (the desktop, with the game).
 - `tests/unit/scene/OverlayFramesGameTests.cpp` — the overlay's primitives and pixels against every reference frame
@@ -486,7 +486,26 @@ cameras (in doubles, the original's direction from the angles and the up `(0, -1
 the placed one gives the snapshot's camera exactly; the eye kept at the placed floor by raising its pitch where the
 eased way dips below it. The snapshot carries what the camera was placed from (`ViewCamera::outside`: the angles
 with the look's, the look's whole parts and zoom, the distance with and without it, the least and the most, the
-floor).
+floor, the eye's shift in the object's axes).
+
+**The numpad's steps followed** (Marek, 2026-12-25; F2, and F4, F5 and F8 with its camera). The numpad's turns, raises
+and zooms are the original's: whole steps of its state at the simulation's frames. The classic pictures show them as
+they are. The modern picture follows them (`OutsideFollow`): at each refresh the camera shown, two followers in a row
+of the view's own camera (its angles, its distance, its shift over a ship or an object on the ground), each by the time
+constant `outside-ease`, exactly over the time passed (the same at any refresh rate); two, because one alone starts anew
+at each step and its speed jumps with it. A held key's motion is even within 15 % at 60, 144 and 240 Hz (the unit
+tests; in the window, whose frames come 62.5 ms apart with two steps each, measured 2026-12-25 within 13 % at 144 Hz and
+17 % at 60 Hz, about 90 degrees a second) and about two time constants behind. What is left (`OutsideLag`) goes to `turnOutsideCamera` beside the mouse's
+look; none is the placed camera exactly, and the followers end there. Taken at once: the first picture of an outside
+view (also after F12), another view, another object, a target looked at (F9), `outside-ease` 0. Not followed: the
+cockpit's pan (F1: the original evens it to its pictures' columns), the tower's zoom (F3, halvings).
+
+**A held key** in the window while the modern picture shows one of these views (`CameraKeysHeld`): given again at the
+frames by the clock, one step each 31.25 ms from 110 ms after its press, in place of the keyboard's own repeat, which
+waits up to half a second and then comes unevenly to the frames. The steps are the original's, about as many a second as
+the keyboard's fastest repeat gives. In the classic pictures and with `outside-ease` 0 the keyboard's repeat stands, as
+in the original. The views alone read these keys, so the simulation's state is the same (`verification.md`,
+`app-window-independence-camera-keys`).
 
 ## The palette
 
@@ -1250,7 +1269,10 @@ picture then has a colour fewer, its ratchet 183.
   drag, two fingers' pinch, a third ignored, the finger left dragging on; the camera placed with the look none the
   original's exactly over angles and distances, a quarter turn of the look turning the direction a quarter round, the
   pitch and the zoom cut to the original's limits; the placed camera turned a quarter round at twice the distance (still
-  looking at its object, its axes square), and raised to its floor.
+  looking at its object, its axes square), and raised to its floor; the numpad's steps followed evenly at 60, 144 and
+  240 Hz (a key held for 3 s, the half turn crossed), the same in one refresh and in nine, to the view's own camera
+  exactly, at once where the picture changes; the placed camera moved back by the lag the camera of the steps before;
+  the camera's keys told from the others, a held one given again once a frame though the frames come up to 5 ms late.
 - `tests/unit/scene/OutsideLookGameTests.cpp` (the desktop, with the game; skipped without): `T_FTOFF.MIS` on its
   runway and `T_FREEF.MIS` in the air, 600 steps headless in the outside view with the scene, a look before every
   picture round and round, far below the object (135 degrees down, cut to straight below), nearer and farther: no eye below the ground's

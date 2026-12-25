@@ -17,6 +17,8 @@ constexpr double kTargetPitchMost = 8192.0;
 // The look shown taken as the target when this close (angles, zoom).
 constexpr double kNearAngle = 0.01;
 constexpr double kNearZoom = 1e-6;
+// The camera shown taken as the view's own when this close (world units).
+constexpr double kNearUnits = 0.25;
 
 double clampTo(double v, double low, double high)
 {
@@ -300,19 +302,180 @@ TouchGestures::Gesture TouchGestures::up(uint64_t finger)
     return Gesture{};
 }
 
+// ---- The numpad's steps followed ----
+
+OutsideLag OutsideFollow::follow(uint32_t view, uint32_t object, const OutsidePlacement& placed, double elapsedUs)
+{
+    if (!placed.placed || placed.baseDistance <= 0)
+    {
+        following_ = false;
+        return OutsideLag{};
+    }
+    // The view's own camera, without the mouse's look.
+    Place at;
+    at.heading = wrapAngle(static_cast<double>(placed.heading - placed.lookHeading));
+    at.pitch = static_cast<double>(placed.pitch - placed.lookPitch);
+    at.distance = static_cast<double>(placed.baseDistance);
+    at.shift = placed.shift;
+    if (!following_ || easeMs_ == 0 || view != view_ || object != object_)
+    {
+        following_ = true;
+        view_ = view;
+        object_ = object;
+        between_ = at;
+        shown_ = at;
+        return OutsideLag{};
+    }
+    // The two followers as they lie from the view's own camera, exactly over the time (the same at any refresh rate).
+    const double time = elapsedUs > 0.0 ? elapsedUs / (easeMs_ * 1000.0) : 0.0;
+    const double left = expNegative(time);
+    bool near = true;
+    const auto step = [&](double& between, double& shown, double closeEnough)
+    {
+        shown = (shown + between * time) * left;
+        between *= left;
+        near = near && absolute(shown) < closeEnough && absolute(between) < closeEnough;
+    };
+    Place between;
+    Place shown;
+    between.heading = angleDifference(between_.heading, at.heading);
+    shown.heading = angleDifference(shown_.heading, at.heading);
+    step(between.heading, shown.heading, kNearAngle);
+    between.pitch = between_.pitch - at.pitch;
+    shown.pitch = shown_.pitch - at.pitch;
+    step(between.pitch, shown.pitch, kNearAngle);
+    between.distance = between_.distance - at.distance;
+    shown.distance = shown_.distance - at.distance;
+    step(between.distance, shown.distance, kNearUnits);
+    between.shift = between_.shift - at.shift;
+    shown.shift = shown_.shift - at.shift;
+    step(between.shift.x, shown.shift.x, kNearUnits);
+    step(between.shift.y, shown.shift.y, kNearUnits);
+    step(between.shift.z, shown.shift.z, kNearUnits);
+    if (near)
+    {
+        between_ = at;
+        shown_ = at;
+        return OutsideLag{};
+    }
+    between_.heading = wrapAngle(at.heading + between.heading);
+    between_.pitch = at.pitch + between.pitch;
+    between_.distance = at.distance + between.distance;
+    between_.shift = at.shift + between.shift;
+    shown_.heading = wrapAngle(at.heading + shown.heading);
+    shown_.pitch = at.pitch + shown.pitch;
+    shown_.distance = at.distance + shown.distance;
+    shown_.shift = at.shift + shown.shift;
+    OutsideLag lag;
+    lag.heading = shown.heading;
+    lag.pitch = shown.pitch;
+    lag.distance = shown_.distance / at.distance;
+    lag.shift = shown.shift;
+    return lag;
+}
+
+bool CameraKeysHeld::cameraKey(uint16_t place)
+{
+    // The numpad's places (not the extended arrows'), * and the extended /; 5 turns nothing, 0 is the peek.
+    return (place >= 0x47 && place <= 0x51 && place != 0x4A && place != 0x4C && place != 0x4E) || place == 0x37 ||
+           place == 0x135;
+}
+
+void CameraKeysHeld::pressed(uint16_t place)
+{
+    released(place);
+    if (count_ < kKeys)
+    {
+        held_[count_] = Held{};
+        held_[count_].place = place;
+        ++count_;
+    }
+}
+
+void CameraKeysHeld::released(uint16_t place)
+{
+    for (size_t i = 0; i < count_; ++i)
+    {
+        if (held_[i].place == place)
+        {
+            held_[i] = held_[count_ - 1];
+            --count_;
+            return;
+        }
+    }
+}
+
+bool CameraKeysHeld::held(uint16_t place) const
+{
+    for (size_t i = 0; i < count_; ++i)
+    {
+        if (held_[i].place == place)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void CameraKeysHeld::clear()
+{
+    count_ = 0;
+}
+
+size_t CameraKeysHeld::frame(uint64_t nowUs, bool even, std::array<Again, kKeys>& again)
+{
+    size_t count = 0;
+    for (size_t i = 0; i < count_; ++i)
+    {
+        Held& key = held_[i];
+        if (!key.timed)
+        {
+            key.timed = true;
+            key.sinceUs = nowUs;
+            continue;
+        }
+        const double held = static_cast<double>(nowUs - key.sinceUs);
+        uint64_t due = 0;
+        if (key.started)
+        {
+            // The nearest whole number of times: frames a little early or late give the same.
+            due = static_cast<uint64_t>(held / kEveryUs + 0.5) + 1;
+        }
+        else if (held >= kWaitUs)
+        {
+            key.started = true;
+            key.sinceUs = nowUs;
+            due = 1;
+        }
+        if (due > key.given)
+        {
+            const uint64_t times = due - key.given;
+            key.given = due;
+            if (even)
+            {
+                again[count].place = key.place;
+                again[count].times = static_cast<uint32_t>(times < kMostAtOnce ? times : kMostAtOnce);
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
 // ---- The camera turned ----
 
 bool turnOutsideCamera(const OutsidePlacement& placed, const OutsideLook& look, double subjectY, sm::Vec3d& offset,
-                       sm::Axes3d& axes)
+                       sm::Axes3d& axes, const OutsideLag& lag)
 {
     if (!placed.placed)
     {
         return false;
     }
-    // The original's angles and distance with the look shown over them in place of the look placed.
+    // The original's angles and distance with the look shown over them in place of the look placed, then the lag.
     const double basePitch = static_cast<double>(placed.pitch) - kPitchAdded - placed.lookPitch;
-    const double heading = static_cast<double>(placed.heading - placed.lookHeading) + look.heading;
-    double pitch = clampTo(basePitch + look.pitch, -kPitchMost, kPitchMost) + kPitchAdded;
+    const double heading = static_cast<double>(placed.heading - placed.lookHeading) + look.heading + lag.heading;
+    const double lookPitch = clampTo(basePitch + look.pitch, -kPitchMost, kPitchMost);
+    const double pitch = clampTo(lookPitch + lag.pitch, -kPitchMost, kPitchMost) + kPitchAdded;
     double distance = static_cast<double>(placed.distance);
     if (look.zoom != placed.lookZoom)
     {
@@ -320,15 +483,17 @@ bool turnOutsideCamera(const OutsidePlacement& placed, const OutsideLook& look, 
         const double high = static_cast<double>(placed.farthest);
         distance = clampTo(static_cast<double>(placed.baseDistance) * look.zoom, low < high ? low : high, high);
     }
+    distance *= lag.distance;
     if (heading == static_cast<double>(placed.heading) && pitch == static_cast<double>(placed.pitch) &&
-        distance == static_cast<double>(placed.distance))
+        distance == static_cast<double>(placed.distance) && lag.none())
     {
         return false;
     }
+    const sm::Vec3d shifted = offset + lag.shift;
     const sm::Vec3d placedDirection = directionOf(placed.heading * kRadiansPerAngle, placed.pitch * kRadiansPerAngle);
     const double placedDistance = static_cast<double>(placed.distance);
     // The eye's height without the turn's part: the turned eye is this plus sin(pitch) times the distance.
-    const double rest = subjectY + offset.y + placedDirection.y * placedDistance;
+    const double rest = subjectY + shifted.y + placedDirection.y * placedDistance;
     double pitchRadians = pitch * kRadiansPerAngle;
     if (distance > 0.0)
     {
@@ -350,7 +515,7 @@ bool turnOutsideCamera(const OutsidePlacement& placed, const OutsideLook& look, 
     {
         return false;
     }
-    offset = offset + placedDistance * placedDirection - distance * direction;
+    offset = shifted + placedDistance * placedDirection - distance * direction;
     // The camera's axes as they lay in the placed camera's basis, in the turned one's.
     sm::Axes3d turned{};
     for (size_t k = 0; k < 3; ++k)

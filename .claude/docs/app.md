@@ -530,7 +530,7 @@ they are.
 | `outside-invert` | `none`, `across`, `up`, `both` | `none` | a drag's ways turned round (by default to the right the camera goes left round its object, down it goes up: the object as if held) |
 | `outside-wheel` | 1 to 100 | 15 | a notch of the wheel: the distance so many percent nearer (away from the player) or farther |
 | `outside-nearest`, `outside-farthest` | 1 to 100, 100 to 10000 | 10, 1000 | the mouse's distance within these percent of the numpad's (the original's least and most distance stay) |
-| `outside-ease` | 0 to 1000 | 60 | the modern picture follows the mouse by this time constant in ms (0 at once); classic flat follows the simulation's frames |
+| `outside-ease` | 0 to 1000 | 60 | the modern picture follows the mouse, and the numpad's steps in the outside views, by this time constant in ms (0 at once); classic flat follows the simulation's frames |
 | `mirrors` | `off`, `game`, `on` | `game` | the original's rear-view mirrors in the cockpit, seen with the cockpit turned up or to the sides by the numpad: never, when the game's `su27.ini` says so (the original's option), or always; in every picture, the cockpit's pictures then the set with them (`scene.md` "The mirrors") |
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |

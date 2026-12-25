@@ -664,6 +664,35 @@ int runWindowFlight(const Options& options)
     // eased at each refresh. Nothing of it reaches the simulation.
     scene::OutsideLookControl look;
     look.setSettings(outsideLookSettings(settings));
+    // The numpad's own steps in the modern picture: the camera shown follows them evenly at each refresh, and a key
+    // held is given again at the frames, not by the keyboard's repeat (scene.md "The numpad's steps followed").
+    scene::OutsideFollow follow;
+    follow.setEaseMs(settings.outsideEase);
+    scene::CameraKeysHeld cameraKeys;
+    const auto cameraKeysEven = [&]()
+    {
+        const scene::FrameSnapshot& latest = pictures.snapshot();
+        return mode == Mode::Modern && settings.outsideEase != 0 && latest.viewDrawn && latest.camera.outside.placed;
+    };
+    const auto windowKey = [&](uint16_t place, bool pressed, bool repeat)
+    {
+        if (scene::CameraKeysHeld::cameraKey(place))
+        {
+            if (!pressed)
+            {
+                cameraKeys.released(place);
+            }
+            else if (!repeat || !cameraKeys.held(place))
+            {
+                cameraKeys.pressed(place); // a repeat alone: held since before the window was left
+            }
+            else if (cameraKeysEven())
+            {
+                return;
+            }
+        }
+        giveKey(place, pressed);
+    };
     scene::TouchGestures touches;
     bool dragging = false; // the left or right button held since it was pressed in the window
     size_t nextMouse = 0;
@@ -811,6 +840,7 @@ int runWindowFlight(const Options& options)
             case platform::EventType::FocusLost:
                 dragging = false;
                 touches.clear();
+                cameraKeys.clear();
                 if (pauseWhenLeft && !clock.paused)
                 {
                     clock.pause();
@@ -850,7 +880,7 @@ int runWindowFlight(const Options& options)
                 }
                 else if (event.scanCode != 0)
                 {
-                    giveKey(event.scanCode, event.type == platform::EventType::KeyDown);
+                    windowKey(event.scanCode, event.type == platform::EventType::KeyDown, event.repeat);
                 }
                 break;
             }
@@ -882,7 +912,7 @@ int runWindowFlight(const Options& options)
                 }
                 else
                 {
-                    giveKey(place, presses[nextPress].pressed);
+                    windowKey(place, presses[nextPress].pressed, false);
                 }
             }
         }
@@ -931,6 +961,15 @@ int runWindowFlight(const Options& options)
         if (frameDue)
         {
             first = false;
+            std::array<scene::CameraKeysHeld::Again, scene::CameraKeysHeld::kKeys> again{};
+            const size_t againKeys = cameraKeys.frame(refreshUs, cameraKeysEven(), again);
+            for (size_t i = 0; i < againKeys; ++i)
+            {
+                for (uint32_t n = 0; n < again[i].times; ++n)
+                {
+                    giveKey(again[i].place, true);
+                }
+            }
             for (const uint8_t code : keys)
             {
                 run.windowKey(code);
@@ -985,9 +1024,23 @@ int runWindowFlight(const Options& options)
 
         // The look shown, eased to its target by the loop's clock (the modern picture's; classic flat follows the
         // frames).
-        look.ease(lastRefreshUs == 0 ? 0.0 : static_cast<double>(refreshUs - lastRefreshUs));
+        const double sinceRefreshUs = lastRefreshUs == 0 ? 0.0 : static_cast<double>(refreshUs - lastRefreshUs);
+        look.ease(sinceRefreshUs);
         lastRefreshUs = refreshUs;
-        modern.setOutsideLook(look.shown());
+        // The numpad's steps followed in the modern picture alone (the report key's modern picture beside a classic one
+        // shows the camera as the classic one does).
+        scene::OutsideLag lag;
+        if (mode == Mode::Modern && pictures.snapshot().viewDrawn)
+        {
+            const scene::FrameSnapshot& latest = pictures.snapshot();
+            lag = follow.follow(static_cast<uint32_t>(latest.view), latest.camera.subject.id, latest.camera.outside,
+                                sinceRefreshUs);
+        }
+        else
+        {
+            follow.forget();
+        }
+        modern.setOutsideLook(look.shown(), lag);
 
         // The picture of the mode shown from the latest frame.
         int32_t width = 0;
