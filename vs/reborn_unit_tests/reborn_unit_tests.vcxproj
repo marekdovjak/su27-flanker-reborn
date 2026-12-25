@@ -307,6 +307,9 @@
     <ClCompile Include="..\..\tests\unit\audio\SoundGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\StartPlan.h" />
+    <ClCompile Include="..\..\src\app\StartPlan.cpp" />
+    <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp" />
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <ExcludedFromBuild Condition="'$(Platform)'=='Win32'">true</ExcludedFromBuild>
     </ClCompile>

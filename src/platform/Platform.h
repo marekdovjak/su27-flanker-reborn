@@ -17,11 +17,54 @@ int programMain(int argc, char** argv);
 // The backend and its library's version, for the log: "SDL 3.4.22".
 const char* backendName();
 
-// One line of the log (the console and the debugger's output); the text in UTF-8, without the line's end.
+// One line of the log (the console and the debugger's output, or the log's file); the text in UTF-8, without the
+// line's end.
 void log(const char* text);
+// Whether somebody can read the log as it is written: the program has a console or an error stream redirected. False:
+// started from the desktop.
+bool hasConsole();
+// Without a console: the log goes on into this file (made or emptied), the lines so far first. False with lastError().
+bool openLogFile(const char* path);
+// The line logged last (a failure's reason); valid until the next.
+const char* lastLogLine();
 
 // The backend's last error, for a message.
 const char* lastError();
+
+// A variable of the program's environment; null when it is not set.
+const char* environment(const char* name);
+
+// The dialogs (platform.md "The dialogs"): each waits for the person's answer; the events that come meanwhile are
+// dropped. The video started before the first, or on Windows they are blurred on a scaled display. Texts in UTF-8.
+enum class DialogAnswer : uint8_t
+{
+    Chosen,
+    Cancelled,
+    Failed // the dialog could not be shown: lastError()
+};
+struct DialogPath
+{
+    DialogAnswer answer = DialogAnswer::Cancelled;
+    const char* path = ""; // what was chosen; valid until the next dialog
+};
+struct FileFilter
+{
+    const char* name = "";       // "Missions (*.mis)"
+    const char* extensions = ""; // "mis;trk", in any case
+};
+enum class MessageKind : uint8_t
+{
+    Information,
+    Error
+};
+// A folder, or a file that is there; `folder` the one shown first (empty: the system's choice), `accept` the button's
+// name.
+DialogPath askFolder(const char* title, const char* accept, const char* folder);
+DialogPath askFile(const char* title, const char* folder, std::span<const FileFilter> filters);
+// A message with an OK; false when it could not be shown.
+bool showMessage(MessageKind kind, const char* title, const char* text);
+// A question of two buttons: true for `yes`; false for `no`, for a box closed or not shown.
+bool askQuestion(const char* title, const char* text, const char* yes, const char* no);
 
 // The video and input of the backend: before a window is opened, closed after the last one.
 bool startVideo();
@@ -94,8 +137,8 @@ struct WindowSettings
     bool resizable = true;
     bool hidden = false; // never shown: its GL context draws only into pictures of its own (a capture)
     GlContext context = GlContext::Core33;
-    int32_t samples = 0;    // the window's multisampling, 0 none; fewer taken (down to none) when not had
-    int32_t depthBits = 24; // the window's depth buffer, 0 none
+    int32_t samples = 0;     // the window's multisampling, 0 none; fewer taken (down to none) when not had
+    int32_t depthBits = 24;  // the window's depth buffer, 0 none
     int32_t stencilBits = 8; // the window's stencil buffer, 0 none; none taken when not had
     SwapInterval swapInterval = SwapInterval::Adaptive;
     bool fullscreen = false; // borderless over the whole display (Alt+Enter switches it)
@@ -270,7 +313,7 @@ bool pollEvent(Event& event);
 
 // The joystick (platform.md "The joystick"): the first one connected, opened when it comes and closed when it goes;
 // its axes (each -32768..32767 as the device's own range is scaled) and buttons as they are now. startJoysticks
-// before the first state (false with lastError() when the system has none); the program's end stops it.
+// before the first state (false with lastError() when the system has none); stopJoysticks after the flight.
 struct JoystickState
 {
     static constexpr uint32_t kMaxAxes = 8;
@@ -283,6 +326,7 @@ struct JoystickState
 };
 
 bool startJoysticks();
+void stopJoysticks();
 // The first joystick's state, after the events of the frame were polled; connected false when there is none.
 void joystickState(JoystickState& state);
 
@@ -297,6 +341,12 @@ void sleep(uint32_t ms);
 // made when it is missing; the path in UTF-8 ends with the platform's separator. Null with lastError() when it cannot
 // be had. The names are the folder's parts: an organisation and the application.
 const char* userFolder(const char* organisation, const char* application);
+
+// The folder of the program's own file, ending with the separator; empty when it is not known.
+const char* programFolder();
+
+// A file moved or renamed, over one of that name; false with lastError().
+bool renameFile(const char* from, const char* to);
 
 // A folder and any missing folders above it; true when it is there afterwards.
 bool makeFolder(const char* path);

@@ -107,8 +107,11 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesGameTests.cpp
   unit/audio/AudioTests.cpp
   unit/audio/SoundGameTests.cpp
+  # The program's start: its decisions alone, without the platform.
+  ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
+  unit/app/StartPlanTests.cpp
 )
-target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
   enable_language(ASM_MASM)
@@ -713,8 +716,14 @@ if(REBORN_BUILD_APP)
   set_tests_properties(app-no-game PROPERTIES
     PASS_REGULAR_EXPRESSION "FSIM.LBB: cannot be opened.*SU27.EXE: cannot be opened.*was not found")
 
+  # Nothing to run and, with the dialogs off, nobody to ask; the wrong command line in a run a person sits at.
+  add_test(NAME app-nothing COMMAND reborn)
+  set_tests_properties(app-nothing PROPERTIES PASS_REGULAR_EXPRESSION "Nothing to run")
+
   # The data viewer's command line: the game needed, a capture only of the viewer, a capture's file needed.
-  add_test(NAME app-view-no-game COMMAND reborn --view)
+  # (A user's folder of the tests': the developer's own reborn.ini may name the game.)
+  set(no_game_user ${CMAKE_CURRENT_BINARY_DIR}/no-game)
+  add_test(NAME app-view-no-game COMMAND reborn --view --user ${no_game_user})
   set_tests_properties(app-view-no-game PROPERTIES PASS_REGULAR_EXPRESSION "--view needs the game")
   add_test(NAME app-capture-no-view COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --capture page.bmp)
   set_tests_properties(app-capture-no-view PROPERTIES PASS_REGULAR_EXPRESSION "--capture needs --view")
@@ -723,7 +732,7 @@ if(REBORN_BUILD_APP)
 
   # A flight's command line: the game and a headless mission's --steps needed; a track's own seed; what only a
   # headless flight takes, what only the window's.
-  add_test(NAME app-play-no-game COMMAND reborn --play AIR1.TRK --headless)
+  add_test(NAME app-play-no-game COMMAND reborn --play AIR1.TRK --headless --user ${no_game_user})
   set_tests_properties(app-play-no-game PROPERTIES PASS_REGULAR_EXPRESSION "a flight needs the game")
   add_test(NAME app-window-clock COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --clock-from a.trace)
   set_tests_properties(app-window-clock PROPERTIES PASS_REGULAR_EXPRESSION
@@ -883,6 +892,11 @@ if(REBORN_BUILD_APP)
     add_test(NAME app-view COMMAND reborn --game ${REBORN_GAME_DIR} --view --frames 30 --hidden-window)
     set_tests_properties(app-view PROPERTIES
       PASS_REGULAR_EXPRESSION "Page 1 of [0-9]+: palette.*Ended after 30 pictures")
+    # The start by a person, the dialogs answered from a file.
+    add_test(NAME app-window-start COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/start -DMISSION=T_FREEF.MIS
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/StartFlights.cmake)
+    set_tests_properties(app-window-start PROPERTIES TIMEOUT 600)
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")
@@ -1029,4 +1043,8 @@ foreach(test IN LISTS reborn_tests)
       set_property(TEST ${test} APPEND PROPERTY RESOURCE_LOCK gpu)
     endif()
   endif()
+endforeach()
+# No test ever waits for a person: the dialogs and the message boxes off (app.md "The start").
+foreach(test IN LISTS reborn_tests)
+  set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT REBORN_NO_DIALOGS=1)
 endforeach()

@@ -5,9 +5,18 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+namespace reborn::platform
+{
+// Platform.cpp
+void startLog();
+void stopLog();
+} // namespace reborn::platform
+
 int main(int argc, char* argv[])
 {
+    reborn::platform::startLog();
     const int result = reborn::platform::programMain(argc, argv);
     SDL_Quit();
+    reborn::platform::stopLog();
     return result;
 }

@@ -364,6 +364,14 @@ std::vector<uint8_t> readWindowPicture(const render::gl::Functions& f, int32_t w
 
 int runWindowFlight(const Options& options)
 {
+    // The next flight of the same start opens the joystick of its own (app.md "The start").
+    struct Joysticks
+    {
+        ~Joysticks()
+        {
+            platform::stopJoysticks();
+        }
+    } joysticks;
     FlightFiles files(options);
     sim::FlightSetup setup;
     std::vector<data::ScriptedKey> presses;
@@ -1302,6 +1310,10 @@ int runWindowFlight(const Options& options)
     const bool recorded = closeFlightTrack(files);
     if (failed || outcome.exitCode != 0)
     {
+        // Again as the last line: what a box without a console shows (app.md "The start").
+        platform::log(
+            ("The flight failed: " + (pictures.error().empty() ? std::string("the reason is above") : pictures.error()))
+                .c_str());
         return kExitFailed;
     }
     const bool traced = writeFlightTrace(options, files, outcome.traceSteps);

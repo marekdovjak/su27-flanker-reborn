@@ -122,10 +122,17 @@
     <ClCompile Include="..\..\src\app\Reports.cpp" />
     <ClInclude Include="..\..\src\app\FlightAudio.h" />
     <ClCompile Include="..\..\src\app\FlightAudio.cpp" />
+    <ClInclude Include="..\..\src\app\StartPlan.h" />
+    <ClCompile Include="..\..\src\app\StartPlan.cpp" />
+    <ClInclude Include="..\..\src\app\Dialogs.h" />
+    <ClCompile Include="..\..\src\app\Dialogs.cpp" />
+    <ClInclude Include="..\..\src\app\Start.h" />
+    <ClCompile Include="..\..\src\app\Start.cpp" />
     <ResourceCompile Include="..\..\src\app\windows\reborn.rc">
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">WIN32;_DEBUG;REBORN_VERSION="0.1.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=1;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|x64'">WIN32;REBORN_VERSION="0.1.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=1;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
+    <Manifest Include="..\..\src\app\windows\reborn.manifest" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\src\app\CMakeLists.txt" />
   </ItemGroup>

@@ -1542,7 +1542,8 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
    `reborn.exe` (`app.md`, `build.md`).
 2. **A start without the console**: the game folder asked once in a folder dialog (SDL3's) when none is set, kept in
    `reborn.ini`; a mission or a track chosen in a file dialog when none is given (`*.MIS`, `*.TRK`), the stand-in for
-   M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.
+   M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log. **Done**
+   (2026-12-25): `app.md` "The start", `platform.md` "The console and the log"; `app-window-start`.
 3. **The classic picture filling the screen's height** (`render/classic`, `app`; Marek, 2026-12-24): today classic flat
    and classic smooth are scaled by a whole factor (every pixel of the picture as many of the window), so a screen
    whose height is no multiple of 480 (1080: 960 drawn, 2160: 1920) has bars above and below as well as the 4:3

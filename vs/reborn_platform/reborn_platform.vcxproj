@@ -79,6 +79,8 @@
     <ClCompile Include="..\..\src\platform\sdl\Platform.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\Main.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\WindowsClipboard.cpp" />
+    <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp" />
+    <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp" />
     <None Include="..\..\src\platform\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

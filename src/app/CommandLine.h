@@ -85,6 +85,12 @@ struct Options
     // pictures (at --size, default 640 x 480) or classic smooth's (640 x 480) drawn in a hidden window beside the
     // classic frames (set by parseCommandLine).
     bool glPictures = false; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
+
+    // A person sits at the start, to be asked for what the command line does not name (app.md "The start"): set
+    // before parseCommandLine, which then takes the options of a flight in the window without a flight.
+    bool attended = false;
+    // --dialog-answers <file>: the dialogs answered from it (for the tests, not in --help); empty: the system's.
+    std::string dialogAnswers;
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

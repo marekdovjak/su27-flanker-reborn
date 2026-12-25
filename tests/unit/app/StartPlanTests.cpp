@@ -1,0 +1,92 @@
+// What a start does, case by case (app.md "The start").
+#include "app/StartPlan.h"
+
+#include <doctest/doctest.h>
+
+#include <array>
+#include <vector>
+
+using namespace reborn::app;
+
+TEST_CASE("start: who is asked")
+{
+    struct Case
+    {
+        std::vector<const char*> arguments;
+        bool dialogsOff;
+        bool attended;
+    };
+    const Case cases[] = {
+        {{"reborn"}, false, true},
+        {{"reborn"}, true, false},
+        {{"reborn", "--game", "D:\\Flanker"}, false, true},
+        {{"reborn", "--user", "u", "--fullscreen"}, false, true},
+        {{"reborn", "--no-such-option"}, false, true},
+        {{"reborn", "--play", "AIR1.TRK"}, false, false},
+        {{"reborn", "--mission", "A.MIS"}, false, false},
+        {{"reborn", "--headless"}, false, false},
+        {{"reborn", "--game", "g", "--frames", "0"}, false, false},
+        {{"reborn", "--view"}, false, false},
+        {{"reborn", "--capture", "a.bmp"}, false, false},
+        {{"reborn", "--hidden-window"}, false, false},
+        {{"reborn", "--pictures", "p"}, false, false},
+        {{"reborn", "--help"}, false, false},
+        {{"reborn", "-h"}, false, false},
+        {{"reborn", "--version"}, false, false},
+        // The tests' answers: whatever else is said.
+        {{"reborn", "--dialog-answers", "a.txt", "--frames", "2", "--hidden-window"}, true, true},
+        {{"reborn", "--hidden-window", "--dialog-answers", "a.txt"}, false, true},
+    };
+    for (const Case& c : cases)
+    {
+        CAPTURE(c.arguments.back());
+        CHECK(attendedStart(c.arguments, c.dialogsOff) == c.attended);
+    }
+}
+
+TEST_CASE("start: the game's folder and what runs")
+{
+    struct Case
+    {
+        const char* name;
+        StartFacts facts; // attended, flight, view, frames; given, in the settings, by the program
+        StartGame game;
+        StartRun run;
+    };
+    const Case cases[] = {
+        {"alone", {true, false, false, false, false, false, false}, StartGame::Ask, StartRun::AskedFlights},
+        {"--game", {true, false, false, false, true, true, true}, StartGame::Given, StartRun::AskedFlights},
+        {"kept", {true, false, false, false, false, true, true}, StartGame::Settings, StartRun::AskedFlights},
+        {"beside", {true, false, false, false, false, false, true}, StartGame::Program, StartRun::AskedFlights},
+        {"answers", {true, false, false, true, false, true, false}, StartGame::Settings, StartRun::AskedFlights},
+        {"a flight, --game", {false, true, false, false, true, true, true}, StartGame::Given, StartRun::Flight},
+        {"a flight, kept", {false, true, false, true, false, true, true}, StartGame::Settings, StartRun::Flight},
+        {"a flight, beside", {false, true, false, false, false, false, true}, StartGame::Program, StartRun::Flight},
+        {"a flight, none", {false, true, false, false, false, false, false}, StartGame::Missing, StartRun::Flight},
+        {"--view, --game", {false, false, true, false, true, false, false}, StartGame::Given, StartRun::Viewer},
+        {"--view, kept", {false, false, true, true, false, true, false}, StartGame::Settings, StartRun::Viewer},
+        {"--view, none", {false, false, true, false, false, false, false}, StartGame::Missing, StartRun::Viewer},
+        {"--frames", {false, false, false, true, false, false, false}, StartGame::None, StartRun::EmptyWindow},
+        {"--frames, kept", {false, false, false, true, false, true, true}, StartGame::None, StartRun::EmptyWindow},
+        {"--frames, --game", {false, false, false, true, true, false, false}, StartGame::Given, StartRun::EmptyWindow},
+        {"nobody", {false, false, false, false, false, true, true}, StartGame::None, StartRun::Nothing},
+        {"nobody, --game", {false, false, false, false, true, false, false}, StartGame::Given, StartRun::Nothing},
+    };
+    for (const Case& c : cases)
+    {
+        CAPTURE(c.name);
+        const StartPlan plan = planStart(c.facts);
+        CHECK(plan.game == c.game);
+        CHECK(plan.run == c.run);
+    }
+}
+
+TEST_CASE("start: a file flown or played by its extension")
+{
+    CHECK(flightKindOf("C:\\Hra\\MISSION\\AIR1.TRK") == FlightKind::Track);
+    CHECK(flightKindOf("a.b/quick.Mis") == FlightKind::Mission);
+    CHECK(flightKindOf(".mis") == FlightKind::Mission);
+    CHECK(flightKindOf("su27.ini") == FlightKind::None);
+    CHECK(flightKindOf("mis") == FlightKind::None);
+    CHECK(flightKindOf("") == FlightKind::None);
+}
