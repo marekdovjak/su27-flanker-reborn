@@ -64,8 +64,10 @@ most needed:
 The views, when the mission allows them:
 
   F1        the cockpit; the numpad looks round, 5 ahead
-  F2        the aircraft from outside (F2 again: the next one); the numpad, or a
-            drag of the mouse and its wheel
+  F2        the aircraft from outside (F2 again: the next one). Turn it with
+            the numpad's 4 6 8 2, nearer and farther with its * and /; without
+            a numpad with , / ; . and = - (in the modern picture); or drag the
+            mouse and use its wheel
   F3, F4    the tower, the ground units
   F5, F7    follow a weapon let go
   F6, F8    the chase view, the ships

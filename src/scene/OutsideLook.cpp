@@ -304,19 +304,20 @@ TouchGestures::Gesture TouchGestures::up(uint64_t finger)
 
 // ---- The numpad's steps followed ----
 
-OutsideLag OutsideFollow::follow(uint32_t view, uint32_t object, const OutsidePlacement& placed, double elapsedUs)
+OutsideLag OutsideFollow::follow(uint32_t view, uint32_t object, const OutsidePlacement& placed, double elapsedUs,
+                                 const OutsideLag& ahead)
 {
     if (!placed.placed || placed.baseDistance <= 0)
     {
         following_ = false;
         return OutsideLag{};
     }
-    // The view's own camera, without the mouse's look.
+    // The view's own camera, without the mouse's look, moved on by the held keys' part of a step.
     Place at;
-    at.heading = wrapAngle(static_cast<double>(placed.heading - placed.lookHeading));
-    at.pitch = static_cast<double>(placed.pitch - placed.lookPitch);
-    at.distance = static_cast<double>(placed.baseDistance);
-    at.shift = placed.shift;
+    at.heading = wrapAngle(static_cast<double>(placed.heading - placed.lookHeading) + ahead.heading);
+    at.pitch = static_cast<double>(placed.pitch - placed.lookPitch) + ahead.pitch;
+    at.distance = static_cast<double>(placed.baseDistance) * ahead.distance;
+    at.shift = placed.shift + ahead.shift;
     if (!following_ || easeMs_ == 0 || view != view_ || object != object_)
     {
         following_ = true;
@@ -324,7 +325,7 @@ OutsideLag OutsideFollow::follow(uint32_t view, uint32_t object, const OutsidePl
         object_ = object;
         between_ = at;
         shown_ = at;
-        return OutsideLag{};
+        return ahead;
     }
     // The two followers as they lie from the view's own camera, exactly over the time (the same at any refresh rate).
     const double time = elapsedUs > 0.0 ? elapsedUs / (easeMs_ * 1000.0) : 0.0;
@@ -356,7 +357,7 @@ OutsideLag OutsideFollow::follow(uint32_t view, uint32_t object, const OutsidePl
     {
         between_ = at;
         shown_ = at;
-        return OutsideLag{};
+        return ahead;
     }
     between_.heading = wrapAngle(at.heading + between.heading);
     between_.pitch = at.pitch + between.pitch;
@@ -367,10 +368,10 @@ OutsideLag OutsideFollow::follow(uint32_t view, uint32_t object, const OutsidePl
     shown_.distance = at.distance + shown.distance;
     shown_.shift = at.shift + shown.shift;
     OutsideLag lag;
-    lag.heading = shown.heading;
-    lag.pitch = shown.pitch;
-    lag.distance = shown_.distance / at.distance;
-    lag.shift = shown.shift;
+    lag.heading = shown.heading + ahead.heading;
+    lag.pitch = shown.pitch + ahead.pitch;
+    lag.distance = shown_.distance / static_cast<double>(placed.baseDistance);
+    lag.shift = shown.shift + ahead.shift;
     return lag;
 }
 
@@ -381,13 +382,36 @@ bool CameraKeysHeld::cameraKey(uint16_t place)
            place == 0x135;
 }
 
+uint16_t CameraKeysHeld::standsFor(uint16_t place)
+{
+    switch (place)
+    {
+    case 0x33: // ,
+        return 0x4B;
+    case 0x35: // /
+        return 0x4D;
+    case 0x27: // ;
+        return 0x48;
+    case 0x34: // .
+        return 0x50;
+    case 0x0D: // =
+        return 0x37;
+    case 0x0C: // -
+        return 0x135;
+    default:
+        return 0;
+    }
+}
+
 void CameraKeysHeld::pressed(uint16_t place)
 {
     released(place);
     if (count_ < kKeys)
     {
+        const uint16_t other = standsFor(place);
         held_[count_] = Held{};
         held_[count_].place = place;
+        held_[count_].key = other != 0 ? other : place;
         ++count_;
     }
 }
@@ -439,7 +463,7 @@ size_t CameraKeysHeld::frame(uint64_t nowUs, bool even, std::array<Again, kKeys>
         if (key.started)
         {
             // The nearest whole number of times: frames a little early or late give the same.
-            due = static_cast<uint64_t>(held / kEveryUs + 0.5) + 1;
+            due = static_cast<uint64_t>(held / everyUs(key.key) + 0.5) + 1;
         }
         else if (held >= kWaitUs)
         {
@@ -453,13 +477,72 @@ size_t CameraKeysHeld::frame(uint64_t nowUs, bool even, std::array<Again, kKeys>
             key.given = due;
             if (even)
             {
-                again[count].place = key.place;
+                again[count].place = key.key;
                 again[count].times = static_cast<uint32_t>(times < kMostAtOnce ? times : kMostAtOnce);
                 ++count;
             }
         }
     }
     return count;
+}
+
+OutsideLag CameraKeysHeld::ahead(uint64_t nowUs, uint16_t modifiers, const OutsidePlacement& placed) const
+{
+    OutsideLag move;
+    if (!placed.placed || placed.baseDistance <= 0)
+    {
+        return move;
+    }
+    const bool faster = (modifiers & kOutsideFasterModifiers) != 0;
+    const double turn = faster ? kOutsideTurnStepFaster : kOutsideTurnStep;
+    const double raise = faster ? kOutsideRaiseStepFaster : kOutsideRaiseStep;
+    double zoom = 0.0; // the distance's logarithm
+    for (size_t i = 0; i < count_; ++i)
+    {
+        const Held& key = held_[i];
+        if (!key.started || nowUs < key.sinceUs)
+        {
+            continue;
+        }
+        // The times due counted without rounding (frame()), less those given.
+        const double steps =
+            clampTo(static_cast<double>(nowUs - key.sinceUs) / everyUs(key.key) + 1.0 - static_cast<double>(key.given),
+                    -1.0, static_cast<double>(kMostAtOnce));
+        switch (key.key)
+        {
+        case 0x4B: // numpad 4
+            move.heading += steps * turn;
+            break;
+        case 0x4D: // 6
+            move.heading -= steps * turn;
+            break;
+        case 0x48: // 8
+            move.pitch += steps * raise;
+            break;
+        case 0x50: // 2
+            move.pitch -= steps * raise;
+            break;
+        case 0x37: // *
+            zoom += steps * naturalLog(kOutsideNearer / 16384.0);
+            break;
+        case 0x135: // /
+            zoom += steps * naturalLog(kOutsideFarther / 16384.0);
+            break;
+        default:
+            break;
+        }
+    }
+    // Within the limits the views hold the camera in, or it would swing at them with each frame.
+    const double pitch = static_cast<double>(placed.pitch - placed.lookPitch) - kPitchAdded;
+    move.pitch = clampTo(pitch + move.pitch, -kPitchMost, kPitchMost) - pitch;
+    if (zoom != 0.0)
+    {
+        const double base = static_cast<double>(placed.baseDistance);
+        const double wanted = zoom < 0.0 ? base * expNegative(-zoom) : base / expNegative(zoom);
+        move.distance =
+            clampTo(wanted, static_cast<double>(placed.nearest), static_cast<double>(placed.farthest)) / base;
+    }
+    return move;
 }
 
 // ---- The camera turned ----

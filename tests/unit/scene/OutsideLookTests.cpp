@@ -613,3 +613,109 @@ TEST_CASE("camera keys: the numpad's that move the camera, a held one given agai
     keys.clear();
     CHECK(keys.frame(later + 5000000, true, again) == 0);
 }
+
+TEST_CASE("camera keys: without a numpad the cursor's and the radar zoom's keys stand for it")
+{
+    using scene::CameraKeysHeld;
+    constexpr std::array<std::array<uint16_t, 2>, 6> kPairs = {
+        {{0x33, 0x4B}, {0x35, 0x4D}, {0x27, 0x48}, {0x34, 0x50}, {0x0D, 0x37}, {0x0C, 0x135}}};
+    for (const auto& pair : kPairs)
+    {
+        CAPTURE(pair[0]);
+        CHECK(CameraKeysHeld::standsFor(pair[0]) == pair[1]);
+        CHECK(CameraKeysHeld::cameraKey(pair[1]));
+        CHECK_FALSE(CameraKeysHeld::cameraKey(pair[0]));
+        std::array<CameraKeysHeld::Again, CameraKeysHeld::kKeys> again{};
+        CameraKeysHeld keys;
+        keys.pressed(pair[0]);
+        CHECK(keys.held(pair[0]));
+        CHECK_FALSE(keys.held(pair[1]));
+        CHECK(keys.frame(1000000, true, again) == 0);
+        CHECK(keys.frame(1120000, true, again) == 1);
+        CHECK(again[0].place == pair[1]);
+        CHECK(again[0].times == 1);
+        keys.released(pair[0]);
+        CHECK(keys.frame(1500000, true, again) == 0);
+    }
+    for (const uint16_t place : {0x4B, 0x135, 0x135 + 1, 0x28, 0x0E, 0x147})
+    {
+        CHECK(CameraKeysHeld::standsFor(place) == 0);
+    }
+}
+
+TEST_CASE("camera keys: a held key's motion is even at the refreshes, though its steps come at uneven frames")
+{
+    using scene::CameraKeysHeld;
+    constexpr double kStep = 128.0; // numpad 4, 32 a second
+    for (const double hz : {60.0, 144.0})
+    {
+        CAPTURE(hz);
+        CameraKeysHeld keys;
+        scene::OutsideFollow follow;
+        follow.setEaseMs(60);
+        scene::OutsidePlacement placed;
+        placed.placed = true;
+        placed.baseDistance = placed.distance = 10000;
+        placed.nearest = 1000;
+        placed.farthest = 96000;
+        std::array<CameraKeysHeld::Again, CameraKeysHeld::kKeys> again{};
+        const double refreshUs = 1e6 / hz;
+        keys.pressed(0x33);
+        double nextFrame = 0.0;
+        double heading = 0.0;
+        double last = 0.0;
+        double least = 1e9;
+        double most = -1e9;
+        int frames = 0;
+        for (int i = 0; i * refreshUs < 3e6; ++i)
+        {
+            const uint64_t now = 1000000 + static_cast<uint64_t>(i * refreshUs);
+            if (i * refreshUs >= nextFrame)
+            {
+                nextFrame += frames++ % 3 == 0 ? 62500.0 : 31250.0; // as the window's
+                const size_t count = keys.frame(now, true, again);
+                heading += count != 0 ? kStep * again[0].times : 0.0;
+            }
+            placed.heading = static_cast<int32_t>(scene::wrapAngle(heading));
+            const scene::OutsideLag ahead = keys.ahead(now, 0, placed);
+            const scene::OutsideLag lag = follow.follow(2, 7, placed, i == 0 ? 0.0 : refreshUs, ahead);
+            const double shown = heading + lag.heading;
+            if (i * refreshUs > 900000.0)
+            {
+                const double speed = (shown - last) / refreshUs * CameraKeysHeld::kEveryUs / kStep;
+                least = speed < least ? speed : least;
+                most = speed > most ? speed : most;
+            }
+            last = shown;
+        }
+        CHECK(least > 0.98);
+        CHECK(most < 1.02);
+    }
+}
+
+TEST_CASE("camera keys: what a held key has come to stays within the views' limits")
+{
+    using scene::CameraKeysHeld;
+    std::array<CameraKeysHeld::Again, CameraKeysHeld::kKeys> again{};
+    scene::OutsidePlacement placed;
+    placed.placed = true;
+    placed.pitch = 4096 + 10; // the most, with the original's +10
+    placed.baseDistance = placed.distance = 1000;
+    placed.nearest = 1000;
+    placed.farthest = 96000;
+    CameraKeysHeld keys;
+    keys.pressed(0x27);
+    keys.pressed(0x0D);
+    (void)keys.frame(1000000, true, again);
+    (void)keys.frame(1120000, true, again);
+    CHECK(keys.ahead(1120000 + 31000, 0, placed).none());
+    placed.pitch = 10;
+    placed.baseDistance = 10000;
+    const scene::OutsideLag ahead = keys.ahead(1120000 + 31250, 0, placed);
+    CHECK(closeTo(ahead.pitch, 0x44, 1e-6));
+    // The zoom's steps come half as often: half of one here.
+    CHECK(closeTo(ahead.distance * ahead.distance, 0x3333 / 16384.0, 1e-6));
+    CHECK(closeTo(keys.ahead(1120000 + 31250, 0x10, placed).pitch, 0x111, 1e-6)); // with Ctrl: the faster turn
+    placed.placed = false;
+    CHECK(keys.ahead(1120000 + 31250, 0, placed).none());
+}

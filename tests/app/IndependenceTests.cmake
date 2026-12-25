@@ -54,6 +54,9 @@ set(reborn_independence_ways
   # The outside view turned and zoomed by the numpad's keys held in the window (given again at the frames, the camera
   # following evenly), classic flat between. The keys reach the game too, so headless takes the window's trace's.
   "camera-keys|press|--display-clock 144 --press num4@40+10,num8@44+8,numslash@48+3,f12@50,num6@51+3,f12@53,numstar@55+3||"
+  # The same by the keys that stand for them without a numpad (the cursor's and the radar zoom's, which keep what they
+  # do in the game).
+  "camera-letters|press|--display-clock 144 --press comma@40+8,semicolon@44+6,minus@48+3,f12@50,slash@51+3,f12@53,equals@55+3||"
   "mouse-classic|keys|--renderer classic --display-clock 60 --press f12@47,f12@53 ${reborn_independence_mouse}|outside-mouse-classic=on|"
 )
 
