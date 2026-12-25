@@ -24,11 +24,14 @@ _Last updated: 2026-12-25_
   sound, fullscreen.
 - **Steps 9 and 10**: an iPad Pro 13-inch (M4) and an iPhone 15 Plus are paired with the Mac, Xcode with iOS 27's SDK
   and the simulators are there, so nothing to download; Apple's own OpenGL ES is still in that SDK and carries the
-  whole picture, so ANGLE waits until it does not (or is too slow: step 15). Left for Marek: his account in Xcode for
-  the signature, the iPad connected.
+  whole picture, so ANGLE waits until it does not (or is too slow: step 15). Signed with a development profile
+  Marek downloaded.
 - **Step 11 nearly** (2026-12-25, the simulator): the application, all of the window's picture, the background and back,
-  the log in the app's documents (`build.md`, `platform.md`). Left: a real iPad, the sound's session, the safe area.
-- **Step 12 done** in the simulator: the game found in the app's documents, its files in any case, the list of missions
+  the log in the app's documents (`build.md`, `platform.md`). On Marek's iPad Pro (M4) too: the modern
+  picture at 2752 x 2064 and 120 Hz, no refresh missed in 1,951 (16 s of a track). Left: the sound's session, the safe
+  area.
+- **The icon done** (2026-12-25, Marek's choice): `build.md` "The icon".
+- **Step 12 done**, the list again after a flight: the game found in the app's documents, its files in any case, the list of missions
   and tracks (`app.md` "The start", `platform.md`).
 - **Step 13's design approved by Marek for now** (2026-12-25), as recommended: the stick under the right thumb (tilt a
   choice), the trigger on the left by the throttle, the iPad first; to be judged on the real iPad.

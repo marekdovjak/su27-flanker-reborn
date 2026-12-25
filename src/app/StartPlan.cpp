@@ -26,7 +26,7 @@ bool attendedStart(std::span<const char* const> arguments, bool dialogsOff)
 StartPlan planStart(const StartFacts& facts)
 {
     StartPlan plan;
-    plan.run = facts.flight     ? StartRun::Flight
+    plan.run = facts.flight     ? (facts.staysOpen && !facts.script ? StartRun::AskedFlights : StartRun::Flight)
                : facts.view     ? StartRun::Viewer
                : facts.attended ? StartRun::AskedFlights
                : facts.frames   ? StartRun::EmptyWindow

@@ -5,6 +5,8 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <cstdlib>
+
 namespace reborn::platform
 {
 // Platform.cpp
@@ -18,5 +20,9 @@ int main(int argc, char* argv[])
     const int result = reborn::platform::programMain(argc, argv);
     SDL_Quit();
     reborn::platform::stopLog();
+#if defined(SDL_PLATFORM_IOS)
+    // SDL's application there runs on after main, its screen black: a run that ends (a script's) ends the process.
+    std::exit(result);
+#endif
     return result;
 }

@@ -29,9 +29,10 @@ target_link_libraries(reborn PRIVATE
   reborn::render_gl reborn::render_classic reborn::render_modern reborn::platform
 )
 target_compile_definitions(reborn PRIVATE REBORN_VERSION="${PROJECT_VERSION}")
-# Windows' version resource, the numbers from the project's VERSION, and the application's manifest (build.md "The program's resources on Windows").
+# Windows' icon and version resource, the numbers from the project's VERSION, and the application's manifest (build.md "The program's resources on Windows").
 if(WIN32)
   target_sources(reborn PRIVATE windows/reborn.rc windows/reborn.manifest)
+  set_source_files_properties(windows/reborn.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/windows/reborn.ico)
   set_source_files_properties(windows/reborn.rc PROPERTIES COMPILE_DEFINITIONS
     "REBORN_VERSION_MAJOR=${PROJECT_VERSION_MAJOR};REBORN_VERSION_MINOR=${PROJECT_VERSION_MINOR};REBORN_VERSION_PATCH=${PROJECT_VERSION_PATCH}")
 endif()
@@ -45,5 +46,24 @@ if(APPLE)
   set_target_properties(reborn PROPERTIES
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/${description})
+  # The icon: the Mac's file beside the program's resources; the iPad's and the iPhone's catalogue by Xcode's actool.
+  if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(catalogue ${CMAKE_CURRENT_SOURCE_DIR}/ios/Assets.xcassets)
+    file(GLOB_RECURSE pictures CONFIGURE_DEPENDS ${catalogue}/*)
+    set(platform iphoneos)
+    if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+      set(platform iphonesimulator)
+    endif()
+    add_custom_command(TARGET reborn POST_BUILD
+      COMMAND xcrun actool ${catalogue} --compile $<TARGET_BUNDLE_DIR:reborn> --app-icon AppIcon
+        --platform ${platform} --minimum-deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
+        --target-device ipad --target-device iphone --errors --warnings --output-format human-readable-text
+        --output-partial-info-plist ${CMAKE_CURRENT_BINARY_DIR}/icon.plist
+      VERBATIM)
+    set_target_properties(reborn PROPERTIES LINK_DEPENDS "${pictures}")
+  else()
+    target_sources(reborn PRIVATE macos/reborn.icns)
+    set_source_files_properties(macos/reborn.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  endif()
 endif()
 reborn_compile_options(reborn)

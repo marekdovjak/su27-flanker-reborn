@@ -16,6 +16,9 @@ struct StartFacts
     bool flight = false; // --play or --mission
     bool view = false;   // --view without a flight
     bool frames = false; // --frames
+    bool script = false; // an option of a script's or a test's run: it ends by itself
+    // The system leaves an ended program on the screen, black (the iPad, the iPhone): it goes on with the list.
+    bool staysOpen = false;
     // The game folders known.
     bool gameGiven = false;      // --game
     bool gameInSettings = false; // reborn.ini's game
@@ -38,7 +41,7 @@ enum class StartRun
     Flight,       // the flight named, then the end
     Viewer,       // the data viewer
     EmptyWindow,  // the window of one colour (--frames alone)
-    AskedFlights, // the missions and tracks a person chooses, one after another
+    AskedFlights, // the missions and tracks a person chooses, one after another; the one named first, if any
 };
 
 struct StartPlan

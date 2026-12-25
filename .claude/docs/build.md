@@ -34,6 +34,9 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   manifest ("The program's resources on Windows").
 - `src/app/macos/Info.plist.in` — what the Mac knows of `reborn.app` ("The application on the Mac").
 - `src/app/ios/Info.plist.in` — the same for the iPad and the iPhone ("The application on the iPad and the iPhone").
+- `tools/icon/` — the program's icon: its model and drawing (`aircraft.js`) and what makes the systems' files of it
+  (`generate.py`) ("The icon"); the files: `src/app/windows/reborn.ico`, `src/app/macos/reborn.icns`,
+  `src/app/ios/Assets.xcassets/`.
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
@@ -403,6 +406,8 @@ only (MASM would take MSVC's C++ options as errors):
 
 `src/app/CMakeLists.txt` adds them to `reborn` on Windows only:
 
+- **The icon** (`src/app/windows/reborn.ico`, in `reborn.rc`): the file's in Explorer; the window's too, as SDL takes the
+  program's first one ("The icon").
 - **The version** (`src/app/windows/reborn.rc`, a `VERSIONINFO`): what Explorer's Properties and the task manager show:
   the product, the version, the copyright by the `LICENSE`'s holder. The numbers come as defines
   (`REBORN_VERSION_MAJOR`, `_MINOR`, `_PATCH`) from `project(... VERSION ...)`, the one place the version is set; the
@@ -413,6 +418,22 @@ only (MASM would take MSVC's C++ options as errors):
   of version 6 (SDL's message boxes in the system's look). Not in it: the DPI awareness, which SDL sets itself (per
   monitor, version 2) when the video starts; the UTF-8 code page, which the program does not need (its paths go
   through SDL's wide functions) and the graphics driver's libraries in the process might.
+
+## The icon
+
+This project's own drawing, nothing of the game's files in it: a small model of the aircraft made for the icon, painted
+like the game's (turquoise, a white nose, grey engines, green tips of the fins; no flag), climbing before a plain sky.
+`python tools/icon/generate.py` draws it with a browser without a window (Edge or Chrome) and writes every system's
+file; run it by hand after a change of `aircraft.js` or of the page in `generate.py` (`--preview FOLDER` also writes
+the single PNGs). The files are committed, a build only takes them:
+
+| System | File | How it gets in |
+|---|---|---|
+| Windows | `src/app/windows/reborn.ico`, rounded corners | the resource compiler (`reborn.rc`) |
+| macOS | `src/app/macos/reborn.icns`, on Apple's grid with its shadow | copied into the bundle's `Resources`, `CFBundleIconFile` |
+| iPadOS, iOS | `src/app/ios/Assets.xcassets`, a full square without transparency, a second one for the dark look | Xcode's `actool` after the link, `CFBundleIcons` |
+
+The system cuts the corners of the iPad's: the aircraft keeps so far from them that its nose stays whole.
 
 ## The application on the Mac
 
@@ -427,8 +448,8 @@ On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest
 
 ## The application on the iPad and the iPhone
 
-In work (M7): it builds and flies in the iOS simulator, the mission chosen from a list; not yet on a device (that needs
-a signature by an Apple account), and not yet flown by touch. The same target `reborn` with
+In work (M7): it builds and flies in the iOS simulator and on an iPad Pro (M4), the mission chosen from a list; not yet
+flown by touch. The same target `reborn` with
 `CMAKE_SYSTEM_NAME` `iOS`: `reborn.app` with `src/app/ios/Info.plist.in`: the iPad and the iPhone, on the long side
 alone, the whole screen in its own pixels, the application's documents shown in the Files app (the player's copy of the
 game lies there, `app.md` "The start"). For the simulator, on a Mac with Xcode, without the tests and the tools:
@@ -440,6 +461,12 @@ cmake --build <build>
 xcrun simctl install <device> <build>/src/app/reborn.app
 xcrun simctl launch --console <device> io.github.marekdovjak.su27-flanker-reborn --game <folder> --mission <file>
 ```
+
+For a device: `-DCMAKE_OSX_SYSROOT=iphoneos`, then the bundle needs a signature, which the build does not make: a
+development profile that names the device and the certificate, for an identifier of its own (`CFBundleIdentifier`
+changed to it), copied in as `embedded.mobileprovision`; `codesign` with the profile's entitlements; `xcrun devicectl
+device install app`. `devicectl device process launch --console` runs it with arguments and shows its log (the device
+unlocked).
 
 Without arguments it starts as for a person: the game's folder is copied into `Documents` of the application's data
 (`xcrun simctl get_app_container <device> <identifier> data`). The simulator draws by the processor alone (Apple's software renderer): a picture at an iPad's full resolution takes a
