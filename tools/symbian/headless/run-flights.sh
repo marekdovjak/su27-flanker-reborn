@@ -6,8 +6,7 @@
 # tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
 # them, are left out) and a few short ones of M6g's survey (tests/tracks/survey/: its whole is the desktop's), a track flown only one step past its gate (its `until`: the trace stays small). Then the flights of
 # pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\;
-# the steps asked for as the desktop's tests ask, with the flight's file's `until`, `without`, `random`, `refreshed`
-# and `craters`: tests/tools/FramesUntil.cmake) and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
+# the steps asked for as the desktop's tests ask, by the same tests/tools/FramesUntil.cmake) and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
 # verification.md "Determinism across builds"), the world's and the overlay's drawing timed. Then the budget's flights:
 # the New missions' TB_VS_MB tracks (736 units, about 120,000 steps each) played whole without a trace, their steps
 # timed (verification.md "Performance"). Then the joystick's flight (tests/joystick/T_FREEF.txt: T_FREEF.MIS by a
@@ -17,7 +16,7 @@
 #   run-flights.sh phone HOST:PORT NAME [TAG ...]
 #                                             on a phone through CODA (both builds unless tags are given)
 # Needs REBORN_GAME_DIR (the game folder), REBORN_TRACES_DIR (the references) and trace-diff built for this machine
-# (REBORN_TRACE_DIFF, else the Linux GCC build's). Results: build/headless/<emulator|NAME>/<tag>/ (the program's log
+# (REBORN_TRACE_DIFF, else the Linux GCC build's; frame-diff of the same build). Results: build/headless/<emulator|NAME>/<tag>/ (the program's log
 # reborn-headless-<tag>.txt, Traces/, Pictures/: in the emulator the frames, from a phone their manifests and digests).
 # REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, survey/NAME or live/NAME of its folders; default as above, - none); REBORN_PICTURES=0 leaves the
 # pictures out (so does a missing frames/ in the references), REBORN_BUDGET=0 the budget's flights (so do the tracks
@@ -37,6 +36,8 @@ traces="${REBORN_TRACES_DIR:?the folder of the reference traces}"
 diff="${REBORN_TRACE_DIFF:-$HOME/reborn-build/linux-gcc/tools/trace-diff/trace-diff}"
 [ -f "$traces/manifest.txt" ] || { echo "no $traces/manifest.txt" >&2; exit 2; }
 [ -x "$diff" ] || { echo "no trace-diff at $diff (REBORN_TRACE_DIFF)" >&2; exit 2; }
+frame_diff="$(dirname "$(dirname "$diff")")/frame-diff/frame-diff"
+[ -x "$frame_diff" ] || { echo "no frame-diff at $frame_diff" >&2; exit 2; }
 py=$(command -v python3 || command -v python) || { echo "no python3 or python" >&2; exit 2; }
 # The flights compared: those of tests/tracks/ whose reference the manifest names (a flight with a recording of its
 # own, `reference` in its file, is the clock's: flown on the desktop only).
@@ -134,48 +135,66 @@ for flight in "${flights[@]}"; do
     # One step past the gate: a track whose gate is its whole length (AEROS_D) then ends by itself, as its reference.
     line=$(symbian_line "$args" "${until:+$((until + 1))}") || exit 2
     if [ "${line/@reference/}" != "$line" ]; then
-        # The reference's head (its blocks before the first step): the scripted controls, without the recorded steps.
+        # The reference's scripted controls and its clock alone (trace.md "The file"): of its steps only the fields
+        # time.ms and pictures (--clock-from), no objects, so the file is small (the phone reads it whole).
         "$py" -I - "$traces/$reference" "$base/Test/Controls/$flight.trace" <<'PYTHON'
 import struct, sys
 data = open(sys.argv[1], "rb").read()
-at = 12
-while at + 8 <= len(data) and data[at:at + 4] != b"STEP":
-    at += 8 + struct.unpack_from("<I", data, at + 4)[0]
-open(sys.argv[2], "wb").write(data[:at])
+out = [data[:12]]
+def block(tag, body):
+    out.append(tag + struct.pack("<I", len(body)) + body)
+def table(body, at):  # its fields: name, type, size, where in the record
+    count, = struct.unpack_from("<H", body, at)
+    at += 2
+    fields, offset = [], 0
+    for _ in range(count):
+        length, = struct.unpack_from("<H", body, at)
+        name = body[at + 2:at + 2 + length]
+        kind, size = body[at + 2 + length], body[at + 3 + length]
+        fields.append((name, kind, size, offset))
+        offset += size
+        at += 4 + length
+    return fields, at
+at, kept = 12, []
+while at + 8 <= len(data):
+    tag, size = data[at:at + 4], struct.unpack_from("<I", data, at + 4)[0]
+    body = data[at + 8:at + 8 + size]
+    if len(body) < size:
+        break
+    if tag == b"FLDS":
+        fields, _ = table(body, 0)
+        kept = [f for f in fields if f[0] in (b"time.ms", b"pictures")]
+        block(tag, struct.pack("<H", len(kept)) +
+              b"".join(struct.pack("<H", len(n)) + n + bytes((k, s)) for n, k, s, _ in kept) + struct.pack("<H", 0))
+    elif tag == b"STEP":
+        if not kept:
+            break
+        block(tag, body[:4] + b"".join(body[4 + o:4 + o + s] for _, _, s, o in kept) + struct.pack("<I", 0))
+    else:
+        block(tag, body)
+    at += 8 + size
+open(sys.argv[2], "wb").write(b"".join(out))
 PYTHON
     fi
     echo "${line//@reference/Controls\\$flight.trace} --trace Traces\\$flight.trace --time" >> "$base/Test/flights.txt"
 done
+asked=$(mktemp -d)
+trap 'rm -rf "$asked"' EXIT
+cat > "$asked/frames.cmake" <<'CMAKE'
+include("${REPO}/tests/tools/FramesUntil.cmake")
+frames_until("${FRAMES}" "${MANIFEST}" "${FOLDER}" manifest)
+file(READ "${manifest}" text)
+string(REPLACE "\r" "" text "${text}")
+file(WRITE "${TO}" "${text}")
+file(REMOVE_RECURSE "${FOLDER}")
+CMAKE
 for flight in "${pictured[@]}"; do
     args=$(tr -d '\r' < "$repo/tests/frames/$flight.txt" | sed -n 's/^args //p')
     line=$(symbian_line "$args") || exit 2
-    flight_file=$(tr -d '\r' < "$repo/tests/frames/$flight.txt")
-    until=$(printf '%s\n' "$flight_file" | sed -n 's/^until //p')
-    random=$(printf '%s\n' "$flight_file" | sed -n 's/^random //p' | tr '\n' ' ')
-    refreshed=$(printf '%s\n' "$flight_file" | sed -n 's/^refreshed //p' | tr '\n' ' ')
-    without=$(printf '%s\n' "$flight_file" | sed -n 's/^without //p' | tr '\n' ' ')
-    craters=$(printf '%s\n' "$flight_file" | grep '^craters ' || true)
-    # The steps as the desktop's tests ask for them (tests/tools/FramesUntil.cmake): only the frames before the
-    # flight's `until` and not those `without` names, a step's line with the drawing's random numbers and the time of
-    # day's refresh of run 1 (`random`, `refreshed`), the craters' headings (`craters`) before the steps.
-    tr -d '\r' < "$traces/frames/$flight/run1/manifest.txt" |
-        awk -v until="$until" -v random="$random" -v refreshed="$refreshed" -v without="$without" -v craters="$craters" '
-            BEGIN {
-                n = split(random, r, " "); for (i = 1; i < n; i += 2) counts[r[i]] = r[i + 1]
-                n = split(refreshed, f, " "); for (i = 1; i < n; i += 2) times[f[i]] = f[i + 1]
-                n = split(without, w, " "); for (i = 1; i <= n; ++i) left[w[i]] = 1
-            }
-            /^step / {
-                if (craters != "") { print craters; craters = "" }
-                if (until != "" && $2 + 0 >= until + 0) next
-                if ($2 in left) next
-                line = $0
-                if ($2 in counts) line = line " random " counts[$2]
-                if ($2 in times) line = line " refreshed " times[$2]
-                print line
-                next
-            }
-            { print }' > "$base/Test/Frames/$flight.txt"
+    # The steps as the desktop's tests ask for them, by the same code (tests/tools/FramesUntil.cmake).
+    cmake -DDIFF="$frame_diff" -DFRAMES="$repo/tests/frames/$flight.txt" -DFOLDER="$asked/$flight" \
+        -DMANIFEST="$traces/frames/$flight/run1/manifest.txt" -DTO="$base/Test/Frames/$flight.txt" \
+        -DREPO="$repo" -P "$asked/frames.cmake" || exit 2
     echo "$line --pictures Pictures\\$flight --picture-steps Frames\\$flight.txt --time" >> "$base/Test/flights.txt"
 done
 for flight in "${budgeted[@]}"; do

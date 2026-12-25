@@ -24,6 +24,12 @@
     <ClCompile Include="..\..\src\platform\sdl\WindowsClipboard.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
     <None Include="..\..\src\platform\CMakeLists.txt">
       <Filter>src\platform</Filter>
     </None>

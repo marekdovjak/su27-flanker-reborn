@@ -2,8 +2,8 @@
 
 ## Overview
 
-The executable `reborn`: it ties every library together, reads the command line, checks the game folder, opens the
-window and runs the main loop. State (M5 step 3): the check of the game folder, a window with an OpenGL 3.3 context
+The executable `reborn`: it ties every library together, reads the command line, finds and checks the game folder
+(asking for it and for the flight when a person starts it, "The start"), opens the window and runs the main loop. State (M5 step 3): the check of the game folder, a window with an OpenGL 3.3 context
 cleared to one colour, F12 written to the log; the data viewer, which pages through the game's palette, pictures and
 fonts and writes a capture of a page; a track played or a mission flown without a window, its state trace written
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
@@ -24,6 +24,12 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 
 - `src/app/Main.cpp` — `programMain` (called by the platform's entry point), the log lines, the main loop.
 - `src/app/CommandLine.h`, `src/app/CommandLine.cpp` — the options and `--help`'s text.
+- `src/app/StartPlan.h`, `src/app/StartPlan.cpp` — what a start does, decided without files or dialogs ("The start");
+  `tests/unit/app/StartPlanTests.cpp` its table of cases.
+- `src/app/Start.h`, `src/app/Start.cpp` — the game's folder found, asked for and kept, the flights chosen one after
+  another, the log's file.
+- `src/app/Dialogs.h`, `src/app/Dialogs.cpp` — the dialogs through the platform, or answered from a file.
+- `tests/tools/StartFlights.cmake` — the whole start with its dialogs answered from a file (`app-window-start`).
 - `src/app/GameCheck.h`, `src/app/GameCheck.cpp` — reads the expected files of the game folder and compares their
   SHA-256s.
 - `src/app/Files.h`, `src/app/Files.cpp` — a name in a folder, absolute paths, whole files read and written through
@@ -64,7 +70,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 ## The command line
 
 ```
-reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>] [--gl es2|core]
+reborn [--game <folder>] [--user <folder>] [the window's options below]       (asks for the rest: "The start")
+reborn [--game <folder>] --view [<file>] [--capture <file>] [--user <folder>] [--frames <n>] [--gl es2|core]
        [--size <w>x<h>]
 reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>] [--seed <n>] [--split <n>]
        [--debriefing <file>] [--record <track>]
@@ -93,10 +100,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--game <folder>`: the folder of the player's Su-27 Flanker SCE 1.5. Its `FSIM.LBB` and `SU27.EXE` are hashed;
   each one missing, unreadable or different is named with its path (and, when different, both hashes), then
   "Su-27 Flanker SCE 1.5 was not found in <folder>" and exit 1, before any window opens. When they match: "Found
-  Su-27 Flanker SCE 1.5 in <folder>". Without `--game` the program says so and runs without the game. **Planned**:
-  the folder also from the settings or found next to the program (`architecture.md` "Data").
+  Su-27 Flanker SCE 1.5 in <folder>". Without it the folder is found or asked for ("The start"); a flight or `--view`
+  that finds none: "needs the game", exit 2. Only `--frames` without either runs without the game, and says so.
 - `--view [<file>]`: the data viewer (below), from the page of the file (its name as the game has it, the case
-  ignored: `sw00.img`, `SU27.PCX`, `fint8x16.fnt`, `palette`); without a file from the first page. Needs `--game`. A
+  ignored: `sw00.img`, `SU27.PCX`, `fint8x16.fnt`, `palette`); without a file from the first page. Needs the game. A
   name that is no page: the pages' names, exit 1.
 - `--capture <file>`: writes the first page shown as a BMP (below) and logs "Wrote <path>: <page>, <w> x <h>". A
   relative name goes into the user's folder, an absolute path (`C:\...`, `/...`, `\\server\...`) is taken as it
@@ -106,6 +113,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   that cannot be drawn or written: exit 1.
 - `--user <folder>`: the user's folder in place of the platform's (`platform.md` "The user's folder"), made when
   missing; for the tests and for a player who keeps both in one folder (`architecture.md` "Data").
+- `--dialog-answers <file>` (for the tests, not in `--help`): "The start" with its dialogs answered from the file, a
+  line each in their order: `folder <path>`, `file <path>`, `yes`, `no`, `cancel`; past the end every dialog is
+  cancelled, a message is only logged ("Shown: ...").
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).
@@ -114,7 +124,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   capture and a flight in the window draw the same with either (the frame presenter keeps to OpenGL ES 2.0).
 - `--play <track>`, `--mission <file>`: a track played, a mission flown (one of them), in the window ("A flight in the
   window") or with `--headless` without one (below). The file is the path given, else the name in the game folder,
-  else in its `MISSION` folder. Needs `--game`.
+  else in its `MISSION` folder. Needs the game.
 - `--headless`: no window; the flight's steps as fast as they run.
 - `--press <script>`: keys given as the window's own (`Name@picture[+pictures],...`, the names of `--keys`): each
   pressed before that frame of the window's flight (counted from 0) and let go so many frames later, through the
@@ -244,9 +254,43 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   in the window: exit 2.
 - `--renderer`, `--display-clock` and `--frame-times` without a flight in the window (with `--headless` or without a
   flight), `--fullscreen`, `--hidden-window` or `--size` with `--headless`: exit 2.
-- `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
+- `--version`: "Su-27 Flanker Reborn <version>" on the standard output, exit 0; nothing else is read or opened. The
+  number is the project's `VERSION` in the top `CMakeLists.txt`, the one place it is set: it is also in the log's first
+  line, the windows' titles ("Su-27 Flanker Reborn <version>: <file>"), the traces' and tracks' writer and the
+  program file's version resource (`build.md` "The program's resources on Windows").
+- `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the usage and the reason, exit 2.
 
-The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
+The log goes through the platform (`platform.md` "The console and the log"): on Windows to the error stream and the
+debugger; without a console into a file ("The start").
+
+## The start
+
+`reborn` alone (a double click), or with options that name no work, is a start by a person, who is asked for what is
+missing. A run is **nobody's** when an option names its work: `--play`, `--mission`, `--headless`, `--frames`,
+`--view`, `--capture`, `--hidden-window`, `--pictures`, `--help`, `--version`; also with the environment's
+`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box. What runs and where the game comes from is
+decided by `planStart` (`StartPlan`), without files or dialogs.
+
+1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its
+   subfolder `game`, when it holds the game; else, by a person's start, a message says what is needed and a folder
+   dialog asks for it. A run of nobody's takes the first three and only reads the setting.
+2. **Its check** (`--game` above). A folder that is not the game: a box with the reasons, as the log has them, and
+   what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
+   `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;
+   every other line stays byte for byte (`data::setGameFolderLine`). One given by `--game` is not kept.
+3. **The flights**: a file dialog for a mission or a track (`*.mis`, `*.trk`, any case), shown first in the game's
+   `MISSION` folder, later where the last one was chosen (within this run). The extension says flown or played; then
+   "A flight in the window" with the command line's options. After it the dialog comes again. A flight that ended with
+   an error: its reason in a box, then the dialog.
+
+A dialog cancelled, or "Quit", ends the program with 0. The process flies any number of flights: each opens and
+closes its own window, GL, sound and joystick; only the video stays on. The options of a flight in the window may be
+given to such a start (`reborn --renderer classic`); those that need `--mission` may not.
+
+**Without a console** (started from Explorer; `platform.md` "The console and the log") the log goes into `reborn.log`
+in the user's folder, this run's alone; the last run's is kept as `reborn.old.log`. A person's start that ends with
+an error, a wrong command line among them, says the log's last line in a message box, so the reason is always logged
+last. With a console it is only logged.
 
 ## A flight without a window
 
@@ -336,7 +380,7 @@ settings read ("The settings"), the trace's head kept for the end (the window's 
 `sim`'s `FlightRun` opened (`sim.md` "A flight in a window"), a `FlightPictures` that draws every picture while classic
 flat is shown (the classic renderer's world and the 2D overlay over it, as `--pictures` draws its frames; the scene,
 the time of day, the views and the overlay's list are made at every picture whatever is shown), then the window ("Su-27
-Flanker Reborn: <file>", 1280 x 720 or `--size`'s, resizable, the settings' samples, swap and fullscreen) with the frame presenter
+Flanker Reborn <version>: <file>", 1280 x 720 or `--size`'s, resizable, the settings' samples, swap and fullscreen) with the frame presenter
 and the modern renderer, which takes the picture's tables (`FSIM.LBB`'s) from the classic one. The log names the mode
 at the start, the display's refresh rate, the display clock (and its irregular refreshes), the samples and the
 window's pixels had. The loop parts the simulation's
@@ -452,7 +496,8 @@ case; read at the start of any window (the flight's, the viewer's, the main loop
 <path>: the settings' defaults") with its version (`settings-version = 2`) and every setting with a comment, each at
 its default **as a comment** (`# smooth = predict`): a setting the file does not set as a value takes the program's
 default, so a default changed later reaches every player who has not chosen otherwise; a value the player writes
-(removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version.
+(removing the `#`) is theirs and stays. The program writes the file only when it is missing or of an earlier version,
+and the one line `game` when a person chooses the game's folder ("The start").
 **A file of version 1** (no version line: written with every value, so the defaults of then were pinned, as `smooth =
 off` before `predict`) is upgraded once when read: the version's line and a note of the comments' meaning put first, each value that was a default of
 version 1 (today's defaults, and `smooth = off`) made the comment of today's default, every other line (the player's
@@ -491,6 +536,7 @@ they are.
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
+| `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
 
 ### The joystick
@@ -613,6 +659,8 @@ With `--view` the loop draws the page in place of the clear colour, and the keys
 Page Down the next, Left or Page Up the one before (both round), Home the first, End the last, Escape ends the
 program. Each page shown is logged ("Page n of N: <name>, <where from and what>") and named in the window's title.
 
+This window without a flight or a page (one colour) opens only with `--frames` and neither of them.
+
 Exit codes: 0 done, 1 the game, its data, the window, GL or a capture not had, 2 a wrong command line.
 
 ## The data viewer
@@ -652,9 +700,9 @@ The game folder is only read; a capture goes into the user's folder (`architectu
 
 ## Tests
 
-In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong-option` (must fail),
-`app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
-`--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
+In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-version` (exactly the one line), `app-wrong-option` (must fail),
+`app-no-game` (a folder without the game: both files named, "was not found"), `app-nothing` (nothing to run and nobody
+to ask), `app-view-no-game` (`--view` without the game), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps` (headless),
 `app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split` (`--clock-from` with `--split` passes it), `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
@@ -667,6 +715,11 @@ outside view's: `app-outside-wrong` (an `--outside-*` value out of its range), `
 the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`
 (`render-gl.md` "Tests"). Locally, with the CMake cache variable `REBORN_GAME_DIR` set to the game folder:
 
+- `app-window-start`: "The start" with its dialogs answered from a file and a hidden window: a folder without the
+  game refused, another kept in `reborn.ini` with every other line the same; a file that is no flight and one that is
+  not there; a mission flown twice and a track played in one process; the next start from the kept folder; a kept
+  folder that is the game's no more; cancels. The mission's flights, recorded, are the same byte for byte as one
+  flown in a process of its own, and so is its state trace after a track.
 - `app-play`: `AIR1.TRK` played 16 steps, its trace written ("ended by a step limit"); `app-play-missing`: a track
   that is not there. The reference flights run by `reborn` and compared: `app-sim-<flight>` (by `reborn-headless`:
   `sim-<flight>`; `verification.md` "The simulation's gate"). Their pictures written and compared: `app-frame-<flight>`

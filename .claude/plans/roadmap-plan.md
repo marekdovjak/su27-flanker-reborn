@@ -1538,10 +1538,12 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
 `FSIM.LBB`); the player's own SCE 1.5 game required, never shipped.
 
 1. **The version**: a number of the program's own (the window's title, `--version`, the log's first line, the trace's
-   head), set in one place by CMake.
+   head), set in one place by CMake. **Done** (2026-12-25): `--version`, the titles, the version resource of
+   `reborn.exe` (`app.md`, `build.md`).
 2. **A start without the console**: the game folder asked once in a folder dialog (SDL3's) when none is set, kept in
    `reborn.ini`; a mission or a track chosen in a file dialog when none is given (`*.MIS`, `*.TRK`), the stand-in for
-   M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.
+   M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log. **Done**
+   (2026-12-25): `app.md` "The start", `platform.md` "The console and the log"; `app-window-start`.
 3. **The classic picture filling the screen's height**. **Done** (2026-12-25): the setting `classic-size` (`height` the
    default, `whole` as before), scaled sharply in two passes (`render-classic.md` "The frame presenter").
 4. **The package**. **Done** (2026-12-25): `tools/package.sh` makes the zip (`reborn.exe` alone: SDL3 is linked in, no
@@ -1568,6 +1570,11 @@ classic flat (the whole height) and in the modern picture, compared.
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
+5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
+   make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
+   after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
+   seconds of the flight, not in frames, so that it falls at the same moment in both. The sketch does not show the
+   smooth motion: a few seconds of it are rendered in full quality beside the sketch.
 
 Done when Marek takes the videos and the description. What comes next is decided after it.
 

@@ -164,6 +164,14 @@ struct ProgramSettings
     // the original records a track only when its editor starts the flight so).
     bool record = false;
 
+    // The player's game folder (app.md "The start"): a path in UTF-8 that ends with a 0, the bytes after it 0; empty:
+    // none set.
+    static constexpr size_t kMaxGameFolder = 1024;
+    std::array<char, kMaxGameFolder> game{};
+    std::string_view gameFolder() const;
+    // False (and nothing set) for a path that does not fit.
+    bool setGameFolder(std::string_view folder);
+
     bool operator==(const ProgramSettings&) const = default;
 };
 
@@ -193,6 +201,11 @@ uint32_t programSettingsVersion(std::string_view text);
 // comments and lines that do not read stay. Its length (0 when it does not fit) and in `changed` the values made
 // comments.
 size_t upgradeProgramSettings(std::string_view text, std::span<char> out, size_t& changed);
+
+// A file's text with the game folder set (`game = <folder>`), every other line byte for byte: in place of the `game`
+// line in force (the last), else of the first comment of its default (`# game =`), else as a line at the end; the
+// line's end as the file's. Its length, 0 when it does not fit (the text, the folder and 16 bytes always do).
+size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out);
 
 std::string_view rendererSettingName(RendererSetting renderer);
 std::string_view smoothSettingName(SmoothSetting smooth);

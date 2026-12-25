@@ -79,8 +79,7 @@ bool sameRecord(const FrameTimeRecord& a, const FrameTimeRecord& b)
            a.sinceUs == b.sinceUs && a.missed == b.missed && a.mode == b.mode && a.switched == b.switched &&
            a.smooth == b.smooth && a.behindUs == b.behindUs && a.jumpMm == b.jumpMm &&
            a.jumpMilliDegrees == b.jumpMilliDegrees && a.groundUs == b.groundUs && a.buildUs == b.buildUs &&
-           a.objectsUs == b.objectsUs && a.passesUs == b.passesUs && a.overlayUs == b.overlayUs &&
-           a.models == b.models;
+           a.objectsUs == b.objectsUs && a.passesUs == b.passesUs && a.overlayUs == b.overlayUs && a.models == b.models;
 }
 
 } // namespace
@@ -738,4 +737,77 @@ TEST_CASE("program files: a picture written as a PNG and read back")
     CHECK(pngSize(0, 5) == 0);
     CHECK(writePng(std::span<const uint8_t>(rgb.data(), 10), width, height, png) == 0);
     delete pictures;
+}
+
+TEST_CASE("program settings: the game folder taken whole, without a default")
+{
+    std::array<ProgramSettingsProblem, 4> problems{};
+    std::array<char, kMaxProgramSettingsText> written{};
+    ProgramSettings settings;
+    CHECK(settings.gameFolder().empty());
+    // Spaces, a '#', a '=' and diacritics (UTF-8) stay; what stands around the value does not.
+    const std::string_view folder = "C:\\Hry #1\\Su-27 = let\xC3\xA1k\\Flanker";
+    CHECK(readProgramSettings("GAME =  C:\\Hry #1\\Su-27 = let\xC3\xA1k\\Flanker \t\r\nsmooth = off\n", settings,
+                              problems) == 0);
+    CHECK(settings.gameFolder() == folder);
+    CHECK(settings.smooth == SmoothSetting::Off);
+    // Written as a value and read back; without one the comment of its name.
+    size_t length = writeProgramSettings(settings, written);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(written.data(), length), "\ngame = C:\\Hry #1\\") == 1);
+    ProgramSettings again;
+    CHECK(readProgramSettings(std::string_view(written.data(), length), again, problems) == 0);
+    CHECK(again == settings);
+    length = writeProgramSettings(ProgramSettings{}, written);
+    CHECK(countOf(std::string_view(written.data(), length), "\n# game =\n") == 1);
+    // A shorter one over a longer one leaves nothing of it; an empty one and one too long are refused.
+    CHECK(readProgramSettings("game = D:\\S\n", settings, problems) == 0);
+    ProgramSettings brief;
+    CHECK(brief.setGameFolder("D:\\S"));
+    CHECK(settings.game == brief.game);
+    CHECK(readProgramSettings("game =\n", settings, problems) == 1);
+    CHECK(settings.gameFolder() == "D:\\S");
+    std::array<char, ProgramSettings::kMaxGameFolder> longest{};
+    for (char& c : longest)
+    {
+        c = 'x';
+    }
+    CHECK_FALSE(settings.setGameFolder(std::string_view(longest.data(), longest.size())));
+    CHECK(settings.setGameFolder(std::string_view(longest.data(), longest.size() - 1)));
+    CHECK(settings.gameFolder().size() == longest.size() - 1);
+    CHECK(writeProgramSettings(settings, written) != 0);
+    // An earlier version's file keeps it through the upgrade.
+    std::array<char, 2048> upgraded{};
+    size_t changed = 0;
+    length = upgradeProgramSettings("game = D:\\S #2\n", upgraded, changed);
+    CHECK(changed == 0);
+    CHECK(countOf(std::string_view(upgraded.data(), length), "\ngame = D:\\S #2\n") == 1);
+}
+
+TEST_CASE("program settings: the game folder's line written in place, the others kept")
+{
+    std::array<char, 256> out{};
+    const auto set = [&](std::string_view text)
+    { return std::string_view(out.data(), setGameFolderLine(text, "D:\\Hra", out)); };
+    // The default's comment, the line in force (the last), the end; the lines' ends as the file's.
+    CHECK(set("# a\r\n# game =\r\nlook  =flat\r\n") == "# a\r\ngame = D:\\Hra\r\nlook  =flat\r\n");
+    CHECK(set("game = A\n#game=\n game=B # b\nx") == "game = A\n#game=\ngame = D:\\Hra\nx");
+    CHECK(set("# game = E:\\Old\nlook = flat\n") == "# game = E:\\Old\nlook = flat\ngame = D:\\Hra\n");
+    CHECK(set("look = flat\r\n\r\nsmooth = off") == "look = flat\r\n\r\nsmooth = off\r\ngame = D:\\Hra\r\n");
+    CHECK(set("# game =") == "game = D:\\Hra");
+    CHECK(set("") == "game = D:\\Hra\n");
+    std::array<char, 8> small{};
+    CHECK(setGameFolderLine("look = flat\n", "D:\\Hra", small) == 0);
+    // The defaults' file: its comment replaced, nothing else.
+    std::array<char, kMaxProgramSettingsText> written{};
+    std::array<char, kMaxProgramSettingsText> kept{};
+    const std::string_view defaults(written.data(), writeProgramSettings(ProgramSettings{}, written));
+    const std::string_view result(kept.data(), setGameFolderLine(defaults, "D:\\Hra", kept));
+    CHECK(result.size() == defaults.size() + std::string_view("D:\\Hra").size() - 1);
+    ProgramSettings read;
+    std::array<ProgramSettingsProblem, 1> problems{};
+    CHECK(readProgramSettings(result, read, problems) == 0);
+    ProgramSettings expected;
+    CHECK(expected.setGameFolder("D:\\Hra"));
+    CHECK(read == expected);
 }

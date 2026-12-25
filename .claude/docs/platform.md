@@ -21,12 +21,15 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `startJoysticks`, `JoystickState`,
-  `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`,
-  `makeFolder`, `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
+  `stopJoysticks`, `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
+  `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
+  `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
 - `src/platform/sdl/WindowsClipboard.cpp` — the clipboard's picture on Windows (Win32, `windows.h` kept out of the
   backend's other file).
+- `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
+- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
 ## The interface
@@ -35,7 +38,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   UTF-8, on the phones the system's own start works; it calls `programMain(argc, argv)`, which the program defines,
   and quits SDL after it. `main` lives in the static library and the linker takes it from there.
 - **The header is portable**: `render/gl` includes it, so it uses only standard headers of the allow list.
-- **The log**: one line per call, UTF-8; SDL writes it to the console's error stream and the debugger on Windows.
+- **The log**: one line per call, UTF-8 ("The console and the log").
 - **The window**: one object per window with its GL context, made current, high pixel density, resizable unless
   asked otherwise. `WindowSettings` asks:
   - `context`: `Core33` (desktop OpenGL 3.3, core profile; the default) or `Es2` (OpenGL ES 2.0: on the desktop the
@@ -103,7 +106,7 @@ gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
 ## The joystick
 
 `startJoysticks` starts the system's joysticks (SDL's joystick subsystem; false with `lastError()` when there are
-none to be had); `joystickState` gives the first joystick connected as it is after the frame's events were polled:
+none to be had), `stopJoysticks` closes the one open and stops them (after each flight); `joystickState` gives the first joystick connected as it is after the frame's events were polled:
 opened when it comes (the first of SDL's list), closed when it goes, its name, its axes' count and the first eight
 axes (each -32768..32767: SDL scales the device's own range so), its buttons' count and the first 32 held as bits.
 The hat and a gamepad's own mapping (SDL's gamepad layer) are not used: a gamepad is read as the joystick it is.
@@ -131,6 +134,34 @@ formats at once: `CF_DIB` (a `BITMAPINFOHEADER`, 32 bits, `BI_RGB`, the bottom r
 and the registered format `PNG` (what browsers and editors prefer); another program holding the clipboard gets ten
 tries 10 ms apart. Elsewhere SDL's clipboard with `image/png`: SDL asks for the bytes when a program pastes, so the
 latest PNG stays kept.
+
+## The console and the log
+
+The program is a console program, so that a script has its output and its exit code, yet a double click shows no
+console: its manifest (`build.md` "The program's resources on Windows") says `consoleAllocationPolicy` `detached`,
+and Windows 11 24H2 and later make none. On an earlier Windows the entry point frees the console when this process is
+alone in it (`GetConsoleProcessList` says 1: Windows made it for the double click) and the error stream is that
+console; it may flash for a moment. Checked 2026-12-25 on Windows 11 build 26300 only, with a copy of the program
+whose manifest lacks the policy; not on an earlier Windows.
+
+`hasConsole()` says whether the error stream can be written: a console, a pipe or a file. On Windows the backend
+writes the log itself (SDL's own way attaches the program to its parent's console, and drops the lines of a redirected
+stream when there is no console): to the error stream (UTF-16 to a console, UTF-8 to a pipe or a file) and to the
+debugger; SDL's own messages go the same way. Without an error stream the lines wait in memory until `openLogFile`,
+then go into that file, each flushed as it is written. `lastLogLine()` is the program's last one (a failure's reason,
+for a message box).
+
+## The dialogs
+
+`askFolder`, `askFile` (filters, the folder shown first), `showMessage` and `askQuestion` (two buttons) wait for the
+person's answer; SDL shows the system's own. The path dialogs run on SDL's thread while the caller pumps the events;
+all events that came meanwhile are dropped, so that no key or closed window of a dialog reaches a flight. Traps:
+
+- The video must be on before the first dialog: SDL sets the process's DPI awareness then, and a dialog before it is
+  blurred on a scaled display.
+- The file dialog's folder needs a separator at its end (SDL splits the location at the last one, the rest is a file's
+  name); the shell takes only backslashes.
+- The answer comes from another thread: `SDL_GetError` is read there.
 
 ## The user's folder
 
