@@ -1577,6 +1577,11 @@ classic flat (the whole height) and in the modern picture, compared.
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
+5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
+   make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
+   after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
+   seconds of the flight, not in frames, so that it falls at the same moment in both. The sketch does not show the
+   smooth motion: a few seconds of it are rendered in full quality beside the sketch.
 
 Done when Marek takes the videos and the description. What comes next is decided after it.
 
