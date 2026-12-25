@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{5F94C697-50E1-5483-9472-C908D7AD1694}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools">
+      <UniqueIdentifier>{335CE9B4-D87D-53A2-AF52-3DD8630260BB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tools\video">
+      <UniqueIdentifier>{042FF0F1-4E2F-532F-B4A6-BA7D9C2C2768}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tools\video\VideoEncode.cpp">
+      <Filter>tools\video</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
+    </ClCompile>
+    <None Include="..\..\tools\video\CMakeLists.txt">
+      <Filter>tools\video</Filter>
+    </None>
+  </ItemGroup>
+</Project>

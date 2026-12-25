@@ -65,6 +65,9 @@ if(REBORN_BUILD_TOOLS)
   add_subdirectory(tools/frame-replay)
   add_subdirectory(tools/headless)
   add_subdirectory(tools/smooth-measure)
+  if(WIN32)
+    add_subdirectory(tools/video)
+  endif()
 endif()
 # On Symbian the headless simulation and the demo-track player are Symbian programs of their own (build.md "Building
 # for Symbian").

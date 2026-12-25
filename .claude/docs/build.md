@@ -5,7 +5,7 @@
 CMake builds this project's libraries, the executable `reborn` and the tests; on Windows with MSVC through a preset.
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
 `platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
-`tools/frame-replay`, `tools/headless` (`reborn-headless`) and `tools/smooth-measure`; the unit tests, the check of the includes, the programs' own tests and the reference flights run in
+`tools/frame-replay`, `tools/headless` (`reborn-headless`), `tools/smooth-measure` and on Windows `tools/video` (`video-encode`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
 `ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
@@ -61,6 +61,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   headless").
 - `tools/smooth-measure/CMakeLists.txt` — the desktop tool's target, on `render_modern`'s portable smooth motion
   (`verification.md` "Performance").
+- `tools/video/` — `video-encode`, a flight's video into an MP4, on Windows alone (`video.md` "The encoder").
 - `tools/symbian/headless/` — the headless simulation as a Symbian program, and `run-flights.sh`, the reference
   flights run by it in EKA2L1 or on a phone and compared here, the budget's flights timed ("Building for Symbian").
 - `tools/symbian/player/` — the demo-track player on Symbian (`player.md`); `tools/symbian/shared/` — the Symbian
@@ -110,7 +111,7 @@ about 30 s.
 
 Options: `REBORN_BUILD_APP` (default on: `platform`, the renderers, `app`, SDL3), `REBORN_BUILD_TESTS` (default on),
 `REBORN_BUILD_TOOLS` (default on: the desktop tools, `tools/trace-diff`, `tools/frame-diff`, `tools/frame-replay`,
-`tools/headless`, `tools/smooth-measure`),
+`tools/headless`, `tools/smooth-measure`, on Windows `tools/video`),
 `REBORN_WARNINGS_AS_ERRORS` (default off); `REBORN_GAME_DIR` (a path, default empty) names the game folder for the
 local tests that need it; `REBORN_TRACES_DIR` (a path, default empty) the folder of the reference traces, local
 material never committed (`verification.md` "The reference flights"; on the development machine
@@ -361,7 +362,8 @@ The script needs `python`, as `tools/vs/generate.py` does.
 - **The desktop tools** (`tools/<name>/`, each its folder and `CMakeLists.txt`, added by the top `CMakeLists.txt`
   with `REBORN_BUILD_TOOLS`) are programs, not libraries: they use the portable libraries (`trace-diff` and
   `frame-diff` use `data`, `frame-replay` `data` and `render_classic`, `reborn-headless` `sim`) and the whole standard library, never `platform` or SDL3, so they also build on Linux and
-  the Mac without the app. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
+  the Mac without the app. `video-encode` uses no library of this
+  project, only the system's Media Foundation, and is built on Windows alone. Not built for Symbian (the headless simulation there is `tools/symbian/headless/`, built
   with the Symbian toolchains: "Building for Symbian"). The check of the includes does not look at them.
 
 ## The compiler's settings

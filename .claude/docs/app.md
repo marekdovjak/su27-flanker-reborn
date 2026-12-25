@@ -47,6 +47,8 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/FrameTimesFile.h`, `src/app/FrameTimesFile.cpp` — `--frame-times` written, the GPU's time by timer queries.
 - `src/app/FlightAudio.h`, `src/app/FlightAudio.cpp` — the flight's sound: the platform's stream, the game's sounds
   and tables read, the style started from the settings ("The sound"; the sound itself: `audio.md`).
+- `src/app/FlightVideo.h`, `src/app/FlightVideo.cpp` — `--video`: the pictures and the sound written ("The flight's
+  video").
 - `src/app/Reports.h`, `src/app/Reports.cpp` — the report key's files written on a thread, logged, the modern
   picture copied to the clipboard.
 - `src/data/Png.h`, `src/data/Png.cpp` — a picture written as a PNG (portable; `pictures.md` "PNG").
@@ -82,6 +84,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
+       [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>] [--video-sound <file>]]
        [--mouse <script>] [--outside-<setting> <value>]                           (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--clock-from <trace>]
@@ -131,7 +134,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   window's key messages as a pressed key's would go (`sim.md` "The window's keys"; Alt's code as the right Ctrl); for
   the tests: a flight "flown by hand". `prtscn@picture` is the report key at that picture's refresh (the window's own
   name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too. Only in
-  the window.
+  the window. A moment in seconds, `Name@<s>s[+<s>s]` (`num4@43.5s+0.2s`; held 0.03 s without the second number), is by
+  the loop's clock from the flight's start instead: before the first frame at or after it. With `--display-clock` it
+  falls on the same frame each time, whatever the rate's pictures are written for.
 - `--mouse <script>`: the mouse's and the fingers' gestures given as the window's own events (`kind@picture[=values],...`),
   each before that frame of the window's flight (counted from 0), through the same handling as the system's events
   (so taken only while the outside view is shown and the mode's setting is on): `drag@n=dx/dy` the left button
@@ -233,7 +238,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   switches it).
 - `--display-clock <hz>` (a flight in the window; 1 to 1000, else exit 2): the loop's clock goes on by a refresh of
   that rate per picture, without waiting (the swap waits for nothing): a window flight at 60, 144 or 240 Hz runs as
-  fast as it draws and the same each time (the tests and the agents).
+  fast as it draws and the same each time (the tests and the agents): the clock starts at a constant (1 s), not at the
+  system's, so the frames fall on the same refreshes in every run.
+- `--video <file>`, `--video-from <s>`, `--video-to <s>`, `--video-every <n>`, `--video-sound <file>` (a flight in the
+  window with `--display-clock`, its refreshes regular; else exit 2): "The flight's video".
 - `--irregular-refreshes <seed>` (with `--display-clock`, else exit 2): each refresh of the display clock after an
   interval by chance (`core`'s `SimRandom` seeded with it, the program's own and not the simulation's): a quarter to
   three of the clock's refreshes, in quarters; the same each time with the same seed. For the independence tests:
@@ -607,6 +615,23 @@ the status line; the numpad turns them); the objects of the world (`render-class
 player's aircraft destroyed and nothing else in the world) the view draws nothing: the world stays black, and only
 Ctrl+Q (the player may no longer command: Escape does nothing) or closing the window ends the flight.
 
+### The flight's video
+
+`--video <file>` with `--display-clock <hz>` and `--video-to <s>`: the flight flown at that clock in a hidden window and
+each refresh's picture from `--video-from` (default 0) to `--video-to` (its own refresh not written) put into the file,
+however long it takes: a video of the display's own motion, no refresh missed. `--video-every <n>` (1 to 1000) writes
+every n-th of them alone: the flight, its frames and what the keys do stay those of the clock, so a sketch at
+60 Hz / 6 and a full video at 60 Hz show the same moments. The refreshes not written are not drawn. The picture is the
+mode's as F12 has it, drawn off the window: modern at `--size` (default 640 x 480), classic flat and classic smooth
+640 x 480; the size may not change in one file (F12 between modern and classic at another size ends the run with
+exit 1). The flight ends at `--video-to` or at its own end, whichever comes first.
+
+The file: a line `reborn-video 1 <width> <height> <hz>/<n>`, then the pictures, R, G, B, A, 8 bits each, the top row
+first, nothing between them. 2560 x 1440 at 60 Hz is about 0.9 GB a second. `--video-sound <file>`: the sound of the
+same time as a WAV (16 bits, one channel; 48,000 a second in the modern style, 11,025 in the original), by the same
+clock (`audio.md` "The sound recorded"), as long as the pictures. `tools/video` makes an MP4 of the two (`video.md`
+"The encoder"). The log at the end: "The video: <n> pictures of <w> x <h> into <file>; <n> samples of sound, ...".
+
 ### Flying it by hand
 
 From the build folder (`build\windows-msvc-x64`; `Release` flies smoothly, `Debug` may fall to slower levels), with
@@ -709,7 +734,8 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
 other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
-range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the sound's options: `app-sound-wrong`,
+range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the video's: `app-video-no-clock`, `app-video-no-end` (nothing
+between its times), `app-video-sound-alone` (its options without `--video`), the sound's options: `app-sound-wrong`,
 `app-sound-volume-range`, `app-sound-latency-range`, `app-sound-interpolation-wrong`, `app-sound-headless`; the
 outside view's: `app-outside-wrong` (an `--outside-*` value out of its range), `app-mouse-headless` (`--mouse` without
 the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no-optional`

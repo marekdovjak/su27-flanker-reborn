@@ -846,6 +846,20 @@ if(REBORN_BUILD_APP)
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --irregular-refreshes 7)
   set_tests_properties(app-irregular-refreshes-no-clock PROPERTIES
     PASS_REGULAR_EXPRESSION "--irregular-refreshes needs --display-clock")
+  # The flight's video: only of a flight in the window by the display clock, from a time to a later one.
+  add_test(NAME app-video-no-clock
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --video v.raw --video-to 2)
+  set_tests_properties(app-video-no-clock PROPERTIES
+    PASS_REGULAR_EXPRESSION "--video needs a flight in the window .* and --display-clock")
+  add_test(NAME app-video-no-end
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --display-clock 60 --video v.raw --video-from 2
+      --video-to 2)
+  set_tests_properties(app-video-no-end PROPERTIES
+    PASS_REGULAR_EXPRESSION "--video needs --video-to <seconds> after --video-from's")
+  add_test(NAME app-video-sound-alone
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --display-clock 60 --video-sound v.wav)
+  set_tests_properties(app-video-sound-alone PROPERTIES
+    PASS_REGULAR_EXPRESSION "--video-sound, --video-from, --video-to and --video-every need --video <file>")
   # The outside view by the mouse: its settings on the command line read as the settings file reads them; the mouse's
   # script and the settings only with a flight in the window.
   add_test(NAME app-outside-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --outside-turn 5)
@@ -1031,6 +1045,16 @@ if(REBORN_BUILD_APP)
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.
       include(${CMAKE_CURRENT_SOURCE_DIR}/app/IndependenceTests.cmake)
+      # The video its way "video" wrote, encoded (video.md "The encoder").
+      if(TARGET video-encode)
+        set(video ${CMAKE_CURRENT_BINARY_DIR}/window/independence)
+        add_test(NAME video-encode-flight COMMAND ${CMAKE_COMMAND} -DENCODE=$<TARGET_FILE:video-encode>
+          -DVIDEO=${video}.video -DSOUND=${video}.wav -DOUT=${video}.mp4
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/VideoEncodeTest.cmake)
+        set_tests_properties(app-window-independence-video PROPERTIES FIXTURES_SETUP flight-video)
+        set_tests_properties(video-encode-flight PROPERTIES FIXTURES_REQUIRED flight-video TIMEOUT 120
+          SKIP_REGULAR_EXPRESSION "Video encoding skipped:")
+      endif()
     endif()
 
     # A capture of a cockpit picture (a relative name: into the user's folder given) and of the start picture (a

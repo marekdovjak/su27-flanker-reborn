@@ -9,6 +9,7 @@
 #include "audio/OriginalSound.h"
 #include "audio/SampleRoutines.h"
 #include "audio/SoundBank.h"
+#include "audio/SoundRecording.h"
 #include "data/Sound.h"
 #include "sim/World.h"
 
@@ -737,4 +738,60 @@ TEST_CASE("flight sound: the world's state and its requests in order, the style'
     settings.style = SoundStyle::Off;
     CHECK(off.start(settings, testBank(), tables, none, *world));
     CHECK_FALSE(none.started);
+}
+
+TEST_CASE("the sound recorded: what waits is played by the caller's clock, silence where nothing waits")
+{
+    SoundRecording* recording = new SoundRecording;
+    REQUIRE(recording->start(SampleFormat::Float32, 48000));
+    CHECK(recording->rate() == 48000);
+    const std::array<float, 4> samples = {0.0f, 0.5f, -1.0f, 2.0f}; // the last over full scale
+    const std::span<const uint8_t> bytes(reinterpret_cast<const uint8_t*>(samples.data()), sizeof(samples));
+    recording->put(bytes);
+    CHECK(recording->queuedBytes() == 16);
+    std::array<int16_t, 3> first{};
+    recording->take(first);
+    CHECK(first[0] == 0);
+    CHECK(first[1] == 16384);
+    CHECK(first[2] == -32767);
+    CHECK(recording->queuedBytes() == 4);
+    recording->setGain(0.5f);
+    recording->put(bytes.subspan(4, 4));
+    std::array<int16_t, 4> rest = {1, 1, 1, 1};
+    recording->take(rest);
+    CHECK(rest[0] == 32767);
+    CHECK(rest[1] == 8192);
+    CHECK(rest[2] == 0); // nothing waits
+    CHECK(rest[3] == 0);
+    // More than its room dropped; the pause drops what waits.
+    for (size_t i = 0; i < SoundRecording::kRoom / 4 + 1; ++i)
+    {
+        recording->put(bytes);
+    }
+    CHECK(recording->queuedBytes() == 4 * SoundRecording::kRoom);
+    recording->clear();
+    CHECK(recording->queuedBytes() == 0);
+
+    // The original style's samples: 8 bits, 0x80 the silence.
+    recording->setGain(1.0f);
+    REQUIRE(recording->start(SampleFormat::Unsigned8, 11025));
+    const std::array<uint8_t, 3> old = {0x80, 0x00, 0xC0};
+    recording->put(old);
+    CHECK(recording->queuedBytes() == 3);
+    recording->take(first);
+    CHECK(first[0] == 0);
+    CHECK(first[1] == -32767);
+    CHECK(first[2] == 16384);
+    delete recording;
+}
+
+TEST_CASE("a WAV file's head")
+{
+    const std::array<uint8_t, kWaveHeadSize> head = waveHead(48000, 1000);
+    const std::array<uint8_t, kWaveHeadSize> expected = {
+        'R', 'I', 'F', 'F', 0xF4, 0x07, 0, 0, 'W', 'A', 'V', 'E',  //
+        'f', 'm', 't', ' ', 16,   0,    0, 0, 1,   0,   1,   0,    // PCM, one channel
+        0x80, 0xBB, 0, 0, 0x00, 0x77, 0x01, 0, 2, 0, 16, 0,        // 48,000 samples, 96,000 bytes a second
+        'd', 'a', 't', 'a', 0xD0, 0x07, 0, 0};                     //
+    CHECK(head == expected);
 }

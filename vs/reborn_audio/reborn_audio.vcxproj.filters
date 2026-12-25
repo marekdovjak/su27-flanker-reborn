@@ -42,6 +42,12 @@
     <ClCompile Include="..\..\src\audio\FlightSound.cpp">
       <Filter>src\audio</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\audio\SoundRecording.h">
+      <Filter>src\audio</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\audio\SoundRecording.cpp">
+      <Filter>src\audio</Filter>
+    </ClCompile>
     <None Include="..\..\src\audio\CMakeLists.txt">
       <Filter>src\audio</Filter>
     </None>

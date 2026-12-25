@@ -122,6 +122,8 @@
     <ClCompile Include="..\..\src\app\Reports.cpp" />
     <ClInclude Include="..\..\src\app\FlightAudio.h" />
     <ClCompile Include="..\..\src\app\FlightAudio.cpp" />
+    <ClInclude Include="..\..\src\app\FlightVideo.h" />
+    <ClCompile Include="..\..\src\app\FlightVideo.cpp" />
     <ClInclude Include="..\..\src\app\StartPlan.h" />
     <ClCompile Include="..\..\src\app\StartPlan.cpp" />
     <ClInclude Include="..\..\src\app\Dialogs.h" />

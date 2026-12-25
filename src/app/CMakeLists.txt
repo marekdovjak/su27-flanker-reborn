@@ -17,6 +17,7 @@ add_executable(reborn
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
   FlightAudio.h FlightAudio.cpp
+  FlightVideo.h FlightVideo.cpp
   StartPlan.h StartPlan.cpp
   Dialogs.h Dialogs.cpp
   Start.h Start.cpp

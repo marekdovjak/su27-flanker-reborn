@@ -1582,7 +1582,9 @@ picture change; only then the final video rendered, **with the flight's sound**.
    the ground at 1:56, as in the original (`verification.md`), which looks like a fault to a viewer.
 3. **Two videos of it**, not captured from the screen: each video frame drawn at its own exact time (60 a second, or
    as chosen), written to disk however long it takes, so nothing stutters and the two agree frame by frame; the sound
-   from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
+   from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace. **Done** (2026-12-25):
+   `reborn --video`, `tools/video` (`app.md` "The flight's video", `video.md` "The encoder"). The content is settled first
+   on a sketch of the modern picture alone, 11 shots and 4 in reserve (outside the repository); it waits for Marek.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
    **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is

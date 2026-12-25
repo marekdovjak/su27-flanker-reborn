@@ -49,6 +49,7 @@
     <Project Path="reborn-headless/reborn-headless.vcxproj" Id="af1702e6-275d-5980-a8ac-5dcd76d23dd6" />
     <Project Path="smooth-measure/smooth-measure.vcxproj" Id="1bf01c6c-8b97-5616-ae77-a531d1915a2b" />
     <Project Path="trace-diff/trace-diff.vcxproj" Id="ee6200b5-cb0a-5f1b-b0a4-7f2de42f6ca0" />
+    <Project Path="video-encode/video-encode.vcxproj" Id="507d2b5d-14a6-5a6e-b468-286c694eb0f0" />
   </Folder>
   <Folder Name="/third_party/">
     <Project Path="SDL3/SDL3.vcxproj" Id="36c3f9bd-b130-59ee-aa9d-4df0c1362f2e">

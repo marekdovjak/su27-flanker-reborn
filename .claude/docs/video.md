@@ -14,7 +14,10 @@ steps (`roadmap-plan.md`), the samples and the flights' pictures made from the g
 
 ## Key Files
 
-None yet.
+- `tools/video/VideoEncode.cpp`, `tools/video/CMakeLists.txt` — `video-encode` ("The encoder").
+- `tests/tools/VideoEncodeTest.cmake` — its test on a flight's own video.
+
+The pictures and the sound themselves: `src/app/FlightVideo.*` (`app.md` "The flight's video").
 
 ## What is better than the original
 
@@ -54,7 +57,25 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
 - `--keys` is refused with a track. Over a track: `--view` from its start (without the cockpit), or in the window
   `--press` (F1, F2, F3, F6, the numpad: `num4`, `num6`, `num8`, `num2`, `numstar` nearer, `numslash` farther) and
   `--mouse` at a picture's number.
-- A pressed key turns the outside view one step: a held key is written as presses one after another. F2 pressed in the
+- A pressed key turns the outside view one step; held longer it repeats as the keyboard does and turns quickly (1.5 s:
+  more than half a turn). A slow even turn is short presses one after another, about 0.3 s apart
+  (`num6@43s,num6@43.3s,...`): in modern the camera follows them evenly, classic shows its steps. F2 pressed in the
   outside view goes to the next aircraft; F1 first, then F2, returns to it.
 - Modern draws the same flight in a wider window, so a line moved across the two compares the same place only where
   both have the same scale: classic flat's picture at the window's height, in its middle.
+- The brake parachute has no sound (`snd08.snd` is not in SCE 1.5) and the sound is the same in every view
+  (`audio.md`), so nothing more is heard outside than in the cockpit.
+- The top mirror is seen in F1 only with the view turned up a step (`num8`); the side ones straight ahead too.
+
+## The encoder
+
+`video-encode <out.mp4> <pictures> <sound.wav> <kbit/s>` (`tools/video`, Windows alone): the two files of `app.md` "The
+flight's video" into an MP4 with H.264 (High profile, BT.709, 100 to 200,000 kbit/s) and AAC (stereo of the one channel,
+192 kbit/s), by the encoders of Windows itself (Media Foundation): nothing to install. The size must be even; the
+sound 44,100 or 48,000 a second (the modern style). It prints the pictures and the seconds of both.
+
+- The index (`moov`) is at the file's end: asking Media Foundation for it at the start failed here (access denied at the
+  end of the writing). Players and YouTube take it so.
+- **Measured** 2026-12-25 (this PC): 214 s of 640 x 360 at 10 a second and 650 kbit/s, 22.5 MB; read back by Media
+  Foundation's own decoder: the same pictures at the cuts, the sound's length the pictures' within 0.02 s.
+- `ctest`: `video-encode-flight`, on what `app-window-independence-video` wrote.

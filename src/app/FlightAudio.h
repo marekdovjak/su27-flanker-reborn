@@ -7,9 +7,14 @@
 #include "app/Flight.h"
 #include "audio/FlightSound.h"
 #include "audio/SoundBank.h"
+#include "audio/SoundRecording.h"
 #include "data/ProgramSettings.h"
 #include "data/Sound.h"
 #include "platform/Platform.h"
+
+#include <cstdint>
+#include <memory>
+#include <span>
 
 namespace reborn::sim
 {
@@ -36,6 +41,10 @@ public:
     void resume();
     void stop();
 
+    // --video: the sound goes into a recording, no device is opened; the samples played next, silence without a sound.
+    void takeRecorded(std::span<int16_t> out);
+    uint32_t recordingRate() const;
+
 private:
     // The platform's stream as audio's output.
     class Output final : public audio::SoundOutput
@@ -51,6 +60,7 @@ private:
     };
 
     Output output_;
+    std::unique_ptr<audio::SoundRecording> recording_; // --video's
     audio::SoundBank bank_;
     data::SoundTables tables_;
     audio::FlightSound sound_;
