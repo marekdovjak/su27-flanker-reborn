@@ -122,6 +122,10 @@
     <ClCompile Include="..\..\src\app\Reports.cpp" />
     <ClInclude Include="..\..\src\app\FlightAudio.h" />
     <ClCompile Include="..\..\src\app\FlightAudio.cpp" />
+    <ResourceCompile Include="..\..\src\app\windows\reborn.rc">
+      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">WIN32;_DEBUG;REBORN_VERSION="0.1.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=1;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|x64'">WIN32;REBORN_VERSION="0.1.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=1;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\src\app\CMakeLists.txt" />
   </ItemGroup>

@@ -704,6 +704,8 @@ endif()
 if(REBORN_BUILD_APP)
   add_test(NAME app-help COMMAND reborn --help)
   set_tests_properties(app-help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: reborn")
+  add_test(NAME app-version COMMAND reborn --version)
+  set_tests_properties(app-version PROPERTIES PASS_REGULAR_EXPRESSION "^Su-27 Flanker Reborn ${PROJECT_VERSION}[\r\n]+$")
   add_test(NAME app-wrong-option COMMAND reborn --no-such-option)
   set_tests_properties(app-wrong-option PROPERTIES WILL_FAIL TRUE)
   # A folder without the game: a clear message, no window, exit 1.

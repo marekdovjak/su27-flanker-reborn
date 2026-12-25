@@ -56,7 +56,7 @@ void showPage(const Viewer& viewer, reborn::render::classic::FramePresenter& pre
     presenter.setPalette(page.palette);
     logf("Page %d of %d: %s, %s", viewer.page + 1, static_cast<int>(viewer.pages.pages.size()), page.name.c_str(),
          page.description.c_str());
-    const std::string title = "Su-27 Flanker Reborn: " + page.name;
+    const std::string title = "Su-27 Flanker Reborn " REBORN_VERSION ": " + page.name;
     window.setTitle(title.c_str());
 }
 
@@ -95,7 +95,7 @@ int run(const reborn::app::Options& options, Viewer* viewer)
     app::Display display;
     platform::WindowSettings settings;
     settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
-    settings.title = "Su-27 Flanker Reborn";
+    settings.title = "Su-27 Flanker Reborn " REBORN_VERSION;
     settings.hidden = options.frames == 0 || options.hiddenWindow;
     if (options.windowWidth != 0)
     {
@@ -242,6 +242,11 @@ int reborn::platform::programMain(int argc, char** argv)
     if (options.help)
     {
         std::fputs(app::usage(), stdout);
+        return kExitOk;
+    }
+    if (options.version)
+    {
+        std::puts("Su-27 Flanker Reborn " REBORN_VERSION);
         return kExitOk;
     }
 

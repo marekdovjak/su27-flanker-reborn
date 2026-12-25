@@ -238,6 +238,18 @@ def map_masm_flags(fragments):
     return settings
 
 
+def map_resource_flags(fragments):
+    """The resource compiler's flags: only defines, which it gives back."""
+    defines = []
+    for fragment in fragments:
+        for token in fragment.split():
+            if token[:2] in ("-D", "/D") and len(token) > 2:
+                defines.append(token[2:])
+            else:
+                raise GenerateError(f"a resource compiler's flag the generator does not know: {token}")
+    return defines
+
+
 def map_link(link, platform):
     """The link line -> (Link settings, properties, system libraries, CMake target libraries)."""
     settings = {"GenerateDebugInformation": "false", "SubSystem": "Console"}
@@ -261,6 +273,8 @@ def map_link(link, platform):
                     properties["LinkIncremental"] = "true"
                 elif lower == "/incremental:no":
                     properties["LinkIncremental"] = "false"
+                elif lower == "/largeaddressaware":
+                    settings["LargeAddressAware"] = "true"
                 elif lower == "/subsystem:console":
                     settings["SubSystem"] = "Console"
                 elif lower == "/subsystem:windows":
@@ -367,7 +381,7 @@ def target_settings(t):
     for (config, platform), target in t.builds.items():
         paths = t.paths[platform]
         cxx = [g for g in target.get("compileGroups", []) if g["language"] == "CXX"]
-        others = [g for g in target.get("compileGroups", []) if g["language"] not in ("CXX", "ASM_MASM")]
+        others = [g for g in target.get("compileGroups", []) if g["language"] not in ("CXX", "ASM_MASM", "RC")]
         if others:
             raise GenerateError(f"{t.name}: sources of a language the generator does not know: {others[0]['language']}")
         if not cxx:
@@ -395,12 +409,20 @@ def target_settings(t):
                 fragments_asm = [x["fragment"] for x in g.get("compileCommandFragments", [])]
                 for index in g["sourceIndexes"]:
                     masm[target["sources"][index]["path"]] = map_masm_flags(fragments_asm)
+        resources = {}
+        for g in target.get("compileGroups", []):
+            if g["language"] == "RC":
+                fragments_rc = [x["fragment"] for x in g.get("compileCommandFragments", [])]
+                for index in g["sourceIndexes"]:
+                    resources[target["sources"][index]["path"]] = (map_resource_flags(fragments_rc)
+                                                                   + [x["define"] for x in g.get("defines", [])])
         result[(config, platform)] = {
             "settings": settings,
             "defines": flag_defines + common,
             "includes": include_props,
             "per_source": per_source,
             "masm": masm,
+            "resources": resources,
         }
     return result
 
@@ -441,6 +463,10 @@ def item_kind(path):
         return "ClInclude"
     if suffix == ".asm":
         return "MASM"
+    if suffix == ".rc":
+        return "ResourceCompile"
+    if suffix == ".manifest":
+        return "Manifest"
     return "None"
 
 
@@ -594,7 +620,7 @@ def write_target(t, targets, written):
         kind = item_kind(path)
         children = []
         for platform in platforms:
-            if platform not in built[path] and kind in ("ClCompile", "MASM", "None"):
+            if platform not in built[path] and kind in ("ClCompile", "MASM", "ResourceCompile", "Manifest", "None"):
                 children.append(f"      <ExcludedFromBuild Condition=\"'$(Platform)'=='{platform}'\">true"
                                 f"</ExcludedFromBuild>")
         if kind == "ClCompile":
@@ -625,6 +651,14 @@ def write_target(t, targets, written):
                     s = settings.get((config, platform))
                     for key, value in (s["masm"].get(path, {}) if s else {}).items():
                         children.append(f"      <{key} Condition=\"{condition(config, platform)}\">{value}</{key}>")
+        if kind == "ResourceCompile":
+            for config in configs:
+                for platform in sorted(built[path]):
+                    s = settings.get((config, platform))
+                    defines = s["resources"].get(path, []) if s else []
+                    children.append(f"      <PreprocessorDefinitions Condition=\"{condition(config, platform)}\">"
+                                    f"{xml_escape(';'.join(defines))};%(PreprocessorDefinitions)"
+                                    f"</PreprocessorDefinitions>")
         include = relative_from_project(path)
         if children:
             lines.append(f'    <{kind} Include="{include}">')

@@ -1538,7 +1538,8 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
 `FSIM.LBB`); the player's own SCE 1.5 game required, never shipped.
 
 1. **The version**: a number of the program's own (the window's title, `--version`, the log's first line, the trace's
-   head), set in one place by CMake.
+   head), set in one place by CMake. **Done** (2026-12-25): `--version`, the titles, the version resource of
+   `reborn.exe` (`app.md`, `build.md`).
 2. **A start without the console**: the game folder asked once in a folder dialog (SDL3's) when none is set, kept in
    `reborn.ini`; a mission or a track chosen in a file dialog when none is given (`*.MIS`, `*.TRK`), the stand-in for
    M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.

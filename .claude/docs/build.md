@@ -29,6 +29,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
 - `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
+- `src/app/windows/reborn.rc` — `reborn.exe`'s version resource ("The program's resources on Windows").
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
@@ -134,7 +135,7 @@ it is relative; nothing of a machine is in it.
   lines (Debug and Release are VS's default); the solution's x86 picks a project's Win32 by itself, so a project
   with Win32 is a single `<Project ... />` line, and a project with only x64 has `<Platform Project="x64" />` and
   `<Build Solution="*|x86" Project="false" />`. The header comment stays (VS keeps it); CRLF, no BOM.
-- **What it maps**: the compiler's settings of each configuration and platform (Debug and Release; x64 from the x64
+- **What it maps**: the resource script with its defines (`ResourceCompile`), the compiler's settings of each configuration and platform (Debug and Release; x64 from the x64
   preset, Win32 from the x86 one), the defines of single sources (the game tests'), the include folders
   (`$(RebornRoot)...`, `$(RebornThirdPartyDir)...`), MASM per platform (`X86Cpu.asm` x64, `OriginalCall.asm` Win32
   with `/safeseh`), the system libraries of the link line, and project references from CMake's dependencies (an
@@ -356,6 +357,15 @@ only (MASM would take MSVC's C++ options as errors):
 - **x86's programs address 4 GB** (`/LARGEADDRESSAWARE`, MSVC's 32-bit executables): the tools read a trace whole
   (up to about 1 GB since M6g step 8, `verification.md` "M6g's survey"), `trace-diff` two of them, which 2 GB do not
   hold.
+
+## The program's resources on Windows
+
+`src/app/CMakeLists.txt` adds them to `reborn` on Windows only:
+
+- **The version** (`src/app/windows/reborn.rc`, a `VERSIONINFO`): what Explorer's Properties and the task manager show:
+  the product, the version, the copyright by the `LICENSE`'s holder. The numbers come as defines
+  (`REBORN_VERSION_MAJOR`, `_MINOR`, `_PATCH`) from `project(... VERSION ...)`, the one place the version is set; the
+  same number is `REBORN_VERSION` in the code (`app.md` "The command line", `--version`).
 
 ## The third-party code
 

@@ -495,7 +495,7 @@ int runWindowFlight(const Options& options)
     {
         platform::WindowSettings window;
         window.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
-        const std::string title = "Su-27 Flanker Reborn: " + flightName;
+        const std::string title = "Su-27 Flanker Reborn " REBORN_VERSION ": " + flightName;
         window.title = title.c_str();
         window.samples = static_cast<int32_t>(settings.antialiasing);
         window.fullscreen = settings.fullscreen;

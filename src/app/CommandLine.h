@@ -14,6 +14,7 @@ struct Options
     std::string gameFolder; // --game <folder>; empty: none given
     int64_t frames = -1;    // --frames <n>: ends after n pictures (a flight's frames); -1: until it is closed
     bool help = false;      // --help, -h
+    bool version = false;   // --version: one line, nothing else read or opened
     bool view = false;      // --view [<file>]: the data viewer
     std::string viewFile;   // the page it starts at; empty: the first
     std::string capture;    // --capture <file>: the page shown first written as BMP; empty: none

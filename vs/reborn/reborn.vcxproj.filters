@@ -10,6 +10,9 @@
     <Filter Include="src\app">
       <UniqueIdentifier>{308809E4-6E8C-52B3-A8CD-C6B652A8C70C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\app\windows">
+      <UniqueIdentifier>{88336137-C2D1-50FB-8231-3DD2C2CDD455}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\app\Main.cpp">
@@ -105,6 +108,9 @@
     <ClCompile Include="..\..\src\app\FlightAudio.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ResourceCompile Include="..\..\src\app\windows\reborn.rc">
+      <Filter>src\app\windows</Filter>
+    </ResourceCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
     </ClCompile>

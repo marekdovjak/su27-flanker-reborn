@@ -242,6 +242,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   in the window: exit 2.
 - `--renderer`, `--display-clock` and `--frame-times` without a flight in the window (with `--headless` or without a
   flight), `--fullscreen`, `--hidden-window` or `--size` with `--headless`: exit 2.
+- `--version`: "Su-27 Flanker Reborn <version>" on the standard output, exit 0; nothing else is read or opened. The
+  number is the project's `VERSION` in the top `CMakeLists.txt`, the one place it is set: it is also in the log's first
+  line, the windows' titles ("Su-27 Flanker Reborn <version>: <file>"), the traces' and tracks' writer and the
+  program file's version resource (`build.md` "The program's resources on Windows").
 - `--help`, `-h`: the usage, exit 0. A wrong option or a missing value: the reason and the usage, exit 2.
 
 The log goes through the platform (`platform.md`): on Windows to the console's error stream and the debugger.
@@ -334,7 +338,7 @@ settings read ("The settings"), the trace's head kept for the end (the window's 
 `sim`'s `FlightRun` opened (`sim.md` "A flight in a window"), a `FlightPictures` that draws every picture while classic
 flat is shown (the classic renderer's world and the 2D overlay over it, as `--pictures` draws its frames; the scene,
 the time of day, the views and the overlay's list are made at every picture whatever is shown), then the window ("Su-27
-Flanker Reborn: <file>", 1280 x 720 or `--size`'s, resizable, the settings' samples, swap and fullscreen) with the frame presenter
+Flanker Reborn <version>: <file>", 1280 x 720 or `--size`'s, resizable, the settings' samples, swap and fullscreen) with the frame presenter
 and the modern renderer, which takes the picture's tables (`FSIM.LBB`'s) from the classic one. The log names the mode
 at the start, the display's refresh rate, the display clock (and its irregular refreshes), the samples and the
 window's pixels had. The loop parts the simulation's
@@ -649,7 +653,7 @@ The game folder is only read; a capture goes into the user's folder (`architectu
 
 ## Tests
 
-In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-wrong-option` (must fail),
+In `ctest` (`tests/CMakeLists.txt`), none opens a window: `app-help`, `app-version` (exactly the one line), `app-wrong-option` (must fail),
 `app-no-game` (a folder without the game: both files named, "was not found"), `app-view-no-game` (`--view` without
 `--game`), `app-capture-no-view` (`--capture` without `--view`), `app-capture-no-file` (`--capture` without its
 file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-debriefing-no-flight`, `app-mission-no-steps` (headless),

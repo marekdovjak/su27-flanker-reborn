@@ -31,6 +31,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.help = true;
         }
+        else if (argument == "--version")
+        {
+            options.version = true;
+        }
         else if (argument == "--game")
         {
             std::string_view folder;
@@ -409,6 +413,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             return false;
         }
     }
+    if (options.help || options.version)
+    {
+        return true;
+    }
     if (options.view && options.gameFolder.empty())
     {
         error = "--view needs the game: --game <folder>";
@@ -686,6 +694,7 @@ const char* usage()
            "  --outside-farthest <percent>, --outside-ease <ms>  the outside view by the mouse and touch\n"
            "                    (above the settings' values of the same names)\n"
            "  The settings: reborn.ini in the user's folder (made with its defaults when missing)\n"
+           "  --version         the program's version\n"
            "  --help, -h        this text\n";
 }
 
