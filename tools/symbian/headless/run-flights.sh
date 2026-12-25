@@ -4,26 +4,31 @@
 # traces brought back and compared here with the references (tests/tools/SimFlight.cmake, the steps tests/tracks/
 # names), the slowest step of each flight reported (verification.md "Performance"). The flights: every one of
 # tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
-# them, are left out) and a few short ones of M6g's survey (tests/tracks/survey/: its whole is the desktop's), a track flown only one step past its gate (its `until`: the trace stays small). Then the flights of
-# pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\;
-# the steps asked for as the desktop's tests ask, by the same tests/tools/FramesUntil.cmake) and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
-# verification.md "Determinism across builds"), the world's and the overlay's drawing timed. Then the budget's flights:
-# the New missions' TB_VS_MB tracks (736 units, about 120,000 steps each) played whole without a trace, their steps
-# timed (verification.md "Performance"). Then the joystick's flight (tests/joystick/T_FREEF.txt: T_FREEF.MIS by a
-# joystick's script and Ctrl+C) and its trace compared with Windows x64 Release's of joystick-flight, byte for byte
-# (trace-diff: every field at every step). In WSL or on Linux.
+# them, are left out) and a few short ones of M6g's survey (tests/tracks/survey/: its whole is the desktop's), a track
+# flown only one step past its gate (its `until`: the trace stays small). Then the flights of pictures (tests/frames/:
+# the classic renderer's frames at the reference frames' steps, written under Test\Pictures\; the steps asked for as
+# the desktop's tests ask, by the same tests/tools/FramesUntil.cmake) and their digests compared with another build's,
+# by default Windows x64 Release's (tools/compare-pictures.sh, verification.md "Determinism across builds"), the
+# world's and the overlay's drawing timed. Then the budget's flights: the New missions' TB_VS_MB tracks (736 units,
+# about 120,000 steps each) played whole without a trace, their steps timed (verification.md "Performance"). Then the
+# joystick's flight (tests/joystick/T_FREEF.txt: T_FREEF.MIS by a joystick's script and Ctrl+C) and its trace compared
+# with Windows x64 Release's of joystick-flight, byte for byte (trace-diff: every field at every step). In WSL or on
+# Linux.
 #   run-flights.sh emulator TAG               TAG gcc14 or clang: build/symbian/reborn_headless_TAG.sisx in EKA2L1
 #   run-flights.sh phone HOST:PORT NAME [TAG ...]
 #                                             on a phone through CODA (both builds unless tags are given)
 # Needs REBORN_GAME_DIR (the game folder), REBORN_TRACES_DIR (the references) and trace-diff built for this machine
-# (REBORN_TRACE_DIFF, else the Linux GCC build's; frame-diff of the same build). Results: build/headless/<emulator|NAME>/<tag>/ (the program's log
-# reborn-headless-<tag>.txt, Traces/, Pictures/: in the emulator the frames, from a phone their manifests and digests).
-# REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, survey/NAME or live/NAME of its folders; default as above, - none); REBORN_PICTURES=0 leaves the
-# pictures out (so does a missing frames/ in the references), REBORN_BUDGET=0 the budget's flights (so do the tracks
-# missing from the game folder), REBORN_JOYSTICK=0 the joystick's flight (so does its base trace missing:
-# REBORN_JOYSTICK_BASE, else the Windows x64 build's tests/joystick/joystick.trace). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else the
-# Windows x64 build's tests/frames/Release. REBORN_PHONE_QUIET: the seconds a phone is asked nothing after the start
-# (default 15; CODA's questions stall the phone for about 16 ms, which shows as the slowest step of a longer run).
+# (REBORN_TRACE_DIFF, else the Linux GCC build's; frame-diff of the same build). Results:
+# build/headless/<emulator|NAME>/<tag>/ (the program's log reborn-headless-<tag>.txt, Traces/, Pictures/: in the
+# emulator the frames, from a phone their manifests and digests).
+# REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, survey/NAME or live/NAME of its folders; default as
+# above, - none); REBORN_PICTURES=0 leaves the pictures out (so does a missing frames/ in the references),
+# REBORN_BUDGET=0 the budget's flights (so do the tracks missing from the game folder), REBORN_JOYSTICK=0 the
+# joystick's flight (so does its base trace missing: REBORN_JOYSTICK_BASE, else the Windows x64 build's
+# tests/joystick/joystick.trace). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else
+# the Windows x64 build's tests/frames/Release. REBORN_PHONE_QUIET: the seconds a phone is asked nothing after the
+# start (default 15; CODA's questions stall the phone for about 16 ms, which shows as the slowest step of a longer
+# run).
 # Ends with 1 unless every flight of every build ran and equals its reference (and its pictures the base's), and every
 # budget flight played to its track's end.
 # Only E:\Data\Su27FlankerReborn\ is written on the drive: Game\ (only the files the flights need, put when missing or

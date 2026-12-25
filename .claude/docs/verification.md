@@ -1370,6 +1370,19 @@ the same byte for byte as Windows x64 Release's (GCC, Clang, A, B), the seven `T
 on A and B. Classic smooth's picture itself is drawn only with a window (Windows; Symbian's with M8). Not yet run: the
 Mac (off), the phones.
 
+The mirrors, the clock's and map's views, the ground radar's point at the recording's own pictures and M6g's survey
+and live flights too (M6e steps 10 and 11, M6g step 11). On Symbian the flights are asked for as the desktop's tests
+ask since 2026-12-25: `run-flights.sh` makes the pictures' steps with the same `FramesUntil.cmake`, the program takes
+`--mirrors`, and a flight of `--clock-from @reference` gets a small trace with the reference's `time.ms` and
+`pictures` alone (before, the mirrors' and the clock's frames, two of `AIR6`'s and `T_DSHIP`'s point differed on both
+builds). **Verified** 2026-12-25: the whole ctest (590 tests: the reference flights, the survey, the live missions, the
+pictures against the ratchet) with Apple Clang on the Mac (arm64), GCC and Clang on Linux; `run-flights.sh`'s flights
+(four short ones of the survey among them, `T_DSHIP` whole) with A and B in EKA2L1; the 1,203 frames of the 28 flights
+of pictures and the joystick's flight the same byte for byte as Windows x64 Release's on every one of them; the seven
+`TB_VS_MB` tracks played to their ends on A and B.
+The E7 with A and B: the unit tests (545 cases, no failure). Not yet run: its flights and pictures (its WLAN dropped
+each time), the 808.
+
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
 **Verified** 2026-12-21 (M5 step 12): MSVC x64 Debug and Release, GCC and Clang on Linux, Apple Clang on the Mac
