@@ -8,10 +8,10 @@
 # needles' and glyphs' edges are antialiased here and not in classic.
 # M6e step 9 (2026-12-25): the pictures whose overlay is the status line alone have their own ratchets (status,
 # status-average), so overlay and overlay-average hold the cockpit's only: 98.85 lowest and 99.03 on average in 7
-# pictures, the status line 94.77 and 95.24 in 11.
+# pictures, the status line 94.77 and 95.24 in 11 (the two averages together keep the 96.7 of both kinds before).
 agree 88.6
 average 94.5
 overlay 98.8
-overlay-average 99.0
+overlay-average 99.02
 status 94.7
-status-average 95.2
+status-average 95.23

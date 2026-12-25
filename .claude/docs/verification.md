@@ -936,7 +936,7 @@ new names. Two flights have both kinds, each measured:
 
 | Flight | Before (both kinds together) | The other overlays | The status line | The ratchets |
 |---|---|---|---|---|
-| `AIR1` | 94.7, 96.7 | 98.85 %, 99.03 % (7 pictures) | 94.77 %, 95.24 % (11) | 98.8, 99.0; 94.7, 95.2 |
+| `AIR1` | 94.7, 96.7 | 98.85 %, 99.03 % (7 pictures) | 94.77 %, 95.24 % (11) | 98.8, 99.02; 94.7, 95.23 |
 | `S_LEAD_LIVE-outside` | 93.7, 94.0 | 93.81 %, 93.97 % (19, the radio's boxes) | 94.59 %, 94.79 % (5) | 93.75, 93.95; 94.5, 94.75 |
 
 **Errors of the modern renderer that the later pictures showed, fixed** (`render-modern.md`):
