@@ -264,8 +264,9 @@ with M8.
   (`REBORN_BUDGET=0` leaves them out; so does a game folder without them). Then the joystick's flight
   (`tests/joystick/T_FREEF.txt`, as `joystick-flight` flies it on the desktop), its `Traces\joystick.trace` compared
   with Windows x64 Release's (`REBORN_JOYSTICK_BASE`, else `build/windows-msvc-x64/tests/joystick/joystick.trace`) by
-  `trace-diff`; `REBORN_JOYSTICK=0` leaves it out, and so does a missing base. The run's limit: 1,800 s (EKA2L1 and the
-  phone). On a phone CODA is asked nothing for the first `REBORN_PHONE_QUIET` seconds (15), then every 10 s; each
+  `trace-diff`; `REBORN_JOYSTICK=0` leaves it out, and so does a missing base. The run's limit: 1,800 s in EKA2L1,
+  `REBORN_PHONE_TIMEOUT` on a phone (3,600 s; 15 flights with all the pictures take the E7 more than half an hour); a
+  log without `headless.end=ok` is reported with the number of flights it holds. On a phone CODA is asked nothing for the first `REBORN_PHONE_QUIET` seconds (15), then every 10 s; each
   question stalls the phone for about 16 ms, which a longer run shows as its slowest step: for the budget measure the
   budget's flights alone (`REBORN_FLIGHTS=- REBORN_PICTURES=0`) with a quiet time longer than the run (420 s on the
   808, under 250 s each build), under another NAME so the full run's results stay. Ends with 1 unless every flight of every build ran and equals its reference, every picture the base's, and

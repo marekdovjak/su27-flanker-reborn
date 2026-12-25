@@ -1381,8 +1381,9 @@ pictures against the ratchet) with Apple Clang on the Mac (arm64), GCC and Clang
 (four short ones of the survey among them, `T_DSHIP` whole) with A and B in EKA2L1; the 1,203 frames of the 28 flights
 of pictures and the joystick's flight the same byte for byte as Windows x64 Release's on every one of them; the seven
 `TB_VS_MB` tracks played to their ends on A and B.
-The E7 with A and B: the unit tests (545 cases, no failure). Not yet run: its flights and pictures (its WLAN dropped
-each time), the 808.
+The E7 with A and B: the unit tests (545 cases, no failure), and over USB (`architecture.md` "Running on the phone
+without hands: CODA"; B's run was started over WLAN and fetched over USB) 15 flights (`T_DSHIP` and the long ones left
+out), the joystick's flight and the 28 flights of pictures (by their digests), all the same. Not yet run: the 808.
 
 The modern renderer's parts without GL (`render-modern.md` "Tests") are float math of this program's own, not the
 original's: no build is compared with another byte for byte; each build runs their tests within the tests' bounds.
@@ -1518,6 +1519,21 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   9.5 MB for the reference flights, 10.4 to 11.0 MB for the `TB_VS_MB` tracks (the stores beside the world: ground
   units, AI aircraft, trails), with the pictures about 25 MB: far below the thread's 64 MB. In EKA2L1 the same flights
   run and agree too; its times are its host's, with pauses of up to 0.5 s: not a measure of the phones.
+- **The E7 measured** 2026-12-25 (`run-flights.sh`, one run of each build, CODA asking every 10 s; during B's also
+  files copied, so its slowest steps say little). The flights without pictures, in ms:
+
+  | Flight (steps flown) | A: slowest, average | B: slowest, average |
+  |---|---|---|
+  | `KVOTCHUR_TURNS` (3,200) | 25.9, 0.88 | 5.1, 1.26 |
+  | `AIR6_ROUTE` (3,200) | 4.6, 0.32 | 2.3, 0.41 |
+  | `T_A2A` (765) | 6.2, 0.19 | 5.8, 0.18 |
+  | `ROCKETS` (1,061) | 5.6, 0.16 | 4.2, 0.12 |
+  | the other 11 | at most 3.7, 0.03 to 0.14 | at most 2.9, 0.03 to 0.13 |
+
+  `KVOTCHUR_TURNS` flown three times in A's run (twice more with pictures) has its slowest step, 26 ms each time, in
+  three different steps (1,054, 2,321, 2,637): a stall of the phone, as CODA's questions make, rather than the
+  simulation (a guess: a run without questions, `REBORN_PHONE_QUIET`, is not done). It is over the budget of 15.6 ms.
+  The heap at most 30.7 MB, with pictures.
 - **M6b step 11, `T_DSHIP` measured** 2026-12-23 (no phone: the E7 and the 808 to come) by the headless program's
   `--time`: the whole track (26,206 steps; the AWACS, ten aircraft's air combat, two ships) on this PC in 0.13 s, on
   average 0.005 ms a step, its slowest 0.49 to 0.72 ms, in step 3,905 with MSVC x64 Release (three runs) and Clang on

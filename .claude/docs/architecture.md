@@ -324,6 +324,8 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
     version (`4.0.23:app`), stays silent to the same ping under the protocol's number `90`, and greets with
     `Locator Hello` only after the PC's own. A long message goes in chunks of up to 1022 bytes, each in a frame behind
     two bytes: `FE` for the first or `00`, then how many chunks still come; both ways.
+  - **Speed**, a file of 1 MB, the phone otherwise idle: 166 KB/s to the phone, 279 KB/s from it; 35 and 40 KB/s while
+    a program computes there.
   - **Traps** (seen that day): with CODA not set to USB the port opens, but nothing answers, and after a few writes it
     takes no byte more; it did again after CODA was started with USB (whether replugging the cable helped is not known).
 - **TCF as CODA speaks it**: a message is fields separated by NUL and ends with the bytes `03 01`; a command is `C`,
