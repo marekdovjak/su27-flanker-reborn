@@ -51,6 +51,21 @@ for dll in $dependents; do
     esac
 done
 
+# Nothing of this machine in it: no path of a user's folder or of this checkout (SDL's checks: third_party/).
+paths="$(python - "$exe" "$(cygpath -m "$repo")" <<'PY'
+import re, sys
+
+data = open(sys.argv[1], "rb").read()
+narrow = data.replace(b"\\", b"/").lower()
+wide = data.replace(b"\0", b"").replace(b"\\", b"/").lower()
+for what in (b":/users/", sys.argv[2].encode().lower()):
+    for text in (narrow, wide):
+        for found in re.finditer(re.escape(what), text):
+            print(text[max(0, found.start() - 1):found.start() + 100].split(b"\0")[0].decode("latin-1"))
+PY
+)"
+[ -z "$paths" ] || fail "reborn.exe names folders of this machine:"$'\n'"$paths"
+
 # The folder, made anew. The texts with Windows' line ends.
 package=build/package
 folder=$package/$name

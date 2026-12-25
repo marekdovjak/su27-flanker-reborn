@@ -572,7 +572,11 @@ void SmoothMotion::turnToLook(const scene::FrameSnapshot& snapshot)
     const sm::Vec3d& at = poses_[index].position;
     sm::Vec3d offset = cameraPose_.position - at;
     sm::Axes3d axes = cameraPose_.axes;
-    if (!scene::turnOutsideCamera(placed, outsideLook_, at.y, offset, axes))
+    // The lag's shift from the subject's axes into the world's.
+    scene::OutsideLag lag = outsideLag_;
+    const sm::Axes3d& own = poses_[index].axes;
+    lag.shift = lag.shift.x * own[0] + lag.shift.y * own[1] + lag.shift.z * own[2];
+    if (!scene::turnOutsideCamera(placed, outsideLook_, at.y, offset, axes, lag))
     {
         return;
     }

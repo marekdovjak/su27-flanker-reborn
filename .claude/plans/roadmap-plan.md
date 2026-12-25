@@ -1549,8 +1549,13 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
 4. **The package**. **Done** (2026-12-25): `tools/package.sh` makes the zip (`reborn.exe` alone: SDL3 is linked in, no
    `SDL3.dll`; the readme, the licences) (`build.md` "The package").
 5. **Checked**: the zip unpacked on a clean Windows 11 (Windows Sandbox) with Marek's game, a demo and a New missions
-   track played, a mission flown, F12, the joystick; the whole gate on the build the zip holds. Docs: `app.md`,
-   `build.md`.
+   track played, a mission flown, F12; the whole gate on the build the zip holds. The joystick is not tried again
+   (Marek, 2026-12-25, away from it): his stick worked on 2026-12-23, and the joystick's tests run in the gate. Docs:
+   `app.md`, `build.md`.
+
+6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25: into this version, for the first
+   impression). **Done** (2026-12-25): the modern picture follows the numpad's steps evenly, classic keeps the original's
+   (`scene.md` "The numpad's steps followed"); the zip made again and tested.
 
 Done when Marek takes the zip as the first version.
 
@@ -1559,22 +1564,37 @@ Done when Marek takes the zip as the first version.
 Marek, 2026-12-25: after R1 and before the next milestone, a video of the first version on YouTube: the same flight in
 classic flat (the whole height) and in the modern picture, compared.
 
+**The order** (Marek, 2026-12-25): first the content, a rough sketch of the proposed shots (very low resolution, 10
+pictures a second, one renderer, the flight's sound, no comparison) on which he chooses; then where the old and the new
+picture change; only then the final video rendered, **with the flight's sound**.
+
 1. **What is better than the original**, a list where every line is measured or checked: the resolution, the wide
    window, the smooth motion at the display's rate (the original: at most 32 pictures a second), the ground's detail and
-   the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` (its "Status" still says the
-   skeleton) and in the video's description.
+   the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` and in the
+   video's description. **Done** (2026-12-25): `video.md`.
 2. **The flight**: one of the game's demo tracks or a new one (`--record`) that shows as much of 1's list as it can,
-   the smooth motion first; a shortlist with sample pictures, chosen by Marek.
+   the smooth motion first; a shortlist with sample pictures, chosen by Marek. **The shortlist made** (2026-12-25,
+   six tracks of 124, outside the repository; `video.md` "A flight shown in the video"); the choice waits for Marek.
+   **Chosen** (Marek, 2026-12-25): shots from several missions, not one flight whole; `AEROS_D` the main one, `CAS_1` for
+   the attack, others where they show something new. Of `KVOTCHUR` nothing after 1:50: its fourth aircraft flies into
+   the ground at 1:56, as in the original (`verification.md`), which looks like a fault to a viewer.
 3. **Two videos of it**, not captured from the screen: each video frame drawn at its own exact time (60 a second, or
    as chosen), written to disk however long it takes, so nothing stutters and the two agree frame by frame; the sound
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
+   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is
+   ("Original game" on the left, "Reborn" on the right), readable on a phone, not large. Both may be seen at once and
+   need not be covered by the line as it passes; clear of the HUD and the status line. The description says that the left
+   side is this program's classic flat, the original's picture pixel for pixel.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
    seconds of the flight, not in frames, so that it falls at the same moment in both. The sketch does not show the
    smooth motion: a few seconds of it are rendered in full quality beside the sketch.
+6. **The camera by the keys in the comparison** (Marek, 2026-12-25): a part of the flight in F2 with the camera turned
+   and zoomed by the numpad (`--keys`), so that the line shows the original's steps on its left and the smooth camera
+   (R1 step 6) on its right.
 
 Done when Marek takes the videos and the description. What comes next is decided after it.
 

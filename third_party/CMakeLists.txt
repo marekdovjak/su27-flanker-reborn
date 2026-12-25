@@ -30,4 +30,6 @@ if(REBORN_BUILD_APP)
     EXCLUDE_FROM_ALL
   )
   FetchContent_MakeAvailable(SDL3)
+  # SDL's checks name their source file by its whole path: this machine's folders and its user's name in reborn.exe.
+  target_compile_definitions(SDL3-static PRIVATE "SDL_ASSERT_FILE=\"SDL\"")
 endif()

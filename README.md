@@ -21,6 +21,22 @@ tools\msvc.cmd cmake --build --preset windows-msvc-x64-release
 
 `tools/package.sh` (Git Bash) makes the zip for a player.
 
+## What is better than the original
+
+- The picture at your window's own resolution and shape; the original's is 640 x 480. In a wide window the cockpit
+  goes on to the sides.
+- Smooth motion: a new picture at every refresh of your display; the original draws at most 32 a second.
+- Smooth edges, and near things always hide far ones (antialiasing, a depth buffer).
+- The ground, the towns and the aircraft drawn in detail much farther away, under a sky without visible bands.
+- The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
+- The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
+- The sound mixed at your sound card's quality.
+- A program for Windows 11, 64 bits, with a joystick; no emulator, no patched game.
+- The original's own picture one key away (F12), and the same flight in both.
+- Open source (MIT).
+
+Not there yet: the menu, the mission editor and the network game.
+
 ## The game's data
 
 The game is not part of this repository. You need your own *Squadron Commander's Edition* 1.5, installed: the
