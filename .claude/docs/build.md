@@ -448,8 +448,8 @@ On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest
 
 ## The application on the iPad and the iPhone
 
-It builds and flies in the iOS simulator and on an iPad Pro (M4), the mission chosen from a list, flown by the fingers
-(`touch.md`) or a gamepad (`gamepad.md`, not tried on a device yet); not run on an iPhone but in the simulator. The same target `reborn` with
+It builds and flies in the iOS simulator, on an iPad Pro (M4) and on an iPhone 15 Plus, the mission chosen from a list, flown by the fingers
+(`touch.md`) or a gamepad (`gamepad.md`, not tried on a device yet). The same target `reborn` with
 `CMAKE_SYSTEM_NAME` `iOS`: `reborn.app` with `src/app/ios/Info.plist.in`: the iPad and the iPhone, on the long side
 alone, the whole screen in its own pixels, the application's documents shown in the Files app (the player's copy of the
 game lies there, `app.md` "The start"). For the simulator, on a Mac with Xcode, without the tests and the tools:

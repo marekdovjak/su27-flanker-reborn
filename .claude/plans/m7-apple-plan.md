@@ -29,16 +29,17 @@ _Last updated: 2026-12-25_
   the log in the app's documents (`build.md`, `platform.md`). On Marek's iPad Pro (M4) too: the modern
   picture in the display's own pixels at 120 Hz. The sound's session is SDL's
   (`platform.md` "Sound"), the safe area the touch controls' (`touch.md`).
-- **Step 15, how fast: the iPad done** (2026-12-25, the iPad Pro with the M4, 26 s each of `T_CAS_1`, `T_FTOFF` and
+- **Step 15, how fast: done on both** (2026-12-25, the iPad Pro with the M4, 26 s each of `T_CAS_1`, `T_FTOFF` and
   `T_FREEF` flown by scripted fingers, the modern picture with its defaults, 120 Hz): 30 of 9,461 refreshes missed as
   the log counts them, the processor's part of a picture 3 ms (at most 4.8) of the 8.3 there are, so the defaults stay.
-  Left: an iPhone, an older iPad.
+  An iPhone 15 Plus (60 Hz, 2796 x 1290, `T_CAS_1` and `T_FTOFF` the same way): 10 of 3,150 missed, the processor's
+  part 5.6 ms (at most 8.0) of 16.7. Left: an older iPad.
 - **The icon done** (2026-12-25, Marek's choice): `build.md` "The icon".
 - **Step 12 done**, the list again after a flight: the game found in the app's documents, its files in any case, the list of missions
   and tracks (`app.md` "The start", `platform.md`).
 - **Step 13 built** (2026-12-25): `touch.md`; flown by Marek on their iPad and laid out again by what they said (the
-  right hand has the stick alone, the master modes by a tap on the HUD), which fits them. Tilting as the stick is not
-  built; an iPhone not tried.
+  right hand has the stick alone, the master modes by a tap on the HUD), which fits them. The phone's layout seen on an iPhone 15
+  Plus. Tilting as the stick is not built.
 - **Step 14 built** (2026-12-25): `gamepad.md`; flown by a script's pad and read by SDL's virtual one on Windows. Left:
   a real pad on Windows, the Mac and the iPad.
 
