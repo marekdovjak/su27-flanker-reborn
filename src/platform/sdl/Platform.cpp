@@ -1,5 +1,7 @@
 // The SDL3 backend of the platform (.claude/docs/platform.md).
 #include "platform/Platform.h"
+#include "platform/sdl/CommandKeys.h"
+#include "platform/sdl/TouchBar.h"
 
 #include <SDL3/SDL.h>
 
@@ -412,6 +414,12 @@ bool Window::open(const WindowSettings& settings)
     // Without the swap interval asked the program still runs, only paced otherwise.
     swapInterval_ = SwapInterval::Off;
     setSwapInterval(settings.swapInterval);
+#if defined(SDL_PLATFORM_MACOS)
+    if (settings.functionKeys[0] != nullptr)
+    {
+        showFunctionKeys(window, settings.functionKeys);
+    }
+#endif
     return true;
 }
 
@@ -878,11 +886,24 @@ bool pollEvent(Event& event)
                 break;
             }
 #if defined(SDL_PLATFORM_APPLE)
-            // A key pressed with Command is the system's (Command+H, Command+Q), as one with an Alt on Windows; its
-            // letting go passes: it may have been pressed before.
+            // A key pressed with Command is one a MacBook has not (keyByCommand), pressed and let go at once, or the
+            // system's (Command+H, Command+Q), as one with an Alt on Windows; its own letting go passes: it may have
+            // been pressed before.
             if (sdlEvent.type == SDL_EVENT_KEY_DOWN && (sdlEvent.key.mod & SDL_KMOD_GUI) != 0)
             {
-                break;
+                const SDL_Scancode standsFor = keyByCommand(scancode, sdlEvent.key.mod);
+                if (standsFor == SDL_SCANCODE_UNKNOWN)
+                {
+                    break;
+                }
+                SDL_Event letGo = sdlEvent;
+                letGo.type = SDL_EVENT_KEY_UP;
+                letGo.key.scancode = standsFor;
+                letGo.key.down = false;
+                letGo.key.repeat = false;
+                SDL_PushEvent(&letGo);
+                event = {EventType::KeyDown, keyOf(standsFor), pcScanCode(standsFor), sdlEvent.key.repeat};
+                return true;
             }
 #endif
             // Keys by their place on the keyboard (scancodes), whatever its layout: as the original reads them.

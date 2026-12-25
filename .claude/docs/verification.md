@@ -1185,7 +1185,7 @@ the same flight headless at every step and field (`tests/tools/WindowFlight.cmak
 | `mouse`, `mouse-classic` | the outside view turned and zoomed by the mouse and by fingers (`--mouse`: drags, the wheel both ways, a finger's drag, pinches in and out, the middle button's reset, between the frames 40 and 60, while F2 is shown) in the modern picture at 144 Hz (eased at each refresh), and from classic flat with `outside-mouse-classic=on` at 60 Hz with F12 twice (both renderers); the window's flight must have taken the gestures (`scene.md` "The outside view by the mouse and touch") |
 | `camera-keys` | the outside view turned, raised and zoomed by the numpad's keys held in the window (`--press`, the frames 40 to 58): given again at the frames and followed evenly in the modern picture at 144 Hz, classic flat and smooth between (`scene.md` "The numpad's steps followed") |
 | `camera-letters` | the same by the keys that stand for the numpad's (`,` `;` `/` `-` `=`), which do in the game what they do (`scene.md` "Without a numpad") |
-| `numpad-by-alt` | the numpad's keys by others with an Alt held (`app.md` "The numpad by Alt"): the throttle, the camera, the padlock's key, the stick let go meanwhile |
+| `numpad-by-alt` | the numpad's keys by others with an Alt held (`app.md` "Without a numpad"): the throttle, the camera, the padlock's key, the stick let go meanwhile |
 
 **Pending**: the multipliers are stored but not used until M5 steps 5 and 6; their tests pass the settings already, so
 they start checking when those steps use them (each prints its note). The smooth ways draw since M5 step 7. The sound's

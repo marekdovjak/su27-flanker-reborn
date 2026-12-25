@@ -33,6 +33,12 @@
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\platform\sdl\TouchBar.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
     <None Include="..\..\src\platform\CMakeLists.txt">
       <Filter>src\platform</Filter>
     </None>

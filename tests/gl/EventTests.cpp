@@ -1,6 +1,7 @@
 // The window's events as the backend gives them (platform.md "The interface"), from events handed to SDL here:
 // the end of the program told from a window closed, the Mac's Command.
 #include "platform/Platform.h"
+#include "platform/sdl/CommandKeys.h"
 
 #include <SDL3/SDL.h>
 #include <doctest/doctest.h>
@@ -61,6 +62,37 @@ TEST_CASE("events: a key pressed with Command is the Mac's own, its letting go i
     CHECK(events[events.size() - 2].type == platform::EventType::KeyUp);
     CHECK(events.back().type == platform::EventType::KeyDown);
     CHECK(events.back().scanCode == 0x1E);
+}
+
+TEST_CASE("events: the keys a MacBook has not, by Command")
+{
+    using platform::keyByCommand;
+    const auto by = [](SDL_Scancode key) { return keyByCommand(key, SDL_KMOD_LGUI); };
+    CHECK(by(SDL_SCANCODE_1) == SDL_SCANCODE_F1);
+    CHECK(by(SDL_SCANCODE_9) == SDL_SCANCODE_F9);
+    CHECK(by(SDL_SCANCODE_0) == SDL_SCANCODE_F10);
+    CHECK(by(SDL_SCANCODE_MINUS) == SDL_SCANCODE_F11);
+    CHECK(by(SDL_SCANCODE_EQUALS) == SDL_SCANCODE_F12);
+    CHECK(by(SDL_SCANCODE_UP) == SDL_SCANCODE_PAGEUP);
+    CHECK(by(SDL_SCANCODE_DOWN) == SDL_SCANCODE_PAGEDOWN);
+    CHECK(by(SDL_SCANCODE_Q) == SDL_SCANCODE_UNKNOWN);
+    CHECK(keyByCommand(SDL_SCANCODE_EQUALS, SDL_KMOD_RGUI | SDL_KMOD_LSHIFT) == SDL_SCANCODE_F12);
+    CHECK(keyByCommand(SDL_SCANCODE_1, SDL_KMOD_LGUI | SDL_KMOD_LALT) == SDL_SCANCODE_UNKNOWN);
+    CHECK(keyByCommand(SDL_SCANCODE_1, SDL_KMOD_LGUI | SDL_KMOD_LCTRL) == SDL_SCANCODE_UNKNOWN);
+    CHECK(keyByCommand(SDL_SCANCODE_1, SDL_KMOD_NONE) == SDL_SCANCODE_UNKNOWN);
+#if defined(__APPLE__)
+    waiting();
+    pushKey(true, SDL_SCANCODE_EQUALS, SDL_KMOD_LGUI);
+    // Its letting go is among the next events asked for: the loop's next frame at the latest.
+    std::vector<platform::Event> events = waiting();
+    const std::vector<platform::Event> next = waiting();
+    events.insert(events.end(), next.begin(), next.end());
+    REQUIRE(events.size() == 2);
+    CHECK(events[0].type == platform::EventType::KeyDown);
+    CHECK(events[0].key == platform::Key::F12);
+    CHECK(events[1].type == platform::EventType::KeyUp);
+    CHECK(events[1].key == platform::Key::F12);
+#endif
 }
 
 TEST_CASE("events: a window closed ends no program, a quit without it does")

@@ -1,4 +1,4 @@
-// The numpad by Alt (app.md "The numpad by Alt"): what each key stands for, a key that stays what it was when pressed,
+// The numpad by Alt (app.md "Without a numpad"): what each key stands for, a key that stays what it was when pressed,
 // and what the game's key queue gets of it through the window's own rule of the Alts (sim::WindowKeys).
 #include "app/NumpadByAlt.h"
 
@@ -86,6 +86,21 @@ TEST_CASE("numpad by Alt: the keys and what they stand for")
     }
 }
 
+TEST_CASE("numpad by Alt: R and D are the throttle without an Alt")
+{
+    Window window;
+    window.event(0x13, true);
+    window.event(0x13, true); // the keyboard's repeat
+    window.event(0x13, false);
+    window.event(0x20, true);
+    window.event(kLeftAlt, true); // an Alt pressed since: still the throttle, let go as itself
+    window.event(0x20, false);
+    window.event(0x13, true); // with an Alt the system's
+    window.event(0x13, false);
+    CHECK(window.take() ==
+          Codes{sim::kKeyNumPlus, sim::kKeyNumPlus, up(sim::kKeyNumPlus), sim::kKeyNumMinus, up(sim::kKeyNumMinus)});
+}
+
 TEST_CASE("numpad by Alt: any other key with an Alt is the system's")
 {
     Window window;
@@ -137,7 +152,7 @@ TEST_CASE("numpad by Alt: the window left with keys held, and more keys than it 
     CHECK(window.take() == Codes{sim::kKey1});
 
     NumpadByAlt many;
-    for (uint16_t place = 0x10; place < 0x10 + NumpadByAlt::kKeys; ++place)
+    for (uint16_t place = 0x3B; place < 0x3B + NumpadByAlt::kKeys; ++place) // F1 and on
     {
         CHECK(many.pressed(place).place == place);
     }

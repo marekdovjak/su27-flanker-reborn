@@ -31,8 +31,11 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
 - `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
+- `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
+  `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
-  gives them: the quit and a window closed told apart, the Mac's Command.
+  gives them: the quit and a window closed told apart, the Mac's Command; `tests/gl/TouchBarTests.mm` (the Mac) — the
+  Touch Bar's keys touched.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
 ## The interface
@@ -75,8 +78,16 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   codes) to them by a table. The keys the program itself uses are also named (`Key`: Escape, the arrows left and
   right, Page Up and Down, Home, End, F1..F12); the others come as `Key::Unknown`. A key held repeats as the
   keyboard repeats it (`repeat` set).
-- **The Mac's Command**: a key pressed while Command is held is the system's and is not given (Command+H, Command+Q);
-  its letting go is, as it may have been pressed before. Option is the Alt.
+- **The Mac's Command** gives the keys a MacBook has not (`keyByCommand`): the top row's `1` to `9`, `0`, `-`, `=` are F1
+  to F12, the arrows up and down Page Up and Page Down (Fn with them too, by the system), each given as pressed and let
+  go at once (a Shift may be held: Shift+F12; not with Ctrl or Option). Any other key pressed with it is the system's
+  and is not given (Command+H, Command+Q). The key's own letting go is given, as it may have been pressed before. Option
+  is the Alt.
+- **The Touch Bar** of a MacBook that has one instead of the F keys: `WindowSettings::functionKeys` (a word for each of
+  F1 to F12) shows them there while the window is the one in front (`showFunctionKeys`, AppKit's `NSTouchBar` on SDL's
+  window); a touch comes as the key pressed and let go, with a Shift held if one is. No words, or a Mac without a Touch
+  Bar: nothing. Nothing in it that only it can do, and no control that a hand on the top row could move by chance (the
+  throttle): a touch by chance changes a view at most.
 - **The end**: `Quit` when the window is closed and when the program is to end. `quitAsked()` tells the two apart: true
   once a quit came that no window's closing made (SDL makes one of the last window's closing, right after its
   `WINDOW_CLOSE_REQUESTED`): the Mac's Command+Q, the system going down.

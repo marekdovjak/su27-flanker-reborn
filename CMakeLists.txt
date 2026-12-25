@@ -33,6 +33,10 @@ endif()
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(RebornLibraries)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND REBORN_BUILD_APP)
+  enable_language(OBJCXX) # the Touch Bar (platform.md "The Touch Bar")
+endif()
+
 if(REBORN_BUILD_TESTS)
   enable_testing()
 endif()

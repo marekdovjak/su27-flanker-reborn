@@ -571,6 +571,8 @@ int runWindowFlight(const Options& options)
         window.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
         const std::string title = "Su-27 Flanker Reborn " REBORN_VERSION ": " + flightName;
         window.title = title.c_str();
+        window.functionKeys = {"Cockpit", "Outside", "Tower",  "Ground", "Weapon", "Chase",
+                               "Chase W", "Ships",   "Target", "Map",    "Clock",  "Picture"};
         window.samples = static_cast<int32_t>(settings.antialiasing);
         window.fullscreen = settings.fullscreen;
         window.hidden = options.hiddenWindow;
@@ -696,7 +698,7 @@ int runWindowFlight(const Options& options)
         }
     };
     sim::WindowKeys windowKeys;
-    NumpadByAlt numpad;          // the numpad's keys by the others with an Alt held (app.md "The numpad by Alt")
+    NumpadByAlt numpad;          // the numpad's keys by the others (app.md "Without a numpad")
     sim::WindowKeys pastAltKeys; // what it gives past the window's rule of the Alts: never told of one
     std::vector<uint8_t> keys;   // the window's codes for the next frame
     size_t nextPress = 0;

@@ -4,6 +4,7 @@
 // Only standard headers the portable libraries may use: render/gl includes this file.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -142,6 +143,8 @@ struct WindowSettings
     int32_t stencilBits = 8; // the window's stencil buffer, 0 none; none taken when not had
     SwapInterval swapInterval = SwapInterval::Adaptive;
     bool fullscreen = false; // borderless over the whole display (Alt+Enter switches it)
+    // What F1 to F12 do, a word each, for a keyboard that shows it (a MacBook's Touch Bar); none: nothing shown there.
+    std::array<const char*, 12> functionKeys{};
 };
 
 // A window with its GL context (WindowSettings::context), made current.

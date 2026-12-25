@@ -11,14 +11,17 @@ _Last updated: 2026-12-25_
 - **What was there before M7**: the portable libraries, their tests, the flights and the pictures without GL pass on
   the Mac (Apple Clang, arm64; `tools/check-mac.sh`), built without the app. Never built there: `platform`,
   `render_gl`, `reborn`; no window was opened.
-- **Step 4 done** (2026-12-25): the numpad by Alt, `app.md` "The numpad by Alt"; the Mac's Option still to be tried.
+- **Step 4 done** (2026-12-25): the numpad by Alt and the throttle by R and D, `app.md` "Without a numpad"; F1 to F12,
+  Page Up and Page Down by Command and on the Touch Bar, `platform.md` "The interface". Marek's hands still to try them.
 - **Step 1 done** (2026-12-25): `reborn.app` builds on the M1 with warnings as errors.
 - **Step 2 nearly**: a program started over SSH gets its window (GL 4.1 over Metal); the GL tests pass (two faults of
-  that driver met: `render-gl.md`). Left: `modern-agree-KVOTCHUR_TURNS` and its `-outside`, 0.01 and 0.11 % under
-  their ratchets: ground faces almost in one plane, which 24 bits of depth order otherwise than 16 (the ratchets are
+  that driver met: `render-gl.md`), and of the 124 tests with a window all but two (46 skipped, OpenGL ES's among them).
+  Left: `modern-agree-KVOTCHUR_TURNS` and its `-outside`, 0.01 and 0.11 % under their ratchets: ground faces almost in one plane, which 24 bits of depth order otherwise than 16 (the ratchets are
   Intel's on Windows, 16 bits; NVIDIA's there is 24 and as the Mac's).
-- **Written, to be tried on the Mac**: of step 3 the log, the program's folder, Command. Steps 5 and 7: the package is
-  made and checked by its script (both processors, the signature, the libraries); to be opened as a player does.
+- **Steps 3, 5 and 7 nearly**: the package's `.app` started by `open` flies a mission and plays a track with sound (Core
+  Audio), F12 through the three pictures, the log and the settings in their places, Retina's pixels, 60 Hz.
+  Marek has it on his desktop. Left for his eye and ear: the dialogs, the
+  sound, fullscreen.
 - **Step 13's design approved by Marek for now** (2026-12-25), as recommended: the stick under the right thumb (tilt a
   choice), the trigger on the left by the throttle, the iPad first; to be judged on the real iPad.
 
