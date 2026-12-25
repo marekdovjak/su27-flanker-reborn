@@ -57,7 +57,7 @@ set(reborn_independence_ways
   # The same by the keys that stand for them without a numpad (the cursor's and the radar zoom's, which keep what they
   # do in the game).
   "camera-letters|press|--display-clock 144 --press comma@40+8,semicolon@44+6,minus@48+3,f12@50,slash@51+3,f12@53,equals@55+3||"
-  # The numpad by an Alt held (app.md "The numpad by Alt"): the throttle, the camera and the padlock's key, the stick
+  # The numpad by an Alt held (app.md "Without a numpad"): the throttle, the camera and the padlock's key, the stick
   # let go while the Alt is held.
   "numpad-by-alt|press|--display-clock 144 --press left@38+6,leftalt@40+24,equals@41+3,1@42+4,up@46+3,8@50+3,slash@54+2,p@57+2,minus@60+6||"
   "mouse-classic|keys|--renderer classic --display-clock 60 --press f12@47,f12@53 ${reborn_independence_mouse}|outside-mouse-classic=on|"

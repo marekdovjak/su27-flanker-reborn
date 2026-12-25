@@ -142,7 +142,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   window's key messages as a pressed key's would go (`sim.md` "The window's keys"; Alt's code as the right Ctrl); for
   the tests: a flight "flown by hand". `prtscn@picture` is the report key at that picture's refresh (the window's own
   name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too; `leftalt`
-  is the left Alt itself (the window's own name too: "The numpad by Alt"). Only in
+  is the left Alt itself (the window's own name too: "Without a numpad"). Only in
   the window. A moment in seconds, `Name@<s>s[+<s>s]` (`num4@43.5s+0.2s`; held 0.03 s without the second number), is by
   the loop's clock from the flight's start instead: before the first frame at or after it. With `--display-clock` it
   falls on the same frame each time, whatever the rate's pictures are written for.
@@ -288,12 +288,14 @@ debugger; without a console into a file ("The start").
 `reborn` alone (a double click), or with options that name no work, is a start by a person, who is asked for what is
 missing. A run is **nobody's** when an option names its work: `--play`, `--mission`, `--headless`, `--frames`,
 `--view`, `--capture`, `--hidden-window`, `--pictures`, `--help`, `--version`; also with the environment's
-`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box. What runs and where the game comes from is
+`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (3 below). What runs and where the game comes from is
 decided by `planStart` (`StartPlan`), without files or dialogs.
 
 1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its
-   subfolder `game`, when it holds the game; else, by a person's start, a message says what is needed and a folder
-   dialog asks for it. A run of nobody's takes the first three and only reads the setting.
+   subfolder `game`, when it holds the game; on the iPad and the iPhone also the folder the Files app shows as the
+   program's (`platform::sharedFolder`) and each folder in it; else, by a person's start, a message says what is needed
+   and a folder dialog asks for it (on the iPad and the iPhone: what to copy where, a wrong copy there named, and it is
+   looked for again after the OK). A run of nobody's takes the first three and only reads the setting.
 2. **Its check** (`--game` above). A folder that is not the game: a box with the reasons, as the log has them, and
    what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
    `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;
@@ -302,6 +304,11 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    `MISSION` folder, later where the last one was chosen (within this run). The extension says flown or played; then
    "A flight in the window" with the command line's options. After it the dialog comes again. A flight that ended with
    an error: its reason in a box, then the dialog.
+
+   On the iPad and the iPhone a program does not end itself and an ended one would leave a black screen: a flight named by
+   `--play` or `--mission` is flown first, without asking, and the list comes after it. Not when an option makes the run
+   a script's (`StartFacts::script`: `--steps`, `--frames`, `--headless`, `--hidden-window`, `--pictures`, `--keys`,
+   `--controls-from`, `--press`, the video's): that flight ends and the process with it.
 
 A dialog cancelled, or "Quit", ends the program with 0. A flight's window closed ends that flight and the dialog comes
 again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
@@ -461,7 +468,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    key's picture is read back before the swap, its classic picture and frame made after it ("The report key"); the
    reports finished since are logged and copied to the clipboard.
 
-### The numpad by Alt
+### Without a numpad
 
 For a keyboard without a numpad (a MacBook, most notebooks), on every platform and in every picture: while an Alt (the
 Mac's Option) is held, other keys are the numpad's (`NumpadByAlt`):
@@ -478,7 +485,13 @@ keys"), so no key of the game is lost; every other key with an Alt stays the sys
 What the key stands for goes to the game as the numpad's own (its repeats, its letting go; the camera's steps even in
 the modern picture, `scene.md` "A held key"). A key keeps what it was when pressed until it is let go, whatever the
 Alts do meanwhile; so a key held before the Alt (the stick to one side) is let go in the game too, where the original's
-rule would drop it. Without an Alt `,` `/` `;` `.` `=` `-` still turn and zoom the outside views (`scene.md` "Without a
+rule would drop it.
+
+**The throttle by one key**: R more, D less, held as the numpad's + and - (the original does nothing with either letter);
+beside the rudder's Z and X, with the stick on the arrows. A track written has the numpad's keys. On the Mac Command with the arrows up and down is Page Up and Page Down, its top row F1 to
+F12, and a Touch Bar shows F1 to F12 with a word for each (`platform.md` "The Mac's Command", "The Touch Bar").
+
+Without an Alt `,` `/` `;` `.` `=` `-` still turn and zoom the outside views (`scene.md` "Without a
 numpad").
 
 ### The report key
@@ -689,7 +702,7 @@ F12 the picture (modern, classic flat, classic smooth), PrtScn or Shift+F12 a re
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, A the autopilot's bank and pitch hold, H its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
-outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad with an Alt held ("The numpad by Alt"), and in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
+outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad with an Alt held ("Without a numpad"), and in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
 mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
 numpad's view again (in classic flat with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
 again: the normal speed); Escape or Ctrl+Q ends the flight. The capture is the last picture shown (Escape at the moment

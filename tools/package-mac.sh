@@ -82,7 +82,7 @@ import os, sys, time, zipfile
 folder, target, app, stamp = sys.argv[1:]
 program = f"{app}/Contents/MacOS/reborn"
 expected = sorted(["LICENSE.txt", "README.txt", "THIRD-PARTY.txt", program, f"{app}/Contents/Info.plist",
-                   f"{app}/Contents/_CodeSignature/CodeResources"])
+                   f"{app}/Contents/Resources/reborn.icns", f"{app}/Contents/_CodeSignature/CodeResources"])
 found = sorted(os.path.relpath(os.path.join(at, name), folder).replace(os.sep, "/")
                for at, _, names in os.walk(folder) for name in names)
 if found != expected:

@@ -863,6 +863,41 @@ TEST_CASE("GL: a multisampled target resolved: inside exact, the edge between")
     CHECK_NO_GL_ERROR();
 }
 
+TEST_CASE("GL: a window with buffers of its own (iOS): read by load, bound again after a target was made")
+{
+    REQUIRE_CONTEXT();
+    CHECK(f.windowFramebuffer == 0); // the desktop's
+    CHECK(f.windowRenderbuffer == 0);
+    // As SDL leaves an iOS window's context: its framebuffer bound, and the renderbuffer its swap shows.
+    gl::Target window;
+    REQUIRE(gl::makeTarget(f, window, kSize, kSize));
+    f.bindFramebuffer(gl::kFramebuffer, window.framebuffer);
+    f.bindRenderbuffer(gl::kRenderbuffer, window.depth);
+    gl::Functions loaded;
+    const char* missing = nullptr;
+    REQUIRE(gl::load(loaded, &missing, optionalFeatures));
+    CHECK(loaded.windowFramebuffer == window.framebuffer);
+    CHECK(loaded.windowRenderbuffer == window.depth);
+    for (const int samples : {0, 4})
+    {
+        for (const bool stencil : {false, true})
+        {
+            CAPTURE(samples);
+            CAPTURE(stencil);
+            gl::Target target;
+            REQUIRE(gl::makeTarget(loaded, target, kSize, kSize, samples, stencil));
+            GLint renderbuffer = 0;
+            loaded.getIntegerv(gl::kRenderbufferBinding, &renderbuffer);
+            CHECK(static_cast<GLuint>(renderbuffer) == window.depth);
+            gl::deleteTarget(loaded, target);
+        }
+    }
+    f.bindFramebuffer(gl::kFramebuffer, 0);
+    f.bindRenderbuffer(gl::kRenderbuffer, 0);
+    gl::deleteTarget(f, window);
+    CHECK_NO_GL_ERROR();
+}
+
 TEST_CASE("GL: a timer query gives the GPU's time")
 {
     REQUIRE_CONTEXT();

@@ -22,15 +22,24 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
-  `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
+  `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
-- `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
+- `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
+  ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
 - `src/platform/sdl/WindowsClipboard.cpp` — the clipboard's picture on Windows (Win32, `windows.h` kept out of the
   backend's other file).
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
-- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
+- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs"); `src/platform/sdl/FileList.h`,
+  `src/platform/sdl/FileList.mm` (Objective-C++, the iPad and the iPhone only) — their list of files.
+- `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
+  in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
+- `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
+  `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
+- `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
+  gives them: the quit and a window closed told apart, the Mac's Command; `tests/gl/TouchBarTests.mm` (the Mac) — the
+  Touch Bar's keys touched.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
 ## The interface
@@ -45,7 +54,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   - `context`: `Core33` (desktop OpenGL 3.3, core profile; the default) or `Es2` (OpenGL ES 2.0: on the desktop the
     driver's ES profile, `WGL_EXT_create_context_es2_profile` on Windows; on Linux Mesa's through EGL; Symbian's own,
     M8). A driver may give a later ES than 2.0; the GL layer reads which (`render-gl.md`). The program's `--gl es2`
-    (`app.md`).
+    (`app.md`). `nativeContext()` is the kind the system has of its own, the program's without `--gl`: `Es2` on the
+    iPad and the iPhone (SDL's UIKit window over Apple's OpenGL ES, which have no desktop OpenGL), else `Core33`.
   - `samples` (the window's own multisampling, 0 none), `depthBits` (24 by default) and `stencilBits` (8 by
     default; the modern picture's shadows use it, `render-modern.md` "The objects"): a driver without the samples
     refuses the pixel format, so `open` tries half as many down to none, then the same again without the stencil;
@@ -73,8 +83,16 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   codes) to them by a table. The keys the program itself uses are also named (`Key`: Escape, the arrows left and
   right, Page Up and Down, Home, End, F1..F12); the others come as `Key::Unknown`. A key held repeats as the
   keyboard repeats it (`repeat` set).
-- **The Mac's Command**: a key pressed while Command is held is the system's and is not given (Command+H, Command+Q);
-  its letting go is, as it may have been pressed before. Option is the Alt.
+- **The Mac's Command** gives the keys a MacBook has not (`keyByCommand`): the top row's `1` to `9`, `0`, `-`, `=` are F1
+  to F12, the arrows up and down Page Up and Page Down (Fn with them too, by the system), each given as pressed and let
+  go at once (a Shift may be held: Shift+F12; not with Ctrl or Option). Any other key pressed with it is the system's
+  and is not given (Command+H, Command+Q). The key's own letting go is given, as it may have been pressed before. Option
+  is the Alt.
+- **The Touch Bar** of a MacBook that has one instead of the F keys: `WindowSettings::functionKeys` (a word for each of
+  F1 to F12) shows them there while the window is the one in front (`showFunctionKeys`, AppKit's `NSTouchBar` on SDL's
+  window); a touch comes as the key pressed and let go, with a Shift held if one is. No words, or a Mac without a Touch
+  Bar: nothing. Nothing in it that only it can do, and no control that a hand on the top row could move by chance (the
+  throttle): a touch by chance changes a view at most.
 - **The end**: `Quit` when the window is closed and when the program is to end. `quitAsked()` tells the two apart: true
   once a quit came that no window's closing made (SDL makes one of the last window's closing, right after its
   `WINDOW_CLOSE_REQUESTED`): the Mac's Command+Q, the system going down.
@@ -171,17 +189,45 @@ all events that came meanwhile are dropped, so that no key or closed window of a
   name); the shell takes only backslashes.
 - The answer comes from another thread: `SDL_GetError` is read there.
 
+**The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there. `askFile` is a
+list of the folder's files over the whole screen (`chooseFromList`): a part for each filter of one extension, the names
+without it, a touch chooses; the part and the file chosen last are shown again. It cannot be cancelled, as a program
+there does not end itself. `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
+start").
+
+## The files' names in any case
+
+The game's files are asked for by the names the original uses, and Windows finds them in any case. Elsewhere
+`InputFile::open` tries the name as written and, when that fails, `pathInAnyCase`: the longest folder of the path that is
+there as written, then each name after it looked for in its folder, the letters A to Z alike in both cases, a name
+written the same first. An iPad's and an iPhone's disk tells capitals from small letters, a Mac's usually does not (nor
+does the simulator, which uses the Mac's): the tests check both when `reborn_gl_tests` is also run in a folder of a disk
+image that does (`hdiutil create -fs "Case-sensitive APFS"`).
+
+## Behind another program
+
+On the iPad and the iPhone a call of OpenGL ends a program that is not in front. The system tells it within the event
+pump: what was drawn is finished (`glFinish`), and `pollEvent` then does not return until the program is back, so the
+whole program stands. The keyboard is taken from the window before (`FocusLost`), so the flight is paused and goes on
+at `FocusGained` (`app.md`).
+
 ## The user's folder
 
 Where the program writes its files; the game folder is only read (`architecture.md` "Data"). `userFolder(organisation,
 application)` is SDL's preference path, made when missing, ending with the separator: on Windows
 `%APPDATA%\<organisation>\<application>\`. The program names it `Su27 Flanker Reborn` and `Reborn` (SDL asks for
 letters, digits and spaces only), so on Windows `%APPDATA%\Su27 Flanker Reborn\Reborn\`. The program's `--user`
-takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. **Planned**: iOS and Android the app's documents (SDL gives them), Symbian a folder on the
-memory card (its backend, M8).
+takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. On the iPad and the iPhone `Reborn/` in
+`sharedFolder()`, the app's documents, which the Files app shows under the program's name: the settings, the log and the
+tracks are found there by the person too. **Planned**: Android the app's documents (SDL gives them), Symbian a folder on
+the memory card (its backend, M8).
 
 ## Traps
 
+- **The Mac's window menus stop the loop**: while a menu of the window's frame is open AppKit runs its own loop inside
+  `pollEvent`, so the program stands still, the flight with it. macOS opens one by itself when the pointer rests on the
+  window's green button; a flight started with the pointer there (the window opens under it) stands until the mouse
+  moves. A program started over SSH for a test may hang so: `kill -9` (its `SIGTERM` waits for the loop).
 - SDL3's functions return `bool` (true on success), unlike SDL2's 0.
 - SDL3's Windows clipboard (3.4.22) is not used for pictures: its conversion of `image/bmp` into `CF_DIB` returns the
   wrong handle, and of several MIME types it gives Windows only the first; hence `WindowsClipboard.cpp`.

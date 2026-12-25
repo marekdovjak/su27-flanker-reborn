@@ -235,6 +235,7 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
 {
     using namespace reborn;
     std::string error;
+    options.glEs2 = platform::nativeContext() == platform::GlContext::Es2; // --gl asks for another
     const bool parsed = app::parseCommandLine(argc, argv, options, error);
     if (!options.help && !options.version)
     {
@@ -268,6 +269,10 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
     facts.view = options.view;
     facts.frames = options.frames >= 0;
     facts.gameGiven = !options.gameFolder.empty();
+    facts.script = options.headless || options.hiddenWindow || options.steps >= 0 || options.frames >= 0 ||
+                   !options.pictures.empty() || !options.keys.empty() || !options.controlsFrom.empty() ||
+                   !options.press.empty() || !options.video.empty();
+    facts.staysOpen = *platform::sharedFolder() != 0;
     std::string found; // the game's folder where the command line names none
     if (!facts.gameGiven && app::planStart(facts).game != app::StartGame::None)
     {

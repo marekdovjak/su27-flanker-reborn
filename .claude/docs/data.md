@@ -89,8 +89,9 @@ The player's copy of the CD's files. This program needs exactly Su-27 Flanker SC
 | `FSIM.LBB` | the simulator, a PE image under another name (**read**) | `bb4725ce7e5a9a170a430bb5e9d46b3f7764bd412ec414fe1053957c6446d01a` |
 | `SU27.EXE` | the menu and the mission editor | `2a2b35a5c9c543aeb818926e4c4d9dff4deb92efa82d36f2cf31e7509747341f` |
 
-The names are as on the CD, upper case; the Windows file system finds them in any case. **Planned**: a case-sensitive
-file system (macOS, iOS, Android) gets a search that ignores case. The check reads each file whole in parts (the
+The names are as on the CD, upper case; the Windows file system finds them in any case, and on a
+file system that tells the cases apart (iOS, Linux) the platform does (`platform.md` "The files' names in any case").
+The check reads each file whole in parts (the
 program's `GameCheck`); a wrong copy is refused with both hashes, so a player can see which file differs.
 
 ## FSIM.LBB as data

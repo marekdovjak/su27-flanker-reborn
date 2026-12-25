@@ -129,7 +129,7 @@ bool SmoothRenderer::create(const Functions& functions, char* log, size_t logSiz
     gl.viewport(0, 0, kSmoothWidth, kSmoothHeight);
     gl.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
     gl.clear(kColorBufferBit);
-    gl.bindFramebuffer(kFramebuffer, 0);
+    gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
     return gl.getError() == kNoError;
 }
 
@@ -233,7 +233,7 @@ void SmoothRenderer::draw(const SmoothPicture& picture)
     }
     gl.disable(kBlend);
     gl.disableVertexAttribArray(kColour);
-    gl.bindFramebuffer(kFramebuffer, 0);
+    gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
 }
 
 void SmoothRenderer::present(int32_t areaWidth, int32_t areaHeight, PictureFit fit)
@@ -243,7 +243,7 @@ void SmoothRenderer::present(int32_t areaWidth, int32_t areaHeight, PictureFit f
         return;
     }
     const Functions& gl = *gl_;
-    gl.bindFramebuffer(kFramebuffer, 0);
+    gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
     gl.disable(kBlend);
     gl.disable(kScissorTest);
     gl.disable(kDepthTest);
@@ -297,7 +297,7 @@ bool SmoothRenderer::capture(std::span<uint8_t> rgba) const
     gl.bindFramebuffer(kFramebuffer, target_.framebuffer);
     gl.pixelStorei(kPackAlignment, 4);
     gl.readPixels(0, 0, kSmoothWidth, kSmoothHeight, kRgba, kUnsignedByte, rgba.data());
-    gl.bindFramebuffer(kFramebuffer, 0);
+    gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
     return gl.getError() == kNoError;
 }
 

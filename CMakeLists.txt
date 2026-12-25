@@ -33,6 +33,10 @@ endif()
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(RebornLibraries)
 
+if(APPLE AND REBORN_BUILD_APP)
+  enable_language(OBJCXX) # the Mac's Touch Bar, the iPad's list of files (platform.md)
+endif()
+
 if(REBORN_BUILD_TESTS)
   enable_testing()
 endif()

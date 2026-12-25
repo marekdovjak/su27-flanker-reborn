@@ -82,6 +82,11 @@
     <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\PosixConsole.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp" />
+    <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h" />
+    <ClInclude Include="..\..\src\platform\sdl\TouchBar.h" />
+    <ClCompile Include="..\..\src\platform\sdl\PathCase.cpp" />
+    <ClInclude Include="..\..\src\platform\sdl\PathCase.h" />
+    <ClInclude Include="..\..\src\platform\sdl\FileList.h" />
     <None Include="..\..\src\platform\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

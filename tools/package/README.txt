@@ -60,9 +60,12 @@ How to start
 4. Choose what to fly: a mission (.MIS), which you fly yourself, or a track
    (.TRK), a recorded flight that you watch. The game's own are in its folder
    MISSION.
+@if windows
 5. After the flight you choose again. Cancel ends the program.
+@end
 @if mac
-   Command+Q ends it at any time.
+5. After the flight you choose again. Cancel ends the program, and so does
+   Command+Q during a flight.
 @end
 
 
@@ -74,7 +77,7 @@ most needed:
 
   Arrows              the stick (Down pulls the nose up)
   Z, X                the rudder
-  Numpad + and -      the throttle
+  R, D                the throttle, more and less (as the numpad's + and -)
   Page Up, Page Down  the throttle to its next step
   G, F, B, W          the gear, the flaps, the air brake, the wheel brakes
   A, H                the autopilot: holds the bank and pitch, the altitude
@@ -93,10 +96,10 @@ most needed:
   Escape, Ctrl+Q      the end of the flight
 
 @if mac
-On a MacBook's keyboard: F1 to F12 with Fn held (or switch them on for good in
-System Settings, Keyboard); Page Up and Page Down are Fn with the arrows up and
-down; Backspace is the key named delete. F11 may be taken by macOS for showing
-the desktop: System Settings, Keyboard, Keyboard Shortcuts, Mission Control.
+On a MacBook's keyboard hold Command: 1 to 9 and 0 are then F1 to F10, - and =
+are F11 and F12, the arrows up and down Page Up and Page Down. F1 to F12 are
+also on the Touch Bar, where there is one, or with Fn held; Page Up and Page
+Down also Fn with the arrows. Backspace is the key named delete.
 
 @end
 The views, when the mission allows them:

@@ -228,6 +228,12 @@ bool load(Functions& f, const char** missing, bool optional)
     f.es = version.substr(0, 9) == "OpenGL ES";
     readVersion(f.es ? version.substr(9) : version, f.versionMajor, f.versionMinor);
     f.singleChannelFormat = f.es ? kLuminance : kRed;
+    GLint framebuffer = 0;
+    f.getIntegerv(kFramebufferBinding, &framebuffer);
+    f.windowFramebuffer = static_cast<GLuint>(framebuffer);
+    GLint renderbuffer = 0;
+    f.getIntegerv(kRenderbufferBinding, &renderbuffer);
+    f.windowRenderbuffer = static_cast<GLuint>(renderbuffer);
 
     // The float forms where the driver has them, else desktop GL's double forms.
     loadOne(f.clearDepthf, "glClearDepthf", nullptr);
@@ -413,7 +419,7 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
             target.stencilBits = 8;
             if (f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete)
             {
-                f.bindRenderbuffer(kRenderbuffer, 0);
+                f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
                 return true;
             }
             f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
@@ -431,7 +437,7 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
             {
                 target.depthBits = 24;
                 target.stencilBits = 8;
-                f.bindRenderbuffer(kRenderbuffer, 0);
+                f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
                 return true;
             }
             f.framebufferRenderbuffer(kFramebuffer, kStencilAttachment, kRenderbuffer, 0);
@@ -441,7 +447,7 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
         storeRenderbuffer(f, samples, kDepthComponent16, target.width, target.height);
         f.framebufferRenderbuffer(kFramebuffer, kDepthAttachment, kRenderbuffer, target.depth);
     }
-    f.bindRenderbuffer(kRenderbuffer, 0);
+    f.bindRenderbuffer(kRenderbuffer, f.windowRenderbuffer);
     return f.checkFramebufferStatus(kFramebuffer) == kFramebufferComplete;
 }
 } // namespace
@@ -488,7 +494,7 @@ bool makeTarget(const Functions& f, Target& target, GLsizei width, GLsizei heigh
     complete = complete && attachDepth(f, target, stencil);
     if (!complete)
     {
-        f.bindFramebuffer(kFramebuffer, 0);
+        f.bindFramebuffer(kFramebuffer, f.windowFramebuffer);
         deleteTarget(f, target);
         return false;
     }

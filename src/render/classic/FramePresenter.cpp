@@ -223,7 +223,7 @@ bool FramePresenter::capture(std::span<uint8_t> rgba) const
         gl.pixelStorei(kPackAlignment, 4); // rows of R, G, B, A are whole words
         gl.readPixels(0, 0, width_, height_, kRgba, kUnsignedByte, rgba.data());
     }
-    gl.bindFramebuffer(kFramebuffer, 0);
+    gl.bindFramebuffer(kFramebuffer, gl.windowFramebuffer);
     gl.deleteFramebuffers(1, &framebuffer);
     gl.deleteTextures(1, &target);
     return complete && gl.getError() == kNoError;

@@ -519,7 +519,7 @@ the game. In the original the first four are the cursor's buttons, which turn th
 cursor's first step is the original's own in a mission; the held key's others, all of the zoom's and all of them over a
 track are given as the numpad's codes. Not with a Ctrl held (they trim the aircraft), nor in a frame that takes another
 view. In the classic pictures they do what they do in the original (`app-window-independence-camera-letters`). In every
-picture and view, the cockpit's too, an Alt held gives the numpad's keys themselves (`app.md` "The numpad by Alt").
+picture and view, the cockpit's too, an Alt held gives the numpad's keys themselves (`app.md` "Without a numpad").
 
 ## The palette
 

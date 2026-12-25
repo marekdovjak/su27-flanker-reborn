@@ -4,6 +4,7 @@
 // Only standard headers the portable libraries may use: render/gl includes this file.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -121,6 +122,9 @@ enum class GlContext : uint8_t
     Es2     // OpenGL ES 2.0 (a driver may give a later ES): the desktop driver's ES profile, Mesa's, Symbian's
 };
 
+// The kind this platform's system has of its own: Es2 on the iPad and the iPhone, which have no desktop OpenGL.
+GlContext nativeContext();
+
 // How a swap waits for the display.
 enum class SwapInterval : uint8_t
 {
@@ -142,6 +146,8 @@ struct WindowSettings
     int32_t stencilBits = 8; // the window's stencil buffer, 0 none; none taken when not had
     SwapInterval swapInterval = SwapInterval::Adaptive;
     bool fullscreen = false; // borderless over the whole display (Alt+Enter switches it)
+    // What F1 to F12 do, a word each, for a keyboard that shows it (a MacBook's Touch Bar); none: nothing shown there.
+    std::array<const char*, 12> functionKeys{};
 };
 
 // A window with its GL context (WindowSettings::context), made current.
@@ -349,6 +355,14 @@ const char* userFolder(const char* organisation, const char* application);
 // when it is not known.
 const char* programFolder();
 
+// The folder a person puts files for the program into and finds the program's in, where the system gives each program
+// one of its own: the iPad's and the iPhone's Files app shows it under the program's name. It ends with the separator;
+// empty elsewhere.
+const char* sharedFolder();
+
+// Each entry of a folder given to `entry` with `user`, in no order; false with lastError().
+bool listFolder(const char* folder, void (*entry)(void* user, const char* name, bool isFolder), void* user);
+
 // A file moved or renamed, over one of that name; false with lastError().
 bool renameFile(const char* from, const char* to);
 
@@ -364,7 +378,8 @@ public:
     InputFile(const InputFile&) = delete;
     InputFile& operator=(const InputFile&) = delete;
 
-    // The path in UTF-8. false when it cannot be opened, lastError() the system's reason (without the path).
+    // The path in UTF-8, its names in any case (on a system that tells capitals from small letters the names as
+    // written first). false when it cannot be opened, lastError() the system's reason (without the path).
     bool open(const char* path);
     void close();
 

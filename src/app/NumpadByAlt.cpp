@@ -49,6 +49,11 @@ uint16_t NumpadByAlt::numpadPlace(uint16_t place)
     }
 }
 
+uint16_t NumpadByAlt::throttlePlace(uint16_t place)
+{
+    return place == 0x13 ? 0x4E : place == 0x20 ? 0x4A : 0; // R, D
+}
+
 NumpadByAlt::Given NumpadByAlt::pressed(uint16_t place)
 {
     const uint8_t alt = altBit(place);
@@ -64,7 +69,7 @@ NumpadByAlt::Given NumpadByAlt::pressed(uint16_t place)
             return {held_[i].given, held_[i].given != place || alts_ != 0}; // its repeat
         }
     }
-    const uint16_t numpad = alts_ != 0 ? numpadPlace(place) : 0;
+    const uint16_t numpad = alts_ != 0 ? numpadPlace(place) : throttlePlace(place);
     // The Shifts keep the window's own rule (one's letting go lets both go), and so does a system's key.
     if (place == kLeftShift || place == kRightShift || (alts_ != 0 && numpad == 0) || count_ == kKeys)
     {

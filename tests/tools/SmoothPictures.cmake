@@ -12,7 +12,8 @@
 #     through its palette converted on the CPU;
 #   - no picture drawn by GL is empty: the fewest colours of one at least its `colours`.
 # The bounds are the first measured values (M6f step 7), never loosened. Without the game, the reference frames or a
-# window with either context the test says so in a line ctest reports as skipped.
+# window with either context the test says so in a line ctest reports as skipped; on the Mac, which has no OpenGL ES of
+# its own, the ES 2.0 pictures are left out and the rest is checked.
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
 #         -DFRAMES=<tests/frames> -DSMOOTH=<tests/smooth> -DOUT=<folder> -P SmoothPictures.cmake
 cmake_minimum_required(VERSION 3.28)
@@ -39,6 +40,13 @@ foreach(name es2-agree es2-within colours)
   string(REPLACE "-" "_" variable "${name}")
   set(${variable} "${CMAKE_MATCH_1}")
 endforeach()
+# The Mac's own first measured value, where its driver's rounding gives another.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+  file(STRINGS "${bounds}" line REGEX "^colours-mac ")
+  if(line MATCHES "^colours-mac ([0-9]+)$")
+    set(colours "${CMAKE_MATCH_1}")
+  endif()
+endif()
 
 frames_until("${FRAMES}/${FLIGHT}.txt" "${run1}" "${OUT}-until/${FLIGHT}" run1)
 file(STRINGS "${FRAMES}/${FLIGHT}.txt" lines REGEX "^args ")
@@ -68,8 +76,12 @@ function(run name)
 endfunction()
 
 set(skipped FALSE)
+set(runs core-a core-b es2)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+  set(runs core-a core-b)
+endif()
 run(classic --headless)
-foreach(name core-a core-b es2)
+foreach(name IN LISTS runs)
   set(context core)
   if(name STREQUAL "es2")
     set(context es2)
@@ -79,7 +91,7 @@ foreach(name core-a core-b es2)
     return()
   endif()
 endforeach()
-if(NOT es2_log MATCHES "OpenGL OpenGL ES")
+if("es2" IN_LIST runs AND NOT es2_log MATCHES "OpenGL OpenGL ES")
   message("${es2_log}")
   message(FATAL_ERROR "reborn --gl es2 drew in no OpenGL ES context")
 endif()
@@ -141,20 +153,23 @@ if(NOT again_result STREQUAL "0")
   message("${again_output}")
   message(FATAL_ERROR "${FLIGHT}: classic smooth's pictures differ between two runs in GL 3.3 (${again_where})")
 endif()
-compare(es2 "${a}/smooth.txt" "${OUT}/${FLIGHT}-es2/smooth.txt" --agree ${es2_agree})
 message("${FLIGHT}: ${count} classic smooth pictures (${by_gl} drawn by GL, ${by_frame} the 8-bit frame, ${kept} "
-        "kept), the same in two runs; in ES 2.0 the lowest share of GL 3.3's colour ${es2_lowest}% (${es2_where}), "
-        "the largest difference ${es2_largest} (at least ${es2_agree}%, at most ${es2_within} wanted); the fewest "
-        "colours of a GL picture ${fewest} (step ${fewest_step}, at least ${colours} wanted)")
-if(NOT es2_result STREQUAL "0")
-  message("${es2_output}")
-  message(FATAL_ERROR "A classic smooth picture of ${FLIGHT} in OpenGL ES 2.0 has GL 3.3's colour in less than "
-                      "${es2_agree}% of its pixels")
-endif()
-if(es2_largest GREATER es2_within)
-  message("${es2_output}")
-  message(FATAL_ERROR "A classic smooth picture of ${FLIGHT} in OpenGL ES 2.0 differs from GL 3.3's by "
-                      "${es2_largest} in a channel, more than ${es2_within}")
+        "kept), the same in two runs; the fewest colours of a GL picture ${fewest} (step ${fewest_step}, at least "
+        "${colours} wanted)")
+if("es2" IN_LIST runs)
+  compare(es2 "${a}/smooth.txt" "${OUT}/${FLIGHT}-es2/smooth.txt" --agree ${es2_agree})
+  message("${FLIGHT}: in ES 2.0 the lowest share of GL 3.3's colour ${es2_lowest}% (${es2_where}), the largest "
+          "difference ${es2_largest} (at least ${es2_agree}%, at most ${es2_within} wanted)")
+  if(NOT es2_result STREQUAL "0")
+    message("${es2_output}")
+    message(FATAL_ERROR "A classic smooth picture of ${FLIGHT} in OpenGL ES 2.0 has GL 3.3's colour in less than "
+                        "${es2_agree}% of its pixels")
+  endif()
+  if(es2_largest GREATER es2_within)
+    message("${es2_output}")
+    message(FATAL_ERROR "A classic smooth picture of ${FLIGHT} in OpenGL ES 2.0 differs from GL 3.3's by "
+                        "${es2_largest} in a channel, more than ${es2_within}")
+  endif()
 endif()
 if(by_gl GREATER 0 AND fewest LESS colours)
   message(FATAL_ERROR "A classic smooth picture of ${FLIGHT} drawn by GL has ${fewest} colours, fewer than ${colours}")
