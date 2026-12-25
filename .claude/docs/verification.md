@@ -855,6 +855,28 @@ classic 3D world's (`frames.md` "frame-diff"). The test passes while the lowest 
 written; the ratchet is raised as M5's steps land (the script says when it can be), never lowered, kept less than 0.1
 below the measured share (the drivers' rounding). Skipped without the game, the frames or a window with OpenGL.
 
+**The depth's bits** must not decide what the ground shows: `modern-agree-depth24-<flight>` is the same test, against
+the same ratchets, with the target's depth packed with the stencil, 24 bits (`reborn --packed-depth`, as AMD's and
+Apple's drivers have it and nearer to the player's window), where Intel's driver gives 16. The two meet since
+2026-12-25 (concave faces cut by their ears, faces in almost one plane layered in the original's order:
+`render-modern.md` "The ground", the contested faces); lowest and average, measured on the Intel Iris Xe, the flights
+that moved:
+
+| Flight | Before, 16 bits | 16 bits | 24 bits | The ratchets |
+|---|---|---|---|---|
+| `KVOTCHUR_TURNS` | 82.37 %, 94.53 % | 82.57 %, 95.29 % | 82.54 %, 95.29 % | 82.5, 95.25 |
+| `KVOTCHUR_TURNS-outside` | 82.94 %, 95.62 % | 88.00 %, 96.20 % | 88.00 %, 96.21 % | 87.95, 96.15 |
+| `AIR6_ROUTE-outside` | 93.53 %, 96.81 % | 94.24 %, 96.84 % | 94.82 %, 96.87 % | 94.2, 96.8 |
+| `T_FREEF_TURNS` | 91.78 %, 96.32 % | 91.95 %, 96.37 % | 91.95 %, 96.37 % | 91.9, 96.3 |
+| `T_FREEF_TURNS-mirrors` | 91.05 %, 97.14 % | 91.10 %, 97.18 % | 91.10 %, 97.18 % | 91.0, 97.1 |
+| `T_FREEF_TURNS-outside` | 88.07 %, 94.68 % | 88.19 %, 94.72 % | 88.18 %, 94.71 % | 88.1, 94.65 |
+| `T_FTOFF_CLIMB-outside` | 91.33 %, 97.20 % | 91.36 %, 97.23 % | 91.37 %, 97.23 % | 91.3, 97.1 |
+
+`AIR6_ROUTE` and `GATTACK1-outside` moved by 0.01; the other flights by nothing. What it costs (`T_FREEF_TURNS`' keys
+at 1920 x 1080 in a hidden window at 144 Hz, the Iris Xe, one run each, before and after): the depth passes' CPU time
+0.39 and 0.62 ms on average in the flat look, 0.31 and 0.39 ms in the smooth one (the latter's second run beside other
+work on the PC, so likely less).
+
 The overlay the same way (M5 step 9): the modern picture drawn again with the 2D overlay over it
 (`<frame>-modern-overlay.bmp`, `modern-overlay.txt`) against classic flat's final picture in the overlay's pixels
 (`frame-diff --rgb --overlay`: outside the view's rectangle, or where classic's final picture differs from its 3D

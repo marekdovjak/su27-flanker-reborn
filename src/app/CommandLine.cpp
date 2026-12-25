@@ -50,6 +50,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.gameFolder = folder;
         }
+        else if (argument == "--packed-depth") // for the tests, not in the usage
+        {
+            options.packedDepth = true;
+        }
         else if (argument == "--gl")
         {
             std::string_view kind;
@@ -542,6 +546,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--pictures with --renderer modern or classic-smooth flies as headless: no --press, --display-clock, "
                 "--frame-times, "
                 "--irregular-refreshes, --capture or --fullscreen";
+        return false;
+    }
+    if (options.packedDepth && !(options.glPictures && options.renderer == "modern"))
+    {
+        error = "--packed-depth needs the modern pictures: --pictures <folder> --renderer modern";
         return false;
     }
     if (!options.look.empty() && (!flight || options.headless))

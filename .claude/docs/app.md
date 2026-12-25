@@ -124,6 +124,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--dialog-answers <file>` (for the tests, not in `--help`): "The start" with its dialogs answered from the file, a
   line each in their order: `folder <path>`, `file <path>`, `yes`, `no`, `cancel`; past the end every dialog is
   cancelled, a message is only logged ("Shown: ...").
+- `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
+  with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
+  together; a context without that form: the pictures cannot be made.
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).
@@ -289,7 +292,7 @@ debugger; without a console into a file ("The start").
 `reborn` alone (a double click), or with options that name no work, is a start by a person, who is asked for what is
 missing. A run is **nobody's** when an option names its work: `--play`, `--mission`, `--headless`, `--frames`,
 `--view`, `--capture`, `--hidden-window`, `--pictures`, `--help`, `--version`; also with the environment's
-`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box. What runs and where the game comes from is
+`REBORN_NO_DIALOGS=1`, which `ctest` sets for every test. Such a run never opens a dialog or a message box, but for one on the iPad and the iPhone (3 below). What runs and where the game comes from is
 decided by `planStart` (`StartPlan`), without files or dialogs.
 
 1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its
@@ -305,6 +308,11 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    `MISSION` folder, later where the last one was chosen (within this run). The extension says flown or played; then
    "A flight in the window" with the command line's options. After it the dialog comes again. A flight that ended with
    an error: its reason in a box, then the dialog.
+
+   On the iPad and the iPhone a program does not end itself and an ended one would leave a black screen: a flight named by
+   `--play` or `--mission` is flown first, without asking, and the list comes after it. Not when an option makes the run
+   a script's (`StartFacts::script`: `--steps`, `--frames`, `--headless`, `--hidden-window`, `--pictures`, `--keys`,
+   `--controls-from`, `--press`, the video's): that flight ends and the process with it.
 
 A dialog cancelled, or "Quit", ends the program with 0. A flight's window closed ends that flight and the dialog comes
 again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program

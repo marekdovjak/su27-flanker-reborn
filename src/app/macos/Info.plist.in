@@ -8,6 +8,8 @@
 	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
+	<key>CFBundleIconFile</key>
+	<string>reborn</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.marekdovjak.su27-flanker-reborn</string>
 	<key>CFBundleInfoDictionaryVersion</key>

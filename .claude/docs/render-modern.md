@@ -91,7 +91,8 @@ a distance) and the target's size:
 - **The depth's passes** (`depthPasses`): from 8 units to 400 km, more than one depth buffer holds at its bits. The
   range is split geometrically, each pass at most `2^bits / 1024` far over near (24 bits: 2 passes; 16 bits: 4), the
   farthest first, the depth cleared before each. The window's depth bits are its own (`platform.md`); a capture's
-  passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the stencil). The ground and then the objects are drawn in each (below).
+  passes are 16 bits' (its target's depth has 16, or 24 where the driver packs it with the stencil; the picture may not
+  depend on which, "The ground", the contested faces). The ground and then the objects are drawn in each (below).
 
 ## The backdrop: the sky's and the ground's bands
 
@@ -144,12 +145,14 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
   regions around the camera's: smooth, those whose square comes within the haze's end (below); flat, the original's
   rings (1 to 4 by the altitude, `render-classic.md` "The tiles' tree") times the ground's distance; at most 8 rings.
   A chunk not wanted is kept until its slot is needed (the least recently wanted, never one of this picture).
-- **The building**, a little each picture: the nearest chunk wanted and not built first, in 19 steps (the region's
-  block read and added, each sub-block's, the layers sorted, the upload); a step that reads a block or uploads is
-  heavy, and a picture does at most `kHeavySteps` (1) of them (the cheap steps, absent blocks, up to 256), and with
+- **The building**, a little each picture: the nearest chunk wanted and not built first, in up to 35 steps (the region's
+  block read and added, each sub-block's and then its faces' rivals, the layers sorted, the upload); a step that reads
+  a block or uploads, or finds the rivals among more than 300 faces, is heavy, and a picture does at most `kHeavySteps`
+  (1) of them (the cheap steps, absent blocks, up to 256), and with
   the renderer's clock (`setClock`) begins none past `kBuildBudgetUs` (0.5 ms) of the picture's building. A block is
   read through `scene`'s `TerrainBlocks` from the flight's map files (`sim::MapFiles`, the classic renderer's, the
-  library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 7 ms
+  library read once). `capture` builds all of it first. Measured on SCE 1.5's map: a chunk is made in at most 15 ms,
+  about half of it the rivals'
   (the largest 46,413 vertices, 64,779 indices, its skirts included), a heavy step takes at most about 1.6 ms (the upload), T_FREEF_TURNS
   at 144 Hz misses no refresh by it.
 - **The horizon** the sea level's cut and the haze's colour are taken from is the backdrop's: the view's camera the
@@ -187,9 +190,18 @@ its 16 sub-blocks and their cells as triangles, metres from the region's centre)
 - **The order**: in each depth's pass, the sea past the map's last regions (only where no region is, so it fights
   nothing), then the sea level's parts without the depth test (nothing lies below sea level, so the layers' painter's
   order alone is right and nothing fights), the dots, then the meshes with the depth
-  test (less) and writes. The sea level's fragments above the horizon's level are discarded (the original's sky bands
+  test (less) and writes, their contested faces last (below). The sea level's fragments above the horizon's level are
+  discarded (the original's sky bands
   are drawn over its ground there). A chunk is drawn in a pass when its sphere (its highest point) meets the pass's
   depths and the view's four sides.
+- **The contested faces** (`scene.md` "The ground's meshes": faces of the map in almost one plane, where a depth buffer
+  of 16 bits and one of 24 would each show another): a part of their own in each chunk, its indices sorted by the
+  faces' layers (`scene`'s `contestedLayers`) and drawn from the topmost, each layer `kLayerShare` (1/2048) of its
+  distance farther in depth only (the uniform `under`; its place on the target unmoved). The face on top keeps its true
+  depth, so what stands on the ground and the shadows meet it as before; the others go under it by more than a
+  16-bit buffer's step at any distance. The flat look takes the original's order from the eye, looked at once a
+  picture for the chunks drawn and sent again only when it changed (`GroundReport::contestedOrdered`); the smooth
+  look the file's order, the simulation's ground, the same from everywhere (no face changes as the eye moves).
 - **The looks**: flat, the original's colours from the frame's palette (frame indices `10 +` the game's), each
   pattern chosen per pixel 4 x 4 as the backdrop's, the far styles by distance; smooth, every mesh its near faces
   shaded by height as the original's OpenGL driver does it (`scene.md` "The ground's meshes": the colour per corner),
@@ -608,7 +620,8 @@ the ambient in both looks: at the brightest light the grey ramp's top, at a midd
 half way between its neighbours (smooth), as `entryShade` says. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
 `overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
-"The modern picture in OpenGL ES 2.0"). The ground's triangles: `scene.md` "Tests".
+"The modern picture in OpenGL ES 2.0"); `modern-agree-depth24-<flight>` the first with the depth packed at 24 bits and
+the same ratchets. The ground's triangles: `scene.md` "Tests".
 
 `tests/unit/render/ModernObjectsTests.cpp` (no context) on a model
 and tables written there: a concave polygon and one of 128 corners cut into triangles; a model's lists, levels,

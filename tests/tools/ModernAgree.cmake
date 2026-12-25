@@ -20,7 +20,8 @@
 # flight has pictures of it and only then, so no picture goes without a ratchet.
 # Without the game, the reference frames or a window with OpenGL the test says so in a line ctest reports as skipped.
 #   cmake -DREBORN=<reborn> -DDIFF=<frame-diff> -DGAME=<folder> -DDIR=<references> -DFLIGHT=<name>
-#         -DFRAMES=<tests/frames> -DMODERN=<tests/modern> -DOUT=<folder> -P ModernAgree.cmake
+#         -DFRAMES=<tests/frames> -DMODERN=<tests/modern> -DOUT=<folder> [-DPACKED_DEPTH=ON] -P ModernAgree.cmake
+# PACKED_DEPTH: drawn with the depth packed with the stencil, 24 bits (reborn --packed-depth): the same ratchets.
 cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_CURRENT_LIST_DIR}/FramesUntil.cmake")
 
@@ -98,8 +99,12 @@ file(MAKE_DIRECTORY "${folder}")
 # object detail (app.md "The settings"; the file's version current, so nothing in it is upgraded).
 file(WRITE "${OUT}/${FLIGHT}-user/reborn.ini"
   "settings-version = 2\nground-distance = 1\nobject-distance = 1\ndetail = 1\nobject-detail = game\n")
+set(packed "")
+if(PACKED_DEPTH)
+  set(packed --packed-depth)
+endif()
 execute_process(COMMAND "${REBORN}" --game "${GAME}" ${arguments} --pictures "${folder}" --picture-steps "${run1}"
-    --renderer modern --look flat --size 640x480 --user "${OUT}/${FLIGHT}-user"
+    --renderer modern --look flat --size 640x480 --user "${OUT}/${FLIGHT}-user" ${packed}
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
 if(NOT result STREQUAL "0")
   if("${output}${errors}" MATCHES "The video cannot be started|No window with OpenGL")

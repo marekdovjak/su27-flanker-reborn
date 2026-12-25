@@ -12,6 +12,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <map>
@@ -103,8 +104,16 @@ struct Chunk
     std::vector<uint32_t> indices;
     size_t flat = 0;
     scene::GroundCounts counts;
+    size_t contestedIndices = 0;
+    std::vector<scene::ContestedFace> contested;
+    std::vector<scene::FaceRivals> rivals;
     bool present = false;
 };
+
+double millisecondsSince(std::chrono::steady_clock::time_point start)
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
 
 struct Maker
 {
@@ -115,6 +124,7 @@ struct Maker
     std::unique_ptr<scene::GroundChunkBuilder> builder = std::make_unique<scene::GroundChunkBuilder>();
     std::vector<scene::GroundVertex> vertices = std::vector<scene::GroundVertex>(1 << 18);
     std::vector<uint32_t> indices = std::vector<uint32_t>(1 << 20);
+    double slowestStep = 0.0; // ms: the longest addSubBlock or finish
     std::vector<uint32_t> scratch = std::vector<uint32_t>(1 << 20);
 
     Chunk make(LibraryMapFiles& files, uint16_t z, uint16_t x)
@@ -140,14 +150,24 @@ struct Maker
             }
             MapSubBlock sub;
             REQUIRE(sub.open(bytes) == MapError::None);
+            const auto start = std::chrono::steady_clock::now();
             builder->addSubBlock(bz, bx, sub);
+            slowestStep = std::max(slowestStep, millisecondsSince(start));
+            const auto next = std::chrono::steady_clock::now();
+            builder->findRivals();
+            slowestStep = std::max(slowestStep, millisecondsSince(next));
             chunk.present = true;
         }
+        const auto start = std::chrono::steady_clock::now();
         builder->finish(scratch);
+        slowestStep = std::max(slowestStep, millisecondsSince(start));
         chunk.vertices.assign(vertices.begin(), vertices.begin() + static_cast<ptrdiff_t>(builder->vertexCount()));
         chunk.indices.assign(indices.begin(), indices.begin() + static_cast<ptrdiff_t>(builder->indexCount()));
         chunk.flat = builder->flatIndexCount();
         chunk.counts = builder->counts();
+        chunk.contestedIndices = builder->contestedIndexCount();
+        chunk.contested.assign(builder->contested().begin(), builder->contested().end());
+        chunk.rivals.assign(builder->rivals().begin(), builder->rivals().end());
         return chunk;
     }
 };
@@ -200,19 +220,31 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
         size_t chunks = 0;
         size_t mostVertices = 0;
         size_t mostIndices = 0;
+        size_t contested = 0;
+        size_t rivals = 0;
+        size_t mostContested = 0;
+        size_t mostRivals = 0;
+        uint32_t mostLayers = 0;
         double slowestMs = 0.0;
         for (const auto& [z, x] : regions)
         {
             const auto start = std::chrono::steady_clock::now();
             const Chunk chunk = maker.make(*files, z, x);
-            const double ms =
-                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            const double ms = millisecondsSince(start);
             slowestMs = ms > slowestMs ? ms : slowestMs;
             CHECK(chunk.present);
             CHECK_FALSE(chunk.counts.full);
             ++chunks;
             mostVertices = chunk.vertices.size() > mostVertices ? chunk.vertices.size() : mostVertices;
             mostIndices = chunk.indices.size() > mostIndices ? chunk.indices.size() : mostIndices;
+            contested += chunk.contested.size();
+            rivals += chunk.rivals.size();
+            mostContested = chunk.contested.size() > mostContested ? chunk.contested.size() : mostContested;
+            mostRivals = chunk.rivals.size() > mostRivals ? chunk.rivals.size() : mostRivals;
+            std::vector<int32_t> keys(chunk.contested.size());
+            std::vector<uint8_t> layers(chunk.contested.size());
+            const uint32_t used = scene::contestedLayers(chunk.contested, chunk.rivals, nullptr, keys, layers);
+            mostLayers = used > mostLayers ? used : mostLayers;
             total.polygons += chunk.counts.polygons;
             total.polygonsLeftOut += chunk.counts.polygonsLeftOut;
             total.polygonsForced += chunk.counts.polygonsForced;
@@ -220,6 +252,8 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
             total.styleOneDots += chunk.counts.styleOneDots;
             total.meshes += chunk.counts.meshes;
             total.meshFaces += chunk.counts.meshFaces;
+            total.meshFacesTurning += chunk.counts.meshFacesTurning;
+            total.meshFacesForced += chunk.counts.meshFacesForced;
             total.meshSkirts += chunk.counts.meshSkirts;
             total.subBlocks += chunk.counts.subBlocks;
             total.cells += chunk.counts.cells;
@@ -242,8 +276,12 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
         MESSAGE(name, ": ", chunks, " chunks, ", total.subBlocks, " sub-blocks, ", total.cells, " cells' tiles; ",
                 total.polygons, " polygons filled (", total.polygonsForced, " forced, ", total.polygonsLeftOut,
                 " left out), ", total.points, " points, ", total.styleOneDots, " dots of style 1, ", total.meshes,
-                " meshes of ", total.meshFaces, " faces, ", total.meshSkirts, " skirts; at most ", mostVertices,
-                " vertices and ", mostIndices, " indices a chunk; the slowest made in ", slowestMs, " ms");
+                " meshes of ", total.meshFaces, " faces (", total.meshFacesTurning, " turning back, ",
+                total.meshFacesForced, " forced), ", total.meshSkirts, " skirts; ", contested, " contested faces in ",
+                rivals, " pairs of rivals, at most ", mostContested, " and ", mostRivals, " a chunk, in at most ",
+                mostLayers, " layers; at most ", mostVertices, " vertices and ", mostIndices,
+                " indices a chunk; the slowest made in ", slowestMs, " ms, its longest step ", maker.slowestStep,
+                " ms");
         // SCE 1.5 (recorded 2026-12-20): the same polygons in both maps, their meshes apart.
         const bool demo = name == kDemoMapLibraryName;
         CHECK(chunks == 155);
@@ -251,6 +289,12 @@ TEST_CASE("ground meshes game: every chunk of both maps made")
         CHECK(total.meshes == (demo ? 929u : 834u));
         CHECK(total.meshFaces == (demo ? 10947u : 16651u));
         CHECK(total.meshSkirts == (demo ? 6980u : 7567u));
+        // The faces whose outline turns back, and those in almost one plane with others (recorded 2026-12-25).
+        CHECK(total.meshFacesTurning == (demo ? 494u : 394u));
+        CHECK(total.meshFacesForced == (demo ? 14u : 1u));
+        CHECK(contested == (demo ? 4390u : 6513u));
+        CHECK(rivals == (demo ? 3254u : 4476u));
+        CHECK(mostLayers <= 10);
         CHECK(total.polygonsForced == 0);
         CHECK(total.polygons + total.polygonsLeftOut == 1135 + 617 + 12635);
         CHECK(mostVertices < scene::GroundChunkBuilder::kChunkVertices);

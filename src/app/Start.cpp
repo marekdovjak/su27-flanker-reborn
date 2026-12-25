@@ -282,25 +282,33 @@ int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string&
         {"Tracks (*.trk)", "trk"},
     }};
     std::string folder = pathIn(options.gameFolder, "MISSION");
+    bool named = !options.mission.empty() || !options.play.empty();
     for (;;)
     {
-        std::string file;
-        const platform::DialogAnswer answer =
-            dialogs.askFile("A mission to fly or a track to play", folder, kFilters, file);
-        if (answer != platform::DialogAnswer::Chosen)
-        {
-            return answer == platform::DialogAnswer::Cancelled ? 0 : 1;
-        }
-        folder = folderOf(file);
-        const FlightKind kind = flightKindOf(file);
-        if (kind == FlightKind::None)
-        {
-            log(file + ": neither a mission (*.mis) nor a track (*.trk)");
-            dialogs.showMessage(platform::MessageKind::Error, platform::lastLogLine());
-            continue;
-        }
         Options flight = options;
-        (kind == FlightKind::Mission ? flight.mission : flight.play) = file;
+        std::string file = options.mission.empty() ? options.play : options.mission;
+        if (!named)
+        {
+            file.clear();
+            const platform::DialogAnswer answer =
+                dialogs.askFile("A mission to fly or a track to play", folder, kFilters, file);
+            if (answer != platform::DialogAnswer::Chosen)
+            {
+                return answer == platform::DialogAnswer::Cancelled ? 0 : 1;
+            }
+            folder = folderOf(file);
+            const FlightKind kind = flightKindOf(file);
+            if (kind == FlightKind::None)
+            {
+                log(file + ": neither a mission (*.mis) nor a track (*.trk)");
+                dialogs.showMessage(platform::MessageKind::Error, platform::lastLogLine());
+                continue;
+            }
+            flight.mission.clear();
+            flight.play.clear();
+            (kind == FlightKind::Mission ? flight.mission : flight.play) = file;
+        }
+        named = false;
         const int ended = runWindowFlight(flight);
         if (platform::quitAsked())
         {

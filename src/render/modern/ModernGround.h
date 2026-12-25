@@ -43,6 +43,7 @@ struct GroundReport
     uint32_t stepsBuilt = 0;     // the build's steps in this picture (a region's tile, a sub-block, an upload)
     int64_t buildUs = -1;        // their CPU time by the clock given (setClock), µs; -1 without a clock
     uint32_t chunksMade = 0;     // since the start
+    uint32_t contestedOrdered = 0; // the chunks whose contested faces' order changed with the eye
     uint32_t dots = 0;           // the dots near the camera
     uint32_t seaSquares = 0;      // the smooth look's sea past the map's last regions: the regions' squares
     float reach = 0.0f;          // the sub-blocks' and the meshes' reach (metres): the haze's end in the smooth look
@@ -60,6 +61,7 @@ public:
     static constexpr size_t kChunks = 320;
     static constexpr int32_t kMaxRings = scene::GroundSquares::kMaxRings;
     static constexpr size_t kMaxParts = 8;
+    static constexpr size_t kMaxLayers = 16; // of a chunk's contested faces (the lowest hold the rest)
     static constexpr size_t kMaxDots = 24 * 64;
     static_assert(kMaxDots >= scene::GroundSquares::kMaxSquares); // the dots' quads' indices serve the sea's too
     // The steps that read a block or upload a chunk at each picture (the others are cheap).
@@ -126,6 +128,25 @@ private:
         int32_t count = 0;
         bool mesh = false;
     };
+    // A chunk's contested faces (scene.md "The ground's meshes"): their part of the meshes, its indices put in the
+    // order of the faces' layers seen from the picture's eye when it differs from the order they hold.
+    struct Contested
+    {
+        ~Contested();
+        size_t faceCount = 0;
+        size_t rivalCount = 0;
+        size_t indexCount = 0;
+        scene::ContestedFace* faces = nullptr;
+        scene::FaceRivals* rivals = nullptr;
+        uint8_t* layers = nullptr;  // each face's in the order held
+        uint16_t* source = nullptr; // the part's indices, a face's together
+        gl::GLuint vertices = 0;
+        gl::GLuint indices = 0;
+        std::array<int32_t, kMaxLayers> ends{}; // the indices up to each layer's end
+        size_t layerCount = 0;
+        bool fixed = false;     // the order held is the smooth look's, the same from everywhere
+        uint32_t orderedAt = 0; // the picture they were last looked at
+    };
     struct Chunk
     {
         bool used = false;
@@ -138,6 +159,7 @@ private:
         float highest = 0.0f;
         std::array<Part, kMaxParts> parts{};
         size_t partCount = 0;
+        Contested* contested = nullptr; // none: null
     };
     struct Scratch;
 
@@ -146,6 +168,9 @@ private:
     void freeChunk(Chunk& chunk);
     int32_t buildStep(); // 0 idle, 1 a block absent, 2 a block read or a chunk uploaded
     void upload(Chunk& chunk);
+    // The contested faces' part made; false (nothing made) when it does not fit: they are drawn as the others then.
+    bool uploadContested(Chunk& chunk, std::span<const uint32_t> indices, size_t vertexCount);
+    void orderContested(const Chunk& chunk, const core::fixed::Vector3i& eye);
     bool visible(const ModernCamera& camera, const Chunk& chunk, const DepthPass& pass) const;
     core::fixed::Vector3i chunkCentre(const Chunk& chunk) const;
     void makeDots(const ModernCamera& camera, const scene::FrameSnapshot& snapshot);
@@ -200,7 +225,7 @@ private:
     {
         gl::GLint matrix = -1, offset = -1, reach = -1, meshes = -1, flags = -1, styleDrawn = -1, farStyles = -1,
                   patternRows = -1, patternShare = -1, shades = -1, shadeBase = -1, sun = -1, light = -1, pixel = -1,
-                  horizon = -1, target = -1, hazeColour = -1, palette = -1;
+                  horizon = -1, target = -1, hazeColour = -1, palette = -1, under = -1;
     } u_;
 };
 

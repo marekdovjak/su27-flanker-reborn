@@ -1,4 +1,5 @@
-// Windows' version resource of reborn.exe (Explorer's Properties, the task manager): the number from the project's
+// Windows' icon (the file's and the window's: the first of the program) and version resource of reborn.exe
+// (Explorer's Properties, the task manager): the number from the project's
 // VERSION in the top CMakeLists.txt (src/app/CMakeLists.txt gives it as defines; .claude/docs/build.md "The program's
 // resources on Windows"). ASCII only: rc.exe reads it in the machine's code page.
 #include <winver.h>
@@ -7,6 +8,8 @@
 #define REBORN_TEXT(x) REBORN_TEXT2(x)
 #define REBORN_VERSION_TEXT                                                                                            \
     REBORN_TEXT(REBORN_VERSION_MAJOR) "." REBORN_TEXT(REBORN_VERSION_MINOR) "." REBORN_TEXT(REBORN_VERSION_PATCH)
+
+1 ICON "reborn.ico"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION REBORN_VERSION_MAJOR, REBORN_VERSION_MINOR, REBORN_VERSION_PATCH, 0

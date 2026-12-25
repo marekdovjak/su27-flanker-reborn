@@ -558,7 +558,8 @@ tree from level 0:
   outside the view: nothing. Near (within `0xFA0` of its radius and 5,000): its near faces (from the far faces' end)
   with all vertices, each face facing the eye (`facing >= -5`) at its first corner's distance plus `facing >> 6`, in
   the mesh styles 9 to 16 by the face's number. Else its low faces (the flags without `0x2000`, style 0) or its far
-  faces (style by the distance, 1 to 8), each one nearer than the last from the mesh's distance. Filled, no outline.
+  faces (style by the distance, 1 to 8), each one farther by 1 than the one before, from the mesh's distance + 1 (so
+  the first ends on top). Filled, no outline.
 - **The ground's dots** (level 6, not projected): 8 of `FSIM.LBB`'s 24 points beyond a distance of `0x3E`, else all;
   each in view a dot whose size grows as it nears (`6 - (length >> (shift + 10))`: a pixel at 0 or less, else that dot
   symbol), at `0x7E0B`. All drawn in light grey (7) when the pixel under the first is one of the day's colours `0xDC`,

@@ -5,7 +5,7 @@
 # M5 step 5: the sky's and the ground's bands, the sun, the ground's tiles at the original's reach; M5 step 6: the
 # objects (the list's and the cells', their models with their parts, shadows and marks) at the original's reach and
 # detail.
-agree 88.0
-average 94.6
+agree 88.1
+average 94.65
 status 94.4
 status-average 94.8

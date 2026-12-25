@@ -112,6 +112,16 @@ bool ModernPictures::open(const Options& options, const data::ProgramSettings& s
     {
         return false;
     }
+    if (options.packedDepth)
+    {
+        if (!display_.gl.features.packedDepthStencil)
+        {
+            platform::log("--packed-depth: this context has no depth packed with a stencil");
+            return false;
+        }
+        display_.gl.features.stencilApart = false;
+        platform::log("The pictures' depth: 24 bits, packed with the stencil");
+    }
     modern_ = std::make_unique<render::modern::ModernRenderer>();
     std::array<char, 1024> log{};
     if (!modern_->create(display_.gl, log.data(), log.size()))

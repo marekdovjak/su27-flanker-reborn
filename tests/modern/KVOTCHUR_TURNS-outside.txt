@@ -3,7 +3,7 @@
 # average, in percent, kept below the measured by less than 0.1 (the drivers' rounding); raised as the steps land,
 # never lowered; the same for the overlay's pixels, in every picture the status line alone (status, status-average).
 # M6a step 9: first measured with the AI aircraft, the trails and the flight's cells drawn by both renderers.
-agree 82.9
-average 95.6
+agree 87.95
+average 96.15
 status 94.3
 status-average 94.7

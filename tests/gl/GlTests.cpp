@@ -520,6 +520,22 @@ TEST_CASE("GL: a target's stencil: a pixel marked by its first fragment takes no
     }
 }
 
+TEST_CASE("GL: a target's stencil packed with a 24-bit depth when none may stand apart")
+{
+    REQUIRE_CONTEXT();
+    if (!f.features.packedDepthStencil)
+    {
+        return;
+    }
+    gl::Functions packed = f;
+    packed.features.stencilApart = false;
+    const Scene scene(packed, 0, true);
+    CHECK(scene.target.depthBits == 24);
+    CHECK(scene.target.stencilBits == 8);
+    CHECK(scene.target.stencil == 0);
+    CHECK_NO_GL_ERROR();
+}
+
 TEST_CASE("GL: without a stencil, a strict depth test with depth written darkens a plane's pixel once")
 {
     REQUIRE_CONTEXT();

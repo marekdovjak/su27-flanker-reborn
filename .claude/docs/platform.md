@@ -24,7 +24,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `stopJoysticks`, `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
-- `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
+- `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
+  ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
 - `src/platform/sdl/WindowsClipboard.cpp` — the clipboard's picture on Windows (Win32, `windows.h` kept out of the
   backend's other file).

@@ -1,9 +1,12 @@
 #include "scene/GroundMeshes.h"
 
+#include "core/FixedMath.h"
 #include "core/X86.h"
 #include "data/Palette.h"
 #include "data/Symbol.h"
 #include "scene/PictureLooks.h"
+
+#include <utility>
 
 namespace reborn::scene
 {
@@ -18,6 +21,11 @@ constexpr uint8_t kStyleOneDotColour = 0xE; // the original's dots of style 1: c
 constexpr size_t kStyleOneDotSymbol = 3;
 constexpr float kSolidPattern = 17.0f; // the ground's fill mode 0: one colour (the renderer's pattern 17: all set)
 constexpr size_t kMaxMeshVertices = 2048;
+// Two faces are rivals where triangles of theirs overlap, seen from above, over a piece at least so wide (twice its
+// area over its outline: a shared edge's rounding is no overlap), and nowhere in it farther apart than the rounding of
+// the map's heights (metres).
+constexpr double kRivalWidth = 2.0;
+constexpr double kRivalHeight = 1.0;
 constexpr int32_t kRegionUnits = 0x200000; // a region's side in world units
 
 float squareRootOf(float value)
@@ -69,7 +77,163 @@ float frameIndex(int32_t colour)
     return static_cast<float>((colour + data::kGameColourBase) & 0xFF);
 }
 
+// Whether two triangles are rivals: the first cut by the second's sides (seen from above, relative to its first
+// corner), the piece left wide enough and their planes near enough at every corner of it.
+bool rivalTriangles(const std::array<const GroundVertex*, 3>& first, const std::array<const GroundVertex*, 3>& second)
+{
+    struct Point
+    {
+        double x = 0.0;
+        double y = 0.0;
+        double z = 0.0;
+    };
+    // Most pairs lie apart by their bounds, across the ground or by the height.
+    const auto apart = [&first, &second](float GroundVertex::* axis, float by)
+    {
+        const float a0 = first[0]->*axis;
+        const float a1 = first[1]->*axis;
+        const float a2 = first[2]->*axis;
+        const float b0 = second[0]->*axis;
+        const float b1 = second[1]->*axis;
+        const float b2 = second[2]->*axis;
+        const auto low = [](float p, float q, float r) { return p < q ? (p < r ? p : r) : (q < r ? q : r); };
+        const auto high = [](float p, float q, float r) { return p > q ? (p > r ? p : r) : (q > r ? q : r); };
+        return high(a0, a1, a2) + by <= low(b0, b1, b2) || high(b0, b1, b2) + by <= low(a0, a1, a2);
+    };
+    if (apart(&GroundVertex::x, 0.0f) || apart(&GroundVertex::z, 0.0f) ||
+        apart(&GroundVertex::y, 1.001f * static_cast<float>(kRivalHeight)))
+    {
+        return false;
+    }
+    const GroundVertex& origin = *first[0];
+    const auto local = [&origin](const GroundVertex& v)
+    {
+        return Point{static_cast<double>(v.x) - static_cast<double>(origin.x), static_cast<double>(v.y),
+                     static_cast<double>(v.z) - static_cast<double>(origin.z)};
+    };
+    const auto side = [](const Point& a, const Point& b, const Point& p)
+    { return (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x); };
+    std::array<Point, 3> a{local(*first[0]), local(*first[1]), local(*first[2])};
+    std::array<Point, 3> b{local(*second[0]), local(*second[1]), local(*second[2])};
+    double areaA = side(a[0], a[1], a[2]);
+    double areaB = side(b[0], b[1], b[2]);
+    if (areaA == 0.0 || areaB == 0.0)
+    {
+        return false;
+    }
+    if (areaB < 0.0)
+    {
+        std::swap(b[1], b[2]);
+        areaB = -areaB;
+    }
+    if (areaA < 0.0)
+    {
+        std::swap(a[1], a[2]);
+        areaA = -areaA;
+    }
+    // The others mostly by a side of one with all of the other beyond it (neighbours share one).
+    for (size_t k = 0; k < 3; ++k)
+    {
+        const Point& a0 = a[k];
+        const Point& a1 = a[(k + 1) % 3];
+        const Point& b0 = b[k];
+        const Point& b1 = b[(k + 1) % 3];
+        if ((side(a0, a1, b[0]) <= 0.0 && side(a0, a1, b[1]) <= 0.0 && side(a0, a1, b[2]) <= 0.0) ||
+            (side(b0, b1, a[0]) <= 0.0 && side(b0, b1, a[1]) <= 0.0 && side(b0, b1, a[2]) <= 0.0))
+        {
+            return false;
+        }
+    }
+    // A triangle cut by three lines: at most six corners.
+    std::array<Point, 8> piece{a[0], a[1], a[2]};
+    size_t corners = 3;
+    for (size_t k = 0; k < 3 && corners >= 3; ++k)
+    {
+        const Point& from = b[k];
+        const Point& to = b[(k + 1) % 3];
+        std::array<Point, 8> kept{};
+        size_t count = 0;
+        for (size_t i = 0; i < corners && count + 2 <= kept.size(); ++i)
+        {
+            const Point& p = piece[i];
+            const Point& q = piece[(i + 1) % corners];
+            const double sp = side(from, to, p);
+            const double sq = side(from, to, q);
+            if (sp >= 0.0)
+            {
+                kept[count++] = p;
+            }
+            if ((sp > 0.0 && sq < 0.0) || (sp < 0.0 && sq > 0.0))
+            {
+                const double t = sp / (sp - sq);
+                kept[count++] = Point{p.x + t * (q.x - p.x), p.y + t * (q.y - p.y), p.z + t * (q.z - p.z)};
+            }
+        }
+        piece = kept;
+        corners = count;
+    }
+    if (corners < 3)
+    {
+        return false;
+    }
+    double area = 0.0;
+    double outline = 0.0;
+    for (size_t i = 0; i < corners; ++i)
+    {
+        const Point& p = piece[i];
+        const Point& q = piece[(i + 1) % corners];
+        const double gap =
+            (side(b[1], b[2], p) * b[0].y + side(b[2], b[0], p) * b[1].y + side(b[0], b[1], p) * b[2].y) / areaB - p.y;
+        if (gap > kRivalHeight || gap < -kRivalHeight)
+        {
+            return false;
+        }
+        area += p.x * q.z - q.x * p.z; // twice
+        const double x = q.x > p.x ? q.x - p.x : p.x - q.x;
+        const double z = q.z > p.z ? q.z - p.z : p.z - q.z;
+        outline += x > z ? x + 0.5 * z : z + 0.5 * x; // its length without a root, at most 12 % over
+    }
+    return (area < 0.0 ? -area : area) >= kRivalWidth * outline;
+}
+
 } // namespace
+
+uint32_t contestedLayers(std::span<const ContestedFace> faces, std::span<const FaceRivals> rivals, const GroundEye* eye,
+                         std::span<int32_t> keys, std::span<uint8_t> layers)
+{
+    const size_t count = faces.size();
+    if (keys.size() < count || layers.size() < count)
+    {
+        return 0;
+    }
+    for (size_t i = 0; i < count; ++i)
+    {
+        const ContestedFace& face = faces[i];
+        keys[i] = eye == nullptr
+                      ? 0
+                      : core::fixed::approxLength3(eye->z - face.z, eye->x - face.x, eye->y - face.y) + face.more;
+        layers[i] = 0;
+    }
+    // Pushed down pair by pair until every pair lies right: the order of any two is one of all, so it ends.
+    uint32_t used = count > 0 ? 1 : 0;
+    for (bool moved = true; moved;)
+    {
+        moved = false;
+        for (const FaceRivals& pair : rivals)
+        {
+            const bool first = keys[pair.a] <= keys[pair.b]; // the lower number, the earlier in the file
+            const uint8_t top = layers[first ? pair.a : pair.b];
+            uint8_t& under = layers[first ? pair.b : pair.a];
+            if (under <= top && top < 0xFF)
+            {
+                under = static_cast<uint8_t>(top + 1);
+                used = under + 1u > used ? under + 1u : used;
+                moved = true;
+            }
+        }
+    }
+    return used;
+}
 
 GroundReach groundReach(int32_t altitude, bool mapView)
 {
@@ -214,6 +378,11 @@ void GroundChunkBuilder::begin(uint16_t regionZ, uint16_t regionX, std::span<Gro
     vertexCount_ = 0;
     flatIndices_ = 0;
     meshIndices_ = 0;
+    contestedIndices_ = 0;
+    contestedCount_ = 0;
+    rivalCount_ = 0;
+    faceCount_ = 0;
+    setCount_ = 0;
     counts_ = GroundCounts{};
     highest_ = 0.0f;
 }
@@ -235,6 +404,12 @@ void GroundChunkBuilder::flatTriangle(uint32_t a, uint32_t b, uint32_t c, uint8_
 void GroundChunkBuilder::meshTriangle(uint32_t a, uint32_t b, uint32_t c)
 {
     // From the end, three at a time; finish puts them after the sea level's in their order.
+    if (meshIndices_ / 3 == triangleContested_.size())
+    {
+        counts_.full = true;
+        return;
+    }
+    triangleContested_[meshIndices_ / 3] = false;
     meshIndices_ += 3;
     const size_t at = indices_.size() - meshIndices_;
     indices_[at] = a;
@@ -254,7 +429,9 @@ void GroundChunkBuilder::addSubBlock(uint16_t blockZ, uint16_t blockX, const dat
     const uint16_t z = data::mapBlockCorner(blockZ, MapLevel::SubBlock);
     const uint16_t x = data::mapBlockCorner(blockX, MapLevel::SubBlock);
     ++counts_.subBlocks;
-    // The sub-block's tile in metres (2^5 world units) from its centre, each cell's in quarters of a metre from its own.
+    findRivals(); // the sub-block's before, if not asked for
+    // The sub-block's tile in metres (2^5 world units) from its centre, each cell's in quarters of a metre from its
+    // own.
     addTile(subBlock.tile(), 2, metresBetween(regionZ_, MapLevel::Region, z, MapLevel::SubBlock),
             metresBetween(regionX_, MapLevel::Region, x, MapLevel::SubBlock), 1.0f);
     for (size_t cell = 0; cell < 16; ++cell)
@@ -440,6 +617,7 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
     {
         const int32_t from = set == 0 ? head.faceEndFar : 0;
         const int32_t to = set == 0 ? head.faceEnd : head.faceEndFar;
+        beginFaces(set == 0);
         for (size_t i = 0; i < 3 * vertexCount; ++i)
         {
             normals_[i] = 0.0f;
@@ -521,10 +699,18 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
                 v.levelOrRadius = static_cast<float>(head.radius);
                 highest_ = v.y > highest_ ? v.y : highest_;
             }
-            // A face is convex: a fan from its first corner.
-            for (size_t k = 1; k + 1 < corners; ++k)
+            const size_t triangles = cutFace(mesh, face);
+            const GroundVertex& corner = vertices_[first];
+            ContestedFace sorted;
+            sorted.near = near;
+            sorted.x = static_cast<int32_t>(near ? corner.x : centreX);
+            sorted.y = static_cast<int32_t>(near ? corner.y : centreY);
+            sorted.z = static_cast<int32_t>(near ? corner.z : centreZ);
+            sorted.more = near ? 0 : f + 1;
+            addFace(first, corners, triangles, sorted);
+            for (size_t t = 0; t < triangles; ++t)
             {
-                meshTriangle(first, first + static_cast<uint32_t>(k), first + static_cast<uint32_t>(k) + 1);
+                meshTriangle(first + triangles_[t][0], first + triangles_[t][1], first + triangles_[t][2]);
             }
         }
         if (set == 0)
@@ -532,6 +718,197 @@ void GroundChunkBuilder::addMesh(const data::TerrainMesh& mesh, float offsetZ, f
             addSkirts(mesh, shading, offsetZ, offsetX, centreX, centreY, centreZ);
         }
     }
+}
+
+void GroundChunkBuilder::beginFaces(bool near)
+{
+    if (setCount_ == sets_.size())
+    {
+        counts_.full = true;
+        return;
+    }
+    FaceSet& set = sets_[setCount_++];
+    set = FaceSet{};
+    set.near = near;
+    set.first = set.end = static_cast<uint32_t>(faceCount_);
+}
+
+void GroundChunkBuilder::addFace(uint32_t firstVertex, size_t corners, size_t triangles, const ContestedFace& sorted)
+{
+    if (faceCount_ == faces_.size() || setCount_ == 0)
+    {
+        counts_.full = true;
+        return;
+    }
+    Face& face = faces_[faceCount_++];
+    face = Face{};
+    face.sorted = sorted;
+    face.firstTriangle = static_cast<uint32_t>(meshIndices_ / 3);
+    face.triangleCount = static_cast<uint32_t>(triangles);
+    FaceSet& set = sets_[setCount_ - 1];
+    for (size_t k = 0; k < corners; ++k)
+    {
+        const GroundVertex& v = vertices_[firstVertex + k];
+        const std::array<float, 2> at{v.x, v.z};
+        for (size_t axis = 0; axis < 2; ++axis)
+        {
+            face.low[axis] = k == 0 || at[axis] < face.low[axis] ? at[axis] : face.low[axis];
+            face.high[axis] = k == 0 || at[axis] > face.high[axis] ? at[axis] : face.high[axis];
+        }
+    }
+    for (size_t axis = 0; axis < 2; ++axis)
+    {
+        const bool first = set.first == set.end;
+        set.low[axis] = first || face.low[axis] < set.low[axis] ? face.low[axis] : set.low[axis];
+        set.high[axis] = first || face.high[axis] > set.high[axis] ? face.high[axis] : set.high[axis];
+    }
+    set.end = static_cast<uint32_t>(faceCount_);
+}
+
+std::array<const GroundVertex*, 3> GroundChunkBuilder::meshCorners(uint32_t triangle) const
+{
+    const size_t at = indices_.size() - 3 * (static_cast<size_t>(triangle) + 1);
+    return {&vertices_[indices_[at]], &vertices_[indices_[at + 1]], &vertices_[indices_[at + 2]]};
+}
+
+bool GroundChunkBuilder::rivalFaces(const Face& a, const Face& b) const
+{
+    for (uint32_t i = 0; i < a.triangleCount; ++i)
+    {
+        for (uint32_t k = 0; k < b.triangleCount; ++k)
+        {
+            if (rivalTriangles(meshCorners(a.firstTriangle + i), meshCorners(b.firstTriangle + k)))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void GroundChunkBuilder::findRivals()
+{
+    // Every two faces of the sub-block's near sets, and of its far ones (never both drawn: the same mesh's; of two
+    // meshes at the sets' distance the depth decides), whose bounds overlap.
+    const auto apart = [](const auto& a, const auto& b)
+    { return a.low[0] >= b.high[0] || b.low[0] >= a.high[0] || a.low[1] >= b.high[1] || b.low[1] >= a.high[1]; };
+    const size_t firstRivals = rivalCount_;
+    const size_t faceCount = faceCount_;
+    const size_t setCount = setCount_;
+    faceCount_ = 0; // looked at once
+    setCount_ = 0;
+    for (size_t s = 0; s < setCount; ++s)
+    {
+        for (size_t r = s; r < setCount; ++r)
+        {
+            if (sets_[s].near != sets_[r].near || apart(sets_[s], sets_[r]))
+            {
+                continue;
+            }
+            // The second set's faces that reach the first's bounds: of two meshes a strip along their border.
+            size_t reaching = 0;
+            for (uint32_t k = sets_[r].first; k < sets_[r].end; ++k)
+            {
+                if (r == s || !apart(faces_[k], sets_[s]))
+                {
+                    reaching_[reaching++] = static_cast<uint16_t>(k);
+                }
+            }
+            for (uint32_t i = sets_[s].first; i < sets_[s].end; ++i)
+            {
+                if (apart(faces_[i], sets_[r]))
+                {
+                    continue;
+                }
+                for (size_t n = r == s ? i + 1 - sets_[s].first : 0; n < reaching; ++n)
+                {
+                    const uint16_t k = reaching_[n];
+                    if (apart(faces_[i], faces_[k]) || !rivalFaces(faces_[i], faces_[k]))
+                    {
+                        continue;
+                    }
+                    if (rivalCount_ == rivals_.size())
+                    {
+                        counts_.full = true;
+                        rivalCount_ = firstRivals; // this sub-block's left out
+                        return;
+                    }
+                    // Their numbers in the sub-block for now.
+                    rivals_[rivalCount_++] = FaceRivals{static_cast<uint16_t>(i), k};
+                    faces_[i].contested = faces_[k].contested = true;
+                }
+            }
+        }
+    }
+    // The contested faces numbered in the file's order.
+    for (size_t i = 0; i < faceCount; ++i)
+    {
+        Face& face = faces_[i];
+        if (!face.contested)
+        {
+            continue;
+        }
+        if (contestedCount_ == contested_.size())
+        {
+            counts_.full = true;
+            rivalCount_ = firstRivals;
+            return;
+        }
+        face.number = static_cast<uint16_t>(contestedCount_);
+        ContestedFace& kept = contested_[contestedCount_++];
+        kept = face.sorted;
+        kept.firstIndex = 3 * face.firstTriangle; // among the meshes' as made, until finish
+        kept.indexCount = 3 * face.triangleCount;
+        for (uint32_t t = 0; t < face.triangleCount; ++t)
+        {
+            triangleContested_[face.firstTriangle + t] = true;
+        }
+    }
+    for (size_t p = firstRivals; p < rivalCount_; ++p)
+    {
+        rivals_[p] = FaceRivals{faces_[rivals_[p].a].number, faces_[rivals_[p].b].number};
+    }
+}
+
+size_t GroundChunkBuilder::cutFace(const data::TerrainMesh& mesh, const data::MeshFace& face)
+{
+    // A fan from its first corner where every triangle of it lies on the same side seen from above (a convex face, and
+    // most others), else (an outline that turns back: 193 near and 681 far faces of SCE 1.5's maps) its ears, as the
+    // tiles' polygons: a fan would reach outside the outline there.
+    const size_t corners = face.count < 0 ? 0 : static_cast<size_t>(face.count);
+    if (corners < 3 || corners > kMaxCorners)
+    {
+        return 0;
+    }
+    for (size_t k = 0; k < corners; ++k)
+    {
+        const data::MapVertexRecord p = mesh.vertex(face.corner(static_cast<int32_t>(k)));
+        points_[k] = Point2{p.z, p.x};
+    }
+    bool left = false;
+    bool right = false;
+    for (size_t k = 1; k + 1 < corners; ++k)
+    {
+        const int64_t side =
+            cross(points_[0].z, points_[0].x, points_[k].z, points_[k].x, points_[k + 1].z, points_[k + 1].x);
+        left = left || side > 0;
+        right = right || side < 0;
+    }
+    size_t made = 0;
+    if (left && right)
+    {
+        ++counts_.meshFacesTurning;
+        counts_.meshFacesForced += triangulate(corners, triangles_, made) ? 0 : 1;
+        if (made > 0)
+        {
+            return made;
+        }
+    }
+    for (size_t k = 1; k + 1 < corners; ++k)
+    {
+        triangles_[made++] = {0, static_cast<uint16_t>(k), static_cast<uint16_t>(k + 1)};
+    }
+    return made;
 }
 
 void GroundChunkBuilder::addSkirts(const data::TerrainMesh& mesh, const MeshShading& shading, float offsetZ,
@@ -752,6 +1129,7 @@ bool GroundChunkBuilder::triangulate(size_t count, std::span<std::array<uint16_t
 
 void GroundChunkBuilder::finish(std::span<uint32_t> scratch)
 {
+    findRivals();
     const size_t triangles = flatIndices_ / 3;
     const size_t total = flatIndices_ + meshIndices_;
     if (scratch.size() < total)
@@ -759,6 +1137,8 @@ void GroundChunkBuilder::finish(std::span<uint32_t> scratch)
         counts_.full = true;
         flatIndices_ = 0;
         meshIndices_ = 0;
+        contestedCount_ = 0;
+        rivalCount_ = 0;
         return;
     }
     // The sea level's triangles by layer, in their order within a layer.
@@ -778,16 +1158,36 @@ void GroundChunkBuilder::finish(std::span<uint32_t> scratch)
         scratch[to + 1] = indices_[3 * t + 1];
         scratch[to + 2] = indices_[3 * t + 2];
     }
-    // The meshes' triangles in their order after them.
-    const size_t meshTriangles = meshIndices_ / 3;
-    for (size_t t = 0; t < meshTriangles; ++t)
+    // The meshes' triangles in their order after them, the contested faces' last, each face's together.
+    size_t to = flatIndices_;
+    const auto copy = [&](size_t triangle)
     {
-        const size_t from = indices_.size() - 3 * (t + 1);
-        const size_t to = flatIndices_ + 3 * t;
+        const size_t from = indices_.size() - 3 * (triangle + 1);
         scratch[to] = indices_[from];
         scratch[to + 1] = indices_[from + 1];
         scratch[to + 2] = indices_[from + 2];
+        to += 3;
+    };
+    const size_t meshTriangles = meshIndices_ / 3;
+    for (size_t t = 0; t < meshTriangles; ++t)
+    {
+        if (!triangleContested_[t])
+        {
+            copy(t);
+        }
     }
+    const size_t contestedStart = to;
+    for (size_t c = 0; c < contestedCount_; ++c)
+    {
+        ContestedFace& face = contested_[c];
+        const size_t firstTriangle = face.firstIndex / 3; // among the meshes', as made
+        face.firstIndex = static_cast<uint32_t>(to - contestedStart);
+        for (size_t t = 0; t < face.indexCount / 3; ++t)
+        {
+            copy(firstTriangle + t);
+        }
+    }
+    contestedIndices_ = to - contestedStart;
     for (size_t i = 0; i < total; ++i)
     {
         indices_[i] = scratch[i];

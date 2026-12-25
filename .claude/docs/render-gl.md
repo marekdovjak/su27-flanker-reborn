@@ -66,6 +66,7 @@ too): the path without them, for the tests.
 | `uint32Indices` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_element_index_uint` | `kUnsignedInt` in `drawElements` |
 | `npotTextures` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_texture_npot` | mipmaps and repeat on a texture of any size |
 | `packedDepthStencil` | desktop GL, OpenGL ES 3, ES 2.0 with `OES_packed_depth_stencil` | `kDepth24Stencil8` in a renderbuffer (a target's stencil where the driver takes none apart) |
+| `stencilApart` | everywhere but Apple's desktop OpenGL (also without the optional features) | none: `makeTarget` may try a stencil in a renderbuffer of its own first; a caller may turn it off for the packed form (`--packed-depth`, `app.md`) |
 
 ## Drawing with the layer
 
@@ -98,7 +99,7 @@ too): the path without them, for the tests.
   (`kDepth24Stencil8`, 24 bits of depth) with `packedDepthStencil`, else none (`Target::depthBits`, `stencilBits`,
   `stencil` say which; Intel's Windows driver takes them apart, AMD's (Radeon RX 6800, GL 3.3 core) only packed,
   2026-12-21; Apple's desktop driver (GL 4.1 over Metal, macOS 26, 2026-12-25) calls them apart complete and then ends
-  the program at the first draw, so there only the packed form is tried); with
+  the program at the first draw, so there only the packed form is tried: `stencilApart`); with
   samples above 1 and `multisample`, multisampled colour (`kRgba8`), depth and stencil renderbuffers to draw into, the
   texture in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the
   feature a plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the

@@ -19,6 +19,9 @@ struct Options
     std::string viewFile;   // the page it starts at; empty: the first
     std::string capture;    // --capture <file>: the page shown first written as BMP; empty: none
     std::string userFolder; // --user <folder>: in place of the platform's user folder; empty: the platform's
+    // --packed-depth (for the tests): the modern pictures drawn with the depth packed with the stencil, 24 bits, as on
+    // the drivers that have the two only together, whatever this one has.
+    bool packedDepth = false;
     bool glEs2 = false;     // --gl es2: the window's context OpenGL ES 2.0 (--gl core: desktop GL 3.3, the default)
 
     // A flight, in the window or without (app.md "A flight in the window", "A flight without a window").
