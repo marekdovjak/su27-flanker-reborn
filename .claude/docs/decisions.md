@@ -85,28 +85,8 @@ None.
 | 2026-12-24 | **The ground radar's point left out in nine of M6g's survey flights** (Marek): `ANTI-RAD`, `DUR_GATK`, `IRONHAND`, `KAB500`, `KH-35`, `PILOT_2`, `TB_D2_M2`, `TB_SHIPS`, `T_PINP` skip the six `fc.point*` fields from their first difference (35 to 13,528), as `T_DSHIP`'s, until M6g step 7 gives a track's replay the original's moments of the pictures; the rest of each compared to its recording's end (`KH-35` to its pair's 6,746). Gone with M6g step 7 (2026-12-24), as `T_DSHIP`'s: flown at their recordings' pictures' moments all ten agree in the point too. |
 | 2026-12-24 | **Each step's count of pictures recorded** (Marek): the developer's harness writes the trace's step field `pictures` (the original's pictures before the step's own, those that ran no step among them), and `SCRAMBLE_N1` and `DUR_SWP_N1` are recorded again with it, so that a missile that took the sun at the normal speed is compared at the original's pictures (M6g step 6; `trace.md`, `verification.md` "Recording a reference"). |
 | 2026-12-24 | **The draw pool's next item in classic smooth too** (Marek): classic smooth gives a model the words past its own from the pool's next item as classic flat and the original do (M6e step 9, `SHIP1_LIVE-ship` 366 → 9), and `smooth-SHIP1_LIVE-ship`'s fewest colours fall to the measured 183 (from 184: the dish antennae in a colour the picture has already; `scene.md` "The model's state words"). |
+| 2026-12-24 | **The modern picture's ratchets over whole flights** (Marek, both proposals of M6e step 9's rest): in each `tests/modern` flight a ratchet of its own (`status`, `status-average`) for the pictures whose overlay is the status line alone (told by the overlay's pixel count, 11,520: its traced glyphs are antialiased here), measured over every such picture of the six attack flights (the lowest 93.56 %, so `status 93.5`), the `overlay` ratchets kept for the cockpit's pictures; then each attack flight's world ratchets measured over the whole flight, less than 0.1 below its lowest and its average, some below the earlier ones (`CAS_1`'s 74.15 % in a plume's smoke), and `until` dropped where a flight then runs whole. From there on only raised (`verification.md` "The modern picture against classic flat"). |
 
 ## Waiting for Marek
 
-- **The modern shares past the attack flights' `until`s** (2026-12-24, M6e step 9's rest; `verification.md` "The
-  modern picture against classic flat"). Every place where a share falls now has a named cause; the modern
-  renderer's errors among them are fixed. What stops each `until` now is one of two deliberate differences, which a
-  ratchet measured on a flight's first pictures cannot hold:
-  1. **The status line's glyphs** (the outside views, F5, F6, the tower): their only overlay is the status line
-     (640 x 18 pixels), whose traced glyphs are antialiased here, so its share is 93.5 to 95.3 % by the text, below the
-     cockpit flights' overlay ratchets (`PINPOINT` 97.45, `CAS_1` 97.8) and below the outside flights' own (94.5 to 94.9, measured on
-     their first few pictures). **Recommended**: in each `tests/modern` flight a ratchet of its own for the pictures
-     whose overlay is the status line alone (`status`, `status-average`; told by the overlay's pixel count, 11,520),
-     measured over every such picture of the six attack flights (lowest 93.56 %, so `status 93.5`), the `overlay`
-     ratchets kept for the cockpit's pictures. With it `PINPOINT` and `PINPOINT-outside` run whole. Other ways: a mask
-     of the glyphs' edges (a pixel around each glyph, so only the bar's own pixels are compared), or the status line
-     left out of the overlay's comparison.
-  2. **The world's share by what a picture shows**: the bands' and the far styles' edges a row apart, the roads a
-     pixel apart, the far meshes this renderer keeps (the original's `0x4650` limit not used), the effects drawn its
-     own way (an explosion's random shapes, a plume's density moving smoothly with the age). A picture with much
-     ground, an airfield or smoke agrees in 91 to 95 % where the first pictures agreed in 96 to 98 %
-     (`GATTACK1` 960: 95.81 % against 96.4; `CAS_1-outside` 880: 94.48 % against 94.6; `GATTACK1-outside` 320:
-     97.07 % against 98.0, a ratchet of two pictures). **Recommended**: once (1) is in, each attack flight's world
-     ratchets measured over the whole flight (less than 0.1 below its lowest and its average) and from there only
-     raised; `until` dropped where a flight then runs whole. This sets some ratchets below today's (`CAS_1`'s world
-     74.15 % at 1,520, in a plume's smoke), so it is Marek's call; else the `until`s stay where they are.
+Nothing.
