@@ -109,6 +109,8 @@ Paste this into Explorer's address bar to open the program's folder:
     joystick-axes  the axes of the stick (across, along), the throttle and the
                    rudder: 0 1 2 3, or none for one that is missing
     mirrors        the cockpit's mirrors: on, off, or game (as the game is set)
+    side-marks     the markings on the aircraft: flags, or colours (your side
+                   blue, the others red)
     sound          modern, original or off
 - reborn.log: what the last run did. Please send it with a report of a problem.
 - Screenshots: the reports (PrtScn, Shift+F12).
