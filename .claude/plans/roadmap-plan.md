@@ -1592,12 +1592,13 @@ picture change; only then the final video rendered, **with the flight's sound**.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
    **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is,
-   readable on a phone, not large. Both may be seen at once and need not be covered by the line as it passes; clear of
-   the HUD and the status line. Not "Original game": the left side is this program's classic flat (its 3D world the
-   original's pixel for pixel), not the original program; "Classic look" and "Modern look" in the second sketch.
+   readable on a phone, not large, clear of the HUD and the status line. Each label belongs to its own picture: the line
+   covers and uncovers it together with the picture, so that none stays over the other one. Not "Original game": the left side is this program's classic flat (its 3D world the
+   original's pixel for pixel), not the original program; "Classic look" and "Modern look".
    **The pace** (Marek, 2026-12-25): the new picture is what is shown; the old one only in a few shots. Such a shot is
-   calm: about 3 s and more in one picture, the line's passage of 2 to 3 s, then some seconds in the other before the
-   next cut. No shot shorter than about 8 s.
+   calm: about 3 s and more in one picture, the line's passage of about 4.5 s, then some seconds in the other before the
+   next cut. In some shots the line stands in the middle for about 5 s, classic on the left and modern on the right.
+   No shot shorter than about 8 s. The second sketch's content is right (Marek: "100x better"); the third has these.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
