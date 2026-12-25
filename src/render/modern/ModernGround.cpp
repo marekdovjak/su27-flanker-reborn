@@ -161,7 +161,7 @@ constexpr const char* kFragment = REBORN_FRAGMENT_PRECISION
     "            float column = mod(floor(gl_FragCoord.x), 4.0);\n"
     "            float row = mod(target.x - 1.0 - floor(gl_FragCoord.y), 4.0);\n"
     "            float bits = floor(dot(rows, vec4(equal(vec4(row), vec4(0.0, 1.0, 2.0, 3.0)))) + 0.5);\n"
-    "            c = mix(b, a, mod(floor(bits / exp2(column)), 2.0));\n"
+    "            c = mix(b, a, mod(floor((bits + 0.5) / exp2(column)), 2.0));\n"
     "        }\n"
     "    }\n"
     "    if (target.y > 0.5)\n"

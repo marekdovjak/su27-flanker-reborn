@@ -230,7 +230,12 @@ int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string&
         }
         Options flight = options;
         (kind == FlightKind::Mission ? flight.mission : flight.play) = file;
-        if (runWindowFlight(flight) != 0)
+        const int ended = runWindowFlight(flight);
+        if (platform::quitAsked())
+        {
+            return ended;
+        }
+        if (ended != 0)
         {
             dialogs.showMessage(platform::MessageKind::Error,
                                 failureText("The flight of " + file + " ended with an error.", logFile));

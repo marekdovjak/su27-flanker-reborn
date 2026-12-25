@@ -97,7 +97,8 @@ too): the path without them, for the tests.
   depth where the framebuffer is complete so, else (a driver that takes them only together) one renderbuffer of both
   (`kDepth24Stencil8`, 24 bits of depth) with `packedDepthStencil`, else none (`Target::depthBits`, `stencilBits`,
   `stencil` say which; Intel's Windows driver takes them apart, AMD's (Radeon RX 6800, GL 3.3 core) only packed,
-  2026-12-21); with
+  2026-12-21; Apple's desktop driver (GL 4.1 over Metal, macOS 26, 2026-12-25) calls them apart complete and then ends
+  the program at the first draw, so there only the packed form is tried); with
   samples above 1 and `multisample`, multisampled colour (`kRgba8`), depth and stencil renderbuffers to draw into, the
   texture in a framebuffer of its own as the resolve's destination (the samples cut to `maxSamples`; without the
   feature a plain target). `resolveTarget` blits the samples into the texture (a plain target: nothing to do) and binds the
@@ -119,6 +120,10 @@ version in `versionMajor`, `versionMinor`: a context asked as OpenGL ES 2.0 may 
 Both read a one-channel texel's value as `.r`. Shaders are written once in GLSL ES 1.00 without a `#version` line
 (`precision mediump float;` in a fragment shader, which GLSL 3.30 takes too) and write `fragmentColour`;
 `makeProgram` binds the attributes by their order and gives the driver's log when a shader or the link fails.
+
+**A bit read from a whole number in a shader** is `mod(floor((bits + 0.5) / exp2(n)), 2.0)`: neither `exp2` nor the
+division need be exact, and on Apple's M1 (GL 4.1 over Metal, 2026-12-25) a quotient that should be whole came out a
+little below, so its `floor` gave the bit under it. With the half no quotient is ever near a whole number.
 
 ## Tests
 

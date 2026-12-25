@@ -310,6 +310,9 @@ struct Event
 
 // The next event, false when none waits.
 bool pollEvent(Event& event);
+// Whether a Quit so far was the whole program's (the Mac's Command+Q, the system going down), not one window closed: a
+// program of several windows, one after another, then opens no other.
+bool quitAsked();
 
 // The joystick (platform.md "The joystick"): the first one connected, opened when it comes and closed when it goes;
 // its axes (each -32768..32767 as the device's own range is scaled) and buttons as they are now. startJoysticks
@@ -342,7 +345,8 @@ void sleep(uint32_t ms);
 // be had. The names are the folder's parts: an organisation and the application.
 const char* userFolder(const char* organisation, const char* application);
 
-// The folder of the program's own file, ending with the separator; empty when it is not known.
+// The folder of the program's own file, ending with the separator (a Mac's bundle: the folder the .app lies in); empty
+// when it is not known.
 const char* programFolder();
 
 // A file moved or renamed, over one of that name; false with lastError().

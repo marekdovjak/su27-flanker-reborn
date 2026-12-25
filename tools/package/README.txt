@@ -1,5 +1,11 @@
+@if windows
 Su-27 Flanker Reborn @VERSION@ for Windows
 ==========================================
+@end
+@if mac
+Su-27 Flanker Reborn @VERSION@ for the Mac
+==========================================
+@end
 
 A new program that flies the missions of the flight simulator Su-27 Flanker
 (Squadron Commander's Edition 1.5). It was written anew, to fly as the original
@@ -14,25 +20,50 @@ and fly it. Nothing else yet (see "What is not there yet").
 What you need
 -------------
 
+@if windows
 - Windows 11, 64 bits.
 - A graphics driver with OpenGL 3.3.
 - Your own Su-27 Flanker, Squadron Commander's Edition 1.5, installed in a
   folder of this computer. The game is not part of this package. Its files are
   only read; nothing is written into its folder.
+@end
+@if mac
+- macOS 11 or later, Apple silicon or Intel.
+- Your own Su-27 Flanker, Squadron Commander's Edition 1.5: its whole folder as
+  it is installed on a PC with Windows, copied to this Mac. The game is not
+  part of this package. Its files are only read; nothing is written into its
+  folder.
+@end
 
 
 How to start
 ------------
 
+@if windows
 1. Unzip the whole package anywhere.
 2. Double-click reborn.exe. Windows may warn of an unknown publisher:
    choose "More info", then "Run anyway".
+@end
+@if mac
+1. Unzip the package and move Su-27 Flanker Reborn where you like, for example
+   into Applications.
+2. Double-click it. The first time macOS says that it cannot check who made it
+   and does not open it: close that message, open System Settings, Privacy &
+   Security, and near its end choose "Open Anyway". (Before macOS 15: click it
+   with Control held, choose Open, then Open again.)
+@end
 3. The first time, choose the folder of your game, the one with FSIM.LBB and
    SU27.EXE in it. It is kept for the next time.
+@if mac
+   macOS may ask whether the program may read that folder: allow it.
+@end
 4. Choose what to fly: a mission (.MIS), which you fly yourself, or a track
    (.TRK), a recorded flight that you watch. The game's own are in its folder
    MISSION.
 5. After the flight you choose again. Cancel ends the program.
+@if mac
+   Command+Q ends it at any time.
+@end
 
 
 Keys
@@ -61,9 +92,16 @@ most needed:
   S, Ctrl+A           pause, faster time (S again: normal)
   Escape, Ctrl+Q      the end of the flight
 
+@if mac
+On a MacBook's keyboard: F1 to F12 with Fn held (or switch them on for good in
+System Settings, Keyboard); Page Up and Page Down are Fn with the arrows up and
+down; Backspace is the key named delete. F11 may be taken by macOS for showing
+the desktop: System Settings, Keyboard, Keyboard Shortcuts, Mission Control.
+
+@end
 The views, when the mission allows them:
 
-  F1        the cockpit; the numpad looks round, 5 ahead
+  F1        the cockpit; the numpad looks round, 5 ahead, * the padlock
   F2        the aircraft from outside (F2 again: the next one). Turn it with
             the numpad's 4 6 8 2, nearer and farther with its * and /; without
             a numpad with , / ; . and = - (in the modern picture); or drag the
@@ -74,15 +112,35 @@ The views, when the mission allows them:
   F9        in the outside views: the next target
   F10, F11  the map, the clock
 
+@if windows
+Without a numpad hold Alt: the digits of the top row are the numpad's, the
+arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
+@end
+@if mac
+Without a numpad hold Option: the digits of the top row are the numpad's, the
+arrows its 4 6 8 2, = and - its + and - (the throttle), / its / and P its *.
+@end
+
 This program's own:
 
   F12               the picture: modern, classic flat (the original's), classic
                     smooth (the original's with OpenGL)
+@if windows
   Alt+Enter         fullscreen or a window
+@end
+@if mac
+  Option+Enter      fullscreen or a window
+@end
   Ctrl+S            the sound: with the engine, without it, off
+@if windows
   PrtScn, Shift+F12 a report: pictures of this moment, into the folder
                     Screenshots (below). Windows may keep PrtScn for itself;
                     Shift+F12 always works.
+@end
+@if mac
+  Shift+F12         a report: pictures of this moment, into the folder
+                    Screenshots (below)
+@end
 
 
 Joystick
@@ -96,9 +154,17 @@ if it goes the wrong way, joystick-invert.
 Settings and files
 ------------------
 
+@if windows
 Paste this into Explorer's address bar to open the program's folder:
 
   %APPDATA%\Su27 Flanker Reborn\Reborn
+@end
+@if mac
+In the Finder choose Go, Go to Folder and paste this to open the program's
+folder:
+
+  ~/Library/Application Support/Su27 Flanker Reborn/Reborn
+@end
 
 - reborn.ini: the settings, made at the first flight, each with its
   explanation. Remove the # before a setting to change it. The most wanted:
@@ -113,7 +179,7 @@ Paste this into Explorer's address bar to open the program's folder:
                    blue, the others red)
     sound          modern, original or off
 - reborn.log: what the last run did. Please send it with a report of a problem.
-- Screenshots: the reports (PrtScn, Shift+F12).
+- Screenshots: the reports (Shift+F12).
 - debrf.tmp: the last flight's debriefing, in the original's format.
 
 

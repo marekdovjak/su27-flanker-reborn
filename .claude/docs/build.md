@@ -6,7 +6,8 @@ CMake builds this project's libraries, the executable `reborn` and the tests; on
 State (M3): every library exists as a target with its rules; `core`, `data`, `sim`, `render_gl`, `render_classic`,
 `platform` and `app` have code (each its doc); the desktop tools `tools/trace-diff`, `tools/frame-diff`,
 `tools/frame-replay`, `tools/headless` (`reborn-headless`), `tools/smooth-measure` and on Windows `tools/video` (`video-encode`); the unit tests, the check of the includes, the programs' own tests and the reference flights run in
-`ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux and the Mac, the unit tests and
+`ctest`; the portable libraries, their tests and `reborn-headless` also build on Linux, everything with the app on the
+Mac, the unit tests and
 the headless simulation for Symbian; `tools/check.sh` runs them all. `render_classic`'s rasteriser and 3D pipeline are portable
 code built everywhere, its frame presenter only where `render_gl` is (`src/render/classic/CMakeLists.txt`: with `REBORN_BUILD_APP`;
 `render-classic.md`); so are `render_modern`'s parts without GL (its camera, the backdrop's geometry, the smooth
@@ -24,13 +25,14 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 ## Key Files
 
 - `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
-- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, their Debug and Release builds and
-  tests).
+- `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `macos`, their Debug and Release builds
+  and tests).
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
 - `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
 - `src/app/windows/reborn.rc`, `src/app/windows/reborn.manifest` — `reborn.exe`'s version resource and application
   manifest ("The program's resources on Windows").
+- `src/app/macos/Info.plist.in` — what the Mac knows of `reborn.app` ("The application on the Mac").
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
@@ -75,10 +77,12 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
   hand), `vs/local.props.example`.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
-- `tools/package.sh` — the package for a player on Windows ("The package"); `tools/package/README.txt` — its
-  `README.txt`.
+- `tools/package.sh`, `tools/package-mac.sh` — the packages for a player on Windows and on the Mac ("The package");
+  `tools/package/README.txt` — their `README.txt`, `tools/package/readme.sh` the one of a platform from it,
+  `tools/package/third-party.sh` the licences.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
-- `tools/check-mac.sh` — the same on a Mac over SSH with Apple Clang.
+- `tools/check-mac.sh` — everything, the app too, on a Mac over SSH with Apple Clang; `tools/mac-common.sh` — what it
+  shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there).
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
   frames too where they are), a line per flight; by default the flights the frame tests register (`frame-<flight>`:
   those with `tests/frames/<flight>.txt`), a flight neither build drew skipped with a note, a folder of a flight no
@@ -299,7 +303,7 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
-| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), the traces kept there and only what is new or changed sent (of M6g's survey and live missions the first recording of each pair, about 45 GB once, under 2 GB through `xz`; left out with their tests when the Mac's disk would keep under 20 GB free, or with `REBORN_MAC_SURVEY=0`; `REBORN_MAC_SSH` holds more options for `ssh`, as `-o HostKeyAlias=NAME` for a Mac reached by its address), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights and pictures (`setup.md` "A Mac"); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), the traces kept there and only what is new or changed sent (of M6g's survey and live missions the first recording of each pair, about 45 GB once, under 2 GB through `xz`; left out with their tests when the Mac's disk would keep under 20 GB free, or with `REBORN_MAC_SURVEY=0`; `REBORN_MAC_SSH` holds more options for `ssh`, as `-o HostKeyAlias=NAME` for a Mac reached by its address), built with Apple Clang for arm64 (Release, warnings as errors, with the app; SDL3's archive sent from this machine's build when it has one, so nothing is downloaded), `ctest` with the flights and pictures (`setup.md` "A Mac"; the tests that open a window, the label `window`, need somebody signed in at the Mac's screen, `REBORN_MAC_WINDOWS=0` leaves them out); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 
 `--only windows|vs|linux|symbian|vm|phones|mac` runs one group (`windows` includes `vs`), `--only` with a part's name of the table that part alone: parts with build folders of their own can run at the same time, each in a call of its own (the two emulator parts one after the other). Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
@@ -312,7 +316,7 @@ CMake (empty: the tests that need them are skipped).
 
 ## The package
 
-`tools/package.sh`, from Git Bash (since 2026-12-25): what a player on Windows gets. It refuses a tree
+**Windows**: `tools/package.sh`, from Git Bash (since 2026-12-25): what a player on Windows gets. It refuses a tree
 with changes that are not committed (`--dirty` packs it all the same), builds `reborn` with `windows-msvc-x64-release`
 and writes
 `build/package/su27-flanker-reborn-<version>-windows-x64.zip` (the version from the top `CMakeLists.txt`'s `project()`),
@@ -320,7 +324,8 @@ one folder of the same name with four files and nothing else (checked: nothing o
 
 - `reborn.exe`: SDL3 and the C and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
   libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
-- `README.txt` from `tools/package/README.txt` (`@VERSION@` the version; plain ASCII, at most 80 columns, checked):
+- `README.txt` from `tools/package/README.txt` by `tools/package/readme.sh` (`@VERSION@` the version, the lines
+  between `@if windows` or `@if mac` and `@end` that platform's alone; plain ASCII, at most 80 columns, checked):
   what the player needs, the start, the keys, the settings, what is not there yet. Its facts are the
   program's: a change of a key, a setting or the start (`app.md`) changes it too.
 - `LICENSE.txt`, the repository's; `THIRD-PARTY.txt`, the licences of what is linked in, taken from SDL3's source of
@@ -330,6 +335,14 @@ one folder of the same name with four files and nothing else (checked: nothing o
 The texts have Windows' line ends. The files are in the zip by name with one time, the exe's link time, so the same
 exe and texts give the same bytes (a new link is a new exe). The last lines name the zip, its size and its SHA-256.
 The script needs `python`, as `tools/vs/generate.py` does.
+
+**The Mac**: `tools/package-mac.sh USER@HOST`, also from Git Bash here: builds `reborn.app` on the
+Mac for Apple silicon and Intel in one file, strips it, signs it ad hoc (Apple silicon starts nothing unsigned; without
+Apple's paid account it is not notarised, so the player opens it the first time through the system's settings, as the
+readme says), and writes here `build/package/su27-flanker-reborn-<version>-macos.zip`: one folder with
+`Su-27 Flanker Reborn.app`, `README.txt`, `LICENSE.txt` and `THIRD-PARTY.txt`, nothing else (checked). On the Mac it
+checks the signature, `Info.plist` and its version, both processors, the least system 11.0, that only the system's own
+libraries are needed and that no folder of the Mac is named in it. The files' time in the zip is the commit's.
 
 ## The libraries and their rules
 
@@ -343,11 +356,10 @@ The script needs `python`, as `tools/vs/generate.py` does.
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
   `render_gl` with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
-- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: Windows' presets). Linux and the Mac
-  (`tools/check-linux.sh`, `tools/check-mac.sh`) build without it: SDL3's window there needs development packages
-  this WSL lacks (Traps) and the Mac's window is checked by hand (M7), so they build and test what is portable of the
-  renderers (the classic renderer's rasteriser and pipeline, the modern one's parts without GL) and leave
-  `render_gl`, `platform` and the app to Windows. A renderer's part goes into the portable sources when it needs no
+- **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets, `tools/check-mac.sh`).
+  Linux (`tools/check-linux.sh`) builds without it: SDL3's window there needs development packages this WSL lacks
+  (Traps), so it builds and tests what is portable of the renderers (the classic renderer's rasteriser and pipeline,
+  the modern one's parts without GL) and leaves `render_gl`, `platform` and the app to Windows and the Mac. A renderer's part goes into the portable sources when it needs no
   GL: its tests then run on every platform, Symbian included ("The tests").
 - **Neither renderer uses the other**: what both read of the picture (the objects' models, the map's blocks each keeps
   in its own cache, the scene's slots, the colour words' resolution and shades, a part's commands decoded, the bands
@@ -400,6 +412,17 @@ only (MASM would take MSVC's C++ options as errors):
   of version 6 (SDL's message boxes in the system's look). Not in it: the DPI awareness, which SDL sets itself (per
   monitor, version 2) when the video starts; the UTF-8 code page, which the program does not need (its paths go
   through SDL's wide functions) and the graphics driver's libraries in the process might.
+
+## The application on the Mac
+
+With `APPLE` the target `reborn` is a bundle, `reborn.app` (the program itself `reborn.app/Contents/MacOS/reborn`, which
+the tests run). Its `Info.plist` is `src/app/macos/Info.plist.in`, the version from `project(... VERSION ...)`, the
+least system from `CMAKE_OSX_DEPLOYMENT_TARGET` (11.0 in the preset `macos`; to be set before `project()` runs, so by
+the preset or on the command line). In it: the names the Finder and the menu show, the identifier, the full resolution of a Retina
+display, the system's Game Mode in fullscreen, and what the system says when it asks the player whether the program
+may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one.
+
+On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest --preset macos-release`.
 
 ## The third-party code
 

@@ -27,6 +27,9 @@
     <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\PosixConsole.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>

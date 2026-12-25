@@ -73,36 +73,10 @@ rm -rf "$folder" "$package/$name.zip"
 mkdir -p "$folder"
 to_crlf() { sed 's/\r$//; s/$/\r/'; }
 cp "$exe" "$folder/reborn.exe"
-if LC_ALL=C grep -n '[^ -~]' <(tr -d '\r' <tools/package/README.txt); then
-    fail "tools/package/README.txt is not plain ASCII"
-fi
-sed "s/@VERSION@/$version/g" tools/package/README.txt | to_crlf >"$folder/README.txt"
-awk 'length > 81 { print FILENAME ": line " FNR; bad = 1 } END { exit bad }' "$folder/README.txt" ||
-    fail "a line of README.txt is longer than 80 columns"
+bash tools/package/readme.sh windows "$version" | to_crlf >"$folder/README.txt"
 to_crlf <LICENSE >"$folder/LICENSE.txt"
 
-# The licences of the code linked in: SDL3's and those of the code inside it that a Windows build has, each as its
-# source gives it. (The OpenGL declarations are this program's own; doctest is in the tests only.)
-sdl_version="$(sed -n 's|.*/SDL3-\([0-9.]*\)\.tar\.gz$|\1|p' third_party/CMakeLists.txt | tr -d '\r')"
-[ -n "$sdl_version" ] || fail "no version of SDL3 in third_party/CMakeLists.txt"
-section() { # TITLE, the text on the standard input: an empty one fails
-    local text
-    text="$(tr -d '\r')"
-    [ -n "$text" ] || fail "no licence text found for $1"
-    printf '\n%s\n%s\n\n%s\n' "$1" "${1//?/-}" "$text"
-}
-{
-    echo "The code of others in Su-27 Flanker Reborn $version"
-    echo
-    echo "reborn.exe holds the SDL library, version $sdl_version (https://libsdl.org), and with it"
-    echo "the code named below. Their licences, as their sources give them:"
-    section "SDL $sdl_version" <"$sdl/LICENSE.txt"
-    section "HIDAPI (in SDL)" <"$sdl/src/hidapi/LICENSE-orig.txt"
-    section "yuv2rgb (in SDL)" <"$sdl/src/video/yuv2rgb/LICENSE"
-    section "fdlibm (in SDL)" < <(sed -n '/^ \* Copyright/,/^ \* ===/{/===/!s/^ \* \{0,1\}//p}' "$sdl/src/libm/e_pow.c")
-    section "stb_image (in SDL)" < <(sed -n '/^ALTERNATIVE A/,/^---/{/^ALTERNATIVE\|^---/!p}' "$sdl/src/video/stb_image.h")
-    printf '\nAlso in SDL, in the public domain: miniz, dlmalloc.\n'
-} | to_crlf >"$folder/THIRD-PARTY.txt"
+bash tools/package/third-party.sh "$sdl" "$version" | to_crlf >"$folder/THIRD-PARTY.txt"
 
 # The zip: the four files and nothing else, by name, every time in it the exe's own link time.
 python - "$folder" "$package/$name.zip" <<'PY'

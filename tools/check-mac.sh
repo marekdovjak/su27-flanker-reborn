@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds the portable libraries, their tests and the desktop tools (reborn-headless, trace-diff) on a Mac over SSH with
-# Apple Clang (arm64), warnings as errors, and runs ctest there: the same as tools/check-linux.sh, on Apple's compiler.
-# No window, no SDL3 (REBORN_BUILD_APP=OFF).
+# Builds everything (the libraries, reborn.app with SDL3, the tests, the desktop tools) on a Mac over SSH with Apple
+# Clang (its own processor), warnings as errors, and runs ctest there.
 #   tools/check-mac.sh USER@HOST [TRACES [GAME]]
-# REBORN_MAC_SSH: more options for ssh ("-o HostKeyAlias=NAME" for a Mac reached by an address its key is not known by).
+# REBORN_MAC_SSH: more options for ssh (tools/mac-common.sh). The tests that open a window (the label `window`) need
+# somebody signed in at the Mac's screen; REBORN_MAC_WINDOWS=0 leaves them out.
 # The Mac needs Xcode (or its command line tools), CMake and Ninja on the login shell's PATH and this machine's key
 # (setup.md "A Mac"). The repository's files (tracked and changed, not ignored) go to ~/reborn-check/src on the Mac,
 # the build to ~/reborn-check/build; TRACES, a folder of reference traces (local material), to ~/reborn-check/traces
@@ -20,11 +20,10 @@ traces=${2:-}
 game=${3:-}
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
-read -r -a ssh_options <<< "${REBORN_MAC_SSH:-}"
-ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "${ssh_options[@]}" "$host" "$@"; }
+. tools/mac-common.sh
 
-git ls-files -z --cached --others --exclude-standard | tar c --null -T - |
-    ssh_ 'rm -rf ~/reborn-check/src && mkdir -p ~/reborn-check/src && tar x -C ~/reborn-check/src'
+send_tree reborn-check/src
+send_sdl reborn-check/build
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -65,6 +64,7 @@ keep_folder() {
 }
 traces_arg=""
 left_out=""
+[ "${REBORN_MAC_WINDOWS:-1}" = 1 ] || left_out="window"
 if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
     survey=(-path './m6g/*' -o -path './m6g-live/*')
     files_of "$traces" ! \( \( "${survey[@]}" \) -name '*-b.trace' \) > "$tmp/traces"
@@ -79,7 +79,7 @@ if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
         { files_of "$traces" ! \( "${survey[@]}" \); LC_ALL=C comm -12 "$tmp/traces" "$tmp/there"; } |
             LC_ALL=C sort -u > "$tmp/kept"
         mv "$tmp/kept" "$tmp/traces"
-        left_out="-LE 'survey|live'"
+        left_out="${left_out:+$left_out|}survey|live"
     fi
     keep_folder "$traces" traces "$tmp/traces"
     traces_arg='-DREBORN_TRACES_DIR=$HOME/reborn-check/traces'
@@ -108,8 +108,8 @@ fi
 # The commands through zsh's own input: their quotes stay as written.
 ssh_ 'zsh -l -s' <<COMMANDS
 cmake -S ~/reborn-check/src -B ~/reborn-check/build -G Ninja -DCMAKE_BUILD_TYPE=Release \\
-    -DREBORN_BUILD_APP=OFF -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_TRACES_DIR= -DREBORN_GAME_DIR= $traces_arg $game_arg \\
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DREBORN_BUILD_APP=ON -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_TRACES_DIR= -DREBORN_GAME_DIR= $traces_arg $game_arg \\
     > ~/reborn-check/configure.log 2>&1 || { cat ~/reborn-check/configure.log; exit 1; }
 cmake --build ~/reborn-check/build < /dev/null &&
-    ctest --test-dir ~/reborn-check/build --output-on-failure -j8 $left_out < /dev/null
+    ctest --test-dir ~/reborn-check/build --output-on-failure -j8 ${left_out:+-LE '$left_out'} < /dev/null
 COMMANDS

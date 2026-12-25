@@ -190,8 +190,8 @@ bool readPng(const std::string& path, Expected& picture)
             return false;
         }
         last = (stream[z] & 1) != 0;
-        const size_t len = stream[z + 1] | stream[z + 2] << 8;
-        if (((stream[z + 3] | stream[z + 4] << 8) ^ 0xFFFF) != len || z + 5 + len > stream.size())
+        const size_t len = stream[z + 1] | size_t{stream[z + 2]} << 8;
+        if (((stream[z + 3] | size_t{stream[z + 4]} << 8) ^ 0xFFFF) != len || z + 5 + len > stream.size())
         {
             std::fprintf(stderr, "%s: a stored block's length is wrong\n", path.c_str());
             return false;

@@ -20,6 +20,11 @@ bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomU
 void startWindowsConsole();
 bool windowsErrorStream();
 void writeWindowsLog(std::string_view line);
+#else
+// PosixConsole.cpp
+void startPosixConsole();
+bool posixErrorStream();
+void writePosixLog(std::string_view line);
 #endif
 
 const char* backendName()
@@ -48,19 +53,21 @@ std::mutex lastLineLock;
 std::string lastLine;
 
 // SDL calls it for the program's lines and its own, one at a time.
-void SDLCALL writeLogLine(void* /*userdata*/, int category, SDL_LogPriority priority, const char* message)
+void SDLCALL writeLogLine(void* /*userdata*/, int /*category*/, SDL_LogPriority priority, const char* message)
 {
     const std::string line = std::string(priority >= SDL_LOG_PRIORITY_ERROR  ? "ERROR: "
                                          : priority == SDL_LOG_PRIORITY_WARN ? "WARNING: "
                                                                              : "") +
                              message;
+    // Not SDL's own output: on Windows it attaches the program to its parent's console, and writes nothing to a stream
+    // redirected when there is no console; on the Mac it is NSLog, with the time and the process before each line.
 #if defined(_WIN32)
-    // Not SDL's own output: it attaches the program to its parent's console, and writes nothing to a stream
-    // redirected when there is no console.
-    (void)category;
     writeWindowsLog(line);
 #else
-    SDL_GetDefaultLogOutputFunction()(nullptr, category, priority, message);
+    if (hasConsole())
+    {
+        writePosixLog(line);
+    }
 #endif
     if (hasConsole())
     {
@@ -81,6 +88,8 @@ void startLog()
 {
 #if defined(_WIN32)
     startWindowsConsole();
+#else
+    startPosixConsole();
 #endif
     SDL_SetLogOutputFunction(writeLogLine, nullptr);
 }
@@ -116,7 +125,7 @@ bool hasConsole()
 #if defined(_WIN32)
     return windowsErrorStream();
 #else
-    return true;
+    return posixErrorStream();
 #endif
 }
 
@@ -820,6 +829,17 @@ uint8_t mouseButtons(SDL_MouseButtonFlags state)
 }
 } // namespace
 
+namespace
+{
+bool windowClosing = false; // its close asked for: the quit SDL makes of the last window's close follows
+bool programEnds = false;
+} // namespace
+
+bool quitAsked()
+{
+    return programEnds;
+}
+
 bool pollEvent(Event& event)
 {
     SDL_Event sdlEvent;
@@ -827,7 +847,12 @@ bool pollEvent(Event& event)
     {
         switch (sdlEvent.type)
         {
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            windowClosing = true;
+            break;
         case SDL_EVENT_QUIT:
+            programEnds = programEnds || !windowClosing;
+            windowClosing = false;
             event = {EventType::Quit, Key::Unknown, 0, false};
             return true;
         case SDL_EVENT_KEY_DOWN:
@@ -852,6 +877,14 @@ bool pollEvent(Event& event)
             {
                 break;
             }
+#if defined(SDL_PLATFORM_APPLE)
+            // A key pressed with Command is the system's (Command+H, Command+Q), as one with an Alt on Windows; its
+            // letting go passes: it may have been pressed before.
+            if (sdlEvent.type == SDL_EVENT_KEY_DOWN && (sdlEvent.key.mod & SDL_KMOD_GUI) != 0)
+            {
+                break;
+            }
+#endif
             // Keys by their place on the keyboard (scancodes), whatever its layout: as the original reads them.
             event = {sdlEvent.type == SDL_EVENT_KEY_DOWN ? EventType::KeyDown : EventType::KeyUp,
                      keyOf(sdlEvent.key.scancode), pcScanCode(sdlEvent.key.scancode), sdlEvent.key.repeat};
@@ -990,7 +1023,23 @@ const char* userFolder(const char* organisation, const char* application)
 const char* programFolder()
 {
     const char* folder = SDL_GetBasePath();
-    return folder != nullptr ? folder : "";
+    if (folder == nullptr)
+    {
+        return "";
+    }
+#if defined(SDL_PLATFORM_MACOS)
+    // In a bundle SDL gives its Resources: the folder the bundle lies in is what a person sees as the program's.
+    static std::string outside;
+    outside = folder;
+    const size_t bundle = outside.rfind(".app/Contents/");
+    const size_t slash = bundle == std::string::npos ? std::string::npos : outside.rfind('/', bundle);
+    if (slash != std::string::npos)
+    {
+        outside.resize(slash + 1);
+        return outside.c_str();
+    }
+#endif
+    return folder;
 }
 
 bool renameFile(const char* from, const char* to)

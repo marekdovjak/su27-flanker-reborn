@@ -20,7 +20,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/Platform.h` — the interface: `programMain`, `log`, `lastError`, `startVideo`, `startAudio`,
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
-  `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `startJoysticks`, `JoystickState`,
+  `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
   `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
@@ -29,6 +29,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/sdl/WindowsClipboard.cpp` — the clipboard's picture on Windows (Win32, `windows.h` kept out of the
   backend's other file).
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
+- `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
 - `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
@@ -72,6 +73,11 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   codes) to them by a table. The keys the program itself uses are also named (`Key`: Escape, the arrows left and
   right, Page Up and Down, Home, End, F1..F12); the others come as `Key::Unknown`. A key held repeats as the
   keyboard repeats it (`repeat` set).
+- **The Mac's Command**: a key pressed while Command is held is the system's and is not given (Command+H, Command+Q);
+  its letting go is, as it may have been pressed before. Option is the Alt.
+- **The end**: `Quit` when the window is closed and when the program is to end. `quitAsked()` tells the two apart: true
+  once a quit came that no window's closing made (SDL makes one of the last window's closing, right after its
+  `WINDOW_CLOSE_REQUESTED`): the Mac's Command+Q, the system going down.
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
@@ -144,8 +150,10 @@ alone in it (`GetConsoleProcessList` says 1: Windows made it for the double clic
 console; it may flash for a moment. Checked 2026-12-25 on Windows 11 build 26300 only, with a copy of the program
 whose manifest lacks the policy; not on an earlier Windows.
 
-`hasConsole()` says whether the error stream can be written: a console, a pipe or a file. On Windows the backend
-writes the log itself (SDL's own way attaches the program to its parent's console, and drops the lines of a redirected
+`hasConsole()` says whether the error stream can be written: a console, a pipe or a file. Elsewhere than on Windows the
+backend asks the stream what it is (`fstat`, `isatty`): `/dev/null`, which the Mac's Finder gives a program it starts,
+is none; it writes the lines as they are (SDL's own way on the Mac is `NSLog`, the time and the process before each).
+On Windows the backend writes the log itself (SDL's own way attaches the program to its parent's console, and drops the lines of a redirected
 stream when there is no console): to the error stream (UTF-16 to a console, UTF-8 to a pipe or a file) and to the
 debugger; SDL's own messages go the same way. Without an error stream the lines wait in memory until `openLogFile`,
 then go into that file, each flushed as it is written. `lastLogLine()` is the program's last one (a failure's reason,
@@ -169,7 +177,7 @@ Where the program writes its files; the game folder is only read (`architecture.
 application)` is SDL's preference path, made when missing, ending with the separator: on Windows
 `%APPDATA%\<organisation>\<application>\`. The program names it `Su27 Flanker Reborn` and `Reborn` (SDL asks for
 letters, digits and spaces only), so on Windows `%APPDATA%\Su27 Flanker Reborn\Reborn\`. The program's `--user`
-takes another (`app.md`). **Planned**: iOS and Android the app's documents (SDL gives them), Symbian a folder on the
+takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. **Planned**: iOS and Android the app's documents (SDL gives them), Symbian a folder on the
 memory card (its backend, M8).
 
 ## Traps

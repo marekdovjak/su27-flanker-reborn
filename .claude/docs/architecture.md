@@ -173,7 +173,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 
 The agents run on a Windows PC; a Mac on the network builds: the working tree streamed over SSH (`git ls-files`
 through `tar`) into a build folder on the Mac, CMake with the Xcode or Ninja generator there, the results and the logs
-back. The Mac's address and user live outside the repository. A skill of this project does it when macOS comes (M7).
+back (`tools/check-mac.sh`, `tools/package-mac.sh`; `build.md`). The Mac's address and user live outside the repository.
 
 ### Building for Symbian (decided by M0, `.claude/plans/roadmap-plan.md`)
 
