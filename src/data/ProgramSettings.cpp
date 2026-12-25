@@ -834,7 +834,9 @@ constexpr std::array<SettingLine, 30> kSettingLines = {{
     {"outside-nearest", "\n# The mouse's distance from 1 to 100 percent of the numpad's, to 100 to 10000 percent (the "
                         "original's\n# least and most distance stay).\n"},
     {"outside-farthest", ""},
-    {"outside-ease", "\n# The modern picture follows the mouse by this time constant in ms, 0 (at once) to 1000.\n"},
+    {"outside-ease",
+     "\n# The modern picture's outside view follows the mouse and the numpad by this time constant in ms, 0 (at "
+     "once) to 1000.\n"},
     {"joystick",
      "\n# A joystick flies the aircraft: off, game (when the game's su27.ini says so, as the original) or on "
      "(whenever\n# one is connected). Ctrl+C centres it where it is.\n"},

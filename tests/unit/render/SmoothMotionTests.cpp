@@ -446,6 +446,22 @@ TEST_CASE("smooth motion: the outside view turned to the mouse's look shown, non
         CHECK(closeTo(camera.position.z, 0.0, 1.0));
         CHECK(camera.axes[2].x < -0.95);
         CHECK(f.motion->camera().pose.axes.axis[2].x < -0x3C00);
+        // The numpad's steps followed: the camera still half a turn round and twice as far, its shift in the subject's
+        // axes (here the world's or turned with it: the length counts).
+        scene::OutsideLag lag;
+        lag.heading = 8192.0;
+        lag.distance = 2.0;
+        f.motion->setOutsideLook(scene::OutsideLook{}, lag);
+        f.motion->refresh(*f.a, 20000);
+        CHECK(f.motion->cameraMade());
+        CHECK(closeTo(f.motion->cameraPose().position.x - subjectX, 200.0, 2.0));
+        const sm::Vec3d unshifted = f.motion->cameraPose().position;
+        lag.shift = sm::Vec3d{0.0, 30.0, 0.0};
+        f.motion->setOutsideLook(scene::OutsideLook{}, lag);
+        f.motion->refresh(*f.a, 20000);
+        const sm::Vec3d shift = f.motion->cameraPose().position - unshifted;
+        CHECK(closeTo(sm::length(shift), 30.0, 0.1));
+        CHECK(closeTo(sm::dot(shift, f.motion->object(0).axes[1]), 30.0, 0.1));
     }
     // The cockpit's view is never turned.
     f.a->view = scene::ViewKind::Cockpit;
@@ -481,7 +497,8 @@ TEST_CASE("smooth motion: a lagging camera moves between its places of the two s
     CHECK(closeTo(f.motion->cameraPose().position.x, 801.0 * 64.0 - 160.0));
 }
 
-TEST_CASE("smooth motion: the tower's camera at its place looks at the subject between the steps, the classic's at a step")
+TEST_CASE(
+    "smooth motion: the tower's camera at its place looks at the subject between the steps, the classic's at a step")
 {
     Fixture f;
     f.motion->setWay(modern::SmoothWay::Interpolate);

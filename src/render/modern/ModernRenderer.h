@@ -166,8 +166,6 @@ public:
     {
         motion_.takeFrame(snapshot);
     }
-    // The look over the outside view shown from the next picture on (the mouse's and touch's, eased by the window;
-    // SmoothMotion::setOutsideLook).
     // The map's or the clock's kept picture (render/classic's FlightPictures::background, 640 x 480 frame indices) and
     // its version: only those views show it, under their overlay (render-modern.md "The map and the clock").
     void setBackground(std::span<const uint8_t> indices, uint32_t version)
@@ -176,9 +174,11 @@ public:
         backgroundVersion_ = version;
     }
 
-    void setOutsideLook(const scene::OutsideLook& look)
+    // The look over the outside view shown from the next picture on (the mouse's and touch's, eased by the window) and
+    // the numpad's steps followed (SmoothMotion::setOutsideLook).
+    void setOutsideLook(const scene::OutsideLook& look, const scene::OutsideLag& lag = scene::OutsideLag{})
     {
-        motion_.setOutsideLook(look);
+        motion_.setOutsideLook(look, lag);
     }
     // The last picture's poses, camera and moment.
     const SmoothMotion& motion() const
