@@ -207,15 +207,16 @@ TEST_CASE("views: the AI aircraft the camera draws as models have their switches
     // A kind drawn to 5,000 m (a model within 2,500 m), radius 10 m; the camera at the origin looking along z with
     // the cockpit's corners. Ahead at 1,000 m: a model; behind: outside the view; ahead at 4,000 m: a dot; at
     // 6,000 m: not drawn.
-    static sim::GameData game;
+    // (The game, the store and the world are large: on the heap.)
+    sim::GameData& game = *new sim::GameData();
     constexpr uint32_t kKind = 5;
     game.kinds[kKind].hasShape = true;
     game.kinds[kKind].drawDistance = 5000;
     game.kinds[kKind].radius = 10;
     game.tables.switchTravel = {0x100, 0x100, 0x100, 0x100, 0x100, 0x100, 0x100};
-    static sim::AiStore store;
+    sim::AiStore& store = *new sim::AiStore();
     store.reset();
-    sim::World& world = *new sim::World(game); // (large: on the heap)
+    sim::World& world = *new sim::World(game);
     world.aiStore = &store;
     std::array<sim::AiAircraft*, 4> aircraft{};
     const std::array<int32_t, 4> ahead{1000 * 32, -1000 * 32, 4000 * 32, 6000 * 32};
@@ -247,4 +248,6 @@ TEST_CASE("views: the AI aircraft the camera draws as models have their switches
     views.moveDrawnSwitches(world);
     CHECK(aircraft[0]->switches.clock == 110);
     delete &world;
+    delete &store;
+    delete &game;
 }

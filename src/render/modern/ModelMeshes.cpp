@@ -548,9 +548,9 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
     };
 
     // The sides that name each face (the original draws the faces of one side's list).
-    for (size_t i = 0; i < faceTotal; ++i)
+    for (int32_t f = 0; f < faceTotal; ++f)
     {
-        scratch_->faceSides[i] = 0;
+        scratch_->faceSides[f] = 0;
     }
     mesh.sideCount = 0;
     if (head.sides != 0 && shape.sideCount() > 0 && shape.sideCount() <= kMaxMeshSides)

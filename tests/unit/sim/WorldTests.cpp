@@ -110,7 +110,7 @@ public:
 // The game's data of nothing: every table 0 (the world without the game).
 GameData& emptyGame()
 {
-    static GameData game;
+    static GameData& game = *new GameData(); // (large: on the heap)
     return game;
 }
 

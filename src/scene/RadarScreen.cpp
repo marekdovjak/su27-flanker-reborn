@@ -210,16 +210,16 @@ void ScreenDraw::frame(uint32_t flags)
     if ((flags & kFrameScale) != 0)
     {
         char buffer[OverlayItem::kMaxText];
-        const FormatArg args[] = {shl(1, in_.zoom & 0x1F)};
+        const FormatArg args[] = {shl(int32_t{1}, in_.zoom & 0x1F)};
         const int32_t n = static_cast<int32_t>(formatText(buffer, t_.radarScaleFormat.view(), args));
-        list_.text(sub(0x33, mul(n, 4)), 0x34, buffer, n);
+        list_.text(sub(int32_t{0x33}, mul(n, 4)), 0x34, buffer, n);
     }
     if ((flags & kFrameNumber) != 0)
     {
         char buffer[OverlayItem::kMaxText];
         const FormatArg args[] = {state_.number};
         const int32_t n = static_cast<int32_t>(formatText(buffer, t_.radarCornerNumberFormat.view(), args));
-        list_.text(sub(-0x33, mul(n, 4)), 0x34, buffer, n);
+        list_.text(sub(int32_t{-0x33}, mul(n, 4)), 0x34, buffer, n);
     }
     if ((flags & kFrameMarker) != 0)
     {
@@ -490,7 +490,7 @@ void ScreenDraw::drawScope()
         const core::fixed::Vector3s nose{short16(neg(in_.noseUp.x)), short16(neg(in_.noseUp.y)),
                                          short16(neg(in_.noseUp.z))};
         cameraPicture(Vector3i{in_.point.x, quarter, in_.point.z}, core::fixed::Vector3s{0, -0x4000, 0}, nose, 0xFF,
-                      nose, in_.point, add(sub(3, in_.groundStep), 5), true);
+                      nose, in_.point, add(sub(int32_t{3}, in_.groundStep), 5), true);
     }
     frame(flags);
 }

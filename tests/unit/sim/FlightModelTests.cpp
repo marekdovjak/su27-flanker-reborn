@@ -26,7 +26,7 @@ data::WeatherRecord standardAir()
 
 GameData& emptyGame()
 {
-    static GameData game;
+    static GameData& game = *new GameData(); // (large: on the heap)
     return game;
 }
 

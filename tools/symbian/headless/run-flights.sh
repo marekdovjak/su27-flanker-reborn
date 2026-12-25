@@ -4,7 +4,7 @@
 # traces brought back and compared here with the references (tests/tools/SimFlight.cmake, the steps tests/tracks/
 # names), the slowest step of each flight reported (verification.md "Performance"). The flights: every one of
 # tests/tracks/ the references' manifest holds (M3's three, M6a's eleven; the clock's flights, recorded once beside
-# them, are left out), a track flown only one step past its gate (its `until`: the trace stays small). Then the flights of
+# them, are left out) and a few short ones of M6g's survey (tests/tracks/survey/: its whole is the desktop's), a track flown only one step past its gate (its `until`: the trace stays small). Then the flights of
 # pictures (tests/frames/: the classic renderer's frames at the reference frames' steps, written under Test\Pictures\;
 # the steps asked for as the desktop's tests ask, with the flight's file's `until`, `without`, `random`, `refreshed`
 # and `craters`: tests/tools/FramesUntil.cmake) and their digests compared with another build's, by default Windows x64 Release's (tools/compare-pictures.sh,
@@ -19,7 +19,7 @@
 # Needs REBORN_GAME_DIR (the game folder), REBORN_TRACES_DIR (the references) and trace-diff built for this machine
 # (REBORN_TRACE_DIFF, else the Linux GCC build's). Results: build/headless/<emulator|NAME>/<tag>/ (the program's log
 # reborn-headless-<tag>.txt, Traces/, Pictures/: in the emulator the frames, from a phone their manifests and digests).
-# REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, default all of them, - none); REBORN_PICTURES=0 leaves the
+# REBORN_FLIGHTS: the flights to fly (names of tests/tracks/, survey/NAME or live/NAME of its folders; default as above, - none); REBORN_PICTURES=0 leaves the
 # pictures out (so does a missing frames/ in the references), REBORN_BUDGET=0 the budget's flights (so do the tracks
 # missing from the game folder), REBORN_JOYSTICK=0 the joystick's flight (so does its base trace missing:
 # REBORN_JOYSTICK_BASE, else the Windows x64 build's tests/joystick/joystick.trace). The pictures' base: REBORN_PICTURES_BASE (a folder of <flight>/digests.txt), else the
@@ -52,7 +52,17 @@ else
         tr -d '\r' < "$traces/manifest.txt" | awk -v f="$flight" '$1 == f { found = 1 } END { exit !found }' &&
             flights+=("$flight")
     done
+    for flight in MIN AIR2 TAIR6 SURVLNCE; do
+        [ -f "$traces/m6g/$flight-a.trace" ] && flights+=("survey/$flight")
+    done
 fi
+# A flight's folder of tests/tracks/ (survey, live), then its name alone: the traces' files, the manifest's line.
+declare -A tracks_of=()
+for i in "${!flights[@]}"; do
+    flight=$(basename "${flights[$i]}")
+    tracks_of[$flight]="$repo/tests/tracks/$(dirname "${flights[$i]}")"
+    flights[$i]=$flight
+done
 pictured=()
 if [ "${REBORN_PICTURES:-1}" != 0 ]; then
     for file in "$repo"/tests/frames/*.txt; do
@@ -119,8 +129,8 @@ fi
 for flight in "${flights[@]}"; do
     reference=$(tr -d '\r' < "$traces/manifest.txt" | awk -v f="$flight" '$1 == f { print $2 }')
     [ -n "$reference" ] || { echo "$flight: not in the manifest" >&2; exit 2; }
-    args=$(tr -d '\r' < "$repo/tests/tracks/$flight.txt" | sed -n 's/^args //p')
-    until=$(tr -d '\r' < "$repo/tests/tracks/$flight.txt" | sed -n 's/^until //p')
+    args=$(tr -d '\r' < "${tracks_of[$flight]}/$flight.txt" | sed -n 's/^args //p')
+    until=$(tr -d '\r' < "${tracks_of[$flight]}/$flight.txt" | sed -n 's/^until //p')
     # One step past the gate: a track whose gate is its whole length (AEROS_D) then ends by itself, as its reference.
     line=$(symbian_line "$args" "${until:+$((until + 1))}") || exit 2
     if [ "${line/@reference/}" != "$line" ]; then
@@ -190,7 +200,7 @@ compare() { # OUT_DIR TAG
         sed "s/^/$tag: /"
     grep -qx 'headless.failures=0' "$log" && grep -qx 'headless.end=ok' "$log" || status=1
     for flight in "${flights[@]}"; do
-        if cmake -DDIFF="$diff" -DDIR="$traces" -DFLIGHT="$flight" -DTRACKS="$repo/tests/tracks" \
+        if cmake -DDIFF="$diff" -DDIR="$traces" -DFLIGHT="$flight" -DTRACKS="${tracks_of[$flight]}" \
             -DTRACE="$out/Traces/$flight.trace" -P "$repo/tests/tools/SimFlight.cmake" > "$out/$flight.diff.txt" 2>&1; then
             echo "$tag: $flight the same as its reference ($(grep -m1 '^The same' "$out/$flight.diff.txt" || true))"
         else

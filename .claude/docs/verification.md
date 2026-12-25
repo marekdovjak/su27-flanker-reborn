@@ -1227,8 +1227,8 @@ alone), `frames-without <step> ...` all but these; without it they stop at `unti
 agreed stays; the step is raised as M3's steps land and never lowered. Without the game (`REBORN_GAME_DIR`) or the
 references (`REBORN_TRACES_DIR`) the tests are reported as skipped. The 115 flights of M6g's survey (105, and since step 7 ten more at the normal speed) have their files in
 `tests/tracks/survey/` (`sim-<flight>`, label `survey`; "M6g's survey" lists them), and M6g step 9's 30 missions
-flown live in `tests/tracks/live/` (label `live`, "M6g's live missions"): not in the table below, nor in `app-sim-*`
-and `run-flights.sh`, whose traces of them would be large; each removes this program's trace once it agrees
+flown live in `tests/tracks/live/` (label `live`, "M6g's live missions"): not in the table below, nor in `app-sim-*`,
+whose traces of them would be large (`run-flights.sh` flies four short ones of the survey); each removes this program's trace once it agrees
 (`SimFlight.cmake`'s `DROP`: up to 1 GB a flight), one that differs is kept.
 
 | Flight | Arguments | Agrees to (**verified** 2026-12-19) | The first difference |

@@ -139,9 +139,9 @@ the apps for macOS, iPadOS and iOS come with M7.
 3. **CMake and Ninja** without administrator rights: `python3 -m pip install --user "cmake>=3.28" ninja` (Xcode's
    Python) and the folder `$(python3 -m site --user-base)/bin` put on the `PATH` in `~/.zprofile`.
 4. **Check**: `ssh USER@HOST 'zsh -lc "clang --version; cmake --version; ninja --version"'`, then
-   `bash tools/check.sh --only mac --mac USER@HOST`. The check copies the reference traces and the game's own files
-   (not the shim's, the CD's music or the intro) to `~/reborn-check/` on the Mac, the game only when it changed: the
-   Mac is Marek's own machine, and the files never leave it.
+   `bash tools/check.sh --only mac --mac USER@HOST`. The check copies the reference traces (about 47 GB with
+   M6g's survey, once: later only what changed) and the game's own files (not the shim's, the CD's music or the intro) to
+   `~/reborn-check/` on the Mac, the game only when it changed: the Mac is Marek's own machine, and the files never leave it.
 
 Later, for M7: an Apple developer account for signing.
 

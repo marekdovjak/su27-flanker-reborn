@@ -3,31 +3,84 @@
 # Apple Clang (arm64), warnings as errors, and runs ctest there: the same as tools/check-linux.sh, on Apple's compiler.
 # No window, no SDL3 (REBORN_BUILD_APP=OFF).
 #   tools/check-mac.sh USER@HOST [TRACES [GAME]]
+# REBORN_MAC_SSH: more options for ssh ("-o HostKeyAlias=NAME" for a Mac reached by an address its key is not known by).
 # The Mac needs Xcode (or its command line tools), CMake and Ninja on the login shell's PATH and this machine's key
 # (setup.md "A Mac"). The repository's files (tracked and changed, not ignored) go to ~/reborn-check/src on the Mac,
 # the build to ~/reborn-check/build; TRACES, a folder of reference traces (local material), to ~/reborn-check/traces
-# (the folders beside it that tests/tracks/*.txt name, the flights' own recordings, beside it there); GAME, the game
-# folder, to ~/reborn-check/game (the game's own files: without the shim's, the logs, the debugging files, the CD's
-# music and the intro, with the player's su27.ini; sent again only when changed), so the tests that need it run there too (the sim-* flights).
+# (the folders beside it that tests/tracks/*.txt name, the flights' own recordings, beside it there), kept there: a run
+# sends only the files that are new or changed (by size and time), some at a time, so a copy cut short goes on where it
+# stopped. Of M6g's survey and live missions (m6g/, m6g-live/: tens of gigabytes) only what the tests read, the first
+# recording of each pair; they are left out, and their tests with them, when the Mac's disk would keep less than 20 GB
+# free or with REBORN_MAC_SURVEY=0. GAME, the game folder, to ~/reborn-check/game (the game's own files: without the
+# shim's, the logs, the debugging files, the CD's music and the intro, with the player's su27.ini; sent again only when
+# changed), so the tests that need it run there too (the sim-* flights). The traces go through xz (26 times smaller).
 set -euo pipefail
 host=${1:?USER@HOST}
 traces=${2:-}
 game=${3:-}
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
-ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "$@"; }
+read -r -a ssh_options <<< "${REBORN_MAC_SSH:-}"
+ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "${ssh_options[@]}" "$host" "$@"; }
 
 git ls-files -z --cached --others --exclude-standard | tar c --null -T - |
     ssh_ 'rm -rf ~/reborn-check/src && mkdir -p ~/reborn-check/src && tar x -C ~/reborn-check/src'
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# files_of FOLDER [find's conditions]: its files, a line each: size, time, path.
+files_of() {
+    local folder=$1; shift
+    (cd "$folder" && find . -type f "$@" -printf '%s\t%T@\t%P\n') | sed 's/\.[0-9]*\t/\t/' | LC_ALL=C sort
+}
+# there NAME: the files of ~/reborn-check/NAME on the Mac, as files_of writes them.
+there() {
+    ssh_ "cd ~/reborn-check/$1 2>/dev/null && find . -type f -print0 | xargs -0 stat -f '%z%t%m%t%N' || true" |
+        sed 's|\t\./|\t|' | LC_ALL=C sort
+}
+# keep_folder FOLDER NAME LIST: ~/reborn-check/NAME made the same as LIST's files of FOLDER: what is new or changed
+# sent (a trace is some twenty times smaller by xz, which tar on the Mac reads by itself), what is no longer here removed.
+keep_folder() {
+    local folder=$1 name=$2 list=$3 batch
+    there "$name" > "$tmp/have"
+    LC_ALL=C comm -13 "$list" "$tmp/have" | cut -f3 | tr '\n' '\0' |
+        ssh_ "mkdir -p ~/reborn-check/$name && cd ~/reborn-check/$name && xargs -0 rm -f"
+    LC_ALL=C comm -23 "$list" "$tmp/have" > "$tmp/send"
+    rm -f "$tmp"/batch.*
+    awk -F '\t' -v out="$tmp/batch." '
+        { if (sum + $1 > 5e8 && sum > 0) { ++n; sum = 0 } sum += $1; print > sprintf("%s%04d", out, n) }' "$tmp/send"
+    awk -F '\t' -v name="$name" '{ sum += $1 } END { printf "%s: %d files to send, %.1f GB\n", name, NR, sum / 1e9 }' "$tmp/send"
+    for batch in "$tmp"/batch.*; do
+        [ -f "$batch" ] || continue
+        cut -f3 "$batch" | tr '\n' '\0' | tar c -C "$folder" --null -T - | xz -1 -T2 | ssh_ "tar x -C ~/reborn-check/$name"
+        echo "$name: $(basename "$batch") sent"
+    done
+}
 traces_arg=""
+left_out=""
 if [ -n "$traces" ] && [ -f "$traces/manifest.txt" ]; then
-    tar c -C "$traces" . | ssh_ 'rm -rf ~/reborn-check/traces && mkdir -p ~/reborn-check/traces && tar x -C ~/reborn-check/traces'
+    survey=(-path './m6g/*' -o -path './m6g-live/*')
+    files_of "$traces" ! \( \( "${survey[@]}" \) -name '*-b.trace' \) > "$tmp/traces"
+    # What the Mac still lacks against its disk's room.
+    there traces > "$tmp/there"
+    lacks=$(LC_ALL=C comm -23 "$tmp/traces" "$tmp/there" |
+        awk -F '\t' '{ sum += $1 } END { printf "%d", sum / 1024 / 1024 }')
+    room=$(ssh_ 'df -m ~ | tail -1' | awk '{ print $4 }')
+    if [ "${REBORN_MAC_SURVEY:-1}" = 0 ] || [ $((lacks + 20 * 1024)) -gt "$room" ]; then
+        echo "M6g's survey and live missions left out: $lacks MB to send, $room MB free on the Mac"
+        # What of them the Mac has already stays there.
+        { files_of "$traces" ! \( "${survey[@]}" \); LC_ALL=C comm -12 "$tmp/traces" "$tmp/there"; } |
+            LC_ALL=C sort -u > "$tmp/kept"
+        mv "$tmp/kept" "$tmp/traces"
+        left_out="-LE 'survey|live'"
+    fi
+    keep_folder "$traces" traces "$tmp/traces"
     traces_arg='-DREBORN_TRACES_DIR=$HOME/reborn-check/traces'
     # The flights' own recordings next to the references (a track's `reference ../<folder>/<file>` line).
     for name in $(sed -n 's|^reference \.\./\([^/]*\)/.*|\1|p' tests/tracks/*.txt | tr -d '\r' | sort -u); do
         [ -d "$traces/../$name" ] || continue
-        tar c -C "$traces/../$name" . |
-            ssh_ "rm -rf ~/reborn-check/$name && mkdir -p ~/reborn-check/$name && tar x -C ~/reborn-check/$name"
+        files_of "$traces/../$name" > "$tmp/own"
+        keep_folder "$traces/../$name" "$name" "$tmp/own"
     done
 fi
 game_arg=""
@@ -40,12 +93,16 @@ if [ -n "$game" ] && [ -f "$game/FSIM.LBB" ]; then
     }
     stamp=$(game_tar | md5sum | cut -d' ' -f1)
     if [ "$(ssh_ 'cat ~/reborn-check/game.stamp 2>/dev/null' || true)" != "$stamp" ]; then
-        game_tar | ssh_ "rm -rf ~/reborn-check/game ~/reborn-check/game.stamp && mkdir -p ~/reborn-check/game &&
+        game_tar | xz -1 -T2 | ssh_ "rm -rf ~/reborn-check/game ~/reborn-check/game.stamp && mkdir -p ~/reborn-check/game &&
             tar x -C ~/reborn-check/game && echo $stamp > ~/reborn-check/game.stamp"
     fi
     game_arg='-DREBORN_GAME_DIR=$HOME/reborn-check/game'
 fi
-ssh_ "zsh -lc 'cmake -S ~/reborn-check/src -B ~/reborn-check/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DREBORN_BUILD_APP=OFF -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_TRACES_DIR= -DREBORN_GAME_DIR= $traces_arg $game_arg \
+# The commands through zsh's own input: their quotes stay as written.
+ssh_ 'zsh -l -s' <<COMMANDS
+cmake -S ~/reborn-check/src -B ~/reborn-check/build -G Ninja -DCMAKE_BUILD_TYPE=Release \\
+    -DREBORN_BUILD_APP=OFF -DREBORN_WARNINGS_AS_ERRORS=ON -DREBORN_TRACES_DIR= -DREBORN_GAME_DIR= $traces_arg $game_arg \\
     > ~/reborn-check/configure.log 2>&1 || { cat ~/reborn-check/configure.log; exit 1; }
-cmake --build ~/reborn-check/build && ctest --test-dir ~/reborn-check/build --output-on-failure -j8'"
+cmake --build ~/reborn-check/build < /dev/null &&
+    ctest --test-dir ~/reborn-check/build --output-on-failure -j8 $left_out < /dev/null
+COMMANDS
