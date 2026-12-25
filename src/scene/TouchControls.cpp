@@ -51,6 +51,7 @@ constexpr ControlKey kKeys[] = {
     {TouchControl::Gun, sim::kKeyC, false, "gun"},
     {TouchControl::Weapon, sim::kKeyBackspace, true, "weapon"},
     {TouchControl::Lock, sim::kKeyTab, true, "lock"},
+    {TouchControl::Target, sim::kKeyGrave, true, "target"},
     {TouchControl::Decoys, sim::kKeyQ, false, "decoys"},
     {TouchControl::Navigation, sim::kKey1, false, "navigation"},
     {TouchControl::LongRange, sim::kKey1 + 1, false, "longrange"},
@@ -65,7 +66,6 @@ constexpr ControlKey kKeys[] = {
     {TouchControl::Autopilot, sim::kKeyA, false, "autopilot"},
     {TouchControl::Radar, sim::kKeyI, false, "radar"},
     {TouchControl::Eos, sim::kKeyO, false, "eos"},
-    {TouchControl::Target, sim::kKeyGrave, true, "target"},
     {TouchControl::Jammer, sim::kKeyE, false, "jammer"},
     {TouchControl::ViewCockpit, sim::kKeyF1, false, "view-cockpit"},
     {TouchControl::ViewOutside, sim::kKeyF2, false, "view-outside"},
@@ -175,13 +175,22 @@ TouchControls::Popup TouchControls::popupOf(TouchControl control)
 bool TouchControls::inMenu(TouchControl control) const
 {
     return popupOf(control) == Popup::Menu ||
-           (layout_.phone() && between(control, TouchControl::Gear, TouchControl::Target));
+           (layout_.phone() && between(control, TouchControl::WheelBrakes, TouchControl::Eos));
 }
 
 bool TouchControls::ofList(TouchControl control) const
 {
     return popupOf(control) != Popup::None || inMenu(control) ||
-           (layout_.phone() && between(control, TouchControl::Navigation, TouchControl::Helmet));
+           (popup_ == Popup::Modes && between(control, TouchControl::Navigation, TouchControl::Helmet));
+}
+
+const TouchBox& TouchControls::box(TouchControl control) const
+{
+    if (popup_ == Popup::Modes && between(control, TouchControl::Navigation, TouchControl::Helmet))
+    {
+        return layout_.modeOverHud(static_cast<size_t>(control) - static_cast<size_t>(TouchControl::Navigation));
+    }
+    return layout_.box(control);
 }
 
 TouchBox TouchControls::panel() const
@@ -203,11 +212,11 @@ TouchBox TouchControls::panel() const
         {
             continue;
         }
-        const TouchBox& box = layout_.box(control);
-        left = any && left < box.x - box.halfWide ? left : box.x - box.halfWide;
-        right = any && right > box.x + box.halfWide ? right : box.x + box.halfWide;
-        top = any && top < box.y - box.halfHigh ? top : box.y - box.halfHigh;
-        bottom = any && bottom > box.y + box.halfHigh ? bottom : box.y + box.halfHigh;
+        const TouchBox& of = box(control);
+        left = any && left < of.x - of.halfWide ? left : of.x - of.halfWide;
+        right = any && right > of.x + of.halfWide ? right : of.x + of.halfWide;
+        top = any && top < of.y - of.halfHigh ? top : of.y - of.halfHigh;
+        bottom = any && bottom > of.y + of.halfHigh ? bottom : of.y + of.halfHigh;
         any = true;
     }
     if (!any)
@@ -230,7 +239,7 @@ bool TouchControls::flightShown() const
 
 bool TouchControls::shown(TouchControl control) const
 {
-    if (!layout_.box(control).made())
+    if (!box(control).made())
     {
         return false;
     }
@@ -260,11 +269,7 @@ bool TouchControls::shown(TouchControl control) const
     {
         return false;
     }
-    if (between(control, TouchControl::Navigation, TouchControl::Helmet))
-    {
-        return !layout_.phone() || popup_ == Popup::Modes;
-    }
-    if (control == TouchControl::Modes)
+    if (control == TouchControl::Modes || between(control, TouchControl::Navigation, TouchControl::Helmet))
     {
         return true;
     }
@@ -274,11 +279,11 @@ bool TouchControls::shown(TouchControl control) const
     }
     if (between(control, TouchControl::Gear, TouchControl::HideSystems))
     {
-        return systemsShown_ && popup_ != Popup::Views;
+        return systemsShown_;
     }
     if (control == TouchControl::Systems)
     {
-        return !systemsShown_ && popup_ != Popup::Views;
+        return !systemsShown_;
     }
     return true;
 }
@@ -380,7 +385,7 @@ TouchControl TouchControls::at(double x, double y) const
         {
             const TouchControl control = static_cast<TouchControl>(i);
             if (ofList(control) == lists && control != TouchControl::Stick && shown(control) &&
-                layout_.box(control).contains(x, y, (lists ? 2.0 : kReach) * layout_.unit()))
+                box(control).contains(x, y, (lists ? 2.0 : kReach) * layout_.unit()))
             {
                 return control;
             }
@@ -584,7 +589,7 @@ bool TouchControls::down(uint64_t id, double x, double y)
 void TouchControls::moveThrottle(double by)
 {
     // The lever's way in units; at the stop a push further has to be earned.
-    const double way = (layout_.box(TouchControl::Throttle).halfHigh / layout_.unit() - kThumbHalf) * 2.0;
+    const double way = (box(TouchControl::Throttle).halfHigh / layout_.unit() - kThumbHalf) * 2.0;
     if (way <= 0.0)
     {
         return;
@@ -664,14 +669,14 @@ bool TouchControls::move(uint64_t id, double x, double y)
         break;
     case TouchControl::Rudder:
     {
-        const TouchBox& box = layout_.box(TouchControl::Rudder);
-        const double way = box.halfWide - box.halfHigh;
+        const TouchBox& bar = box(TouchControl::Rudder);
+        const double way = bar.halfWide - bar.halfHigh;
         stick_.setFingerRudder(way > 0.0 ? past(clampTo((x - finger->startX) / way, -1.0, 1.0), kRudderQuiet) : 0.0);
         break;
     }
     case TouchControl::Stick:
     {
-        const double way = layout_.box(TouchControl::Stick).halfWide * kStickWay;
+        const double way = box(TouchControl::Stick).halfWide * kStickWay;
         const auto part = [way](double by)
         { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
         stick_.setFinger(part(x - finger->startX), part(y - finger->startY));
@@ -699,8 +704,7 @@ bool TouchControls::move(uint64_t id, double x, double y)
         }
         // Fire and the others held stay held wherever the finger slides; a choice slid away from is given up.
         const ControlKey* key = keyOf(finger->control);
-        finger->inside =
-            (key != nullptr && key->held) || layout_.box(finger->control).contains(x, y, kHoldReach * unit);
+        finger->inside = (key != nullptr && key->held) || box(finger->control).contains(x, y, kHoldReach * unit);
         break;
     }
     }
@@ -727,6 +731,12 @@ bool TouchControls::up(uint64_t id)
     {
         if (was.moved || was.heldUs > kTapUs)
         {
+            sinceTapUs_ = 1e12;
+            return true;
+        }
+        if (flight_.hudAhead && layout_.onHud(was.x, was.y))
+        {
+            popup_ = Popup::Modes; // looking ahead already: two taps have nothing to do here
             sinceTapUs_ = 1e12;
             return true;
         }
@@ -807,9 +817,9 @@ bool TouchControls::middle(TouchControl control, double& x, double& y) const
     {
         return false;
     }
-    const TouchBox& box = layout_.box(control);
-    x = box.x;
-    y = box.y;
+    const TouchBox& of = box(control);
+    x = of.x;
+    y = of.y;
     return true;
 }
 

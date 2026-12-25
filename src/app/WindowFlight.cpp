@@ -1155,7 +1155,7 @@ int runWindowFlight(const Options& options)
         }
         if (touch.on())
         {
-            touch.refresh(display.window, world, pictures.snapshot().view, sinceLastUs);
+            touch.refresh(display.window, world, pictures.snapshot().view, pictures.overlay(), sinceLastUs);
             if (frameDue)
             {
                 touch.script(frames);

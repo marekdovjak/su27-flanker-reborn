@@ -8,9 +8,8 @@ views and a menu. They reach the game only by its own ways: the stick, the throt
 readings, every button as the game's key. The simulation knows nothing of them, so a flight by fingers is recorded and
 replayed as any other. On every platform with `--touch on` (the mouse's left button is a finger too).
 
-Built for tablets and phones; tried by scripted fingers on Windows and in the iPad's simulator. What only a hand can
-judge (the reach of the thumbs, the stick's way, the stop's feel) is not tried yet. Turning the device as the stick is
-not built: `FlightTouch::reading` is where its axes would come in.
+Built for tablets and phones; flown by hand on an iPad, otherwise tried by scripted fingers on Windows and in the
+simulators. Turning the device as the stick is not built: `FlightTouch::reading` is where its axes would come in.
 
 ## Scope
 
@@ -59,14 +58,22 @@ A hidden window (the tests') has one pixel a point, so a script finds the same l
 
 | Part | Tablet | Phone |
 |---|---|---|
-| Top row | the menu, the six master modes, the view, the pause | the menu, one button with the master modes' list, the view, the pause |
-| Left hand | the throttle, FIRE, GUN, WPN (the next weapon), the rudder | the same, smaller |
-| Right hand | the stick, LOCK, DECOY | the same, smaller |
-| The systems | a block under the top row at the right, which HIDE makes one button | in the menu, its second column |
+| Top row | the menu, the six master modes, the view, the pause | the menu, one button that opens the master modes, the view, the pause |
+| Right hand | the stick alone | the same, smaller |
+| Left hand | the throttle, FIRE, GUN, WPN (the next weapon), DECOY, LOCK, TARGET, the rudder | the same, smaller |
+| The systems, over the throttle | a block of GEAR, AIR BRAKE, FLAPS, WHEELS (held), RADAR, EOS and AUTOPILOT, which HIDE makes one button | GEAR, FLAPS and AIR BRAKE; the others in the menu, its second column |
 
-The systems: GEAR, FLAPS, AIR BRAKE, WHEELS (held), AUTOPILOT, and RADAR, EOS and TARGET. The last three are there
-because LOCK alone locks nothing: a master mode begins with its sensor silent, the radar is switched on by its own key
-and the contact chosen by another (`avionics.md`).
+**The right thumb is never free while the aircraft is flown**, a take-off and a turn away from a missile included, so
+nothing the pilot needs then lies on the right: only the view and the pause are there. What is needed the soonest lies
+the nearest to the left thumb (the gear and the air brake are the block's lowest row).
+
+RADAR, EOS and TARGET are there because LOCK alone locks nothing: a master mode begins with its sensor silent, the
+radar is switched on by its own key and the contact chosen by another (`avionics.md`).
+
+**The master modes over the HUD**: a tap on the HUD's glass opens the six of them as large buttons over it, the one in
+force green; a tap on one chooses it, a touch beside them closes them. Only with the HUD in its place (the pilot looks
+ahead, `TouchFlight::hudAhead` from the 2D list's `HudRecord`): with the head turned the same tap is the first of the two
+that bring it forward. While they are open the tablet's top row has none of them. The phone's button opens the same.
 
 ## What the fingers do
 
@@ -78,7 +85,7 @@ and the contact chosen by another (`avionics.md`).
 | On FIRE, WPN, LOCK, TARGET, WHEELS | the key is held as long as the finger is down, wherever it slides |
 | On any other button | the key when the finger is let go on it; slid away, nothing |
 | On the view's button | a tap: the cockpit, or from it the outside view; held: the list of the views, the map and the clock, chosen by sliding onto one or by a tap |
-| In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5) |
+| In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5); with the pilot looking ahead already, a tap on the HUD opens the master modes over it |
 | In an outside view or on the map, on nothing of the controls | the view's own (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
 
 The menu: END FLIGHT, PICTURE (F12's next), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
@@ -124,20 +131,20 @@ is needed.
 ## A script's fingers
 
 `--mouse touch@<picture>=<control>[/<dx>/<dy>][+<pictures>]` puts a finger at a control's middle before that picture,
-moves it by so many layout units (points, in a window large enough) before the next one and lets it go so many
-pictures after it was put (2 without it). The names: `throttle`, `rudder`, `stick`, `fire`, `gun`, `weapon`, `lock`,
+moves it by so many layout units (points, in a window large enough) before the next one and lets it go so many pictures
+after it was put (2 without it). The names: `throttle`, `rudder`, `stick`, `fire`, `gun`, `weapon`, `lock`, `target`,
 `decoys`, `menu`, `modes`, `navigation`, `longrange`, `closecombat`, `ground`, `boresight`, `helmet`, `view`, `pause`,
-`systems`, `gear`, `flaps`, `airbrake`, `wheelbrakes`, `autopilot`, `radar`, `eos`, `target`, `hidesystems`,
-`endflight`, `picture`, `sound`, `time`, `jammer`, `eject`, `view-cockpit`, `view-outside`, `view-tower`, `view-ground`,
-`view-weapon`, `view-chase`, `view-chaseweapon`, `view-ships`, `view-map`, `view-clock`, `head`. A control not shown then
-is logged and gets no finger. The flight's end logs the fingers taken and the keys given. `--capture` with the controls
-on writes the window's whole picture with them, in every mode.
+`systems`, `gear`, `flaps`, `airbrake`, `wheelbrakes`, `autopilot`, `radar`, `eos`, `hidesystems`, `endflight`,
+`picture`, `sound`, `time`, `jammer`, `eject`, `view-cockpit`, `view-outside`, `view-tower`, `view-ground`,
+`view-weapon`, `view-chase`, `view-chaseweapon`, `view-ships`, `view-map`, `view-clock`, `head` (on the HUD, looking
+ahead). A control not shown then is logged and gets no finger. The flight's end logs the fingers taken and the keys
+given. `--capture` with the controls on writes the window's whole picture with them, in every mode.
 
 ## The tests
 
 - `reborn_unit_tests`, "touch ...": the layout on six windows (inside the safe edges, nothing over anything, a finger's
-  size), every finger's effect, the throttle by the default calibration, the keys' times, the lettering. Every
-  platform.
+  size, no button at the right hand's side), every finger's effect, the throttle by the default calibration, the keys'
+  times, the lettering. Every platform.
 - `reborn_gl_tests`, "touch painter ...": the shapes' places, colours and areas, in GL 3.3 and OpenGL ES 2.0, and the
   frame presenter's picture the same after them.
 - `app-window-touch`: `T_FTOFF.MIS` taken off by fingers (the throttle past its stop, the stick pulled, the gear, the
