@@ -1,0 +1,63 @@
+# The first version's video
+
+## Overview
+
+The video of R1 (`.claude/plans/roadmap-plan.md` "R1's video"): the same flight in classic flat and in the modern
+picture, compared. Here: the list of what is better than the original, each line with where it is measured or checked,
+and what a flight of the video may be cut from. The flight is not chosen yet; the video's own script is **planned**.
+
+## Scope
+
+Owns: the list (`README.md` "What is better than the original" is its short form for a player) and its proofs, the
+rules of a flight shown in the video. Does not own: the facts themselves (the docs named in the table), the plan's
+steps (`roadmap-plan.md`), the samples and the flights' pictures made from the game's files (never in the repository).
+
+## Key Files
+
+None yet.
+
+## What is better than the original
+
+The original: Su-27 Flanker SCE 1.5 with its software driver, which classic flat shows as it was (F12). A line stands
+here only while its proof holds; the defaults are the settings' (`app.md` "The settings").
+
+| Line | The original | This program's modern picture | Measured or checked |
+|---|---|---|---|
+| Resolution, the window's shape | 640 x 480 | the window's own size, any shape | `render-modern.md` "The camera", "The overlay" |
+| The cockpit in a wide window | 4:3 | its side pictures beside the panel (to 8:3 straight ahead), the world beyond | `render-modern.md` "The cockpit's sides" |
+| Smooth motion | at most 32 pictures a second (the first pacing level 31 ms, `sim.md` "The time loop"); the world itself moves 16 times a second | a picture at each refresh, each at its own moment by prediction, no delay added | `verification.md` "Performance": the camera's turn uneven by 0.014 degrees a refresh at 60 Hz against 0.128 without it; 144 Hz held fullscreen at 2560 x 1440 |
+| Edges, what hides what | hard edges; the farthest drawn first | 4 samples; a depth buffer | `render-modern.md` "The objects", "Drawing and capturing" |
+| The ground's distance | its detail by the altitude, 8 to 24 km | 64 times that, at most 380 km | `render-modern.md` "The ground" |
+| The objects' distance and detail | by the kind | 8 times each | `render-modern.md` "The objects" |
+| The sky | bands of two mixed colours | a continuous gradient of the same colours | `render-modern.md` "The backdrop" |
+| The HUD, the needles, the texts | pixels of 640 x 480 | vectors and traced glyphs at the window's resolution | `render-modern.md` "The overlay" |
+| The mirrors | drawn, in the frame's pixels | drawn at the window's resolution | `render-modern.md` "The overlay", `scene.md` "The mirrors" |
+| The outside view | the numpad, in steps | the mouse and touch too, eased at each refresh | `scene.md` "The outside view by the mouse and touch" |
+| The sound | 11,025 Hz, 8 bits, buffers of 372 ms | the device's rate, floating point, 40 ms ahead | `audio.md` "The original style", "The modern style" |
+| The system | Windows of its time | Windows 11, 64 bits, no emulator and no change of the game's files | `build.md` "The package" |
+| The joystick | the system's first | the same controls through SDL, pulled out and back in during a flight | `platform.md` "The joystick" (tried with one stick) |
+| The original's picture | - | classic flat and classic smooth at F12, during a flight | `verification.md` "The reference frames": classic flat's 3D world the same pixel for pixel in every reference frame |
+| Open source | - | MIT | `LICENSE` |
+
+**Planned**, true once the outside views' camera moves smoothly by the keys (`roadmap-plan.md`): the numpad turns and
+zooms the outside view smoothly in the modern picture; classic keeps the original's steps.
+
+What must be said beside it: no menu, no mission editor, no network game yet.
+
+The limits of the proofs: the 144 Hz was measured on the desktop PC (`verification.md`). On the notebook (2026-12-25,
+Intel Iris Xe, `AEROS_D`'s first minute, fullscreen at 3072 x 1920 and 60 Hz, the defaults, other programs running):
+59.4 pictures a second, the graphics' part 7.0 ms on average and 10.0 at the 99th percentile; 34 of 3,448 refreshes
+missed at 8 moments, 24 of them in one stop of 0.4 s, whose cause is not known (the program's own work at those
+moments was at most 7 ms). So the video's words are "at every refresh", not "never a refresh missed".
+
+## A flight shown in the video
+
+- A track is flown the same whatever view is laid over it (`sim.md` "A track played"). Once a view key is given, the
+  track's own view keys are left out from there on, so a cut that wants them back plays the track again.
+- `--keys` is refused with a track. Over a track: `--view` from its start (without the cockpit), or in the window
+  `--press` (F1, F2, F3, F6, the numpad: `num4`, `num6`, `num8`, `num2`, `numstar` nearer, `numslash` farther) and
+  `--mouse` at a picture's number.
+- A pressed key turns the outside view one step: a held key is written as presses one after another. F2 pressed in the
+  outside view goes to the next aircraft; F1 first, then F2, returns to it.
+- Modern draws the same flight in a wider window, so a line moved across the two compares the same place only where
+  both have the same scale: classic flat's picture at the window's height, in its middle.

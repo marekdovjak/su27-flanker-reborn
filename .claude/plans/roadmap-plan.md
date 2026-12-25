@@ -1562,10 +1562,11 @@ classic flat (the whole height) and in the modern picture, compared.
 
 1. **What is better than the original**, a list where every line is measured or checked: the resolution, the wide
    window, the smooth motion at the display's rate (the original: at most 32 pictures a second), the ground's detail and
-   the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` (its "Status" still says the
-   skeleton) and in the video's description.
+   the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` and in the
+   video's description. **Done** (2026-12-25): `video.md`; the line of the smooth camera by the keys once it is in.
 2. **The flight**: one of the game's demo tracks or a new one (`--record`) that shows as much of 1's list as it can,
-   the smooth motion first; a shortlist with sample pictures, chosen by Marek.
+   the smooth motion first; a shortlist with sample pictures, chosen by Marek. **The shortlist made** (2026-12-25,
+   six tracks of 124, outside the repository; `video.md` "A flight shown in the video"); the choice waits for Marek.
 3. **Two videos of it**, not captured from the screen: each video frame drawn at its own exact time (60 a second, or
    as chosen), written to disk however long it takes, so nothing stutters and the two agree frame by frame; the sound
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
