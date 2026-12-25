@@ -11,8 +11,24 @@
 
 namespace platform = reborn::platform;
 
+namespace
+{
+// The window opened here takes the drawing from the tests' own window: given back when it is closed.
+struct DrawingBack
+{
+    SDL_Window* window = SDL_GL_GetCurrentWindow();
+    SDL_GLContext context = SDL_GL_GetCurrentContext();
+
+    ~DrawingBack()
+    {
+        SDL_GL_MakeCurrent(window, context);
+    }
+};
+} // namespace
+
 TEST_CASE("the Touch Bar: F1 to F12 with their names, each touched")
 {
+    const DrawingBack back; // before the window, so after its end
     platform::Window window;
     platform::WindowSettings settings;
     settings.title = "reborn_gl_tests: the Touch Bar";

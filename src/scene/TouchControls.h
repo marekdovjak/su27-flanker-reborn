@@ -40,10 +40,11 @@ enum class TouchControl : uint8_t
     Gun,
     Weapon,
     Lock,
+    Target,
     Decoys,
     // The top row.
     Menu,
-    Modes, // the phone's: the master modes' list
+    Modes, // the phone's: opens the master modes over the HUD
     Navigation,
     LongRange,
     CloseCombat,
@@ -52,7 +53,7 @@ enum class TouchControl : uint8_t
     Helmet,
     View,
     Pause,
-    // The aircraft's systems: a block that can be hidden; on the phone in the menu.
+    // The aircraft's systems: a block that can be hidden; on the phone some of them in the menu.
     Systems, // the button that shows the block
     Gear,
     Flaps,
@@ -61,7 +62,6 @@ enum class TouchControl : uint8_t
     Autopilot,
     Radar,
     Eos,
-    Target,
     HideSystems,
     // The menu.
     EndFlight,
@@ -131,13 +131,21 @@ public:
     {
         return boxes_[static_cast<size_t>(control)];
     }
-    // The part of the picture where a finger makes the stick.
+    // A master mode's place (the first is 0) in the choice of them over the HUD.
+    static constexpr size_t kModes = 6;
+    const TouchBox& modeOverHud(size_t mode) const
+    {
+        return modes_[mode];
+    }
+    // The part of the picture where a finger makes the stick; the HUD's glass with the pilot looking ahead.
     bool inStickPart(double x, double y) const;
+    bool onHud(double x, double y) const;
 
 private:
     void place(TouchControl control, double x, double y, double halfWide, double halfHigh, double corner);
     void column(const TouchControl* controls, size_t count, double x, double top, double wide, double high,
                 double pitch);
+    void overHud(double wide, double high, double pitchAcross, double pitchDown);
     void tablet(double wide, double high);
     void handheld(double wide, double high);
 
@@ -145,6 +153,8 @@ private:
     bool phone_ = false;
     double unit_ = 1.0;
     std::array<TouchBox, kTouchControls> boxes_{};
+    std::array<TouchBox, kModes> modes_{};
+    TouchBox hud_;
 };
 
 // What the controls read of the flight at each picture.
@@ -152,6 +162,7 @@ struct TouchFlight
 {
     bool flies = true; // false: a track played, only its picture is the player's
     ViewKind view = ViewKind::Cockpit;
+    bool hudAhead = false; // the HUD is drawn, in its place with the pilot looking ahead
     int32_t masterMode = 0;
     uint32_t speed = 1; // the clock's: 0 paused
     bool gear = false;
@@ -244,6 +255,8 @@ public:
     {
         return layout_;
     }
+    // A control's place now: the layout's, a master mode's over the HUD while their choice is open.
+    const TouchBox& box(TouchControl control) const;
     void setFlight(const TouchFlight& flight);
     // The throttle's lever at the military power (a start in the air) or idle (on the ground).
     void startThrottle(bool military);

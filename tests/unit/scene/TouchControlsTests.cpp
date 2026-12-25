@@ -79,6 +79,14 @@ struct Fixture
     {
         return controls.layout().unit();
     }
+    // A tap on the HUD with the pilot looking ahead: the master modes' choice over it.
+    bool openModes()
+    {
+        TouchFlight flight;
+        flight.hudAhead = true;
+        controls.setFlight(flight);
+        return tap(TouchControl::Head);
+    }
 };
 
 bool over(const TouchBox& a, const TouchBox& b)
@@ -114,19 +122,17 @@ TEST_CASE("touch layout: tablets and phones, everything inside, nothing over any
             }
             else if (list == 3)
             {
-                if (!f.controls.layout().phone())
-                {
-                    continue;
-                }
-                CHECK(f.tap(TouchControl::Modes));
+                f.controls.clear(); // the views' list closed
+                CHECK(f.openModes());
                 CHECK(f.controls.shown(TouchControl::Helmet));
+                CHECK(f.controls.box(TouchControl::Helmet).y > area.height * 0.3);
             }
             const auto ofList = [&](TouchControl c)
             {
                 const auto between = [c](TouchControl a, TouchControl b) { return c >= a && c <= b; };
                 return between(TouchControl::EndFlight, TouchControl::ViewClock) ||
-                       (f.controls.layout().phone() && (between(TouchControl::Navigation, TouchControl::Helmet) ||
-                                                        between(TouchControl::Gear, TouchControl::Target)));
+                       (list == 3 && between(TouchControl::Navigation, TouchControl::Helmet)) ||
+                       (f.controls.layout().phone() && between(TouchControl::WheelBrakes, TouchControl::Eos));
             };
             for (size_t i = 1; i < scene::kTouchControls; ++i)
             {
@@ -136,29 +142,93 @@ TEST_CASE("touch layout: tablets and phones, everything inside, nothing over any
                     continue;
                 }
                 CAPTURE(i);
-                const TouchBox& box = f.controls.layout().box(control);
+                const TouchBox& box = f.controls.box(control);
                 CHECK(box.x - box.halfWide >= area.left);
                 CHECK(box.x + box.halfWide <= area.width - area.right);
                 CHECK(box.y - box.halfHigh >= area.top);
                 CHECK(box.y + box.halfHigh <= area.height - area.bottom * 0.4);
                 CHECK(box.corner <= box.halfWide + 1e-9);
                 CHECK(box.corner <= box.halfHigh + 1e-9);
-                // A finger's size: 28 points at the least either way (but the row that hides the systems).
-                if (control != TouchControl::HideSystems)
-                {
-                    CHECK(box.halfHigh * 2.0 / area.scale >= 27.0);
-                }
+                // A finger's size: 28 points at the least either way.
+                CHECK(box.halfHigh * 2.0 / area.scale >= 27.0);
                 for (size_t j = i + 1; j < scene::kTouchControls; ++j)
                 {
                     const TouchControl other = static_cast<TouchControl>(j);
                     if (f.controls.shown(other) && ofList(other) == ofList(control))
                     {
                         CAPTURE(j);
-                        CHECK_FALSE(over(box, f.controls.layout().box(other)));
+                        CHECK_FALSE(over(box, f.controls.box(other)));
                     }
                 }
             }
         }
+    }
+}
+
+TEST_CASE("touch layout: the right hand has the stick alone, all a turn needs is the left one's")
+{
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        for (const TouchControl control :
+             {TouchControl::Throttle, TouchControl::Rudder, TouchControl::Fire, TouchControl::Gun, TouchControl::Weapon,
+              TouchControl::Lock, TouchControl::Target, TouchControl::Decoys, TouchControl::Gear, TouchControl::Flaps,
+              TouchControl::AirBrake})
+        {
+            CAPTURE(static_cast<int32_t>(control));
+            REQUIRE(f.controls.shown(control));
+            const TouchBox& box = f.controls.box(control);
+            CHECK(box.x + box.halfWide < area.width * 0.45);
+            CHECK_FALSE(f.controls.layout().inStickPart(box.x, box.y));
+        }
+        // The stick held: each of them still by another finger.
+        REQUIRE(f.press(TouchControl::Stick, 5));
+        CHECK(f.tap(TouchControl::Decoys));
+        CHECK(f.only(Kind::Tap, sim::kKeyQ));
+        CHECK(f.tap(TouchControl::Gear));
+        CHECK(f.only(Kind::Tap, sim::kKeyG));
+        CHECK(f.controls.held(TouchControl::Stick));
+    }
+}
+
+TEST_CASE("touch HUD: a tap on it opens the master modes over it, a tap on one chooses it")
+{
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        // Not looking ahead: the tap is the head's, the first of two.
+        CHECK(f.tap(TouchControl::Head));
+        CHECK(f.controls.shown(TouchControl::Helmet) == !f.controls.layout().phone());
+        const TouchBox before = f.controls.box(TouchControl::Helmet);
+        REQUIRE(f.openModes());
+        CHECK(f.none());
+        const TouchBox ground = f.controls.box(TouchControl::Ground);
+        CHECK(ground.y > before.y);
+        const TouchBox& bore = f.controls.box(TouchControl::Boresight);
+        CHECK(f.controls.layout().onHud(bore.x, bore.y));
+        // Large enough to be hit without a look.
+        CHECK(ground.halfWide * 2.0 / area.scale >= 88.0);
+        CHECK(ground.halfHigh * 2.0 / area.scale >= 38.0);
+        CHECK(f.tap(TouchControl::Ground));
+        CHECK(f.only(Kind::Tap, static_cast<uint16_t>(sim::kKey1 + 3)));
+        CHECK(f.controls.box(TouchControl::Helmet).y == before.y);
+        // Opened and given up by a touch beside it: nothing chosen.
+        REQUIRE(f.openModes());
+        CHECK(f.controls.down(1, area.width / 2.0, area.height * 0.7));
+        CHECK(f.controls.up(1));
+        CHECK(f.none());
+        CHECK(f.controls.box(TouchControl::Helmet).y == before.y);
+        // A drag over the HUD is the head's.
+        double x = 0.0;
+        double y = 0.0;
+        REQUIRE(f.controls.middle(TouchControl::Head, x, y));
+        REQUIRE(f.controls.down(1, x, y));
+        CHECK(f.controls.move(1, x + 75.0 * f.unit(), y));
+        CHECK(f.controls.up(1));
+        CHECK(f.only(Kind::Tap, sim::kKeyNum4));
+        CHECK(f.controls.box(TouchControl::Helmet).y == before.y);
     }
 }
 
@@ -347,7 +417,6 @@ TEST_CASE("touch lists: the views, the menu, the ejection held")
     CHECK_FALSE(f.controls.shown(TouchControl::ViewMap));
     f.controls.advance(200000.0);
     CHECK(f.controls.shown(TouchControl::ViewMap));
-    CHECK_FALSE(f.controls.shown(TouchControl::Gear));
     double x = 0.0;
     double y = 0.0;
     CHECK(f.controls.middle(TouchControl::ViewMap, x, y));

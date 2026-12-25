@@ -43,6 +43,7 @@ constexpr Label kLabels[] = {
     {TouchControl::Gun, "GUN"},
     {TouchControl::Weapon, "WPN >"},
     {TouchControl::Lock, "LOCK"},
+    {TouchControl::Target, "TARGET"},
     {TouchControl::Decoys, "DECOY"},
     {TouchControl::Menu, kMenuSign},
     {TouchControl::Navigation, "NAV"},
@@ -60,7 +61,6 @@ constexpr Label kLabels[] = {
     {TouchControl::Autopilot, "AUTOPILOT"},
     {TouchControl::Radar, "RADAR"},
     {TouchControl::Eos, "EOS"},
-    {TouchControl::Target, "TARGET"},
     {TouchControl::HideSystems, "HIDE"},
     {TouchControl::EndFlight, "END FLIGHT"},
     {TouchControl::Picture, "PICTURE"},
@@ -179,7 +179,7 @@ private:
 bool roundButton(TouchControl control)
 {
     return control == TouchControl::Fire || control == TouchControl::Gun || control == TouchControl::Weapon ||
-           control == TouchControl::Lock || control == TouchControl::Decoys;
+           control == TouchControl::Lock || control == TouchControl::Target || control == TouchControl::Decoys;
 }
 } // namespace
 
@@ -195,7 +195,7 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         {
             return;
         }
-        const TouchBox& b = layout_.box(control);
+        const TouchBox& b = box(control);
         const bool on = lit(control);
         const bool down = held(control);
         const bool fire = control == TouchControl::Fire;
@@ -227,6 +227,7 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
                                                            : 13.0)
                             : control == TouchControl::Menu || control == TouchControl::Pause ? (small ? 16.0 : 21.0)
                             : small                                                           ? 12.0
+                            : popup_ == Popup::Modes && ofList(control)                       ? 17.0
                                                                                               : 13.0;
         const double most = b.halfWide * 2.0 - (roundButton(control) ? 14.0 : 16.0) * unit;
         if (control == TouchControl::Pause)
@@ -275,7 +276,7 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
 
     if (shown(TouchControl::Throttle))
     {
-        const TouchBox& b = layout_.box(TouchControl::Throttle);
+        const TouchBox& b = box(TouchControl::Throttle);
         s.box(b, kFill, kLine, 1.5);
         const double thumbHalf = kThumbHalf * unit;
         const double way = b.halfHigh - thumbHalf;
@@ -310,7 +311,7 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
     }
     if (shown(TouchControl::Rudder))
     {
-        const TouchBox& b = layout_.box(TouchControl::Rudder);
+        const TouchBox& b = box(TouchControl::Rudder);
         s.box(b, kFill, kLine, 1.5);
         TouchBox mark = b;
         mark.halfWide = 1.0 * unit;
@@ -329,7 +330,7 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
     }
     if (shown(TouchControl::Stick))
     {
-        TouchBox ring = layout_.box(TouchControl::Stick);
+        TouchBox ring = box(TouchControl::Stick);
         const Finger* finger = holding(TouchControl::Stick);
         const double way = ring.halfWide * kStickWay;
         double x = stickX_;

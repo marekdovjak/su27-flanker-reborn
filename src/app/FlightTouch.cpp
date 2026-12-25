@@ -1,6 +1,7 @@
 #include "app/FlightTouch.h"
 
 #include "data/Mission.h"
+#include "scene/Hud.h"
 #include "sim/Engines.h"
 #include "sim/FlightGroup.h"
 #include "sim/Keys.h"
@@ -307,7 +308,8 @@ void FlightTouch::windowLeft()
     }
 }
 
-void FlightTouch::refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view, double us)
+void FlightTouch::refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view,
+                          const scene::OverlayList* overlay, double us)
 {
     int32_t width = 0;
     int32_t height = 0;
@@ -327,6 +329,14 @@ void FlightTouch::refresh(const platform::Window& window, const sim::World& worl
     scene::TouchFlight flight;
     flight.flies = flies_;
     flight.view = view;
+    if (view == scene::ViewKind::Cockpit && overlay != nullptr && overlay->hud().drawn)
+    {
+        // The head turned by a step moves the HUD by far more than the cockpit's shake.
+        constexpr int32_t kShake = 8;
+        const int32_t aside = int32_t{overlay->hud().centreX} - scene::kHudCentreX;
+        const int32_t down = int32_t{overlay->hud().centreY} - scene::kHudCentreY;
+        flight.hudAhead = aside >= -kShake && aside <= kShake && down >= -kShake && down <= kShake;
+    }
     flight.masterMode = world.keys.masterMode;
     flight.speed = world.frameClock.speed;
     flight.gear = (player.switches.on & sim::Switches::kGear) != 0;

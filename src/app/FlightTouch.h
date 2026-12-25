@@ -8,6 +8,7 @@
 #include "platform/Platform.h"
 #include "render/gl/Gl.h"
 #include "render/touch/TouchPainter.h"
+#include "scene/Overlay.h"
 #include "scene/TouchControls.h"
 #include "sim/Joystick.h"
 #include "sim/World.h"
@@ -71,7 +72,9 @@ public:
     void windowLeft();
 
     // At every refresh: the window's area, the flight's state, the time that went by.
-    void refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view, double us);
+    // `overlay`: the latest picture's 2D list (null: none yet), for where its HUD is.
+    void refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view,
+                 const scene::OverlayList* overlay, double us);
     // Before a frame: the script's fingers of this picture; then the keys for it.
     void script(int64_t picture);
     void giveKeys(const sim::World& world, const std::function<void(uint16_t, bool)>& give);

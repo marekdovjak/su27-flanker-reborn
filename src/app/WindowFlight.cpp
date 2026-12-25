@@ -1093,7 +1093,8 @@ int runWindowFlight(const Options& options)
         if (touch.on())
         {
             const uint64_t lookedAt = lastRefreshUs == 0 ? refreshUs : lastRefreshUs;
-            touch.refresh(display.window, world, pictures.snapshot().view, static_cast<double>(refreshUs - lookedAt));
+            touch.refresh(display.window, world, pictures.snapshot().view, pictures.overlay(),
+                          static_cast<double>(refreshUs - lookedAt));
             if (frameDue)
             {
                 touch.script(frames);
