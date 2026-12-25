@@ -1,6 +1,5 @@
 #include "render/classic/SmoothRenderer.h"
 
-#include "render/classic/FramePresenter.h"
 #include "render/classic/SmoothPicture.h"
 
 #include <array>
@@ -92,7 +91,7 @@ bool SmoothRenderer::create(const Functions& functions, char* log, size_t logSiz
     const Functions& gl = functions;
     drawProgram_ = makeProgram(gl, kDrawVertex, kDrawFragment, kDrawAttributes, 2, log, logSize);
     presentProgram_ = makeProgram(gl, kPresentVertex, kPresentFragment, kPresentAttributes, 2, log, logSize);
-    if (drawProgram_ == 0 || presentProgram_ == 0)
+    if (drawProgram_ == 0 || presentProgram_ == 0 || !scaler_.create(gl, log, logSize))
     {
         destroy();
         return false;
@@ -141,6 +140,7 @@ void SmoothRenderer::destroy()
         return;
     }
     const Functions& gl = *gl_;
+    scaler_.destroy();
     if (drawProgram_ != 0)
     {
         gl.deleteProgram(drawProgram_);
@@ -236,7 +236,7 @@ void SmoothRenderer::draw(const SmoothPicture& picture)
     gl.bindFramebuffer(kFramebuffer, 0);
 }
 
-void SmoothRenderer::present(int32_t areaWidth, int32_t areaHeight) const
+void SmoothRenderer::present(int32_t areaWidth, int32_t areaHeight, PictureFit fit)
 {
     if (gl_ == nullptr)
     {
@@ -248,16 +248,32 @@ void SmoothRenderer::present(int32_t areaWidth, int32_t areaHeight) const
     gl.disable(kScissorTest);
     gl.disable(kDepthTest);
     gl.disable(kStencilTest);
+    const PicturePlace place = picturePlace(areaWidth, areaHeight, kSmoothWidth, kSmoothHeight, fit);
+    const bool scaled = fit == PictureFit::Fill && scaler_.begin(place, kSmoothWidth, kSmoothHeight);
+    if (scaled)
+    {
+        drawTarget();
+        scaler_.end();
+    }
     gl.viewport(0, 0, areaWidth, areaHeight);
     gl.clearColor(0.1f, 0.1f, 0.1f, 1.0f);
     gl.clear(kColorBufferBit);
-    if (areaWidth <= 0 || areaHeight <= 0)
+    if (place.width <= 0 || place.height <= 0)
     {
         return;
     }
-    const PicturePlace place = picturePlace(areaWidth, areaHeight, kSmoothWidth, kSmoothHeight);
-    gl.viewport(static_cast<GLint>(place.x), static_cast<GLint>((areaHeight - place.height) / 2),
-                static_cast<GLsizei>(place.width), static_cast<GLsizei>(place.height));
+    if (scaled)
+    {
+        scaler_.draw(place, areaHeight);
+        return;
+    }
+    setPlaceViewport(gl, place, areaHeight);
+    drawTarget();
+}
+
+void SmoothRenderer::drawTarget() const
+{
+    const Functions& gl = *gl_;
     gl.useProgram(presentProgram_);
     gl.activeTexture(kTexture0);
     gl.bindTexture(kTexture2d, target_.texture);

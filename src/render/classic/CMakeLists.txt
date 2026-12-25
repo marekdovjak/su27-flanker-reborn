@@ -11,12 +11,13 @@ set(sources
   WorldDraw.h WorldDraw.cpp WorldObjects.cpp WorldTrails.cpp WorldSmoke.cpp Shading.h Shading.cpp
   OverlayDraw.h OverlayDraw.cpp
   FlightPictures.h FlightPictures.cpp
-  ScreenPicture.h ScreenPicture.cpp
+  ScreenPicture.h ScreenPicture.cpp PicturePlace.h PicturePlace.cpp
   SmoothPicture.h SmoothPicture.cpp ConvexTiles.h ConvexTiles.cpp
 )
 set(depends core data sim scene)
 if(REBORN_BUILD_APP)
-  list(APPEND sources FramePresenter.h FramePresenter.cpp SmoothRenderer.h SmoothRenderer.cpp)
+  list(APPEND sources FramePresenter.h FramePresenter.cpp PictureScaler.h PictureScaler.cpp
+    SmoothRenderer.h SmoothRenderer.cpp)
   list(APPEND depends render_gl)
 endif()
 reborn_add_library(render_classic

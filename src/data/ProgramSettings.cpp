@@ -299,6 +299,24 @@ std::string_view joystickSettingName(JoystickSetting joystick)
     return "on";
 }
 
+std::string_view classicSizeSettingName(ClassicSizeSetting size)
+{
+    return size == ClassicSizeSetting::Whole ? "whole" : "height";
+}
+
+bool classicSizeSettingOf(std::string_view name, ClassicSizeSetting& size)
+{
+    for (const ClassicSizeSetting value : {ClassicSizeSetting::Height, ClassicSizeSetting::Whole})
+    {
+        if (sameWord(name, classicSizeSettingName(value)))
+        {
+            size = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string_view mirrorsSettingName(MirrorsSetting mirrors)
 {
     switch (mirrors)
@@ -537,6 +555,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
             }
         }
+        else if (sameWord(name, "classic-size"))
+        {
+            if (!classicSizeSettingOf(value, settings.classicSize))
+            {
+                problem(lineNumber, "classic-size takes height or whole");
+            }
+        }
         else if (sameWord(name, "mirrors"))
         {
             if (!mirrorsSettingOf(value, settings.mirrors))
@@ -725,7 +750,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 28> kSettingLines = {{
+constexpr std::array<SettingLine, 29> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -744,6 +769,9 @@ constexpr std::array<SettingLine, 28> kSettingLines = {{
              "(the\n# original's flat colours and patterns).\n"},
     {"field-of-view", "\n# The modern picture's vertical field of view: original (about 47 degrees; a wider window "
                       "shows more at the\n# sides) or 20 to 120 degrees.\n"},
+    {"classic-size",
+     "\n# The classic pictures' size: height (the window's whole height, 4:3) or whole (every pixel of the "
+     "original's\n# 640 x 480 as many of the window's; bars above and below).\n"},
     {"mirrors", "\n# The cockpit's rear-view mirrors (the original's, seen with the cockpit turned up or to the sides "
                 "by the\n# numpad): off, game (when the game's su27.ini says so, as the original) or on.\n"},
     {"sound", "\n# The sound: off, original (the original's: 11 kHz, 8 bits, its mixer) or modern (the same sounds "
@@ -875,6 +903,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "outside-ease")
     {
         text.add(settings.outsideEase);
+    }
+    else if (name == "classic-size")
+    {
+        text.add(classicSizeSettingName(settings.classicSize));
     }
     else if (name == "mirrors")
     {

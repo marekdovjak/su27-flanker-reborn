@@ -576,6 +576,10 @@ int runWindowFlight(const Options& options)
         sound.start(options, settings, files.files, world);
     }
     const bool pauseWhenLeft = options.frames < 0;
+    // The classic pictures' size in the window (the setting classic-size).
+    const render::classic::PictureFit classicFit = settings.classicSize == data::ClassicSizeSetting::Whole
+                                                       ? render::classic::PictureFit::Whole
+                                                       : render::classic::PictureFit::Fill;
     // Classic smooth's picture shown (render-classic.md "Classic smooth: the picture drawn"): a new one taken at the
     // refresh after it was made, drawn by GL into the smooth renderer's target (once each), or its 8-bit frame
     // through the presenter; a picture of fewer than 6 calls keeps what is shown, as the original's present does.
@@ -677,8 +681,8 @@ int runWindowFlight(const Options& options)
         double y = 0.0;
         if (mode != Mode::Modern)
         {
-            const render::classic::PicturePlace place =
-                render::classic::picturePlace(width, height, FlightPictures::kWidth, FlightPictures::kHeight);
+            const render::classic::PicturePlace place = render::classic::picturePlace(
+                width, height, FlightPictures::kWidth, FlightPictures::kHeight, classicFit);
             if (place.width <= 0 || place.height <= 0)
             {
                 return;
@@ -1005,7 +1009,7 @@ int runWindowFlight(const Options& options)
                 display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
                 display.presenter.setPalette(pictures.palette());
             }
-            display.presenter.draw(width, height);
+            display.presenter.draw(width, height, classicFit);
         }
         else if (mode == Mode::ClassicSmooth)
         {
@@ -1023,11 +1027,11 @@ int runWindowFlight(const Options& options)
             showSmooth(mode != before);
             if (smoothOnFrame)
             {
-                display.presenter.draw(width, height);
+                display.presenter.draw(width, height, classicFit);
             }
             else
             {
-                display.smooth.present(width, height);
+                display.smooth.present(width, height, classicFit);
             }
         }
         else

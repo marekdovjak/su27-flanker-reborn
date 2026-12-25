@@ -65,7 +65,8 @@ struct Options
     int32_t windowWidth = 0;   // --size <w>x<h>: the window's size at the start, in the desktop's units; 0: 1280 x 720
     int32_t windowHeight = 0;
     int64_t irregularRefreshes = -1;
-    std::string look;   // --look smooth|flat: the modern picture's look; empty: the settings'
+    std::string look;        // --look smooth|flat: the modern picture's look; empty: the settings'
+    std::string classicSize; // --classic-size height|whole: the classic pictures' size; empty: the settings'
     std::string smooth; // --smooth off|interpolate|predict: the modern picture's smooth motion; empty: the settings'
     // The sound (app.md "The sound"): above the settings file's.
     std::string sound;              // --sound off|original|modern; empty: the settings'

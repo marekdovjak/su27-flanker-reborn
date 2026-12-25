@@ -73,6 +73,13 @@ enum class JoystickSetting : uint8_t
     On
 };
 
+// How large the classic pictures (640 x 480) are drawn in the window: the whole height, or by a whole factor.
+enum class ClassicSizeSetting : uint8_t
+{
+    Height,
+    Whole
+};
+
 // Whether the cockpit shows the original's rear-view mirrors (scene.md "The mirrors"): never, as the game's su27.ini
 // says (the original's option), or always.
 enum class MirrorsSetting : uint8_t
@@ -116,7 +123,8 @@ struct ProgramSettings
     SmoothSetting smooth = SmoothSetting::Predict;
     LookSetting look = LookSetting::Smooth; // the modern picture's look
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
-    MirrorsSetting mirrors = MirrorsSetting::Game; // the cockpit's rear-view mirrors, in every picture
+    ClassicSizeSetting classicSize = ClassicSizeSetting::Height; // classic flat's and classic smooth's size
+    MirrorsSetting mirrors = MirrorsSetting::Game;               // the cockpit's rear-view mirrors, in every picture
     // The sound (the modern style the default: decisions.md 2026-12-20, "Two styles").
     static constexpr uint32_t kLeastSoundLatency = 10;
     static constexpr uint32_t kMostSoundLatency = 500;
@@ -203,6 +211,8 @@ bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolati
 bool invertSettingOf(std::string_view name, InvertSetting& invert);
 std::string_view joystickSettingName(JoystickSetting joystick);
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick);
+std::string_view classicSizeSettingName(ClassicSizeSetting size);
+bool classicSizeSettingOf(std::string_view name, ClassicSizeSetting& size);
 std::string_view mirrorsSettingName(MirrorsSetting mirrors);
 bool mirrorsSettingOf(std::string_view name, MirrorsSetting& mirrors);
 

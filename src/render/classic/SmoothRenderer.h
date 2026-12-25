@@ -5,6 +5,8 @@
 // (render-classic.md "The frame presenter"), or read back. OpenGL ES 2.0's features only.
 #pragma once
 
+#include "render/classic/PicturePlace.h"
+#include "render/classic/PictureScaler.h"
 #include "render/gl/Gl.h"
 
 #include <cstddef>
@@ -32,14 +34,15 @@ public:
 
     // The picture's draws over what the target holds.
     void draw(const SmoothPicture& picture);
-    // The target into the window's drawing area of the size given: cleared, scaled to fit with its shape kept, by a
-    // whole factor when the area is at least its size, centred (as the frame presenter draws).
-    void present(int32_t areaWidth, int32_t areaHeight) const;
+    // The target into the window's drawing area of the size given: cleared, scaled as the frame presenter draws.
+    void present(int32_t areaWidth, int32_t areaHeight, PictureFit fit);
     // The target read back: 640 x 480 pixels of R, G, B, A, the bottom row first. false when `rgba` is too small or
     // GL reports an error.
     bool capture(std::span<uint8_t> rgba) const;
 
 private:
+    void drawTarget() const;
+
     const gl::Functions* gl_ = nullptr;
     gl::Target target_{};
     gl::GLuint drawProgram_ = 0;
@@ -48,6 +51,7 @@ private:
     gl::GLuint quad_ = 0;
     gl::GLuint stipple_ = 0;
     gl::GLint stippledAt_ = -1;
+    PictureScaler scaler_;
 };
 
 } // namespace reborn::render::classic

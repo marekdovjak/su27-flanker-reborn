@@ -125,6 +125,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.look = look;
         }
+        else if (argument == "--classic-size")
+        {
+            std::string_view size;
+            if (!value(size))
+            {
+                return false;
+            }
+            if (size != "height" && size != "whole")
+            {
+                error = "--classic-size takes height or whole: " + std::string(size);
+                return false;
+            }
+            options.classicSize = size;
+        }
         else if (argument.starts_with("--outside-") && data::isProgramSetting(argument.substr(2)))
         {
             // A setting of the outside view by the mouse: read as the settings file reads its line.
@@ -466,6 +480,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "without --headless";
         return false;
     }
+    if (!options.classicSize.empty() && (!flight || options.headless || options.glPictures))
+    {
+        error = "--classic-size needs a flight in the window: --play <track> or --mission <file> without --headless";
+        return false;
+    }
     if (framePacingGiven && (!flight || options.headless || options.glPictures))
     {
         error = "--frame-pacing needs a flight in the window: --play <track> or --mission <file> without --headless";
@@ -587,7 +606,7 @@ const char* usage()
            "              [--seed <n>] [--split <n>] [--controls-from <trace> | --keys <script>] [--press <script>]\n"
            "              [--joystick <script>] [--joystick-calibration <file>]\n"
            "              [--view <view>] [--capture <file>] [--frames <n>]\n"
-           "              [--renderer modern|classic|classic-smooth]\n"
+           "              [--renderer modern|classic|classic-smooth] [--classic-size height|whole]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
            "              [--smooth off|interpolate|predict] [--frame-times <file>]\n"
            "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
@@ -662,6 +681,8 @@ const char* usage()
            "                    ground (F4), chase (F6), ship (F8), map (F10), clock (F11)\n"
            "  --renderer modern|classic|classic-smooth  the picture at the start (default: the settings', modern):\n"
            "                    classic is classic flat, classic-smooth the original's OpenGL picture\n"
+           "  --classic-size height|whole  the classic pictures' size: the window's whole height, or by a whole\n"
+           "                    factor (default: the settings', height)\n"
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"
            "                    (default: the settings', off)\n"

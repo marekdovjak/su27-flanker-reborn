@@ -70,6 +70,10 @@ window (`platform.md`), the views that place the camera and the time of day that
   list of spans, as the original's mirrors are ("The mirrors").
 - `src/render/classic/FramePresenter.h`, `src/render/classic/FramePresenter.cpp` — an 8-bit picture drawn through its
   palette, into the window or read back.
+- `src/render/classic/PicturePlace.h`, `src/render/classic/PicturePlace.cpp` — where a classic picture lies in the
+  window (`picturePlace`, by its `PictureFit`) and the sharp scaling's factor (`sharpFactor`), portable.
+- `src/render/classic/PictureScaler.h`, `src/render/classic/PictureScaler.cpp` — the sharp scaling's two passes through
+  GL ("The frame presenter"), the frame presenter's and the smooth renderer's (with the app).
 - `src/render/classic/SmoothPicture.h`, `src/render/classic/SmoothPicture.cpp` — classic smooth's picture as GL draws
   it, portable: the smooth driver's calls of a picture made into vertices and draws (`SmoothPicture`), the state that
   outlives a picture (`SmoothDriver`), the original's projection (`smoothWindowX`, `smoothWindowY`), the entries past
@@ -290,9 +294,29 @@ gives (a whole file by its name).
 uploaded with an unpack alignment of 1, so any width works (textures of any size are allowed in ES 2.0 when they
 clamp and have no mipmaps, as these). Built only with the app (it needs `render_gl`).
 
-- `draw` clears the window's area and draws the picture scaled to fit with its shape kept, centred, by a whole factor
-  when the area holds it at least once (every pixel of the picture as many of the window as the next); where it lies
-  in the area is `picturePlace`'s (the app maps the map's mouse with it).
+- `draw` clears the window's area and draws the picture at `picturePlace`'s place, centred, its 4:3 shape kept (the app
+  maps the map's mouse with the same place). Its size by the `PictureFit` (the setting `classic-size`, `app.md` "The
+  settings"; since 2026-12-25, before that always `Whole`):
+  - `Fill` (`height`, a flight's default): as large as fits, the area's whole height, or its whole width when it is
+    narrower than 4:3. The original's 640 x 480 filled the monitor.
+  - `Whole` (`whole`; the data viewer's always): by the largest whole factor that fits, every pixel of the picture as
+    many of the window as the next, the bars all round; an area smaller than the picture: as large as fits, nearest.
+- **The sharp scaling** (`PictureScaler`, classic flat's and classic smooth's): a place that is no whole multiple of
+  the picture (1440 x 1080: 2.25 times) is drawn in two passes. The picture first goes with the nearest pixel into a
+  texture of its smallest whole multiple not smaller than the place (`sharpFactor`: 3 at 1080 rows, 1,920 x 1,440; 2 at
+  720; 5 at 2160, 3,200 x 2,400), then a linear filter takes that down to the place, by less than two times, so it
+  reads every texel. A pixel of the picture keeps its exact colour in its middle and is blended only in the window's
+  pixel its edge falls in; the columns' and the rows' widths are 2.17 to 2.33 of the window's pixels at 1080 (by the
+  nearest pixel alone 2 or 3: some a whole pixel wider, which crawls over the instruments and the texts). A place that is a whole
+  multiple (480, 960, 1440 rows) takes no second pass: `Whole`'s picture, pixel for pixel. An area smaller than the
+  picture: the linear filter alone (factor 1); below half its size it leaves rows out. Where the driver's largest texture
+  (`GL_MAX_TEXTURE_SIZE`; ES 2.0 promises only 64) does not hold the multiple, the largest that fits is taken, the
+  edges a little softer; where it cannot draw into the texture, the nearest pixel alone.
+- **Why two passes** and not one with a shader that reads linearly only at the edges: classic flat's texture holds
+  indices, which no filter can mix, so one pass would look four texels and their colours up at every pixel of the window and
+  needs the place in the picture to a small part of a texel, more than `mediump` has on a phone; the two passes leave the
+  arithmetic to the texture unit, and both classic pictures share them. The cost: a texture of the multiple's size
+  (7 to 31 MB) and its fill at each refresh.
 - `capture` draws the picture at its own size into a texture of a framebuffer of its own and reads it back
   (`glReadPixels`, RGBA, the bottom row first); false when the framebuffer is not complete or GL reports an error.
   The data viewer writes it as its capture (`app.md` "The capture"); `ctest` compares it pixel for pixel with the
@@ -839,7 +863,7 @@ calls' looks above is **read** 2026-12-23 (its present, glyph, text box and pict
   fragment shader: the fragment's pixel (`gl_FragCoord`, `highp` where the platform has it) in its 8 x 8 cell looked up
   in a texture of the pattern's bits (`smoothStippleTexels`: the pattern's first byte the cell's bottom row, its bit 7
   the left pixel), discarded where clear. Shown scaled into the window as the frame presenter shows classic flat
-  (`picturePlace`), or read back (the capture, the pictures).
+  (`picturePlace`, `PictureScaler`), or read back (the capture, the pictures).
 - **Not drawn**: the thick lines (`Gl_thickLine`, the HUD's: the cockpit view's only), the scissor (set only while
   the cockpit's flags are, so never in a view GL draws); the cockpit's display lists and the 8-bit overlay of the
   panorama (never reached in SCE 1.5, above). The smoke's flag is carried between the pictures the smooth driver
@@ -899,6 +923,13 @@ which no flight here repeats (as if the game had run under OpenGL from the start
 - `tests/unit/render/ScreenPictureTests.cpp` (every platform): the picture on a small screen: the weights and the
   rounding on a pattern worked out by hand, the bars, both turns, what is refused.
 
+- `tests/unit/render/PicturePlaceTests.cpp` (every platform): the picture's place in windows of 1080, 1440, 2160 and 720
+  rows, a narrow one and one smaller than the picture, both ways, and the sharp scaling's factor with its limit.
+- `tests/gl/PictureScaleTests.cpp` (`gl`, `gl-es2`, `gl-no-optional`): the frame presenter and the smooth renderer drawn
+  into a target in the window's place and read back: in 1920 x 1080, 1280 x 720 and 3840 x 2160 the picture fills
+  the height, every one of its pixels' middles in its exact colour, the bars at the sides only, no column and no row more
+  than 0.3 of a pixel off the factor; at 2560 x 1440 both ways the nearest picture exactly; `Whole` at 1080 as before;
+  at half its size each pixel the mean of its four.
 - `tests/unit/render/RasteriserTests.cpp` (every platform, Symbian with A and B included): on frames of 16 x 12 made
   by the test, the pixels of each primitive where the original's rules decide them (a line's steps, a row either way
   round, the clip, a rectangle of one row drawing nothing, each fill mode and its anchoring, a symbol prepared once and

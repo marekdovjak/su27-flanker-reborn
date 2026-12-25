@@ -70,7 +70,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--debriefing <file>] [--record <track>]
        [--controls-from <trace> | --keys <script>] [--press <script>] [--view <view>] [--capture <file>]
        [--joystick <script>] [--joystick-calibration <file>] [--mirrors off|game|on] [--frames <n>]
-       [--renderer modern|classic|classic-smooth] [--fullscreen] [--size <w>x<h>]
+       [--renderer modern|classic|classic-smooth] [--classic-size height|whole] [--fullscreen] [--size <w>x<h>]
        [--display-clock <hz> [--irregular-refreshes <seed>]] [--frame-times <file>]
        [--smooth off|interpolate|predict] [--frame-pacing steps|original] [--hidden-window]
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
@@ -209,6 +209,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--renderer modern|classic|classic-smooth` (a flight in the window): the picture at the start, above the settings'
   `renderer`; anything else: exit 2 ("--renderer takes modern, classic or classic-smooth: <word>"). With `--pictures`:
   `modern` or `classic-smooth`, the pictures beside the classic frames.
+- `--classic-size height|whole` (a flight in the window): the classic pictures' size, above the settings'
+  `classic-size`; anything else, or without a flight in the window: exit 2.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
   settings' `look`; anything else: exit 2.
 - `--smooth off|interpolate|predict` (a flight in the window): the modern picture's smooth motion, above the settings'
@@ -352,7 +354,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    lets go of the buttons and the fingers. While the latest frame's view is the map (F10) the mouse's place is its
    cursor and a left click or a finger put down picks the object under it (`scene.md` "The map and the clock"): the
    place taken into the original's 640 x 480 as the mode shows it (classic flat: the frame presenter's place,
-   `render::classic::picturePlace`; the modern picture: the overlay's 4:3 at the window's height), held within it.
+   `render::classic::picturePlace` with the setting `classic-size`; the modern picture: the overlay's 4:3 at the window's height), held within it.
    The cursor and the pick are the picture's: none of it reaches the simulation.
 2. The loop's clock read: the wall clock, or with `--display-clock` the first refresh's time plus a refresh of that
    rate per refresh before (with `--irregular-refreshes` each refresh's interval by chance). Whether the next frame is due by it (the first at once, then at the time the pacing set:
@@ -380,7 +382,7 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    pitch and zoom, the raise above the ground). A frame the flight ended in (the quit, a track's end,
    `--steps`) ends the loop after this refresh's picture; so does `--frames` (counted in frames).
 5. The picture of the mode shown, from the latest frame: classic flat its 8-bit frame through its palette, scaled into
-   the window with its 4:3 shape kept, centred, letterboxed (by a whole factor when it fits once), given to the frame
+   the window with its 4:3 shape kept, centred (by `classic-size`: the whole height, or a whole factor), given to the frame
    presenter when a frame ran or the mode changed (a picture made while modern was shown drawn now: the world from the
    latest snapshot, the overlay's list as made then); classic smooth the smooth driver's picture
    (`render-classic.md` "Classic smooth: the picture drawn": the GL target drawn once per picture and scaled into the
@@ -459,7 +461,7 @@ settings' version 2: <n> values that were the defaults made comments, the defaul
 version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
 it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--look`, `--smooth`, `--outside-*`, `--mirrors`). The tests'
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--look`, `--smooth`, `--outside-*`, `--mirrors`). The tests'
 files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
 they are.
 
@@ -473,6 +475,7 @@ they are.
 | `object-detail` | 0 to 3, `game` | 3 | the modern picture's cells' objects kept as the original's object detail keeps them (3 all); `game` the game's `su27.ini` |
 | `look` | `smooth`, `flat` | `smooth` | the modern picture's sky and ground: smooth gradients between the bands, or the original's flat bands in their patterns (`render-modern.md`; `decisions.md` 2026-12-20) |
 | `field-of-view` | `original`, 20 to 120 | `original` | the modern picture's vertical angle in degrees; `original` the original's (its corners') |
+| `classic-size` | `height`, `whole` | `height` | the size of classic flat's and classic smooth's 640 x 480 in the window: the whole height (the whole width in a window narrower than 4:3), scaled sharply (`render-classic.md` "The frame presenter"), or by a whole factor, bars above and below where the height is no multiple of 480 (Marek, 2026-12-24). A file of version 2 written before the setting has no line for it: the default |
 | `sound` | `off`, `original`, `modern` | `modern` | the flight's sound: none, the original's (11,025 samples, 8 bits, its mixer bit for bit) or the same sounds mixed smoothly at the device's rate (`audio.md`; `decisions.md` 2026-12-20 "Two styles") |
 | `sound-volume` | 0 to 100 | 100 | the sound's volume in %, the output's gain (the samples made stay as they are) |
 | `sound-latency` | 10 to 500 | 40 | the modern sound's samples made ahead of the device, in ms (the original's: a buffer of 372 ms, fixed) |
@@ -578,7 +581,7 @@ the display's own rate (`--frame-times`' head names it: `display_millihz`).
 keyboard (on a Slovak one Z is where Y is printed): the arrows the stick (Down pulls the nose up), Z and X the rudder,
 F12 the picture (modern, classic flat, classic smooth), PrtScn or Shift+F12 a report ("The report key"), Alt+Enter fullscreen; numpad + and - the throttle, Page Up and Page Down the throttle to its next detent (twice from idle: full power without
 afterburner, four times: full afterburner), G the gear,
-F the flaps, B the air brake, W the wheel brakes, H the autopilot's bank and pitch hold, A its altitude hold; F1 the
+F the flaps, B the air brake, W the wheel brakes, A the autopilot's bank and pitch hold, H its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
 outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); in the outside view also a drag of the
 mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
@@ -656,7 +659,7 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split` (`--clock-from` with `--split` passes it), `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
-other than `es2` or `core`), `app-renderer-wrong`, `app-display-clock-range`, `app-renderer-headless`,
+other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
 range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the sound's options: `app-sound-wrong`,
 `app-sound-volume-range`, `app-sound-latency-range`, `app-sound-interpolation-wrong`, `app-sound-headless`; the
@@ -688,6 +691,10 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   `app-window-keys`' flight at 144 Hz with `--smooth <way>` and F12 pressed twice: the same trace as headless; its
   `--frame-times` read back with `--smooth <way>`: every modern refresh by that way, its `behind_us` at least 0 and
   below a second; the summary prints the delay on average and at most and prediction's largest correction).
+- The classic pictures filling the height: `app-window-classic-<size>` (1920x1080, 2560x1440; `app-window-capture`'s
+  flight in a window of that size: the capture stays the picture's own 640 x 480, every pixel) and
+  `app-window-classic-smooth-<size>` (F1, F2, then the map with two clicks of the mouse: the trace as headless);
+  `app-window-classic-whole` (the setting `whole` from the file, the map and F12).
 - `app-window-map` (`T_FREEF.MIS`, 600 steps: the map from step 100 with two clicks of the mouse on it by `--mouse
   click@...`, the clock from 300, the map again from 400, F2 at 500): the map took the clicks, the window's trace and
   the headless one the same (the fast time's frames among them).

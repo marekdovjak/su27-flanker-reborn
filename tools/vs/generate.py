@@ -261,6 +261,8 @@ def map_link(link, platform):
                     properties["LinkIncremental"] = "true"
                 elif lower == "/incremental:no":
                     properties["LinkIncremental"] = "false"
+                elif lower == "/largeaddressaware":
+                    settings["LargeAddressAware"] = "true"
                 elif lower == "/subsystem:console":
                     settings["SubSystem"] = "Console"
                 elif lower == "/subsystem:windows":

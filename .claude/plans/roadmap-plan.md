@@ -1542,14 +1542,8 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
 2. **A start without the console**: the game folder asked once in a folder dialog (SDL3's) when none is set, kept in
    `reborn.ini`; a mission or a track chosen in a file dialog when none is given (`*.MIS`, `*.TRK`), the stand-in for
    M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.
-3. **The classic picture filling the screen's height** (`render/classic`, `app`; Marek, 2026-12-24): today classic flat
-   and classic smooth are scaled by a whole factor (every pixel of the picture as many of the window), so a screen
-   whose height is no multiple of 480 (1080: 960 drawn, 2160: 1920) has bars above and below as well as the 4:3
-   sides. A setting (`reborn.ini`) between that and the whole height, sharp: scaled up by the whole factor above with
-   the nearest pixel, then down to the height with a linear filter, so no pixel is a row larger than its neighbour
-   and none blurred; the whole height the default (the original's 640 x 480 filled the monitor). The map's mouse
-   (`picturePlace`) with it. Checked: the presenter's units, `app-window-*` at 1080 and 1440. Docs: `render-classic.md`
-   "The frame presenter", `app.md` "The settings".
+3. **The classic picture filling the screen's height**. **Done** (2026-12-25): the setting `classic-size` (`height` the
+   default, `whole` as before), scaled sharply in two passes (`render-classic.md` "The frame presenter").
 4. **The package**: a zip made by one script from the Release build: `reborn.exe`, `SDL3.dll`, a short readme (what
    the player needs, how to start, the keys, `reborn.ini`, F12, what is not there yet), the licence and the
    third-party notices (SDL3). The C runtime is linked in (`CMakeLists.txt`), so no redistributable.

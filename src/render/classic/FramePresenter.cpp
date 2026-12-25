@@ -80,7 +80,7 @@ bool FramePresenter::create(const Functions& functions, char* log, size_t logSiz
     setNearest(gl);
     // A row of one channel is as long as the picture is wide: no padding to 4 bytes.
     gl.pixelStorei(kUnpackAlignment, 1);
-    return true;
+    return scaler_.create(gl, log, logSize);
 }
 
 void FramePresenter::destroy()
@@ -90,6 +90,7 @@ void FramePresenter::destroy()
         return;
     }
     const Functions& gl = *gl_;
+    scaler_.destroy();
     if (program_ != 0)
     {
         gl.deleteProgram(program_);
@@ -166,54 +167,33 @@ void FramePresenter::drawQuad() const
     gl.drawArrays(kTriangleStrip, 0, 4);
 }
 
-PicturePlace picturePlace(int32_t areaWidth, int32_t areaHeight, int32_t pictureWidth, int32_t pictureHeight)
-{
-    if (pictureWidth <= 0 || pictureHeight <= 0 || areaWidth <= 0 || areaHeight <= 0)
-    {
-        return {};
-    }
-    // The largest size of the picture's shape inside the area; by a whole factor when it fits at least once, so
-    // every pixel of the picture is as many pixels of the window as the next.
-    int64_t width = 0;
-    int64_t height = 0;
-    const int64_t wholeFactor =
-        areaWidth / pictureWidth < areaHeight / pictureHeight ? areaWidth / pictureWidth : areaHeight / pictureHeight;
-    if (wholeFactor >= 1)
-    {
-        width = pictureWidth * wholeFactor;
-        height = pictureHeight * wholeFactor;
-    }
-    else if (static_cast<int64_t>(areaWidth) * pictureHeight <= static_cast<int64_t>(areaHeight) * pictureWidth)
-    {
-        width = areaWidth;
-        height = static_cast<int64_t>(areaWidth) * pictureHeight / pictureWidth;
-    }
-    else
-    {
-        height = areaHeight;
-        width = static_cast<int64_t>(areaHeight) * pictureWidth / pictureHeight;
-    }
-    return {static_cast<int32_t>((areaWidth - width) / 2), static_cast<int32_t>((areaHeight - height) / 2),
-            static_cast<int32_t>(width), static_cast<int32_t>(height)};
-}
-
-void FramePresenter::draw(int32_t areaWidth, int32_t areaHeight) const
+void FramePresenter::draw(int32_t areaWidth, int32_t areaHeight, PictureFit fit)
 {
     if (gl_ == nullptr)
     {
         return;
     }
     const Functions& gl = *gl_;
+    const PicturePlace place = picturePlace(areaWidth, areaHeight, width_, height_, fit);
+    const bool scaled = fit == PictureFit::Fill && scaler_.begin(place, width_, height_);
+    if (scaled)
+    {
+        drawQuad();
+        scaler_.end();
+    }
     gl.viewport(0, 0, areaWidth, areaHeight);
     gl.clearColor(0.1f, 0.1f, 0.1f, 1.0f);
     gl.clear(kColorBufferBit);
-    if (width_ <= 0 || height_ <= 0 || areaWidth <= 0 || areaHeight <= 0)
+    if (place.width <= 0 || place.height <= 0)
     {
         return;
     }
-    const PicturePlace place = picturePlace(areaWidth, areaHeight, width_, height_);
-    gl.viewport(static_cast<GLint>(place.x), static_cast<GLint>((areaHeight - place.height) / 2),
-                static_cast<GLsizei>(place.width), static_cast<GLsizei>(place.height));
+    if (scaled)
+    {
+        scaler_.draw(place, areaHeight);
+        return;
+    }
+    setPlaceViewport(gl, place, areaHeight);
     drawQuad();
 }
 
