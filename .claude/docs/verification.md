@@ -1016,7 +1016,7 @@ frames written beside the smooth pictures are those written without them (`diges
 the same pictures, every pixel; in ES 2.0 every picture has GL 3.3's colour in at least the flight's `es2-agree` share
 of its pixels and no channel differs by more than its `es2-within`; the pictures shown as the 8-bit frame are, every
 pixel, that frame through its palette converted on the CPU; no picture drawn by GL has fewer colours than the flight's
-`colours`. The bounds in `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe;
+`colours`. On the Mac, which has no OpenGL ES of its own, all of it but the ES 2.0 pictures. The bounds in `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe;
 the tests stay on that card where there are two, as `modern-agree-*`), never loosened. ES 2.0's differences are of 1
 (the drivers' rounding of the shading between corners and of the blending): 5 flights the same in every pixel (the
 views of the 8-bit frame), the others from 93.70 % (`CAS_1`) to 98.99 %. The bounds were measured with the map's

@@ -97,9 +97,9 @@ most needed:
 
 @if mac
 On a MacBook's keyboard hold Command: 1 to 9 and 0 are then F1 to F10, - and =
-are F11 and F12, the arrows up and down Page Up and Page Down. F1 to F12 are also
-on the Touch Bar, where there is one, or with Fn held; Page Up and Page Down
-also Fn with the arrows. Backspace is the key named delete.
+are F11 and F12, the arrows up and down Page Up and Page Down. F1 to F12 are
+also on the Touch Bar, where there is one, or with Fn held; Page Up and Page
+Down also Fn with the arrows. Backspace is the key named delete.
 
 @end
 The views, when the mission allows them:
