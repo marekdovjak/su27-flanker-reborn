@@ -153,8 +153,8 @@ _Last updated: 2026-12-19_
 - **M6a step 9 — the picture of the world**: ✅ Done (2026-12-22). The AI's and the units' state words (x86 agree), the
   trails (classic exact: `frame-AIR6_ROUTE-outside` 950 → 0), the mission's ground units from the flight's cells in
   both renderers; `modern-agree-*` for the four live views; prediction stays (AI 0.03 m). `scene.md`, `render-*.md`.
-- **M6a step 10 — everywhere, and the phones' budget**: ✅ Done but the E7 and the Mac (2026-12-22, both off the network
-  that night: the next `check.sh --phone` E7 `--mac`). The 14 flights and 348 frames the same on MSVC, Linux, A and B in
+- **M6a step 10 — everywhere, and the phones' budget**: ✅ Done (2026-12-22; the E7 and the Mac, off that night,
+  2026-12-25). The 14 flights and 348 frames the same on MSVC, Linux, A and B in
   EKA2L1 and on the 808; `TB_VS_MB` whole, 808's own worst step < 5 ms (`verification.md` "Performance").
 - **M6a is done** (2026-12-22): its gate holds on every platform run, but for three things: the E7 and the Mac (off the
   network that night), and `SHOW_96` whole, whose first difference at 4,993 is the player's radar: it moves to M6c's
@@ -212,7 +212,7 @@ _Last updated: 2026-12-19_
 - **M6f step 7 — classic smooth drawn**: ✅ Done (2026-12-23): through the GL layer, F12's cycle of three, the map's
   polygons cut convex (x86 the same as the original's cut), the `smooth-*` tests on 23 flights. `render-classic.md`.
 - **M6f step 8 — everywhere**: in part (2026-12-24): Linux (GCC, Clang) and Symbian A and B in EKA2L1 pass, the
-  joystick's flight and every picture the same as Windows'; left: the Mac (off), the phones. `verification.md`.
+  joystick's flight and every picture the same as Windows'; the Mac and the E7 2026-12-25; left: the 808. `verification.md`.
 - **M6e step 11 — the original's mirrors**: ✅ Done (2026-12-24): the option (`su27.ini`, `mirrors`, `--mirrors`), the
   three in classic flat and smooth the original's (five recordings, x86 for the files and the copy), real ones in modern. `scene.md`.
 - **M6g's survey and steps written** (2026-12-24, below): the 102 tracks without a reference recorded (twice at 8
@@ -1093,7 +1093,8 @@ before it; 10 can begin after 2):
 11. **Everywhere, and the phones' budget**: the new `sim-*` on every platform, the worst step of `T_DSHIP`. Docs:
     `verification.md`.
     **In part** (2026-12-23): as M6c step 10; `T_DSHIP`'s worst step on the PC and in EKA2L1 (`verification.md`
-    "Performance"); left: the phones' (E7, 808), the Mac, the Windows part's run.
+    "Performance"). **Done** (2026-12-25) with the Mac, Windows x64 and x86 and the E7; left: the 808, `T_DSHIP`'s worst
+    step on a phone.
 
 Done when: `GATTACK4`, `SWEEP1`, `T_A2A`, `SHIP1_LIVE` and step 3's flights agree whole with the original (`SHIP1` but
 the radar screen's point), every mode and unit class is checked by x86 or a flight, and no "M6b" is left in the code.
@@ -1196,7 +1197,7 @@ once, though 3 and 4 share the player's step; 5 needs 4; 7 needs 5 and 6; 8 need
 10. **Everywhere, and the phones' budget**: the new `sim-*` and `frame-*` on every platform; the worst step with
     the most weapons in flight on the E7. Docs: `verification.md`, `build.md`.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
-    pictures); left: the phones, the Mac, the Windows part's run.
+    pictures). **Done** (2026-12-25) with the Mac, Windows x64 and x86 and the E7; left: the 808.
 
 Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests, a change in `scene` or the
 renderers the `frame-*`, `modern-agree-*` and independence tests, before it lands.
@@ -1266,7 +1267,7 @@ The steps (1 to 5 need no weapon to be built; 6 to 9 need M6c step 5):
    **Done** (2026-12-22), with M6c step 9; the shake and the views after a crash only read (no recorded frame has one).
 9. **Everywhere, and the phones' budget**, as M6c step 10.
    **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
-   pictures); left: the phones, the Mac, the Windows part's run.
+   pictures). **Done** (2026-12-25) with the Mac, Windows x64 and x86 and the E7; left: the 808.
 
 Done when the five flights give their references' state to M6b's first difference and `KVOTCHUR` and `CAS_3` whole, the
 debriefing's file is the original's byte for byte, and every flight that was whole stays whole.
@@ -1331,7 +1332,7 @@ The steps:
    **Done** (2026-12-25): the modern ratchets over the six attack flights whole, no `until` left, the status line's own (`status`); far plumes the modern picture left out drawn.
 10. **Everywhere, and the phones' budget**, as M6c step 10.
     **In part** (2026-12-23): Linux GCC and Clang, Symbian A and B in EKA2L1 and the VS solution pass (flights and
-    pictures); left: the phones, the Mac, the Windows part's run.
+    pictures). **Done** (2026-12-25) with the Mac, Windows x64 and x86 and the E7; left: the 808.
 11. **The original's mirrors** (`data`, `scene`, the renderers; Marek, 2026-12-23): the option for them (`su27.ini`'s
     `+0x39`), the cockpit's pictures of the set with the mirrors, the three mirrors' files (`mirror1.bin` to
     `mirror3.bin`: the place, the spans, the eye's offset and angles), the scene drawn backwards from the player's pose
@@ -1341,7 +1342,7 @@ The steps:
     Checked: new recordings with the mirrors on (Marek's harness; a mirror's drawing is the frame's `target` 0), as 7;
     x86 for the files and the spans; everywhere as 10. Docs: `scene.md`, `data.md`, `render-modern.md`.
     **Done** (2026-12-24): every frame of the five recordings the original's but `CAS_1-mirrors-straight`'s craters
-    (27 / 24); left: everywhere as 10 (Linux, Symbian, the Mac).
+    (27 / 24); everywhere as 10 (2026-12-25).
 
 Done when every recorded frame of every view, its final picture with it, is the original's pixel for pixel in the
 classic renderer, and the modern one shows the same instruments at the window's resolution.
@@ -1413,7 +1414,7 @@ The steps:
    **In part** (2026-12-24): Linux (GCC, Clang) and A and B in EKA2L1: the joystick's and classic smooth's units, the
    joystick's flight (`tests/joystick/T_FREEF.txt`) the same as Windows x64 Release's, every flight and picture
    whole (`verification.md` "Determinism across builds"). Classic smooth's drawing waits for a window there (Linux:
-   no app; Symbian: M8). Left: the Mac (`tools/check.sh --mac`, off that day) and the phones (`--phone`).
+   no app; Symbian: M8). **Done** (2026-12-25) with the Mac and the E7; left: the 808.
 
 Done when a joystick flies the aircraft as the original's arithmetic says and its flight replays, the settings and
 the calibration are the original's, classic smooth's primitives are the original's as step 5 checks them and F12
@@ -1522,6 +1523,7 @@ The steps (1 to 6 do not depend on each other; 7 can go beside them; 8 after 1 t
     (`run-flights.sh` with `REBORN_FLIGHTS`; Symbian low-key, left out if it costs). `tools/check-mac.sh` copies the
     whole references' folder each run, now with the survey's 19 GB: copied once and kept there, or the survey's tests
     skipped without their recordings. Docs: `verification.md`, `build.md`.
+    **Done** (2026-12-25): Linux (GCC, Clang), the Mac, a part on the E7.
 
 Each step updates the docs of what it builds; a change in `sim` runs the `sim-*` tests (the survey's too), before it
 lands.
