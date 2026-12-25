@@ -443,7 +443,7 @@ int runWindowFlight(const Options& options)
             if (options.joystickCalibration.empty() && userFolder(options, user))
             {
                 std::string error;
-                const std::string path = user + data::kJoystickCalibrationName;
+                const std::string path = pathIn(user, data::kJoystickCalibrationName);
                 if (readWholeFile(path, files.joystickCalibration, error))
                 {
                     files.joystickCalibrationPath = path;
