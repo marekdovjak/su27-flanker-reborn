@@ -10,7 +10,6 @@
 #include "scene/Views.h"
 #include "unit/Test.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -167,7 +166,15 @@ void checkFill(std::span<const scene::OverlayCorner> corners)
                                                             static_cast<float>(lower.y - upper.y);
             }
         }
-        std::sort(xs.begin(), xs.begin() + static_cast<std::ptrdiff_t>(n));
+        for (size_t i = 1; i < n; ++i) // sorted (no std::sort in the portable headers)
+        {
+            for (size_t k = i; k > 0 && xs[k] < xs[k - 1]; --k)
+            {
+                const float low = xs[k];
+                xs[k] = xs[k - 1];
+                xs[k - 1] = low;
+            }
+        }
         for (int32_t column = -80; column < 80; ++column)
         {
             const float centre = static_cast<float>(column) + 0.5f;
@@ -183,8 +190,8 @@ void checkFill(std::span<const scene::OverlayCorner> corners)
             }
             if (!edge)
             {
-                CHECK_MESSAGE(inTrapezoids(t, count, centre, static_cast<float>(row) + 0.5f) == inside,
-                              "row " << row << " column " << column);
+                INFO("row ", row, " column ", column);
+                CHECK(inTrapezoids(t, count, centre, static_cast<float>(row) + 0.5f) == inside);
             }
         }
     }

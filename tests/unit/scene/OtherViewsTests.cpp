@@ -10,7 +10,6 @@
 #include "unit/Test.h"
 
 #include <cstdint>
-#include <cstdlib>
 
 using namespace reborn;
 using namespace reborn::scene;
@@ -19,6 +18,12 @@ using core::fixed::Vector3s;
 
 namespace
 {
+// Without its sign.
+int32_t lengthOf(int32_t value)
+{
+    return value < 0 ? -value : value;
+}
+
 constexpr int32_t kHeight = 60000;
 constexpr uint16_t kAircraftKind = 1;
 constexpr uint16_t kUnitKind = 2;
@@ -247,9 +252,9 @@ TEST_CASE("other views: F8 the ship, its camera's place along and up it, kept ou
         const Vector3s back{static_cast<int16_t>(-f.views.outsideOffset.x), static_cast<int16_t>(-f.views.outsideOffset.y),
                             static_cast<int16_t>(-f.views.outsideOffset.z)};
         const Vector3s local = core::fixed::toInner(f.boat.drawn.axes, back);
-        const int32_t along = std::abs(local.x + shift.x);
-        const int32_t up = std::abs(local.y + shift.y);
-        const int32_t across = std::abs(local.z + shift.z);
+        const int32_t along = lengthOf(local.x + shift.x);
+        const int32_t up = lengthOf(local.y + shift.y);
+        const int32_t across = lengthOf(local.z + shift.z);
         CHECK((along >= 6000 + (6000 >> 4) || up >= 3 * 300 || across >= 6000 / 2));
     }
 }
@@ -298,7 +303,7 @@ TEST_CASE("other views: F9 the next aircraft near the object as the outside view
     CHECK_FALSE(f.views.camera.outside.placed);
     CHECK(f.views.outsideDirection.x > 0);
     CHECK(f.views.camera.pose.position.x < 0);
-    CHECK(std::abs(f.views.outsideDirection.x) > std::abs(f.views.outsideDirection.y));
+    CHECK(lengthOf(f.views.outsideDirection.x) > lengthOf(f.views.outsideDirection.y));
     // Again: round the list to the same one; with the right Shift only the player's side: none, the target kept.
     f.key(sim::kKeyF9);
     CHECK(f.views.outsideTarget.get() == &near);

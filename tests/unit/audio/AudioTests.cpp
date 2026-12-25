@@ -680,7 +680,7 @@ TEST_CASE("modern style: the sound key's cycle as the original's, the player out
 
 TEST_CASE("flight sound: the world's state and its requests in order, the style's output started")
 {
-    static sim::GameData game;
+    static sim::GameData& game = *new sim::GameData(); // (large: on the heap)
     static sim::World* world = nullptr;
     if (world == nullptr)
     {

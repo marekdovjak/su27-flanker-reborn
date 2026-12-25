@@ -22,13 +22,14 @@ namespace
 {
 GameData& smokeGame()
 {
-    static GameData game = []
-    {
-        GameData g;
-        g.tables.smokeOffsets = {{{-185, 0, -464}, {-185, 0, 464}}};
-        g.tables.engineNozzles = {{{-400, -32, -80}, {-400, -32, 80}}};
-        return g;
-    }();
+    static GameData& game = *new GameData(
+        []
+        {
+            GameData g;
+            g.tables.smokeOffsets = {{{-185, 0, -464}, {-185, 0, 464}}};
+            g.tables.engineNozzles = {{{-400, -32, -80}, {-400, -32, 80}}};
+            return g;
+        }()); // (large: on the heap)
     return game;
 }
 

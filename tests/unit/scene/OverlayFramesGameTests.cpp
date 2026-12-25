@@ -267,6 +267,10 @@ const char* kindName(scene::OverlayKind kind)
         return "text";
     case scene::OverlayKind::Picture:
         return "picture";
+    case scene::OverlayKind::Scene:
+        return "scene";
+    case scene::OverlayKind::Mirror:
+        return "mirror";
     }
     return "?";
 }
@@ -345,6 +349,9 @@ std::map<std::string, int64_t> ourFields(const scene::OverlayItem& item, const s
         f["size"] = static_cast<int64_t>(item.picture.size());
         f["hash"] = fnv1a(item.picture);
         break;
+    case scene::OverlayKind::Scene:
+    case scene::OverlayKind::Mirror:
+        break; // no field of their own: the camera's picture is drawn there
     }
     (void)data;
     return f;

@@ -236,8 +236,8 @@ with M8.
 - **The reference flights on Symbian**: `tools/symbian/headless/run-flights.sh emulator <gcc14|clang>` or `phone
   HOST:PORT NAME [TAG ...]` (in WSL; `REBORN_GAME_DIR`, `REBORN_TRACES_DIR`, trace-diff of the Linux GCC build or
   `REBORN_TRACE_DIFF`): every flight of `tests/tracks/` whose reference the references' `manifest.txt` names (M3's
-  three and M6a's eleven; the clock's flights, recorded once beside them, stay on the desktop; `REBORN_FLIGHTS` names
-  fewer), a track flown only to its gate step (`--steps` its `until`, so the traces stay small: about 60 MB in all).
+  three and M6a's eleven; the clock's flights, recorded once beside them, stay on the desktop) and four short ones of
+  M6g's survey (`REBORN_FLIGHTS` names others, `survey/NAME` or `live/NAME` for those folders'), a track flown only to its gate step (`--steps` its `until`, so the traces stay small: about 60 MB in all).
   `E:\Data\Su27FlankerReborn\` staged (the five libraries in `Game\`, the flights' files in `Game\MISSION\` by their
   own names, `SHOW_96.TRK` of the New missions too: the program splits its line at spaces and takes no quotes; in
   `Test\` the flights' list and, for a flight that takes `@reference`, the reference's head, its blocks before the
@@ -292,9 +292,9 @@ VM's `C:\reborn-build`, the Mac's `~/reborn-check`) are configured anew for it.
 | `symbian-b-emulator` | `tools/symbian/check-gcc14-lists.sh` (A's source lists against CMake's), `tests/symbian/build-clang.sh`, then the unit tests in EKA2L1 (its window shows for a moment), then `run-flights.sh emulator clang` |
 | `symbian-a-emulator` | `tools/symbian/check-gcc14-lists.sh`, then `tests/symbian/build-gcc14.cmd` natively when the Symbian tools are in `C:\Symbian` (always, no `--vm` needed), else with `--vm` in the VM (its runner open); then the same in EKA2L1 with `gcc14` |
 | `phone-<name>` | with `--phone HOST:PORT NAME` (repeatable): `tests/symbian/run-on-phone.sh`, then `run-flights.sh phone` with both builds; after large steps only |
-| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights and pictures (`setup.md` "A Mac"); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
+| `mac-apple-clang` | with `--mac USER@HOST`: `tools/check-mac.sh` over SSH: the repository's files, the reference traces (and the flights' own recordings that `tests/tracks` names) and the game's own files copied to `~/reborn-check/` on the Mac (the game only when it changed), the traces kept there and only what is new or changed sent (of M6g's survey and live missions the first recording of each pair, about 45 GB once, under 2 GB through `xz`; left out with their tests when the Mac's disk would keep under 20 GB free, or with `REBORN_MAC_SURVEY=0`; `REBORN_MAC_SSH` holds more options for `ssh`, as `-o HostKeyAlias=NAME` for a Mac reached by its address), built as `check-linux.sh` builds (Release, warnings as errors, no app) with Apple Clang for arm64, `ctest` with the flights and pictures (`setup.md` "A Mac"); then the Mac's manifests and digests brought back (`build/check/mac-frames`) and compared with Windows x64 Release's |
 
-`--only windows|vs|linux|symbian|vm|phones|mac` runs one group (`windows` includes `vs`). Each part writes `build/check/<part>.log`; the script prints
+`--only windows|vs|linux|symbian|vm|phones|mac` runs one group (`windows` includes `vs`), `--only` with a part's name of the table that part alone: parts with build folders of their own can run at the same time, each in a call of its own (the two emulator parts one after the other). Each part writes `build/check/<part>.log`; the script prints
 a line per part and ends with 1 when one failed.
 
 `tools/check-linux.sh gcc|clang` also runs alone on a Linux machine. Its Clang is `REBORN_CLANG`, else `clang++` on
@@ -504,7 +504,7 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
 - **A Symbian program's static data over 1 MB**: B's converter (`symbian-native convert-exe`) refuses an ELF whose
   writable segment (`.data` and `.bss`, the `MemSiz` that `readelf -lW` shows) is larger, with "Invalid/duplicate
   bounded RW data segment"; A's `elf2e32` takes it. Every portable test's statics go into the one unit program, so a
-  test's large objects (a 640 x 480 target, a `WorldDraw`, a `sim::GameData` of 34 KB) live on the heap, a case's
+  test's large objects (a 640 x 480 target, a `WorldDraw`, a `sim::GameData` of 44 KB) live on the heap, a case's
   own (`WorldDrawTests.cpp`'s `Scene`) or made once by `new` (the tests' games), not in static storage; the stack
   (256 KB in the cases' thread) is too small for most of them as well.
 - **A picture's file refused on a phone**: once on the 808 a frame of the run before could not be replaced (the

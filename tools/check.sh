@@ -9,6 +9,9 @@
 #                                     also both Symbian builds on a phone through CODA (after large steps only)
 #   tools/check.sh --mac USER@HOST     also the portable part on a Mac with Apple Clang (tools/check-mac.sh)
 #   tools/check.sh --only windows|vs|linux|symbian|vm|phones|mac
+#   tools/check.sh --only PART         one part by its name in the table (linux-gcc, linux-clang, windows-msvc,
+#                                     windows-msvc-x86, symbian-a-emulator, symbian-b-emulator): parts that share no build
+#                                     folder can run at the same time, each in a call of its own (the emulator's one at a time)
 # The Windows part also checks the Visual Studio solution: vs/ regenerated (tools/vs/generate.py) must equal the
 # committed one, and the solution builds (x64 Debug) with the newest Visual Studio's MSBuild.
 # With the game folder (REBORN_GAME_DIR, else the Windows x64 build folder's) and the reference traces, every part
@@ -127,7 +130,7 @@ part_windows_x86() {
     msvc_build msvc_x86 cmake --build --preset windows-msvc-x86-release || return 1
     msvc_x86 ctest --preset windows-msvc-x86-release -j 4
 }
-# The joystick's flight (joystick-flight, tests/joystick/T_FREEF.txt) of a Linux build against Windows x64 Release's,
+# The joystick's flight (joystick-flight, tests/joystick/T_FREEF.txt) of a Linux build (the Mac's: part_mac) against Windows x64 Release's,
 # byte for byte by trace-diff (verification.md "Determinism across builds"); skipped without the game or the base.
 joystick_base=build/windows-msvc-x64/tests/joystick/joystick.trace
 compare_joystick() { # BUILD FOLDER in WSL's paths
@@ -185,12 +188,21 @@ part_phone() {
 part_mac() {
     bash tools/check-mac.sh "$1" "$traces" "$game" || return 1
     with_pictures || { compare_pictures; return 0; }
-    # The Mac's manifests and digests brought back (the frames stay there).
-    rm -rf build/check/mac-frames
-    mkdir -p build/check/mac-frames
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "$1" \
+    # The Mac's joystick flight, manifests and digests brought back (the frames stay there).
+    rm -rf build/check/mac-frames build/check/mac-joystick
+    mkdir -p build/check/mac-frames build/check/mac-joystick
+    # shellcheck disable=SC2086 # the options are words
+    ssh -o BatchMode=yes -o ConnectTimeout=10 ${REBORN_MAC_SSH:-} "$1" \
         'cd ~/reborn-check/build/tests/frames/Release && tar c */manifest.txt */digests.txt' | tar x -C build/check/mac-frames ||
         return 1
+    # shellcheck disable=SC2086
+    ssh -o BatchMode=yes -o ConnectTimeout=10 ${REBORN_MAC_SSH:-} "$1" 'cat ~/reborn-check/build/tests/joystick/joystick.trace' \
+        > build/check/mac-joystick/joystick.trace || return 1
+    if [ -f "$joystick_base" ]; then # by Windows' own trace-diff, built beside the base
+        build/windows-msvc-x64/tools/trace-diff/Release/trace-diff.exe "$joystick_base" \
+            build/check/mac-joystick/joystick.trace || return 1
+        echo "the joystick's flight the same as Windows x64 Release's"
+    fi
     bash tools/compare-pictures.sh "$pictures_base" build/check/mac-frames
 }
 
@@ -230,15 +242,15 @@ run() { # NAME FUNCTION [ARGS]: one part, its log, its line in the table
     names+=("$name")
     results+=("$status")
 }
-wanted() { [ -z "$only" ] || [ "$only" = "$1" ]; }
+wanted() { [ -z "$only" ] || [ "$only" = "$1" ] || [ "$only" = "${2:-}" ]; } # GROUP [PART]
 
-wanted windows && run windows-msvc part_windows
-wanted windows && run windows-msvc-x86 part_windows_x86
+wanted windows windows-msvc && run windows-msvc part_windows
+wanted windows windows-msvc-x86 && run windows-msvc-x86 part_windows_x86
 { wanted windows || [ "$only" = vs ]; } && run windows-vs part_vs
-wanted linux && run linux-gcc part_linux_gcc
-wanted linux && run linux-clang part_linux_clang
-wanted symbian && run symbian-b-emulator part_symbian_b
-{ [ $with_vm = 1 ] || [ "$only" = vm ] || { native_symbian_a && { [ -z "$only" ] || [ "$only" = symbian ]; }; }; } &&
+wanted linux linux-gcc && run linux-gcc part_linux_gcc
+wanted linux linux-clang && run linux-clang part_linux_clang
+wanted symbian symbian-b-emulator && run symbian-b-emulator part_symbian_b
+{ [ $with_vm = 1 ] || [ "$only" = vm ] || { native_symbian_a && wanted symbian symbian-a-emulator; }; } &&
     run symbian-a-emulator part_symbian_a
 if [ ${#phones[@]} -gt 0 ] && { [ -z "$only" ] || [ "$only" = phones ]; }; then
     for phone in "${phones[@]}"; do
