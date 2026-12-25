@@ -319,6 +319,10 @@ struct Features
     // A renderbuffer of depth (24 bits) and stencil (8) in one (kDepth24Stencil8): desktop GL, OpenGL ES 3, ES 2.0
     // with OES_packed_depth_stencil.
     bool packedDepthStencil = false;
+    // A target's stencil tried in a renderbuffer of its own beside the 16-bit depth before the packed form. Off with
+    // Apple's desktop OpenGL (4.1 over Metal), which calls such a framebuffer complete and ends the program at the
+    // first draw into it; a test may turn it off (every target then as on the drivers that take only the packed form).
+    bool stencilApart = false;
 };
 
 struct Functions

@@ -674,6 +674,16 @@ if(TARGET frame-diff)
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ModernAgree.cmake)
       set_tests_properties(modern-agree-${flight} PROPERTIES SKIP_REGULAR_EXPRESSION "Modern pictures skipped:"
         TIMEOUT 600)
+      # The same with the depth packed with the stencil, 24 bits, as the drivers that have the two only together draw
+      # it (and nearer to the player's window): no picture may depend on the depth's bits.
+      add_test(NAME modern-agree-depth24-${flight}
+        COMMAND ${CMAKE_COMMAND} -DREBORN=$<TARGET_FILE:reborn> -DDIFF=$<TARGET_FILE:frame-diff>
+          "-DGAME=${REBORN_GAME_DIR}" "-DDIR=${REBORN_TRACES_DIR}" -DFLIGHT=${flight}
+          -DFRAMES=${CMAKE_CURRENT_SOURCE_DIR}/frames -DMODERN=${CMAKE_CURRENT_SOURCE_DIR}/modern
+          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/modern-pictures-depth24/$<CONFIG> -DPACKED_DEPTH=ON
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/ModernAgree.cmake)
+      set_tests_properties(modern-agree-depth24-${flight} PROPERTIES
+        SKIP_REGULAR_EXPRESSION "Modern pictures skipped:" TIMEOUT 600)
       # The same steps' modern pictures in OpenGL ES 2.0 against desktop GL 3.3 core (verification.md "The modern
       # picture in OpenGL ES 2.0"): the feature set kept.
       add_test(NAME modern-es2-${flight}
@@ -873,6 +883,10 @@ if(REBORN_BUILD_APP)
     PASS_REGULAR_EXPRESSION "--mouse and --outside-\\* need a flight in the window")
   # The modern picture's look; the modern pictures beside the classic frames (--pictures with --renderer modern) fly
   # as headless in a hidden window: none of the window's own options.
+  add_test(NAME app-packed-depth-window
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --packed-depth)
+  set_tests_properties(app-packed-depth-window PROPERTIES
+    PASS_REGULAR_EXPRESSION "--packed-depth needs the modern pictures")
   add_test(NAME app-look-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --look shaded)
   set_tests_properties(app-look-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--look takes smooth or flat: shaded")
   add_test(NAME app-look-headless

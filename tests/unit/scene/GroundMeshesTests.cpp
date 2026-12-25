@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 
 using namespace reborn::scene;
 using reborn::test::MapBytes;
@@ -75,6 +76,19 @@ struct Built
         return (*vertices)[(*indices)[index]];
     }
 };
+
+// A sub-block of one mesh in its own tile, its cells empty.
+void subBlockOf(MapBytes& sub, const SampleMesh& mesh)
+{
+    sub.u16(0);
+    const MapBytes::TileMark tile = sub.beginTile(1);
+    sub.mesh(mesh);
+    sub.endTile(tile);
+    for (int item = 0; item < 32; ++item)
+    {
+        sub.absent();
+    }
+}
 
 constexpr float kind(GroundKind k)
 {
@@ -347,6 +361,138 @@ TEST_CASE("ground meshes: a chunk's polygons, points, dots and meshes, the layer
         drawnMeshHeight(std::span<const GroundVertex>(built.vertices->data(), b.vertexCount()),
                         std::span<const uint32_t>(built.indices->data() + b.flatIndexCount(), b.meshIndexCount()),
                         subX + 101.0f, subZ + 50.0f, height));
+}
+
+TEST_CASE("ground meshes: a face whose outline turns back covers its own area only")
+{
+    data::PictureTables tables;
+    sampleTables(tables);
+    Built built;
+    built.builder->setTables(tables);
+    // An arrowhead: a fan from its first corner would also cover the notch (7,000 m2 of triangles in place of 3,000).
+    SampleMesh mesh;
+    mesh.vertex(0, 0, 0);
+    mesh.vertex(100, 50, 0);
+    mesh.vertex(0, 100, 0);
+    mesh.vertex(40, 50, 0);
+    mesh.face({0, 0, 0x4000}, {0, 1, 2, 3});
+    MapBytes sub;
+    subBlockOf(sub, mesh);
+    data::MapSubBlock subBlock;
+    REQUIRE(subBlock.open(sub.bytes()) == data::MapError::None);
+    GroundChunkBuilder& b = *built.builder;
+    b.begin(0, 0, *built.vertices, *built.indices);
+    b.addSubBlock(4, 8, subBlock);
+    b.finish(*built.scratch);
+    CHECK(b.counts().meshFacesTurning == 1);
+    CHECK(b.counts().meshFacesForced == 0);
+    REQUIRE(b.meshIndexCount() == 6);
+    float area = 0.0f;
+    for (size_t t = 0; t < 6; t += 3)
+    {
+        const GroundVertex& a = built.at(t);
+        const GroundVertex& p = built.at(t + 1);
+        const GroundVertex& q = built.at(t + 2);
+        const float twice = (p.x - a.x) * (q.z - a.z) - (q.x - a.x) * (p.z - a.z);
+        area += twice < 0.0f ? -twice / 2.0f : twice / 2.0f;
+    }
+    CHECK(near(area, 3000.0f, 0.01f));
+}
+
+TEST_CASE("ground meshes: faces lying in one plane over a part of them are rivals, their triangles last")
+{
+    data::PictureTables tables;
+    sampleTables(tables);
+    Built built;
+    built.builder->setTables(tables);
+    // Squares at sea level: 0 and 1 overlap by 20 m, 2 shares an edge with 1, 3 lies over them all 5 m higher.
+    SampleMesh mesh;
+    const auto square = [&mesh](int16_t z, int16_t x, int16_t y)
+    {
+        const int16_t first = static_cast<int16_t>(mesh.vertexCount);
+        mesh.vertex(z, x, y);
+        mesh.vertex(z, static_cast<int16_t>(x + 100), y);
+        mesh.vertex(static_cast<int16_t>(z + 100), static_cast<int16_t>(x + 100), y);
+        mesh.vertex(static_cast<int16_t>(z + 100), x, y);
+        mesh.face({0, 0, 0x4000}, {first, static_cast<int16_t>(first + 1), static_cast<int16_t>(first + 2),
+                                   static_cast<int16_t>(first + 3)});
+    };
+    square(0, 80, 0);
+    square(0, 0, 0);
+    square(100, 0, 0);
+    square(0, 0, 5);
+    MapBytes sub;
+    subBlockOf(sub, mesh);
+    data::MapSubBlock subBlock;
+    REQUIRE(subBlock.open(sub.bytes()) == data::MapError::None);
+    GroundChunkBuilder& b = *built.builder;
+    b.begin(0, 0, *built.vertices, *built.indices);
+    b.addSubBlock(4, 8, subBlock);
+    CHECK(b.facesWaiting() == 4);
+    b.findRivals();
+    CHECK(b.facesWaiting() == 0);
+    b.finish(*built.scratch); // finds none again
+    REQUIRE(b.contested().size() == 2);
+    REQUIRE(b.rivals().size() == 1);
+    CHECK(b.rivals()[0].a == 0);
+    CHECK(b.rivals()[0].b == 1);
+    CHECK(b.contestedIndexCount() == 12);
+    const size_t start = b.flatIndexCount() + b.meshIndexCount() - 12;
+    float lowX = 0.0f;
+    for (size_t f = 0; f < 2; ++f)
+    {
+        const ContestedFace& face = b.contested()[f];
+        CHECK(face.near);
+        CHECK(face.more == 0);
+        CHECK(face.firstIndex == 6 * f);
+        REQUIRE(face.indexCount == 6);
+        // Its own triangles: from its first corner on, 100 m along x.
+        for (size_t i = 0; i < 6; ++i)
+        {
+            const GroundVertex& v = built.at(start + face.firstIndex + i);
+            CHECK(v.kind == kind(GroundKind::MeshNear));
+            CHECK(v.x >= static_cast<float>(face.x) - 0.001f);
+            CHECK(v.x <= static_cast<float>(face.x) + 100.001f);
+        }
+        CHECK((f == 0 || near(lowX - static_cast<float>(face.x), 80.0f)));
+        lowX = static_cast<float>(face.x);
+    }
+}
+
+TEST_CASE("ground meshes: the rivals' layers, the original's order from an eye and the file's without")
+{
+    std::array<ContestedFace, 4> faces{};
+    faces[0].x = 1000;
+    faces[1].x = 2000;
+    faces[2].x = 3000;
+    faces[3].x = 1000; // no rival of any
+    const std::array<FaceRivals, 2> rivals{{{0, 1}, {1, 2}}};
+    std::array<int32_t, 4> keys{};
+    std::array<uint8_t, 4> layers{};
+    const auto are = [&layers](int a, int b, int c, int d)
+    { return layers[0] == a && layers[1] == b && layers[2] == c && layers[3] == d; };
+    // The nearer over the farther, in a chain; from the other side the other way.
+    GroundEye eye;
+    CHECK(contestedLayers(faces, rivals, &eye, keys, layers) == 3);
+    CHECK(are(0, 1, 2, 0));
+    eye.x = 4000;
+    CHECK(contestedLayers(faces, rivals, &eye, keys, layers) == 3);
+    CHECK(are(2, 1, 0, 0));
+    // Without an eye the file's order; equal distances (0 and 1 from between them) too.
+    CHECK(contestedLayers(faces, rivals, nullptr, keys, layers) == 3);
+    CHECK(are(0, 1, 2, 0));
+    eye.x = 1500;
+    CHECK(contestedLayers(faces, rivals, &eye, keys, layers) == 3);
+    CHECK(are(0, 1, 2, 0));
+    // Far faces of one mesh: one place, each later one farther.
+    faces[0].more = 3;
+    faces[1] = faces[0];
+    faces[1].more = 2;
+    CHECK(contestedLayers(faces, std::span<const FaceRivals>(rivals.data(), 1), &eye, keys, layers) == 2);
+    CHECK(are(1, 0, 0, 0));
+    // Nothing contested; no room.
+    CHECK(contestedLayers({}, {}, &eye, keys, layers) == 0);
+    CHECK(contestedLayers(faces, rivals, &eye, std::span<int32_t>(keys.data(), 3), layers) == 0);
 }
 
 TEST_CASE("ground meshes: polygons of no area, repeated and straight corners, no room")

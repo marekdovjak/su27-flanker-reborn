@@ -5,7 +5,7 @@
 # M6a step 9: first measured with the AI aircraft, the trails and the flight's cells drawn by both renderers (the
 # smoke trails at least a pixel wide where classic draws only their far part: 93.5 lowest at step 1,440, 93.7 before
 # they were widened).
-agree 93.5
+agree 94.2
 average 96.8
 status 94.6
 status-average 94.9

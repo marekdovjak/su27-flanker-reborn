@@ -93,6 +93,8 @@ struct GroundCounts
     uint32_t styleOneDots = 0;
     uint32_t meshes = 0;
     uint32_t meshFaces = 0;  // all the meshes' faces (low, far and near)
+    uint32_t meshFacesTurning = 0; // of them, outlines that turn back (cut by their ears, not a fan)
+    uint32_t meshFacesForced = 0;  // of those, cut by force (crossing or touching edges)
     uint32_t meshSkirts = 0; // the near faces' outer edges above sea level carried down to it
     uint32_t subBlocks = 0;
     uint32_t cells = 0; // the cells' tiles
@@ -113,10 +115,46 @@ struct MeshShading
 };
 MeshShading meshShading(const data::TerrainMesh& mesh, const data::PictureTables& tables);
 
+// A mesh's face that lies in almost one plane with others of its sub-block over a part of it (its rivals; scene.md
+// "The ground's meshes"): two or more surfaces drawn at one place, of which the original shows the one its draw list's
+// order puts last and a depth buffer any. The same set's only (near; far and low).
+struct ContestedFace
+{
+    // What the original's draw list sorts it by: the distance from the eye to this point (metres from the chunk's
+    // centre: a near face's first corner, a far one's mesh's centre) and so much more (a far face's number and 1).
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t z = 0;
+    int32_t more = 0;
+    uint32_t firstIndex = 0; // its triangles' indices, counted from the contested ones' first
+    uint32_t indexCount = 0;
+    bool near = false;
+};
+// Two contested faces (their numbers, the lower first).
+struct FaceRivals
+{
+    uint16_t a = 0;
+    uint16_t b = 0;
+};
+
+// Which of the rivals lies over which, seen from `eye` (metres from the chunk's centre): the original's order (the
+// nearer by its approximate length over the farther, the earlier in the file of two equal ones), or without an eye the
+// simulation's (the first in the file holds the ground), the same from everywhere. Writes each face's layer: 0 with no
+// rival over it, else one below the lowest of those over it. `keys`: as many places as faces. Returns the layers used.
+struct GroundEye
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t z = 0;
+};
+uint32_t contestedLayers(std::span<const ContestedFace> faces, std::span<const FaceRivals> rivals, const GroundEye* eye,
+                         std::span<int32_t> keys, std::span<uint8_t> layers);
+
 // The chunk of the map a region's block coordinates name (both & 0xFFF0) made into triangles: begin, the region's
 // tile and the sub-blocks (each with its cells) in any order, then finish. Writes into the spans given; a part that
 // does not fit is left out (counts().full). The triangles of the ground at sea level come first, sorted by their layer
-// (the original's order), the meshes' after them.
+// (the original's order), the meshes' after them: first those of the faces without a rival, then the contested ones',
+// a face's together.
 class GroundChunkBuilder
 {
 public:
@@ -125,6 +163,13 @@ public:
     void begin(uint16_t regionZ, uint16_t regionX, std::span<GroundVertex> vertices, std::span<uint32_t> indices);
     void addRegion(const data::MapRegion& region);
     void addSubBlock(uint16_t blockZ, uint16_t blockX, const data::MapSubBlock& subBlock);
+    // The rivals among the faces of the sub-block added last: a step of its own for who builds a little at a time (up
+    // to about 1.4 ms for the largest), else done by the next one's adding or by finish. How many faces wait for it:
+    void findRivals();
+    size_t facesWaiting() const
+    {
+        return faceCount_;
+    }
     // Sorts the sea level's triangles by layer (a counting sort through `scratch`, as many entries as the indices).
     void finish(std::span<uint32_t> scratch);
 
@@ -145,6 +190,19 @@ public:
     {
         return meshIndices_;
     }
+    // The last of the meshes' indices: the contested faces' (after finish), the faces and which of them are rivals.
+    size_t contestedIndexCount() const
+    {
+        return contestedIndices_;
+    }
+    std::span<const ContestedFace> contested() const
+    {
+        return {contested_.data(), contestedCount_};
+    }
+    std::span<const FaceRivals> rivals() const
+    {
+        return {rivals_.data(), rivalCount_};
+    }
     const GroundCounts& counts() const
     {
         return counts_;
@@ -159,6 +217,8 @@ public:
     // Room enough for a chunk: SCE 1.5's largest takes 46,413 vertices and 64,779 indices (GroundMeshesGameTests).
     static constexpr size_t kChunkVertices = 98304;
     static constexpr size_t kChunkIndices = 3 * 65536;
+    static constexpr size_t kMaxContested = 4096;
+    static constexpr size_t kMaxRivals = 16384;
 
 private:
     struct Point2
@@ -175,6 +235,8 @@ private:
     bool room(size_t vertices, size_t indices) const;
     void flatTriangle(uint32_t a, uint32_t b, uint32_t c, uint8_t layer);
     void meshTriangle(uint32_t a, uint32_t b, uint32_t c);
+    // Cuts a mesh's face into triangles of its corners' numbers (triangles_), seen from above; how many.
+    size_t cutFace(const data::TerrainMesh& mesh, const data::MeshFace& face);
     // Cuts the polygon of `count` corners (points_) into triangles of their numbers; false when forced.
     bool triangulate(size_t count, std::span<std::array<uint16_t, 3>> out, size_t& made);
 
@@ -205,6 +267,42 @@ private:
     std::array<MeshEdge, kMaxMeshEdges> edges_{};
     void addSkirts(const data::TerrainMesh& mesh, const MeshShading& shading, float offsetZ, float offsetX,
                    float centreX, float centreY, float centreZ);
+    // The faces of the sub-block being added, for its rivals.
+    struct Face
+    {
+        std::array<float, 2> low{}; // its bounds across the ground (x, z)
+        std::array<float, 2> high{};
+        ContestedFace sorted{};
+        uint32_t firstTriangle = 0; // among the meshes', in the order made
+        uint32_t triangleCount = 0;
+        uint16_t number = 0; // among the contested faces, when it is one
+        bool contested = false;
+    };
+    struct FaceSet // a mesh's near faces, or its far ones
+    {
+        std::array<float, 2> low{};
+        std::array<float, 2> high{};
+        uint32_t first = 0;
+        uint32_t end = 0;
+        bool near = false;
+    };
+    static constexpr size_t kMaxSubBlockFaces = 4096;
+    static constexpr size_t kMaxSubBlockSets = 512;
+    void beginFaces(bool near);
+    void addFace(uint32_t firstVertex, size_t corners, size_t triangles, const ContestedFace& sorted);
+    bool rivalFaces(const Face& a, const Face& b) const;
+    std::array<const GroundVertex*, 3> meshCorners(uint32_t triangle) const;
+    std::array<Face, kMaxSubBlockFaces> faces_{};
+    size_t faceCount_ = 0;
+    std::array<FaceSet, kMaxSubBlockSets> sets_{};
+    size_t setCount_ = 0;
+    std::array<uint16_t, kMaxSubBlockFaces> reaching_{}; // findRivals'
+    std::array<ContestedFace, kMaxContested> contested_{};
+    size_t contestedCount_ = 0;
+    size_t contestedIndices_ = 0;
+    std::array<FaceRivals, kMaxRivals> rivals_{};
+    size_t rivalCount_ = 0;
+    std::array<bool, kChunkIndices / 3> triangleContested_{}; // the meshes' triangles, while the chunk is made
 };
 
 // The regions' squares around the camera's region: `i` along z and `k` along x, each from -rings to rings.

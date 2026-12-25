@@ -1057,14 +1057,28 @@ renderer keeps them on the GPU and chooses per picture what it draws.
   equal ones by number), layer `2 × rank`, the style 1 dots `+1`, the points last (20). `finish` sorts the sea level's
   triangles by layer (a counting sort, stable); the renderer draws them in that order without depth: the original's
   painter's order of the ground, so coplanar layers never fight.
-- **The meshes** (`render-classic.md` "The tiles' items": every face set): each face's triangles as a fan, with
-  their own vertices per set (near; far and low), the kind telling which (`MeshNear`, `MeshFar` not low, `MeshLow` of
+- **The meshes** (`render-classic.md` "The tiles' items": every face set): each face's triangles, a fan from its
+  first corner, or cut by its ears as the tiles' polygons where a fan would turn back seen from above (a concave
+  outline: 394 of `MAP.LBB`'s faces, 494 of `MAP0.LBB`'s; a fan would cover ground outside the face), with their own
+  vertices per set (near; far and low), the kind telling which (`MeshNear`, `MeshFar` not low, `MeshLow` of
   both). A vertex's normal is the sum of its faces' normals in the set (Newell's, turned to the face's stored normal's
   side), made unit: the shape unchanged, the shading smooth across faces. A vertex keeps its mesh's centre and radius
   (the renderer's choice of the set and the far style). The near faces' colour (`meshShading`), as the original's
   OpenGL driver colours a mesh: over the near faces, the lowest and highest style colour and vertex height; a corner at
   height 0 its face's own colour, else `lowest + trunc((y - lowY) × (highest - lowest) / (highY - lowY))` (8-bit);
   one colour only: every corner its face's (the driver then fills the face flat, else smooth between its corners).
+- **The contested faces** (`ContestedFace`, `FaceRivals`): the map's own data has faces that lie in almost one plane
+  over a part of them: inside one mesh (a plateau's quad under the smaller faces on it) and in strips 32 to 64 m wide
+  where two meshes of a sub-block meet. The original shows the one its draw list puts last; a depth buffer shows
+  whichever its rounding favours, another with 16 bits than with 24. `findRivals` (a step of its own after each
+  `addSubBlock`, else done by the next one or `finish`) finds the pairs of one set (near; far and low) whose triangles
+  overlap from above at least 2 m wide and no more than 1 m apart in height. Their triangles come last among the
+  meshes' (`contestedIndexCount`), a face's together. `contestedLayers` gives each face its layer under its rivals:
+  from an eye the original's order (the nearer first corner over the farther by the original's approximate length; a
+  far face by its mesh's distance and its number), equal ones and without an eye the earlier in the file over the
+  later, which is also the face `sim::Ground` takes. SCE 1.5: 6,513 faces in 4,476 pairs in `MAP.LBB`, 4,390 in 3,254
+  in `MAP0.LBB`, at most 10 layers. Not looked for: pairs across two sub-blocks, and a near face against another
+  mesh's far one (which set is drawn depends on the distance); there the depth decides.
 - **The skirts** (`GroundKind::MeshSkirt`, `meshSkirts` counted): each near face's outer edge (used by that face only)
   with a corner above sea level, a quad straight down to sea level (a corner below it stays where it is) after the
   mesh's near faces: the corners' normals, the top's shade the corner's, the bottom's the face's colour by height at
@@ -1085,7 +1099,8 @@ renderer keeps them on the GPU and chooses per picture what it draws.
 - **The drawn height** (`drawnMeshHeight`): the near faces' surface under a point (the highest triangle holding it),
   for the test against `sim::Ground`.
 - **Counts** (`GroundCounts`): polygons filled, left out and forced, points, dots, meshes and faces, sub-blocks,
-  cells; `full` when the room given was too small (the part left out).
+  cells, the faces turning back and those of them cut by force; `full` when the room given was too small (the part left
+  out).
 
 ## The smooth motion's math
 
@@ -1356,12 +1371,16 @@ picture then has a colour fewer, its ratchet 183.
   the triangles' layers in order, the units of each level, the L's triangles covering its area, the dots' and points'
   squares, the mesh's centre, colours, normal and the drawn height on its slope, its two skirts (their corners, kind
   and shade, their walls' area, not the drawn height); polygons of no area, repeated and
-  straight corners; too little room; the sea past the map's edge over squares present, absent and unknown with the
+  straight corners; too little room; an arrowhead face covering its own area only; two faces in one plane rivals and
+  last, a neighbour by an edge and a face 5 m above them not; the rivals' layers from either side, without an eye, at
+  equal distances and by the far faces' numbers; the sea past the map's edge over squares present, absent and unknown
+  with the
   reach cutting the outer ring: a quad on each absent square's corners within the reach and none elsewhere, points
   across the rings under exactly one quad there and under none anywhere else, whole squares when the room is short.
 - `tests/unit/scene/GroundMeshesGameTests.cpp` (the desktop, with the game, and `REBORN_TRACES_DIR` for the second
   case): every chunk of `MAP.LBB` and `MAP0.LBB` made (155 each, 525 sub-blocks, 14,383 polygons filled, none forced,
-  4 left out; 834 and 929 meshes, 7,567 and 6,980 skirts), every region's tile's polygon of the sea's style, the sea level's triangles before
+  4 left out; 834 and 929 meshes, 7,567 and 6,980 skirts; the faces turning back, the contested ones and their pairs as
+  recorded), every region's tile's polygon of the sea's style, the sea level's triangles before
   the meshes', the largest chunk within the room
   (46,413 vertices, the skirts included); the player's points of the four references (8,961) under the drawn surface against
   `sim::Ground`: within 1.25 m everywhere (the simulation's heights are whole metres on a face's plane through its first

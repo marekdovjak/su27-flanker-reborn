@@ -7,7 +7,7 @@
 # needles' and glyphs' edges are antialiased here and not in classic.
 # The overlay's shares measured anew with the radar screen (M6e step 6, 2026-12-23): its lines, texts and traced
 # glyphs are antialiased here and not in classic, as the instruments' are.
-agree 82.3
-average 94.4
+agree 82.5
+average 95.25
 overlay 98.55
 overlay-average 98.65

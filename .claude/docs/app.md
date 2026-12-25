@@ -124,6 +124,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--dialog-answers <file>` (for the tests, not in `--help`): "The start" with its dialogs answered from the file, a
   line each in their order: `folder <path>`, `file <path>`, `yes`, `no`, `cancel`; past the end every dialog is
   cancelled, a message is only logged ("Shown: ...").
+- `--packed-depth` (for the tests, not in `--help`; the modern pictures only, else exit 2): their target's depth packed
+  with the stencil, 24 bits (`render-gl.md` "Drawing with the layer"), as on the drivers that take the two only
+  together; a context without that form: the pictures cannot be made.
 - `--frames <n>`: ends after n pictures (a flight's: its frames); for the tests and the agents. 0: no window at all
   after the check, but with `--capture` a hidden one whose GL context draws only the capture. With it a flight in the
   window does not pause when the window is left (a test's run must not hang on where the keyboard is).

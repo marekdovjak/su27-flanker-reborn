@@ -265,6 +265,11 @@ bool load(Functions& f, const char** missing, bool optional)
     }
 
     f.features = Features{};
+#if defined(__APPLE__)
+    f.features.stencilApart = f.es;
+#else
+    f.features.stencilApart = true;
+#endif
     if (optional)
     {
         loadOptional(f);
@@ -386,17 +391,6 @@ void storeRenderbuffer(const Functions& f, GLsizei samples, GLenum format, GLsiz
     }
 }
 
-// Whether a stencil in a renderbuffer of its own may be tried at all. Not with Apple's desktop OpenGL (4.1 over Metal):
-// it calls such a framebuffer complete and ends the program at the first draw into it.
-bool stencilApartAllowed([[maybe_unused]] const Functions& f)
-{
-#if defined(__APPLE__)
-    return f.es;
-#else
-    return true;
-#endif
-}
-
 // The depth (and the stencil when asked) of the framebuffer bound: the stencil in a renderbuffer of its own beside the
 // 16-bit depth, else (a driver that takes them only together) packed with a 24-bit depth, else none. Whether the
 // framebuffer is complete.
@@ -410,7 +404,7 @@ bool attachDepth(const Functions& f, Target& target, bool stencil)
     target.depthBits = 16;
     if (stencil)
     {
-        if (stencilApartAllowed(f))
+        if (f.features.stencilApart)
         {
             f.genRenderbuffers(1, &target.stencil);
             f.bindRenderbuffer(kRenderbuffer, target.stencil);
