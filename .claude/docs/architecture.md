@@ -309,9 +309,11 @@ builds the game; A, GCC 14.2 with the Belle SDK, is the second build that keeps 
   file and asks `fstat`, `put --skip-same-size` leaves a file of the same size alone. Only `R` and `N` end a command,
   `P` and `F` do not.
 - **Connection: WLAN.** In CODA on the phone the connection is set to WLAN; it shows the address and port (the E7
-  and the 808 both listen on port 1534). Over USB Windows 11 binds the phone in "Nokia Suite" mode to its MTP driver alone (`wpdmtp`), so
-  no serial port appears: the configuration with serial interfaces is selected only by Nokia's cable driver, which is
-  in the VM, not on the host. The VM's USB filters for the phones are then off (`VBoxManage usbfilter modify
+  and the 808 both listen on port 1534). Over USB the phone's serial
+  port appears only with Nokia's cable driver: without it Windows 11 binds the phone in "Nokia Suite" mode to its MTP
+  driver alone (`wpdmtp`). **Verified** 2026-12-25: with the driver on the host (Nokia 7.1.32.72) the E7 is there as
+  "Nokia E7-00 USB Serial Port" (a COM port). CODA can be set to USB on the phone, but `coda.py` speaks TCP only, so
+  the checks go over WLAN. The VM's USB filters for the phones are then off (`VBoxManage usbfilter modify
   <n> --target W7 --active no`), so they stay with the host.
 - **TCF as CODA speaks it**: a message is fields separated by NUL and ends with the bytes `03 01`; a command is `C`,
   token, service, command, then each argument as JSON; the answer `R`, token, JSON values (the first an error object
