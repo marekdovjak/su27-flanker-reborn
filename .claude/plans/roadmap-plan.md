@@ -1639,9 +1639,13 @@ Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the l
 - **The controls on Symbian** (M8's first part): a mission flown in the demo-track player (`player.md`) by the E7's
   keyboard and by fingers after the iPhone's (`touch.md`); two fingers at once tried on the phone first. Left as it is
   if the phones are too slow for it.
-- M9: the menu and the mission editor (`SU27.EXE`'s part, one window in the original), its behaviour mapped first;
-  after it the joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f
-  step 4).
+- M9: the menu and the mission editor (`SU27.EXE`'s part, one window in the original). **Before anything of it is
+  designed or built, the community's tools are looked through** (Marek, 2026-12-25): the mission managers, the payload
+  editor, the merger, the random missions, the campaigns, and whether anyone made an editor with a map; what each
+  solved that the original's editor does not, and Marek chooses what this one takes over (ideas only, none of their
+  code or pictures). The start: <https://www.tales-from-darkenedroom.com/post/su-27-flanker-part-4-tool-assisted-flanking>.
+  Then the original's behaviour mapped; after the editor the joystick's modern devices (the hat, the buttons past
+  four, a calibration of the program's own; M6f step 4).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
