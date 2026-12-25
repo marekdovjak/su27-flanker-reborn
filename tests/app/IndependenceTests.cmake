@@ -49,8 +49,8 @@ set(reborn_independence_ways
   # at the end: in the modern picture (eased), and in classic flat with its setting on (F12 between).
   "mouse|keys|--display-clock 144 ${reborn_independence_mouse}||"
   # The outside view turned and zoomed by the numpad's keys held in the window (given again at the frames, the camera
-  # following evenly), classic flat between.
-  "camera-keys|keys|--display-clock 144 --press num4@40+10,num8@44+8,numslash@48+3,f12@50,num6@51+3,f12@53,numstar@55+3||"
+  # following evenly), classic flat between. The keys reach the game too, so headless takes the window's trace's.
+  "camera-keys|press|--display-clock 144 --press num4@40+10,num8@44+8,numslash@48+3,f12@50,num6@51+3,f12@53,numstar@55+3||"
   "mouse-classic|keys|--renderer classic --display-clock 60 --press f12@47,f12@53 ${reborn_independence_mouse}|outside-mouse-classic=on|"
 )
 
