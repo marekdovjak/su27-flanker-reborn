@@ -1606,7 +1606,8 @@ picture change; only then the final video rendered, **with the flight's sound**.
    **The markings and the camera** (Marek, 2026-12-25): no flags of real countries against each other, one colour a
    side (`--side-marks colours`). The camera smooth in every outside shot: the track's own turns are taps 5 to 7 a
    second, which the usual easing leaves as stops; `--outside-ease 300` makes one motion of them (a turn of 40 steps:
-   39 stops before, none after). The full quality rendered from the third sketch with these.
+   39 stops before, none after). **The full quality rendered** from the third sketch with these (2026-12-25: 2560 x 1440
+   at 60 a second, 290.4 s, 1.1 GB); it and the description wait for Marek's yes.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in

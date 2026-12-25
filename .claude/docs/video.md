@@ -61,6 +61,10 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
   more than half a turn). A slow even turn is short presses one after another, about 0.3 s apart
   (`num6@43s,num6@43.3s,...`): in modern the camera follows them evenly, classic shows its steps. F2 pressed in the
   outside view goes to the next aircraft; F1 first, then F2, returns to it.
+- A track's own turns of the outside view are such taps too, 5 to 7 a second, and the usual easing (60 ms) stands still
+  between them: a stop at each. `--outside-ease 300` makes one motion of them. The modern camera is then about 0.6 s
+  behind the classic one, so in a shot with both pictures the classic flight gets its scripted taps 0.6 s later.
+- `--side-marks colours`: blue and red in place of the countries' flags (`scene.md` "The sides' markings").
 - Modern draws the same flight in a wider window, so a line moved across the two compares the same place only where
   both have the same scale: classic flat's picture at the window's height, in its middle.
 - The brake parachute has no sound (`snd08.snd` is not in SCE 1.5) and the sound is the same in every view
@@ -86,4 +90,9 @@ sound 44,100 or 48,000 a second (the modern style). It prints the pictures and t
   end of the writing). Players and YouTube take it so.
 - **Measured** 2026-12-25 (this PC): 214 s of 640 x 360 at 10 a second and 650 kbit/s, 22.5 MB; read back by Media
   Foundation's own decoder: the same pictures at the cuts, the sound's length the pictures' within 0.02 s.
+- **Large pictures go through no file**: 2560 x 1440 at 60 a second is 0.9 GB a second, a whole video over 250 GB. Both
+  programs read and write their pictures from the start to the end alone, so a named pipe (`\\.\pipe\...`) stands in for
+  the file: `reborn --video <pipe>`, a script that puts the two pictures together, `video-encode <mp4> <pipe>`. The
+  sound is read whole first, so it is written beforehand. Measured 2026-12-25 (this PC): 14 s with a moving line in 32 s,
+  49 MB at 30,000 kbit/s.
 - `ctest`: `video-encode-flight`, on what `app-window-independence-video` wrote.
