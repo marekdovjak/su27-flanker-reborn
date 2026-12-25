@@ -1,0 +1,74 @@
+# M7: the Mac, then the iPad and the iPhone
+
+The game on Marek's MacBook first, then on the iPad and the iPhone (Marek, 2026-12-25). What is still to do and how
+each step is checked; what is learned goes into `.claude/docs` (`platform.md`, `build.md`, `app.md`, `render-gl.md`,
+`setup.md`), what is done gets one or two lines here. Platforms and their GL: `architecture.md` "Platforms";
+decisions: `decisions.md`.
+
+## Status
+_Last updated: 2026-12-25_
+
+- **What was there before M7**: the portable libraries, their tests, the flights and the pictures without GL pass on
+  the Mac (Apple Clang, arm64; `tools/check-mac.sh`), built without the app. Never built there: `platform`,
+  `render_gl`, `reborn`; no window was opened.
+
+## The Mac
+
+**Done when** the `.app` starts on Marek's MacBook with his game, plays a demo and flies a mission with sound, F12
+goes through all three pictures, the tests pass on the Mac and on Windows x64, and the docs agree with the code.
+
+1. **`reborn` builds on the Mac**: a `macos` preset (Ninja Multi-Config, the deployment target named),
+   `tools/check-mac.sh` with the app (`REBORN_BUILD_APP=ON`), SDL3's archive taken from this machine's copy by its
+   hash. *Check*: warnings as errors, `ctest` there with the tests that need no window; the exit codes and `--help`.
+2. **The GL layer on GL 4.1 core**: `reborn_gl_tests` (`gl`, `gl-no-optional`) in a hidden window; `gl-es2` skipped
+   without ANGLE. Whether a program started over SSH gets a window at all (Marek signed in at the screen), else started
+   through `open`. *Check*: the GL tests; `app-window-*`, `modern-agree-*`, `smooth-*` against the ratchets as they are
+   (a picture under its ratchet: its cause first, no ratchet lowered).
+3. **The backend's differences**:
+   - the log: a start from the Finder has no error stream (`/dev/null`), so `hasConsole()` says so and `reborn.log` is
+     written; the lines plain, not `NSLog`'s;
+   - the program's folder in a bundle: the folder the `.app` lies in (its own `game` looked for there);
+   - Command: a key pressed with it is the system's and never the game's; Command+Q ends the program, not only the
+     flight;
+   - the dialogs: the folder, the mission, the message boxes; a dialog waits on the main thread;
+   - fullscreen, the Retina window's pixels, the swap (vsync, adaptive), the refresh rate the display gives (120 Hz
+     ProMotion where there is one).
+
+   *Check*: a test for each part that can have one; the start answered from a file (`app-window-start`); the rest by
+   hand on the Mac, listed in step 7.
+4. **A keyboard without a numpad**: with Option (Alt) held the top row's digits are the numpad's, the arrows its 4 6 8
+   2, `=` and `-` its + and - (the throttle), `/` its /, P its * (the padlock). The original never sees a key pressed
+   with Alt, so nothing of the game's is lost; on Windows the same, for notebooks. F-keys with Fn; F11 is the system's
+   own by default (said in the readme). *Check*: unit tests of the translation, a window flight with its trace the
+   same headless, Marek's hands.
+5. **The `.app`**: the bundle by CMake (`Info.plist`: the name, the version, the least system, what the folders' access
+   is asked for), one file for Apple silicon and Intel, signed ad hoc. *Check*: `codesign --verify`, `lipo`, started
+   by `open`, its log.
+6. **How fast**: `--frame-times` of the frames of `verification.md` "Performance" on the M1 at its display's
+   resolution; the defaults (`ground-distance` 64, `object-distance` 8, `detail` 8, MSAA 4) kept where they hold the
+   refresh, else the Mac's own. *Check*: the numbers in `verification.md`.
+7. **The package for a player**: `tools/package-mac.sh` (run here, built there): a zip with the `.app`, the Mac's
+   `README.txt`, the licences; the same checks as Windows' package (only the system's libraries, no path of a machine).
+   Without Apple's paid account it is not notarised: the readme says how to open it. *Check*: unpacked in a new
+   folder with the quarantine mark, started as a player does; then Marek flies it: a demo, a mission, the sound, F12,
+   the keys, the mouse, the dialogs, fullscreen.
+8. **Everywhere**: the whole `ctest` on Windows x64 and the Mac, `tools/check.sh`; the docs read against the code.
+
+## The iPad and the iPhone
+
+After the Mac. The order may change by what step 9 finds.
+
+9. **What it needs from Marek**: which iPad and iPhone and their systems' versions; his Apple account in Xcode (he
+   signs in himself) for the signature; his yes to the downloads (ANGLE; the iOS simulator's system), each with its
+   source and size.
+10. **ANGLE** (OpenGL ES over Metal), pinned by version and hash, first on the Mac, where `gl-es2`, `modern-es2-*` can
+    test it, then for iOS; with it the Mac's way out if Apple drops OpenGL (`architecture.md` "Risks").
+11. **The program as an iOS app**: SDL's UIKit backend, landscape, the safe area, put aside and called back (the flight
+    paused, GL left alone in the background), the sound's session; no console, the log into the app's documents.
+12. **The game's files through the Files app**: the app's documents folder shown there, the player copies the game's
+    folder in; found by itself, checked as on Windows. iOS tells capitals from small letters in names, the original
+    does not: a file found whatever its case. The choice of a mission without the system's file dialog.
+13. **Touch**: the design first shown to Marek (the stick, the throttle, the keys an iPad needs, the views; tilt as a
+    choice), built only after his yes.
+14. **A gamepad**: the stick, the throttle, the trigger and the views on a standard pad (also on the Mac and Windows).
+15. **How fast**, the defaults for each device; the package (his devices through Xcode; TestFlight only if he wants).

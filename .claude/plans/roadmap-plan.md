@@ -1623,8 +1623,8 @@ Done when Marek takes the videos and the description. What comes next is decided
 
 ## Later, each with its own plan
 
-- M7: macOS, iPadOS, iOS (the remote build on a Mac, ANGLE, touch and gamepad, the data through the Files app).
-  First the build Mac's tools (CMake).
+- **M7: the Mac, then the iPad and the iPhone**: in work since 2026-12-25, its own plan `m7-apple-plan.md`; the Mac
+  first.
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
