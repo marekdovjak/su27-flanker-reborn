@@ -60,9 +60,12 @@ How to start
 4. Choose what to fly: a mission (.MIS), which you fly yourself, or a track
    (.TRK), a recorded flight that you watch. The game's own are in its folder
    MISSION.
+@if windows
 5. After the flight you choose again. Cancel ends the program.
+@end
 @if mac
-   Command+Q ends it at any time.
+5. After the flight you choose again. Cancel ends the program, and so does
+   Command+Q during a flight.
 @end
 
 

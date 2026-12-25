@@ -31,6 +31,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
 - `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
+- `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
+  gives them: the quit and a window closed told apart, the Mac's Command.
 - `src/platform/CMakeLists.txt` — the target (`build.md`).
 
 ## The interface

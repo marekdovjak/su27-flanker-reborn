@@ -808,10 +808,11 @@ if(REBORN_BUILD_APP)
   # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
-    gl/SmoothTests.cpp gl/PictureScaleTests.cpp)
+    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_gl
     reborn::platform
+    SDL3::SDL3-static # EventTests hands SDL events
     reborn::doctest)
   reborn_compile_options(reborn_gl_tests)
   add_test(NAME gl COMMAND reborn_gl_tests --gl core)
