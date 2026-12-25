@@ -216,7 +216,8 @@ with M8.
   number of failed checks; `-quiet` leaves out the note at the end. Run in EKA2L1 with
   `tools/symbian/emu/run-in-emulator.sh`; on a phone `tests/symbian/run-on-phone.sh HOST:PORT NAME` installs both
   packages through CODA, runs each with `-quiet`, fetches the reports into `build/unit/phone/<name>/` and ends with
-  1 unless both passed (CODA: `architecture.md`).
+  1 unless both passed (CODA: `architecture.md`; over USB `HOST:PORT` is 127.0.0.1:1534 with
+  `tools/symbian/coda/usb_bridge.py` running on Windows).
 - **Verified** 2026-12-19: A's and B's builds pass every case in EKA2L1 with the E7's firmware and on the E7 and
   the 808.
 - **The headless simulation** (`tools/symbian/headless/`; UIDs 0xE527000C for A, 0xE527000D for B):
