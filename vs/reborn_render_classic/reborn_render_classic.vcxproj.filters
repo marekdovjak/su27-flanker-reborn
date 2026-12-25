@@ -96,6 +96,12 @@
     <ClCompile Include="..\..\src\render\classic\ScreenPicture.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\PicturePlace.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\PicturePlace.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\render\classic\SmoothPicture.h">
       <Filter>src\render\classic</Filter>
     </ClInclude>
@@ -112,6 +118,12 @@
       <Filter>src\render\classic</Filter>
     </ClInclude>
     <ClCompile Include="..\..\src\render\classic\FramePresenter.cpp">
+      <Filter>src\render\classic</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\classic\PictureScaler.h">
+      <Filter>src\render\classic</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\classic\PictureScaler.cpp">
       <Filter>src\render\classic</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\render\classic\SmoothRenderer.h">

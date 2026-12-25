@@ -260,6 +260,7 @@
     <ClCompile Include="..\..\tests\unit\render\ClipperTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\DrawListTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\ScreenPictureTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\render\PicturePlaceTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\SmoothPictureTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\ConvexTilesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\render\WorldDrawTests.cpp" />

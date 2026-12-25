@@ -80,6 +80,7 @@ add_executable(reborn_unit_tests
   unit/render/ClipperTests.cpp
   unit/render/DrawListTests.cpp
   unit/render/ScreenPictureTests.cpp
+  unit/render/PicturePlaceTests.cpp
   unit/render/SmoothPictureTests.cpp
   unit/render/ConvexTilesTests.cpp
   unit/render/WorldDrawTests.cpp
@@ -802,9 +803,10 @@ if(REBORN_BUILD_APP)
   # With the modern renderer's own cases (gl/ModernTests.cpp: its camera, the depth's passes, the bands' slices
   # without a context; the backdrop and the sun drawn and read back with one; gl/SmoothMotionTests.cpp: the smooth
   # motion on snapshots the tests write; gl/ModernOverlayTests.cpp: the 2D overlay; render-modern.md "Tests").
-  # gl/SmoothTests.cpp: classic smooth's picture drawn and read back (render-classic.md "Tests").
+  # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
+  # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
-    gl/SmoothTests.cpp)
+    gl/SmoothTests.cpp gl/PictureScaleTests.cpp)
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_gl
     reborn::platform
@@ -820,6 +822,10 @@ if(REBORN_BUILD_APP)
   # The display's options: --renderer's names, --display-clock's range, all three only with a flight in the window.
   add_test(NAME app-renderer-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --renderer smooth)
   set_tests_properties(app-renderer-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--renderer takes modern, classic or classic-smooth: smooth")
+  add_test(NAME app-classic-size-wrong
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --classic-size 1080)
+  set_tests_properties(app-classic-size-wrong PROPERTIES
+    PASS_REGULAR_EXPRESSION "--classic-size takes height or whole: 1080")
   add_test(NAME app-display-clock-range
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --display-clock 0)
   set_tests_properties(app-display-clock-range PROPERTIES
@@ -964,6 +970,30 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=capture -DMISSION=T_FREEF.MIS -DNAME=app-window-capture -DFRAMES=60
           "-DARGS=--seed 1234 --renderer classic --keys H@8,Left@30+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # The classic pictures filling the height (classic-size = height, the default) in windows whose height is and is
+      # not a whole multiple of 480, both classic modes, the map clicked in each: the captures (640 x 480) and the
+      # traces as ever.
+      set(classic_sizes 1920x1080 2560x1440)
+      set(classic_size_tests "")
+      foreach(size IN LISTS classic_sizes)
+        add_test(NAME app-window-classic-${size}
+          COMMAND ${window_test} -DMODE=capture -DMISSION=T_FREEF.MIS -DNAME=app-window-classic-${size} -DFRAMES=60
+            "-DARGS=--seed 1234 --renderer classic --size ${size} --keys H@8,Left@30+10"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+        add_test(NAME app-window-classic-smooth-${size}
+          COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-classic-smooth-${size}
+            -DFRAMES=2000
+            "-DARGS=--seed 1234 --steps 400 --renderer classic-smooth --size ${size} --display-clock 60 --keys H@8,F2@60,F10@200 --mouse click@450=0/0,click@500=40/-20"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+        list(APPEND classic_size_tests app-window-classic-${size} app-window-classic-smooth-${size})
+      endforeach()
+      add_test(NAME app-window-classic-whole
+        COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-classic-whole -DFRAMES=2000
+          "-DARGS=--seed 1234 --steps 400 --renderer classic --size 1920x1080 --display-clock 60 --keys H@8,F2@60,F10@200 --mouse click@450=0/0 --press f12@100"
+          "-DSETTINGS=classic-size=whole"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      set_tests_properties(${classic_size_tests} app-window-classic-whole PROPERTIES
+        SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       add_test(NAME app-window-f12
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-f12 -DFRAMES=400
           "-DARGS=--seed 1234 --steps 1200 --keys ctrl@0+5,a@0,a@1,a@2,a@3,a@4,H@8,Left@300+10,F2@400,Right@700+10,F1@800,Right@1100+10 --press f12@10,f12@30,f12@32,f12@50,f12@70 --display-clock 144"

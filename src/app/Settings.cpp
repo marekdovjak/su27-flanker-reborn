@@ -98,6 +98,10 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         data::lookSettingOf(options.look, settings.look);
     }
+    if (!options.classicSize.empty())
+    {
+        data::classicSizeSettingOf(options.classicSize, settings.classicSize);
+    }
     if (!options.smooth.empty())
     {
         data::smoothSettingOf(options.smooth, settings.smooth);

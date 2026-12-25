@@ -231,6 +231,9 @@
     <ClCompile Include="..\..\tests\unit\render\ScreenPictureTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\PicturePlaceTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\SmoothPictureTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>

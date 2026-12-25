@@ -410,6 +410,32 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(problems[0].reason == std::string_view("outside-turn takes 10 to 1440 degrees"));
 }
 
+TEST_CASE("program settings: the classic pictures' size, the whole height by default")
+{
+    const ProgramSettings defaults;
+    CHECK(defaults.classicSize == ClassicSizeSetting::Height);
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# classic-size = height\n") == 1);
+    CHECK(isProgramSetting("classic-size"));
+
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 2> problems{};
+    // A file of version 2 written before the setting was: the default.
+    CHECK(readProgramSettings("settings-version = 2\nrenderer = classic\n", settings, problems) == 0);
+    CHECK(settings.classicSize == ClassicSizeSetting::Height);
+    CHECK(readProgramSettings("classic-size = Whole\n", settings, problems) == 0);
+    CHECK(settings.classicSize == ClassicSizeSetting::Whole);
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    CHECK(countOf(std::string_view(out.data(), ownLength), "\nclassic-size = whole\n") == 1);
+    // A wrong value: reported, the setting kept.
+    CHECK(readProgramSettings("classic-size = 1080\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("classic-size takes height or whole"));
+    CHECK(settings.classicSize == ClassicSizeSetting::Whole);
+}
+
 TEST_CASE("program settings: the rear-view mirrors, as the game says by default")
 {
     const ProgramSettings defaults;

@@ -56,6 +56,7 @@ symbian_add_executable(reborn_unit_clang
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ClipperTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/DrawListTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ScreenPictureTests.cpp
+  ${PROJECT_SOURCE_DIR}/tests/unit/render/PicturePlaceTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/SmoothPictureTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/ConvexTilesTests.cpp
   ${PROJECT_SOURCE_DIR}/tests/unit/render/WorldDrawTests.cpp

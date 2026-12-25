@@ -13,4 +13,5 @@ the URLs and hashes taken from `third_party/CMakeLists.txt` when it is generated
 their SHA-256 and builds SDL3 from its own Visual Studio project's sources; a new pin needs the solution regenerated.
 
 SDL3's zlib licence asks that its notice stays with its source; naming it in a program's documentation is welcome,
-not required. doctest is not part of the program.
+not required. The package for a player holds it all the same, with the licences of the code inside SDL
+(`THIRD-PARTY.txt`, `tools/package.sh`). doctest is not part of the program.
