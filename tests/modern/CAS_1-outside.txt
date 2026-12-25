@@ -1,9 +1,13 @@
-# CAS_1-outside: the modern picture against classic flat at the reference frames' steps before step 702
+# CAS_1-outside: the modern picture against classic flat at the reference frames' steps of the whole flight
 # (tests/frames/CAS_1-outside.txt; verification.md "The modern picture against classic flat"): the lowest share of the
-# view's pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured
-# by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
-until 702
-agree 94.6
-average 96.2
-overlay 94.5
-overlay-average 94.8
+# view's pixels whose colours agree and their average, in percent; the same for the overlay, in every picture the
+# status line alone (status, status-average). Kept below the measured by less than 0.1 (the drivers' rounding), but
+# status, one value for the six attack flights (the lowest of them all 93.56). Raised as the renderer comes nearer,
+# never lowered.
+# Measured over the whole flight in M6e step 9 (2026-12-25; Marek 2026-12-24, decisions.md). The lowest of the world
+# is step 1,520, the aircraft in an explosion's smoke, which lies before it by each pixel's depth here and behind it
+# whole in classic.
+agree 90.45
+average 95.65
+status 93.5
+status-average 94.8

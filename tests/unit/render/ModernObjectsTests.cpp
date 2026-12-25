@@ -937,8 +937,22 @@ TEST_CASE("modern objects: a smoke plume's puffs, as many as the original's, lar
     CHECK(puffs(4000, 68, 1) == 3 * 2 + 5);
     CHECK(puffs(4000, 2000, 1) == 3 * 2 + 12);
     CHECK(puffs(4000, -1, 1) == 0);
-    CHECK(puffs(6000, 68, 1) == 0);
-    CHECK(puffs(6000, 68, 2) == 3 * 2 + 5);
+    // Past 256 times its size (5,120, the last unit whole: 5,376) by the original's depth, scaled by the view's
+    // narrower half tangent, not by the straight way.
+    const scene::ViewCorners& corners = g.snapshot.camera.corners;
+    const auto wider = [](int32_t a, int32_t b)
+    {
+        a = a < 0 ? -a : a;
+        b = b < 0 ? -b : b;
+        return a > b ? a : b;
+    };
+    const int32_t across = wider(corners.left, corners.right);
+    const int32_t up = wider(corners.top, corners.bottom);
+    const int32_t farthest = 5376 * int32_t{corners.distance} / (across < up ? across : up);
+    CHECK(farthest > 5376);
+    CHECK(puffs(farthest - 100, 68, 1) == 3 * 2 + 5);
+    CHECK(puffs(farthest + 100, 68, 1) == 0);
+    CHECK(puffs(farthest + 100, 68, 2) == 3 * 2 + 5);
     g.tables.fillPatterns = patterns;
     g.snapshot.plumeCount = 0;
     objects.setSettings(modern::ObjectSettings{1, 1, 3});

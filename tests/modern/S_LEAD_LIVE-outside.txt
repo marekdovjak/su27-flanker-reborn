@@ -3,7 +3,13 @@
 # radio's boxes in most: the lowest share of the view's pixels whose colours agree and their average, in percent, the
 # same for the overlay's, kept below the measured by about 0.1 (the drivers' rounding); raised as the steps land, never
 # lowered. M6b step 10: first measured (2026-12-23: 98.37, 98.41, 93.81, 94.14).
+# M6e step 9 (2026-12-25): the pictures whose overlay is the status line alone have their own ratchets (status,
+# status-average), so overlay and overlay-average hold those with the radio's boxes: 93.81 lowest and 93.97 on average
+# in 19 pictures, the status line 94.59 and 94.79 in 5 (all 24 together 94.14; the two averages' ratchets hold them
+# above 94.1).
 agree 98.2
 average 98.3
-overlay 93.7
-overlay-average 94.0
+overlay 93.75
+overlay-average 93.95
+status 94.5
+status-average 94.75

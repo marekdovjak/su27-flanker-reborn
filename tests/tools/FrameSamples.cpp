@@ -375,6 +375,10 @@ int main(int argc, char** argv)
          save(folder / "rgb-frame.bmp", rgbOf(a, false, {})) &&
          saveText(folder / "rgb.txt",
                   "step 80 file rgb-same.bmp\nstep 80 view outside file rgb-pixels.bmp\nstep 160 file rgb-same.bmp\n");
+    // Two frames whose overlays have another number of pixels (pixel.bmp's one more), for --overlay-is and
+    // --overlay-not, each against a's final picture.
+    ok = ok && saveText(folder / "overlays.txt", "step 80 file a.bmp\nstep 160 file pixel.bmp\n") &&
+         saveText(folder / "rgb-overlays.txt", "step 80 file rgb-frame.bmp\nstep 160 file rgb-frame.bmp\n");
     // rgb.txt's pictures again for --rgb-both: the outside one now the same picture.
     ok = ok && saveText(folder / "rgb-both.txt",
                         "step 80 file rgb-same.bmp\nstep 80 view outside file rgb-same.bmp\nstep 160 file rgb-same.bmp\n");

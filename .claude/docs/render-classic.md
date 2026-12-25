@@ -643,7 +643,7 @@ followed is too narrow for its 40 places to reach the measure (**read**), so the
 **verified** 2026-12-22 by the frames of `CAS_1`, `GATTACK1` and `PINPOINT` that show the fires after the hits, pixel
 for pixel; one that rises from an object (a burning aircraft) **read**, looked at only.
 
-- A column of puffs from its source on, seen within 256 times its size, its sphere (its size `<< 5`) in view.
+- A column of puffs from its source on, seen within 256 times its size by its scaled depth, its sphere (its size `<< 5`) in view.
 - The first puff stands at the source; then the column goes on by the age's part of 8 steps, and an eighth of the age
   is left as puffs, each farther along, larger (an eighth more, rising a sixteenth) and thinner.
 - Dark smoke first (colours `0xE` over `0xC`, fill 1), the count-down 14 less 10 a puff (rising: 4); then thin grey smoke

@@ -311,6 +311,8 @@ here is how they are drawn and the multipliers.
   pattern. Between the original's 8 steps the column rises smoothly, its farthest puff coming in; a dark puff is its under
   colour and its pattern's share over it. The farthest first, after the marks, depth tested, none written, each drawn
   4 of its sizes nearer (as classic's order); a plume that rises from an object from where the smooth motion has it.
+  Seen within 256 times its size by the depth in the original's scaled camera space (its scale below 1, so farther
+  than that by the straight way), times the objects' multiplier.
   **The eye in the smoke**: a puff whose sphere is not wholly before the eye but in the view (the original's test in
   its scaled camera space, `originalSphereSeen`) the original draws at the eye, its largest, over the whole view,
   while the plume's own sphere (32 sizes) is not wholly before the eye; here a quad over the view just past the
@@ -604,7 +606,7 @@ every pixel of the picture as without the day's flag or darkened by the shadow's
 the ambient in both looks: at the brightest light the grey ramp's top, at a middle light classic's index (flat) and
 half way between its neighbours (smooth), as `entryShade` says. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
-`overlay-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
+`overlay-average`, the status line's alone `status`, `status-average`); `modern-es2-<flight>` the same pictures in OpenGL ES 2.0 against GL 3.3 core (`verification.md`
 "The modern picture in OpenGL ES 2.0"). The ground's triangles: `scene.md` "Tests".
 
 `tests/unit/render/ModernObjectsTests.cpp` (no context) on a model
