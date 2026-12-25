@@ -104,6 +104,7 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesTests.cpp
   unit/scene/CockpitSidesTests.cpp
   unit/scene/OutsideLookTests.cpp
+  unit/scene/TouchControlsTests.cpp
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
   unit/audio/AudioTests.cpp
@@ -808,13 +809,14 @@ if(REBORN_BUILD_APP)
   # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
-    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp)
+    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp)
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")
   endif()
   target_include_directories(reborn_gl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_gl
+  target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
+    reborn::render_gl
     reborn::platform
     SDL3::SDL3-static # EventTests hands SDL events
     reborn::doctest)
@@ -829,6 +831,11 @@ if(REBORN_BUILD_APP)
   # The display's options: --renderer's names, --display-clock's range, all three only with a flight in the window.
   add_test(NAME app-renderer-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --renderer smooth)
   set_tests_properties(app-renderer-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--renderer takes modern, classic or classic-smooth: smooth")
+  add_test(NAME app-touch-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --touch yes)
+  set_tests_properties(app-touch-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--touch takes auto, on or off: yes")
+  add_test(NAME app-touch-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --touch on)
+  set_tests_properties(app-touch-headless PROPERTIES PASS_REGULAR_EXPRESSION "--touch needs a flight in the window")
   add_test(NAME app-classic-size-wrong
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --classic-size 1080)
   set_tests_properties(app-classic-size-wrong PROPERTIES
@@ -1046,8 +1053,15 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=keys -DMISSION=T_FREEF.MIS -DNAME=app-window-map -DFRAMES=2000
           "-DARGS=--seed 1234 --steps 600 --keys H@8,F10@100,F11@300,F10@400,F2@500 --mouse click@150=0/0,click@200=40/-20"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # T_FTOFF.MIS flown by fingers put at the touch controls (touch.md): the throttle pushed past its stop, the stick
+      # pulled for the take-off, the gear, the head turned, the views, the picture's modes, the menu; the trace replayed
+      # headless the same from its own controls (the virtual joystick's readings and the keys).
+      add_test(NAME app-window-touch
+        COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-touch -DFRAMES=420
+          "-DARGS=--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-record app-window-capture
-        app-window-f12 app-window-report app-window-map
+        app-window-f12 app-window-report app-window-map app-window-touch
         PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.

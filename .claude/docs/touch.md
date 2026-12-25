@@ -1,0 +1,141 @@
+# The flight by fingers
+
+## Overview
+
+The controls drawn over the picture for a device without a keyboard, the iPad first and the iPhone after it: a stick
+that appears under the right thumb, a throttle, a rudder, the weapons' and the systems' buttons, the master modes, the
+views and a menu. They reach the game only by its own ways: the stick, the throttle and the rudder as a joystick's
+readings, every button as the game's key. The simulation knows nothing of them, so a flight by fingers is recorded and
+replayed as any other. On every platform with `--touch on` (the mouse's left button is a finger too).
+
+Built for tablets and phones; tried by scripted fingers on Windows and in the iPad's simulator. What only a hand can
+judge (the reach of the thumbs, the stick's way, the stop's feel) is not tried yet. Turning the device as the stick is
+not built: `FlightTouch::reading` is where its axes would come in.
+
+## Scope
+
+Owns: the controls' layout, what each finger does, the keys and the readings they give and when, their picture, the
+script's fingers. Does not own: the setting and the command line's options (`app.md`), the joystick's way into the
+simulation (`sim.md` "The joystick"), the keys' meaning (`sim.md` "The keys"), the outside view's and the map's fingers
+(`scene.md`), the window's scale and safe edges and the platform's fingers (`platform.md`), the GL layer (`render-gl.md`).
+
+## Key Files
+
+- `src/scene/TouchControls.h`, `src/scene/TouchControls.cpp` — the controls: which finger holds what, the lists, the
+  axes, the actions (`TouchControls`), the keys' times (`TouchKeys`). Portable, without GL.
+- `src/scene/TouchLayout.cpp` — where each control lies (`TouchLayout`).
+- `src/scene/TouchPicture.cpp` — the shapes drawn, back to front, and the labels' words.
+- `src/scene/TouchLettering.h`, `src/scene/TouchLettering.cpp` — the labels' own lettering.
+- `src/render/touch/` — the painter: the shapes drawn by GL over the picture.
+- `src/app/FlightTouch.h`, `src/app/FlightTouch.cpp` — the controls in a window's flight: the window's area, the
+  flight's state, the joystick's readings, the keyboard and a real joystick beside them, the script.
+- `tests/unit/scene/TouchControlsTests.cpp`, `tests/gl/TouchPainterTests.cpp` — the tests.
+
+## When they are there
+
+The setting `touch` and `--touch` (`app.md`): `auto` where the platform's own device is flown by touch
+(`platform::touchDevice`), `on` everywhere, `off` nowhere. A scripted flight, a hidden window and `--video` have them
+only with the command line's `--touch on`. With them off nothing of them is made: the picture and the trace are the
+same byte for byte.
+
+Another device in use hides them, all but the menu's button: a keyboard at its first key, a joystick or a gamepad when
+one of its axes moves by a hand's measure or a button is pressed. A finger put anywhere but on the menu brings them
+back. A real joystick wins: the stick is its own, and the throttle and the rudder when it has them; the axes it lacks
+stay the touch controls'.
+
+The setting `joystick` = `game` counts as `on` then: the virtual joystick has to be read whatever `su27.ini` says.
+
+A track played (`--play`) has only the view's button, the pause and the menu without the aircraft's entries.
+
+## The layout
+
+Everything is measured in points (a finger's size is the same on every display): the window's pixels by the display's
+scale, within the safe edges the system keeps. A window whose shorter side has fewer than 600 points has the phone's
+layout, any other the tablet's; a window smaller than the layout was drawn for gets everything smaller by one factor.
+A hidden window (the tests') has one pixel a point, so a script finds the same layout on every machine.
+
+| Part | Tablet | Phone |
+|---|---|---|
+| Top row | the menu, the six master modes, the view, the pause | the menu, one button with the master modes' list, the view, the pause |
+| Left hand | the throttle, FIRE, GUN, WPN (the next weapon), the rudder | the same, smaller |
+| Right hand | the stick, LOCK, DECOY | the same, smaller |
+| The systems | a block under the top row at the right, which HIDE makes one button | in the menu, its second column |
+
+The systems: GEAR, FLAPS, AIR BRAKE, WHEELS (held), AUTOPILOT, and RADAR, EOS and TARGET. The last three are there
+because LOCK alone locks nothing: a master mode begins with its sensor silent, the radar is switched on by its own key
+and the contact chosen by another (`avionics.md`).
+
+## What the fingers do
+
+| Finger | What happens |
+|---|---|
+| In the right part of the lower half, on no button | the stick's middle is there; let go, the stick is in its middle again. Across and along are cut apart, so a corner gives both whole; down is the stick pulled, the nose up |
+| On the throttle | the lever moves with the finger, wherever the finger was put, and stays where it is left. Below the stop the throttle goes from none to the military power; a finger has to push on past it to reach the afterburner; back down nothing stops it. The lever starts where the game puts the throttle: military in the air, idle on the ground |
+| On the rudder | aside from where it was put; back in the middle when let go |
+| On FIRE, WPN, LOCK, TARGET, WHEELS | the key is held as long as the finger is down, wherever it slides |
+| On any other button | the key when the finger is let go on it; slid away, nothing |
+| On the view's button | a tap: the cockpit, or from it the outside view; held: the list of the views, the map and the clock, chosen by sliding onto one or by a tap |
+| In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5) |
+| In an outside view or on the map, on nothing of the controls | the view's own (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
+
+The menu: END FLIGHT, PICTURE (F12's next), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
+(held two seconds; its bar fills). An open list lies on a panel, over whatever controls are under it: a touch between
+its buttons does nothing, one beside it closes it. A button whose switch is on is green. From a faster time the pause gives its key
+twice, since the key first brings the usual speed back.
+
+**The radar's cursor** has no finger. The game's cursor keys move it by one coarse step and turn the cockpit's view by
+one step at the same time (`scene.md` "The views"), so a cross dragged on the radar's screen would pull the screen away
+from under the finger.
+
+## The keys and their times
+
+A button gives the keys of `sim.md` "The keys", through the window's key way (`sim::WindowKeys`) and past its rule of
+the Alts. Most act when the key handler meets them; the pilot's buttons (fire, lock, target, next weapon) and the wheel
+brakes count only when they are held as a step runs. A tap can be shorter than a step, so `TouchKeys` lets go of
+those only after a step ran since the press, and a second press of the same key waits for that. While the time stands
+(the pause) it does not wait: a shot tapped in the pause is not kept for later.
+
+## The virtual joystick
+
+`FlightSetup::windowJoystick` with all its axes and the readings of `TouchControls::reading` before each frame: the
+way of a real joystick (`app.md` "The joystick"), so its readings are in the trace's controls and a replay
+(`--controls-from`) is the same flight. A joystick in the original takes the flight's keys away (`sim.md` "The
+pilot's controls"), so a keyboard used beside the touch controls would not fly: its arrows, Z and X, the numpad's + and
+- and Page Up and Page Down (and what stands for them, `app.md` "Without a numpad") move the virtual joystick's axes
+instead. With Ctrl the arrows are the trims, the game's own. The keyboard's other keys go to the game as ever.
+
+## The picture
+
+One draw over the finished picture of any renderer, at the window's resolution, after the report key's picture is read
+back (a report shows the game's picture alone). `TouchControls::shapes` gives boxes with rounded corners, circles and
+strokes with a fill and a border; the painter's shader finds each pixel's distance to the edge, whose fraction is the
+pixel's share: smooth edges without multisampling and without a texture, in OpenGL ES 2.0 and GL 3.3. The painter leaves
+blending and the attribute arrays off, as the renderers do.
+
+### The labels
+
+Capitals, digits and a few signs as strokes, drawn for this project: sharp at any size, and nothing of the game's fonts
+is needed.
+
+## A script's fingers
+
+`--mouse touch@<picture>=<control>[/<dx>/<dy>][+<pictures>]` puts a finger at a control's middle before that picture,
+moves it by so many layout units (points, in a window large enough) before the next one and lets it go so many
+pictures after it was put (2 without it). The names: `throttle`, `rudder`, `stick`, `fire`, `gun`, `weapon`, `lock`,
+`decoys`, `menu`, `modes`, `navigation`, `longrange`, `closecombat`, `ground`, `boresight`, `helmet`, `view`, `pause`,
+`systems`, `gear`, `flaps`, `airbrake`, `wheelbrakes`, `autopilot`, `radar`, `eos`, `target`, `hidesystems`,
+`endflight`, `picture`, `sound`, `time`, `jammer`, `eject`, `view-cockpit`, `view-outside`, `view-tower`, `view-ground`,
+`view-weapon`, `view-chase`, `view-chaseweapon`, `view-ships`, `view-map`, `view-clock`, `head`. A control not shown then
+is logged and gets no finger. The flight's end logs the fingers taken and the keys given. `--capture` with the controls
+on writes the window's whole picture with them, in every mode.
+
+## The tests
+
+- `reborn_unit_tests`, "touch ...": the layout on six windows (inside the safe edges, nothing over anything, a finger's
+  size), every finger's effect, the throttle by the default calibration, the keys' times, the lettering. Every
+  platform.
+- `reborn_gl_tests`, "touch painter ...": the shapes' places, colours and areas, in GL 3.3 and OpenGL ES 2.0, and the
+  frame presenter's picture the same after them.
+- `app-window-touch`: `T_FTOFF.MIS` taken off by fingers (the throttle past its stop, the stick pulled, the gear, the
+  views, the picture's modes), the trace replayed headless the same; `app-window-independence-touch`: the same over
+  `T_FREEF.MIS`.

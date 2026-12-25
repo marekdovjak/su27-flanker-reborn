@@ -1,0 +1,582 @@
+// The touch controls (scene's TouchControls, .claude/docs/touch.md) by fingers the tests put down, every platform: the
+// layout on tablets and phones (inside the window and its safe edges, nothing over anything, a finger's size), the
+// stick that appears where it is touched, the throttle and its stop, the axes as the simulation's joystick reads them,
+// the buttons' keys, the lists, the ejection held, the head turned and brought forward, another device in use, the
+// keys kept until a step saw them, the lettering and the shapes drawn.
+#include "core/FixedMath.h"
+#include "data/JoystickCalibration.h"
+#include "scene/TouchControls.h"
+#include "scene/TouchLettering.h"
+#include "sim/Keys.h"
+
+#include "unit/Test.h"
+
+#include <array>
+#include <cstdint>
+
+using namespace reborn;
+using scene::TouchAction;
+using scene::TouchArea;
+using scene::TouchBox;
+using scene::TouchControl;
+using scene::TouchControls;
+using scene::TouchFlight;
+using scene::TouchKeys;
+using Kind = scene::TouchAction::Kind;
+
+namespace
+{
+
+constexpr TouchArea kIpad{2360.0, 1640.0, 2.0, 0.0, 0.0, 0.0, 40.0};       // 1180 x 820 points
+constexpr TouchArea kIpadPro{2752.0, 2064.0, 2.0, 0.0, 0.0, 0.0, 40.0};    // 1376 x 1032
+constexpr TouchArea kIpadMini{2266.0, 1488.0, 2.0, 0.0, 0.0, 0.0, 40.0};   // 1133 x 744
+constexpr TouchArea kIphone{2556.0, 1179.0, 3.0, 177.0, 0.0, 177.0, 63.0}; // 852 x 393
+constexpr TouchArea kIphoneSmall{1334.0, 750.0, 2.0, 0.0, 0.0, 0.0, 0.0};  // 667 x 375
+constexpr TouchArea kWindow{1280.0, 720.0, 1.0, 0.0, 0.0, 0.0, 0.0};
+constexpr TouchArea kAreas[] = {kIpad, kIpadPro, kIpadMini, kIphone, kIphoneSmall, kWindow};
+
+double absolute(double v)
+{
+    return v < 0.0 ? -v : v;
+}
+
+struct Fixture
+{
+    TouchControls controls;
+    std::array<TouchAction, TouchControls::kActions> actions{};
+    size_t count = 0;
+
+    explicit Fixture(const TouchArea& area = kIpad)
+    {
+        controls.setArea(area);
+        controls.setFlight(TouchFlight{});
+    }
+    void take()
+    {
+        count = controls.take(actions);
+    }
+    bool only(Kind kind, uint16_t place)
+    {
+        take();
+        return count == 1 && actions[0] == TouchAction{kind, place};
+    }
+    bool none()
+    {
+        take();
+        return count == 0;
+    }
+    bool press(TouchControl control, uint64_t finger = 1)
+    {
+        double x = 0.0;
+        double y = 0.0;
+        return controls.middle(control, x, y) && controls.down(finger, x, y);
+    }
+    bool tap(TouchControl control)
+    {
+        return press(control) && controls.up(1);
+    }
+    double unit() const
+    {
+        return controls.layout().unit();
+    }
+};
+
+bool over(const TouchBox& a, const TouchBox& b)
+{
+    return absolute(a.x - b.x) < a.halfWide + b.halfWide && absolute(a.y - b.y) < a.halfHigh + b.halfHigh;
+}
+
+} // namespace
+
+TEST_CASE("touch layout: tablets and phones, everything inside, nothing over anything")
+{
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        const double points = area.height / area.scale;
+        CHECK(f.controls.layout().phone() == (points < 600.0));
+        // As the flight begins, then with each list open.
+        for (int32_t list = 0; list < 4; ++list)
+        {
+            CAPTURE(list);
+            if (list == 1)
+            {
+                CHECK(f.tap(TouchControl::Menu));
+            }
+            else if (list == 2)
+            {
+                CHECK(f.tap(TouchControl::Menu));
+                CHECK(f.press(TouchControl::View));
+                f.controls.advance(500000.0);
+                CHECK(f.controls.up(1));
+                CHECK(f.controls.shown(TouchControl::ViewMap));
+            }
+            else if (list == 3)
+            {
+                if (!f.controls.layout().phone())
+                {
+                    continue;
+                }
+                CHECK(f.tap(TouchControl::Modes));
+                CHECK(f.controls.shown(TouchControl::Helmet));
+            }
+            const auto ofList = [&](TouchControl c)
+            {
+                const auto between = [c](TouchControl a, TouchControl b) { return c >= a && c <= b; };
+                return between(TouchControl::EndFlight, TouchControl::ViewClock) ||
+                       (f.controls.layout().phone() && (between(TouchControl::Navigation, TouchControl::Helmet) ||
+                                                        between(TouchControl::Gear, TouchControl::Target)));
+            };
+            for (size_t i = 1; i < scene::kTouchControls; ++i)
+            {
+                const TouchControl control = static_cast<TouchControl>(i);
+                if (!f.controls.shown(control))
+                {
+                    continue;
+                }
+                CAPTURE(i);
+                const TouchBox& box = f.controls.layout().box(control);
+                CHECK(box.x - box.halfWide >= area.left);
+                CHECK(box.x + box.halfWide <= area.width - area.right);
+                CHECK(box.y - box.halfHigh >= area.top);
+                CHECK(box.y + box.halfHigh <= area.height - area.bottom * 0.4);
+                CHECK(box.corner <= box.halfWide + 1e-9);
+                CHECK(box.corner <= box.halfHigh + 1e-9);
+                // A finger's size: 28 points at the least either way (but the row that hides the systems).
+                if (control != TouchControl::HideSystems)
+                {
+                    CHECK(box.halfHigh * 2.0 / area.scale >= 27.0);
+                }
+                for (size_t j = i + 1; j < scene::kTouchControls; ++j)
+                {
+                    const TouchControl other = static_cast<TouchControl>(j);
+                    if (f.controls.shown(other) && ofList(other) == ofList(control))
+                    {
+                        CAPTURE(j);
+                        CHECK_FALSE(over(box, f.controls.layout().box(other)));
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("touch stick: it appears under the finger, follows it and comes back to the middle")
+{
+    Fixture f;
+    const double u = f.unit();
+    CHECK(f.controls.reading().x == 8192);
+    CHECK(f.controls.reading().y == 8192);
+    REQUIRE(f.controls.down(7, 1900.0, 1100.0));
+    CHECK(f.controls.held(TouchControl::Stick));
+    CHECK(f.controls.reading().x == 8192); // where it is touched is the middle
+    CHECK(f.controls.move(7, 1900.0 + 42.5 * u, 1100.0));
+    CHECK(f.controls.stickX() > 0.4);
+    CHECK(f.controls.stickX() < 0.55);
+    CHECK(f.controls.stickY() == 0.0);
+    // Back (down) the nose goes up: the reading grows; the whole deflection and no more; both at once.
+    CHECK(f.controls.move(7, 1900.0 - 500.0, 1100.0 + 500.0));
+    CHECK(f.controls.reading().x == 0);
+    CHECK(f.controls.reading().y == 16383);
+    // A move within the quiet part gives nothing.
+    CHECK(f.controls.move(7, 1903.0, 1098.0));
+    CHECK(f.controls.reading().x == 8192);
+    CHECK(f.controls.move(7, 1900.0, 700.0));
+    CHECK(f.controls.stickY() == -1.0);
+    CHECK(f.controls.up(7));
+    CHECK(f.controls.reading().y == 8192);
+    CHECK_FALSE(f.controls.held(TouchControl::Stick));
+    CHECK(f.none());
+    // The left half makes none; there the finger is the picture's.
+    CHECK_FALSE(f.controls.down(8, 1100.0, 1300.0));
+    CHECK_FALSE(f.controls.move(8, 1200.0, 1300.0));
+    CHECK_FALSE(f.controls.up(8));
+}
+
+TEST_CASE("touch throttle: it stays where it is left, the stop before the afterburner")
+{
+    Fixture f;
+    const double u = f.unit();
+    const TouchBox box = f.controls.layout().box(TouchControl::Throttle);
+    f.controls.startThrottle(true);
+    CHECK(f.controls.throttle() == TouchControls::kThrottleMilitary);
+    f.controls.startThrottle(false);
+    CHECK(f.controls.throttle() == 0);
+    CHECK(f.controls.reading().throttle == 16383);
+
+    // Touched anywhere it does not jump; it moves with the finger.
+    REQUIRE(f.controls.down(1, box.x, box.y));
+    CHECK(f.controls.throttle() == 0);
+    CHECK(f.controls.move(1, box.x, box.y - 100.0 * u));
+    const int32_t part = f.controls.throttle();
+    CHECK(part > 1000);
+    CHECK(part < 1400);
+    CHECK(f.controls.up(1));
+    CHECK(f.controls.throttle() == part);
+
+    // Up to the stop, a little further: still there; pushed: the afterburner; then the whole.
+    REQUIRE(f.controls.down(1, box.x, box.y));
+    double y = box.y;
+    while (f.controls.throttle() < TouchControls::kThrottleMilitary)
+    {
+        y -= 2.0 * u;
+        CHECK(f.controls.move(1, box.x, y));
+    }
+    y -= 20.0 * u;
+    CHECK(f.controls.move(1, box.x, y));
+    CHECK(f.controls.throttle() == TouchControls::kThrottleMilitary);
+    y -= 14.0 * u;
+    CHECK(f.controls.move(1, box.x, y));
+    CHECK(f.controls.throttle() >= TouchControls::kThrottleAfterburner);
+    CHECK(f.controls.throttle() < TouchControls::kThrottleFull);
+    CHECK(f.controls.move(1, box.x, y - 400.0 * u));
+    CHECK(f.controls.throttle() == TouchControls::kThrottleFull);
+    CHECK(f.controls.reading().throttle == 0);
+    CHECK(f.controls.up(1));
+    // Back down nothing stops it.
+    REQUIRE(f.controls.down(1, box.x, box.y));
+    CHECK(f.controls.move(1, box.x, box.y + 1000.0 * u));
+    CHECK(f.controls.throttle() == 0);
+    CHECK(f.none());
+}
+
+TEST_CASE("touch axes: what the simulation's joystick makes of them")
+{
+    // The throttle by the default calibration: at the stop no afterburner, past it always one.
+    Fixture f;
+    const data::JoystickCalibration calibration = data::defaultJoystickCalibration();
+    const auto throttleOf = [&](int16_t reading)
+    { return core::fixed::tableValue(calibration.throttle.data(), calibration.throttlePairs, reading); };
+    f.controls.startThrottle(true);
+    CHECK(throttleOf(f.controls.reading().throttle) <= TouchControls::kThrottleMilitary);
+    CHECK(throttleOf(f.controls.reading().throttle) >= TouchControls::kThrottleMilitary - 1);
+    f.controls.throttleDetent(true);
+    CHECK(throttleOf(f.controls.reading().throttle) >= TouchControls::kThrottleAfterburner);
+    CHECK(throttleOf(f.controls.reading().throttle) < TouchControls::kThrottleAfterburner + 32);
+    f.controls.throttleDetent(true);
+    CHECK(throttleOf(f.controls.reading().throttle) == TouchControls::kThrottleFull);
+    for (int32_t i = 0; i < 6; ++i)
+    {
+        f.controls.throttleDetent(false);
+    }
+    CHECK(throttleOf(f.controls.reading().throttle) == 0);
+}
+
+TEST_CASE("touch rudder: held aside, back in the middle when let go")
+{
+    Fixture f;
+    const TouchBox box = f.controls.layout().box(TouchControl::Rudder);
+    REQUIRE(f.controls.down(3, box.x + 20.0, box.y));
+    CHECK(f.controls.reading().rudder == 8192);
+    CHECK(f.controls.move(3, box.x + 20.0 + box.halfWide, box.y));
+    CHECK(f.controls.reading().rudder == 16383);
+    CHECK(f.controls.move(3, box.x + 20.0 - box.halfWide, box.y));
+    CHECK(f.controls.reading().rudder == 0);
+    CHECK(f.controls.up(3));
+    CHECK(f.controls.reading().rudder == 8192);
+}
+
+TEST_CASE("touch buttons: the game's keys")
+{
+    Fixture f;
+    // Held as long as the finger is down, wherever it slides.
+    REQUIRE(f.press(TouchControl::Fire));
+    CHECK(f.only(Kind::Press, sim::kKeySpace));
+    CHECK(f.controls.move(1, 1000.0, 1000.0));
+    CHECK(f.controls.held(TouchControl::Fire));
+    CHECK(f.none());
+    CHECK(f.controls.up(1));
+    CHECK(f.only(Kind::Release, sim::kKeySpace));
+    // Given when let go on it; slid away it is given up.
+    REQUIRE(f.press(TouchControl::Gear));
+    CHECK(f.none());
+    CHECK(f.controls.up(1));
+    CHECK(f.only(Kind::Tap, sim::kKeyG));
+    REQUIRE(f.press(TouchControl::Gear));
+    CHECK(f.controls.move(1, 1000.0, 1000.0));
+    CHECK(f.controls.up(1));
+    CHECK(f.none());
+    const TouchControl modes[] = {TouchControl::Navigation, TouchControl::LongRange, TouchControl::CloseCombat,
+                                  TouchControl::Ground,     TouchControl::Boresight, TouchControl::Helmet};
+    for (uint16_t i = 0; i < 6; ++i)
+    {
+        CHECK(f.tap(modes[i]));
+        CHECK(f.only(Kind::Tap, static_cast<uint16_t>(sim::kKey1 + i)));
+        TouchFlight flight;
+        flight.masterMode = i;
+        f.controls.setFlight(flight);
+        CHECK(f.controls.lit(modes[i]));
+        CHECK_FALSE(f.controls.lit(modes[(i + 1) % 6]));
+    }
+    CHECK(f.tap(TouchControl::Pause));
+    CHECK(f.only(Kind::Tap, sim::kKeyS));
+    // Hands apart: the stick, the fire and the throttle by three fingers.
+    REQUIRE(f.controls.down(11, 1900.0, 1200.0));
+    REQUIRE(f.press(TouchControl::Fire, 12));
+    REQUIRE(f.press(TouchControl::Throttle, 13));
+    CHECK(f.controls.move(11, 2100.0, 1200.0));
+    CHECK(f.controls.stickX() == 1.0);
+    CHECK(f.controls.up(12));
+    CHECK(f.controls.stickX() == 1.0);
+    f.take();
+    CHECK(f.count == 2);
+    // The window left: all let go.
+    REQUIRE(f.press(TouchControl::Fire, 12));
+    f.controls.clear();
+    f.take();
+    REQUIRE(f.count == 2);
+    CHECK(f.actions[1] == TouchAction{Kind::Release, sim::kKeySpace});
+    CHECK(f.controls.stickX() == 0.0);
+    CHECK_FALSE(f.controls.up(11));
+}
+
+TEST_CASE("touch lists: the views, the menu, the ejection held")
+{
+    Fixture f;
+    CHECK(f.tap(TouchControl::View));
+    CHECK(f.only(Kind::Tap, sim::kKeyF2));
+    TouchFlight flight;
+    flight.view = scene::ViewKind::Outside;
+    f.controls.setFlight(flight);
+    CHECK(f.tap(TouchControl::View));
+    CHECK(f.only(Kind::Tap, sim::kKeyF1));
+    // Held: the list, and slid onto one of it.
+    REQUIRE(f.press(TouchControl::View));
+    f.controls.advance(300000.0);
+    CHECK_FALSE(f.controls.shown(TouchControl::ViewMap));
+    f.controls.advance(200000.0);
+    CHECK(f.controls.shown(TouchControl::ViewMap));
+    CHECK_FALSE(f.controls.shown(TouchControl::Gear));
+    double x = 0.0;
+    double y = 0.0;
+    CHECK(f.controls.middle(TouchControl::ViewMap, x, y));
+    CHECK(f.controls.move(1, x, y));
+    CHECK(f.controls.held(TouchControl::ViewMap));
+    CHECK(f.controls.up(1));
+    CHECK(f.only(Kind::Tap, sim::kKeyF10));
+    CHECK_FALSE(f.controls.shown(TouchControl::ViewMap));
+    // Held and let go: the list stays for a tap; a touch beside it closes it alone.
+    REQUIRE(f.press(TouchControl::View));
+    f.controls.advance(500000.0);
+    CHECK(f.controls.up(1));
+    CHECK(f.controls.shown(TouchControl::ViewTower));
+    CHECK(f.tap(TouchControl::ViewTower));
+    CHECK(f.only(Kind::Tap, sim::kKeyF3));
+
+    CHECK(f.tap(TouchControl::Menu));
+    CHECK(f.controls.shown(TouchControl::EndFlight));
+    CHECK(f.controls.down(1, 1100.0, 1300.0));
+    CHECK(f.controls.up(1));
+    CHECK_FALSE(f.controls.shown(TouchControl::EndFlight));
+    CHECK(f.none());
+    CHECK(f.tap(TouchControl::Menu));
+    CHECK(f.tap(TouchControl::Picture));
+    CHECK(f.only(Kind::NextPicture, 0));
+    CHECK(f.tap(TouchControl::Sound));
+    CHECK(f.only(Kind::CtrlTap, sim::kKeyS));
+    CHECK(f.tap(TouchControl::Time));
+    CHECK(f.only(Kind::CtrlTap, sim::kKeyA));
+    flight.speed = 8;
+    f.controls.setFlight(flight);
+    CHECK(f.tap(TouchControl::Time));
+    CHECK(f.only(Kind::Tap, sim::kKeyS));
+    CHECK(f.tap(TouchControl::Pause)); // the menu closed; from a faster time the pause needs its key twice
+    f.take();
+    CHECK(f.count == 2);
+    CHECK_FALSE(f.controls.shown(TouchControl::Eject));
+
+    // A tap does not eject, two seconds do.
+    CHECK(f.tap(TouchControl::Menu));
+    CHECK(f.tap(TouchControl::Eject));
+    CHECK(f.none());
+    REQUIRE(f.press(TouchControl::Eject));
+    for (int32_t i = 0; i < 19; ++i)
+    {
+        f.controls.advance(100000.0);
+    }
+    CHECK(f.none());
+    f.controls.advance(110000.0);
+    CHECK(f.only(Kind::CtrlTap, sim::kKeyE));
+    CHECK_FALSE(f.controls.shown(TouchControl::Eject));
+    f.controls.up(1);
+    CHECK(f.none());
+    CHECK(f.tap(TouchControl::Menu));
+    CHECK(f.tap(TouchControl::EndFlight));
+    CHECK(f.only(Kind::CtrlTap, sim::kKeyQ));
+}
+
+TEST_CASE("touch head: a drag in the upper half turns it, two taps bring it forward")
+{
+    Fixture f;
+    const double u = f.unit();
+    REQUIRE(f.controls.down(1, 1200.0, 500.0));
+    CHECK(f.controls.move(1, 1200.0 + 150.0 * u, 500.0));
+    f.take();
+    REQUIRE(f.count == 2);
+    CHECK(f.actions[0] == TouchAction{Kind::Tap, sim::kKeyNum4});
+    CHECK(f.actions[1] == TouchAction{Kind::Tap, sim::kKeyNum4});
+    CHECK(f.controls.move(1, 1200.0 + 150.0 * u, 500.0 + 75.0 * u));
+    CHECK(f.only(Kind::Tap, sim::kKeyNum8));
+    CHECK(f.controls.up(1));
+    CHECK(f.none());
+    for (int32_t i = 0; i < 2; ++i)
+    {
+        CHECK(f.controls.down(1, 1200.0, 500.0));
+        f.controls.advance(60000.0);
+        CHECK(f.controls.up(1));
+        f.controls.advance(100000.0);
+    }
+    CHECK(f.only(Kind::Tap, sim::kKeyNum5));
+    // Two taps far in time are none.
+    for (int32_t i = 0; i < 2; ++i)
+    {
+        CHECK(f.controls.down(1, 1200.0, 500.0));
+        CHECK(f.controls.up(1));
+        f.controls.advance(500000.0);
+    }
+    CHECK(f.none());
+    // The outside view's fingers are its own, the map's too; over the map no stick.
+    TouchFlight flight;
+    flight.view = scene::ViewKind::Outside;
+    f.controls.setFlight(flight);
+    CHECK_FALSE(f.controls.down(1, 1200.0, 500.0));
+    CHECK(f.controls.down(2, 1900.0, 1200.0));
+    CHECK(f.controls.move(2, 2100.0, 1200.0));
+    flight.view = scene::ViewKind::Map;
+    f.controls.setFlight(flight);
+    CHECK(f.controls.stickX() == 0.0);
+    CHECK_FALSE(f.controls.down(1, 1900.0, 1200.0));
+    CHECK_FALSE(f.controls.shown(TouchControl::Fire));
+    CHECK(f.controls.shown(TouchControl::View));
+}
+
+TEST_CASE("touch controls hidden by another device, back at a touch; a track's")
+{
+    Fixture f;
+    f.controls.hide();
+    CHECK(f.controls.shown(TouchControl::Menu));
+    CHECK_FALSE(f.controls.shown(TouchControl::Fire));
+    CHECK_FALSE(f.controls.shown(TouchControl::View));
+    CHECK(f.tap(TouchControl::Menu));
+    CHECK(f.controls.hidden());
+    CHECK(f.controls.shown(TouchControl::EndFlight));
+    f.controls.down(1, 1100.0, 1300.0);
+    f.controls.up(1);
+    CHECK_FALSE(f.controls.hidden());
+    CHECK(f.controls.shown(TouchControl::Fire));
+    CHECK(f.none());
+
+    // The keyboard moves the same axes.
+    f.controls.key(scene::TouchKey::StickRight, true);
+    f.controls.key(scene::TouchKey::StickDown, true);
+    f.controls.advance(1000000.0);
+    CHECK(f.controls.stickX() == 1.0);
+    CHECK(f.controls.stickY() == 1.0);
+    f.controls.key(scene::TouchKey::StickRight, false);
+    f.controls.advance(1000000.0);
+    CHECK(f.controls.stickX() == 0.0);
+    CHECK(f.controls.reading().x == 8192);
+    f.controls.throttleDetent(true);
+    CHECK(f.controls.throttle() == 0x333);
+    f.controls.key(scene::TouchKey::ThrottleUp, true);
+    f.controls.advance(500000.0);
+    CHECK(f.controls.throttle() > 0x700);
+
+    TouchFlight track;
+    track.flies = false;
+    f.controls.clear();
+    f.controls.setFlight(track);
+    CHECK(f.controls.shown(TouchControl::View));
+    CHECK(f.controls.shown(TouchControl::Pause));
+    CHECK_FALSE(f.controls.shown(TouchControl::Throttle));
+    CHECK_FALSE(f.controls.shown(TouchControl::Navigation));
+    CHECK_FALSE(f.controls.down(1, 1900.0, 1200.0));
+    CHECK(f.tap(TouchControl::Menu));
+    CHECK(f.controls.shown(TouchControl::Picture));
+    CHECK_FALSE(f.controls.shown(TouchControl::Eject));
+    CHECK_FALSE(f.controls.shown(TouchControl::Jammer));
+}
+
+TEST_CASE("touch keys: a button's letting go waits for a step")
+{
+    TouchKeys keys;
+    std::array<TouchKeys::Given, 16> given{};
+    keys.add({Kind::Press, sim::kKeySpace});
+    keys.add({Kind::Release, sim::kKeySpace});
+    keys.add({Kind::Tap, sim::kKeyG});
+    keys.add({Kind::Press, sim::kKeySpace}); // the second shot waits for the first
+    REQUIRE(keys.take(10, false, given) == 3);
+    CHECK(given[0] == TouchKeys::Given{sim::kKeySpace, true});
+    CHECK(given[1] == TouchKeys::Given{sim::kKeyG, true});
+    CHECK(given[2] == TouchKeys::Given{sim::kKeyG, false});
+    CHECK(keys.take(10, false, given) == 0);
+    REQUIRE(keys.take(11, false, given) == 2);
+    CHECK(given[0] == TouchKeys::Given{sim::kKeySpace, false});
+    CHECK(given[1] == TouchKeys::Given{sim::kKeySpace, true});
+    keys.add({Kind::Release, sim::kKeySpace});
+    CHECK(keys.take(11, false, given) == 0);
+    CHECK(keys.take(11, true, given) == 1); // the time stands: no shot is kept for later
+    keys.add({Kind::CtrlTap, sim::kKeyA});
+    REQUIRE(keys.take(12, false, given) == 4);
+    CHECK(given[0] == TouchKeys::Given{sim::kKeyCtrl, true});
+    CHECK(given[3] == TouchKeys::Given{sim::kKeyCtrl, false});
+    keys.add({Kind::Press, sim::kKeyTab});
+    CHECK(keys.take(13, false, given) == 1);
+    keys.clear();
+    REQUIRE(keys.take(14, false, given) == 1);
+    CHECK(given[0] == TouchKeys::Given{sim::kKeyTab, false});
+}
+
+TEST_CASE("touch names: every control a script can name")
+{
+    CHECK(scene::touchControlNamed("fire", 4) == TouchControl::Fire);
+    CHECK(scene::touchControlNamed("stick@", 5) == TouchControl::Stick);
+    CHECK(scene::touchControlNamed("fir", 3) == TouchControl::None);
+    CHECK(scene::touchControlNamed("", 0) == TouchControl::None);
+}
+
+TEST_CASE("touch picture: every label drawn, every shape finite and inside the window")
+{
+    std::array<scene::TouchStroke, 160> strokes{};
+    for (char c = 'A'; c <= 'Z'; ++c)
+    {
+        CHECK(scene::touchText({&c, 1}, strokes) > 0);
+    }
+    for (char c = '0'; c <= '9'; ++c)
+    {
+        const size_t count = scene::touchText({&c, 1}, strokes);
+        CHECK(count > 0);
+        for (size_t i = 0; i < count; ++i)
+        {
+            CHECK(absolute(static_cast<double>(strokes[i].y0)) <= 0.5001);
+            CHECK(absolute(static_cast<double>(strokes[i].x1)) <= 0.36);
+        }
+    }
+    CHECK(scene::touchTextWidth("") == 0.0f);
+    CHECK(scene::touchTextWidth("WW") > scene::touchTextWidth("W"));
+
+    static std::array<scene::TouchShape, TouchControls::kMostShapes> shapes;
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        f.press(TouchControl::Stick, 5);
+        f.tap(TouchControl::Menu);
+        const size_t count = f.controls.shapes(shapes);
+        CHECK(count > 100);
+        CHECK(count < shapes.size());
+        size_t outside = 0;
+        for (size_t i = 0; i < count; ++i)
+        {
+            const scene::TouchShape& s = shapes[i];
+            const bool in = s.x >= 0.0f && static_cast<double>(s.x) <= area.width && s.y >= 0.0f &&
+                            static_cast<double>(s.y) <= area.height && s.halfLong > 0.0f && s.halfThick > 0.0f &&
+                            s.corner <= s.halfThick * 1.0001f;
+            outside += in ? 0 : 1;
+        }
+        CHECK(outside == 0);
+        f.controls.hide();
+        CHECK(f.controls.shapes(shapes) < count);
+    }
+}

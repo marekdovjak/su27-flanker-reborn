@@ -36,6 +36,8 @@ set(reborn_independence_ways
   # The distances' and the detail's multipliers at 1 (the original's) and at their highest.
   "multipliers-1|keys|--display-clock 60|ground-distance=1,object-distance=1,detail=1|pending M5 step 6: the object distance and the detail are not used yet (the ground distance is)"
   "multipliers-64|keys|--display-clock 60|ground-distance=64,object-distance=64,detail=64|pending M5 step 6: the object distance and the detail are not used yet (the ground distance is)"
+  # The flight by fingers over the script's (the stick then the virtual joystick's): the window's controls replayed.
+  "touch|press|--display-clock 60 --touch on --mouse touch@10=throttle/0/-60+6,touch@20=stick/50/10+20,touch@30=menu,touch@34=jammer,touch@50=stick/-40/0+30,touch@60=navigation||"
   # Each smooth way.
   "smooth-off|keys|--display-clock 144|smooth=off|"
   "smooth-interpolate|keys|--display-clock 144|smooth=interpolate|"

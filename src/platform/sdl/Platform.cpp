@@ -185,6 +185,9 @@ bool startVideo()
 #if defined(SDL_PLATFORM_IOS)
     SDL_RemoveEventWatch(watchBackground, nullptr); // once, whatever the number of starts
     SDL_AddEventWatch(watchBackground, nullptr);
+    // The system's own gestures from the edges wait for a second swipe (SDL asks for it by itself only for a
+    // fullscreen window): a finger at an edge flies the aircraft.
+    SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
 #endif
     return SDL_InitSubSystem(SDL_INIT_VIDEO);
 }
@@ -407,6 +410,15 @@ GlContext nativeContext()
 #endif
 }
 
+bool touchDevice()
+{
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool Window::open(const WindowSettings& settings)
 {
     close();
@@ -612,6 +624,28 @@ void Window::pixelSize(int32_t& width, int32_t& height) const
     SDL_GetWindowSizeInPixels(static_cast<SDL_Window*>(window_), &w, &h);
     width = w;
     height = h;
+}
+
+float Window::displayScale() const
+{
+    const float scale = SDL_GetWindowDisplayScale(static_cast<SDL_Window*>(window_));
+    return scale > 0.0f ? scale : 1.0f;
+}
+
+WindowEdges Window::safeEdges() const
+{
+    SDL_Window* const window = static_cast<SDL_Window*>(window_);
+    SDL_Rect safe{};
+    int wide = 0;
+    int high = 0;
+    if (!SDL_GetWindowSafeArea(window, &safe) || !SDL_GetWindowSize(window, &wide, &high))
+    {
+        return {};
+    }
+    // SDL gives them in the window's units, the pixels are finer by its density.
+    const float density = SDL_GetWindowPixelDensity(window);
+    const auto pixels = [density](int units) { return units > 0 ? static_cast<float>(units) * density : 0.0f; };
+    return {pixels(safe.x), pixels(safe.y), pixels(wide - safe.x - safe.w), pixels(high - safe.y - safe.h)};
 }
 
 void* glProcAddress(const char* name)

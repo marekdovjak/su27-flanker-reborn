@@ -52,6 +52,7 @@ if(REBORN_BUILD_APP)
   # The renderers need the platform for their GL context; for Symbian it comes with its backend (M8).
   add_subdirectory(src/platform)
   add_subdirectory(src/render/gl)
+  add_subdirectory(src/render/touch)
 endif()
 # The classic renderer's rasteriser and 3D pipeline and the modern renderer's parts without GL are portable (every
 # platform, Symbian included); what draws through GL (the frame presenter, the modern renderer's drawing) only with

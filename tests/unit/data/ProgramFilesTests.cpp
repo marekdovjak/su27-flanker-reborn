@@ -410,6 +410,25 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(problems[0].reason == std::string_view("outside-turn takes 10 to 1440 degrees"));
 }
 
+TEST_CASE("program settings: the controls for fingers, by the device by default")
+{
+    ProgramSettings settings;
+    CHECK(settings.touch == TouchSetting::Auto);
+    std::array<char, kMaxProgramSettingsText> out{};
+    std::array<ProgramSettingsProblem, 2> problems{};
+    size_t length = writeProgramSettings(settings, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# touch = auto\n") == 1);
+    CHECK(readProgramSettings("touch = On\n", settings, problems) == 0);
+    CHECK(settings.touch == TouchSetting::On);
+    length = writeProgramSettings(settings, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\ntouch = on\n") == 1);
+    CHECK(readProgramSettings("touch = yes\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("touch takes auto, on or off"));
+    CHECK(settings.touch == TouchSetting::On);
+}
+
 TEST_CASE("program settings: the classic pictures' size, the whole height by default")
 {
     const ProgramSettings defaults;

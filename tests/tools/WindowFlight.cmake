@@ -55,7 +55,7 @@ set(skip FALSE)
 foreach(argument IN LISTS arguments)
   if(skip)
     set(skip FALSE)
-  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|classic-size|outside-.*|video|video-.*)$")
+  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|classic-size|outside-.*|video|video-.*)$")
     set(skip TRUE)
   elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
     list(APPEND flight_arguments "${argument}")
@@ -150,8 +150,13 @@ endif()
 # The mouse's gestures given (--mouse): some taken by the outside view (it was shown, the mouse on in its mode) or
 # clicks by the map.
 if("${ARGS}" MATCHES "--mouse" AND NOT "${output}${errors}" MATCHES "The outside view's look: [1-9][0-9]* gestures taken"
-   AND NOT "${output}${errors}" MATCHES "The map: [1-9][0-9]* clicks")
-  message(FATAL_ERROR "Neither the outside view nor the map took the mouse's gestures given")
+   AND NOT "${output}${errors}" MATCHES "The map: [1-9][0-9]* clicks"
+   AND NOT "${output}${errors}" MATCHES "The touch controls: [1-9][0-9]* fingers taken")
+  message(FATAL_ERROR "Neither the outside view, the map nor the touch controls took the gestures given")
+endif()
+# A finger of the script (--mouse touch@...) at a control that was not shown.
+if("${output}${errors}" MATCHES "is not shown: no finger put there")
+  message(FATAL_ERROR "A touch control of the script was not shown")
 endif()
 
 # The same flight headless.

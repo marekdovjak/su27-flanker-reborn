@@ -331,6 +331,24 @@ std::string_view joystickSettingName(JoystickSetting joystick)
     return "on";
 }
 
+std::string_view touchSettingName(TouchSetting touch)
+{
+    return touch == TouchSetting::On ? "on" : touch == TouchSetting::Off ? "off" : "auto";
+}
+
+bool touchSettingOf(std::string_view name, TouchSetting& touch)
+{
+    for (const TouchSetting value : {TouchSetting::Auto, TouchSetting::On, TouchSetting::Off})
+    {
+        if (sameWord(name, touchSettingName(value)))
+        {
+            touch = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string_view classicSizeSettingName(ClassicSizeSetting size)
 {
     return size == ClassicSizeSetting::Whole ? "whole" : "height";
@@ -614,6 +632,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
             }
         }
+        else if (sameWord(name, "touch"))
+        {
+            if (!touchSettingOf(value, settings.touch))
+            {
+                problem(lineNumber, "touch takes auto, on or off");
+            }
+        }
         else if (sameWord(name, "classic-size"))
         {
             if (!classicSizeSettingOf(value, settings.classicSize))
@@ -816,7 +841,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 31> kSettingLines = {{
+constexpr std::array<SettingLine, 32> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -872,6 +897,7 @@ constexpr std::array<SettingLine, 31> kSettingLines = {{
                       "numbers from 0, or none.\n"},
     {"joystick-invert", "\n# The joystick's axes turned round: none, or any of x, y, throttle, rudder (one that moves "
                         "the wrong\n# way on this device).\n"},
+    {"touch", "\n# The controls for fingers over the picture: auto (on an iPad or an iPhone), on or off.\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
@@ -976,6 +1002,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "outside-ease")
     {
         text.add(settings.outsideEase);
+    }
+    else if (name == "touch")
+    {
+        text.add(touchSettingName(settings.touch));
     }
     else if (name == "classic-size")
     {

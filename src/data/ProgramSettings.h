@@ -73,6 +73,15 @@ enum class JoystickSetting : uint8_t
     On
 };
 
+// The controls for fingers over the picture (touch.md): where the platform's own device is flown by touch, always,
+// never.
+enum class TouchSetting : uint8_t
+{
+    Auto,
+    On,
+    Off
+};
+
 // How large the classic pictures (640 x 480) are drawn in the window: the whole height, or by a whole factor.
 enum class ClassicSizeSetting : uint8_t
 {
@@ -168,6 +177,7 @@ struct ProgramSettings
     JoystickSetting joystick = JoystickSetting::On;
     std::array<int8_t, 4> joystickAxes{0, 1, 2, 3};
     std::array<bool, 4> joystickInvert{};
+    TouchSetting touch = TouchSetting::Auto; // the controls for fingers
 
     // Each mission flown in the window written as a track into the user's folder's tracks (app.md "The settings";
     // the original records a track only when its editor starts the flight so).
@@ -233,6 +243,8 @@ bool soundInterpolationOf(std::string_view name, SoundInterpolation& interpolati
 bool invertSettingOf(std::string_view name, InvertSetting& invert);
 std::string_view joystickSettingName(JoystickSetting joystick);
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick);
+std::string_view touchSettingName(TouchSetting touch);
+bool touchSettingOf(std::string_view name, TouchSetting& touch);
 std::string_view classicSizeSettingName(ClassicSizeSetting size);
 bool classicSizeSettingOf(std::string_view name, ClassicSizeSetting& size);
 std::string_view mirrorsSettingName(MirrorsSetting mirrors);

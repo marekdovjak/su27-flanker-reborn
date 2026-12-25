@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{EA4BCFE0-C674-52C5-AA83-EB9EFFCAD2CF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render">
+      <UniqueIdentifier>{B861CB95-1CF5-5CEB-9694-685BB638673B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\render\touch">
+      <UniqueIdentifier>{6D47A36A-5862-5F6D-BE80-62E55789E06C}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\render\touch\TouchPainter.h">
+      <Filter>src\render\touch</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\touch\TouchPainter.cpp">
+      <Filter>src\render\touch</Filter>
+    </ClCompile>
+    <None Include="..\..\src\render\touch\CMakeLists.txt">
+      <Filter>src\render\touch</Filter>
+    </None>
+  </ItemGroup>
+</Project>

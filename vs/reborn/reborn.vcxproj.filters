@@ -120,6 +120,12 @@
     <ClCompile Include="..\..\src\app\FlightAudio.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\FlightTouch.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\FlightTouch.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\app\FlightVideo.h">
       <Filter>src\app</Filter>
     </ClInclude>

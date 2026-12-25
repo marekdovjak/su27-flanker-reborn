@@ -1,0 +1,115 @@
+// A window's flight by fingers (.claude/docs/touch.md): scene's touch controls given the window's area, its fingers and
+// what the flight shows; the virtual joystick's readings and the game's keys taken to the flight as a joystick's and
+// the keyboard's; the controls drawn over the picture; a script's fingers.
+#pragma once
+
+#include "app/CommandLine.h"
+#include "data/ProgramSettings.h"
+#include "platform/Platform.h"
+#include "render/gl/Gl.h"
+#include "render/touch/TouchPainter.h"
+#include "scene/TouchControls.h"
+#include "sim/Joystick.h"
+#include "sim/World.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reborn::app
+{
+
+// A finger of the script (`--mouse touch@picture=control[/dx/dy][+pictures]`): put at a control's middle before that
+// picture, moved by so many layout units before the next one, let go `held` pictures after it was put.
+struct TouchEntry
+{
+    int64_t picture = 0;
+    int64_t held = 2;
+    scene::TouchControl control = scene::TouchControl::None;
+    int32_t dx = 0;
+    int32_t dy = 0;
+};
+// The entry's values ("fire+20", "stick/0/40+100"); false when they are none.
+bool readTouchEntry(std::string_view values, TouchEntry& entry);
+
+// Whether a flight has the controls: the setting (auto: the device is flown by touch), a scripted flight or a hidden
+// window only by the command line's own `--touch on`.
+bool touchWanted(const Options& options, const data::ProgramSettings& settings, bool scripted);
+
+// Whether the flight file's player starts in the air: the virtual throttle then stands where the game puts its own.
+bool playerStartsInAir(std::span<const uint8_t> mission);
+
+class FlightTouch
+{
+public:
+    // The controls on for this flight: one flown (its throttle at the start) or a track played. A hidden window lies on
+    // no display: a pixel a point, no edges kept, so a script finds the same layout on every machine.
+    void start(bool flies, bool inAir, bool hidden, std::vector<TouchEntry> script);
+    bool on() const
+    {
+        return on_;
+    }
+
+    // The virtual joystick: all its axes, and its readings under a real one's (an axis that one has is its own).
+    static sim::JoystickDevice device();
+    sim::JoystickReading reading(const sim::JoystickReading* real, const sim::JoystickDevice& realHas) const;
+    // The real joystick's readings at a frame: moved, it hides the controls.
+    void joystickAt(const sim::JoystickReading& real);
+
+    bool makePainter(const render::gl::Functions& gl);
+    void destroyPainter();
+
+    // The window's mouse and fingers: true when the controls took the event.
+    bool pointer(const platform::Event& event);
+    // A key of the keyboard (its place as NumpadByAlt gives it): it hides the controls; true when it moves an axis of
+    // the virtual joystick and the game gets none of it.
+    bool key(uint16_t place, bool pressed, bool ctrl);
+    void windowLeft();
+
+    // At every refresh: the window's area, the flight's state, the time that went by.
+    void refresh(const platform::Window& window, const sim::World& world, scene::ViewKind view, double us);
+    // Before a frame: the script's fingers of this picture; then the keys for it.
+    void script(int64_t picture);
+    void giveKeys(const sim::World& world, const std::function<void(uint16_t, bool)>& give);
+    // The picture's button pressed since the last call (F12's).
+    uint32_t pictureSwitches();
+
+    void draw(int32_t width, int32_t height);
+    // The log's line at the flight's end.
+    std::string summary() const;
+
+private:
+    struct Moving
+    {
+        TouchEntry entry;
+        double x = 0.0;
+        double y = 0.0;
+        uint64_t finger = 0;
+        bool down = false;
+        bool moved = false;
+        bool done = false;
+    };
+
+    bool down(uint64_t finger, double x, double y);
+    void takeActions();
+
+    bool on_ = false;
+    bool flies_ = true;
+    bool hidden_ = false;
+    scene::TouchControls controls_;
+    scene::TouchKeys keys_;
+    render::touch::TouchPainter painter_;
+    std::vector<scene::TouchShape> shapes_;
+    std::vector<Moving> script_;
+    uint32_t switches_ = 0;
+    bool joystickSeen_ = false;
+    sim::JoystickReading joystickLast_;
+    uint64_t touches_ = 0;
+    uint64_t keysGiven_ = 0;
+};
+
+} // namespace reborn::app

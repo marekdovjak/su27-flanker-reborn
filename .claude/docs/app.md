@@ -9,7 +9,7 @@ fonts and writes a capture of a page; a track played or a mission flown without 
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
 simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
 (so far the sky, the ground's bands and the sun, by the smooth motion's way), classic flat (the world, the cockpit and the HUD's basics, F1 and F2) or
-classic smooth (the original's OpenGL driver's picture, M6f), F12 cycling them; the outside view turned and zoomed by the mouse and by touch; its frame times written; the program's
+classic smooth (the original's OpenGL driver's picture, M6f), F12 cycling them; the outside view turned and zoomed by the mouse and by touch; the controls for fingers (`touch.md`); its frame times written; the program's
 settings file; its trace replaying headless; its sound in the original's or the modern style (2026-12-21, "The
 sound").
 
@@ -90,7 +90,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>] [--video-sound <file>]]
-       [--mouse <script>] [--outside-<setting> <value>]                           (a flight in the window)
+       [--touch auto|on|off] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
@@ -149,7 +149,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   pressed, moved by so many pixels and let go; `wheel@n=notches` (positive away from the player: nearer);
   `swipe@n=dx/dy` a finger's drag; `pinch@n=percent` two fingers an eighth of the window's height apart moved to that
   percent of it; `reset@n` the middle button; `click@n=dx/dy` the mouse moved so many pixels from the middle and its
-  left button clicked there (the map's click). Places about the window's middle. For the tests (the independence
+  left button clicked there (the map's click); `touch@n=control[/dx/dy][+pictures]` a finger at a touch control
+  (`touch.md` "A script's fingers"; needs `--touch on`). Places about the window's middle. For the tests (the independence
   tests' `mouse` ways, `app-window-map`); a wrong entry: its text, exit 1. Only in the window. At the flight's end the
   log says "The outside view's look: <n> gestures taken (<a> drags, <b> wheel turns, <c> pinches, <d> resets); at the
   end heading <h>, pitch <p> degrees, distance <z> %" when any was taken or a script was given, and "The map: <n>
@@ -235,6 +236,9 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   `modern` or `classic-smooth`, the pictures beside the classic frames.
 - `--classic-size height|whole` (a flight in the window): the classic pictures' size, above the settings'
   `classic-size`; anything else, or without a flight in the window: exit 2.
+- `--touch auto|on|off` (a flight in the window): the controls for fingers (`touch.md`), above the settings' `touch`;
+  a scripted flight and a hidden window have them only with `--touch on` here; anything else, or without a flight in
+  the window: exit 2.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
   settings' `look`; anything else: exit 2.
 - `--smooth off|interpolate|predict` (a flight in the window): the modern picture's smooth motion, above the settings'
@@ -412,7 +416,8 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's, so is the
    report key (PrtScn, Shift+F12: "The report key"; Shift itself still goes to the game as a key held); any other
    key, pressed, repeated while held or let go, goes by its place through the original's key messages (`sim.md` "The
-   window's keys") to the codes for the next frame. The mouse and the fingers (`platform.md`) move the outside view's
+   window's keys") to the codes for the next frame. The touch controls, when on, take the fingers and the mouse's left
+   button first (`touch.md`), and are drawn last over whichever picture. The mouse and the fingers (`platform.md`) move the outside view's
    look while the latest frame's view is the outside view and the setting of the mode shown is on (`outside-mouse`,
    `outside-mouse-classic`): a move with the left or right button held drags, the wheel and two fingers' pinch zoom,
    one finger drags, the middle button resets (`scene.md` "The outside view by the mouse and touch"); the window left
@@ -553,7 +558,7 @@ settings' version 2: <n> values that were the defaults made comments, the defaul
 version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
 it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--look`, `--smooth`, `--outside-*`, `--mirrors`, `--side-marks`). The tests'
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--touch`, `--look`, `--smooth`, `--outside-*`, `--mirrors`, `--side-marks`). The tests'
 files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
 they are.
 
@@ -583,6 +588,7 @@ they are.
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
+| `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad and an iPhone alone, everywhere or never; not in a scripted flight or a hidden window |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
@@ -596,7 +602,8 @@ the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--fra
 else the user's folder's `joywin.ini`, else the default. Logged: "The joystick: <name>, <n> axes, <n> buttons" (and
 whether it is not used for want of the stick's two axes, the calibration's path), then whether it flies the aircraft
 by the setting and `su27.ini`. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into
-the trace's controls; a joystick gone keeps its last readings until it is back. Ctrl+C centres it where it is. Tried
+the trace's controls; a joystick gone keeps its last readings until it is back (with the touch controls on, its axes
+are theirs meanwhile, and so are the axes it has not: `touch.md` "The virtual joystick"). Ctrl+C centres it where it is. Tried
 with a real device: `platform.md` "The joystick".
 
 ### The sound
@@ -772,7 +779,7 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split` (`--clock-from` with `--split` passes it), `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
-other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-display-clock-range`, `app-renderer-headless`,
+other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-touch-wrong`, `app-touch-headless`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
 range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the video's: `app-video-no-clock`, `app-video-no-end` (nothing
 between its times), `app-video-sound-alone` (its options without `--video`), the sound's options: `app-sound-wrong`,
@@ -817,6 +824,8 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
 - `app-window-map` (`T_FREEF.MIS`, 600 steps: the map from step 100 with two clicks of the mouse on it by `--mouse
   click@...`, the clock from 300, the map again from 400, F2 at 500): the map took the clicks, the window's trace and
   the headless one the same (the fast time's frames among them).
+- `app-window-touch` (`T_FTOFF.MIS` flown by a script's fingers with `--touch on`: `touch.md` "The tests"): the
+  window's trace replayed headless from its own controls the same.
 - `app-window-report` (`T_FTOFF.MIS`, 40 frames, the report key four times by `--press`: `prtscn` in the modern
   picture and in classic flat, F2 between, Shift+F12 once by `leftshift` held over `f12`): four reports, each read
   back by `reborn_capture_check --report` (its own PNG reader: the CRCs, the stored blocks, Adler-32; the modern

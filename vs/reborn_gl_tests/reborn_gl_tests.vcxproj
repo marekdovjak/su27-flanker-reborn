@@ -99,6 +99,7 @@
     <ClCompile Include="..\..\tests\gl\PictureScaleTests.cpp" />
     <ClCompile Include="..\..\tests\gl\EventTests.cpp" />
     <ClCompile Include="..\..\tests\gl\FileTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\TouchPainterTests.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>
@@ -122,6 +123,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
       <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_touch\reborn_render_touch.vcxproj">
+      <Project>{65E2C683-BB33-5914-AD87-58E356BCDE92}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
       <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>

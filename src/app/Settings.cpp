@@ -102,6 +102,10 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         data::classicSizeSettingOf(options.classicSize, settings.classicSize);
     }
+    if (!options.touch.empty())
+    {
+        data::touchSettingOf(options.touch, settings.touch);
+    }
     if (!options.smooth.empty())
     {
         data::smoothSettingOf(options.smooth, settings.smooth);

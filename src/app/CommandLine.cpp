@@ -144,6 +144,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.look = look;
         }
+        else if (argument == "--touch")
+        {
+            std::string_view touch;
+            if (!value(touch))
+            {
+                return false;
+            }
+            if (touch != "auto" && touch != "on" && touch != "off")
+            {
+                error = "--touch takes auto, on or off: " + std::string(touch);
+                return false;
+            }
+            options.touch = touch;
+        }
         else if (argument == "--classic-size")
         {
             std::string_view size;
@@ -536,6 +550,11 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "without --headless";
         return false;
     }
+    if (!options.touch.empty() && (!flight || options.headless || options.glPictures))
+    {
+        error = "--touch needs a flight in the window: --play <track> or --mission <file> without --headless";
+        return false;
+    }
     if (!options.classicSize.empty() && (!flight || options.headless || options.glPictures))
     {
         error = "--classic-size needs a flight in the window: --play <track> or --mission <file> without --headless";
@@ -693,7 +712,8 @@ const char* usage()
            "              [--video-sound <file>]]\n"
            "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
            "              [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]\n"
-           "              [--mouse <script>] [--outside-<setting> <value>]          (a flight in the window)\n"
+           "              [--touch auto|on|off] [--mouse <script>] [--outside-<setting> <value>]\n"
+           "                                                                        (a flight in the window)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "              [--clock-from <trace>] [--debriefing <file>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"
@@ -735,7 +755,9 @@ const char* usage()
            "                    the report key)\n"
            "  --mouse <script>  the mouse and fingers given as the window's, before a picture (for tests):\n"
            "                    drag@picture=dx/dy (pixels, the left button), wheel@picture=notches (+ nearer),\n"
-           "                    swipe@picture=dx/dy (a finger), pinch@picture=percent (two fingers), reset@picture\n"
+           "                    swipe@picture=dx/dy (a finger), pinch@picture=percent (two fingers), reset@picture,\n"
+           "                    touch@picture=control[/dx/dy][+pictures] (a finger put at a control of --touch on,\n"
+           "                    moved by points, let go so many pictures later)\n"
            "  --trace <file>    the flight's state trace, written after every step\n"
            "  --debriefing <file>  the flight's debriefing, written at its end as the original writes its debrf.tmp\n"
            "                    (in the window without it: debrf.tmp in the user's folder)\n"
@@ -769,6 +791,8 @@ const char* usage()
            "                    classic is classic flat, classic-smooth the original's OpenGL picture\n"
            "  --classic-size height|whole  the classic pictures' size: the window's whole height, or by a whole\n"
            "                    factor (default: the settings', height)\n"
+           "  --touch auto|on|off  the controls for fingers over the picture (default: the settings', auto: on an\n"
+           "                    iPad or an iPhone; never by themselves in a scripted flight)\n"
            "  --look smooth|flat  the modern picture's look (default: the settings', smooth; flat the original's)\n"
            "  --smooth off|interpolate|predict  the modern picture's motion between the simulation's steps\n"
            "                    (default: the settings', off)\n"

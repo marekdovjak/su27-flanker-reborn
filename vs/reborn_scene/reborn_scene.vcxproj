@@ -188,6 +188,12 @@
     <ClCompile Include="..\..\src\scene\CockpitSides.cpp" />
     <ClInclude Include="..\..\src\scene\OutsideLook.h" />
     <ClCompile Include="..\..\src\scene\OutsideLook.cpp" />
+    <ClInclude Include="..\..\src\scene\TouchControls.h" />
+    <ClCompile Include="..\..\src\scene\TouchControls.cpp" />
+    <ClCompile Include="..\..\src\scene\TouchLayout.cpp" />
+    <ClCompile Include="..\..\src\scene\TouchPicture.cpp" />
+    <ClInclude Include="..\..\src\scene\TouchLettering.h" />
+    <ClCompile Include="..\..\src\scene\TouchLettering.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

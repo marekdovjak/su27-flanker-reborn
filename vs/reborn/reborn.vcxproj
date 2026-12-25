@@ -126,6 +126,8 @@
     <ClCompile Include="..\..\src\app\Reports.cpp" />
     <ClInclude Include="..\..\src\app\FlightAudio.h" />
     <ClCompile Include="..\..\src\app\FlightAudio.cpp" />
+    <ClInclude Include="..\..\src\app\FlightTouch.h" />
+    <ClCompile Include="..\..\src\app\FlightTouch.cpp" />
     <ClInclude Include="..\..\src\app\FlightVideo.h" />
     <ClCompile Include="..\..\src\app\FlightVideo.cpp" />
     <ClInclude Include="..\..\src\app\StartPlan.h" />
@@ -165,6 +167,9 @@
     </ProjectReference>
     <ProjectReference Include="..\reborn_render_modern\reborn_render_modern.vcxproj">
       <Project>{0CF80A0A-2048-58A5-AE68-21A766F80B52}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\reborn_render_touch\reborn_render_touch.vcxproj">
+      <Project>{65E2C683-BB33-5914-AD87-58E356BCDE92}</Project>
     </ProjectReference>
     <ProjectReference Include="..\reborn_scene\reborn_scene.vcxproj">
       <Project>{34AB2970-AA5F-5329-99F3-DF75E18EEB37}</Project>

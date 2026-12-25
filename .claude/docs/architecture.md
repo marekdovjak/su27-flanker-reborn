@@ -52,6 +52,7 @@ A library depends only on those below it. `platform` knows nothing of the game; 
 | `audio` | the original's sound effects and mixer, the modern mixer of the same sounds; samples out to the platform through an output the app gives (`audio.md`) | `sim` |
 | `render/classic` | the original's 3D pipeline and its two drivers: the software rasteriser (8-bit) and the smooth one | `scene`, `render/gl` (smooth only) |
 | `render/modern` | 3D at full resolution, z-buffer, antialiasing, interpolation | `scene`, `render/gl` |
+| `render/touch` | the touch controls' shapes drawn over any renderer's picture (`touch.md`) | `scene`, `render/gl` |
 | `render/gl` | a thin OpenGL / OpenGL ES layer: loader, shaders, textures, the platforms' differences | `platform` |
 | `platform` | window, GL context, input events, time, files and paths, sound output, the app's life cycle on phones. Backends: `sdl` (SDL3: Windows, macOS, iOS, Android), `symbian` (native) | - |
 | `editor` | later: the mission editor, the debug tools (Dear ImGui) | all but the `platform` backends |
@@ -609,7 +610,7 @@ breakpoints, from the console; Carbide is not needed.
 CMakeLists.txt, CMakePresets.json, .clang-format
 cmake/              the libraries' rules, the check of the includes (build.md)
 src/core  src/data  src/sim  src/scene  src/audio
-src/render/gl  src/render/classic  src/render/modern
+src/render/gl  src/render/classic  src/render/modern  src/render/touch
 src/platform/sdl  src/platform/symbian
 src/editor  src/app
 tests/unit  tests/data  tests/tracks

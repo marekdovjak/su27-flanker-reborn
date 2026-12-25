@@ -57,7 +57,7 @@ struct Options
     std::string viewKeys; // --view <view> with a flight: the view's key at the first step ("F2@0"; sim::startViewKeys)
     std::string press;    // --press <script>: the window's keys given (Name@picture[+pictures],...)
     // --mouse <script>: the window's mouse and fingers given (kind@picture[=values],...: drag, wheel, swipe, pinch,
-    // reset; app.md "The command line")
+    // reset, touch; app.md "The command line")
     std::string mouse;
 
     // The display (app.md "A flight in the window", "The settings"): above the settings file's.
@@ -71,6 +71,7 @@ struct Options
     int64_t irregularRefreshes = -1;
     std::string look;        // --look smooth|flat: the modern picture's look; empty: the settings'
     std::string classicSize; // --classic-size height|whole: the classic pictures' size; empty: the settings'
+    std::string touch;       // --touch auto|on|off: the controls for fingers; empty: the settings'
     std::string smooth; // --smooth off|interpolate|predict: the modern picture's smooth motion; empty: the settings'
     // The sound (app.md "The sound"): above the settings file's.
     std::string sound;              // --sound off|original|modern; empty: the settings'

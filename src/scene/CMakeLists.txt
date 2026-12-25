@@ -6,4 +6,5 @@ reborn_add_library(scene
     ObjectModels.h ObjectModels.cpp TerrainBlocks.h TerrainBlocks.cpp ModelColours.h ModelColours.cpp ModelParts.h
     ModelParts.cpp PictureLooks.h PictureLooks.cpp PoseSmoothing.h PoseSmoothing.cpp GlyphTrace.h GlyphTrace.cpp
     GroundMeshes.h GroundMeshes.cpp CockpitSides.h CockpitSides.cpp OutsideLook.h OutsideLook.cpp
+    TouchControls.h TouchControls.cpp TouchLayout.cpp TouchPicture.cpp TouchLettering.h TouchLettering.cpp
 )

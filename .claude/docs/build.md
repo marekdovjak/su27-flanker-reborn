@@ -37,7 +37,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
-  `src/audio/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`,
+  `src/audio/CMakeLists.txt`, `src/render/gl/CMakeLists.txt`, `src/render/classic/CMakeLists.txt`, `src/render/touch/CMakeLists.txt`,
   `src/render/modern/CMakeLists.txt`, `src/platform/CMakeLists.txt`, `src/app/CMakeLists.txt` — each library's target.
 - `tests/` — the tests' targets (`tests/CMakeLists.txt`), the unit tests' main and the test of the compiler's
   settings (`tests/unit/`).
@@ -356,7 +356,7 @@ libraries are needed and that no folder of the Mac is named in it. The files' ti
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
-  `render_gl` with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
+  `render_gl` with the app); `render_touch` `core`, `scene` and `render_gl` (built with the app); `platform` nothing of the game. A `DEPENDS` outside the table stops the configure.
 - **Which builds have a window**: only those with the app (`REBORN_BUILD_APP`: the presets, `tools/check-mac.sh`).
   Linux (`tools/check-linux.sh`) builds without it: SDL3's window there needs development packages this WSL lacks
   (Traps), so it builds and tests what is portable of the renderers (the classic renderer's rasteriser and pipeline,
@@ -427,8 +427,8 @@ On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest
 
 ## The application on the iPad and the iPhone
 
-In work (M7): it builds and flies in the iOS simulator, the mission chosen from a list; not yet on a device (that needs
-a signature by an Apple account), and not yet flown by touch. The same target `reborn` with
+In work (M7): it builds and flies in the iOS simulator, the mission chosen from a list, with the controls for fingers
+over the picture (`touch.md`); not yet on a device (that needs a signature by an Apple account). The same target `reborn` with
 `CMAKE_SYSTEM_NAME` `iOS`: `reborn.app` with `src/app/ios/Info.plist.in`: the iPad and the iPhone, on the long side
 alone, the whole screen in its own pixels, the application's documents shown in the Files app (the player's copy of the
 game lies there, `app.md` "The start"). For the simulator, on a Mac with Xcode, without the tests and the tools:

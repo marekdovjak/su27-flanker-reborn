@@ -125,6 +125,18 @@ enum class GlContext : uint8_t
 // The kind this platform's system has of its own: Es2 on the iPad and the iPhone, which have no desktop OpenGL.
 GlContext nativeContext();
 
+// Whether this platform's own device is flown by fingers: the iPad and the iPhone (and Android's).
+bool touchDevice();
+
+// What the system keeps for itself at the window's edges (the home indicator, the camera's notch), in pixels.
+struct WindowEdges
+{
+    float left = 0.0f;
+    float top = 0.0f;
+    float right = 0.0f;
+    float bottom = 0.0f;
+};
+
 // How a swap waits for the display.
 enum class SwapInterval : uint8_t
 {
@@ -173,6 +185,10 @@ public:
     void setTitle(const char* title);
     // The size of the drawing area in pixels.
     void pixelSize(int32_t& width, int32_t& height) const;
+    // The pixels of a point, in which a finger's reach is measured: 2 on an iPad, the display's scaling on Windows.
+    float displayScale() const;
+    // The edges the system keeps for itself; none where it keeps nothing.
+    WindowEdges safeEdges() const;
 
     // The swap interval asked; false when the driver has not it (Adaptive falls back to Vsync first). swapInterval()
     // is the one in force.

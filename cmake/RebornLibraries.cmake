@@ -4,7 +4,7 @@
 
 # Each library: its folder under src/ and the libraries it may use directly (architecture.md "The libraries": a
 # library depends only on those below it; platform knows nothing of the game).
-set(REBORN_LIBRARIES core data sim scene audio render_gl render_classic render_modern platform)
+set(REBORN_LIBRARIES core data sim scene audio render_gl render_classic render_modern render_touch platform)
 
 set(REBORN_FOLDER_core core)
 set(REBORN_FOLDER_data data)
@@ -14,6 +14,7 @@ set(REBORN_FOLDER_audio audio)
 set(REBORN_FOLDER_render_gl render/gl)
 set(REBORN_FOLDER_render_classic render/classic)
 set(REBORN_FOLDER_render_modern render/modern)
+set(REBORN_FOLDER_render_touch render/touch)
 set(REBORN_FOLDER_platform platform)
 
 set(REBORN_ALLOWED_core "")
@@ -24,12 +25,13 @@ set(REBORN_ALLOWED_audio core data sim)
 set(REBORN_ALLOWED_render_gl core platform)
 set(REBORN_ALLOWED_render_classic core data sim scene render_gl)
 set(REBORN_ALLOWED_render_modern core data sim scene render_gl)
+set(REBORN_ALLOWED_render_touch core scene render_gl)
 set(REBORN_ALLOWED_platform "")
 
 # The portable libraries build for every platform, Symbian included: no exceptions, no RTTI, and of the standard
 # library only the headers both Symbian compilers have (architecture.md "The language and the rules of the code").
 # A new header goes here first, with why, in that section.
-set(REBORN_PORTABLE_LIBRARIES core data sim scene audio render_gl render_classic render_modern)
+set(REBORN_PORTABLE_LIBRARIES core data sim scene audio render_gl render_classic render_modern render_touch)
 set(REBORN_PORTABLE_HEADERS
     cstdint cstddef climits cfloat type_traits limits bit new utility array initializer_list span optional
     string_view concepts compare tuple iterator)

@@ -6,6 +6,7 @@
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
 #include "app/FlightPictures.h"
+#include "app/FlightTouch.h"
 #include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
 #include "app/ModernPictures.h"
@@ -213,7 +214,7 @@ bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& press
 // --mouse: the mouse's and the fingers' gestures given as the window's, each before a frame (kind@picture[=values]:
 // drag=dx/dy a drag with the left button, wheel=notches, swipe=dx/dy a finger's drag, pinch=percent two fingers apart
 // by that percent of their distance, reset the middle button, click=dx/dy the mouse moved there and its left button
-// clicked); false with the reason logged.
+// clicked, touch=control[/dx/dy][+pictures] a finger at a touch control, into `touches`); false with the reason logged.
 struct MouseEntry
 {
     enum class Kind : uint8_t
@@ -231,7 +232,7 @@ struct MouseEntry
     int32_t b = 0;
 };
 
-bool readMouse(const std::string& given, std::vector<MouseEntry>& entries)
+bool readMouse(const std::string& given, std::vector<MouseEntry>& entries, std::vector<TouchEntry>& touches)
 {
     const auto number = [](const std::string& text, int32_t& out)
     {
@@ -266,7 +267,18 @@ bool readMouse(const std::string& given, std::vector<MouseEntry>& entries)
             return slash != std::string::npos && number(values.substr(0, slash), made.a) &&
                    number(values.substr(slash + 1), made.b);
         };
-        if (ok && sameName(kind, "drag"))
+        if (ok && sameName(kind, "touch"))
+        {
+            TouchEntry touch;
+            touch.picture = frame;
+            if (readTouchEntry(values, touch))
+            {
+                touches.push_back(touch);
+                continue;
+            }
+            ok = false;
+        }
+        else if (ok && sameName(kind, "drag"))
         {
             made.kind = MouseEntry::Kind::Drag;
             ok = pair();
@@ -304,7 +316,8 @@ bool readMouse(const std::string& given, std::vector<MouseEntry>& entries)
         {
             platform::log(("--mouse: '" + entry +
                            "' is no drag@picture=dx/dy, wheel@picture=notches, swipe@picture=dx/dy, "
-                           "pinch@picture=percent, click@picture=dx/dy or reset@picture")
+                           "pinch@picture=percent, click@picture=dx/dy, reset@picture or "
+                           "touch@picture=control[/dx/dy][+pictures]")
                               .c_str());
             return false;
         }
@@ -440,8 +453,9 @@ int runWindowFlight(const Options& options)
     std::vector<TimedPress> timedPresses; // --press's keys given in seconds
     std::string capture;
     std::vector<MouseEntry> mouseScript; // --mouse
+    std::vector<TouchEntry> touchScript; // its fingers at the touch controls
     if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports, timedPresses) ||
-        !readMouse(options.mouse, mouseScript) || !capturePath(options, capture))
+        !readMouse(options.mouse, mouseScript, touchScript) || !capturePath(options, capture))
     {
         return kExitFailed;
     }
@@ -525,6 +539,26 @@ int runWindowFlight(const Options& options)
                     .c_str());
         }
     }
+    // The controls for fingers (touch.md): a joystick of their own under a real one's readings.
+    FlightTouch touch;
+    const sim::JoystickDevice realJoystick = setup.windowJoystick;
+    if (touchWanted(options, settings, scripted))
+    {
+        const bool flies = options.play.empty();
+        touch.start(flies, playerStartsInAir(files.bytes), options.hiddenWindow, std::move(touchScript));
+        if (flies && options.joystick.empty() && options.controlsFrom.empty())
+        {
+            const sim::JoystickReading real = setup.windowJoystickStart;
+            setup.windowJoystickStart = touch.reading(&real, realJoystick);
+            setup.windowJoystick = FlightTouch::device();
+            setup.joystickUse = sim::JoystickUse::On;
+        }
+    }
+    else if (!touchScript.empty())
+    {
+        platform::log("--mouse: touch@ needs --touch on");
+        return kExitFailed;
+    }
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
     Mode mode = settings.renderer == data::RendererSetting::Classic         ? Mode::Classic
@@ -544,7 +578,11 @@ int runWindowFlight(const Options& options)
         run.finish();
         return kExitFailed;
     }
-    if (setup.windowJoystick.present)
+    if (touch.on())
+    {
+        platform::log("The touch controls are on");
+    }
+    if (realJoystick.present)
     {
         platform::log(run.joystickReads() ? "The joystick flies the aircraft (Ctrl+C centres it)"
                                           : "The joystick does not fly the aircraft (the setting joystick, su27.ini)");
@@ -597,7 +635,7 @@ int runWindowFlight(const Options& options)
             return kExitFailed;
         }
         modernMade = true;
-        if (!display.makeSmooth())
+        if (!display.makeSmooth() || (touch.on() && !touch.makePainter(display.gl)))
         {
             return kExitFailed;
         }
@@ -759,6 +797,10 @@ int runWindowFlight(const Options& options)
     {
         const NumpadByAlt::Given given = pressed ? numpad.pressed(pressedPlace) : numpad.released(pressedPlace);
         const uint16_t place = given.place;
+        if (touch.key(place, pressed, ctrlHeld[0] || ctrlHeld[1]))
+        {
+            return;
+        }
         if (scene::CameraKeysHeld::cameraKey(place))
         {
             if (!pressed)
@@ -853,6 +895,10 @@ int runWindowFlight(const Options& options)
     };
     const auto pointer = [&](const platform::Event& e)
     {
+        if (touch.pointer(e))
+        {
+            return;
+        }
         const bool on = (mode == Mode::Modern ? settings.outsideMouse : settings.outsideMouseClassic) &&
                         pictures.snapshot().camera.outside.placed; // the outside views (F2, F4, F5, F8)
         int32_t width = 0;
@@ -948,6 +994,7 @@ int runWindowFlight(const Options& options)
             case platform::EventType::FocusLost:
                 dragging = false;
                 touches.clear();
+                touch.windowLeft();
                 cameraKeys.clear();
                 numpad.clear();
                 ctrlHeld = {};
@@ -1043,6 +1090,17 @@ int runWindowFlight(const Options& options)
                 press(timedPresses[nextTimed].code, timedPresses[nextTimed].pressed);
             }
         }
+        if (touch.on())
+        {
+            const uint64_t lookedAt = lastRefreshUs == 0 ? refreshUs : lastRefreshUs;
+            touch.refresh(display.window, world, pictures.snapshot().view, static_cast<double>(refreshUs - lookedAt));
+            if (frameDue)
+            {
+                touch.script(frames);
+                touch.giveKeys(world, [&](uint16_t place, bool pressed) { giveKey(place, pressed, true); });
+            }
+            switches += touch.pictureSwitches();
+        }
         // --press's report key at its picture's refresh.
         for (; nextReport < pressedReports.size() && pressedReports[nextReport] <= frames; ++nextReport)
         {
@@ -1108,14 +1166,28 @@ int runWindowFlight(const Options& options)
             keys.clear();
             if (run.joystickReads())
             {
-                // A joystick gone keeps its last readings (until it comes back).
+                // A joystick gone keeps its last readings (until it comes back), or leaves them to the touch controls.
                 platform::joystickState(joystickNow);
+                sim::JoystickReading real;
                 if (joystickNow.connected)
                 {
-                    run.windowJoystick(sim::joystickReadingOf(
+                    real = sim::joystickReadingOf(
                         std::span<const int16_t>(joystickNow.axes, std::min<size_t>(joystickNow.axisCount,
                                                                                     platform::JoystickState::kMaxAxes)),
-                        joystickNow.pressed, axisMap));
+                        joystickNow.pressed, axisMap);
+                }
+                if (touch.on())
+                {
+                    if (joystickNow.connected)
+                    {
+                        touch.joystickAt(real);
+                    }
+                    run.windowJoystick(touch.reading(joystickNow.connected ? &real : nullptr,
+                                                     sim::joystickDeviceOf(joystickNow.axisCount, axisMap)));
+                }
+                else if (joystickNow.connected)
+                {
+                    run.windowJoystick(real);
                 }
             }
             // The frame was due at the pacing's moment (none yet at the first, or later than a second: now).
@@ -1288,6 +1360,7 @@ int runWindowFlight(const Options& options)
                 reportUs += platform::microseconds() - start;
             }
         }
+        touch.draw(width, height);
         if (gpuMeasured)
         {
             gpuTimer.end();
@@ -1419,7 +1492,45 @@ int runWindowFlight(const Options& options)
     if (!capture.empty() && frames > 0 && !failed)
     {
         std::string error;
-        if (mode == Mode::ClassicSmooth)
+        if (touch.on())
+        {
+            // The window's whole picture with the controls over it, drawn once more.
+            int32_t width = 0;
+            int32_t height = 0;
+            display.window.pixelSize(width, height);
+            if (mode == Mode::Modern)
+            {
+                modern.draw(pictures.snapshot(), static_cast<int64_t>(loopUs() - latestDueUs), width, height);
+            }
+            else if (mode == Mode::Classic || smoothOnFrame)
+            {
+                display.presenter.draw(width, height, classicFit);
+            }
+            else
+            {
+                display.smooth.present(width, height, classicFit);
+            }
+            touch.draw(width, height);
+            const std::vector<uint8_t> rgba = readWindowPicture(display.gl, width, height);
+            if (rgba.empty())
+            {
+                platform::log("The capture cannot be read back from the window");
+                failed = true;
+            }
+            else if (!writeWholeFile(capture, bmpFromBottomUpRgba(rgba, width, height), error))
+            {
+                platform::log(error.c_str());
+                failed = true;
+            }
+            else
+            {
+                platform::log(("Wrote " + capture + ": the window's picture of step " +
+                               std::to_string(pictures.step()) + " with the touch controls, " + std::to_string(width) +
+                               " x " + std::to_string(height))
+                                  .c_str());
+            }
+        }
+        else if (mode == Mode::ClassicSmooth)
         {
             std::vector<uint8_t> rgba(static_cast<size_t>(FlightPictures::kWidth) * FlightPictures::kHeight * 4);
             if (!(smoothOnFrame ? display.presenter.capture(rgba) : display.smooth.capture(rgba)))
@@ -1515,6 +1626,7 @@ int runWindowFlight(const Options& options)
     }
     sound.stop();
     gpuTimer.destroy();
+    touch.destroyPainter();
     if (modernMade)
     {
         modern.destroy();
@@ -1540,6 +1652,10 @@ int runWindowFlight(const Options& options)
                        " resets); at the end heading " + degrees(at.heading) + ", pitch " + degrees(at.pitch) +
                        " degrees, distance " + std::to_string(static_cast<int64_t>(at.zoom * 100.0 + 0.5)) + " %")
                           .c_str());
+    }
+    if (touch.on())
+    {
+        platform::log(touch.summary().c_str());
     }
     if (mapClicks != 0)
     {

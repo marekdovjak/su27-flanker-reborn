@@ -19,6 +19,7 @@ add_executable(reborn
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
   FlightAudio.h FlightAudio.cpp
+  FlightTouch.h FlightTouch.cpp
   FlightVideo.h FlightVideo.cpp
   StartPlan.h StartPlan.cpp
   Dialogs.h Dialogs.cpp
@@ -26,7 +27,8 @@ add_executable(reborn
 )
 target_link_libraries(reborn PRIVATE
   reborn::core reborn::data reborn::sim reborn::scene reborn::audio
-  reborn::render_gl reborn::render_classic reborn::render_modern reborn::platform
+  reborn::render_gl reborn::render_classic reborn::render_modern reborn::render_touch
+  reborn::platform
 )
 target_compile_definitions(reborn PRIVATE REBORN_VERSION="${PROJECT_VERSION}")
 # Windows' version resource, the numbers from the project's VERSION, and the application's manifest (build.md "The program's resources on Windows").
