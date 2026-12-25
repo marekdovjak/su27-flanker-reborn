@@ -207,8 +207,9 @@ public:
         following_ = false;
     }
     // A refresh of the picture of `object` in the view `view`, so many µs after the last: how far the camera shown is
-    // from the placed one.
-    OutsideLag follow(uint32_t view, uint32_t object, const OutsidePlacement& placed, double elapsedUs);
+    // from the placed one. `ahead` (CameraKeysHeld::ahead): the followed camera is the placed one moved by it.
+    OutsideLag follow(uint32_t view, uint32_t object, const OutsidePlacement& placed, double elapsedUs,
+                      const OutsideLag& ahead = OutsideLag{});
 
 private:
     struct Place
@@ -227,20 +228,36 @@ private:
     Place shown_{};   // the second, after the first
 };
 
+// The original's steps of the outside view's camera by one key: 4 and 6 turn, 8 and 2 raise (more with one of the
+// modifiers but the Shifts held), * and / the distance times this / 0x4000.
+inline constexpr int16_t kOutsideTurnStep = 0x80;
+inline constexpr int16_t kOutsideTurnStepFaster = 0x200;
+inline constexpr int16_t kOutsideRaiseStep = 0x44;
+inline constexpr int16_t kOutsideRaiseStepFaster = 0x111;
+inline constexpr int32_t kOutsideNearer = 0x3333;
+inline constexpr int32_t kOutsideFarther = 0x5000;
+inline constexpr uint16_t kOutsideFasterModifiers = 0x3C;
+
 // The camera's keys of the numpad held down in the window while the modern picture shows an outside view: given again
 // at the frames by the clock, not by the keyboard's repeat, which waits up to half a second after the press and then
-// comes unevenly to the frames. As many a second as the keyboard's fastest repeat gives (about 30).
+// comes unevenly to the frames. As many a second as the keyboard's fastest repeat gives (about 30). Between the frames
+// the part of a step the clock has come to is told to the camera shown (`ahead`), so it moves evenly.
 class CameraKeysHeld
 {
 public:
-    static constexpr double kWaitUs = 110000.0; // from the press to the first given again (a short press: one step)
-    static constexpr double kEveryUs = 31250.0; // from one to the next: the original's fastest pictures
-    static constexpr uint32_t kMostAtOnce = 8;  // after a stall
-    static constexpr size_t kKeys = 10;
+    static constexpr double kWaitUs = 110000.0;     // from the press to the first given again (a short press: one step)
+    static constexpr double kEveryUs = 31250.0;     // from one to the next: the original's fastest pictures
+    static constexpr double kZoomEveryUs = 62500.0; // the zoom's: 1 : 60 from the nearest to the farthest in a second
+    static constexpr uint32_t kMostAtOnce = 8;      // after a stall
+    static constexpr size_t kKeys = 16;
 
     // A key's place on the keyboard (its scan code, 0x100 added for an extended key) is one of the camera's: numpad 7 8
     // 9 4 6 1 2 3, * and /.
     static bool cameraKey(uint16_t place);
+    // The camera's key that another key stands for while an outside view is shown, for a keyboard without a numpad: the
+    // cursor's , / ; . for 4 6 8 2, the radar zoom's = and - for * and /; 0 for any other. They keep what they do in
+    // the game.
+    static uint16_t standsFor(uint16_t place);
 
     void pressed(uint16_t place);
     void released(uint16_t place);
@@ -249,17 +266,27 @@ public:
 
     struct Again
     {
-        uint16_t place = 0;
+        uint16_t place = 0; // the camera's key
         uint32_t times = 0;
     };
-    // At a frame: how many times each held key is given again, into `again`, their count. Not `even` (another picture
-    // or view: the keyboard's own repeat stands): none, the time held passed over.
+    // At a frame: how many times each held key's camera key is given again, into `again`, their count. Not `even`
+    // (another picture or view: the keyboard's own repeat stands): none, the time held passed over.
     size_t frame(uint64_t nowUs, bool even, std::array<Again, kKeys>& again);
+    static double everyUs(uint16_t key)
+    {
+        return key == 0x37 || key == 0x135 ? kZoomEveryUs : kEveryUs;
+    }
+
+    // At a refresh: what the held 4 6 8 2 * / (or the keys that stand for them) have come to by the clock less what was
+    // given at the frames (up to a few steps; a little under none just after a frame), as a move of the placed camera
+    // within its limits. A ship's place (7 9 1 3) is not told. `modifiers` the keys' (sim::KeyState).
+    OutsideLag ahead(uint64_t nowUs, uint16_t modifiers, const OutsidePlacement& placed) const;
 
 private:
     struct Held
     {
-        uint16_t place = 0;
+        uint16_t place = 0;   // the key held
+        uint16_t key = 0;     // the camera's key: the same, or the one it stands for
         bool timed = false;   // sinceUs set (the first frame after the press)
         bool started = false; // given again already: sinceUs the first time's
         uint64_t sinceUs = 0;

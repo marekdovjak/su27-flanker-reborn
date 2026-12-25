@@ -654,7 +654,7 @@ F12 the picture (modern, classic flat, classic smooth), PrtScn or Shift+F12 a re
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, A the autopilot's bank and pitch hold, H its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
-outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); in the outside view also a drag of the
+outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad, in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
 mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
 numpad's view again (in classic flat with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
 again: the normal speed); Escape or Ctrl+Q ends the flight. The capture is the last picture shown (Escape at the moment

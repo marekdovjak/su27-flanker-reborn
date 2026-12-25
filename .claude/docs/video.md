@@ -35,7 +35,7 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | The sky | bands of two mixed colours | a continuous gradient of the same colours | `render-modern.md` "The backdrop" |
 | The HUD, the needles, the texts | pixels of 640 x 480 | vectors and traced glyphs at the window's resolution | `render-modern.md` "The overlay" |
 | The mirrors | drawn, in the frame's pixels | drawn at the window's resolution | `render-modern.md` "The overlay", `scene.md` "The mirrors" |
-| The outside view | the numpad, in steps | the numpad followed evenly at each refresh, the mouse and touch too | `scene.md` "The numpad's steps followed" (a held key's speed even within 13 % at 144 Hz, 17 % at 60 Hz), "The outside view by the mouse and touch" |
+| The outside view | the numpad, in steps | the numpad followed evenly at each refresh, the mouse and touch too | `scene.md` "The numpad's steps followed" (a held key's speed even within 1 % in the window at 60 Hz, measured 2026-12-25), "Without a numpad", "The outside view by the mouse and touch" |
 | The sound | 11,025 Hz, 8 bits, buffers of 372 ms | the device's rate, floating point, 40 ms ahead | `audio.md` "The original style", "The modern style" |
 | The system | Windows of its time | Windows 11, 64 bits, no emulator and no change of the game's files | `build.md` "The package" |
 | The joystick | the system's first | the same controls through SDL, pulled out and back in during a flight | `platform.md` "The joystick" (tried with one stick) |
@@ -65,6 +65,14 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
   both have the same scale: classic flat's picture at the window's height, in its middle.
 - The brake parachute has no sound (`snd08.snd` is not in SCE 1.5) and the sound is the same in every view
   (`audio.md`), so nothing more is heard outside than in the cockpit.
+- A story comes before the single fine shots (Marek, 2026-12-25): what is fired or hit has to be led up to, and other
+  aircraft than the Su-27 are to be seen. `T_DSHIP` has all of it in one flight, by its own views: the A-50 destroyed at
+  7:26, the ships hit from 8:32 to 8:55, MiG-27 from 10:52 (one by the player's missile 12:11, one by the gun 12:42),
+  the landing at 24:14 with both brake parachutes. Nothing is fired at the player in it, so no lock or launch warning
+  sounds. Its own views change often (at 7:04 or 11:43, say), which is a cut inside a shot: a shot goes between two of
+  them or has a view of its own (`f1` first, then `f2`).
+- Not to be used: `AIRSHOW2`'s touch-and-go at 2:43 (the gear comes down only as the aircraft touches and its tail
+  hangs at the runway: so in the flight itself), which looks like a fault.
 - The top mirror is seen in F1 only with the view turned up a step (`num8`); the side ones straight ahead too.
 
 ## The encoder

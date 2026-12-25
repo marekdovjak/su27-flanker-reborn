@@ -41,6 +41,8 @@ constexpr uint16_t kScanF12 = 0x58; // F12's place (set 1): the program's key, n
 constexpr uint16_t kScanPrintScreen = platform::kScanCodeExtended | 0x37;
 constexpr uint16_t kScanLeftShift = 0x2A;
 constexpr uint16_t kScanRightShift = 0x36;
+constexpr uint16_t kScanCtrl = 0x1D;
+constexpr uint16_t kScanRightCtrl = platform::kScanCodeExtended | 0x1D;
 // --press's name of the report key (the window's own, not a key of the trace's names).
 constexpr std::string_view kPressReportName = "prtscn";
 // How long --press holds a key given in seconds without its own time.
@@ -731,6 +733,8 @@ int runWindowFlight(const Options& options)
     scene::OutsideFollow follow;
     follow.setEaseMs(settings.outsideEase);
     scene::CameraKeysHeld cameraKeys;
+    std::array<bool, 2> ctrlHeld{};
+    const auto zoomKey = [](uint16_t place) { return place == 0x37 || place == 0x135; };
     const auto cameraKeysEven = [&]()
     {
         const scene::FrameSnapshot& latest = pictures.snapshot();
@@ -754,6 +758,31 @@ int runWindowFlight(const Options& options)
             }
         }
         giveKey(place, pressed);
+        // Without a numpad: the cursor's keys and the radar zoom's move the camera too (the modern picture), beside
+        // what they do in the game. The cursor's turn the view by one step themselves, in a mission, in the original's
+        // way; the rest is given here. With Ctrl they trim the aircraft.
+        if (place == kScanCtrl || place == kScanRightCtrl)
+        {
+            ctrlHeld[place == kScanRightCtrl ? 1 : 0] = pressed;
+        }
+        const uint16_t standsFor = scene::CameraKeysHeld::standsFor(place);
+        if (standsFor == 0)
+        {
+            return;
+        }
+        if (!pressed)
+        {
+            cameraKeys.released(place);
+        }
+        else if (!cameraKeys.held(place) && !ctrlHeld[0] && !ctrlHeld[1])
+        {
+            cameraKeys.pressed(place);
+            const bool turnsItself = !zoomKey(standsFor) && options.play.empty();
+            if (!repeat && !turnsItself && cameraKeysEven())
+            {
+                giveKey(standsFor, true);
+            }
+        }
     };
     scene::TouchGestures touches;
     bool dragging = false; // the left or right button held since it was pressed in the window
@@ -903,6 +932,7 @@ int runWindowFlight(const Options& options)
                 dragging = false;
                 touches.clear();
                 cameraKeys.clear();
+                ctrlHeld = {};
                 if (pauseWhenLeft && !clock.paused)
                 {
                     clock.pause();
@@ -1041,7 +1071,11 @@ int runWindowFlight(const Options& options)
         {
             first = false;
             std::array<scene::CameraKeysHeld::Again, scene::CameraKeysHeld::kKeys> again{};
-            const size_t againKeys = cameraKeys.frame(refreshUs, cameraKeysEven(), again);
+            // None with a key that takes another view in this frame: it would reach that view.
+            const bool viewChosen =
+                std::any_of(keys.begin(), keys.end(), [](uint8_t code)
+                            { return (code >= sim::kKeyF1 && code <= sim::kKeyF10) || code == sim::kKeyF11; });
+            const size_t againKeys = cameraKeys.frame(refreshUs, cameraKeysEven() && !viewChosen, again);
             for (size_t i = 0; i < againKeys; ++i)
             {
                 for (uint32_t n = 0; n < again[i].times; ++n)
@@ -1112,8 +1146,11 @@ int runWindowFlight(const Options& options)
         if (mode == Mode::Modern && pictures.snapshot().viewDrawn)
         {
             const scene::FrameSnapshot& latest = pictures.snapshot();
+            const scene::OutsideLag ahead =
+                cameraKeysEven() ? cameraKeys.ahead(refreshUs, world.keys.modifiers, latest.camera.outside)
+                                 : scene::OutsideLag{};
             lag = follow.follow(static_cast<uint32_t>(latest.view), latest.camera.subject.id, latest.camera.outside,
-                                sinceRefreshUs);
+                                sinceRefreshUs, ahead);
         }
         else
         {

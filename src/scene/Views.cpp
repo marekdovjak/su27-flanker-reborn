@@ -997,7 +997,7 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
 {
     OutsideViewState& state = *objectView(view);
     const uint16_t mods = world.keys.modifiers;
-    const bool faster = (mods & kModNotShift) != 0;
+    const bool faster = (mods & kOutsideFasterModifiers) != 0;
     // A ship's camera place moves only while the object is a ship.
     const bool onShip = state.object.get() != nullptr && (state.object.get()->flags & kFlagShip) != 0;
     const auto movePlace = [onShip](int16_t& part, int16_t by)
@@ -1021,7 +1021,7 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
         goneClock = 0;
         break;
     case sim::kKeyNumStar:
-        state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, int32_t{0x3333}), 14));
+        state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, kOutsideNearer), 14));
         break;
     case sim::kKeyF9:
         nextOutsideTarget(world, state.object.get());
@@ -1030,20 +1030,20 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
         state.object.set(nullptr);
         break;
     case sim::kKeyNum8:
-        state.pitch = x86::add(state.pitch, faster ? int16_t{0x111} : int16_t{0x44});
+        state.pitch = x86::add(state.pitch, faster ? kOutsideRaiseStepFaster : kOutsideRaiseStep);
         if (state.pitch > 0x1000)
         {
             state.pitch = 0x1000;
         }
         break;
     case sim::kKeyNum4:
-        state.heading = x86::add(state.heading, faster ? int16_t{0x200} : int16_t{0x80});
+        state.heading = x86::add(state.heading, faster ? kOutsideTurnStepFaster : kOutsideTurnStep);
         break;
     case sim::kKeyNum6:
-        state.heading = x86::sub(state.heading, faster ? int16_t{0x200} : int16_t{0x80});
+        state.heading = x86::sub(state.heading, faster ? kOutsideTurnStepFaster : kOutsideTurnStep);
         break;
     case sim::kKeyNum2:
-        state.pitch = x86::sub(state.pitch, faster ? int16_t{0x111} : int16_t{0x44});
+        state.pitch = x86::sub(state.pitch, faster ? kOutsideRaiseStepFaster : kOutsideRaiseStep);
         if (state.pitch < -0x1000)
         {
             state.pitch = -0x1000;
@@ -1068,7 +1068,7 @@ void Views::outsideCommand(sim::World& world, ViewKind view, uint8_t key)
         }
         break;
     case sim::kKeyNumSlash:
-        state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, int32_t{0x5000}), 14));
+        state.distance = static_cast<int16_t>(x86::sar(x86::mul(int32_t{state.distance}, kOutsideFarther), 14));
         break;
     default:
         return;
