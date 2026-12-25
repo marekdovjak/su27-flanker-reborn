@@ -124,6 +124,58 @@ Game* game()
 
 } // namespace
 
+TEST_CASE("objects: the sides' markings painted in one colour each, nothing else changed")
+{
+    if (kGameDir == nullptr)
+    {
+        MESSAGE("REBORN_GAME_DIR not set: skipped");
+        return;
+    }
+    // Its own copy of the models: the others' tests keep the flags.
+    auto g = std::make_unique<Game>();
+    std::vector<uint8_t> scratch(2 * 0x10000);
+    g->result = sim::loadGameData(g->folder, g->data, scratch);
+    g->arena.resize(4 * 1024 * 1024);
+    REQUIRE(scene::loadObjectModels(g->folder, g->data, g->arena, g->models).error == scene::ObjectModelsError::None);
+    const std::vector<uint8_t> before = g->arena;
+    constexpr uint8_t kOwn = 1;
+    CHECK(scene::paintSideMarks(g->arena, g->data.tables, kOwn, g->models) != 0);
+
+    // Every face of a side's markings: the original's blue for the own side, its red for the others.
+    std::vector<bool> mayChange(g->arena.size());
+    size_t faces = 0;
+    for (const auto& kinds : g->data.tables.sideKinds)
+    {
+        for (size_t side = 0; side < kinds.size(); ++side)
+        {
+            const data::ModelShape* shape =
+                kinds[side] > 0 ? g->models.shape(static_cast<uint32_t>(kinds[side])) : nullptr;
+            if (shape == nullptr)
+            {
+                continue;
+            }
+            const auto start = static_cast<size_t>(shape->bytesFrom(data::kModelOffsetBase).data() - g->arena.data());
+            for (int32_t i = 0; i < shape->faceCount(); ++i)
+            {
+                const data::ModelFace face = shape->face(i);
+                REQUIRE(face.kind() == data::ModelFaceKind::Polygon);
+                CHECK(face.polygon().colour == (side == kOwn ? 0x4E01 : 0x4E04));
+                CHECK(face.polygon().backColour == data::kModelColourNone);
+                mayChange[start + face.place() + 5] = true;
+                mayChange[start + face.place() + 6] = true;
+                ++faces;
+            }
+        }
+    }
+    CHECK(faces != 0);
+    size_t others = 0;
+    for (size_t i = 0; i < before.size(); ++i)
+    {
+        others += before[i] != g->arena[i] && !mayChange[i] ? 1 : 0;
+    }
+    CHECK(others == 0);
+}
+
 TEST_CASE("modern objects: every model of SHPLIB.LBB builds into meshes")
 {
     Game* g = game();

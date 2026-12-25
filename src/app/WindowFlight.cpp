@@ -475,6 +475,10 @@ int runWindowFlight(const Options& options)
                         : settings.mirrors == data::MirrorsSetting::Game ? sim::MirrorsUse::Game
                                                                          : sim::MirrorsUse::On;
     }
+    if (options.sideMarks.empty())
+    {
+        setup.sideColours = settings.sideMarks == data::SideMarksSetting::Colours;
+    }
     setup.joystickUse = settings.joystick == data::JoystickSetting::Off    ? sim::JoystickUse::Off
                         : settings.joystick == data::JoystickSetting::Game ? sim::JoystickUse::Game
                                                                            : sim::JoystickUse::On;

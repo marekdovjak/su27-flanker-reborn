@@ -2,11 +2,18 @@
 
 #include "data/FileLookup.h"
 
+#include <cstddef>
+
 namespace reborn::scene
 {
 
 namespace
 {
+// The markings' two colours, as the original's own flags write their blue and red: lit (bit 14), the brightness 14,
+// the ramps 1 and 4 (models.md "The faces").
+constexpr uint16_t kOwnSideColour = 0x4E01;
+constexpr uint16_t kOtherSideColour = 0x4E04;
+
 // A data file found as the original's loader finds it: a library's file read into `into`, or the game folder's.
 bool fetch(const data::FileLookup& lookup, sim::GameFiles& files, std::string_view name, std::span<uint8_t> into,
            std::span<const uint8_t>& bytes, bool& damaged)
@@ -18,8 +25,8 @@ bool fetch(const data::FileLookup& lookup, sim::GameFiles& files, std::string_vi
         bytes = files.file(name);
         return !bytes.empty();
     }
-    if (found.entry.size > into.size() || found.library->read(found.entry, into.first(found.entry.size)) !=
-                                              data::LibraryRead::Ok)
+    if (found.entry.size > into.size() ||
+        found.library->read(found.entry, into.first(found.entry.size)) != data::LibraryRead::Ok)
     {
         damaged = true;
         return false;
@@ -125,8 +132,8 @@ ObjectModelsResult loadObjectModels(sim::GameFiles& files, const sim::GameData& 
         return result;
     }
     // The models fill the arena from its start, short of the list at its end.
-    const size_t room = list.data() == arena.data() + (arena.size() - list.size()) ? arena.size() - list.size()
-                                                                                     : arena.size();
+    const size_t room =
+        list.data() == arena.data() + (arena.size() - list.size()) ? arena.size() - list.size() : arena.size();
     std::array<std::span<const uint8_t>, data::kObjectKinds> bytes{};
     ArenaShapes shapes(lookup, files, arena.first(room), bytes);
     const data::ObjectKindsResult kinds = data::readObjectKinds(list, shapes, out.kinds);
@@ -158,6 +165,57 @@ ObjectModelsResult loadObjectModels(sim::GameFiles& files, const sim::GameData& 
         }
     }
     return result;
+}
+
+size_t paintSideMarks(std::span<uint8_t> arena, const data::SimTables& tables, uint8_t ownSide,
+                      const ObjectModels& models)
+{
+    size_t painted = 0;
+    for (const std::array<int16_t, 8>& kinds : tables.sideKinds)
+    {
+        for (size_t side = 0; side < kinds.size(); ++side)
+        {
+            const data::ModelShape* shape =
+                kinds[side] > 0 ? models.shape(static_cast<uint32_t>(kinds[side])) : nullptr;
+            const std::span<const uint8_t> file =
+                shape != nullptr ? shape->bytesFrom(data::kModelOffsetBase) : std::span<const uint8_t>{};
+            if (file.empty() || file.data() < arena.data() || file.data() >= arena.data() + arena.size())
+            {
+                continue;
+            }
+            const size_t start = static_cast<size_t>(file.data() - arena.data());
+            const uint16_t colour = side == ownSide ? kOwnSideColour : kOtherSideColour;
+            const auto paint = [&](size_t place)
+            {
+                const size_t at = start + place;
+                if (at + 1 < arena.size() && (arena[at] & arena[at + 1]) != 0xFF) // kModelColourNone: not drawn
+                {
+                    arena[at] = static_cast<uint8_t>(colour & 0xFF);
+                    arena[at + 1] = static_cast<uint8_t>(colour >> 8);
+                }
+            };
+            for (int32_t i = 0; i < shape->faceCount(); ++i)
+            {
+                const data::ModelFace face = shape->face(i);
+                switch (face.kind())
+                {
+                case data::ModelFaceKind::Line:
+                case data::ModelFaceKind::Loop:
+                    paint(face.place() + offsetof(data::ModelLineRecord, colour));
+                    break;
+                case data::ModelFaceKind::Polygon:
+                case data::ModelFaceKind::Detail:
+                    paint(face.place() + offsetof(data::ModelPolygonRecord, colour));
+                    paint(face.place() + offsetof(data::ModelPolygonRecord, backColour));
+                    break;
+                default:
+                    break; // no marking of SCE 1.5 has another
+                }
+            }
+            ++painted;
+        }
+    }
+    return painted;
 }
 
 } // namespace reborn::scene

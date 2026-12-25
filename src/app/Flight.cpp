@@ -109,6 +109,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     {
         sim::mirrorsUseOf(options.mirrors, setup.mirrors);
     }
+    setup.sideColours = options.sideMarks == "colours";
     setup.joystickCalibrationPath = files.joystickCalibrationPath;
     setup.joystickCalibration = files.joystickCalibration;
     setup.clockPath = options.clockFrom;

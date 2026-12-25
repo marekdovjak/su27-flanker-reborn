@@ -376,6 +376,24 @@ bool mirrorsSettingOf(std::string_view name, MirrorsSetting& mirrors)
     return false;
 }
 
+std::string_view sideMarksSettingName(SideMarksSetting marks)
+{
+    return marks == SideMarksSetting::Colours ? "colours" : "flags";
+}
+
+bool sideMarksSettingOf(std::string_view name, SideMarksSetting& marks)
+{
+    for (const SideMarksSetting value : {SideMarksSetting::Flags, SideMarksSetting::Colours})
+    {
+        if (sameWord(name, sideMarksSettingName(value)))
+        {
+            marks = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool joystickSettingOf(std::string_view name, JoystickSetting& joystick)
 {
     for (const JoystickSetting value : {JoystickSetting::Off, JoystickSetting::Game, JoystickSetting::On})
@@ -603,6 +621,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "classic-size takes height or whole");
             }
         }
+        else if (sameWord(name, "side-marks"))
+        {
+            if (!sideMarksSettingOf(value, settings.sideMarks))
+            {
+                problem(lineNumber, "side-marks takes flags or colours");
+            }
+        }
         else if (sameWord(name, "mirrors"))
         {
             if (!mirrorsSettingOf(value, settings.mirrors))
@@ -791,7 +816,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 30> kSettingLines = {{
+constexpr std::array<SettingLine, 31> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -815,6 +840,9 @@ constexpr std::array<SettingLine, 30> kSettingLines = {{
      "original's\n# 640 x 480 as many of the window's; bars above and below).\n"},
     {"mirrors", "\n# The cockpit's rear-view mirrors (the original's, seen with the cockpit turned up or to the sides "
                 "by the\n# numpad): off, game (when the game's su27.ini says so, as the original) or on.\n"},
+    {"side-marks",
+     "\n# The sides' markings on the aircraft and the units: flags (the original's) or colours (the own side "
+     "blue, the\n# others red).\n"},
     {"sound", "\n# The sound: off, original (the original's: 11 kHz, 8 bits, its mixer) or modern (the same sounds "
               "smooth at the\n# device's rate). Ctrl+S in a flight cycles it: on with the engine, without it, off.\n"},
     {"sound-volume", "\n# The sound's volume in %, 0 to 100.\n"},
@@ -952,6 +980,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "classic-size")
     {
         text.add(classicSizeSettingName(settings.classicSize));
+    }
+    else if (name == "side-marks")
+    {
+        text.add(sideMarksSettingName(settings.sideMarks));
     }
     else if (name == "mirrors")
     {

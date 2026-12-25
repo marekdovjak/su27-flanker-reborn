@@ -115,6 +115,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             options.mirrors = use;
         }
+        else if (argument == "--side-marks")
+        {
+            std::string_view marks;
+            if (!value(marks))
+            {
+                return false;
+            }
+            if (marks != "flags" && marks != "colours")
+            {
+                error = "--side-marks takes flags or colours: " + std::string(marks);
+                return false;
+            }
+            options.sideMarks = marks;
+        }
         else if (argument == "--look")
         {
             std::string_view look;
@@ -745,6 +759,8 @@ const char* usage()
            "  --irregular-pictures <seed>  pictures that move no step put between the frames, by chance\n"
            "  --mirrors <use>   the cockpit's rear-view mirrors: off, game (as su27.ini says) or on; default: the\n"
            "                    settings' mirrors in the window, the game's without it\n"
+           "  --side-marks <how>  the sides' markings on the aircraft and the units: flags, or colours (the own side\n"
+           "                    blue, the others red); default: the settings' in the window, flags without it\n"
            "  --pictures <folder>  the world's pictures (the sky, the sun, the ground) written as frames there\n"
            "  --picture-steps <manifest>  the steps whose pictures are written: a frames' manifest (step <n> lines)\n"
            "  --view <view>     with a flight: the view chosen at the first step: outside (the key F2), tower (F3),\n"
