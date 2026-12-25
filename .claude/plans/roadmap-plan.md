@@ -1549,8 +1549,9 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
 4. **The package**. **Done** (2026-12-25): `tools/package.sh` makes the zip (`reborn.exe` alone: SDL3 is linked in, no
    `SDL3.dll`; the readme, the licences) (`build.md` "The package").
 5. **Checked**: the zip unpacked on a clean Windows 11 (Windows Sandbox) with Marek's game, a demo and a New missions
-   track played, a mission flown, F12, the joystick; the whole gate on the build the zip holds. Docs: `app.md`,
-   `build.md`.
+   track played, a mission flown, F12; the whole gate on the build the zip holds. The joystick is not tried again
+   (Marek, 2026-12-25, away from it): his stick worked on 2026-12-23, and the joystick's tests run in the gate. Docs:
+   `app.md`, `build.md`.
 
 Done when Marek takes the zip as the first version.
 
