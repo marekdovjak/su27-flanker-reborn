@@ -399,20 +399,36 @@ bool ModernObjects::inView(const ModernCamera& camera, const Vec3& centre, float
              outside(camera.tangentY(0.0f), c.y, false));
 }
 
-bool ModernObjects::inOriginalView(const ModernCamera& camera, const Vec3& centre, float radius)
+namespace
 {
-    // The original scales its camera's space so that the wider of the view's half tangents, across and up, is 1 and
-    // the narrower the depth's scale: an object is in view while its depth is above minus its radius and its scaled
-    // distance across and up is below three radii past the depth (render-modern.md "The objects").
-    const Vec3 c = camera.toCamera(centre);
+// The view's half tangents across and up, each its wider side's: the original's camera space is scaled so that the
+// wider of the two is 1 and the depth by the narrower (render-modern.md "The objects").
+struct HalfTangents
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+HalfTangents halfTangents(const ModernCamera& camera)
+{
     const auto wider = [](float a, float b)
     {
         a = a < 0.0f ? -a : a;
         b = b < 0.0f ? -b : b;
         return a > b ? a : b;
     };
-    const float tx = wider(camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width)));
-    const float ty = wider(camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height)));
+    return {wider(camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width))),
+            wider(camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height)))};
+}
+} // namespace
+
+bool ModernObjects::inOriginalView(const ModernCamera& camera, const Vec3& centre, float radius)
+{
+    // The original scales its camera's space so that the wider of the view's half tangents, across and up, is 1 and
+    // the narrower the depth's scale: an object is in view while its depth is above minus its radius and its scaled
+    // distance across and up is below three radii past the depth (render-modern.md "The objects").
+    const Vec3 c = camera.toCamera(centre);
+    const auto [tx, ty] = halfTangents(camera);
     if (!(tx > 0.0f) || !(ty > 0.0f))
     {
         return false;
@@ -781,8 +797,12 @@ void ModernObjects::plume(const scene::DrawnPlume& p, float steps, const Vec3* s
     age = age < 0.0f ? 0.0f : age;
     float size = static_cast<float>(p.size);
     Vec3 at = source != nullptr ? *source : camera.relative(p.position);
-    const float reach = size * 256.0f * static_cast<float>(settings_.distance == 0 ? 1u : settings_.distance);
-    if (dot(at, at) > reach * reach)
+    // The original's reach: 256 times the size by the depth in its scaled camera space, not by the straight way (its
+    // depth's scale below 1, so a plume farther than 256 sizes is still drawn), here times the objects' multiplier.
+    const HalfTangents half = halfTangents(camera);
+    const float depthScale = half.x < half.y ? half.x : half.y;
+    const float reach = (size + 1.0f) * 256.0f * static_cast<float>(settings_.distance == 0 ? 1u : settings_.distance);
+    if (!(dot(camera.axes[2], at) * depthScale < reach))
     {
         return;
     }
@@ -899,14 +919,7 @@ int32_t ModernObjects::originalSphereSeen(const ModernCamera& camera, const Vec3
     // The original's camera space scaled so that the wider of the view's half tangents is 1 and the depth by the
     // narrower (inOriginalView); the sphere's radius not scaled.
     const Vec3 c = camera.toCamera(centre);
-    const auto wider = [](float a, float b)
-    {
-        a = a < 0.0f ? -a : a;
-        b = b < 0.0f ? -b : b;
-        return a > b ? a : b;
-    };
-    const float tx = wider(camera.tangentX(0.0f), camera.tangentX(static_cast<float>(camera.width)));
-    const float ty = wider(camera.tangentY(0.0f), camera.tangentY(static_cast<float>(camera.height)));
+    const auto [tx, ty] = halfTangents(camera);
     if (!(tx > 0.0f) || !(ty > 0.0f))
     {
         return -1;
