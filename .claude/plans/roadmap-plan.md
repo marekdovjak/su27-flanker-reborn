@@ -1544,9 +1544,8 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
    M9's menu; the game folder's check (`data.md`) said in a message box, not only in the log.
 3. **The classic picture filling the screen's height**. **Done** (2026-12-25): the setting `classic-size` (`height` the
    default, `whole` as before), scaled sharply in two passes (`render-classic.md` "The frame presenter").
-4. **The package**: a zip made by one script from the Release build: `reborn.exe`, `SDL3.dll`, a short readme (what
-   the player needs, how to start, the keys, `reborn.ini`, F12, what is not there yet), the licence and the
-   third-party notices (SDL3). The C runtime is linked in (`CMakeLists.txt`), so no redistributable.
+4. **The package**. **Done** (2026-12-25): `tools/package.sh` makes the zip (`reborn.exe` alone: SDL3 is linked in, no
+   `SDL3.dll`; the readme, the licences) (`build.md` "The package").
 5. **Checked**: the zip unpacked on a clean Windows 11 (Windows Sandbox) with Marek's game, a demo and a New missions
    track played, a mission flown, F12, the joystick; the whole gate on the build the zip holds. Docs: `app.md`,
    `build.md`.

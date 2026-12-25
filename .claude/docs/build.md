@@ -72,6 +72,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `vs/` — the solution `vs/Su27FlankerReborn.slnx`, a project per target (generated), `vs/Reborn.props` (written by
   hand), `vs/local.props.example`.
 - `tools/check.sh` — the local check: every build and test of the development machine in one run.
+- `tools/package.sh` — the package for a player on Windows ("The package"); `tools/package/README.txt` — its
+  `README.txt`.
 - `tools/check-linux.sh` — the portable libraries and their tests built and run on Linux with GCC or Clang.
 - `tools/check-mac.sh` — the same on a Mac over SSH with Apple Clang.
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
@@ -302,6 +304,27 @@ the `PATH`, else symbian-platform's (`~/symbian/sdk/bin/clang++`, which also bui
 host's target); the build folder is `~/reborn-build/linux-<compiler>`, off `/mnt/c`, configured anew when another
 checkout (the main one, a worktree) configured it; the environment's `REBORN_GAME_DIR` and `REBORN_TRACES_DIR` go to
 CMake (empty: the tests that need them are skipped).
+
+## The package
+
+`tools/package.sh`, from Git Bash (since 2026-12-25): what a player on Windows gets. It refuses a tree
+with changes that are not committed (`--dirty` packs it all the same), builds `reborn` with `windows-msvc-x64-release`
+and writes
+`build/package/su27-flanker-reborn-<version>-windows-x64.zip` (the version from the top `CMakeLists.txt`'s `project()`),
+one folder of the same name with four files and nothing else (checked: nothing of the game can be in it):
+
+- `reborn.exe`: SDL3 and the C and C++ run-time libraries are linked in; `dumpbin /dependents` must name only
+  libraries of Windows' own from the script's fixed list (a new one of Windows is added there by hand).
+- `README.txt` from `tools/package/README.txt` (`@VERSION@` the version; plain ASCII, at most 80 columns, checked):
+  what the player needs, the start, the keys, the settings, what is not there yet. Its facts are the
+  program's: a change of a key, a setting or the start (`app.md`) changes it too.
+- `LICENSE.txt`, the repository's; `THIRD-PARTY.txt`, the licences of what is linked in, taken from SDL3's source of
+  the build: SDL's own and those of the code inside it (HIDAPI, yuv2rgb, fdlibm, stb_image).
+  One that is not found fails it.
+
+The texts have Windows' line ends. The files are in the zip by name with one time, the exe's link time, so the same
+exe and texts give the same bytes (a new link is a new exe). The last lines name the zip, its size and its SHA-256.
+The script needs `python`, as `tools/vs/generate.py` does.
 
 ## The libraries and their rules
 
