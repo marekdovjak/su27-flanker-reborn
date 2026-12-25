@@ -147,6 +147,7 @@ int runFlightLine(bridge::Io& io, const char* line, unsigned length)
     setup.clockPath = arguments.clockFrom;
     setup.clock = clock;
     setup.irregularPictures = arguments.irregularPictures;
+    setup.mirrors = arguments.mirrors;
     setup.steps = arguments.steps;
     setup.seed = arguments.seed;
     setup.split = arguments.split;
