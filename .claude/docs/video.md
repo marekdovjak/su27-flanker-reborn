@@ -32,15 +32,12 @@ here only while its proof holds; the defaults are the settings' (`app.md` "The s
 | The sky | bands of two mixed colours | a continuous gradient of the same colours | `render-modern.md` "The backdrop" |
 | The HUD, the needles, the texts | pixels of 640 x 480 | vectors and traced glyphs at the window's resolution | `render-modern.md` "The overlay" |
 | The mirrors | drawn, in the frame's pixels | drawn at the window's resolution | `render-modern.md` "The overlay", `scene.md` "The mirrors" |
-| The outside view | the numpad, in steps | the mouse and touch too, eased at each refresh | `scene.md` "The outside view by the mouse and touch" |
+| The outside view | the numpad, in steps | the numpad followed evenly at each refresh, the mouse and touch too | `scene.md` "The numpad's steps followed" (a held key's speed even within 13 % at 144 Hz, 17 % at 60 Hz), "The outside view by the mouse and touch" |
 | The sound | 11,025 Hz, 8 bits, buffers of 372 ms | the device's rate, floating point, 40 ms ahead | `audio.md` "The original style", "The modern style" |
 | The system | Windows of its time | Windows 11, 64 bits, no emulator and no change of the game's files | `build.md` "The package" |
 | The joystick | the system's first | the same controls through SDL, pulled out and back in during a flight | `platform.md` "The joystick" (tried with one stick) |
 | The original's picture | - | classic flat and classic smooth at F12, during a flight | `verification.md` "The reference frames": classic flat's 3D world the same pixel for pixel in every reference frame |
 | Open source | - | MIT | `LICENSE` |
-
-**Planned**, true once the outside views' camera moves smoothly by the keys (`roadmap-plan.md`): the numpad turns and
-zooms the outside view smoothly in the modern picture; classic keeps the original's steps.
 
 What must be said beside it: no menu, no mission editor, no network game yet.
 

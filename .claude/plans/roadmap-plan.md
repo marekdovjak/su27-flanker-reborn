@@ -1574,7 +1574,7 @@ picture change; only then the final video rendered, **with the flight's sound**.
 1. **What is better than the original**, a list where every line is measured or checked: the resolution, the wide
    window, the smooth motion at the display's rate (the original: at most 32 pictures a second), the ground's detail and
    the view distance, antialiasing, the HUD as vectors, and the rest. In `README.md` and in the
-   video's description. **Done** (2026-12-25): `video.md`; the line of the smooth camera by the keys once it is in.
+   video's description. **Done** (2026-12-25): `video.md`.
 2. **The flight**: one of the game's demo tracks or a new one (`--record`) that shows as much of 1's list as it can,
    the smooth motion first; a shortlist with sample pictures, chosen by Marek. **The shortlist made** (2026-12-25,
    six tracks of 124, outside the repository; `video.md` "A flight shown in the video"); the choice waits for Marek.
@@ -1586,10 +1586,10 @@ picture change; only then the final video rendered, **with the flight's sound**.
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
-   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, each side says at the top what it is ("Original game" on
-   the left, "Reborn" on the right), readable on a phone. Each label belongs to its picture: the line uncovers and
-   covers it with the picture, so a side alone shows its own label only; clear of the HUD and the status line. The
-   description says that the left side is this program's classic flat, the original's picture pixel for pixel.
+   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is
+   ("Original game" on the left, "Reborn" on the right), readable on a phone, not large. Both may be seen at once and
+   need not be covered by the line as it passes; clear of the HUD and the status line. The description says that the left
+   side is this program's classic flat, the original's picture pixel for pixel.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
