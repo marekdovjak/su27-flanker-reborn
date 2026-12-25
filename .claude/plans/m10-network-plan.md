@@ -14,8 +14,7 @@ _Last updated: 2026-12-25_
 
 - **The original's protocol is the base** (recommended, Marek to confirm): over UDP, without IPX. What this program
   adds later goes into control messages the original walks past, so both stay able to play together.
-- **No server, nothing paid.** A game over the internet, outside the home network, is a question for Marek after this
-  plan: the protocol names the players by their addresses at home, so it would need a way of its own.
+- **No server, nothing paid.** The game is for one home network; over the internet not for now (Marek, 2026-12-25).
 - **The original's slips** a receiver cannot tell apart (the acknowledgements, the packets' time while a joiner is
   fed) are not copied; a flight of one player does not change by a single step.
 
