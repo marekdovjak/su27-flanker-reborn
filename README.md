@@ -9,6 +9,9 @@ known about how the original works. No code of the original program is in this r
 The same flight in two pictures: the original's own 640 x 480 look, and a modern one at your display's resolution and
 refresh rate. One key (F12) switches between them, at any moment of the flight.
 
+**[Watch the video](https://youtu.be/h3CC8qD9UbE)** (5 minutes): one mission from the take-off to the landing, the two
+pictures compared.
+
 **Status: the first version, for Windows 11.** Choose one of the original's missions and fly it, or watch one of its
 recorded flights: the player's aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground
 units and ships, the sound, a joystick.
