@@ -410,6 +410,24 @@ TEST_CASE("program settings: the outside view by the mouse, its defaults, its va
     CHECK(problems[0].reason == std::string_view("outside-turn takes 10 to 1440 degrees"));
 }
 
+TEST_CASE("program settings: a gamepad, read as one by default")
+{
+    ProgramSettings settings;
+    CHECK(settings.gamepad == GamepadSetting::On);
+    std::array<char, kMaxProgramSettingsText> out{};
+    std::array<ProgramSettingsProblem, 2> problems{};
+    size_t length = writeProgramSettings(settings, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# gamepad = on\n") == 1);
+    CHECK(readProgramSettings("gamepad = Joystick\n", settings, problems) == 0);
+    CHECK(settings.gamepad == GamepadSetting::Joystick);
+    length = writeProgramSettings(settings, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\ngamepad = joystick\n") == 1);
+    CHECK(readProgramSettings("gamepad = off\n", settings, problems) == 1);
+    CHECK(problems[0].reason == std::string_view("gamepad takes on or joystick"));
+}
+
 TEST_CASE("program settings: the controls for fingers, by the device by default")
 {
     ProgramSettings settings;

@@ -5,6 +5,7 @@
 #include "app/Files.h"
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
+#include "app/FlightGamepad.h"
 #include "app/FlightPictures.h"
 #include "app/FlightTouch.h"
 #include "app/FlightVideo.h"
@@ -14,6 +15,7 @@
 #include "app/Reports.h"
 #include "app/Seconds.h"
 #include "app/Settings.h"
+#include "app/VirtualJoystick.h"
 #include "core/Random.h"
 #include "data/TraceKeys.h"
 #include "platform/Platform.h"
@@ -454,8 +456,10 @@ int runWindowFlight(const Options& options)
     std::string capture;
     std::vector<MouseEntry> mouseScript; // --mouse
     std::vector<TouchEntry> touchScript; // its fingers at the touch controls
+    std::vector<GamepadEntry> gamepadScript;
     if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports, timedPresses) ||
-        !readMouse(options.mouse, mouseScript, touchScript) || !capturePath(options, capture))
+        !readMouse(options.mouse, mouseScript, touchScript) ||
+        !readGamepadScript(options.gamepadScript, gamepadScript) || !capturePath(options, capture))
     {
         return kExitFailed;
     }
@@ -486,7 +490,9 @@ int runWindowFlight(const Options& options)
         settings.joystickAxes[0],   settings.joystickAxes[1],   settings.joystickAxes[2],   settings.joystickAxes[3],
         settings.joystickInvert[0], settings.joystickInvert[1], settings.joystickInvert[2], settings.joystickInvert[3]};
     const bool scripted = !options.keys.empty() || !options.controlsFrom.empty() || !options.press.empty() ||
-                          !options.joystick.empty() || !options.mouse.empty();
+                          !options.joystick.empty() || !options.mouse.empty() || !options.gamepadScript.empty();
+    // A gamepad (gamepad.md): read as one beside the joysticks, unless the setting has it a joystick like any other.
+    bool gamepadRead = false;
     platform::JoystickState joystickNow;
     // The mirrors: --mirrors' (readFlightFiles), else the settings'.
     if (options.mirrors.empty())
@@ -504,7 +510,10 @@ int runWindowFlight(const Options& options)
                                                                            : sim::JoystickUse::On;
     if (settings.joystick != data::JoystickSetting::Off && !scripted && !options.hiddenWindow && options.frames != 0)
     {
-        if (!platform::startJoysticks())
+        const bool gamepads = settings.gamepad == data::GamepadSetting::On;
+        const bool started = platform::startJoysticks(gamepads);
+        gamepadRead = started && gamepads;
+        if (!started)
         {
             platform::log((std::string("No joystick: ") + platform::lastError()).c_str());
         }
@@ -550,7 +559,7 @@ int runWindowFlight(const Options& options)
         {
             const sim::JoystickReading real = setup.windowJoystickStart;
             setup.windowJoystickStart = touch.reading(&real, realJoystick);
-            setup.windowJoystick = FlightTouch::device();
+            setup.windowJoystick = virtualJoystick();
             setup.joystickUse = sim::JoystickUse::On;
         }
     }
@@ -558,6 +567,23 @@ int runWindowFlight(const Options& options)
     {
         platform::log("--mouse: touch@ needs --touch on");
         return kExitFailed;
+    }
+    // The gamepad moves the touch controls' virtual joystick, or one of its own when it is there at the start and no
+    // joystick is.
+    FlightGamepad gamepad;
+    if (gamepadRead || !gamepadScript.empty())
+    {
+        const bool flies = options.play.empty();
+        gamepad.start(flies, playerStartsInAir(files.bytes), std::move(gamepadScript),
+                      touch.on() ? &touch.stick() : nullptr);
+        if (flies && !touch.on() && gamepad.connected() && !realJoystick.present && options.joystick.empty() &&
+            options.controlsFrom.empty())
+        {
+            gamepad.flyAlone();
+            setup.windowJoystickStart = gamepad.reading(nullptr, realJoystick);
+            setup.windowJoystick = virtualJoystick();
+            setup.joystickUse = sim::JoystickUse::On;
+        }
     }
     const std::string flightName = baseName(files.path);
     FlightPictures pictures("", files.writer, flightName, files.files, files.host);
@@ -581,6 +607,11 @@ int runWindowFlight(const Options& options)
     if (touch.on())
     {
         platform::log("The touch controls are on");
+    }
+    if (gamepad.connected() && options.play.empty())
+    {
+        platform::log(run.joystickReads() ? "The gamepad flies the aircraft"
+                                          : "The gamepad flies the aircraft by the keyboard's keys");
     }
     if (realJoystick.present)
     {
@@ -735,6 +766,7 @@ int runWindowFlight(const Options& options)
             break;
         }
     };
+    JoystickWatch joystickWatch;
     sim::WindowKeys windowKeys;
     NumpadByAlt numpad;          // the numpad's keys by the others (app.md "Without a numpad")
     sim::WindowKeys pastAltKeys; // what it gives past the window's rule of the Alts: never told of one
@@ -797,7 +829,8 @@ int runWindowFlight(const Options& options)
     {
         const NumpadByAlt::Given given = pressed ? numpad.pressed(pressedPlace) : numpad.released(pressedPlace);
         const uint16_t place = given.place;
-        if (touch.key(place, pressed, ctrlHeld[0] || ctrlHeld[1]))
+        if (touch.key(place, pressed, ctrlHeld[0] || ctrlHeld[1]) ||
+            gamepad.key(place, pressed, ctrlHeld[0] || ctrlHeld[1]))
         {
             return;
         }
@@ -893,14 +926,19 @@ int runWindowFlight(const Options& options)
             ++mapClicks;
         }
     };
+    // The outside views (F2, F4, F5, F8) with the setting of the mode shown on: the camera is turned by the look.
+    const auto lookTurned = [&]()
+    {
+        return (mode == Mode::Modern ? settings.outsideMouse : settings.outsideMouseClassic) &&
+               pictures.snapshot().camera.outside.placed;
+    };
     const auto pointer = [&](const platform::Event& e)
     {
         if (touch.pointer(e))
         {
             return;
         }
-        const bool on = (mode == Mode::Modern ? settings.outsideMouse : settings.outsideMouseClassic) &&
-                        pictures.snapshot().camera.outside.placed; // the outside views (F2, F4, F5, F8)
+        const bool on = lookTurned();
         int32_t width = 0;
         int32_t height = 0;
         display.window.pixelSize(width, height);
@@ -995,6 +1033,7 @@ int runWindowFlight(const Options& options)
                 dragging = false;
                 touches.clear();
                 touch.windowLeft();
+                gamepad.windowLeft();
                 cameraKeys.clear();
                 numpad.clear();
                 ctrlHeld = {};
@@ -1090,10 +1129,33 @@ int runWindowFlight(const Options& options)
                 press(timedPresses[nextTimed].code, timedPresses[nextTimed].pressed);
             }
         }
+        const double sinceLastUs = lastRefreshUs == 0 ? 0.0 : static_cast<double>(refreshUs - lastRefreshUs);
+        if (gamepad.on())
+        {
+            const bool turned = lookTurned();
+            gamepad.refresh(frames, world, pictures.snapshot().view, turned, sinceLastUs, joystickNow.connected);
+            const scene::GamepadControls& pad = gamepad.controls();
+            if (pad.moved())
+            {
+                touch.hide();
+            }
+            if (turned && pad.turnReset())
+            {
+                look.reset();
+            }
+            if (turned && (pad.turnX() != 0.0 || pad.turnY() != 0.0))
+            {
+                look.drag(pad.turnX(), pad.turnY());
+            }
+            if (frameDue)
+            {
+                gamepad.giveKeys(world, !run.joystickReads(),
+                                 [&](uint16_t place, bool pressed) { giveKey(place, pressed, true); });
+            }
+        }
         if (touch.on())
         {
-            const uint64_t lookedAt = lastRefreshUs == 0 ? refreshUs : lastRefreshUs;
-            touch.refresh(display.window, world, pictures.snapshot().view, static_cast<double>(refreshUs - lookedAt));
+            touch.refresh(display.window, world, pictures.snapshot().view, sinceLastUs);
             if (frameDue)
             {
                 touch.script(frames);
@@ -1166,7 +1228,8 @@ int runWindowFlight(const Options& options)
             keys.clear();
             if (run.joystickReads())
             {
-                // A joystick gone keeps its last readings (until it comes back), or leaves them to the touch controls.
+                // A joystick gone keeps its last readings (until it comes back), or leaves them to the touch controls
+                // and the gamepad, which also flies in its place once it was the last one moved.
                 platform::joystickState(joystickNow);
                 sim::JoystickReading real;
                 if (joystickNow.connected)
@@ -1176,14 +1239,21 @@ int runWindowFlight(const Options& options)
                                                                                     platform::JoystickState::kMaxAxes)),
                         joystickNow.pressed, axisMap);
                 }
+                if (joystickNow.connected && joystickWatch.moved(real))
+                {
+                    touch.hide();
+                    gamepad.joystickMoved();
+                }
+                const sim::JoystickReading* const flying =
+                    joystickNow.connected && !gamepad.overJoystick() ? &real : nullptr;
+                const sim::JoystickDevice realHas = sim::joystickDeviceOf(joystickNow.axisCount, axisMap);
                 if (touch.on())
                 {
-                    if (joystickNow.connected)
-                    {
-                        touch.joystickAt(real);
-                    }
-                    run.windowJoystick(touch.reading(joystickNow.connected ? &real : nullptr,
-                                                     sim::joystickDeviceOf(joystickNow.axisCount, axisMap)));
+                    run.windowJoystick(touch.reading(flying, realHas));
+                }
+                else if (gamepad.alone() || gamepad.overJoystick())
+                {
+                    run.windowJoystick(sim::joystickRead(setup.windowJoystick, gamepad.reading(flying, realHas)));
                 }
                 else if (joystickNow.connected)
                 {
@@ -1656,6 +1726,10 @@ int runWindowFlight(const Options& options)
     if (touch.on())
     {
         platform::log(touch.summary().c_str());
+    }
+    if (gamepad.on())
+    {
+        platform::log(gamepad.summary().c_str());
     }
     if (mapClicks != 0)
     {

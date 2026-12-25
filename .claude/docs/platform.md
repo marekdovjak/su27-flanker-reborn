@@ -8,7 +8,7 @@ later), `symbian` (native, **planned** for M8). State (M5 step 2): the SDL backe
 in a window or borderless fullscreen, Alt+Enter between them), OpenGL 3.3 core or OpenGL ES 2.0 with the samples, depth
 and stencil bits and swap interval asked, every key of the PC keyboard by its place (its scan code) and a few by name, the window's keyboard
 lost and had again, the mouse (its buttons, moves and wheel) and the touch screen's fingers in the window's pixels, a clock in milliseconds and microseconds and a sleep, reading and writing a file, the user's folder, the log;
-the sound's output, one stream of samples (2026-12-21); the first joystick's axes and buttons (2026-12-23).
+the sound's output, one stream of samples (2026-12-21); the first joystick's axes and buttons (2026-12-23), the first gamepad's (2026-12-25).
 
 ## Scope
 
@@ -21,7 +21,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `audioDriver`, `audioDeviceRate`, `AudioFormat`, `AudioStream`, `GlContext`,
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
-  `stopJoysticks`, `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
+  `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
@@ -137,7 +137,7 @@ gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
 none to be had), `stopJoysticks` closes the one open and stops them (after each flight); `joystickState` gives the first joystick connected as it is after the frame's events were polled:
 opened when it comes (the first of SDL's list), closed when it goes, its name, its axes' count and the first eight
 axes (each -32768..32767: SDL scales the device's own range so), its buttons' count and the first 32 held as bits.
-The hat and a gamepad's own mapping (SDL's gamepad layer) are not used: a gamepad is read as the joystick it is.
+The hat is not used. A gamepad is a joystick here only when the gamepads are not asked for ("The gamepad").
 The program's use: `sim.md` "The joystick" makes the axes the original's readings (a quarter, 0..`0x3FFF`), the setting
 `joystick-axes` names which of them and `joystick-invert` which are turned round (`0x3FFF` less the reading: the
 device's lowest the highest, every step the same step back; `app.md` "The settings"). Turning round is the device's
@@ -151,6 +151,16 @@ buttons asked: X and Y the stick, Z the throttle (a slider), R the rudder (a twi
 (no POV asked), no more buttons. Whether one answers is tried once at the start (two readings; a throttle and a
 rudder when their first readings are not 0); the original also captured the joystick to the window then, which on
 Windows 11 freezes its readings (the shim's documentation) and which nothing here needs.
+
+## The gamepad
+
+`startJoysticks(true)` starts SDL's gamepad layer beside the joysticks: a device SDL knows as a gamepad is then given by
+`gamepadState` alone and `joystickState` passes it over. `GamepadState`: the first pad connected, its name, the two
+sticks (-32768..32767, right and down positive), the triggers (0..32767) and the buttons as bits by their places (the
+lower face button `kSouth`, whatever the pad calls it); opened when it comes, closed when it goes, as the joystick. A
+device that says it is a flight stick, a throttle or a wheel is a joystick even when SDL has a mapping for it. SDL keeps
+back the buttons pressed while the program is behind another. **Verified** with SDL's virtual devices on Windows
+(`tests/gl/GamepadTests.cpp`), with no real pad yet. The program's use: `gamepad.md`.
 
 ## The clipboard
 

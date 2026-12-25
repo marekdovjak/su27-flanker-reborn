@@ -35,6 +35,8 @@ _Last updated: 2026-12-25_
 - **Step 13 built** (2026-12-25, the design approved by Marek for now): `touch.md`; flown by a script's fingers on
   Windows, seen in the iPad's simulator, on Marek's iPad for their hands to judge (the reach, the stick's way, the
   throttle's stop, the edges' gestures). Tilting as the stick is not built; an iPhone not tried.
+- **Step 14 built** (2026-12-25): `gamepad.md`; flown by a script's pad and read by SDL's virtual one on Windows. Left:
+  a real pad on Windows, the Mac and the iPad.
 
 ## The Mac
 

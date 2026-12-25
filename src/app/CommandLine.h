@@ -22,7 +22,7 @@ struct Options
     // --packed-depth (for the tests): the modern pictures drawn with the depth packed with the stencil, 24 bits, as on
     // the drivers that have the two only together, whatever this one has.
     bool packedDepth = false;
-    bool glEs2 = false;     // --gl es2: the window's context OpenGL ES 2.0 (--gl core: desktop GL 3.3, the default)
+    bool glEs2 = false; // --gl es2: the window's context OpenGL ES 2.0 (--gl core: desktop GL 3.3, the default)
 
     // A flight, in the window or without (app.md "A flight in the window", "A flight without a window").
     std::string play;      // --play <track>: a track played
@@ -62,6 +62,9 @@ struct Options
     // --mouse <script>: the window's mouse and fingers given (kind@picture[=values],...: drag, wheel, swipe, pinch,
     // reset, touch; app.md "The command line")
     std::string mouse;
+    // --gamepad-script <script>: a gamepad's sticks, triggers and buttons given
+    // (control@picture[=values][+pictures],...; gamepad.md "A script's pad")
+    std::string gamepadScript;
 
     // The display (app.md "A flight in the window", "The settings"): above the settings file's.
     std::string renderer;      // --renderer modern|classic: the picture at the start; empty: the settings'
@@ -74,6 +77,7 @@ struct Options
     int64_t irregularRefreshes = -1;
     std::string look;        // --look smooth|flat: the modern picture's look; empty: the settings'
     std::string classicSize; // --classic-size height|whole: the classic pictures' size; empty: the settings'
+    std::string gamepad;     // --gamepad on|joystick: how a gamepad is read; empty: the settings'
     std::string touch;       // --touch auto|on|off: the controls for fingers; empty: the settings'
     std::string smooth; // --smooth off|interpolate|predict: the modern picture's smooth motion; empty: the settings'
     // The sound (app.md "The sound"): above the settings file's.

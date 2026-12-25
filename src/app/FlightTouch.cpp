@@ -1,9 +1,9 @@
 #include "app/FlightTouch.h"
 
+#include "app/VirtualJoystick.h"
 #include "data/Mission.h"
 #include "sim/Engines.h"
 #include "sim/FlightGroup.h"
-#include "sim/Keys.h"
 
 #include <charconv>
 #include <utility>
@@ -15,47 +15,12 @@ namespace
 {
 constexpr uint64_t kMouseFinger = ~uint64_t{0};
 constexpr uint64_t kScriptFinger = uint64_t{1} << 40;
-constexpr uint16_t kExtended = sim::WindowKeys::kExtended;
 
 bool readNumber(std::string_view text, int32_t& out)
 {
     const char* const end = text.data() + text.size();
     const auto [at, wrong] = std::from_chars(text.data(), end, out);
     return !text.empty() && wrong == std::errc() && at == end && out > -100000 && out < 100000;
-}
-
-// The keyboard's keys that fly, by their places.
-bool touchKeyOf(uint16_t place, scene::TouchKey& key)
-{
-    switch (place)
-    {
-    case kExtended | 0x48:
-        key = scene::TouchKey::StickUp;
-        return true;
-    case kExtended | 0x50:
-        key = scene::TouchKey::StickDown;
-        return true;
-    case kExtended | 0x4B:
-        key = scene::TouchKey::StickLeft;
-        return true;
-    case kExtended | 0x4D:
-        key = scene::TouchKey::StickRight;
-        return true;
-    case sim::kKeyZ:
-        key = scene::TouchKey::RudderLeft;
-        return true;
-    case sim::kKeyX:
-        key = scene::TouchKey::RudderRight;
-        return true;
-    case sim::kKeyNumPlus:
-        key = scene::TouchKey::ThrottleUp;
-        return true;
-    case sim::kKeyNumMinus:
-        key = scene::TouchKey::ThrottleDown;
-        return true;
-    default:
-        return false;
-    }
 }
 } // namespace
 
@@ -131,7 +96,7 @@ void FlightTouch::start(bool flies, bool inAir, bool hidden, std::vector<TouchEn
     on_ = true;
     flies_ = flies;
     hidden_ = hidden;
-    controls_.startThrottle(inAir);
+    controls_.stick().startThrottle(inAir);
     shapes_.resize(scene::TouchControls::kMostShapes);
     for (const TouchEntry& entry : script)
     {
@@ -142,52 +107,18 @@ void FlightTouch::start(bool flies, bool inAir, bool hidden, std::vector<TouchEn
     }
 }
 
-sim::JoystickDevice FlightTouch::device()
-{
-    sim::JoystickDevice all;
-    all.present = true;
-    all.throttle = true;
-    all.rudder = true;
-    return all;
-}
-
 sim::JoystickReading FlightTouch::reading(const sim::JoystickReading* real, const sim::JoystickDevice& realHas) const
 {
-    const scene::TouchReading touch = controls_.reading();
-    sim::JoystickReading r;
-    r.x = touch.x;
-    r.y = touch.y;
-    r.rudder = touch.rudder;
-    r.throttle = touch.throttle;
-    if (real != nullptr && realHas.present)
-    {
-        r.x = real->x;
-        r.y = real->y;
-        r.buttons = real->buttons;
-        r.rudder = realHas.rudder ? real->rudder : r.rudder;
-        r.throttle = realHas.throttle ? real->throttle : r.throttle;
-    }
-    return r;
+    return virtualReading(controls_.stick(), real, realHas);
 }
 
-void FlightTouch::joystickAt(const sim::JoystickReading& real)
+void FlightTouch::hide()
 {
-    if (!joystickSeen_)
+    if (on_)
     {
-        joystickSeen_ = true;
-        joystickLast_ = real;
-        return;
-    }
-    // A hand's move, not the device's tremble.
-    constexpr int32_t kMoved = data::kJoystickReadingMost / 16;
-    const auto moved = [](int16_t a, int16_t b) { return a - b > kMoved || b - a > kMoved; };
-    if (moved(real.x, joystickLast_.x) || moved(real.y, joystickLast_.y) || moved(real.rudder, joystickLast_.rudder) ||
-        moved(real.throttle, joystickLast_.throttle) || (real.buttons & ~joystickLast_.buttons) != 0)
-    {
-        joystickLast_ = real;
         controls_.hide();
+        takeActions();
     }
-    joystickLast_.buttons = real.buttons;
 }
 
 bool FlightTouch::makePainter(const render::gl::Functions& gl)
@@ -273,29 +204,9 @@ bool FlightTouch::key(uint16_t place, bool pressed, bool ctrl)
     }
     if (pressed)
     {
-        controls_.hide();
-        takeActions();
+        hide();
     }
-    scene::TouchKey axis{};
-    if (!flies_)
-    {
-        return false;
-    }
-    if (touchKeyOf(place, axis))
-    {
-        // With Ctrl they are the trims. A key let go goes on to the game too, whatever it was when it was pressed.
-        if (!pressed || !ctrl)
-        {
-            controls_.key(axis, pressed);
-        }
-        return pressed && !ctrl;
-    }
-    if (pressed && (place == (kExtended | 0x49) || place == (kExtended | 0x51)))
-    {
-        controls_.throttleDetent(place == (kExtended | 0x49));
-        return true;
-    }
-    return false;
+    return flies_ && virtualJoystickKey(controls_.stick(), place, pressed, ctrl);
 }
 
 void FlightTouch::windowLeft()

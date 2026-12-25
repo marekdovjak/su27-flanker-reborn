@@ -1,6 +1,5 @@
 #include "scene/TouchControls.h"
 
-#include "data/JoystickCalibration.h"
 #include "sim/Keys.h"
 
 #include <string_view>
@@ -35,10 +34,6 @@ constexpr double kTapUs = 300000.0;
 constexpr double kDoubleTapUs = 350000.0;
 // The view's list after the button is held so long.
 constexpr double kListUs = 400000.0;
-// The keyboard's stick: the whole way and back, the throttle's way, in seconds.
-constexpr double kKeyOut = 0.45;
-constexpr double kKeyBack = 0.2;
-constexpr double kKeyThrottle = 2.0;
 // The clock's speed from which the time button goes back to the usual one.
 constexpr uint32_t kFastest = 8;
 
@@ -128,13 +123,6 @@ double past(double v, double quiet)
     const double left = clampTo((size - quiet) / (1.0 - quiet), 0.0, 1.0);
     return v < 0.0 ? -left : left;
 }
-
-int16_t readingOf(double axis)
-{
-    const double at = data::kJoystickReadingCentre * (1.0 + clampTo(axis, -1.0, 1.0));
-    const int32_t reading = static_cast<int32_t>(at + 0.5);
-    return static_cast<int16_t>(reading > data::kJoystickReadingMost ? data::kJoystickReadingMost : reading);
-}
 } // namespace
 
 TouchControl touchControlNamed(const char* name, size_t length)
@@ -175,11 +163,6 @@ void TouchControls::setFlight(const TouchFlight& flight)
             }
         }
     }
-}
-
-void TouchControls::startThrottle(bool military)
-{
-    lever_ = military ? kStopAt : 0.0;
 }
 
 TouchControls::Popup TouchControls::popupOf(TouchControl control)
@@ -451,14 +434,11 @@ void TouchControls::released(TouchControl control)
     }
     else if (control == TouchControl::Stick)
     {
-        fingerX_ = 0.0;
-        fingerY_ = 0.0;
-        axes();
+        stick_.setFinger(0.0, 0.0);
     }
     else if (control == TouchControl::Rudder)
     {
-        fingerRudder_ = 0.0;
-        axes();
+        stick_.setFingerRudder(0.0);
     }
     else if (control == TouchControl::Throttle)
     {
@@ -609,15 +589,15 @@ void TouchControls::moveThrottle(double by)
     {
         return;
     }
-    if (by > 0.0 && lever_ <= kStopAt)
+    if (by > 0.0 && stick_.lever() <= kStopAt)
     {
-        const double toStop = (kStopAt - lever_) * way;
+        const double toStop = (kStopAt - stick_.lever()) * way;
         if (by <= toStop)
         {
-            lever_ += by / way;
+            stick_.setLever(stick_.lever() + by / way);
             return;
         }
-        lever_ = kStopAt;
+        stick_.setLever(kStopAt);
         pushed_ += by - toStop;
         if (pushed_ <= kStopPush)
         {
@@ -637,7 +617,7 @@ void TouchControls::moveThrottle(double by)
         by = pushed_;
         pushed_ = 0.0;
     }
-    lever_ = clampTo(lever_ + by / way, 0.0, 1.0);
+    stick_.setLever(stick_.lever() + by / way);
 }
 
 void TouchControls::moveHead(Finger& finger)
@@ -686,16 +666,15 @@ bool TouchControls::move(uint64_t id, double x, double y)
     {
         const TouchBox& box = layout_.box(TouchControl::Rudder);
         const double way = box.halfWide - box.halfHigh;
-        fingerRudder_ = way > 0.0 ? clampTo((x - finger->startX) / way, -1.0, 1.0) : 0.0;
-        axes();
+        stick_.setFingerRudder(way > 0.0 ? past(clampTo((x - finger->startX) / way, -1.0, 1.0), kRudderQuiet) : 0.0);
         break;
     }
     case TouchControl::Stick:
     {
         const double way = layout_.box(TouchControl::Stick).halfWide * kStickWay;
-        fingerX_ = way > 0.0 ? clampTo((x - finger->startX) / way, -1.0, 1.0) : 0.0;
-        fingerY_ = way > 0.0 ? clampTo((y - finger->startY) / way, -1.0, 1.0) : 0.0;
-        axes();
+        const auto part = [way](double by)
+        { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
+        stick_.setFinger(part(x - finger->startX), part(y - finger->startY));
         break;
     }
     case TouchControl::Head:
@@ -785,13 +764,9 @@ void TouchControls::clear()
             dropFinger(finger);
         }
     }
-    keys_ = {};
-    keyX_ = 0.0;
-    keyY_ = 0.0;
-    keyRudder_ = 0.0;
+    stick_.clear();
     popup_ = Popup::None;
     sinceTapUs_ = 1e12;
-    axes();
 }
 
 void TouchControls::advance(double us)
@@ -816,29 +791,7 @@ void TouchControls::advance(double us)
             act(TouchAction::Kind::CtrlTap, sim::kKeyE);
         }
     }
-
-    // The keyboard's stick and rudder: towards the side held, back to the middle when let go.
-    const double seconds = us / 1000000.0;
-    const auto held = [this](TouchKey key) { return keys_[static_cast<size_t>(key)]; };
-    const auto follow = [seconds](double& axis, bool less, bool more)
-    {
-        const double target = (more ? 1.0 : 0.0) - (less ? 1.0 : 0.0);
-        const double step = seconds / (target == 0.0 ? kKeyBack : kKeyOut);
-        axis = axis < target ? clampTo(axis + step, -1.0, target) : clampTo(axis - step, target, 1.0);
-    };
-    follow(keyX_, held(TouchKey::StickLeft), held(TouchKey::StickRight));
-    follow(keyY_, held(TouchKey::StickUp), held(TouchKey::StickDown));
-    follow(keyRudder_, held(TouchKey::RudderLeft), held(TouchKey::RudderRight));
-    const double throttle = (held(TouchKey::ThrottleUp) ? 1.0 : 0.0) - (held(TouchKey::ThrottleDown) ? 1.0 : 0.0);
-    lever_ = clampTo(lever_ + throttle * seconds / kKeyThrottle, 0.0, 1.0);
-    axes();
-}
-
-void TouchControls::axes()
-{
-    stickX_ = clampTo(past(fingerX_, kStickQuiet) + keyX_, -1.0, 1.0);
-    stickY_ = clampTo(past(fingerY_, kStickQuiet) + keyY_, -1.0, 1.0);
-    rudder_ = clampTo(past(fingerRudder_, kRudderQuiet) + keyRudder_, -1.0, 1.0);
+    stick_.advance(us);
 }
 
 bool TouchControls::middle(TouchControl control, double& x, double& y) const
@@ -860,30 +813,6 @@ bool TouchControls::middle(TouchControl control, double& x, double& y) const
     return true;
 }
 
-int32_t TouchControls::throttle() const
-{
-    if (lever_ <= kStopAt)
-    {
-        return static_cast<int32_t>(lever_ / kStopAt * kThrottleMilitary + 0.5);
-    }
-    const double burning = (lever_ - kStopAt) / (1.0 - kStopAt);
-    // A little past the least: a joystick's reading is coarser than the throttle's value.
-    constexpr int32_t kLeast = kThrottleAfterburner + 2;
-    return kLeast + static_cast<int32_t>(burning * (kThrottleFull - kLeast) + 0.5);
-}
-
-TouchReading TouchControls::reading() const
-{
-    TouchReading r;
-    r.x = readingOf(stickX_);
-    r.y = readingOf(stickY_);
-    r.rudder = readingOf(rudder_);
-    // The slider forward reads low: 0 the whole throttle, the most none (the default calibration's).
-    r.throttle = static_cast<int16_t>(((kThrottleFull - throttle()) * data::kJoystickReadingMost + kThrottleFull / 2) /
-                                      kThrottleFull);
-    return r;
-}
-
 void TouchControls::hide()
 {
     if (hidden_)
@@ -902,39 +831,6 @@ void TouchControls::hide()
         popup_ = Popup::None;
     }
     hidden_ = true;
-}
-
-void TouchControls::key(TouchKey key, bool pressed)
-{
-    keys_[static_cast<size_t>(key)] = pressed;
-}
-
-void TouchControls::throttleDetent(bool up)
-{
-    // The game's own detents: idle, the military power, the afterburner's least, the whole.
-    constexpr double kIdle = kStopAt * 0x333 / kThrottleMilitary;
-    constexpr double kDetents[] = {0.0, kIdle, kStopAt, kStopAt + 0.005, 1.0};
-    constexpr double kSame = 0.001;
-    if (up)
-    {
-        for (const double detent : kDetents)
-        {
-            if (detent > lever_ + kSame)
-            {
-                lever_ = detent;
-                return;
-            }
-        }
-        return;
-    }
-    for (size_t i = sizeof(kDetents) / sizeof(kDetents[0]); i-- > 0;)
-    {
-        if (kDetents[i] < lever_ - kSame)
-        {
-            lever_ = kDetents[i];
-            return;
-        }
-    }
 }
 
 // ---- the keys' times
@@ -1010,7 +906,8 @@ size_t TouchKeys::take(uint32_t step, bool still, std::span<Given> given)
             {
                 continue; // its press was dropped
             }
-            wait = !still && countsInAStep(event.place) && held->step == step;
+            const uint32_t least = event.place == sim::kKeyTab ? kLockSteps : countsInAStep(event.place) ? 1 : 0;
+            wait = !still && step - held->step < least;
         }
         if (wait)
         {

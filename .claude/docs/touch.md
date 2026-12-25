@@ -22,13 +22,16 @@ simulation (`sim.md` "The joystick"), the keys' meaning (`sim.md` "The keys"), t
 ## Key Files
 
 - `src/scene/TouchControls.h`, `src/scene/TouchControls.cpp` — the controls: which finger holds what, the lists, the
-  axes, the actions (`TouchControls`), the keys' times (`TouchKeys`). Portable, without GL.
+  actions (`TouchControls`), the keys' times (`TouchKeys`). Portable, without GL.
+- `src/scene/VirtualStick.h`, `src/scene/VirtualStick.cpp` — the virtual joystick's axes, the throttle's stop, its
+  readings; the gamepad's too (`gamepad.md`).
 - `src/scene/TouchLayout.cpp` — where each control lies (`TouchLayout`).
 - `src/scene/TouchPicture.cpp` — the shapes drawn, back to front, and the labels' words.
 - `src/scene/TouchLettering.h`, `src/scene/TouchLettering.cpp` — the labels' own lettering.
 - `src/render/touch/` — the painter: the shapes drawn by GL over the picture.
 - `src/app/FlightTouch.h`, `src/app/FlightTouch.cpp` — the controls in a window's flight: the window's area, the
-  flight's state, the joystick's readings, the keyboard and a real joystick beside them, the script.
+  flight's state, the keyboard and a real joystick beside them, the script; `src/app/VirtualJoystick.h`,
+  `src/app/VirtualJoystick.cpp` — its readings, the keyboard's keys that move it (shared with `gamepad.md`).
 - `tests/unit/scene/TouchControlsTests.cpp`, `tests/gl/TouchPainterTests.cpp` — the tests.
 
 ## When they are there
@@ -92,12 +95,13 @@ from under the finger.
 A button gives the keys of `sim.md` "The keys", through the window's key way (`sim::WindowKeys`) and past its rule of
 the Alts. Most act when the key handler meets them; the pilot's buttons (fire, lock, target, next weapon) and the wheel
 brakes count only when they are held as a step runs. A tap can be shorter than a step, so `TouchKeys` lets go of
-those only after a step ran since the press, and a second press of the same key waits for that. While the time stands
+those only after a step ran since the press (the lock's after enough of them: the radar's search takes a lock only
+at every 16th step), and a second press of the same key waits for that. While the time stands
 (the pause) it does not wait: a shot tapped in the pause is not kept for later.
 
 ## The virtual joystick
 
-`FlightSetup::windowJoystick` with all its axes and the readings of `TouchControls::reading` before each frame: the
+`FlightSetup::windowJoystick` with all its axes and the readings of `VirtualStick::reading` before each frame: the
 way of a real joystick (`app.md` "The joystick"), so its readings are in the trace's controls and a replay
 (`--controls-from`) is the same flight. A joystick in the original takes the flight's keys away (`sim.md` "The
 pilot's controls"), so a keyboard used beside the touch controls would not fly: its arrows, Z and X, the numpad's + and

@@ -126,6 +126,18 @@
     <ClCompile Include="..\..\src\app\FlightTouch.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\FlightGamepad.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\FlightGamepad.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\VirtualJoystick.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\VirtualJoystick.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\app\FlightVideo.h">
       <Filter>src\app</Filter>
     </ClInclude>

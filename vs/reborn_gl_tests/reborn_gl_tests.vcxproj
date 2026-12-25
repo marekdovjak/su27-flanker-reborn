@@ -100,6 +100,7 @@
     <ClCompile Include="..\..\tests\gl\EventTests.cpp" />
     <ClCompile Include="..\..\tests\gl\FileTests.cpp" />
     <ClCompile Include="..\..\tests\gl\TouchPainterTests.cpp" />
+    <ClCompile Include="..\..\tests\gl\GamepadTests.cpp" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />
     <None Include="..\..\tests\CMakeLists.txt" />
   </ItemGroup>

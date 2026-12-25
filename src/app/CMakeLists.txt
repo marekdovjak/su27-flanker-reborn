@@ -20,6 +20,8 @@ add_executable(reborn
   Reports.h Reports.cpp
   FlightAudio.h FlightAudio.cpp
   FlightTouch.h FlightTouch.cpp
+  FlightGamepad.h FlightGamepad.cpp
+  VirtualJoystick.h VirtualJoystick.cpp
   FlightVideo.h FlightVideo.cpp
   StartPlan.h StartPlan.cpp
   Dialogs.h Dialogs.cpp

@@ -54,11 +54,14 @@ public:
         return on_;
     }
 
-    // The virtual joystick: all its axes, and its readings under a real one's (an axis that one has is its own).
-    static sim::JoystickDevice device();
+    // The virtual joystick the fingers move, and its readings under a real one's.
+    scene::VirtualStick& stick()
+    {
+        return controls_.stick();
+    }
     sim::JoystickReading reading(const sim::JoystickReading* real, const sim::JoystickDevice& realHas) const;
-    // The real joystick's readings at a frame: moved, it hides the controls.
-    void joystickAt(const sim::JoystickReading& real);
+    // Another device in use (a joystick, a gamepad): it hides the controls.
+    void hide();
 
     bool makePainter(const render::gl::Functions& gl);
     void destroyPainter();
@@ -106,8 +109,6 @@ private:
     std::vector<scene::TouchShape> shapes_;
     std::vector<Moving> script_;
     uint32_t switches_ = 0;
-    bool joystickSeen_ = false;
-    sim::JoystickReading joystickLast_;
     uint64_t touches_ = 0;
     uint64_t keysGiven_ = 0;
 };

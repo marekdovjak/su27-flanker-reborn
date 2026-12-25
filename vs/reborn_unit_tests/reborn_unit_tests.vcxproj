@@ -298,6 +298,7 @@
     <ClCompile Include="..\..\tests\unit\scene\CockpitSidesTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\OutsideLookTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\TouchControlsTests.cpp" />
+    <ClCompile Include="..\..\tests\unit\scene\GamepadControlsTests.cpp" />
     <ClCompile Include="..\..\tests\unit\scene\OutsideLookGameTests.cpp">
       <PreprocessorDefinitions Condition="'$(RebornGameDir)'!=''">REBORN_GAME_DIR_STRING="$(RebornGameDirSlashes)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>

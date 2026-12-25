@@ -9,7 +9,7 @@ fonts and writes a capture of a page; a track played or a mission flown without 
 (M3 step 4), its pictures written as frames (M4 step 7); a flight in the window, flown with the keyboard, its
 simulation's frames paced as the original's and its picture drawn at every refresh of the display: the modern picture
 (so far the sky, the ground's bands and the sun, by the smooth motion's way), classic flat (the world, the cockpit and the HUD's basics, F1 and F2) or
-classic smooth (the original's OpenGL driver's picture, M6f), F12 cycling them; the outside view turned and zoomed by the mouse and by touch; the controls for fingers (`touch.md`); its frame times written; the program's
+classic smooth (the original's OpenGL driver's picture, M6f), F12 cycling them; the outside view turned and zoomed by the mouse and by touch; the controls for fingers (`touch.md`); the gamepad (`gamepad.md`); its frame times written; the program's
 settings file; its trace replaying headless; its sound in the original's or the modern style (2026-12-21, "The
 sound").
 
@@ -90,7 +90,7 @@ reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--s
        [--rates <player>+<world>] [--sound off|original|modern] [--sound-volume <0..100>]
        [--sound-latency <ms>] [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]
        [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>] [--video-sound <file>]]
-       [--touch auto|on|off] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
+       [--touch auto|on|off] [--gamepad on|joystick] [--gamepad-script <script>] [--mouse <script>] [--outside-<setting> <value>]     (a flight in the window)
 reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>] [--clock-from <trace>]
 reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>] [--clock-from <trace>]
        [--controls-from <trace> | --keys <script>] [--joystick <script>] [--joystick-calibration <file>]
@@ -242,6 +242,10 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
 - `--touch auto|on|off` (a flight in the window): the controls for fingers (`touch.md`), above the settings' `touch`;
   a scripted flight and a hidden window have them only with `--touch on` here; anything else, or without a flight in
   the window: exit 2.
+- `--gamepad on|joystick` (a flight in the window): a gamepad read as one or as a plain joystick, above the settings'
+  `gamepad`; anything else, or without a flight in the window: exit 2.
+- `--gamepad-script <script>` (a flight in the window): the pad's state by picture (`gamepad.md` "A script's pad"), for
+  the tests; a wrong entry: its text, exit 1; without a flight in the window: exit 2.
 - `--look smooth|flat` (a flight in the window or its modern pictures): the modern picture's look, above the
   settings' `look`; anything else: exit 2.
 - `--smooth off|interpolate|predict` (a flight in the window): the modern picture's smooth motion, above the settings'
@@ -566,7 +570,7 @@ settings' version 2: <n> values that were the defaults made comments, the defaul
 version 1 equal to a default then cannot be told from the player's own choice of it: it follows the default (choose
 it again to keep it). A line that does not read is logged with
 its number and reason and its setting keeps the default; a file that cannot be read or written is logged and the
-defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--touch`, `--look`, `--smooth`, `--outside-*`, `--mirrors`, `--side-marks`). The tests'
+defaults are used. The command line goes above it (`--renderer`, `--fullscreen`, `--classic-size`, `--touch`, `--gamepad`, `--look`, `--smooth`, `--outside-*`, `--mirrors`, `--side-marks`). The tests'
 files (`tests/tools/WindowFlight.cmake`, `ModernAgree.cmake`) say the current version, so their values are taken as
 they are.
 
@@ -596,6 +600,7 @@ they are.
 | `joystick` | `off`, `game`, `on` | `on` | whether a joystick connected flies the aircraft: never, when the game's `su27.ini` says so (the original's option, the original's style), or whenever one is (the default: a player who plugs one in flies with it; `decisions.md` "Waiting for Marek") ("The joystick") |
 | `joystick-axes` | four of 0 to 7 or `none` | `0 1 2 3` | the device's axes that are the stick across (x) and along (y), the throttle and the rudder; without the stick's two the joystick is not used |
 | `joystick-invert` | `none`, or any of `x`, `y`, `throttle`, `rudder` | `none` | which of those four are turned round on this device (a throttle whose lever back reads high, a stick the wrong way): the device's lowest the original's highest reading; the window's trace holds the readings turned, so its replay is the same |
+| `gamepad` | `on`, `joystick` | `on` | a gamepad connected flies the aircraft with the layout of `gamepad.md`, or is read as a joystick like any other (`joystick-axes`); never with `joystick` = `off` |
 | `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad and an iPhone alone, everywhere or never; not in a scripted flight or a hidden window |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
@@ -603,15 +608,16 @@ they are.
 
 ### The joystick
 
-A flight in the window not scripted (no `--keys`, `--controls-from`, `--press`, `--mouse`, `--joystick`: a script is
-the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--frames 0`) and the setting `joystick` not
+A flight in the window not scripted (no `--keys`, `--controls-from`, `--press`, `--mouse`, `--joystick`, `--gamepad-script`: a script
+is the pilot), shown (not `--hidden-window`: the tests'), with pictures (not `--frames 0`) and the setting `joystick` not
 `off`: the platform's joysticks started and the first one read (`platform.md` "The joystick"); its axes by
 `joystick-axes` made the original's readings (`sim.md` "The joystick"), turned round by `joystick-invert`, its calibration `--joystick-calibration`'s,
 else the user's folder's `joywin.ini`, else the default. Logged: "The joystick: <name>, <n> axes, <n> buttons" (and
 whether it is not used for want of the stick's two axes, the calibration's path), then whether it flies the aircraft
 by the setting and `su27.ini`. Before each frame its readings go to the flight (`FlightRun::windowJoystick`) and into
 the trace's controls; a joystick gone keeps its last readings until it is back (with the touch controls on, its axes
-are theirs meanwhile, and so are the axes it has not: `touch.md` "The virtual joystick"). Ctrl+C centres it where it is. Tried
+are theirs meanwhile, and so are the axes it has not: `touch.md` "The virtual joystick"). A gamepad is read beside it
+and flies by its own layout (`gamepad.md`). Ctrl+C centres it where it is. Tried
 with a real device: `platform.md` "The joystick".
 
 ### The sound
@@ -787,7 +793,7 @@ file); a flight's command line: `app-play-no-game`, `app-trace-no-flight`, `app-
 `app-play-seed` (a track with `--seed`), `app-play-clock` (a track with `--clock-from` passes the command line), `app-split-range`, `app-clock-and-split` (`--clock-from` with `--split` passes it), `app-keys-and-controls`,
 `app-pictures-no-steps`, `app-pictures-no-flight`, `app-view-flight` (a view other than `outside` with a flight),
 `app-window-clock` (`--clock-from` in the window), `app-press-headless`, `app-press-no-flight`, `app-gl-wrong` (`--gl`
-other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-touch-wrong`, `app-touch-headless`, `app-display-clock-range`, `app-renderer-headless`,
+other than `es2` or `core`), `app-renderer-wrong`, `app-classic-size-wrong`, `app-touch-wrong`, `app-touch-headless`, `app-gamepad-wrong`, `app-gamepad-headless`, `app-display-clock-range`, `app-renderer-headless`,
 `app-renderer-no-flight` (the display's options without a flight in the window), `app-size-wrong` (a size out of
 range), `app-size-headless`, `app-irregular-refreshes-no-clock`, the video's: `app-video-no-clock`, `app-video-no-end` (nothing
 between its times), `app-video-sound-alone` (its options without `--video`), the sound's options: `app-sound-wrong`,
@@ -834,6 +840,8 @@ the window). The GL layer's own tests in a hidden window: `gl`, `gl-es2`, `gl-no
   the headless one the same (the fast time's frames among them).
 - `app-window-touch` (`T_FTOFF.MIS` flown by a script's fingers with `--touch on`: `touch.md` "The tests"): the
   window's trace replayed headless from its own controls the same.
+- `app-window-gamepad`, `app-window-gamepad-later` (`T_FTOFF.MIS` and `T_FREEF.MIS` flown by a script's pad:
+  `gamepad.md` "The tests"): the same.
 - `app-window-report` (`T_FTOFF.MIS`, 40 frames, the report key four times by `--press`: `prtscn` in the modern
   picture and in classic flat, F2 between, Shift+F12 once by `leftshift` held over `f12`): four reports, each read
   back by `reborn_capture_check --report` (its own PNG reader: the CRCs, the stored blocks, Adler-32; the modern

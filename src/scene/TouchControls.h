@@ -5,6 +5,7 @@
 #pragma once
 
 #include "scene/Views.h"
+#include "scene/VirtualStick.h"
 
 #include <array>
 #include <cstddef>
@@ -183,29 +184,6 @@ struct TouchAction
     bool operator==(const TouchAction&) const = default;
 };
 
-// The virtual joystick's readings, as sim::JoystickReading's axes.
-struct TouchReading
-{
-    int16_t x = 0;
-    int16_t y = 0;
-    int16_t rudder = 0;
-    int16_t throttle = 0;
-};
-
-// The keyboard's keys that fly, for a flight whose controls the virtual joystick reads.
-enum class TouchKey : uint8_t
-{
-    StickLeft,
-    StickRight,
-    StickUp, // the nose down
-    StickDown,
-    RudderLeft,
-    RudderRight,
-    ThrottleUp,
-    ThrottleDown,
-    Count
-};
-
 // A shape to draw: a box with rounded corners, turned by (alongX, alongY), its border inside its edge, in pixels.
 struct TouchShape
 {
@@ -227,14 +205,9 @@ public:
     static constexpr size_t kFingers = 10;
     static constexpr size_t kActions = 32;
     static constexpr size_t kMostShapes = 2048;
-    // The throttle's values, as the simulation's: the most without the afterburner, the least with it, the whole.
-    static constexpr int32_t kThrottleMilitary = 0xDE8;
-    static constexpr int32_t kThrottleAfterburner = 0xEA6;
-    static constexpr int32_t kThrottleFull = 0x1000;
-
-    // The throttle's stop on its lever's way, the lever's thumb (half its height, layout units), the stick's knob's way
-    // to the whole deflection (of the ring's radius), the time the ejection is held (microseconds).
-    static constexpr double kStopAt = 0.8;
+    static constexpr double kStopAt = VirtualStick::kStopAt;
+    // The throttle's lever's thumb (half its height, layout units), the stick's knob's way to the whole deflection (of
+    // the ring's radius), the time the ejection is held (microseconds).
     static constexpr double kThumbHalf = 17.0;
     static constexpr double kStickWay = 0.68;
     static constexpr double kEjectUs = 2000000.0;
@@ -245,8 +218,15 @@ public:
         return layout_;
     }
     void setFlight(const TouchFlight& flight);
-    // The throttle's lever at the military power (a start in the air) or idle (on the ground).
-    void startThrottle(bool military);
+    // The virtual joystick the fingers move (a gamepad and the keyboard's flying keys beside them).
+    VirtualStick& stick()
+    {
+        return stick_;
+    }
+    const VirtualStick& stick() const
+    {
+        return stick_;
+    }
 
     // A finger put down, moved, let go, in pixels. True: the finger is the controls'; false: it is the picture's.
     bool down(uint64_t finger, double x, double y);
@@ -264,22 +244,6 @@ public:
     // The actions since the last call, in their order; at most kActions are kept.
     size_t take(std::span<TouchAction> actions);
 
-    // The axes: -1..1 (right, the stick back, the rudder right), the throttle in the simulation's 0..0x1000.
-    double stickX() const
-    {
-        return stickX_;
-    }
-    double stickY() const
-    {
-        return stickY_;
-    }
-    double rudder() const
-    {
-        return rudder_;
-    }
-    int32_t throttle() const;
-    TouchReading reading() const;
-
     // Another device flies (a keyboard's first key, a joystick moved): only the menu's button stays, until the next
     // finger that is not on it.
     void hide();
@@ -287,9 +251,6 @@ public:
     {
         return hidden_;
     }
-    // A key of the keyboard that moves an axis, and the throttle's detents (Page Up, Page Down).
-    void key(TouchKey key, bool pressed);
-    void throttleDetent(bool up);
 
     bool shown(TouchControl control) const;
     // Drawn as on (the switch it moves is on), drawn as held.
@@ -337,7 +298,6 @@ private:
     void dropFinger(Finger& finger);
     void moveThrottle(double by);
     void moveHead(Finger& finger);
-    void axes();
 
     TouchLayout layout_;
     TouchFlight flight_;
@@ -347,18 +307,8 @@ private:
     Popup popup_ = Popup::None;
     bool hidden_ = false;
     bool systemsShown_ = true;
-    double lever_ = 0.0;   // the throttle's lever, 0..1 of its way
-    double pushed_ = 0.0;  // how far the finger pushed against the stop (units)
-    double fingerX_ = 0.0; // the stick by the finger
-    double fingerY_ = 0.0;
-    double fingerRudder_ = 0.0;
-    double keyX_ = 0.0; // by the keys
-    double keyY_ = 0.0;
-    double keyRudder_ = 0.0;
-    double stickX_ = 0.0;
-    double stickY_ = 0.0;
-    double rudder_ = 0.0;
-    std::array<bool, static_cast<size_t>(TouchKey::Count)> keys_{};
+    VirtualStick stick_;
+    double pushed_ = 0.0;      // how far the finger pushed against the throttle's stop (units)
     double sinceTapUs_ = 1e12; // since the head's last tap
     double tapX_ = 0.0;
     double tapY_ = 0.0;
@@ -366,7 +316,8 @@ private:
 
 // The controls' keys on their way to the game. A button of the pilot's (fire, lock, target, next weapon, the wheel
 // brakes) counts in the game only when it is held as a step runs, so its letting go waits until one ran since its
-// press; while the time stands still it does not wait.
+// press; the lock's until the search took it, which it does only at every 16th step. While the time stands still none
+// waits.
 class TouchKeys
 {
 public:
@@ -378,6 +329,8 @@ public:
         bool operator==(const Given&) const = default;
     };
     static constexpr size_t kPending = 64;
+    // The steps the lock is held at least: one of them is one the radar's search takes it at.
+    static constexpr uint32_t kLockSteps = 17;
 
     void add(const TouchAction& action);
     // The keys to give before this frame, in their order: `step` the steps run so far, `still` the time stands.

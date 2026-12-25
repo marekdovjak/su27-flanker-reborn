@@ -39,6 +39,9 @@
     <ClCompile Include="..\..\tests\gl\TouchPainterTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\GamepadTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>
     </ClCompile>

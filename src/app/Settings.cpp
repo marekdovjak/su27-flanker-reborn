@@ -102,6 +102,10 @@ data::ProgramSettings loadSettings(const Options& options)
     {
         data::classicSizeSettingOf(options.classicSize, settings.classicSize);
     }
+    if (!options.gamepad.empty())
+    {
+        data::gamepadSettingOf(options.gamepad, settings.gamepad);
+    }
     if (!options.touch.empty())
     {
         data::touchSettingOf(options.touch, settings.touch);

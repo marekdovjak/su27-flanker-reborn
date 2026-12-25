@@ -202,13 +202,52 @@ void stopVideo()
 namespace
 {
 SDL_Joystick* openJoystick = nullptr;
-bool joysticksStarted = false;
+SDL_Gamepad* openGamepad = nullptr;
+SDL_InitFlags joysticksStarted = 0; // SDL_INIT_GAMEPAD, SDL_INIT_JOYSTICK or none
+
+// Read as a gamepad. A stick, a throttle or a wheel stays a joystick, even if SDL has a gamepad's mapping for it.
+bool isGamepad(SDL_JoystickID id)
+{
+    if (joysticksStarted != SDL_INIT_GAMEPAD || !SDL_IsGamepad(id))
+    {
+        return false;
+    }
+    const SDL_JoystickType type = SDL_GetJoystickTypeForID(id);
+    return type != SDL_JOYSTICK_TYPE_FLIGHT_STICK && type != SDL_JOYSTICK_TYPE_THROTTLE &&
+           type != SDL_JOYSTICK_TYPE_WHEEL;
+}
+
+// The first device connected that is a gamepad, or that is none; 0 without one.
+SDL_JoystickID firstDevice(bool gamepad)
+{
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetJoysticks(&count);
+    SDL_JoystickID found = 0;
+    for (int i = 0; ids != nullptr && i < count && found == 0; ++i)
+    {
+        found = isGamepad(ids[i]) == gamepad ? ids[i] : 0;
+    }
+    SDL_free(ids);
+    return found;
+}
+
+void copyName(const char* name, char (&to)[64])
+{
+    for (size_t i = 0; name != nullptr && name[i] != '\0' && i + 1 < sizeof(to); ++i)
+    {
+        to[i] = name[i];
+    }
+}
 } // namespace
 
-bool startJoysticks()
+bool startJoysticks(bool gamepads)
 {
-    joysticksStarted = joysticksStarted || SDL_InitSubSystem(SDL_INIT_JOYSTICK);
-    return joysticksStarted;
+    if (joysticksStarted == 0)
+    {
+        const SDL_InitFlags wanted = gamepads ? SDL_INIT_GAMEPAD : SDL_INIT_JOYSTICK;
+        joysticksStarted = SDL_InitSubSystem(wanted) ? wanted : 0;
+    }
+    return joysticksStarted != 0;
 }
 
 void stopJoysticks()
@@ -218,10 +257,15 @@ void stopJoysticks()
         SDL_CloseJoystick(openJoystick);
         openJoystick = nullptr;
     }
-    if (joysticksStarted)
+    if (openGamepad != nullptr)
     {
-        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
-        joysticksStarted = false;
+        SDL_CloseGamepad(openGamepad);
+        openGamepad = nullptr;
+    }
+    if (joysticksStarted != 0)
+    {
+        SDL_QuitSubSystem(joysticksStarted);
+        joysticksStarted = 0;
     }
 }
 
@@ -236,13 +280,8 @@ void joystickState(JoystickState& state)
     }
     if (openJoystick == nullptr)
     {
-        int count = 0;
-        SDL_JoystickID* ids = SDL_GetJoysticks(&count);
-        if (ids != nullptr && count > 0)
-        {
-            openJoystick = SDL_OpenJoystick(ids[0]);
-        }
-        SDL_free(ids);
+        const SDL_JoystickID id = firstDevice(false);
+        openJoystick = id != 0 ? SDL_OpenJoystick(id) : nullptr;
         if (openJoystick == nullptr)
         {
             return;
@@ -261,11 +300,64 @@ void joystickState(JoystickState& state)
     {
         state.pressed |= SDL_GetJoystickButton(openJoystick, static_cast<int>(i)) ? 1u << i : 0u;
     }
-    const char* name = SDL_GetJoystickName(openJoystick);
-    for (size_t i = 0; name != nullptr && name[i] != '\0' && i + 1 < sizeof(state.name); ++i)
+    copyName(SDL_GetJoystickName(openJoystick), state.name);
+}
+
+void gamepadState(GamepadState& state)
+{
+    state = {};
+    if (joysticksStarted != SDL_INIT_GAMEPAD)
     {
-        state.name[i] = name[i];
+        return;
     }
+    SDL_UpdateGamepads();
+    if (openGamepad != nullptr && !SDL_GamepadConnected(openGamepad))
+    {
+        SDL_CloseGamepad(openGamepad);
+        openGamepad = nullptr;
+    }
+    if (openGamepad == nullptr)
+    {
+        const SDL_JoystickID id = firstDevice(true);
+        openGamepad = id != 0 ? SDL_OpenGamepad(id) : nullptr;
+        if (openGamepad == nullptr)
+        {
+            return;
+        }
+    }
+    state.connected = true;
+    const auto axis = [](SDL_GamepadAxis which) { return SDL_GetGamepadAxis(openGamepad, which); };
+    state.leftX = axis(SDL_GAMEPAD_AXIS_LEFTX);
+    state.leftY = axis(SDL_GAMEPAD_AXIS_LEFTY);
+    state.rightX = axis(SDL_GAMEPAD_AXIS_RIGHTX);
+    state.rightY = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+    state.leftTrigger = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    state.rightTrigger = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    constexpr struct
+    {
+        SDL_GamepadButton button;
+        GamepadState::Button bit;
+    } kButtons[] = {
+        {SDL_GAMEPAD_BUTTON_SOUTH, GamepadState::kSouth},
+        {SDL_GAMEPAD_BUTTON_EAST, GamepadState::kEast},
+        {SDL_GAMEPAD_BUTTON_WEST, GamepadState::kWest},
+        {SDL_GAMEPAD_BUTTON_NORTH, GamepadState::kNorth},
+        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, GamepadState::kLeftShoulder},
+        {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, GamepadState::kRightShoulder},
+        {SDL_GAMEPAD_BUTTON_LEFT_STICK, GamepadState::kLeftStick},
+        {SDL_GAMEPAD_BUTTON_RIGHT_STICK, GamepadState::kRightStick},
+        {SDL_GAMEPAD_BUTTON_DPAD_UP, GamepadState::kUp},
+        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, GamepadState::kDown},
+        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, GamepadState::kLeft},
+        {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, GamepadState::kRight},
+        {SDL_GAMEPAD_BUTTON_BACK, GamepadState::kBack},
+        {SDL_GAMEPAD_BUTTON_START, GamepadState::kStart},
+    };
+    for (const auto& [button, bit] : kButtons)
+    {
+        state.pressed |= SDL_GetGamepadButton(openGamepad, button) ? static_cast<uint32_t>(bit) : 0u;
+    }
+    copyName(SDL_GetGamepadName(openGamepad), state.name);
 }
 
 // ---- the sound

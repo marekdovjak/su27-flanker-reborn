@@ -350,10 +350,50 @@ struct JoystickState
     char name[64]{};      // the device's name in UTF-8, cut to fit
 };
 
-bool startJoysticks();
+// With `gamepads` a device the system's gamepad layer knows is a gamepad (GamepadState) and no joystick; without, a
+// joystick like any other.
+bool startJoysticks(bool gamepads = false);
 void stopJoysticks();
 // The first joystick's state, after the events of the frame were polled; connected false when there is none.
 void joystickState(JoystickState& state);
+
+// A gamepad (platform.md "The gamepad"): the first one connected, its sticks, triggers and buttons by their standard
+// places, whatever the device.
+struct GamepadState
+{
+    // Bits of `pressed`; the face buttons by where they lie.
+    enum Button : uint32_t
+    {
+        kSouth = 0x1, // Xbox A, PlayStation cross
+        kEast = 0x2,
+        kWest = 0x4,
+        kNorth = 0x8,
+        kLeftShoulder = 0x10,
+        kRightShoulder = 0x20,
+        kLeftStick = 0x40,
+        kRightStick = 0x80,
+        kUp = 0x100,
+        kDown = 0x200,
+        kLeft = 0x400,
+        kRight = 0x800,
+        kBack = 0x1000,
+        kStart = 0x2000,
+    };
+    bool connected = false;
+    // -32768..32767, to the right and down.
+    int16_t leftX = 0;
+    int16_t leftY = 0;
+    int16_t rightX = 0;
+    int16_t rightY = 0;
+    // 0..32767.
+    int16_t leftTrigger = 0;
+    int16_t rightTrigger = 0;
+    uint32_t pressed = 0;
+    char name[64]{}; // in UTF-8, cut to fit
+};
+// Its state now, opened when it comes and closed when it goes; connected false without one, or when the joysticks were
+// not started with gamepads.
+void gamepadState(GamepadState& state);
 
 // A monotonic clock in milliseconds from some moment before the first call.
 uint64_t milliseconds();

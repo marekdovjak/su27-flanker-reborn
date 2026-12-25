@@ -105,6 +105,7 @@ add_executable(reborn_unit_tests
   unit/scene/CockpitSidesTests.cpp
   unit/scene/OutsideLookTests.cpp
   unit/scene/TouchControlsTests.cpp
+  unit/scene/GamepadControlsTests.cpp
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
   unit/audio/AudioTests.cpp
@@ -819,7 +820,8 @@ if(REBORN_BUILD_APP)
   # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
-    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp)
+    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp
+    gl/GamepadTests.cpp)
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")
@@ -828,7 +830,7 @@ if(REBORN_BUILD_APP)
   target_link_libraries(reborn_gl_tests PRIVATE reborn::render_modern reborn::render_classic reborn::render_touch
     reborn::render_gl
     reborn::platform
-    SDL3::SDL3-static # EventTests hands SDL events
+    SDL3::SDL3-static # EventTests hands SDL events, GamepadTests a virtual gamepad
     reborn::doctest)
   reborn_compile_options(reborn_gl_tests)
   add_test(NAME gl COMMAND reborn_gl_tests --gl core)
@@ -846,6 +848,12 @@ if(REBORN_BUILD_APP)
   add_test(NAME app-touch-headless
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --touch on)
   set_tests_properties(app-touch-headless PROPERTIES PASS_REGULAR_EXPRESSION "--touch needs a flight in the window")
+  add_test(NAME app-gamepad-wrong COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --gamepad off)
+  set_tests_properties(app-gamepad-wrong PROPERTIES PASS_REGULAR_EXPRESSION "--gamepad takes on or joystick: off")
+  add_test(NAME app-gamepad-headless
+    COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --headless --steps 1 --gamepad-script a@1)
+  set_tests_properties(app-gamepad-headless PROPERTIES
+    PASS_REGULAR_EXPRESSION "--gamepad and --gamepad-script need a flight in the window")
   add_test(NAME app-classic-size-wrong
     COMMAND reborn --game ${CMAKE_CURRENT_SOURCE_DIR} --mission A.MIS --classic-size 1080)
   set_tests_properties(app-classic-size-wrong PROPERTIES
@@ -1074,8 +1082,21 @@ if(REBORN_BUILD_APP)
         COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-touch -DFRAMES=420
           "-DARGS=--seed 1234 --display-clock 60 --touch on --mouse touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # T_FTOFF.MIS flown by a gamepad's script (gamepad.md), the time made faster by the keyboard (Ctrl+A twice): the
+      # throttle held past its stop, the stick pulled for the take-off, the views, the head and the outside camera, the pause, the modes and the weapons' buttons, the rudder;
+      # the pad taken away and back; replayed headless the same.
+      add_test(NAME app-window-gamepad
+        COMMAND ${window_test} -DMODE=press -DMISSION=T_FTOFF.MIS -DNAME=app-window-gamepad -DFRAMES=420
+          "-DARGS=--seed 1234 --display-clock 60 --press ctrl@4+8,a@6,a@8 --gamepad-script rt@2=100+60,stick@110=0/70+60,b@180,look@190=80/-80+8,rs@202,back@205,look@210=100/30+20,back@235,start@240,start@245,up@250,right@254,left@256,x@258,y@260,a@262+4,ls@270,down@275,stick@280=80/60+40,rb@330+20,away@360+8,lt@375=60+20"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
+      # T_FREEF.MIS begun by the keyboard, a gamepad connected in the flight: it flies by the keyboard's keys.
+      add_test(NAME app-window-gamepad-later
+        COMMAND ${window_test} -DMODE=press -DMISSION=T_FREEF.MIS -DNAME=app-window-gamepad-later -DFRAMES=260
+          "-DARGS=--seed 1234 --display-clock 60 --gamepad-script away@0+20,rt@30=100+40,stick@40=0/60+30,stick@80=-90/0+30,rb@120+10,a@135+3,lt@150=80+20,stick@180=0/-50+20,away@195+10"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/WindowFlight.cmake)
       set_tests_properties(app-window-keys app-window-joystick app-window-press app-window-record app-window-capture
         app-window-f12 app-window-report app-window-map app-window-touch
+        app-window-gamepad app-window-gamepad-later
         PROPERTIES
         SKIP_REGULAR_EXPRESSION "Window flight skipped:" TIMEOUT 200 RUN_SERIAL TRUE)
       # The independence tests, app-window-independence-<way>: the table of ways in app/IndependenceTests.cmake.

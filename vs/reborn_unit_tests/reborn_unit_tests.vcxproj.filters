@@ -306,6 +306,9 @@
     <ClCompile Include="..\..\tests\unit\scene\TouchControlsTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\scene\GamepadControlsTests.cpp">
+      <Filter>tests\unit\scene</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\scene\OutsideLookGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>

@@ -166,26 +166,26 @@ TEST_CASE("touch stick: it appears under the finger, follows it and comes back t
 {
     Fixture f;
     const double u = f.unit();
-    CHECK(f.controls.reading().x == 8192);
-    CHECK(f.controls.reading().y == 8192);
+    CHECK(f.controls.stick().reading().x == 8192);
+    CHECK(f.controls.stick().reading().y == 8192);
     REQUIRE(f.controls.down(7, 1900.0, 1100.0));
     CHECK(f.controls.held(TouchControl::Stick));
-    CHECK(f.controls.reading().x == 8192); // where it is touched is the middle
+    CHECK(f.controls.stick().reading().x == 8192); // where it is touched is the middle
     CHECK(f.controls.move(7, 1900.0 + 42.5 * u, 1100.0));
-    CHECK(f.controls.stickX() > 0.4);
-    CHECK(f.controls.stickX() < 0.55);
-    CHECK(f.controls.stickY() == 0.0);
+    CHECK(f.controls.stick().x() > 0.4);
+    CHECK(f.controls.stick().x() < 0.55);
+    CHECK(f.controls.stick().y() == 0.0);
     // Back (down) the nose goes up: the reading grows; the whole deflection and no more; both at once.
     CHECK(f.controls.move(7, 1900.0 - 500.0, 1100.0 + 500.0));
-    CHECK(f.controls.reading().x == 0);
-    CHECK(f.controls.reading().y == 16383);
+    CHECK(f.controls.stick().reading().x == 0);
+    CHECK(f.controls.stick().reading().y == 16383);
     // A move within the quiet part gives nothing.
     CHECK(f.controls.move(7, 1903.0, 1098.0));
-    CHECK(f.controls.reading().x == 8192);
+    CHECK(f.controls.stick().reading().x == 8192);
     CHECK(f.controls.move(7, 1900.0, 700.0));
-    CHECK(f.controls.stickY() == -1.0);
+    CHECK(f.controls.stick().y() == -1.0);
     CHECK(f.controls.up(7));
-    CHECK(f.controls.reading().y == 8192);
+    CHECK(f.controls.stick().reading().y == 8192);
     CHECK_FALSE(f.controls.held(TouchControl::Stick));
     CHECK(f.none());
     // The left half makes none; there the finger is the picture's.
@@ -199,45 +199,45 @@ TEST_CASE("touch throttle: it stays where it is left, the stop before the afterb
     Fixture f;
     const double u = f.unit();
     const TouchBox box = f.controls.layout().box(TouchControl::Throttle);
-    f.controls.startThrottle(true);
-    CHECK(f.controls.throttle() == TouchControls::kThrottleMilitary);
-    f.controls.startThrottle(false);
-    CHECK(f.controls.throttle() == 0);
-    CHECK(f.controls.reading().throttle == 16383);
+    f.controls.stick().startThrottle(true);
+    CHECK(f.controls.stick().throttle() == scene::VirtualStick::kThrottleMilitary);
+    f.controls.stick().startThrottle(false);
+    CHECK(f.controls.stick().throttle() == 0);
+    CHECK(f.controls.stick().reading().throttle == 16383);
 
     // Touched anywhere it does not jump; it moves with the finger.
     REQUIRE(f.controls.down(1, box.x, box.y));
-    CHECK(f.controls.throttle() == 0);
+    CHECK(f.controls.stick().throttle() == 0);
     CHECK(f.controls.move(1, box.x, box.y - 100.0 * u));
-    const int32_t part = f.controls.throttle();
+    const int32_t part = f.controls.stick().throttle();
     CHECK(part > 1000);
     CHECK(part < 1400);
     CHECK(f.controls.up(1));
-    CHECK(f.controls.throttle() == part);
+    CHECK(f.controls.stick().throttle() == part);
 
     // Up to the stop, a little further: still there; pushed: the afterburner; then the whole.
     REQUIRE(f.controls.down(1, box.x, box.y));
     double y = box.y;
-    while (f.controls.throttle() < TouchControls::kThrottleMilitary)
+    while (f.controls.stick().throttle() < scene::VirtualStick::kThrottleMilitary)
     {
         y -= 2.0 * u;
         CHECK(f.controls.move(1, box.x, y));
     }
     y -= 20.0 * u;
     CHECK(f.controls.move(1, box.x, y));
-    CHECK(f.controls.throttle() == TouchControls::kThrottleMilitary);
+    CHECK(f.controls.stick().throttle() == scene::VirtualStick::kThrottleMilitary);
     y -= 14.0 * u;
     CHECK(f.controls.move(1, box.x, y));
-    CHECK(f.controls.throttle() >= TouchControls::kThrottleAfterburner);
-    CHECK(f.controls.throttle() < TouchControls::kThrottleFull);
+    CHECK(f.controls.stick().throttle() >= scene::VirtualStick::kThrottleAfterburner);
+    CHECK(f.controls.stick().throttle() < scene::VirtualStick::kThrottleFull);
     CHECK(f.controls.move(1, box.x, y - 400.0 * u));
-    CHECK(f.controls.throttle() == TouchControls::kThrottleFull);
-    CHECK(f.controls.reading().throttle == 0);
+    CHECK(f.controls.stick().throttle() == scene::VirtualStick::kThrottleFull);
+    CHECK(f.controls.stick().reading().throttle == 0);
     CHECK(f.controls.up(1));
     // Back down nothing stops it.
     REQUIRE(f.controls.down(1, box.x, box.y));
     CHECK(f.controls.move(1, box.x, box.y + 1000.0 * u));
-    CHECK(f.controls.throttle() == 0);
+    CHECK(f.controls.stick().throttle() == 0);
     CHECK(f.none());
 }
 
@@ -248,19 +248,19 @@ TEST_CASE("touch axes: what the simulation's joystick makes of them")
     const data::JoystickCalibration calibration = data::defaultJoystickCalibration();
     const auto throttleOf = [&](int16_t reading)
     { return core::fixed::tableValue(calibration.throttle.data(), calibration.throttlePairs, reading); };
-    f.controls.startThrottle(true);
-    CHECK(throttleOf(f.controls.reading().throttle) <= TouchControls::kThrottleMilitary);
-    CHECK(throttleOf(f.controls.reading().throttle) >= TouchControls::kThrottleMilitary - 1);
-    f.controls.throttleDetent(true);
-    CHECK(throttleOf(f.controls.reading().throttle) >= TouchControls::kThrottleAfterburner);
-    CHECK(throttleOf(f.controls.reading().throttle) < TouchControls::kThrottleAfterburner + 32);
-    f.controls.throttleDetent(true);
-    CHECK(throttleOf(f.controls.reading().throttle) == TouchControls::kThrottleFull);
+    f.controls.stick().startThrottle(true);
+    CHECK(throttleOf(f.controls.stick().reading().throttle) <= scene::VirtualStick::kThrottleMilitary);
+    CHECK(throttleOf(f.controls.stick().reading().throttle) >= scene::VirtualStick::kThrottleMilitary - 1);
+    f.controls.stick().throttleDetent(true);
+    CHECK(throttleOf(f.controls.stick().reading().throttle) >= scene::VirtualStick::kThrottleAfterburner);
+    CHECK(throttleOf(f.controls.stick().reading().throttle) < scene::VirtualStick::kThrottleAfterburner + 32);
+    f.controls.stick().throttleDetent(true);
+    CHECK(throttleOf(f.controls.stick().reading().throttle) == scene::VirtualStick::kThrottleFull);
     for (int32_t i = 0; i < 6; ++i)
     {
-        f.controls.throttleDetent(false);
+        f.controls.stick().throttleDetent(false);
     }
-    CHECK(throttleOf(f.controls.reading().throttle) == 0);
+    CHECK(throttleOf(f.controls.stick().reading().throttle) == 0);
 }
 
 TEST_CASE("touch rudder: held aside, back in the middle when let go")
@@ -268,13 +268,13 @@ TEST_CASE("touch rudder: held aside, back in the middle when let go")
     Fixture f;
     const TouchBox box = f.controls.layout().box(TouchControl::Rudder);
     REQUIRE(f.controls.down(3, box.x + 20.0, box.y));
-    CHECK(f.controls.reading().rudder == 8192);
+    CHECK(f.controls.stick().reading().rudder == 8192);
     CHECK(f.controls.move(3, box.x + 20.0 + box.halfWide, box.y));
-    CHECK(f.controls.reading().rudder == 16383);
+    CHECK(f.controls.stick().reading().rudder == 16383);
     CHECK(f.controls.move(3, box.x + 20.0 - box.halfWide, box.y));
-    CHECK(f.controls.reading().rudder == 0);
+    CHECK(f.controls.stick().reading().rudder == 0);
     CHECK(f.controls.up(3));
-    CHECK(f.controls.reading().rudder == 8192);
+    CHECK(f.controls.stick().reading().rudder == 8192);
 }
 
 TEST_CASE("touch buttons: the game's keys")
@@ -316,9 +316,9 @@ TEST_CASE("touch buttons: the game's keys")
     REQUIRE(f.press(TouchControl::Fire, 12));
     REQUIRE(f.press(TouchControl::Throttle, 13));
     CHECK(f.controls.move(11, 2100.0, 1200.0));
-    CHECK(f.controls.stickX() == 1.0);
+    CHECK(f.controls.stick().x() == 1.0);
     CHECK(f.controls.up(12));
-    CHECK(f.controls.stickX() == 1.0);
+    CHECK(f.controls.stick().x() == 1.0);
     f.take();
     CHECK(f.count == 2);
     // The window left: all let go.
@@ -327,7 +327,7 @@ TEST_CASE("touch buttons: the game's keys")
     f.take();
     REQUIRE(f.count == 2);
     CHECK(f.actions[1] == TouchAction{Kind::Release, sim::kKeySpace});
-    CHECK(f.controls.stickX() == 0.0);
+    CHECK(f.controls.stick().x() == 0.0);
     CHECK_FALSE(f.controls.up(11));
 }
 
@@ -445,7 +445,7 @@ TEST_CASE("touch head: a drag in the upper half turns it, two taps bring it forw
     CHECK(f.controls.move(2, 2100.0, 1200.0));
     flight.view = scene::ViewKind::Map;
     f.controls.setFlight(flight);
-    CHECK(f.controls.stickX() == 0.0);
+    CHECK(f.controls.stick().x() == 0.0);
     CHECK_FALSE(f.controls.down(1, 1900.0, 1200.0));
     CHECK_FALSE(f.controls.shown(TouchControl::Fire));
     CHECK(f.controls.shown(TouchControl::View));
@@ -468,20 +468,20 @@ TEST_CASE("touch controls hidden by another device, back at a touch; a track's")
     CHECK(f.none());
 
     // The keyboard moves the same axes.
-    f.controls.key(scene::TouchKey::StickRight, true);
-    f.controls.key(scene::TouchKey::StickDown, true);
+    f.controls.stick().key(scene::TouchKey::StickRight, true);
+    f.controls.stick().key(scene::TouchKey::StickDown, true);
     f.controls.advance(1000000.0);
-    CHECK(f.controls.stickX() == 1.0);
-    CHECK(f.controls.stickY() == 1.0);
-    f.controls.key(scene::TouchKey::StickRight, false);
+    CHECK(f.controls.stick().x() == 1.0);
+    CHECK(f.controls.stick().y() == 1.0);
+    f.controls.stick().key(scene::TouchKey::StickRight, false);
     f.controls.advance(1000000.0);
-    CHECK(f.controls.stickX() == 0.0);
-    CHECK(f.controls.reading().x == 8192);
-    f.controls.throttleDetent(true);
-    CHECK(f.controls.throttle() == 0x333);
-    f.controls.key(scene::TouchKey::ThrottleUp, true);
+    CHECK(f.controls.stick().x() == 0.0);
+    CHECK(f.controls.stick().reading().x == 8192);
+    f.controls.stick().throttleDetent(true);
+    CHECK(f.controls.stick().throttle() == 0x333);
+    f.controls.stick().key(scene::TouchKey::ThrottleUp, true);
     f.controls.advance(500000.0);
-    CHECK(f.controls.throttle() > 0x700);
+    CHECK(f.controls.stick().throttle() > 0x700);
 
     TouchFlight track;
     track.flies = false;
@@ -522,10 +522,17 @@ TEST_CASE("touch keys: a button's letting go waits for a step")
     CHECK(given[0] == TouchKeys::Given{sim::kKeyCtrl, true});
     CHECK(given[3] == TouchKeys::Given{sim::kKeyCtrl, false});
     keys.add({Kind::Press, sim::kKeyTab});
+    keys.add({Kind::Release, sim::kKeyTab});
     CHECK(keys.take(13, false, given) == 1);
-    keys.clear();
-    REQUIRE(keys.take(14, false, given) == 1);
+    // The lock is held until a step the radar's search takes it at (every 16th).
+    CHECK(keys.take(29, false, given) == 0);
+    REQUIRE(keys.take(30, false, given) == 1);
     CHECK(given[0] == TouchKeys::Given{sim::kKeyTab, false});
+    keys.add({Kind::Press, sim::kKeyGrave});
+    CHECK(keys.take(31, false, given) == 1);
+    keys.clear();
+    REQUIRE(keys.take(32, false, given) == 1);
+    CHECK(given[0] == TouchKeys::Given{sim::kKeyGrave, false});
 }
 
 TEST_CASE("touch names: every control a script can name")

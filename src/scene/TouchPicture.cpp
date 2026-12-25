@@ -293,14 +293,16 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         line.corner = 1.0 * unit;
         s.box(line, kText, kNone, 0.0);
         TouchBox thumb = b;
-        thumb.y = b.y + way - 2.0 * way * lever_;
+        thumb.y = b.y + way - 2.0 * way * stick_.lever();
         thumb.halfWide = b.halfWide + 6.0 * unit;
         thumb.halfHigh = thumbHalf;
         thumb.corner = 9.0 * unit;
         s.box(thumb, held(TouchControl::Throttle) ? kText : Colour{0.92f, 0.95f, 0.96f, 0.82f}, kLine, 1.0);
         std::array<char, 12> number{};
-        const bool afterburner = throttle() >= kThrottleAfterburner;
-        const uint32_t percent = static_cast<uint32_t>((throttle() * 100 + kThrottleMilitary / 2) / kThrottleMilitary);
+        constexpr int32_t kMilitary = VirtualStick::kThrottleMilitary;
+        const int32_t throttle = stick_.throttle();
+        const bool afterburner = throttle >= VirtualStick::kThrottleAfterburner;
+        const uint32_t percent = static_cast<uint32_t>((throttle * 100 + kMilitary / 2) / kMilitary);
         s.text(afterburner ? std::string_view("AB") : digits(percent, number), thumb.x, thumb.y, small ? 11.0 : 14.0,
                0.0, kDarkText);
         if (!small)
@@ -319,7 +321,7 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         s.box(mark, kLine, kNone, 0.0);
         TouchBox knob = b;
         const double radius = b.halfHigh - 3.0 * unit;
-        knob.x = b.x + rudder_ * (b.halfWide - b.halfHigh);
+        knob.x = b.x + stick_.rudder() * (b.halfWide - b.halfHigh);
         knob.halfWide = knob.halfHigh = knob.corner = radius;
         s.box(knob, held(TouchControl::Rudder) ? kText : kKnob, kLine, 1.0);
         if (!small)
@@ -332,8 +334,8 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
         TouchBox ring = layout_.box(TouchControl::Stick);
         const Finger* finger = holding(TouchControl::Stick);
         const double way = ring.halfWide * kStickWay;
-        double x = stickX_;
-        double y = stickY_;
+        double x = stick_.x();
+        double y = stick_.y();
         if (finger != nullptr)
         {
             ring.x = finger->startX;

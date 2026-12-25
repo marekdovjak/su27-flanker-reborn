@@ -21,7 +21,7 @@
 #               with the same flight's picture of that step written headless (--pictures), only reported: the
 #               palette's fade follows the g picture by picture, so a picture depends on the pictures before it
 # The window's own options (--press, --renderer, --display-clock, --irregular-refreshes, --size, --frame-times, --smooth,
-# --frame-pacing, --mouse, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
+# --frame-pacing, --mouse, --touch, --gamepad, --gamepad-script, --outside-*, --video, --video-*, --classic-size, --fullscreen, --hidden-window) are left out of the headless run; with --mouse
 # the window's flight must say it took some of the gestures (the outside view's, the map's clicks). SETTINGS
 # (name=value,...) are written into the user's folder's reborn.ini before the window's run, and a setting that does not
 # read fails the test; NOTE is printed first
@@ -55,7 +55,7 @@ set(skip FALSE)
 foreach(argument IN LISTS arguments)
   if(skip)
     set(skip FALSE)
-  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|classic-size|outside-.*|video|video-.*)$")
+  elseif(argument MATCHES "^--(press|renderer|display-clock|irregular-refreshes|size|frame-times|smooth|frame-pacing|mouse|touch|gamepad|gamepad-script|classic-size|outside-.*|video|video-.*)$")
     set(skip TRUE)
   elseif(NOT argument MATCHES "^--(fullscreen|hidden-window)$")
     list(APPEND flight_arguments "${argument}")
@@ -153,6 +153,9 @@ if("${ARGS}" MATCHES "--mouse" AND NOT "${output}${errors}" MATCHES "The outside
    AND NOT "${output}${errors}" MATCHES "The map: [1-9][0-9]* clicks"
    AND NOT "${output}${errors}" MATCHES "The touch controls: [1-9][0-9]* fingers taken")
   message(FATAL_ERROR "Neither the outside view, the map nor the touch controls took the gestures given")
+endif()
+if("${ARGS}" MATCHES "--gamepad-script" AND NOT "${output}${errors}" MATCHES "The gamepad: [1-9][0-9]* keys given")
+  message(FATAL_ERROR "The gamepad of the script gave no key")
 endif()
 # A finger of the script (--mouse touch@...) at a control that was not shown.
 if("${output}${errors}" MATCHES "is not shown: no finger put there")

@@ -331,6 +331,24 @@ std::string_view joystickSettingName(JoystickSetting joystick)
     return "on";
 }
 
+std::string_view gamepadSettingName(GamepadSetting gamepad)
+{
+    return gamepad == GamepadSetting::Joystick ? "joystick" : "on";
+}
+
+bool gamepadSettingOf(std::string_view name, GamepadSetting& gamepad)
+{
+    for (const GamepadSetting value : {GamepadSetting::On, GamepadSetting::Joystick})
+    {
+        if (sameWord(name, gamepadSettingName(value)))
+        {
+            gamepad = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string_view touchSettingName(TouchSetting touch)
 {
     return touch == TouchSetting::On ? "on" : touch == TouchSetting::Off ? "off" : "auto";
@@ -632,6 +650,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "sound-interpolation takes nearest, linear or cubic");
             }
         }
+        else if (sameWord(name, "gamepad"))
+        {
+            if (!gamepadSettingOf(value, settings.gamepad))
+            {
+                problem(lineNumber, "gamepad takes on or joystick");
+            }
+        }
         else if (sameWord(name, "touch"))
         {
             if (!touchSettingOf(value, settings.touch))
@@ -841,7 +866,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 32> kSettingLines = {{
+constexpr std::array<SettingLine, 33> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -897,6 +922,8 @@ constexpr std::array<SettingLine, 32> kSettingLines = {{
                       "numbers from 0, or none.\n"},
     {"joystick-invert", "\n# The joystick's axes turned round: none, or any of x, y, throttle, rudder (one that moves "
                         "the wrong\n# way on this device).\n"},
+    {"gamepad", "\n# A gamepad (Xbox, PlayStation and the like): on (its sticks, triggers and buttons each have their "
+                "work in\n# the flight) or joystick (read as the plain joystick it is too).\n"},
     {"touch", "\n# The controls for fingers over the picture: auto (on an iPad or an iPhone), on or off.\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
@@ -1002,6 +1029,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "outside-ease")
     {
         text.add(settings.outsideEase);
+    }
+    else if (name == "gamepad")
+    {
+        text.add(gamepadSettingName(settings.gamepad));
     }
     else if (name == "touch")
     {
