@@ -1567,9 +1567,9 @@ Done when Marek takes the zip as the first version.
 Marek, 2026-12-25: after R1 and before the next milestone, a video of the first version on YouTube: the same flight in
 classic flat (the whole height) and in the modern picture, compared.
 
-**The order** (Marek, 2026-12-25, in place of a sketch at once): first the content, the shots as pictures from which he
-chooses (a preview, either renderer); then where the old and the new picture change; only then the final video rendered,
-**with the flight's sound**. Nothing is cut or rendered before the first two are settled.
+**The order** (Marek, 2026-12-25): first the content, a rough sketch of the proposed shots (very low resolution, 10
+pictures a second, one renderer, the flight's sound, no comparison) on which he chooses; then where the old and the new
+picture change; only then the final video rendered, **with the flight's sound**.
 
 1. **What is better than the original**, a list where every line is measured or checked: the resolution, the wide
    window, the smooth motion at the display's rate (the original: at most 32 pictures a second), the ground's detail and
