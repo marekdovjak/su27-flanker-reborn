@@ -501,13 +501,14 @@ view (also after F12), another view, another object, a target looked at (F9), `o
 cockpit's pan (F1: the original evens it to its pictures' columns), the tower's zoom (F3, halvings).
 
 **A held key** in the window while the modern picture shows one of these views (`CameraKeysHeld`): given again at the
-frames by the clock, one step each 31.25 ms (the zoom's 62.5 ms, or half a second would take the camera from the nearest to the farthest)
-from 110 ms after its press, in place of the keyboard's own repeat, which
+frames by the clock, one step each 31.25 ms from 110 ms after its press, in place of the keyboard's own repeat, which
 waits up to half a second and then comes unevenly to the frames. The steps are the original's, about as many a second as
 the keyboard's fastest repeat gives. Between the frames the part of a step the clock has come to
 (`CameraKeysHeld::ahead`, 4 6 8 2 * /, within the views' limits) moves the camera that is followed, so a held key turns
 it evenly though its steps come at uneven frames (the unit tests: within 2 % at 60 and 144 Hz; by the steps alone it was
-within 20 % in the window at 60 Hz). In the classic pictures and with `outside-ease` 0 the keyboard's repeat stands, as
+within 20 % in the window at 60 Hz). The zoom's steps (0.8 and 1.25 times the distance) come each 200 ms, 1 : 3 a second
+(Marek, 2026-12-25: at 62.5 ms too abrupt); each is given as it begins and the camera comes to it, so let go it glides
+to the end of its step and never back. In the classic pictures and with `outside-ease` 0 the keyboard's repeat stands, as
 in the original. The views alone read these keys, so the simulation's state is the same (`verification.md`,
 `app-window-independence-camera-keys`).
 

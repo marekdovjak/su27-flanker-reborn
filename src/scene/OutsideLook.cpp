@@ -462,8 +462,9 @@ size_t CameraKeysHeld::frame(uint64_t nowUs, bool even, std::array<Again, kKeys>
         uint64_t due = 0;
         if (key.started)
         {
-            // The nearest whole number of times: frames a little early or late give the same.
-            due = static_cast<uint64_t>(held / everyUs(key.key) + 0.5) + 1;
+            // The nearest whole number of times: frames a little early or late give the same. The zoom's steps are
+            // long, so each is given as it begins: the camera comes to it, and let go it never turns back.
+            due = static_cast<uint64_t>(held / everyUs(key.key) + (zooms(key.key) ? 0.0 : 0.5)) + 1;
         }
         else if (held >= kWaitUs)
         {
@@ -505,9 +506,9 @@ OutsideLag CameraKeysHeld::ahead(uint64_t nowUs, uint16_t modifiers, const Outsi
             continue;
         }
         // The times due counted without rounding (frame()), less those given.
-        const double steps =
-            clampTo(static_cast<double>(nowUs - key.sinceUs) / everyUs(key.key) + 1.0 - static_cast<double>(key.given),
-                    -1.0, static_cast<double>(kMostAtOnce));
+        const double steps = clampTo(static_cast<double>(nowUs - key.sinceUs) / everyUs(key.key) +
+                                         (zooms(key.key) ? 0.0 : 1.0) - static_cast<double>(key.given),
+                                     -1.0, static_cast<double>(kMostAtOnce));
         switch (key.key)
         {
         case 0x4B: // numpad 4
@@ -535,9 +536,12 @@ OutsideLag CameraKeysHeld::ahead(uint64_t nowUs, uint16_t modifiers, const Outsi
     // Within the limits the views hold the camera in, or it would swing at them with each frame.
     const double pitch = static_cast<double>(placed.pitch - placed.lookPitch) - kPitchAdded;
     move.pitch = clampTo(pitch + move.pitch, -kPitchMost, kPitchMost) - pitch;
-    if (zoom != 0.0)
+    const double base = static_cast<double>(placed.baseDistance);
+    // At the limit the steps given move nothing, so there is nothing to come to (the farthest is a whole number of
+    // radii, a little under it).
+    const bool atLimit = zoom > 0.0 ? placed.baseDistance <= placed.nearest : base >= 0.95 * placed.farthest;
+    if (zoom != 0.0 && !atLimit)
     {
-        const double base = static_cast<double>(placed.baseDistance);
         const double wanted = zoom < 0.0 ? base * expNegative(-zoom) : base / expNegative(zoom);
         move.distance =
             clampTo(wanted, static_cast<double>(placed.nearest), static_cast<double>(placed.farthest)) / base;
