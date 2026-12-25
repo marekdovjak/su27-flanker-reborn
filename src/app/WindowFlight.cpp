@@ -364,6 +364,14 @@ std::vector<uint8_t> readWindowPicture(const render::gl::Functions& f, int32_t w
 
 int runWindowFlight(const Options& options)
 {
+    // The next flight of the same start opens the joystick of its own (app.md "The start").
+    struct Joysticks
+    {
+        ~Joysticks()
+        {
+            platform::stopJoysticks();
+        }
+    } joysticks;
     FlightFiles files(options);
     sim::FlightSetup setup;
     std::vector<data::ScriptedKey> presses;
@@ -435,7 +443,7 @@ int runWindowFlight(const Options& options)
             if (options.joystickCalibration.empty() && userFolder(options, user))
             {
                 std::string error;
-                const std::string path = user + data::kJoystickCalibrationName;
+                const std::string path = pathIn(user, data::kJoystickCalibrationName);
                 if (readWholeFile(path, files.joystickCalibration, error))
                 {
                     files.joystickCalibrationPath = path;
@@ -495,7 +503,7 @@ int runWindowFlight(const Options& options)
     {
         platform::WindowSettings window;
         window.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
-        const std::string title = "Su-27 Flanker Reborn: " + flightName;
+        const std::string title = "Su-27 Flanker Reborn " REBORN_VERSION ": " + flightName;
         window.title = title.c_str();
         window.samples = static_cast<int32_t>(settings.antialiasing);
         window.fullscreen = settings.fullscreen;
@@ -1302,6 +1310,10 @@ int runWindowFlight(const Options& options)
     const bool recorded = closeFlightTrack(files);
     if (failed || outcome.exitCode != 0)
     {
+        // Again as the last line: what a box without a console shows (app.md "The start").
+        platform::log(
+            ("The flight failed: " + (pictures.error().empty() ? std::string("the reason is above") : pictures.error()))
+                .c_str());
         return kExitFailed;
     }
     const bool traced = writeFlightTrace(options, files, outcome.traceSteps);

@@ -4,11 +4,20 @@
     <Filter Include="cmake">
       <UniqueIdentifier>{FB923AFF-E5CA-59DB-A7CC-EA479BD550DC}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{21E780DD-F760-5C4A-B6AD-1E9650A4D13C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\app">
+      <UniqueIdentifier>{DB7A527D-85A4-5C65-97C3-8A19E42E383C}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests">
       <UniqueIdentifier>{B69E34E1-DBE5-5594-9E2C-D5AC45ACDE65}</UniqueIdentifier>
     </Filter>
     <Filter Include="tests\unit">
       <UniqueIdentifier>{7EFE9ABE-673E-5809-8E0B-74A77B796A8A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\app">
+      <UniqueIdentifier>{106C60B3-0CDA-58A1-9EA4-C5C941E94DDF}</UniqueIdentifier>
     </Filter>
     <Filter Include="tests\unit\audio">
       <UniqueIdentifier>{F1D4D81D-AA18-595B-A5AE-38F37CB80127}</UniqueIdentifier>
@@ -302,6 +311,15 @@
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\audio\SoundGameTests.cpp">
       <Filter>tests\unit\audio</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\StartPlan.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\StartPlan.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp">
+      <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
       <Filter>tests\unit\core</Filter>

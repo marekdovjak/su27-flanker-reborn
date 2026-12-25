@@ -6,17 +6,18 @@
 #include "app/Display.h"
 #include "app/Files.h"
 #include "app/Flight.h"
-#include "app/GameCheck.h"
 #include "app/Settings.h"
+#include "app/Start.h"
+#include "app/StartPlan.h"
 #include "app/ViewerPages.h"
 #include "app/WindowFlight.h"
-#include "data/GameFiles.h"
 #include "platform/Platform.h"
 #include "render/classic/FramePresenter.h"
 #include "render/gl/Gl.h"
 
 #include <cstdarg>
 #include <cstdio>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -56,7 +57,7 @@ void showPage(const Viewer& viewer, reborn::render::classic::FramePresenter& pre
     presenter.setPalette(page.palette);
     logf("Page %d of %d: %s, %s", viewer.page + 1, static_cast<int>(viewer.pages.pages.size()), page.name.c_str(),
          page.description.c_str());
-    const std::string title = "Su-27 Flanker Reborn: " + page.name;
+    const std::string title = "Su-27 Flanker Reborn " REBORN_VERSION ": " + page.name;
     window.setTitle(title.c_str());
 }
 
@@ -95,7 +96,7 @@ int run(const reborn::app::Options& options, Viewer* viewer)
     app::Display display;
     platform::WindowSettings settings;
     settings.context = options.glEs2 ? platform::GlContext::Es2 : platform::GlContext::Core33;
-    settings.title = "Su-27 Flanker Reborn";
+    settings.title = "Su-27 Flanker Reborn " REBORN_VERSION;
     settings.hidden = options.frames == 0 || options.hiddenWindow;
     if (options.windowWidth != 0)
     {
@@ -227,16 +228,22 @@ bool prepareViewer(const reborn::app::Options& options, Viewer& viewer)
     }
     return app::capturePath(options, viewer.capturePath);
 }
-} // namespace
 
-int reborn::platform::programMain(int argc, char** argv)
+// The program by its plan (app.md "The start"); the exit code. logFile: the log's file made, empty with a console.
+int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app::Dialogs& dialogs,
+               std::string& logFile)
 {
-    app::Options options;
+    using namespace reborn;
     std::string error;
-    if (!app::parseCommandLine(argc, argv, options, error))
+    const bool parsed = app::parseCommandLine(argc, argv, options, error);
+    if (!options.help && !options.version)
     {
-        logf("%s", error.c_str());
+        logFile = app::startLogFile(options);
+    }
+    if (!parsed)
+    {
         std::fputs(app::usage(), stderr);
+        logf("%s", error.c_str());
         return kExitCommandLine;
     }
     if (options.help)
@@ -244,31 +251,90 @@ int reborn::platform::programMain(int argc, char** argv)
         std::fputs(app::usage(), stdout);
         return kExitOk;
     }
+    if (options.version)
+    {
+        std::puts("Su-27 Flanker Reborn " REBORN_VERSION);
+        return kExitOk;
+    }
 
-    logf("Su-27 Flanker Reborn %s (%s)", REBORN_VERSION, backendName());
-    if (options.gameFolder.empty())
+    logf("Su-27 Flanker Reborn %s (%s)", REBORN_VERSION, platform::backendName());
+    if (!options.dialogAnswers.empty() && !dialogs.readAnswers(options.dialogAnswers))
+    {
+        return kExitFailed;
+    }
+    app::StartFacts facts;
+    facts.attended = options.attended;
+    facts.flight = !options.play.empty() || !options.mission.empty();
+    facts.view = options.view;
+    facts.frames = options.frames >= 0;
+    facts.gameGiven = !options.gameFolder.empty();
+    std::string found; // the game's folder where the command line names none
+    if (!facts.gameGiven && app::planStart(facts).game != app::StartGame::None)
+    {
+        found = app::gameFolderOfSettings(options);
+        facts.gameInSettings = !found.empty();
+        if (!facts.gameInSettings)
+        {
+            found = app::gameFolderByProgram();
+            facts.gameByProgram = !found.empty();
+        }
+    }
+    const app::StartPlan plan = app::planStart(facts);
+    if (plan.run == app::StartRun::Nothing)
+    {
+        logf("Nothing to run: --play <track>, --mission <file>, --view or --frames <n> (--help)");
+        return kExitCommandLine;
+    }
+    if (plan.game == app::StartGame::Missing)
+    {
+        logf(facts.view ? "--view needs the game: --game <folder>" : "a flight needs the game: --game <folder>");
+        return kExitCommandLine;
+    }
+    if (!facts.gameGiven)
+    {
+        options.gameFolder = found;
+    }
+    // The video on through the whole start: the dialogs sharp on a scaled display, the flights' windows one by one.
+    struct Video
+    {
+        bool on = false;
+        ~Video()
+        {
+            if (on)
+            {
+                platform::stopVideo();
+            }
+        }
+    } video;
+    if (plan.run == app::StartRun::AskedFlights)
+    {
+        video.on = platform::startVideo();
+        if (!video.on)
+        {
+            logf("The video cannot be started: %s", platform::lastError());
+            return kExitFailed;
+        }
+        const app::Asked asked = app::findGame(options, dialogs);
+        if (asked != app::Asked::Done)
+        {
+            return asked == app::Asked::Quit ? kExitOk : kExitFailed;
+        }
+        return app::runAskedFlights(options, dialogs, logFile);
+    }
+    std::string problems;
+    if (plan.game == app::StartGame::None)
     {
         logf("No game folder given (--game <folder>): running without the game");
     }
-    else
+    else if (!app::checkGame(options.gameFolder, problems))
     {
-        const app::GameCheck check = app::checkGameFolder(options.gameFolder);
-        if (!check.found)
-        {
-            for (const std::string& problem : check.problems)
-            {
-                logf("%s", problem.c_str());
-            }
-            logf("%s was not found in %s", std::string(data::kGameName).c_str(), options.gameFolder.c_str());
-            return kExitFailed;
-        }
-        logf("Found %s in %s", std::string(data::kGameName).c_str(), options.gameFolder.c_str());
+        return kExitFailed;
     }
-    if (!options.play.empty() || !options.mission.empty())
+    if (plan.run == app::StartRun::Flight)
     {
         return options.headless || options.glPictures ? app::runHeadlessFlight(options) : app::runWindowFlight(options);
     }
-    if (options.view)
+    if (plan.run == app::StartRun::Viewer)
     {
         Viewer viewer;
         if (!prepareViewer(options, viewer))
@@ -278,4 +344,22 @@ int reborn::platform::programMain(int argc, char** argv)
         return run(options, &viewer);
     }
     return run(options, nullptr);
+}
+} // namespace
+
+int reborn::platform::programMain(int argc, char** argv)
+{
+    const char* off = environment("REBORN_NO_DIALOGS");
+    app::Options options;
+    options.attended =
+        app::attendedStart(std::span<const char* const>(argv, static_cast<size_t>(argc)), off != nullptr && *off != 0);
+    app::Dialogs dialogs;
+    std::string logFile;
+    const int code = runProgram(argc, argv, options, dialogs, logFile);
+    // A person who started it from the desktop sees no log: the reason in a box.
+    if (code != kExitOk && options.attended && !hasConsole())
+    {
+        dialogs.showMessage(MessageKind::Error, app::failureText("The program ended with an error.", logFile));
+    }
+    return code;
 }

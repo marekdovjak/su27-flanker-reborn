@@ -84,6 +84,18 @@ bool parseOnOff(std::string_view text, bool& value)
     return false;
 }
 
+// The line `game = <folder>`: its value whole to the line's end (a folder's name may hold a '#').
+bool gameLineOf(std::string_view line, std::string_view& folder)
+{
+    const size_t equals = line.find('=');
+    if (equals == std::string_view::npos || !sameWord(trimmed(line.substr(0, equals)), "game"))
+    {
+        return false;
+    }
+    folder = trimmed(line.substr(equals + 1));
+    return true;
+}
+
 struct Text
 {
     std::span<char> out;
@@ -120,6 +132,26 @@ struct Text
 };
 
 } // namespace
+
+std::string_view ProgramSettings::gameFolder() const
+{
+    const std::string_view whole(game.data(), game.size());
+    return whole.substr(0, whole.find('\0'));
+}
+
+bool ProgramSettings::setGameFolder(std::string_view folder)
+{
+    if (folder.size() >= game.size())
+    {
+        return false;
+    }
+    game = {};
+    for (size_t i = 0; i < folder.size(); ++i)
+    {
+        game[i] = folder[i];
+    }
+    return true;
+}
 
 std::string_view rendererSettingName(RendererSetting renderer)
 {
@@ -371,6 +403,15 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
         const size_t newline = text.find('\n');
         std::string_view line = text.substr(0, newline);
         text = newline == std::string_view::npos ? std::string_view() : text.substr(newline + 1);
+        std::string_view folder;
+        if (gameLineOf(line, folder))
+        {
+            if (folder.empty() || !settings.setGameFolder(folder))
+            {
+                problem(lineNumber, "game takes the folder of Su-27 Flanker SCE 1.5");
+            }
+            continue;
+        }
         const size_t comment = line.find('#');
         if (comment != std::string_view::npos)
         {
@@ -725,7 +766,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 28> kSettingLines = {{
+constexpr std::array<SettingLine, 29> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -775,6 +816,8 @@ constexpr std::array<SettingLine, 28> kSettingLines = {{
                         "the wrong\n# way on this device).\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
+    {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
+             "asked at\n# the start and kept here.\n"},
 }};
 
 // A setting's value as the file writes it.
@@ -932,6 +975,15 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
 // The setting's line, `# name = default` or `name = value`.
 void addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
 {
+    if (name == "game")
+    {
+        // It has no default: the comment without a value.
+        const std::string_view folder = settings.gameFolder();
+        text.add(folder.empty() ? "# game =" : "game = ");
+        text.add(folder);
+        text.add("\n");
+        return;
+    }
     const ProgramSettings defaults;
     std::array<char, 32> own{};
     std::array<char, 32> fallback{};
@@ -1005,6 +1057,62 @@ size_t writeProgramSettings(const ProgramSettings& settings, std::span<char> out
         addSetting(text, settings, line.name);
     }
     return text.ok ? text.length : 0;
+}
+
+size_t setGameFolderLine(std::string_view text, std::string_view folder, std::span<char> out)
+{
+    constexpr size_t kNone = static_cast<size_t>(-1);
+    size_t value = kNone;   // the last line that sets it
+    size_t comment = kNone; // the first comment of its default
+    size_t count = 0;
+    bool returns = false; // the file's lines end with "\r\n"
+    for (std::string_view rest = text; !rest.empty(); ++count)
+    {
+        std::string_view line = nextLine(rest);
+        returns = returns || (!line.empty() && line.back() == '\r');
+        std::string_view old;
+        if (gameLineOf(line, old))
+        {
+            value = count;
+        }
+        line = trimmed(line);
+        if (comment == kNone && !line.empty() && line.front() == '#' && gameLineOf(line.substr(1), old) && old.empty())
+        {
+            comment = count;
+        }
+    }
+    const size_t place = value != kNone ? value : comment;
+    Text result{out};
+    const auto add = [&]()
+    {
+        result.add("game = ");
+        result.add(folder);
+    };
+    size_t number = 0;
+    bool broken = true;
+    for (std::string_view rest = text; !rest.empty(); ++number)
+    {
+        broken = rest.find('\n') != std::string_view::npos;
+        const std::string_view line = nextLine(rest);
+        if (number == place)
+        {
+            add();
+            result.add(!line.empty() && line.back() == '\r' ? "\r" : "");
+        }
+        else
+        {
+            result.add(line);
+        }
+        result.add(broken ? "\n" : "");
+    }
+    if (place == kNone)
+    {
+        const std::string_view end = returns ? "\r\n" : "\n";
+        result.add(broken ? "" : end);
+        add();
+        result.add(end);
+    }
+    return result.ok ? result.length : 0;
 }
 
 uint32_t programSettingsVersion(std::string_view text)

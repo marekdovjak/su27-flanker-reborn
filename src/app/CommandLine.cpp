@@ -31,6 +31,10 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         {
             options.help = true;
         }
+        else if (argument == "--version")
+        {
+            options.version = true;
+        }
         else if (argument == "--game")
         {
             std::string_view folder;
@@ -389,6 +393,15 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             }
             (argument == "--pictures" ? options.pictures : options.pictureSteps) = text;
         }
+        else if (argument == "--dialog-answers")
+        {
+            std::string_view file;
+            if (!value(file))
+            {
+                return false;
+            }
+            options.dialogAnswers = file;
+        }
         else if (argument == "--capture" || argument == "--user")
         {
             std::string_view text;
@@ -409,19 +422,20 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             return false;
         }
     }
-    if (options.view && options.gameFolder.empty())
+    if (options.help || options.version)
     {
-        error = "--view needs the game: --game <folder>";
-        return false;
+        return true;
     }
-    const bool flight = !options.play.empty() || !options.mission.empty();
+    // A flight named, or one a person will choose: always in the window (app.md "The start").
+    const bool named = !options.play.empty() || !options.mission.empty();
+    const bool flight = named || (options.attended && !options.view && !options.headless);
     if (!options.capture.empty() && !options.view && (!flight || options.headless))
     {
         error = "--capture needs --view or a flight in the window: it writes the viewer's page or the flight's last "
                 "picture";
         return false;
     }
-    if (flight && options.view)
+    if (named && options.view)
     {
         // With a flight --view names the view flown in, chosen at the first step.
         options.viewKeys = std::string(sim::startViewKeys(options.viewFile));
@@ -441,11 +455,6 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
     if (flight && options.view)
     {
         error = "--view and a flight: one at a time";
-        return false;
-    }
-    if (flight && options.gameFolder.empty())
-    {
-        error = "a flight needs the game: --game <folder>";
         return false;
     }
     // --pictures with --renderer modern or classic-smooth (without --headless): the flight run as headless, its
@@ -580,7 +589,9 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
 
 const char* usage()
 {
-    return "Usage: reborn [--game <folder>] [--view [<file>] [--capture <file>]] [--user <folder>] [--frames <n>]\n"
+    return "Usage: reborn [--game <folder>] [--user <folder>] [a window's options below]\n"
+           "              (asks for the game's folder and for the mission or track to fly)\n"
+           "       reborn [--game <folder>] --view [<file>] [--capture <file>] [--user <folder>] [--frames <n>]\n"
            "              [--gl es2|core] [--size <w>x<h>]\n"
            "       reborn --game <folder> (--play <track> | --mission <file>) [--trace <file>] [--steps <n>]\n"
            "              [--debriefing <file>] [--record <track>]\n"
@@ -612,7 +623,8 @@ const char* usage()
            "PrtScn or\n"
            "  Shift+F12 a report (the pictures and the frame into the user's folder's Screenshots, the modern\n"
            "  picture to the clipboard); Alt+Enter fullscreen; Escape (or closing the window) ends the flight\n"
-           "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked)\n"
+           "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked); without\n"
+           "                    it the settings' game, else the program's own folder or its subfolder game\n"
            "  --view [<file>]   the data viewer: the game's palette, pictures and fonts, from the page of the file\n"
            "                    (sw00.img, SU27.PCX, fint8x16.fnt, palette, ...); keys: Right, Left, Page Down,\n"
            "                    Page Up, Home, End, Escape\n"
@@ -686,6 +698,7 @@ const char* usage()
            "  --outside-farthest <percent>, --outside-ease <ms>  the outside view by the mouse and touch\n"
            "                    (above the settings' values of the same names)\n"
            "  The settings: reborn.ini in the user's folder (made with its defaults when missing)\n"
+           "  --version         the program's version\n"
            "  --help, -h        this text\n";
 }
 

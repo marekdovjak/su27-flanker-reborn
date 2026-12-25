@@ -14,6 +14,7 @@ struct Options
     std::string gameFolder; // --game <folder>; empty: none given
     int64_t frames = -1;    // --frames <n>: ends after n pictures (a flight's frames); -1: until it is closed
     bool help = false;      // --help, -h
+    bool version = false;   // --version: one line, nothing else read or opened
     bool view = false;      // --view [<file>]: the data viewer
     std::string viewFile;   // the page it starts at; empty: the first
     std::string capture;    // --capture <file>: the page shown first written as BMP; empty: none
@@ -84,6 +85,12 @@ struct Options
     // pictures (at --size, default 640 x 480) or classic smooth's (640 x 480) drawn in a hidden window beside the
     // classic frames (set by parseCommandLine).
     bool glPictures = false; // --irregular-refreshes <seed>: the display clock's refreshes at chance intervals
+
+    // A person sits at the start, to be asked for what the command line does not name (app.md "The start"): set
+    // before parseCommandLine, which then takes the options of a flight in the window without a flight.
+    bool attended = false;
+    // --dialog-answers <file>: the dialogs answered from it (for the tests, not in --help); empty: the system's.
+    std::string dialogAnswers;
 };
 
 // The options of argv; false with the reason in error when the command line is wrong.

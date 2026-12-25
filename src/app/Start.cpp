@@ -1,0 +1,241 @@
+#include "app/Start.h"
+
+#include "app/Files.h"
+#include "app/GameCheck.h"
+#include "app/Settings.h"
+#include "app/WindowFlight.h"
+#include "data/GameFiles.h"
+#include "data/ProgramSettings.h"
+#include "platform/Platform.h"
+
+#include <array>
+#include <span>
+#include <vector>
+
+namespace reborn::app
+{
+
+namespace
+{
+constexpr const char* kLogName = "reborn.log";
+constexpr const char* kOldLogName = "reborn.old.log";
+
+constexpr const char* kWhatIsNeeded =
+    "Su-27 Flanker Reborn needs your own copy of the game: the folder where Su-27 Flanker with the Squadron "
+    "Commander's Edition 1.5 is installed (with FSIM.LBB and SU27.EXE of that version).";
+
+void log(const std::string& text)
+{
+    platform::log(text.c_str());
+}
+
+// The folder a path is in; empty: none in it.
+std::string folderOf(const std::string& path)
+{
+    const size_t slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? std::string() : path.substr(0, slash);
+}
+
+// The folder's line written into reborn.ini, its other lines as they are.
+void keepGameFolder(const Options& options, const std::string& folder)
+{
+    std::string user;
+    if (!userFolder(options, user))
+    {
+        return;
+    }
+    loadSettings(options); // makes a missing file, brings one of an earlier version up to date
+    const std::string path = pathIn(user, data::kProgramSettingsName);
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!readWholeFile(path, bytes, error))
+    {
+        log("The game's folder is not kept: " + error);
+        return;
+    }
+    std::vector<char> text(bytes.size() + folder.size() + 16);
+    const size_t length =
+        folder.size() < data::ProgramSettings::kMaxGameFolder
+            ? data::setGameFolderLine(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
+                                      folder, text)
+            : 0;
+    if (length == 0)
+    {
+        log("The game's folder is not kept: its path is too long");
+        return;
+    }
+    if (!writeWholeFile(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(text.data()), length), error))
+    {
+        log("The game's folder is not kept: " + error);
+        return;
+    }
+    log("Kept in " + path + ": game = " + folder);
+}
+} // namespace
+
+std::string startLogFile(const Options& options)
+{
+    std::string user;
+    if (platform::hasConsole() || !userFolder(options, user))
+    {
+        return {};
+    }
+    const std::string path = pathIn(user, kLogName);
+    platform::InputFile last;
+    if (last.open(path.c_str()))
+    {
+        last.close();
+        if (!platform::renameFile(path.c_str(), pathIn(user, kOldLogName).c_str()))
+        {
+            log(std::string("The last log is not kept: ") + platform::lastError());
+        }
+    }
+    if (!platform::openLogFile(path.c_str()))
+    {
+        log(path + ": the log cannot be made (" + platform::lastError() + ")");
+        return {};
+    }
+    return path;
+}
+
+std::string gameFolderOfSettings(const Options& options)
+{
+    // Only read: a run of a script makes no settings file here.
+    std::string user;
+    if (!userFolder(options, user))
+    {
+        return {};
+    }
+    std::vector<uint8_t> bytes;
+    std::string error;
+    if (!readWholeFile(pathIn(user, data::kProgramSettingsName), bytes, error))
+    {
+        return {};
+    }
+    data::ProgramSettings settings;
+    std::array<data::ProgramSettingsProblem, 1> problems{};
+    data::readProgramSettings(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), settings,
+                              problems);
+    return std::string(settings.gameFolder());
+}
+
+std::string gameFolderByProgram()
+{
+    const std::string own = platform::programFolder();
+    if (own.empty())
+    {
+        return {};
+    }
+    for (const std::string& folder : {own, pathIn(own, "game")})
+    {
+        if (checkGameFolder(folder).found)
+        {
+            return folder;
+        }
+    }
+    return {};
+}
+
+bool checkGame(const std::string& folder, std::string& problems)
+{
+    problems.clear();
+    const GameCheck check = checkGameFolder(folder);
+    if (check.found)
+    {
+        log("Found " + std::string(data::kGameName) + " in " + folder);
+        return true;
+    }
+    for (const std::string& problem : check.problems)
+    {
+        log(problem);
+        problems += (problems.empty() ? "" : "\n") + problem;
+    }
+    log(std::string(data::kGameName) + " was not found in " + folder);
+    return false;
+}
+
+Asked findGame(Options& options, Dialogs& dialogs)
+{
+    if (options.gameFolder.empty())
+    {
+        dialogs.showMessage(platform::MessageKind::Information,
+                            std::string(kWhatIsNeeded) +
+                                "\n\nPlease choose that folder in the next window. It is only read, and remembered for "
+                                "the next start.");
+    }
+    bool chosen = false;
+    std::string first;
+    for (;;)
+    {
+        if (options.gameFolder.empty())
+        {
+            const platform::DialogAnswer answer =
+                dialogs.askFolder("The folder of Su-27 Flanker SCE 1.5", first, options.gameFolder);
+            if (answer != platform::DialogAnswer::Chosen)
+            {
+                return answer == platform::DialogAnswer::Cancelled ? Asked::Quit : Asked::Failed;
+            }
+            chosen = true;
+        }
+        std::string problems;
+        if (checkGame(options.gameFolder, problems))
+        {
+            if (chosen)
+            {
+                keepGameFolder(options, options.gameFolder);
+            }
+            return Asked::Done;
+        }
+        if (!dialogs.askQuestion(std::string(data::kGameName) + " was not found in " + options.gameFolder + "\n\n" +
+                                     problems + "\n\n" + kWhatIsNeeded,
+                                 "Choose another folder", "Quit"))
+        {
+            return Asked::Quit;
+        }
+        first = options.gameFolder;
+        options.gameFolder.clear();
+    }
+}
+
+std::string failureText(const std::string& what, const std::string& logFile)
+{
+    const std::string reason = platform::lastLogLine();
+    return what + (reason.empty() ? "" : "\n\n" + reason) + (logFile.empty() ? "" : "\n\nThe log: " + logFile);
+}
+
+int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string& logFile)
+{
+    constexpr std::array<platform::FileFilter, 3> kFilters{{
+        {"Missions and tracks (*.mis;*.trk)", "mis;trk"},
+        {"Missions (*.mis)", "mis"},
+        {"Tracks (*.trk)", "trk"},
+    }};
+    std::string folder = pathIn(options.gameFolder, "MISSION");
+    for (;;)
+    {
+        std::string file;
+        const platform::DialogAnswer answer =
+            dialogs.askFile("A mission to fly or a track to play", folder, kFilters, file);
+        if (answer != platform::DialogAnswer::Chosen)
+        {
+            return answer == platform::DialogAnswer::Cancelled ? 0 : 1;
+        }
+        folder = folderOf(file);
+        const FlightKind kind = flightKindOf(file);
+        if (kind == FlightKind::None)
+        {
+            log(file + ": neither a mission (*.mis) nor a track (*.trk)");
+            dialogs.showMessage(platform::MessageKind::Error, platform::lastLogLine());
+            continue;
+        }
+        Options flight = options;
+        (kind == FlightKind::Mission ? flight.mission : flight.play) = file;
+        if (runWindowFlight(flight) != 0)
+        {
+            dialogs.showMessage(platform::MessageKind::Error,
+                                failureText("The flight of " + file + " ended with an error.", logFile));
+        }
+    }
+}
+
+} // namespace reborn::app

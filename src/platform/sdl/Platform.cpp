@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,10 @@ namespace reborn::platform
 // WindowsClipboard.cpp (windows.h kept out of this file).
 bool setWindowsClipboardPicture(void* hwnd, std::span<const uint8_t> rgbaBottomUp, int32_t width, int32_t height,
                                 std::span<const uint8_t> png);
+// WindowsConsole.cpp
+void startWindowsConsole();
+bool windowsErrorStream();
+void writeWindowsLog(std::string_view line);
 #endif
 
 const char* backendName()
@@ -29,9 +34,95 @@ const char* backendName()
     return name;
 }
 
+// ---- the log
+
+namespace
+{
+struct LogState
+{
+    std::string waiting; // the lines before the log's file was opened (kept only without a console)
+    SDL_IOStream* file = nullptr;
+};
+LogState logState;
+std::mutex lastLineLock;
+std::string lastLine;
+
+// SDL calls it for the program's lines and its own, one at a time.
+void SDLCALL writeLogLine(void* /*userdata*/, int category, SDL_LogPriority priority, const char* message)
+{
+    const std::string line = std::string(priority >= SDL_LOG_PRIORITY_ERROR  ? "ERROR: "
+                                         : priority == SDL_LOG_PRIORITY_WARN ? "WARNING: "
+                                                                             : "") +
+                             message;
+#if defined(_WIN32)
+    // Not SDL's own output: it attaches the program to its parent's console, and writes nothing to a stream
+    // redirected when there is no console.
+    (void)category;
+    writeWindowsLog(line);
+#else
+    SDL_GetDefaultLogOutputFunction()(nullptr, category, priority, message);
+#endif
+    if (hasConsole())
+    {
+        return;
+    }
+    if (logState.file == nullptr)
+    {
+        logState.waiting += line + "\n";
+        return;
+    }
+    SDL_WriteIO(logState.file, (line + "\n").data(), line.size() + 1);
+    SDL_FlushIO(logState.file); // whole up to its last line whatever ends the program
+}
+} // namespace
+
+// Main.cpp: before and after programMain.
+void startLog()
+{
+#if defined(_WIN32)
+    startWindowsConsole();
+#endif
+    SDL_SetLogOutputFunction(writeLogLine, nullptr);
+}
+
+void stopLog()
+{
+    if (logState.file != nullptr)
+    {
+        SDL_CloseIO(logState.file);
+        logState.file = nullptr;
+    }
+}
+
 void log(const char* text)
 {
+    {
+        const std::lock_guard<std::mutex> held(lastLineLock);
+        lastLine = text;
+    }
     SDL_Log("%s", text);
+}
+
+const char* lastLogLine()
+{
+    static std::string line;
+    const std::lock_guard<std::mutex> held(lastLineLock);
+    line = lastLine;
+    return line.c_str();
+}
+
+bool hasConsole()
+{
+#if defined(_WIN32)
+    return windowsErrorStream();
+#else
+    return true;
+#endif
+}
+
+const char* environment(const char* name)
+{
+    return SDL_getenv(name);
 }
 
 const char* lastError()
@@ -54,11 +145,27 @@ void stopVideo()
 namespace
 {
 SDL_Joystick* openJoystick = nullptr;
+bool joysticksStarted = false;
 } // namespace
 
 bool startJoysticks()
 {
-    return SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+    joysticksStarted = joysticksStarted || SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+    return joysticksStarted;
+}
+
+void stopJoysticks()
+{
+    if (openJoystick != nullptr)
+    {
+        SDL_CloseJoystick(openJoystick);
+        openJoystick = nullptr;
+    }
+    if (joysticksStarted)
+    {
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+        joysticksStarted = false;
+    }
 }
 
 void joystickState(JoystickState& state)
@@ -210,6 +317,9 @@ Window::~Window()
 
 namespace
 {
+// The window's Alt+Enter (pollEvent); a new window starts without a key held.
+AltEnter altEnter;
+
 // The attributes of the context asked: the kind, the depth and stencil buffers and the samples.
 void setAttributes(const WindowSettings& settings, int32_t stencilBits, int32_t samples)
 {
@@ -237,6 +347,7 @@ void setAttributes(const WindowSettings& settings, int32_t stencilBits, int32_t 
 bool Window::open(const WindowSettings& settings)
 {
     close();
+    altEnter = {};
     SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (settings.resizable)
     {
@@ -666,8 +777,6 @@ AltEnter::Action AltEnter::key(bool pressed, bool repeat, int enter, bool altHel
 
 namespace
 {
-AltEnter altEnter;
-
 // The window's pixels per unit of its coordinates (SDL's mouse places are in the window's units, not its pixels).
 float pixelDensity(SDL_WindowID id)
 {
@@ -876,6 +985,33 @@ const char* userFolder(const char* organisation, const char* application)
         SDL_free(path);
     }
     return folder.c_str();
+}
+
+const char* programFolder()
+{
+    const char* folder = SDL_GetBasePath();
+    return folder != nullptr ? folder : "";
+}
+
+bool renameFile(const char* from, const char* to)
+{
+    return SDL_RenamePath(from, to);
+}
+
+bool openLogFile(const char* path)
+{
+    SDL_IOStream* file = SDL_IOFromFile(path, "wb");
+    if (file == nullptr)
+    {
+        keepOnlyTheReason();
+        return false;
+    }
+    stopLog();
+    SDL_WriteIO(file, logState.waiting.data(), logState.waiting.size());
+    SDL_FlushIO(file);
+    logState.waiting.clear();
+    logState.file = file;
+    return true;
 }
 
 bool makeFolder(const char* path)
