@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(Su27FlankerReborn VERSION 0.1.0 DESCRIPTION "Su-27 Flanker Reborn" LANGUAGES C CXX)
+project(Su27FlankerReborn VERSION 0.2.0 DESCRIPTION "Su-27 Flanker Reborn" LANGUAGES C CXX)
 
 option(REBORN_BUILD_APP "The executable and its platform backend (SDL3)" ON)
 option(REBORN_BUILD_TESTS "The unit tests (doctest) and the checks of the rules" ON)

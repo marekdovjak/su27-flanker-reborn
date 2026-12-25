@@ -46,7 +46,7 @@
       <SupportJustMyCode>false</SupportJustMyCode>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
-      <PreprocessorDefinitions>WIN32;_WINDOWS;REBORN_VERSION="0.1.0";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;REBORN_VERSION="0.2.0";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
@@ -77,7 +77,7 @@
       <SupportJustMyCode>false</SupportJustMyCode>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
-      <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;REBORN_VERSION="0.1.0";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;REBORN_VERSION="0.2.0";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(RebornRoot)src;$(RebornThirdPartyDir)SDL3-3.4.22\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
@@ -141,8 +141,8 @@
     <ClInclude Include="..\..\src\app\Start.h" />
     <ClCompile Include="..\..\src\app\Start.cpp" />
     <ResourceCompile Include="..\..\src\app\windows\reborn.rc">
-      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">WIN32;_DEBUG;REBORN_VERSION="0.1.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=1;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|x64'">WIN32;REBORN_VERSION="0.1.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=1;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">WIN32;_DEBUG;REBORN_VERSION="0.2.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=2;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|x64'">WIN32;REBORN_VERSION="0.2.0";REBORN_VERSION_MAJOR=0;REBORN_VERSION_MINOR=2;REBORN_VERSION_PATCH=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
     <Manifest Include="..\..\src\app\windows\reborn.manifest" />
     <ClCompile Include="..\..\cmake\DebugReports.cpp" />

@@ -13,8 +13,8 @@ does; no code and no file of the original is in it. It is free, under the MIT
 License (LICENSE.txt), and not affiliated with the original game's makers or
 rights holders.
 
-This is the first version: a window in which you choose a mission or a track,
-and fly it. Nothing else yet (see "What is not there yet").
+A window asks for a mission or a track, and you fly it. There is no menu yet
+(see "What is not there yet").
 
 
 What you need
@@ -154,6 +154,28 @@ If an axis does another thing than it should, set joystick-axes in reborn.ini;
 if it goes the wrong way, joystick-invert.
 
 
+Gamepad
+-------
+
+A gamepad that is connected (Xbox, PlayStation or alike) flies the aircraft:
+
+  Left stick          the stick (down pulls the nose up); pressed: the gun
+  Right stick         looks round, in the outside view turns it; pressed: ahead
+  LB, RB (L1, R1)     the rudder
+  RT, LT (R2, L2)     the throttle, more and less; it stays when let go
+  A (cross)           the trigger
+  B (circle)          the decoys
+  X (square)          the lock
+  Y (triangle)        the next weapon
+  Up, Down            the next fighting mode, the navigation
+  Left, Right         the next target, the radar or the EOS on and off
+  View, Menu          the outside view and back, the pause
+
+At full power hold RT pulled for the afterburner. The gear, the flaps and the
+brakes are on the keyboard. The gamepad is new and was tried only with a
+simulated one: please say what is wrong with yours.
+
+
 Settings and files
 ------------------
 
@@ -177,6 +199,7 @@ folder:
                    whole (every pixel the same whole size)
     joystick-axes  the axes of the stick (across, along), the throttle and the
                    rudder: 0 1 2 3, or none for one that is missing
+    gamepad        on, or joystick (read as a joystick, by its axes)
     mirrors        the cockpit's mirrors: on, off, or game (as the game is set)
     side-marks     the markings on the aircraft: flags, or colours (your side
                    blue, the others red)

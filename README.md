@@ -12,9 +12,10 @@ refresh rate. One key (F12) switches between them, at any moment of the flight.
 **[Watch the video](https://youtu.be/h3CC8qD9UbE)** (5 minutes): one mission from the take-off to the landing, the two
 pictures compared.
 
-**Status: the first version, for Windows 11.** Choose one of the original's missions and fly it, or watch one of its
-recorded flights: the player's aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground
-units and ships, the sound, a joystick.
+**Status: version 0.2.0, for Windows 11 and macOS.** Choose one of the original's missions and fly it, or watch one of
+its recorded flights: the player's aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground
+units and ships, the sound, a joystick or a gamepad. It flies on an iPad and an iPhone too, by touch; that one you
+[build yourself](#on-an-ipad-or-an-iphone).
 
 ## What is better than the original
 
@@ -26,7 +27,8 @@ units and ships, the sound, a joystick.
 - The HUD, the cockpit's needles and the texts sharp at any size, the mirrors at the window's resolution.
 - The outside view turned and zoomed smoothly by the keys, and by the mouse too; the original's moves in steps.
 - The sound mixed at your sound card's quality.
-- A program for Windows 11, 64 bits, with a joystick; no emulator, no patched game.
+- A program for Windows 11 (64 bits) and for the Mac, with a joystick or a gamepad; no emulator, no patched game.
+- An iPad and an iPhone flown by touch.
 - The original's own picture one key away (F12), and the same flight in both.
 - Open source (MIT).
 
@@ -34,13 +36,24 @@ Not there yet: the menu, the mission editor and the network game. A window asks 
 
 ## Fly it
 
-You need Windows 11 (64 bits), a graphics driver with OpenGL 3.3, and **your own *Squadron Commander's Edition* 1.5**,
-installed in a folder of your computer. The game is not part of this project; its files are only read.
+You need **your own *Squadron Commander's Edition* 1.5**, installed in a folder of your computer (for a Mac: that folder
+copied from a PC). The game is not part of this project; its files are only read.
 
-1. Take the zip from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases) and unzip it anywhere.
+**Windows 11** (64 bits, a graphics driver with OpenGL 3.3):
+
+1. Take the `windows-x64` zip from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases) and
+   unzip it anywhere.
 2. Start `reborn.exe`. Windows may warn of an unknown publisher: "More info", then "Run anyway".
-3. Choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), then a mission (`.MIS`) to fly or a track
-   (`.TRK`) to watch.
+
+**A Mac** (macOS 11 or later, Apple silicon or Intel):
+
+1. Take the `macos` zip from [the releases](https://github.com/marekdovjak/su27-flanker-reborn/releases), unzip it and
+   move the application where you like.
+2. Open it. The first time macOS does not know who made it and refuses: System Settings, Privacy & Security, "Open
+   Anyway".
+
+Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), and a mission (`.MIS`) to fly or a track
+(`.TRK`) to watch.
 
 The keys are the original's. The ones to try first:
 
@@ -54,7 +67,11 @@ The keys are the original's. The ones to try first:
 | S, Ctrl+A | pause, faster time |
 | Escape | the end of the flight |
 
-All the keys, the joystick and the settings: [the package's README.txt](tools/package/README.txt).
+On a Mac: Command with a digit of the top row is F1 to F10, with `-` and `=` F11 and F12; Option+Enter is fullscreen.
+On any keyboard R and D are the throttle, more and less.
+
+All the keys, the joystick, the gamepad and the settings:
+[the package's README.txt](tools/package/README.txt).
 
 ## Build it
 
@@ -65,8 +82,24 @@ tools\msvc.cmd cmake --preset windows-msvc-x64
 tools\msvc.cmd cmake --build --preset windows-msvc-x64-release
 ```
 
-`tools/package.sh` (Git Bash) makes the zip for a player. How the program is made and how its flight is compared with the
+On a Mac with Xcode, CMake and Ninja:
+
+```
+cmake --preset macos
+cmake --build --preset macos-release
+```
+
+`tools/package.sh` and `tools/package-mac.sh` (Git Bash on Windows) make the zips for a player. How the program is made and how its flight is compared with the
 original's: [the docs](.claude/docs/architecture.md), [the verification](.claude/docs/verification.md).
+
+### On an iPad or an iPhone
+
+There is nothing to download: Apple lets an application run only when it is signed for the device, so you build it on a
+Mac with Xcode and sign it with your own Apple account
+([how](.claude/docs/build.md#the-application-on-the-ipad-and-the-iphone)). Copy the game's folder into the
+application's folder with the Files app, and choose a mission from the list. The stick is under the right thumb, all the
+rest under the left; a tap on the HUD opens its modes; one finger turns the outside view, two zoom it. A gamepad or a
+keyboard connected to it should fly it as well; neither was tried on a device yet.
 
 ## The game's data
 
@@ -75,7 +108,7 @@ the game is in this repository or in the zip, and nothing works without your own
 
 ## Platforms
 
-Windows first. Later macOS, iOS and iPadOS, and, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
+Windows and macOS; iPadOS and iOS from the source. Later, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
 
 ## Related
 
