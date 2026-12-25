@@ -1624,8 +1624,8 @@ Done when Marek takes the videos and the description. What comes next is decided
 
 ## Later, each with its own plan
 
-- **M7: the Mac, then the iPad and the iPhone**: in work since 2026-12-25, its own plan `m7-apple-plan.md`; the Mac
-  first.
+- **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
+  Mac and an iPad Pro (2026-12-25). Left: an iPhone and a real gamepad, and what only Marek's hands can try on the Mac.
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).

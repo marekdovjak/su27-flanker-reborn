@@ -582,6 +582,11 @@ bool Window::open(const WindowSettings& settings)
 
 bool Window::setSwapInterval(SwapInterval interval)
 {
+#if defined(SDL_PLATFORM_IOS)
+    // SDL has no swap interval there: the system shows a picture at a refresh and the swap waits for it, always.
+    swapInterval_ = SwapInterval::Vsync;
+    return interval == SwapInterval::Vsync;
+#else
     if (interval == SwapInterval::Adaptive)
     {
         if (SDL_GL_SetSwapInterval(-1))
@@ -599,6 +604,7 @@ bool Window::setSwapInterval(SwapInterval interval)
     }
     swapInterval_ = interval;
     return true;
+#endif
 }
 
 namespace

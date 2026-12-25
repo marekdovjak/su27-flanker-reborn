@@ -63,7 +63,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   - `swapInterval`: `Off` (as fast as it draws), `Vsync` (each refresh), `Adaptive` (each refresh, a late picture shown
     at once; the default): Adaptive where the driver has it, else Vsync; else the window runs without. 
     `setSwapInterval` changes it later (false when the driver has not the one asked), `swapInterval()` is the one in
-    force.
+    force. On the iPad and the iPhone SDL has none to set and the swap always waits for the display: `Vsync` in force,
+    whatever was asked.
   - `fullscreen`: borderless over the whole display, the desktop's mode kept (SDL's fullscreen without a display
     mode); `setFullscreen` switches it later, `fullscreen()` says which. A hidden window stays as it is.
 

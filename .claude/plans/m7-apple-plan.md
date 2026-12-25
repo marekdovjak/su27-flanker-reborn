@@ -27,8 +27,12 @@ _Last updated: 2026-12-25_
   Marek downloaded.
 - **Step 11 nearly** (2026-12-25, the simulator): the application, all of the window's picture, the background and back,
   the log in the app's documents (`build.md`, `platform.md`). On Marek's iPad Pro (M4) too: the modern
-  picture at 2752 x 2064 and 120 Hz, no refresh missed in 1,951 (16 s of a track). The sound's session is SDL's
+  picture in the display's own pixels at 120 Hz. The sound's session is SDL's
   (`platform.md` "Sound"), the safe area the touch controls' (`touch.md`).
+- **Step 15, how fast: the iPad done** (2026-12-25, the iPad Pro with the M4, 26 s each of `T_CAS_1`, `T_FTOFF` and
+  `T_FREEF` flown by scripted fingers, the modern picture with its defaults, 120 Hz): 30 of 9,461 refreshes missed as
+  the log counts them, the processor's part of a picture 3 ms (at most 4.8) of the 8.3 there are, so the defaults stay.
+  Left: an iPhone, an older iPad.
 - **The icon done** (2026-12-25, Marek's choice): `build.md` "The icon".
 - **Step 12 done**, the list again after a flight: the game found in the app's documents, its files in any case, the list of missions
   and tracks (`app.md` "The start", `platform.md`).

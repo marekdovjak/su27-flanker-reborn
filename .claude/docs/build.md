@@ -466,7 +466,11 @@ For a device: `-DCMAKE_OSX_SYSROOT=iphoneos`, then the bundle needs a signature,
 development profile that names the device and the certificate, for an identifier of its own (`CFBundleIdentifier`
 changed to it), copied in as `embedded.mobileprovision`; `codesign` with the profile's entitlements; `xcrun devicectl
 device install app`. `devicectl device process launch --console` runs it with arguments and shows its log (the device
-unlocked).
+unlocked); a file to write is given by its whole path in the application's data. `devicectl device capture screenshot`
+pictures the screen (`--capture` cannot read the window back there).
+
+The bundle asks for the long side alone, but iPadOS 27 gives an iPad held upright the whole upright screen: the picture
+fills its height, the cockpit's sides cut off, and turns with the iPad.
 
 Without arguments it starts as for a person: the game's folder is copied into `Documents` of the application's data
 (`xcrun simctl get_app_container <device> <identifier> data`). The simulator draws by the processor alone (Apple's software renderer): a picture at an iPad's full resolution takes a
