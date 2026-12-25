@@ -3,7 +3,9 @@
 // turn by the window's height, the inversions, the wheel's and the pinch's zoom, the limits, the reset), the look shown
 // eased by time the same at any refresh rate and the shortest way round, the fingers' drag and pinch, the outside
 // camera placed with the look (none: the original's exactly; the pitch and the zoom cut to the original's limits) and
-// turned to another look (the eye kept above its floor).
+// turned to another look (the eye kept above its floor). And the numpad's steps in the modern picture: followed evenly
+// at any refresh rate and to the view's own camera exactly, taken at once where the picture changes, the placed camera
+// moved back to where the steps came from, a held key given again at the frames by the clock.
 #include "core/FixedMath.h"
 #include "data/FsimTables.h"
 #include "scene/OutsideLook.h"
@@ -12,6 +14,7 @@
 
 #include "unit/Test.h"
 
+#include <array>
 #include <cstdint>
 
 using namespace reborn;
@@ -370,4 +373,243 @@ TEST_CASE("outside look: the placed camera turned to another look, its eye kept 
         CHECK(scene::turnOutsideCamera(placed, look, 0.0, free, b));
         CHECK(free.y < -100.0);
     }
+}
+
+TEST_CASE("outside follow: a held key's steps make an even motion at any refresh rate")
+{
+    // Numpad 4 held: 0x80 more at each frame, 31 ms apart (with a pause after the first, as a keyboard's repeat is not
+    // tested here), shown at the display's refreshes.
+    constexpr double kFrameUs = 31000.0;
+    constexpr double kStep = 128.0;
+    for (const double hz : {60.0, 144.0, 240.0})
+    {
+        CAPTURE(hz);
+        scene::OutsideFollow follow;
+        follow.setEaseMs(60);
+        scene::OutsidePlacement placed;
+        placed.placed = true;
+        placed.baseDistance = placed.distance = 10000;
+        const double refreshUs = 1e6 / hz;
+        double nextFrame = 0.0;
+        double heading = 7000.0; // over the half turn on the way
+        double last = 0.0;
+        double least = 1e9;
+        double most = -1e9;
+        for (int i = 0; i * refreshUs < 3e6; ++i)
+        {
+            const double now = i * refreshUs;
+            if (now >= nextFrame)
+            {
+                nextFrame += kFrameUs;
+                heading = scene::wrapAngle(heading + kStep);
+            }
+            placed.heading = static_cast<int32_t>(heading);
+            const scene::OutsideLag lag = follow.follow(2, 7, placed, i == 0 ? 0.0 : refreshUs);
+            const double shown = heading + lag.heading;
+            if (now > 600000.0)
+            {
+                const double speed = scene::angleDifference(shown, last) / refreshUs * kFrameUs / kStep;
+                least = speed < least ? speed : least;
+                most = speed > most ? speed : most;
+                // Behind by the two time constants and up to a frame.
+                CHECK(lag.heading < 0.0);
+                CHECK(lag.heading > -kStep * (120000.0 + 2.0 * kFrameUs) / kFrameUs);
+            }
+            last = shown;
+        }
+        // The steps themselves are 0 or a whole step at a refresh (0 to 7.4 times the speed at 240 Hz).
+        CHECK(least > 0.85);
+        CHECK(most < 1.15);
+    }
+}
+
+TEST_CASE("outside follow: the same at any refresh rate, to the view's own camera exactly, at once where it changes")
+{
+    scene::OutsidePlacement placed;
+    placed.placed = true;
+    placed.heading = 1000;
+    placed.lookHeading = 200; // the mouse's: not followed here
+    placed.pitch = 510;
+    placed.lookPitch = 0;
+    placed.distance = placed.baseDistance = 8000;
+    placed.shift = Vec3d{0.0, 40.0, 0.0};
+    scene::OutsideFollow a;
+    scene::OutsideFollow b;
+    a.setEaseMs(60);
+    b.setEaseMs(60);
+    CHECK(a.follow(2, 7, placed, 7000.0).none()); // the first picture at once
+    CHECK(b.follow(2, 7, placed, 7000.0).none());
+    // The mouse's look alone moves nothing here.
+    placed.heading = 1500;
+    placed.lookHeading = 700;
+    CHECK(a.follow(2, 7, placed, 7000.0).none());
+    CHECK(b.follow(2, 7, placed, 7000.0).none());
+    // A turn, a raise, a zoom and the shift with it.
+    placed.heading += 512;
+    placed.pitch += 0x111;
+    placed.distance = placed.baseDistance = 10000;
+    placed.shift.y = 90.0;
+    const scene::OutsideLag once = a.follow(2, 7, placed, 60000.0);
+    scene::OutsideLag parts;
+    for (int i = 0; i < 9; ++i)
+    {
+        parts = b.follow(2, 7, placed, 60000.0 / 9.0);
+    }
+    // One time constant: 2/e of the way is left.
+    CHECK(closeTo(once.heading, -512.0 * 2.0 * 0.36787944117144233, 1e-6));
+    CHECK(closeTo(once.distance, 1.0 - 0.2 * 2.0 * 0.36787944117144233, 1e-9));
+    CHECK(closeTo(once.shift.y, -50.0 * 2.0 * 0.36787944117144233, 1e-6));
+    CHECK(closeTo(once.heading, parts.heading, 1e-6));
+    CHECK(closeTo(once.pitch, parts.pitch, 1e-6));
+    CHECK(closeTo(once.distance, parts.distance, 1e-9));
+    CHECK(closeTo(once.shift.y, parts.shift.y, 1e-6));
+    // It ends at the view's own camera, exactly.
+    scene::OutsideLag end = once;
+    for (int i = 0; i < 288; ++i)
+    {
+        end = a.follow(2, 7, placed, 1e6 / 144.0);
+    }
+    CHECK(end.none());
+
+    // Another object, another view, a picture that is none of the outside views', forgotten, no time constant: at once.
+    const auto moved = [&]() { placed.heading += 512; };
+    moved();
+    CHECK(a.follow(2, 8, placed, 7000.0).none());
+    moved();
+    CHECK(a.follow(5, 8, placed, 7000.0).none());
+    moved();
+    CHECK_FALSE(a.follow(5, 8, placed, 7000.0).none());
+    placed.placed = false;
+    CHECK(a.follow(5, 8, placed, 7000.0).none());
+    placed.placed = true;
+    CHECK(a.follow(5, 8, placed, 7000.0).none());
+    moved();
+    a.forget();
+    CHECK(a.follow(5, 8, placed, 7000.0).none());
+    a.setEaseMs(0);
+    moved();
+    CHECK(a.follow(5, 8, placed, 7000.0).none());
+}
+
+TEST_CASE("outside follow: the placed camera moved back by the lag is the camera of the steps before")
+{
+    const core::fixed::TrigTables t = trig().tables();
+    scene::OutsideViewState before;
+    before.heading = 0x300;
+    before.pitch = 0x200;
+    before.distance = 0x40;
+    scene::OutsideViewState after = before;
+    after.heading = 0x500;
+    after.pitch = 0x311;
+    after.distance = 0x50;
+    OutsideLook none;
+    const scene::OutsideGeometry from = scene::placeOutside(t, before, none, 300, 0x20);
+    const scene::OutsideGeometry to = scene::placeOutside(t, after, none, 300, 0x20);
+    Vec3d fromOffset;
+    scene::smooth::Axes3d fromAxes{};
+    cameraOf(from, fromOffset, fromAxes);
+    Vec3d offset;
+    scene::smooth::Axes3d axes{};
+    cameraOf(to, offset, axes);
+    // The eye with a shift, as over an object on the ground: 500 before, 800 after.
+    fromOffset.y += 500.0;
+    offset.y += 800.0;
+    scene::OutsidePlacement placed = to.placement;
+    placed.placed = true;
+    placed.floor = -1000000;
+    scene::OutsideLag lag;
+    lag.heading = -0x200;
+    lag.pitch = -0x111;
+    lag.distance = static_cast<double>(from.distance) / to.distance;
+    lag.shift = Vec3d{0.0, -300.0, 0.0};
+    Vec3d o = offset;
+    scene::smooth::Axes3d a = axes;
+    CHECK(scene::turnOutsideCamera(placed, none, 0.0, o, a, lag));
+    const double tolerance = from.distance * 0.002;
+    CHECK(closeTo(o.x, fromOffset.x, tolerance));
+    CHECK(closeTo(o.y, fromOffset.y, tolerance));
+    CHECK(closeTo(o.z, fromOffset.z, tolerance));
+    for (size_t k = 0; k < 3; ++k)
+    {
+        CHECK(closeTo(scene::smooth::dot(a[k], fromAxes[k]), 1.0, 0.002));
+    }
+    // The shift alone moves the eye and turns nothing.
+    lag = scene::OutsideLag{};
+    lag.shift = Vec3d{0.0, -300.0, 0.0};
+    o = offset;
+    a = axes;
+    CHECK(scene::turnOutsideCamera(placed, none, 0.0, o, a, lag));
+    CHECK(closeTo(o.y, offset.y - 300.0, 1e-6));
+    CHECK(closeTo(o.x, offset.x, 1e-6));
+    CHECK(closeTo(scene::smooth::dot(a[2], axes[2]), 1.0, 0.001)); // (the placed axes are whole 1.14 numbers)
+    // Not past straight above.
+    placed.pitch = 0x1000 + 10;
+    lag = scene::OutsideLag{};
+    lag.pitch = 500.0;
+    o = offset;
+    a = axes;
+    CHECK_FALSE((scene::turnOutsideCamera(placed, none, 0.0, o, a, lag) && !closeTo(o.y, offset.y, 1.0)));
+}
+
+TEST_CASE("camera keys: the numpad's that move the camera, a held one given again evenly at the frames")
+{
+    using scene::CameraKeysHeld;
+    constexpr std::array<uint16_t, 10> kCamera = {0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x37, 0x135};
+    for (const uint16_t place : kCamera)
+    {
+        CHECK(CameraKeysHeld::cameraKey(place));
+    }
+    // Numpad - 5 + 0 ., the main /, the extended arrows and Print Screen, F2.
+    constexpr std::array<uint16_t, 13> kOthers = {0x4A,  0x4C,  0x4E,  0x52,  0x53,  0x35, 0x147,
+                                                  0x148, 0x14B, 0x14D, 0x150, 0x137, 0x3C};
+    for (const uint16_t place : kOthers)
+    {
+        CHECK_FALSE(CameraKeysHeld::cameraKey(place));
+    }
+
+    std::array<CameraKeysHeld::Again, CameraKeysHeld::kKeys> again{};
+    CameraKeysHeld keys;
+    CHECK(keys.frame(1000, true, again) == 0);
+    CHECK_FALSE(keys.held(0x4B));
+    keys.pressed(0x4B);
+    CHECK(keys.held(0x4B));
+    CHECK_FALSE(keys.held(0x48));
+    // Frames about 31 ms apart, each up to 5 ms late: none in the first 110 ms, then one at each.
+    uint32_t frames = 0;
+    for (uint32_t i = 0; i < 100; ++i)
+    {
+        const uint64_t now = 1000000 + uint64_t{i} * 31250 + (i * 7 % 6) * 1000;
+        const size_t count = keys.frame(now, true, again);
+        const uint64_t held = now - 1000000;
+        if (held < 110000)
+        {
+            CHECK(count == 0);
+            continue;
+        }
+        REQUIRE(count == 1);
+        CHECK(again[0].place == 0x4B);
+        CHECK(again[0].times == 1);
+        ++frames;
+    }
+    CHECK(frames == 96);
+    // Frames at half the pace: two at each; a stall: no more than the most at once.
+    const uint64_t later = 1000000 + 100ull * 31250;
+    (void)keys.frame(later, true, again);
+    CHECK(keys.frame(later + 62500, true, again) == 1);
+    CHECK(again[0].times == 2);
+    CHECK(keys.frame(later + 3000000, true, again) == 1);
+    CHECK(again[0].times == CameraKeysHeld::kMostAtOnce);
+    // While the keyboard's own repeat stands: none, and nothing made up for afterwards.
+    CHECK(keys.frame(later + 4000000, false, again) == 0);
+    CHECK(keys.frame(later + 4031250, true, again) == 1);
+    CHECK(again[0].times == 1);
+    // Two held, one let go.
+    keys.pressed(0x48);
+    (void)keys.frame(later + 4062500, true, again);
+    CHECK(keys.frame(later + 4062500 + 200000, true, again) == 2);
+    keys.released(0x4B);
+    CHECK(keys.frame(later + 4062500 + 231250, true, again) == 1);
+    CHECK(again[0].place == 0x48);
+    keys.clear();
+    CHECK(keys.frame(later + 5000000, true, again) == 0);
 }

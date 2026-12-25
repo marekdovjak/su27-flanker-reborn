@@ -107,10 +107,12 @@ public:
     void clear();
     // The look over the outside view shown at the next refreshes (the mouse's and touch's, eased; scene.md "The
     // outside view by the mouse and touch"): the outside view's camera turned from the look it was placed with to
-    // this one, its eye kept above the floor it was placed with. None by default (the placed camera as it is).
-    void setOutsideLook(const scene::OutsideLook& look)
+    // this one, its eye kept above the floor it was placed with. None by default (the placed camera as it is). `lag`:
+    // how far the camera shown is behind the view's own (the numpad's steps followed, scene::OutsideFollow).
+    void setOutsideLook(const scene::OutsideLook& look, const scene::OutsideLag& lag = scene::OutsideLag{})
     {
         outsideLook_ = look;
+        outsideLag_ = lag;
     }
 
     // A refresh's poses for the snapshot drawn, `sinceFrameUs` of the loop's clock after its frame's moment. Smoothed
@@ -224,6 +226,7 @@ private:
     scene::ViewCamera camera_{};
     scene::smooth::SmoothPose cameraPose_{};
     scene::OutsideLook outsideLook_{};
+    scene::OutsideLag outsideLag_{};
     bool lookTurned_ = false;
     // The two steps kept (back from the latest) a lagging camera is drawn between, and where between them (the chase
     // view's; no step: the latest's as it is).

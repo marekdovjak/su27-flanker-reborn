@@ -1340,6 +1340,7 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
     Vector3i eye{};
     int32_t floor = kOutsideLowest;
     bool atTarget = false;
+    Vector3s shifted{}; // the shift in this picture's eye (the object's axes)
     for (;;)
     {
         watched = state.object.get();
@@ -1347,8 +1348,10 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
         const fixed::Pose& d = watched->drawn;
         eye = {x86::sub(d.position.x, outsideOffset.x), x86::sub(d.position.y, outsideOffset.y),
                x86::sub(d.position.z, outsideOffset.z)};
+        shifted = Vector3s{};
         if ((watched->flags & (kFlagShip | sim::kObjectOnGround)) != 0)
         {
+            shifted = outsideShift;
             const Vector3s shift = fixed::toOuter(d.axes, outsideShift);
             eye = {x86::add(eye.x, int32_t{shift.x}), x86::add(eye.y, int32_t{shift.y}),
                    x86::add(eye.z, int32_t{shift.z})};
@@ -1389,6 +1392,8 @@ void Views::outsideDraw(sim::World& world, ViewKind view)
     camera.outside = outsidePlacement;
     camera.outside.placed = !atTarget;
     camera.outside.floor = floor;
+    camera.outside.shift = {static_cast<double>(shifted.x), static_cast<double>(shifted.y),
+                            static_cast<double>(shifted.z)};
     camera.pose.axes = fixed::lookAlong(outsideDirection, Vector3s{0, -0x4000, 0}, 0xFF, camera.pose.axes.axis[1]);
     camera.pose.position = eye;
     // The camera relative to the object watched: its offset and axes in the world's.

@@ -396,8 +396,9 @@ its own moment, every object and the camera alike, by one of three ways (`smooth
   smooth motion off), the outside view's camera is turned from the look the views placed it with to the look shown
   (`scene`'s `turnOutsideCamera`: the difference of the two looks' cameras added, the eye kept at the placed floor),
   with every way of the smooth motion; the look shown equal to the placed one changes nothing (the classic modes'
-  camera, the modern pictures' and the reference comparisons' as before). A camera so made (`cameraMade`) is refined
-  as a smoothed one.
+  camera, the modern pictures' and the reference comparisons' as before). Beside it the lag of the numpad's steps
+  followed (`scene.md` "The numpad's steps followed"), its shift turned from the subject's axes into the world's; none
+  but in the window. A camera so made (`cameraMade`) is refined as a smoothed one.
 - **The chase camera** (`CameraSubject::lags`, `scene.md` "The chase view") has a place and a look of its own at each
   step: they go between the two steps the poses are drawn between (`lagCamera`: the place straight, the look the
   shortest turn); with prediction, from the step before to the latest while the poses go on. A camera placed from
