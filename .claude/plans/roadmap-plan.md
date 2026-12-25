@@ -1624,11 +1624,25 @@ Done when Marek takes the videos and the description. What comes next is decided
 
 ## Later, each with its own plan
 
+**The order** (Marek, 2026-12-25; the numbers are names, not the order): M7, M10 the network game, the controls on
+Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the last line's.
+
 - **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
   Mac, an iPad Pro and an iPhone 15 Plus (2026-12-25). Left: a real gamepad, and what only Marek's hands can try on the Mac.
+- **M10: the network game**. Not built: the reader walks past a track's packets and refuses a recorded network game
+  (`mission.md`), the settings give the callsign (`data.md`). The original's (**read**; a game of two on one computer
+  **verified** 2026-12-15): up to 16 players, one of them the host, over UDP (port 10325) or IPX; every computer
+  simulates its own objects, the host the AI aircraft and the ground units too, and sends their states; the others'
+  copies are run on by the packets' lag. Here the same protocol over UDP, IPX left out, so that the original itself can
+  be the other player. Checked by two flights in one test over a network the test makes (late, lost and swapped
+  packets), two windows on one computer, a game with the original there, then Windows with the Mac and the iPad.
+- **The controls on Symbian** (M8's first part): a mission flown in the demo-track player (`player.md`) by the E7's
+  keyboard and by fingers after the iPhone's (`touch.md`); two fingers at once tried on the phone first. Left as it is
+  if the phones are too slow for it.
+- M9: the menu and the mission editor (`SU27.EXE`'s part, one window in the original), its behaviour mapped first;
+  after it the joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f
+  step 4).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).
-- M9: the menu and the mission editor (`SU27.EXE`'s part), once its behaviour is known well enough; with it the
-  joystick's modern devices (a gamepad, the hat, the buttons past four, a calibration of the program's own; M6f step 4).
-- The network game; the fixes of the original's simulation bugs as options; videos; help.
+- The fixes of the original's simulation bugs as options; videos; help.
