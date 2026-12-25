@@ -21,6 +21,9 @@ set(reborn_independence_ways
   "modern|keys|--renderer modern||"
   # F12 pressed during the flight, from classic flat (the frames 10 to 70 of about 90).
   "f12|keys|--renderer classic --display-clock 60 --press f12@10,f12@30,f12@31,f12@50,f12@51,f12@52,f12@70||"
+  # The flight drawn into a file with its sound (--video), the outside view turned by a key given in seconds
+  # (video-encode encodes these files after it: tests/CMakeLists.txt).
+  "video|press|--display-clock 60 --size 320x200 --press num4@2.4s+0.3s --video window/independence.video --video-sound window/independence.wav --video-from 0.5 --video-to 60 --video-every 6||"
   # The display's rates, and refreshes at chance intervals (a quarter to three of the clock's).
   "clock-60|keys|--display-clock 60||"
   "clock-144|keys|--display-clock 144||"

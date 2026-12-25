@@ -79,6 +79,14 @@ struct Options
     // --outside-<setting> <value> (the outside view by the mouse's settings): "name = value" lines read over the
     // settings file's
     std::string settingLines;
+    // --video <file>: the refreshes' pictures written there one after another, --video-sound <file>: the sound of the
+    // same time as WAV, from --video-from to --video-to (seconds of the flight), every --video-every-th refresh (app.md
+    // "The flight's video")
+    std::string video;
+    std::string videoSound;
+    int64_t videoFromMs = 0;
+    int64_t videoToMs = -1;
+    uint32_t videoEvery = 1;
     // --frame-pacing steps|original: the window's frames moved onto the steps' moments (the default) or the
     // original's pacing as it is (app.md "A flight in the window")
     bool alignFrames = true;

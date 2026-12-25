@@ -144,6 +144,8 @@
     <ClCompile Include="..\..\src\audio\ModernSound.cpp" />
     <ClInclude Include="..\..\src\audio\FlightSound.h" />
     <ClCompile Include="..\..\src\audio\FlightSound.cpp" />
+    <ClInclude Include="..\..\src\audio\SoundRecording.h" />
+    <ClCompile Include="..\..\src\audio\SoundRecording.cpp" />
     <None Include="..\..\src\audio\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

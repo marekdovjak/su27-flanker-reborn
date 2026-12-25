@@ -34,6 +34,7 @@ simulation sets them (`flight-model.md` "The warnings", `sim.md` "The sound's re
 - `src/audio/ModernSound.h`, `src/audio/ModernSound.cpp` — the modern style.
 - `src/audio/FlightSound.h`, `src/audio/FlightSound.cpp` — the style chosen and fed: the flight's state and requests
   read from the world.
+- `src/audio/SoundRecording.h`, `src/audio/SoundRecording.cpp` — the output written instead of played, a WAV's head.
 - `src/audio/CMakeLists.txt` — the target (`build.md`).
 - `tests/unit/audio/AudioTests.cpp` — the routines, both styles and the flight's reading on sounds the tests write
   (every platform).
@@ -161,6 +162,16 @@ inside the steps, its buffer after them, so taking the frame's requests in order
 reader more than 64 requests behind loses the oldest (counted). Nothing the sound does reaches the simulation: the
 independence tests fly with each style and with none (`verification.md` "The independence of the simulation").
 
+## The sound recorded
+
+`SoundRecording` is a `SoundOutput` whose device is the caller's clock, for a flight drawn into a file (`app.md` "The
+flight's video"): what a style puts waits in a circle of 48,000 samples (more is dropped), `take` gives the next samples
+played as 16 bits (the volume applied, held within -32,767..32,767) and silence where nothing waits. The styles do not
+know the difference: the same mixer, queue and warnings as with a sound card. At each refresh the program takes the
+samples from the refresh before to this one, then feeds the style; the latency is at least a refresh and 2 ms, so no
+sample is missing between two of them. The sound's delay against the picture stays the latency, as when flown.
+`waveHead` is the 44 bytes before the samples in a WAV file.
+
 ## Tests
 
 - `tests/unit/audio/AudioTests.cpp` (every platform, Symbian included): the routines on hand-made cases (the scale's
@@ -173,7 +184,8 @@ independence tests fly with each style and with none (`verification.md` "The ind
   player out; no output); the modern style's samples (silent until the flight flies, the engine at its pitch and
   volume once they settle, the reading between samples in each way, the queue's waits, the sum under full scale, the
   sound key's cycle); the flight's state and requests read from a world in order, the requests lost, each style's
-  output started, the pause.
+  output started, the pause; the sound recorded (both sample formats, the volume, full
+  scale, silence, its room, the pause) and a WAV's head.
 - `tests/unit/audio/SoundGameTests.cpp` (the desktop with `REBORN_GAME_DIR`): the 16 sounds of SCE 1.5 read with their
   peaks in 51..61, `snd08.snd` missing; the engine's tables rising; the original style's buffers of the game's engine at
   idle, military power and with the afterburner equal to its recording resampled and scaled by the tables.

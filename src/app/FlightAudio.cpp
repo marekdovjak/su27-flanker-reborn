@@ -58,12 +58,16 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
     const std::string driver = !options.audioDriver.empty() ? options.audioDriver
                                : options.hiddenWindow       ? kSilentDriver
                                                             : "";
-    if (!platform::startAudio(driver.c_str()))
+    if (!options.video.empty())
+    {
+        recording_ = std::make_unique<audio::SoundRecording>();
+    }
+    else if (!platform::startAudio(driver.c_str()))
     {
         platform::log((std::string("The sound cannot be had: ") + platform::lastError()).c_str());
         return;
     }
-    started_ = true;
+    started_ = recording_ == nullptr;
     const std::optional<data::SoundTables> tables = data::readSoundTables(files.file(kFsimName));
     if (!tables)
     {
@@ -106,30 +110,49 @@ void FlightAudio::start(const Options& options, const data::ProgramSettings& set
     sound.style =
         settings.sound == data::SoundSetting::Original ? audio::SoundStyle::Original : audio::SoundStyle::Modern;
     sound.modern.latencyMs = settings.soundLatency;
+    if (recording_ != nullptr)
+    {
+        // Enough ahead for the display clock's refresh.
+        const uint32_t least = 1000 / options.displayClock + 2;
+        sound.modern.latencyMs = sound.modern.latencyMs < least ? least : sound.modern.latencyMs;
+    }
     sound.modern.interpolation =
         settings.soundInterpolation == data::SoundInterpolation::Nearest  ? audio::Interpolation::Nearest
         : settings.soundInterpolation == data::SoundInterpolation::Linear ? audio::Interpolation::Linear
                                                                           : audio::Interpolation::Cubic;
-    if (!sound_.start(sound, bank_, tables_, output_, world))
+    audio::SoundOutput& output = recording_ != nullptr ? static_cast<audio::SoundOutput&>(*recording_)
+                                                       : static_cast<audio::SoundOutput&>(output_);
+    if (!sound_.start(sound, bank_, tables_, output, world))
     {
         platform::log(
             (std::string("The sound's output cannot be opened: ") + platform::lastError() + "; the flight is silent")
                 .c_str());
         return;
     }
-    output_.stream.setGain(static_cast<float>(settings.soundVolume) / 100.0f);
+    const float gain = static_cast<float>(settings.soundVolume) / 100.0f;
+    if (recording_ != nullptr)
+    {
+        recording_->setGain(gain);
+    }
+    else
+    {
+        output_.stream.setGain(gain);
+    }
     playing_ = true;
     const bool original = sound.style == audio::SoundStyle::Original;
-    platform::log(("The sound: " + std::string(data::soundSettingName(settings.sound)) + " (" +
-                   (original ? std::string("11025 Hz, 8 bits, the original's mixer")
-                             : std::to_string(platform::audioDeviceRate() != 0 ? platform::audioDeviceRate()
-                                                                               : audio::ModernSound::kDefaultRate) +
-                                   " Hz, " + std::string(data::soundInterpolationName(settings.soundInterpolation)) +
-                                   ", " + std::to_string(settings.soundLatency) + " ms ahead") +
-                   ") through " + platform::audioDriver() + ", volume " + std::to_string(settings.soundVolume) +
-                   " %; " + std::to_string(had) + " of " + std::to_string(data::kSoundCount) + " sounds" +
-                   (missing.empty() ? std::string() : " (missing: " + missing + ")"))
-                      .c_str());
+    platform::log(
+        ("The sound: " + std::string(data::soundSettingName(settings.sound)) + " (" +
+         (original ? std::string("11025 Hz, 8 bits, the original's mixer")
+                   : std::to_string(recording_ != nullptr              ? recording_->rate()
+                                    : platform::audioDeviceRate() != 0 ? platform::audioDeviceRate()
+                                                                       : audio::ModernSound::kDefaultRate) +
+                         " Hz, " + std::string(data::soundInterpolationName(settings.soundInterpolation)) + ", " +
+                         std::to_string(sound.modern.latencyMs) + " ms ahead") +
+         ") " + (recording_ != nullptr ? "into the video's file" : std::string("through ") + platform::audioDriver()) +
+         ", volume " + std::to_string(settings.soundVolume) + " %; " + std::to_string(had) + " of " +
+         std::to_string(data::kSoundCount) + " sounds" +
+         (missing.empty() ? std::string() : " (missing: " + missing + ")"))
+            .c_str());
 }
 
 void FlightAudio::frame(const sim::World& world)
@@ -162,6 +185,24 @@ void FlightAudio::resume()
     {
         sound_.resume();
     }
+}
+
+void FlightAudio::takeRecorded(std::span<int16_t> out)
+{
+    if (recording_ != nullptr)
+    {
+        recording_->take(out);
+        return;
+    }
+    for (int16_t& sample : out)
+    {
+        sample = 0;
+    }
+}
+
+uint32_t FlightAudio::recordingRate() const
+{
+    return recording_ != nullptr ? recording_->rate() : audio::SoundRecording::kRate;
 }
 
 void FlightAudio::stop()

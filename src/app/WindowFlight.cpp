@@ -6,6 +6,7 @@
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
 #include "app/FlightPictures.h"
+#include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
 #include "app/ModernPictures.h"
 #include "app/Reports.h"
@@ -22,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <memory>
 #include <optional>
 #include <string>
@@ -41,6 +43,10 @@ constexpr uint16_t kScanLeftShift = 0x2A;
 constexpr uint16_t kScanRightShift = 0x36;
 // --press's name of the report key (the window's own, not a key of the trace's names).
 constexpr std::string_view kPressReportName = "prtscn";
+// How long --press holds a key given in seconds without its own time.
+constexpr int64_t kPressHeldMs = 30;
+// The loop's clock at the start with --display-clock: always the same, so that the frames fall on the same refreshes.
+constexpr uint64_t kDisplayClockStartUs = 1000000;
 
 // The picture's modes F12 cycles, in its order.
 enum class Mode : uint8_t
@@ -105,7 +111,34 @@ bool sameName(std::string_view a, std::string_view b)
 // --press: the keys given as the window's, each at the start of a picture (Name@picture[+pictures]: pressed before
 // that frame of the flight, let go so many frames later); `prtscn@picture` the report key at that picture's refresh
 // (into `reports`, the pictures' numbers); false with the reason logged.
-bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& presses, std::vector<int64_t>& reports)
+// An entry with seconds (Name@<seconds>s[+<seconds>s]) is given by the loop's clock instead of the pictures' numbers:
+// before the first frame at or after that moment (into `timed`).
+struct TimedPress
+{
+    int64_t atMs = 0;
+    uint8_t code = 0;
+    bool pressed = false;
+};
+
+// Seconds of a --press entry ("12.5s") in ms; nothing for any other text.
+std::optional<int64_t> pressMs(std::string_view text)
+{
+    double seconds = 0.0;
+    if (text.size() < 2 || (text.back() != 's' && text.back() != 'S'))
+    {
+        return std::nullopt;
+    }
+    text.remove_suffix(1);
+    const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), seconds);
+    if (result != std::errc{} || end != text.data() + text.size() || !(seconds >= 0.0 && seconds <= 86400.0))
+    {
+        return std::nullopt;
+    }
+    return static_cast<int64_t>(seconds * 1000.0 + 0.5);
+}
+
+bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& presses, std::vector<int64_t>& reports,
+                 std::vector<TimedPress>& timed)
 {
     // The report key's entries taken out first: the rest is the trace's key script.
     std::string script;
@@ -125,12 +158,32 @@ bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& press
             }
             reports.push_back(std::stoll(number));
         }
+        else if (at != std::string::npos && (entry.back() == 's' || entry.back() == 'S'))
+        {
+            // The key's name read as the script's, at step 0; the moments here.
+            const std::string_view times = std::string_view(entry).substr(at + 1);
+            const size_t plus = times.find('+');
+            const std::optional<int64_t> from = pressMs(times.substr(0, plus));
+            const std::optional<int64_t> held =
+                plus == std::string_view::npos ? std::optional<int64_t>(kPressHeldMs) : pressMs(times.substr(plus + 1));
+            std::array<data::ScriptedKey, 4> key{};
+            size_t badAt = 0;
+            if (!from || !held || !data::parseKeyScript(entry.substr(0, at) + "@0", key, badAt))
+            {
+                platform::log(("--press: '" + entry + "' is no key Name@<seconds>s[+<seconds>s]").c_str());
+                return false;
+            }
+            timed.push_back({*from, key[0].code, true});
+            timed.push_back({*from + *held, key[0].code, false});
+        }
         else if (!entry.empty())
         {
             script += (script.empty() ? "" : ",") + entry;
         }
         start = comma + 1;
     }
+    std::stable_sort(timed.begin(), timed.end(),
+                     [](const TimedPress& x, const TimedPress& y) { return x.atMs < y.atMs; });
     if (script.empty())
     {
         return true;
@@ -375,10 +428,11 @@ int runWindowFlight(const Options& options)
     FlightFiles files(options);
     sim::FlightSetup setup;
     std::vector<data::ScriptedKey> presses;
-    std::vector<int64_t> pressedReports; // --press's report key: the pictures' numbers
+    std::vector<int64_t> pressedReports;  // --press's report key: the pictures' numbers
+    std::vector<TimedPress> timedPresses; // --press's keys given in seconds
     std::string capture;
     std::vector<MouseEntry> mouseScript; // --mouse
-    if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports) ||
+    if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports, timedPresses) ||
         !readMouse(options.mouse, mouseScript) || !capturePath(options, capture))
     {
         return kExitFailed;
@@ -508,7 +562,7 @@ int runWindowFlight(const Options& options)
         window.samples = static_cast<int32_t>(settings.antialiasing);
         window.fullscreen = settings.fullscreen;
         window.hidden = options.hiddenWindow;
-        if (options.windowWidth != 0)
+        if (options.windowWidth != 0 && options.video.empty()) // the video's pictures are drawn off the window
         {
             window.width = options.windowWidth;
             window.height = options.windowHeight;
@@ -583,7 +637,14 @@ int runWindowFlight(const Options& options)
     {
         sound.start(options, settings, files.files, world);
     }
-    const bool pauseWhenLeft = options.frames < 0;
+    // --video: the refreshes' pictures and the sound into files (app.md "The flight's video").
+    FlightVideo video;
+    std::vector<uint8_t> videoPicture;
+    if (!video.open(options))
+    {
+        return kExitFailed;
+    }
+    const bool pauseWhenLeft = options.frames < 0 && !video.isOpen();
     // The classic pictures' size in the window (the setting classic-size).
     const render::classic::PictureFit classicFit = settings.classicSize == data::ClassicSizeSetting::Whole
                                                        ? render::classic::PictureFit::Whole
@@ -625,6 +686,7 @@ int runWindowFlight(const Options& options)
     sim::WindowKeys windowKeys;
     std::vector<uint8_t> keys; // the window's codes for the next frame
     size_t nextPress = 0;
+    size_t nextTimed = 0;
     int64_t frames = 0;
     uint64_t refreshes = 0;
     uint32_t switches = 0;      // F12 pressed, not taken yet
@@ -640,7 +702,7 @@ int runWindowFlight(const Options& options)
     bool first = true;
     bool failed = false;
     std::array<uint8_t, 2> codes{};
-    const uint64_t startUs = platform::microseconds();
+    const uint64_t startUs = displayClock != 0 ? kDisplayClockStartUs : platform::microseconds();
     uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
     // The loop's clock at the moment the latest frame stands for: when it was due (the pacing's), so the simulation's
     // time of the frame and the loop's clock since that moment give the picture's moment (the smooth motion's).
@@ -890,30 +952,47 @@ int runWindowFlight(const Options& options)
             break;
         }
 
+        if (video.isOpen())
+        {
+            video.sound(refreshes, sound);
+            if (video.past(refreshes))
+            {
+                break;
+            }
+        }
         const uint64_t refreshUs = loopUs();
         const uint32_t now = static_cast<uint32_t>(refreshUs / 1000);
         const bool frameDue = !clock.paused && (first || static_cast<int32_t>(now - clock.nextDueMs) >= 0);
         if (frameDue)
         {
             // --press: the keys given before this frame, as the window gives them (F12 the program's).
-            for (; nextPress < presses.size() && presses[nextPress].step <= static_cast<uint64_t>(frames); ++nextPress)
+            const auto press = [&](uint8_t code, bool pressed)
             {
-                const uint16_t place = sim::windowScanCode(presses[nextPress].code);
+                const uint16_t place = sim::windowScanCode(code);
                 if (place == kScanLeftShift || place == kScanRightShift)
                 {
-                    shiftHeld[place == kScanRightShift ? 1 : 0] = presses[nextPress].pressed;
+                    shiftHeld[place == kScanRightShift ? 1 : 0] = pressed;
                 }
                 if (place == kScanF12)
                 {
-                    if (presses[nextPress].pressed)
+                    if (pressed)
                     {
                         ++(shiftHeld[0] || shiftHeld[1] ? reportsWanted : switches);
                     }
                 }
                 else
                 {
-                    windowKey(place, presses[nextPress].pressed, false);
+                    windowKey(place, pressed, false);
                 }
+            };
+            for (; nextPress < presses.size() && presses[nextPress].step <= static_cast<uint64_t>(frames); ++nextPress)
+            {
+                press(presses[nextPress].code, presses[nextPress].pressed);
+            }
+            const int64_t sinceStartMs = static_cast<int64_t>((refreshUs - startUs) / 1000);
+            for (; nextTimed < timedPresses.size() && timedPresses[nextTimed].atMs <= sinceStartMs; ++nextTimed)
+            {
+                press(timedPresses[nextTimed].code, timedPresses[nextTimed].pressed);
             }
         }
         // --press's report key at its picture's refresh.
@@ -1041,6 +1120,55 @@ int runWindowFlight(const Options& options)
             follow.forget();
         }
         modern.setOutsideLook(look.shown(), lag);
+
+        // --video: no picture in the window; the refresh's own, off it, when it is one of those written.
+        if (video.isOpen())
+        {
+            if (video.wanted(refreshes))
+            {
+                int32_t width = FlightPictures::kWidth;
+                int32_t height = FlightPictures::kHeight;
+                if (mode == Mode::Modern && options.windowWidth != 0)
+                {
+                    width = options.windowWidth;
+                    height = options.windowHeight;
+                }
+                videoPicture.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+                bool drawn = false;
+                if (mode == Mode::Modern)
+                {
+                    modern.setBackground(pictures.background(), pictures.backgroundVersion());
+                    drawn = modern.capture(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width,
+                                           height, videoPicture);
+                }
+                else if (mode == Mode::Classic)
+                {
+                    pictures.drawLatest(world); // drawn already when the frame ran in classic flat
+                    display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
+                    display.presenter.setPalette(pictures.palette());
+                    drawn = display.presenter.capture(videoPicture);
+                }
+                else
+                {
+                    showSmooth(mode != before);
+                    drawn =
+                        smoothOnFrame ? display.presenter.capture(videoPicture) : display.smooth.capture(videoPicture);
+                }
+                if (!drawn)
+                {
+                    platform::log("The video's picture cannot be drawn: the driver draws no picture off the window");
+                }
+                if (!drawn || !video.picture(videoPicture, width, height))
+                {
+                    failed = true;
+                    break;
+                }
+            }
+            sound.refresh();
+            ++refreshes;
+            displayClockUs = refreshes * 1000000u / displayClock;
+            continue;
+        }
 
         // The picture of the mode shown from the latest frame.
         int32_t width = 0;
@@ -1316,6 +1444,10 @@ int runWindowFlight(const Options& options)
                                   .c_str());
             }
         }
+    }
+    if (!video.close())
+    {
+        failed = true;
     }
     reports.poll(options.hiddenWindow || !display.window.isOpen() ? nullptr : &display.window, true);
     if (!frameTimes.close(gpuTimer))

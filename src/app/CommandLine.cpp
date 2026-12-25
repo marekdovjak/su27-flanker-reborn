@@ -321,7 +321,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                  argument == "--controls-from" || argument == "--keys" || argument == "--clock-from" ||
                  argument == "--press" || argument == "--frame-times" || argument == "--mouse" ||
                  argument == "--debriefing" || argument == "--record" || argument == "--joystick" ||
-                 argument == "--joystick-calibration")
+                 argument == "--joystick-calibration" || argument == "--video" || argument == "--video-sound")
         {
             std::string_view text;
             if (!value(text))
@@ -348,8 +348,42 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                   : argument == "--record"               ? options.record
                                   : argument == "--joystick"             ? options.joystick
                                   : argument == "--joystick-calibration" ? options.joystickCalibration
+                                  : argument == "--video"                ? options.video
+                                  : argument == "--video-sound"          ? options.videoSound
                                                                          : options.controlsFrom;
             target = text;
+        }
+        else if (argument == "--video-from" || argument == "--video-to")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            double seconds = 0.0;
+            const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), seconds);
+            if (result != std::errc{} || end != text.data() + text.size() || !(seconds >= 0.0 && seconds <= 86400.0))
+            {
+                error = std::string(argument) + " needs the seconds of the flight: " + std::string(text);
+                return false;
+            }
+            (argument == "--video-from" ? options.videoFromMs : options.videoToMs) =
+                static_cast<int64_t>(seconds * 1000.0 + 0.5);
+        }
+        else if (argument == "--video-every")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), options.videoEvery);
+            if (result != std::errc{} || end != text.data() + text.size() || options.videoEvery < 1 ||
+                options.videoEvery > 1000)
+            {
+                error = "--video-every needs a number of refreshes from 1 to 1000: " + std::string(text);
+                return false;
+            }
         }
         else if (argument == "--steps" || argument == "--seed" || argument == "--split" ||
                  argument == "--irregular-pictures" || argument == "--irregular-refreshes")
@@ -550,6 +584,28 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                 "--mission <file> without --headless";
         return false;
     }
+    if (options.video.empty() &&
+        (!options.videoSound.empty() || options.videoFromMs != 0 || options.videoToMs >= 0 || options.videoEvery != 1))
+    {
+        error = "--video-sound, --video-from, --video-to and --video-every need --video <file>";
+        return false;
+    }
+    if (!options.video.empty())
+    {
+        if (!flight || options.headless || options.glPictures || options.displayClock == 0 ||
+            options.irregularRefreshes >= 0 || options.frames == 0)
+        {
+            error = "--video needs a flight in the window (--play <track> or --mission <file> without --headless) and "
+                    "--display-clock <hz>, its refreshes regular";
+            return false;
+        }
+        if (options.videoToMs <= options.videoFromMs)
+        {
+            error = "--video needs --video-to <seconds> after --video-from's";
+            return false;
+        }
+        options.hiddenWindow = true;
+    }
     if (options.headless && (options.fullscreen || options.hiddenWindow || options.windowWidth != 0))
     {
         error = "--fullscreen, --hidden-window and --size need a window (without --headless)";
@@ -620,6 +676,8 @@ const char* usage()
            "              [--renderer modern|classic|classic-smooth] [--classic-size height|whole]\n"
            "              [--fullscreen] [--size <w>x<h>] [--display-clock <hz> [--irregular-refreshes <seed>]]\n"
            "              [--smooth off|interpolate|predict] [--frame-times <file>]\n"
+           "              [--video <file> --video-to <s> [--video-from <s>] [--video-every <n>]\n"
+           "              [--video-sound <file>]]\n"
            "              [--sound off|original|modern] [--sound-volume <0..100>] [--sound-latency <ms>]\n"
            "              [--sound-interpolation nearest|linear|cubic] [--audio-driver <name>]\n"
            "              [--mouse <script>] [--outside-<setting> <value>]          (a flight in the window)\n"
@@ -714,6 +772,12 @@ const char* usage()
            "                    to three of the clock's refreshes (for tests)\n"
            "  --frame-times <file>  each refresh's times written there (the renderer's CPU and GPU time, the\n"
            "                    simulation frame's, missed refreshes, F12)\n"
+           "  --video <file>    the flight drawn into a file: each refresh's picture (R, G, B, A, after a line that\n"
+           "                    gives the size and the rate) at --size (classic: 640 x 480), in a hidden window, as\n"
+           "                    long as it takes; with --display-clock and --video-to\n"
+           "  --video-from <s>, --video-to <s>  the seconds of the flight written (default: from its start)\n"
+           "  --video-every <n> every n-th refresh's picture alone\n"
+           "  --video-sound <file>  the sound of the same time, a WAV file\n"
            "  --outside-mouse on|off, --outside-mouse-classic on|off, --outside-turn <degrees>,\n"
            "  --outside-invert none|across|up|both, --outside-wheel <percent>, --outside-nearest <percent>,\n"
            "  --outside-farthest <percent>, --outside-ease <ms>  the outside view by the mouse and touch\n"
