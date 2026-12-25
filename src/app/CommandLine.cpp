@@ -1,5 +1,6 @@
 #include "app/CommandLine.h"
 
+#include "app/Seconds.h"
 #include "data/ProgramSettings.h"
 #include "sim/HeadlessFlight.h"
 
@@ -374,15 +375,13 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             {
                 return false;
             }
-            double seconds = 0.0;
-            const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), seconds);
-            if (result != std::errc{} || end != text.data() + text.size() || !(seconds >= 0.0 && seconds <= 86400.0))
+            const std::optional<int64_t> ms = secondsToMs(text);
+            if (!ms)
             {
                 error = std::string(argument) + " needs the seconds of the flight: " + std::string(text);
                 return false;
             }
-            (argument == "--video-from" ? options.videoFromMs : options.videoToMs) =
-                static_cast<int64_t>(seconds * 1000.0 + 0.5);
+            (argument == "--video-from" ? options.videoFromMs : options.videoToMs) = *ms;
         }
         else if (argument == "--video-every")
         {
@@ -709,9 +708,10 @@ const char* usage()
            "              (classic smooth's pictures beside the classic frames, drawn in a hidden window)\n"
            "  In the window's flight: the game's keys; F1 the cockpit, F2 the outside view, the numpad turns the\n"
            "  view (in F2 also a drag of the mouse or a finger, the wheel or a pinch nearer and farther, the middle\n"
-           "  button the numpad's view again); S pauses, Ctrl+A speeds the time up; Ctrl+S the sound (on with the\n"
-           "  engine, without it, off), M clears the warnings; F12 the picture (modern, classic flat, classic smooth); "
-           "PrtScn or\n"
+           "  button the numpad's view again; without a numpad hold Alt, the Mac's Option: the top row's digits\n"
+           "  are the numpad's, = and - its + and -, / its /, P its *); S pauses, Ctrl+A speeds the time up;\n"
+           "  Ctrl+S the sound (on with the engine, without it, off), M clears the warnings; F12 the picture\n"
+           "  (modern, classic flat, classic smooth); PrtScn or\n"
            "  Shift+F12 a report (the pictures and the frame into the user's folder's Screenshots, the modern\n"
            "  picture to the clipboard); Alt+Enter fullscreen; Escape (or closing the window) ends the flight\n"
            "  --game <folder>   the folder of Su-27 Flanker SCE 1.5 (FSIM.LBB and SU27.EXE are checked); without\n"

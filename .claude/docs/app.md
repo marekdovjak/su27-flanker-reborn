@@ -41,6 +41,10 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   file written as it goes (`--record`); the flight without a window, `sim`'s headless run (`sim.md` "A flight run
   headless").
 - `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
+- `src/app/NumpadByAlt.h`, `src/app/NumpadByAlt.cpp` — the numpad's keys on a keyboard without one ("The numpad by
+  Alt"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
+- `src/app/Seconds.h`, `src/app/Seconds.cpp` — the seconds of the command line and `--press`, read;
+  `tests/unit/app/SecondsTests.cpp` its tests.
 - `src/app/FlightPictures.h`, `src/app/FlightPictures.cpp` — the flight's pictures (`render/classic`'s with the
   program's files): written as frames (`--pictures`), or drawn for the window while classic flat is shown.
 - `src/app/Settings.h`, `src/app/Settings.cpp` — the settings file read (made when missing), the command line above it.
@@ -134,7 +138,8 @@ reborn --game <folder> (--play <track> | --mission <file>) [the headless flight'
   pressed before that frame of the window's flight (counted from 0) and let go so many frames later, through the
   window's key messages as a pressed key's would go (`sim.md` "The window's keys"; Alt's code as the right Ctrl); for
   the tests: a flight "flown by hand". `prtscn@picture` is the report key at that picture's refresh (the window's own
-  name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too. Only in
+  name, no key of the game: "The report key"); `leftshift` held over `f12` is Shift+F12, the report key too; `leftalt`
+  is the left Alt itself (the window's own name too: "The numpad by Alt"). Only in
   the window. A moment in seconds, `Name@<s>s[+<s>s]` (`num4@43.5s+0.2s`; held 0.03 s without the second number), is by
   the loop's clock from the flight's start instead: before the first frame at or after it. With `--display-clock` it
   falls on the same frame each time, whatever the rate's pictures are written for.
@@ -295,7 +300,9 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    "A flight in the window" with the command line's options. After it the dialog comes again. A flight that ended with
    an error: its reason in a box, then the dialog.
 
-A dialog cancelled, or "Quit", ends the program with 0. The process flies any number of flights: each opens and
+A dialog cancelled, or "Quit", ends the program with 0. A flight's window closed ends that flight and the dialog comes
+again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
+after it. The process flies any number of flights: each opens and
 closes its own window, GL, sound and joystick; only the video stays on. The options of a flight in the window may be
 given to such a start (`reborn --renderer classic`); those that need `--mission` may not.
 
@@ -450,6 +457,26 @@ frames (paced as the original, at most 32 a second) from the display's refreshes
    when the swap did not wait, the loop sleeps a millisecond. With `--frame-times` the refresh's line. The report
    key's picture is read back before the swap, its classic picture and frame made after it ("The report key"); the
    reports finished since are logged and copied to the clipboard.
+
+### The numpad by Alt
+
+For a keyboard without a numpad (a MacBook, most notebooks), on every platform and in every picture: while an Alt (the
+Mac's Option) is held, other keys are the numpad's (`NumpadByAlt`):
+
+| With Alt | The numpad's key | What it does |
+|---|---|---|
+| the top row's `1` to `9`, `0` | `1` to `9`, `0` | the view turned, `5` ahead, `0` held the peek |
+| the arrows | `4` `6` `8` `2` | the view turned |
+| `=`, `-` | `+`, `-` | the throttle |
+| `/`, P, `.` | `/`, `*`, `.` | farther, nearer; in the cockpit `*` the padlock |
+
+In the original a key pressed with an Alt held is the system's and never reaches the game (`sim.md` "The window's
+keys"), so no key of the game is lost; every other key with an Alt stays the system's (Alt+Enter, Alt+Tab, Alt+F4).
+What the key stands for goes to the game as the numpad's own (its repeats, its letting go; the camera's steps even in
+the modern picture, `scene.md` "A held key"). A key keeps what it was when pressed until it is let go, whatever the
+Alts do meanwhile; so a key held before the Alt (the stick to one side) is let go in the game too, where the original's
+rule would drop it. Without an Alt `,` `/` `;` `.` `=` `-` still turn and zoom the outside views (`scene.md` "Without a
+numpad").
 
 ### The report key
 
@@ -659,7 +686,7 @@ F12 the picture (modern, classic flat, classic smooth), PrtScn or Shift+F12 a re
 afterburner, four times: full afterburner), G the gear,
 F the flaps, B the air brake, W the wheel brakes, A the autopilot's bank and pitch hold, H its altitude hold; F1 the
 cockpit, F2 the outside view (F2 again: the next object); the numpad's 4 6 8 2 turn the view (the cockpit's look, the
-outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad, in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
+outside view's angle), 5 ahead, numpad * and / nearer and farther (outside); without a numpad with an Alt held ("The numpad by Alt"), and in the modern picture's outside views, `,` `/` `;` `.` turn it held and `=` `-` are nearer and farther (`scene.md` "Without a numpad"); in the outside view also a drag of the
 mouse (either button) or a finger round the aircraft, the wheel or a pinch nearer and farther, the middle button the
 numpad's view again (in classic flat with `--outside-mouse-classic on`); S pauses, Ctrl+A speeds the time up (S
 again: the normal speed); Escape or Ctrl+Q ends the flight. The capture is the last picture shown (Escape at the moment

@@ -321,7 +321,25 @@
     <ClCompile Include="..\..\src\app\StartPlan.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\NumpadByAlt.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\NumpadByAlt.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\app\Seconds.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\Seconds.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp">
+      <Filter>tests\unit\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\app\NumpadByAltTests.cpp">
+      <Filter>tests\unit\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">

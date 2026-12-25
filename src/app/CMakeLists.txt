@@ -13,6 +13,8 @@ add_executable(reborn
   ModernPictures.h ModernPictures.cpp
   SmoothPictures.h SmoothPictures.cpp
   WindowFlight.h WindowFlight.cpp
+  NumpadByAlt.h NumpadByAlt.cpp
+  Seconds.h Seconds.cpp
   Settings.h Settings.cpp
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
@@ -32,5 +34,11 @@ if(WIN32)
   target_sources(reborn PRIVATE windows/reborn.rc windows/reborn.manifest)
   set_source_files_properties(windows/reborn.rc PROPERTIES COMPILE_DEFINITIONS
     "REBORN_VERSION_MAJOR=${PROJECT_VERSION_MAJOR};REBORN_VERSION_MINOR=${PROJECT_VERSION_MINOR};REBORN_VERSION_PATCH=${PROJECT_VERSION_PATCH}")
+endif()
+# The Mac's application: reborn.app, its Info.plist from the project's VERSION (build.md "The application on the Mac").
+if(APPLE)
+  set_target_properties(reborn PROPERTIES
+    MACOSX_BUNDLE TRUE
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in)
 endif()
 reborn_compile_options(reborn)

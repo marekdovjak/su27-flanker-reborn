@@ -108,9 +108,11 @@ add_executable(reborn_unit_tests
   unit/scene/GroundMeshesGameTests.cpp
   unit/audio/AudioTests.cpp
   unit/audio/SoundGameTests.cpp
-  # The program's start: its decisions alone, without the platform.
+  # The program's start and its keys: their decisions alone, without the platform.
   ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
-  unit/app/StartPlanTests.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
+  unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -1095,6 +1097,7 @@ get_property(reborn_tests DIRECTORY PROPERTY TESTS)
 set(reborn_gpu 0)
 foreach(test IN LISTS reborn_tests)
   if(test MATCHES "^(gl|modern-agree-|modern-es2-|smooth-|app-window-|app-game$|app-view$|app-play|app-capture-)")
+    set_property(TEST ${test} APPEND PROPERTY LABELS window) # tools/check-mac.sh leaves them out with REBORN_MAC_WINDOWS=0
     if(REBORN_TEST_GPUS EQUAL 2 AND test MATCHES "^(modern-agree-|smooth-)")
       # The modern pictures' ratchets (tests/modern/) were measured on the integrated card, and the cards' drivers
       # draw a few of the ground's polygons near the camera apart (KVOTCHUR_TURNS-outside: 95.61 % on average there,

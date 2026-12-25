@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Mac's application (.claude/docs/build.md "The application on the Mac"): what the Finder and the system know of
+     it. CMake fills in the version and the least system (src/app/CMakeLists.txt). -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.marekdovjak.su27-flanker-reborn</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Flanker Reborn</string>
+	<key>CFBundleDisplayName</key>
+	<string>Su-27 Flanker Reborn</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>${PROJECT_VERSION}</string>
+	<key>CFBundleVersion</key>
+	<string>${PROJECT_VERSION}</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>MacOSX</string>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.simulation-games</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string>
+	<key>GCSupportsGameMode</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright (c) 2026 Marek Dovjak. MIT License.</string>
+	<!-- Asked by the system when the player's game lies in one of these. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To read your copy of Su-27 Flanker from the folder you chose. Its files are only read.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To read your copy of Su-27 Flanker from the folder you chose. Its files are only read.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>To read your copy of Su-27 Flanker from the folder you chose. Its files are only read.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>To read your copy of Su-27 Flanker from the folder you chose. Its files are only read.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>To read your copy of Su-27 Flanker from the folder you chose. Its files are only read.</string>
+</dict>
+</plist>

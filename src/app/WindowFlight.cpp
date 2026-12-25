@@ -9,7 +9,9 @@
 #include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
 #include "app/ModernPictures.h"
+#include "app/NumpadByAlt.h"
 #include "app/Reports.h"
+#include "app/Seconds.h"
 #include "app/Settings.h"
 #include "core/Random.h"
 #include "data/TraceKeys.h"
@@ -23,7 +25,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <memory>
 #include <optional>
 #include <string>
@@ -45,6 +46,12 @@ constexpr uint16_t kScanCtrl = 0x1D;
 constexpr uint16_t kScanRightCtrl = platform::kScanCodeExtended | 0x1D;
 // --press's name of the report key (the window's own, not a key of the trace's names).
 constexpr std::string_view kPressReportName = "prtscn";
+// --press's name of the left Alt (the names of the keys give Alt's code, the right Ctrl's in the window) and the code
+// that stands for it in the script read: no key of the names has it.
+constexpr std::string_view kPressAltName = "leftalt";
+constexpr std::string_view kPressAltScript = "0x7f";
+constexpr uint8_t kPressAltCode = 0x7F;
+constexpr uint16_t kScanLeftAlt = 0x38;
 // How long --press holds a key given in seconds without its own time.
 constexpr int64_t kPressHeldMs = 30;
 // The loop's clock at the start with --display-clock: always the same, so that the frames fall on the same refreshes.
@@ -125,18 +132,12 @@ struct TimedPress
 // Seconds of a --press entry ("12.5s") in ms; nothing for any other text.
 std::optional<int64_t> pressMs(std::string_view text)
 {
-    double seconds = 0.0;
-    if (text.size() < 2 || (text.back() != 's' && text.back() != 'S'))
+    if (text.empty() || (text.back() != 's' && text.back() != 'S'))
     {
         return std::nullopt;
     }
     text.remove_suffix(1);
-    const auto [end, result] = std::from_chars(text.data(), text.data() + text.size(), seconds);
-    if (result != std::errc{} || end != text.data() + text.size() || !(seconds >= 0.0 && seconds <= 86400.0))
-    {
-        return std::nullopt;
-    }
-    return static_cast<int64_t>(seconds * 1000.0 + 0.5);
+    return secondsToMs(text);
 }
 
 bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& presses, std::vector<int64_t>& reports,
@@ -147,8 +148,13 @@ bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& press
     for (size_t start = 0; start <= given.size();)
     {
         const size_t comma = std::min(given.find(',', start), given.size());
-        const std::string entry = given.substr(start, comma - start);
-        const size_t at = entry.find('@');
+        std::string entry = given.substr(start, comma - start);
+        size_t at = entry.find('@');
+        if (at != std::string::npos && sameName(std::string_view(entry).substr(0, at), kPressAltName))
+        {
+            entry.replace(0, at, kPressAltScript);
+            at = kPressAltScript.size();
+        }
         if (at != std::string::npos && sameName(std::string_view(entry).substr(0, at), kPressReportName))
         {
             const std::string number = entry.substr(
@@ -690,7 +696,9 @@ int runWindowFlight(const Options& options)
         }
     };
     sim::WindowKeys windowKeys;
-    std::vector<uint8_t> keys; // the window's codes for the next frame
+    NumpadByAlt numpad;          // the numpad's keys by the others with an Alt held (app.md "The numpad by Alt")
+    sim::WindowKeys pastAltKeys; // what it gives past the window's rule of the Alts: never told of one
+    std::vector<uint8_t> keys;   // the window's codes for the next frame
     size_t nextPress = 0;
     size_t nextTimed = 0;
     int64_t frames = 0;
@@ -721,9 +729,10 @@ int runWindowFlight(const Options& options)
     core::random::SimRandom refreshChance(static_cast<uint32_t>(irregularRefreshes ? options.irregularRefreshes : 0));
     const auto loopUs = [&]() -> uint64_t
     { return displayClock != 0 ? startUs + displayClockUs : platform::microseconds(); };
-    const auto giveKey = [&](uint16_t place, bool pressed)
+    const auto giveKey = [&](uint16_t place, bool pressed, bool pastAlt = false)
     {
-        const size_t count = pressed ? windowKeys.pressed(place, codes) : windowKeys.released(place, codes);
+        sim::WindowKeys& window = pastAlt ? pastAltKeys : windowKeys;
+        const size_t count = pressed ? window.pressed(place, codes) : window.released(place, codes);
         keys.insert(keys.end(), codes.begin(), codes.begin() + static_cast<std::ptrdiff_t>(count));
     };
     // The outside view by the mouse and touch (scene.md "The outside view by the mouse and touch"): the gestures move
@@ -744,8 +753,10 @@ int runWindowFlight(const Options& options)
         const scene::FrameSnapshot& latest = pictures.snapshot();
         return mode == Mode::Modern && settings.outsideEase != 0 && latest.viewDrawn && latest.camera.outside.placed;
     };
-    const auto windowKey = [&](uint16_t place, bool pressed, bool repeat)
+    const auto windowKey = [&](uint16_t pressedPlace, bool pressed, bool repeat)
     {
+        const NumpadByAlt::Given given = pressed ? numpad.pressed(pressedPlace) : numpad.released(pressedPlace);
+        const uint16_t place = given.place;
         if (scene::CameraKeysHeld::cameraKey(place))
         {
             if (!pressed)
@@ -761,7 +772,7 @@ int runWindowFlight(const Options& options)
                 return;
             }
         }
-        giveKey(place, pressed);
+        giveKey(place, pressed, given.pastAlt);
         // Without a numpad: the cursor's keys and the radar zoom's move the camera too (the modern picture), beside
         // what they do in the game. The cursor's turn the view by one step themselves, in a mission, in the original's
         // way; the rest is given here. With Ctrl they trim the aircraft.
@@ -936,6 +947,7 @@ int runWindowFlight(const Options& options)
                 dragging = false;
                 touches.clear();
                 cameraKeys.clear();
+                numpad.clear();
                 ctrlHeld = {};
                 if (pauseWhenLeft && !clock.paused)
                 {
@@ -1002,7 +1014,7 @@ int runWindowFlight(const Options& options)
             // --press: the keys given before this frame, as the window gives them (F12 the program's).
             const auto press = [&](uint8_t code, bool pressed)
             {
-                const uint16_t place = sim::windowScanCode(code);
+                const uint16_t place = code == kPressAltCode ? kScanLeftAlt : sim::windowScanCode(code);
                 if (place == kScanLeftShift || place == kScanRightShift)
                 {
                     shiftHeld[place == kScanRightShift ? 1 : 0] = pressed;
