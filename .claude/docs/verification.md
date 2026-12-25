@@ -872,7 +872,10 @@ that moved:
 | `T_FREEF_TURNS-outside` | 88.07 %, 94.68 % | 88.19 %, 94.72 % | 88.18 %, 94.71 % | 88.1, 94.65 |
 | `T_FTOFF_CLIMB-outside` | 91.33 %, 97.20 % | 91.36 %, 97.23 % | 91.37 %, 97.23 % | 91.3, 97.1 |
 
-`AIR6_ROUTE` and `GATTACK1-outside` moved by 0.01; the other flights by nothing.
+`AIR6_ROUTE` and `GATTACK1-outside` moved by 0.01; the other flights by nothing. What it costs (`T_FREEF_TURNS`' keys
+at 1920 x 1080 in a hidden window at 144 Hz, the Iris Xe, one run each, before and after): the depth passes' CPU time
+0.39 and 0.62 ms on average in the flat look, 0.31 and 0.39 ms in the smooth one (the latter's second run beside other
+work on the PC, so likely less).
 
 The overlay the same way (M5 step 9): the modern picture drawn again with the 2D overlay over it
 (`<frame>-modern-overlay.bmp`, `modern-overlay.txt`) against classic flat's final picture in the overlay's pixels

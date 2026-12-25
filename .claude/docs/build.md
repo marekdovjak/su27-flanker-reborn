@@ -544,7 +544,8 @@ spaces, 120 columns. Names: types `PascalCase`, functions and variables `camelCa
   `modern-agree-*` tests always run on the integrated card, where their ratchets were measured: the two drivers draw
   a few of the modern ground's polygons near the camera apart, so a test the alternation moved to the other card
   could fall below its ratchet without any change of the code (`KVOTCHUR_TURNS-outside`: 95.61 % on average on the
-  integrated card, 95.48 % on the NVIDIA, 2026-12-23). A new such test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
+  integrated card, 95.48 % on the NVIDIA, 2026-12-23; most of it the depth's bits, which no longer decide what the
+  ground shows, `verification.md` "The modern picture against classic flat"). A new such test matches those names. `tools/check.sh` builds and tests with at most 4 jobs.
 - **A locked session stalls the window's flights in real time**: with the screen locked (at night; `LogonUI.exe`
   runs) Windows presents nothing, so a window flight without `--display-clock` (`app-window-press`, `-keys`,
   `-capture`, `-report`) never reaches its pictures and ends at its minute's timeout; `WindowFlight.cmake` then says the
