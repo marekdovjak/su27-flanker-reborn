@@ -1557,7 +1557,8 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
 
 6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25: into this version, for the first
    impression). **Done** (2026-12-25): the modern picture follows the numpad's steps evenly, classic keeps the original's
-   (`scene.md` "The numpad's steps followed"); the zip made again and tested.
+   (`scene.md` "The numpad's steps followed"); the zip made again and tested. Without a numpad too, by `,` `/` `;` `.` and
+   `=` `-` (`scene.md` "Without a numpad").
 
 Done when Marek takes the zip as the first version.
 
@@ -1584,7 +1585,10 @@ picture change; only then the final video rendered, **with the flight's sound**.
    as chosen), written to disk however long it takes, so nothing stutters and the two agree frame by frame; the sound
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
    **Done** (2026-12-25): `reborn --video`, `tools/video` (`app.md` "The flight's video", `video.md` "The encoder").
-   The sketch of the content sent to Marek (11 shots, 4 in reserve); his choice of the shots is waited for.
+   The first sketch refused by Marek (2026-12-25): no story, one aircraft type. **The content now**: one mission with a
+   beginning and an end, `T_DSHIP` (the take-off at dawn, the A-50 shot down, the ships, the fight with MiG-27 and
+   MiG-23, the landing with the brake parachutes, the shelter), 22 shots, about 4 minutes; in place of 2's several
+   missions. The text sent to him; the second sketch after his yes.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
    **Labels** (Marek, 2026-12-25): whenever both pictures are shown, a small one at the top of each side says what it is

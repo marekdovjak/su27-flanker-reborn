@@ -65,6 +65,13 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
   both have the same scale: classic flat's picture at the window's height, in its middle.
 - The brake parachute has no sound (`snd08.snd` is not in SCE 1.5) and the sound is the same in every view
   (`audio.md`), so nothing more is heard outside than in the cockpit.
+- A story comes before the single fine shots (Marek, 2026-12-25): what is fired or hit has to be led up to, and other
+  aircraft than the Su-27 are to be seen. `T_DSHIP` has all of it in one flight, by its own views: the A-50 destroyed at
+  7:26, the ships hit from 8:32 to 8:55, MiG-27 from 10:52 (one by the player's missile 12:11, one by the gun 12:42),
+  the landing at 24:14 with both brake parachutes. Nothing is fired at the player in it, so no lock or launch warning
+  sounds.
+- Not to be used: `AIRSHOW2`'s touch-and-go at 2:43 (the gear comes down only as the aircraft touches and its tail
+  hangs at the runway: so in the flight itself), which looks like a fault.
 - The top mirror is seen in F1 only with the view turned up a step (`num8`); the side ones straight ahead too.
 
 ## The encoder
