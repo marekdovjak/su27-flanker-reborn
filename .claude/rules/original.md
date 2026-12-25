@@ -10,8 +10,9 @@ belongs to its rights holders.
   player's `FSIM.LBB`, never pasted into the repository. A single named value whose meaning is documented (a file
   format constant, a scale, a code, the place of a table in the file) may be written in code.
 - **The game's files** and anything made from them (extracted pictures, tables, recorded runs and frames of the
-  original) are never committed. Tests that need them read them from the player's game folder or from the
-  machine's local material and are skipped without it.
+  original) are never committed; the one exception, by Marek's decision: the readme's pictures in `docs/pictures/`,
+  drawn by this program. Tests that need them read them from the player's game folder or from the machine's local
+  material and are skipped without it.
 - **A fact the code implements is documented here** (`.claude/docs`), as a fact about the original program, so the
   public code has its public description.
 - **Local notes**: `.claude/rules/local-*.md` and `.claude/local/` exist only on the developer's machine and are not

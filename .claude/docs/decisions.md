@@ -89,6 +89,7 @@ None.
 | 2026-12-25 | **The first version only with a window where the player chooses a mission** (Marek): R1's file dialog (a mission or a track, asked again after each flight), the stand-in for M9's menu, and nothing else. Not done: the original's menu (`SU27.EXE`) starting this program in the place of `FSIM.LBB`, by renaming the file or by a setting in the launcher of `su27-flanker-sce-remastered`. |
 | 2026-12-25 | **The flight by fingers** (Marek, after flying on the iPad): the right thumb holds the stick and is never free, so all that a take-off or a turn needs is at the left hand; the master modes open by a tap on the HUD, the tablet's top row of them stays; the stick stands in its place and never comes to a finger, so two fingers beside it always turn and zoom the view (`touch.md`). |
 | 2026-12-25 | **What comes after the Mac and the iPad** (Marek): the network game first, then the controls on Symbian, then the menu and the mission editor (`roadmap-plan.md` "Later"). |
+| 2026-12-25 | **Pictures of this program in the readme** (Marek): flights drawn by this program from outside, the same ones for Windows and the Mac, others with the touch controls for the iPad and the iPhone, in `docs/pictures/` (`video.md` "The readme's pictures"). An exception for these alone: anything else made from the game's files stays out of the repository. |
 
 ## Waiting for Marek
 

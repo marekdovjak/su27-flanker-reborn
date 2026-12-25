@@ -12,6 +12,8 @@ refresh rate. One key (F12) switches between them, at any moment of the flight.
 **[Watch the video](https://youtu.be/h3CC8qD9UbE)** (5 minutes): one mission from the take-off to the landing, the two
 pictures compared.
 
+![The aircraft from outside, over the land](docs/pictures/over-the-land.png)
+
 **Status: version 0.2.0, for Windows 11 and macOS.** Choose one of the original's missions and fly it, or watch one of
 its recorded flights: the player's aircraft with its cockpit, avionics and weapons, the computer's aircraft, the ground
 units and ships, the sound, a joystick or a gamepad. It flies on an iPad and an iPhone too, by touch; that one you
@@ -53,7 +55,11 @@ copied from a PC). The game is not part of this project; its files are only read
    Anyway".
 
 Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), and a mission (`.MIS`) to fly or a track
-(`.TRK`) to watch.
+(`.TRK`) to watch. On Windows and on a Mac the picture is the same, here from outside (F2):
+
+| ![Over a town](docs/pictures/over-the-town.png) | ![Over a base](docs/pictures/over-the-base.png) |
+|---|---|
+| ![On the runway in the evening](docs/pictures/on-the-runway.png) | ![A group at dawn](docs/pictures/at-dawn.png) |
 
 The keys are the original's. The ones to try first:
 
@@ -89,8 +95,9 @@ cmake --preset macos
 cmake --build --preset macos-release
 ```
 
-`tools/package.sh` and `tools/package-mac.sh` (Git Bash on Windows) make the zips for a player. How the program is made and how its flight is compared with the
-original's: [the docs](.claude/docs/architecture.md), [the verification](.claude/docs/verification.md).
+`tools/package.sh` and `tools/package-mac.sh` (Git Bash on Windows) make the zips for a player. How the program is made
+and how its flight is compared with the original's: [the docs](.claude/docs/architecture.md),
+[the verification](.claude/docs/verification.md).
 
 ### On an iPad or an iPhone
 
@@ -101,10 +108,20 @@ application's folder with the Files app, and choose a mission from the list. The
 rest under the left; a tap on the HUD opens its modes; one finger turns the outside view, two zoom it. A gamepad or a
 keyboard connected to it should fly it as well; neither was tried on a device yet.
 
+The controls on an iPad, in a turn and on the runway:
+
+| ![An iPad's controls, the stick held to the right](docs/pictures/ipad-turn.png) | ![An iPad's controls on the runway](docs/pictures/ipad-runway.png) |
+|---|---|
+
+And on an iPhone:
+
+![An iPhone's controls, the stick held to the left](docs/pictures/iphone-turn.png)
+
 ## The game's data
 
 The program reads the terrain, the models, the missions and the aircraft's data from your installed game, so nothing of
-the game is in this repository or in the zip, and nothing works without your own copy.
+the game is in this repository or in the zips, and nothing works without your own copy. The pictures on this page were
+drawn by this program from such a copy.
 
 ## Platforms
 

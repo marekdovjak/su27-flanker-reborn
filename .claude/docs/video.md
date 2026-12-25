@@ -1,4 +1,4 @@
-# The first version's video
+# The first version's video and the readme's pictures
 
 ## Overview
 
@@ -9,13 +9,15 @@ and what a flight of the video may be cut from. The flight is not chosen yet; th
 ## Scope
 
 Owns: the list (`README.md` "What is better than the original" is its short form for a player) and its proofs, the
-rules of a flight shown in the video. Does not own: the facts themselves (the docs named in the table), the plan's
-steps (`roadmap-plan.md`), the samples and the flights' pictures made from the game's files (never in the repository).
+rules of a flight shown in the video, the readme's pictures and how each is made. Does not own: the facts themselves (the docs named in the table), the plan's
+steps (`roadmap-plan.md`), the samples and the flights' other pictures made from the game's files (never in the
+repository).
 
 ## Key Files
 
 - `tools/video/VideoEncode.cpp`, `tools/video/CMakeLists.txt` — `video-encode` ("The encoder").
 - `tests/tools/VideoEncodeTest.cmake` — its test on a flight's own video.
+- `docs/pictures/` — the readme's pictures ("The readme's pictures").
 
 The pictures and the sound themselves: `src/app/FlightVideo.*` (`app.md` "The flight's video").
 
@@ -96,3 +98,25 @@ sound 44,100 or 48,000 a second (the modern style). It prints the pictures and t
   sound is read whole first, so it is written beforehand. Measured 2026-12-25 (this PC): 14 s with a moving line in 32 s,
   49 MB at 30,000 kbit/s.
 - `ctest`: `video-encode-flight`, on what `app-window-independence-video` wrote.
+
+## The readme's pictures
+
+`README.md` shows this program's own pictures of flights from the player's copy of the game, the only such pictures in
+the repository (Marek, `decisions.md`): the modern picture from outside, never the original's look or a frame of the
+original. For Windows and the Mac without the touch controls, for an iPad and an iPhone with them. All are drawn on
+Windows in a hidden window, whose pixel is one point, so the controls lie as on a device of that size without its safe
+edges:
+
+`reborn --game <folder> <flight> --steps <n> --mouse <script> --size <size> --touch on|off --view outside
+--side-marks colours --hidden-window --display-clock 30 --sound off --capture <file>`, the BMP then saved as a PNG.
+
+| Picture | Flight | Steps | `--mouse` | Size |
+|---|---|---|---|---|
+| `over-the-land` | `--play SWEEP1.TRK` | 470 | `pinch@100=185,drag@130=-250/-30` | 1600x900 |
+| `over-the-town` | `--play GATTACK1.TRK` | 660 | `pinch@100=170,drag@130=-150/-20` | 1600x900 |
+| `over-the-base` | `--play CAS_1.TRK` | 760 | `pinch@100=165,drag@130=220/10` | 1600x900 |
+| `on-the-runway` | `--mission T_CAS_1.MIS` | 260 | `pinch@60=175,drag@90=-300/-60` | 1600x900 |
+| `at-dawn` | `--mission S_LEAD_1.MIS` | 150 | `pinch@30=165,drag@50=-300/-60` | 1600x900 |
+| `ipad-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=120,drag@90=-300/20,touch@180=stick/30/14+400` | 1376x1032 |
+| `ipad-runway` | `--mission AIR1.MIS` | 260 | `pinch@60=120,drag@90=-280/-45` | 1376x1032 |
+| `iphone-turn` | `--mission T_FREEF.MIS` | 240 | `pinch@60=130,drag@90=170/15,touch@190=stick/-24/14+400` | 932x430 |
