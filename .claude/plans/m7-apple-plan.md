@@ -32,8 +32,9 @@ _Last updated: 2026-12-25_
 - **The icon done** (2026-12-25, Marek's choice): `build.md` "The icon".
 - **Step 12 done**, the list again after a flight: the game found in the app's documents, its files in any case, the list of missions
   and tracks (`app.md` "The start", `platform.md`).
-- **Step 13's design approved by Marek for now** (2026-12-25), as recommended: the stick under the right thumb (tilt a
-  choice), the trigger on the left by the throttle, the iPad first; to be judged on the real iPad.
+- **Step 13 built** (2026-12-25, the design approved by Marek for now): `touch.md`; flown by a script's fingers on
+  Windows, seen in the iPad's simulator, on Marek's iPad for their hands to judge (the reach, the stick's way, the
+  throttle's stop, the edges' gestures). Tilting as the stick is not built; an iPhone not tried.
 
 ## The Mac
 

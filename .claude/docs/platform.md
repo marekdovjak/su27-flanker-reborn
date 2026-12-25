@@ -99,6 +99,10 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - **The window's keyboard**: `FocusLost` when the window no longer has it (another window in front, minimised),
   `FocusGained` when it has it again. SDL lets go of the keys held when the window loses the keyboard: they come as
   keys let go.
+- **A device flown by touch** (`touch.md`): `touchDevice()` says whether the platform's own device is (iPadOS, iOS,
+  Android); `Window::displayScale()` gives a point's pixels, `Window::safeEdges()` what the system keeps at each edge
+  of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
+  indicator is dimmed and the system's gestures from the edges wait for a second swipe.
 - **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`
   (the place, the move since the event before and the buttons held, bit `1 << button`), `MouseWheel` (notches,
   positive away from the player whatever the system's natural scrolling: SDL's flipped direction turned back; a fine
