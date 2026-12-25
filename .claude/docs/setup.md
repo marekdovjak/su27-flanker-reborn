@@ -133,7 +133,8 @@ them, the VM below; the official toolchain (GCCE 4.4, Carbide) lives in the same
 
 A Mac on the network builds; the agents stay on the Windows PC (`architecture.md` "Building for the Mac and the Apple
 devices"). It builds and tests with Apple Clang (`tools/check.sh --mac`, `build.md` "The local check") and makes the
-player's package (`tools/package-mac.sh`, `build.md` "The package"); the apps for iPadOS and iOS come later in M7.
+player's package (`tools/package-mac.sh`, `build.md` "The package"), and builds the
+application for the iPad and the iPhone.
 
 1. **Remote Login** on (System Settings, General, Sharing) and the PC's key in the Mac user's
    `~/.ssh/authorized_keys`, once with the Mac's password, typed by Marek:
@@ -147,9 +148,13 @@ player's package (`tools/package-mac.sh`, `build.md` "The package"); the apps fo
    M6g's survey, once: later only what changed) and the game's own files (not the shim's, the CD's music or the intro) to
    `~/reborn-check/` on the Mac, the game only when it changed: the Mac is Marek's own machine, and the files never leave it.
 
-For its screen: the tests that open a window need somebody signed in there and the Mac awake.
+For its screen: the tests that open a window need somebody signed in there, the Mac awake and its screen unlocked: behind
+a locked screen no window is drawn, a flight in one stands still and its test ends at its time limit.
 
-Later, for the iPad and the iPhone (M7): an Apple account in Xcode for signing.
+For the iPad and the iPhone: Xcode with iOS's SDK, the device paired with it and in its developer mode; for a device, a
+development certificate in the keychain and a profile that names the device, made and downloaded by the account's owner
+(`build.md` "The application on the iPad and the iPhone"). A device must be unlocked for a launch from the Mac, not for
+an installation or a copy of its files.
 
 ## Android (maybe, later)
 

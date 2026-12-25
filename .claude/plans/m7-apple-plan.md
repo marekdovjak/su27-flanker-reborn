@@ -27,8 +27,8 @@ _Last updated: 2026-12-25_
   Marek downloaded.
 - **Step 11 nearly** (2026-12-25, the simulator): the application, all of the window's picture, the background and back,
   the log in the app's documents (`build.md`, `platform.md`). On Marek's iPad Pro (M4) too: the modern
-  picture at 2752 x 2064 and 120 Hz, no refresh missed in 1,951 (16 s of a track). Left: the sound's session, the safe
-  area.
+  picture at 2752 x 2064 and 120 Hz, no refresh missed in 1,951 (16 s of a track). The sound's session is SDL's
+  (`platform.md` "Sound"), the safe area the touch controls' (`touch.md`).
 - **The icon done** (2026-12-25, Marek's choice): `build.md` "The icon".
 - **Step 12 done**, the list again after a flight: the game found in the app's documents, its files in any case, the list of missions
   and tracks (`app.md` "The start", `platform.md`).

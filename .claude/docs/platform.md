@@ -131,6 +131,10 @@ or 32-bit float at the rate given, which the system converts to its device and p
 `queuedBytes` the bytes put and not yet taken by the device, `clear` drops them, `setGain` its volume (SDL's stream
 gain, so the samples made stay as they are). **Planned**: Symbian's output (M8).
 
+On the iPad and the iPhone the sound's session is SDL's own (`SDL_HINT_AUDIO_CATEGORY` not set, SDL 3.4.22): playback, so
+it is heard with the silent switch on too, beside the player's music, which the system turns down meanwhile; a call or
+an alarm pauses it and it goes on after.
+
 ## The joystick
 
 `startJoysticks` starts the system's joysticks (SDL's joystick subsystem; false with `lastError()` when there are

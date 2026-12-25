@@ -15,7 +15,6 @@
 #include "unit/Test.h"
 
 #include <array>
-#include <cmath>
 #include <cstdint>
 
 using namespace reborn;
@@ -26,6 +25,47 @@ using scene::smooth::Vec3d;
 
 namespace
 {
+
+// The natural logarithm of a positive value and a power of one near 1 (Symbian's compiler A has no <cmath>): halved
+// or doubled to near 1, then the series of the inverse hyperbolic tangent; the exponential's series, halved and squared.
+double logarithm(double x)
+{
+    double whole = 0.0;
+    for (; x > 1.5; x *= 0.5)
+    {
+        whole += 0.693147180559945309;
+    }
+    for (; x < 0.75; x *= 2.0)
+    {
+        whole -= 0.693147180559945309;
+    }
+    const double z = (x - 1.0) / (x + 1.0);
+    double term = z;
+    double sum = 0.0;
+    for (int n = 1; n < 40; n += 2)
+    {
+        sum += term / n;
+        term *= z * z;
+    }
+    return whole + 2.0 * sum;
+}
+
+double power(double base, double exponent)
+{
+    const double x = logarithm(base) * exponent / 1024.0;
+    double term = 1.0;
+    double sum = 1.0;
+    for (int n = 1; n < 12; ++n)
+    {
+        term *= x / n;
+        sum += term;
+    }
+    for (int i = 0; i < 10; ++i)
+    {
+        sum *= sum;
+    }
+    return sum;
+}
 
 bool closeTo(double a, double b, double tolerance)
 {
@@ -724,13 +764,13 @@ TEST_CASE("camera keys: a held zoom key's motion is even, 1 : 3 a second, and ne
                 continue;
             }
             startUs = startUs != 0 ? startUs : nowUs;
-            const double shown = given + std::log(keys.ahead(nowUs, 0, placed).distance) / std::log(step);
+            const double shown = given + logarithm(keys.ahead(nowUs, 0, placed).distance) / logarithm(step);
             CHECK(closeTo(shown, static_cast<double>(nowUs - startUs) / CameraKeysHeld::kZoomEveryUs, 1e-3));
             CHECK(shown >= last);
             CHECK(shown <= given + 1e-9);
             last = shown;
         }
-        CHECK(closeTo(std::pow(0x5000 / 16384.0, 1000000.0 / CameraKeysHeld::kZoomEveryUs), 3.05, 0.01));
+        CHECK(closeTo(power(0x5000 / 16384.0, 1000000.0 / CameraKeysHeld::kZoomEveryUs), 3.05, 0.01));
     }
 }
 
@@ -762,7 +802,7 @@ TEST_CASE("camera keys: what a held key has come to stays within the views' limi
     CHECK(closeTo(ahead.pitch, 0x44, 1e-6));
     // The zoom's step is given as it begins: the camera shown comes from the last one to it.
     const double part = 1.0 - 31250.0 / CameraKeysHeld::kZoomEveryUs;
-    CHECK(closeTo(ahead.distance, std::pow(16384.0 / 0x3333, part), 1e-6));
+    CHECK(closeTo(ahead.distance, power(16384.0 / 0x3333, part), 1e-6));
     CHECK(closeTo(keys.ahead(1120000 + 31250, 0x10, placed).pitch, 0x111, 1e-6)); // with Ctrl: the faster turn
     placed.placed = false;
     CHECK(keys.ahead(1120000 + 31250, 0, placed).none());
