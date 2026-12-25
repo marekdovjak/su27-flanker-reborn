@@ -1020,6 +1020,17 @@ one place; each computes as the original does, through `core`'s x86 layer, and n
   (`bandColour`: its two colours mixed by its 4 x 4 pattern's share of set bits, through the frame's palette, each
   channel rounded): the modern picture's sky colour (`app.md` "The modern picture").
 
+### The sides' markings
+
+An aircraft's and a ground unit's markings are models of their own, named by its side ("The model's state words",
+words 10 and 11; `data.md`, the sides' kinds): the flags on the fins, the emblems. With the option `side-marks =
+colours` (`--side-marks`, `app.md`; Marek, 2026-12-25, for the first version's video: no real countries' flags against
+each other) `paintSideMarks` writes one colour into every face of those models once they are loaded: blue for the
+player's side, red for the others, the ramps and the brightness the original's flags have. The same models serve both
+renderers, so every picture shows it, the shapes and their places stay the original's. A picture's option alone: the
+simulation reads no model's colour. The default `flags` changes nothing. Test: `ModernObjectsGameTests` (every face of
+the markings painted, no other byte of the models changed).
+
 ## The ground's meshes
 
 **Implemented** (M5 step 5); the colour by height **read** from the original's OpenGL driver. `GroundMeshes` makes the

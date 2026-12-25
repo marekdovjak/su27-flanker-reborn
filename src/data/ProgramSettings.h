@@ -89,6 +89,14 @@ enum class MirrorsSetting : uint8_t
     On
 };
 
+// The sides' markings on the aircraft and the units (scene.md "The sides' markings"): the original's flags and
+// emblems, or one colour a side.
+enum class SideMarksSetting : uint8_t
+{
+    Flags,
+    Colours
+};
+
 // Which ways of a drag of the outside view are turned round.
 enum class InvertSetting : uint8_t
 {
@@ -125,6 +133,7 @@ struct ProgramSettings
     uint32_t fieldOfView = 0;               // the modern picture's vertical field of view in degrees; 0 the original's
     ClassicSizeSetting classicSize = ClassicSizeSetting::Height; // classic flat's and classic smooth's size
     MirrorsSetting mirrors = MirrorsSetting::Game;               // the cockpit's rear-view mirrors, in every picture
+    SideMarksSetting sideMarks = SideMarksSetting::Flags;        // the sides' markings, in every picture
     // The sound (the modern style the default: decisions.md 2026-12-20, "Two styles").
     static constexpr uint32_t kLeastSoundLatency = 10;
     static constexpr uint32_t kMostSoundLatency = 500;
@@ -228,6 +237,8 @@ std::string_view classicSizeSettingName(ClassicSizeSetting size);
 bool classicSizeSettingOf(std::string_view name, ClassicSizeSetting& size);
 std::string_view mirrorsSettingName(MirrorsSetting mirrors);
 bool mirrorsSettingOf(std::string_view name, MirrorsSetting& mirrors);
+std::string_view sideMarksSettingName(SideMarksSetting marks);
+bool sideMarksSettingOf(std::string_view name, SideMarksSetting& marks);
 
 // A setting's name the file knows (the command line takes `--<name> <value>` of the `outside-*` settings).
 bool isProgramSetting(std::string_view name);

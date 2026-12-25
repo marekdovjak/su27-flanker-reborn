@@ -462,6 +462,28 @@ TEST_CASE("program settings: the rear-view mirrors, as the game says by default"
     CHECK(problems[0].reason == std::string_view("mirrors takes off, game or on"));
 }
 
+TEST_CASE("program settings: the sides' markings, the flags by default")
+{
+    const ProgramSettings defaults;
+    CHECK(defaults.sideMarks == SideMarksSetting::Flags);
+    std::array<char, kMaxProgramSettingsText> out{};
+    const size_t length = writeProgramSettings(defaults, out);
+    REQUIRE(length != 0);
+    CHECK(countOf(std::string_view(out.data(), length), "\n# side-marks = flags\n") == 1);
+    ProgramSettings settings;
+    std::array<ProgramSettingsProblem, 8> problems{};
+    CHECK(readProgramSettings("side-marks = Colours\n", settings, problems) == 0);
+    CHECK(settings.sideMarks == SideMarksSetting::Colours);
+    const size_t ownLength = writeProgramSettings(settings, out);
+    REQUIRE(ownLength != 0);
+    ProgramSettings back;
+    CHECK(readProgramSettings(std::string_view(out.data(), ownLength), back, problems) == 0);
+    CHECK(back == settings);
+    CHECK(readProgramSettings("side-marks = none\n", back, problems) == 1);
+    CHECK(back.sideMarks == SideMarksSetting::Colours);
+    CHECK(problems[0].reason == std::string_view("side-marks takes flags or colours"));
+}
+
 TEST_CASE("program settings: the joystick, whether it flies and its axes")
 {
     const ProgramSettings defaults;

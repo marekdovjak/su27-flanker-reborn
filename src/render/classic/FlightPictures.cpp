@@ -664,6 +664,10 @@ void FlightPictures::firstPicture(sim::World& world)
              << static_cast<uint64_t>(loaded.firstRefused);
         host_.log(line.view());
     }
+    if (world.sideColours)
+    {
+        scene::paintSideMarks(modelBytes, world.game.tables, world.playerSide, *models);
+    }
     draw_ = make<WorldDraw>(*tables, *blocks_, std::span<const uint8_t>(sun_), models);
     if (draw_ == nullptr)
     {

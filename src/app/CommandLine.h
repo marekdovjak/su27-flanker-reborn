@@ -47,6 +47,9 @@ struct Options
     // --mirrors off|game|on: the cockpit's rear-view mirrors (scene.md "The mirrors"); empty: the settings' in the
     // window, the game's su27.ini without it.
     std::string mirrors;
+    // --side-marks flags|colours: the sides' markings (scene.md "The sides' markings"); empty: the settings' in the
+    // window, flags without it.
+    std::string sideMarks;
     std::string clockFrom;          // --clock-from <trace>: each step's frame at the time that trace's time.ms gives
     int64_t irregularPictures = -1; // --irregular-pictures <seed>: pictures that move no step put between, by chance
     std::string pictures;           // --pictures <folder>: the world's pictures written there as frames; empty: none
