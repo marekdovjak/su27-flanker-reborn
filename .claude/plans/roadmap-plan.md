@@ -1553,12 +1553,9 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
    (Marek, 2026-12-25, away from it): his stick worked on 2026-12-23, and the joystick's tests run in the gate. Docs:
    `app.md`, `build.md`.
 
-6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25, after trying the zip: it worked; into
-   this version, for the first impression): in the modern picture the numpad turns and zooms F2 (and F4, F5, F8 with its
-   camera) smoothly, as the mouse does; the original's pictures (classic flat and smooth) keep the original's steps. The
-   original's state and steps unchanged, the modern picture easing after them at each refresh (`scene.md` "The outside
-   view by the mouse and touch"). Checked: the trace and the classic pictures the same, a held key's motion even at 60
-   and 144 Hz. Then the zip again.
+6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25: into this version, for the first
+   impression). **Done** (2026-12-25): the modern picture follows the numpad's steps evenly, classic keeps the original's
+   (`scene.md` "The numpad's steps followed"); the zip made again and tested.
 
 Done when Marek takes the zip as the first version.
 
