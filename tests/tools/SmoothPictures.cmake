@@ -40,6 +40,13 @@ foreach(name es2-agree es2-within colours)
   string(REPLACE "-" "_" variable "${name}")
   set(${variable} "${CMAKE_MATCH_1}")
 endforeach()
+# The Mac's own first measured value, where its driver's rounding gives another.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+  file(STRINGS "${bounds}" line REGEX "^colours-mac ")
+  if(line MATCHES "^colours-mac ([0-9]+)$")
+    set(colours "${CMAKE_MATCH_1}")
+  endif()
+endif()
 
 frames_until("${FRAMES}/${FLIGHT}.txt" "${run1}" "${OUT}-until/${FLIGHT}" run1)
 file(STRINGS "${FRAMES}/${FLIGHT}.txt" lines REGEX "^args ")

@@ -195,6 +195,10 @@ memory card (its backend, M8).
 
 ## Traps
 
+- **The Mac's window menus stop the loop**: while a menu of the window's frame is open AppKit runs its own loop inside
+  `pollEvent`, so the program stands still, the flight with it. macOS opens one by itself when the pointer rests on the
+  window's green button; a flight started with the pointer there (the window opens under it) stands until the mouse
+  moves. A program started over SSH for a test may hang so: `kill -9` (its `SIGTERM` waits for the loop).
 - SDL3's functions return `bool` (true on success), unlike SDL2's 0.
 - SDL3's Windows clipboard (3.4.22) is not used for pictures: its conversion of `image/bmp` into `CF_DIB` returns the
   wrong handle, and of several MIME types it gives Windows only the first; hence `WindowsClipboard.cpp`.

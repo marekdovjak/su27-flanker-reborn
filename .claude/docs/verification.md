@@ -1016,8 +1016,12 @@ frames written beside the smooth pictures are those written without them (`diges
 the same pictures, every pixel; in ES 2.0 every picture has GL 3.3's colour in at least the flight's `es2-agree` share
 of its pixels and no channel differs by more than its `es2-within`; the pictures shown as the 8-bit frame are, every
 pixel, that frame through its palette converted on the CPU; no picture drawn by GL has fewer colours than the flight's
-`colours`. On the Mac, which has no OpenGL ES of its own, all of it but the ES 2.0 pictures. The bounds in `tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe;
-the tests stay on that card where there are two, as `modern-agree-*`), never loosened. ES 2.0's differences are of 1
+`colours`. On the Mac, which has no OpenGL ES of its own, all of it but the ES 2.0 pictures. The bounds in
+`tests/smooth/<flight>.txt` are the first measured (2026-12-23, Windows 11, Intel Iris Xe; the tests stay on that card
+where there are two, as `modern-agree-*`), never loosened. The M1's fewest colours are Intel's in every flight but four,
+which have one fewer (`colours-mac`, 2026-12-25): its pictures have Intel's colour in at least 97 % of their pixels (99 %
+in most; the rest edges and rounding), but one picture in 88.6 % (`CAS_1` step 1440: one shade of a large face, no
+channel by more than 8). ES 2.0's differences are of 1
 (the drivers' rounding of the shading between corners and of the blending): 5 flights the same in every pixel (the
 views of the 8-bit frame), the others from 93.70 % (`CAS_1`) to 98.99 %. The bounds were measured with the map's
 polygons cut convex (`render-classic.md`).
@@ -1673,5 +1677,11 @@ No CI for now (`decisions.md`, 2026-12-18): the development machine runs the che
   objects' decision 2.2 / 2.7 ms (posing the 8,192 models' parts; the cells' walk about 0.5 ms of it), the depth
   passes 1.9 / 6.5 ms, the ground 0.03 / 0.04. At 60 Hz windowed the display's own rate would need a change of the
   display's mode, so 60 Hz is measured by the display clock only.
+  **The Mac's** (a MacBook Pro, M1, macOS 26.6, OpenGL 4.1 over Metal, 2026-12-25; the same flights' first 800 steps,
+  the views F1, F2, F12 three times; fullscreen at 2756 x 1676, 60 Hz, MSAA 4x, the defaults 64, 8, 8), in ms, average /
+  99th percentile / slowest, against 16.7: `T_FTOFF` CPU 7.2 / 7.8 / 13.4, GPU 7.5 / 8.5 / 11.7; `T_FREEF` CPU 6.7 / 7.6 /
+  17.9, GPU 4.3 / 6.9 / 10.1; no refresh missed after the first second but one when F12 comes back to modern (28 and
+  33 ms). Classic flat and classic smooth: CPU 1.0, GPU 2.5 to 3.1. So the defaults stay. Most of the CPU's time
+  is the depth's passes (about 6 ms, the driver's draws), so a display of 120 Hz would not be held by an M1.
   The notebook's (an i7-12700H with Intel Iris Xe, 2026-12-20, the earlier code): 60 Hz fullscreen at the then
   defaults 4, 4, 2 held (no refresh missed after the first second, CPU 1.9 / 4.5 / 9.0, GPU 3.3 / 3.9 / 4.3 ms).
