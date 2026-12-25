@@ -1586,6 +1586,10 @@ picture change; only then the final video rendered, **with the flight's sound**.
    from the same flight. The modern one by the smooth motion between the steps, classic flat at the original's pace.
 4. **The comparison**: Marek's idea, a vertical line that moves from side to side, classic on its left and modern on
    its right; made whole by a script from the two videos, so that Marek edits nothing.
+   **Labels** (Marek, 2026-12-25): whenever both pictures are shown, each side says at the top what it is ("Original game" on
+   the left, "Reborn" on the right), readable on a phone. Each label belongs to its picture: the line uncovers and
+   covers it with the picture, so a side alone shows its own label only; clear of the HUD and the status line. The
+   description says that the left side is this program's classic flat, the original's picture pixel for pixel.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
