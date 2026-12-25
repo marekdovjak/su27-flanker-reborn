@@ -1553,6 +1553,13 @@ Marek, 2026-12-24: a version to hand to a player once M6 is done (its parts e, f
    (Marek, 2026-12-25, away from it): his stick worked on 2026-12-23, and the joystick's tests run in the gate. Docs:
    `app.md`, `build.md`.
 
+6. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25, after trying the zip: it worked; into
+   this version, for the first impression): in the modern picture the numpad turns and zooms F2 (and F4, F5, F8 with its
+   camera) smoothly, as the mouse does; the original's pictures (classic flat and smooth) keep the original's steps. The
+   original's state and steps unchanged, the modern picture easing after them at each refresh (`scene.md` "The outside
+   view by the mouse and touch"). Checked: the trace and the classic pictures the same, a held key's motion even at 60
+   and 144 Hz. Then the zip again.
+
 Done when Marek takes the zip as the first version.
 
 ## R1's video
@@ -1576,20 +1583,11 @@ classic flat (the whole height) and in the modern picture, compared.
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
    seconds of the flight, not in frames, so that it falls at the same moment in both. The sketch does not show the
    smooth motion: a few seconds of it are rendered in full quality beside the sketch.
+6. **The camera by the keys in the comparison** (Marek, 2026-12-25): a part of the flight in F2 with the camera turned
+   and zoomed by the numpad (`--keys`), so that the line shows the original's steps on its left and the smooth camera
+   (R1 step 6) on its right.
 
 Done when Marek takes the videos and the description. What comes next is decided after it.
-
-## The next version for Windows
-
-Marek's wishes after trying R1's zip, not begun; its place among the milestones is decided after the video.
-
-1. **The outside views' camera moved smoothly by the keys** (Marek, 2026-12-25): in the modern picture, turning and
-   zooming F2 with the numpad moves the camera smoothly, as the mouse does; the original's pictures (classic flat
-   and smooth) keep the original's steps. Today the numpad's step is taken at once in both, only the mouse's look is
-   eased (`outside-ease`, `scene.md` "The outside view by the mouse and touch"). The way: the original's state and its
-   steps unchanged, the modern picture easing towards the camera they give at each refresh; the same for the other views
-   with this camera (F4, F5, F8). Checked: the simulation's trace and the classic pictures the same with it on and
-   off, a held key's motion even at 60 and 144 Hz.
 
 ## Later, each with its own plan
 
