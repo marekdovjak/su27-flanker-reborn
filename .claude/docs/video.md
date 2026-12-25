@@ -69,7 +69,8 @@ moments was at most 7 ms). So the video's words are "at every refresh", not "nev
   aircraft than the Su-27 are to be seen. `T_DSHIP` has all of it in one flight, by its own views: the A-50 destroyed at
   7:26, the ships hit from 8:32 to 8:55, MiG-27 from 10:52 (one by the player's missile 12:11, one by the gun 12:42),
   the landing at 24:14 with both brake parachutes. Nothing is fired at the player in it, so no lock or launch warning
-  sounds.
+  sounds. Its own views change often (at 7:04 or 11:43, say), which is a cut inside a shot: a shot goes between two of
+  them or has a view of its own (`f1` first, then `f2`).
 - Not to be used: `AIRSHOW2`'s touch-and-go at 2:43 (the gear comes down only as the aircraft touches and its tail
   hangs at the runway: so in the flight itself), which looks like a fault.
 - The top mirror is seen in F1 only with the view turned up a step (`num8`); the side ones straight ahead too.
