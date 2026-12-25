@@ -76,9 +76,9 @@ void TouchLayout::column(const TouchControl* controls, size_t count, double x, d
     }
 }
 
-bool TouchLayout::inStickPart(double x, double y) const
+bool TouchLayout::onStick(double x, double y) const
 {
-    return x >= area_.width * 0.55 && y >= area_.height * (phone_ ? 0.42 : 0.5);
+    return box(TouchControl::Stick).contains(x, y, kStickReach * unit_);
 }
 
 bool TouchLayout::onHud(double x, double y) const

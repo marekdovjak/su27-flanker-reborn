@@ -138,8 +138,10 @@ public:
     {
         return modes_[mode];
     }
-    // The part of the picture where a finger makes the stick; the HUD's glass with the pilot looking ahead.
-    bool inStickPart(double x, double y) const;
+    // Where a finger takes the stick (its ring and a little beside it, for a thumb put there blind); the HUD's glass with
+    // the pilot looking ahead.
+    static constexpr double kStickReach = 12.0;
+    bool onStick(double x, double y) const;
     bool onHud(double x, double y) const;
 
 private:
@@ -250,8 +252,7 @@ public:
     // The time that went by, in microseconds: the buttons held, the keyboard's stick.
     void advance(double us);
 
-    // The first control a script's finger can be put at: the middle of its place, the stick's own in the middle of
-    // where it rests. False when it is not shown.
+    // The first control a script's finger can be put at: the middle of its place. False when it is not shown.
     bool middle(TouchControl control, double& x, double& y) const;
 
     // The actions since the last call, in their order; at most kActions are kept.
@@ -311,6 +312,7 @@ private:
     void dropFinger(Finger& finger);
     void moveThrottle(double by);
     void moveHead(Finger& finger);
+    void moveStick(double x, double y);
 
     TouchLayout layout_;
     TouchFlight flight_;

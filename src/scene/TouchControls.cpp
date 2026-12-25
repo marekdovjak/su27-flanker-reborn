@@ -543,7 +543,7 @@ bool TouchControls::down(uint64_t id, double x, double y)
         else if (!ofList(control))
         {
             popup_ = Popup::None;
-            if (control == TouchControl::None && !(flightShown() && layout_.inStickPart(x, y)))
+            if (control == TouchControl::None && !(flightShown() && layout_.onStick(x, y)))
             {
                 swallowed = true; // the touch beside the list only closes it
             }
@@ -551,7 +551,7 @@ bool TouchControls::down(uint64_t id, double x, double y)
     }
     if (control == TouchControl::None && flightShown() && !swallowed)
     {
-        if (layout_.inStickPart(x, y) && holding(TouchControl::Stick) == nullptr)
+        if (layout_.onStick(x, y) && holding(TouchControl::Stick) == nullptr)
         {
             control = TouchControl::Stick;
         }
@@ -580,6 +580,10 @@ bool TouchControls::down(uint64_t id, double x, double y)
             finger.startX = finger.x = x;
             finger.startY = finger.y = y;
             pressed(control);
+            if (control == TouchControl::Stick)
+            {
+                moveStick(x, y);
+            }
             return true;
         }
     }
@@ -623,6 +627,16 @@ void TouchControls::moveThrottle(double by)
         pushed_ = 0.0;
     }
     stick_.setLever(stick_.lever() + by / way);
+}
+
+// The stick stands in its place: the finger's way from the ring's middle is the deflection.
+void TouchControls::moveStick(double x, double y)
+{
+    const TouchBox& ring = box(TouchControl::Stick);
+    const double way = ring.halfWide * kStickWay;
+    const auto part = [way](double by)
+    { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
+    stick_.setFinger(part(x - ring.x), part(y - ring.y));
 }
 
 void TouchControls::moveHead(Finger& finger)
@@ -675,13 +689,8 @@ bool TouchControls::move(uint64_t id, double x, double y)
         break;
     }
     case TouchControl::Stick:
-    {
-        const double way = box(TouchControl::Stick).halfWide * kStickWay;
-        const auto part = [way](double by)
-        { return way > 0.0 ? past(clampTo(by / way, -1.0, 1.0), kStickQuiet) : 0.0; };
-        stick_.setFinger(part(x - finger->startX), part(y - finger->startY));
+        moveStick(x, y);
         break;
-    }
     case TouchControl::Head:
         moveHead(*finger);
         break;

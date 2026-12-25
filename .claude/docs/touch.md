@@ -79,14 +79,14 @@ that bring it forward. While they are open the tablet's top row has none of them
 
 | Finger | What happens |
 |---|---|
-| In the right part of the lower half, on no button | the stick's middle is there; let go, the stick is in its middle again. Across and along are cut apart, so a corner gives both whole; down is the stick pulled, the nose up |
+| On the stick's ring, or just beside it | the stick stands in its place: the finger's way from the ring's middle is the deflection, from the moment it is put; let go, the stick is in its middle again. Across and along are cut apart, so a corner gives both whole; down is the stick pulled, the nose up |
 | On the throttle | the lever moves with the finger, wherever the finger was put, and stays where it is left. Below the stop the throttle goes from none to the military power; a finger has to push on past it to reach the afterburner; back down nothing stops it. The lever starts where the game puts the throttle: military in the air, idle on the ground |
 | On the rudder | aside from where it was put; back in the middle when let go |
 | On FIRE, WPN, LOCK, TARGET, WHEELS | the key is held as long as the finger is down, wherever it slides |
 | On any other button | the key when the finger is let go on it; slid away, nothing |
 | On the view's button | a tap: the cockpit, or from it the outside view; held: the list of the views, the map and the clock, chosen by sliding onto one or by a tap |
 | In the upper half of the cockpit's view, on no button | dragged, the head turns by the numpad's steps, the picture going with the finger; two quick taps bring it forward (numpad 5); with the pilot looking ahead already, a tap on the HUD opens the master modes over it |
-| In an outside view or on the map, on nothing of the controls | the view's own (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
+| In an outside view or on the map, on nothing of the controls | the view's own, one finger's drag and two fingers' pinch, close beside the stick too and wherever they slide after (`scene.md` "The outside view by the mouse and touch", "The map and the clock"). Over the map and the clock only the top row is shown |
 
 The menu: END FLIGHT, PICTURE (F12's next), SOUND, TIME (faster up to 8 times, then the usual speed), JAMMER, EJECT
 (held two seconds; its bar fills). An open list lies on a panel, over whatever controls are under it: a touch between

@@ -332,16 +332,11 @@ size_t TouchControls::shapes(std::span<TouchShape> out) const
     }
     if (shown(TouchControl::Stick))
     {
-        TouchBox ring = box(TouchControl::Stick);
+        const TouchBox& ring = box(TouchControl::Stick);
         const Finger* finger = holding(TouchControl::Stick);
         const double way = ring.halfWide * kStickWay;
         double x = stick_.x();
         double y = stick_.y();
-        if (finger != nullptr)
-        {
-            ring.x = finger->startX;
-            ring.y = finger->startY;
-        }
         // The knob stays within the ring in its corners too.
         const double square = x * x + y * y;
         if (square > 1.0)

@@ -1,6 +1,6 @@
 // The touch controls (scene's TouchControls, .claude/docs/touch.md) by fingers the tests put down, every platform: the
 // layout on tablets and phones (inside the window and its safe edges, nothing over anything, a finger's size), the
-// stick that appears where it is touched, the throttle and its stop, the axes as the simulation's joystick reads them,
+// stick in its fixed place, the throttle and its stop, the axes as the simulation's joystick reads them,
 // the buttons' keys, the lists, the ejection held, the head turned and brought forward, another device in use, the
 // keys kept until a step saw them, the lettering and the shapes drawn.
 #include "core/FixedMath.h"
@@ -180,7 +180,7 @@ TEST_CASE("touch layout: the right hand has the stick alone, all a turn needs is
             REQUIRE(f.controls.shown(control));
             const TouchBox& box = f.controls.box(control);
             CHECK(box.x + box.halfWide < area.width * 0.45);
-            CHECK_FALSE(f.controls.layout().inStickPart(box.x, box.y));
+            CHECK_FALSE(f.controls.layout().onStick(box.x, box.y));
         }
         // The stick held: each of them still by another finger.
         REQUIRE(f.press(TouchControl::Stick, 5));
@@ -232,36 +232,76 @@ TEST_CASE("touch HUD: a tap on it opens the master modes over it, a tap on one c
     }
 }
 
-TEST_CASE("touch stick: it appears under the finger, follows it and comes back to the middle")
+TEST_CASE("touch stick: it stands in its place, a finger's way from its middle is the deflection")
 {
-    Fixture f;
-    const double u = f.unit();
-    CHECK(f.controls.stick().reading().x == 8192);
-    CHECK(f.controls.stick().reading().y == 8192);
-    REQUIRE(f.controls.down(7, 1900.0, 1100.0));
-    CHECK(f.controls.held(TouchControl::Stick));
-    CHECK(f.controls.stick().reading().x == 8192); // where it is touched is the middle
-    CHECK(f.controls.move(7, 1900.0 + 42.5 * u, 1100.0));
-    CHECK(f.controls.stick().x() > 0.4);
-    CHECK(f.controls.stick().x() < 0.55);
-    CHECK(f.controls.stick().y() == 0.0);
-    // Back (down) the nose goes up: the reading grows; the whole deflection and no more; both at once.
-    CHECK(f.controls.move(7, 1900.0 - 500.0, 1100.0 + 500.0));
-    CHECK(f.controls.stick().reading().x == 0);
-    CHECK(f.controls.stick().reading().y == 16383);
-    // A move within the quiet part gives nothing.
-    CHECK(f.controls.move(7, 1903.0, 1098.0));
-    CHECK(f.controls.stick().reading().x == 8192);
-    CHECK(f.controls.move(7, 1900.0, 700.0));
-    CHECK(f.controls.stick().y() == -1.0);
-    CHECK(f.controls.up(7));
-    CHECK(f.controls.stick().reading().y == 8192);
-    CHECK_FALSE(f.controls.held(TouchControl::Stick));
-    CHECK(f.none());
-    // The left half makes none; there the finger is the picture's.
-    CHECK_FALSE(f.controls.down(8, 1100.0, 1300.0));
-    CHECK_FALSE(f.controls.move(8, 1200.0, 1300.0));
-    CHECK_FALSE(f.controls.up(8));
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        const TouchBox ring = f.controls.box(TouchControl::Stick);
+        const double way = ring.halfWide * 0.68; // to the whole deflection
+        CHECK(f.controls.stick().reading().x == 8192);
+        CHECK(f.controls.stick().reading().y == 8192);
+        REQUIRE(f.press(TouchControl::Stick, 7));
+        CHECK(f.controls.held(TouchControl::Stick));
+        CHECK(f.controls.stick().reading().x == 8192);
+        CHECK(f.controls.move(7, ring.x + 0.5 * way, ring.y));
+        CHECK(f.controls.stick().x() > 0.4);
+        CHECK(f.controls.stick().x() < 0.55);
+        CHECK(f.controls.stick().y() == 0.0);
+        // Back (down) the nose goes up: the reading grows; the whole deflection and no more; both at once.
+        CHECK(f.controls.move(7, ring.x - 3.0 * way, ring.y + 3.0 * way));
+        CHECK(f.controls.stick().reading().x == 0);
+        CHECK(f.controls.stick().reading().y == 16383);
+        // Within the quiet part nothing.
+        CHECK(f.controls.move(7, ring.x + 0.03 * way, ring.y - 0.03 * way));
+        CHECK(f.controls.stick().reading().x == 8192);
+        CHECK(f.controls.move(7, ring.x, ring.y - 2.0 * way));
+        CHECK(f.controls.stick().y() == -1.0);
+        CHECK(f.controls.up(7));
+        CHECK(f.controls.stick().reading().y == 8192);
+        CHECK_FALSE(f.controls.held(TouchControl::Stick));
+        // Put beside its middle, the ring does not come to the finger: the knob goes to it at once.
+        REQUIRE(f.controls.down(7, ring.x + 0.5 * way, ring.y));
+        CHECK(f.controls.stick().x() > 0.4);
+        CHECK(f.controls.stick().x() < 0.55);
+        CHECK(f.controls.box(TouchControl::Stick).x == ring.x);
+        CHECK(f.controls.up(7));
+        CHECK(f.controls.stick().x() == 0.0);
+        CHECK(f.none());
+    }
+}
+
+TEST_CASE("touch stick: two fingers beside it are the view's, wherever they go")
+{
+    for (const TouchArea& area : kAreas)
+    {
+        CAPTURE(area.width);
+        Fixture f(area);
+        TouchFlight flight;
+        flight.view = scene::ViewKind::Outside;
+        f.controls.setFlight(flight);
+        const TouchBox ring = f.controls.box(TouchControl::Stick);
+        const double beside = ring.halfWide + 30.0 * f.unit();
+        // The right part's lower half, left of the ring and over it: the view's drag and pinch.
+        CHECK_FALSE(f.controls.down(1, ring.x - beside, ring.y));
+        CHECK_FALSE(f.controls.down(2, ring.x, ring.y - beside));
+        CHECK_FALSE(f.controls.held(TouchControl::Stick));
+        // Across the ring they stay the view's, and the stick stays in its middle.
+        CHECK_FALSE(f.controls.move(1, ring.x, ring.y));
+        CHECK_FALSE(f.controls.move(2, ring.x + 0.5 * ring.halfWide, ring.y));
+        CHECK(f.controls.stick().x() == 0.0);
+        CHECK(f.controls.stick().y() == 0.0);
+        // A thumb on the ring flies meanwhile.
+        CHECK(f.press(TouchControl::Stick, 3));
+        CHECK(f.controls.move(3, ring.x + ring.halfWide, ring.y));
+        CHECK(f.controls.stick().x() == 1.0);
+        CHECK_FALSE(f.controls.up(1));
+        CHECK_FALSE(f.controls.up(2));
+        CHECK(f.controls.stick().x() == 1.0);
+        CHECK(f.controls.up(3));
+        CHECK(f.none());
+    }
 }
 
 TEST_CASE("touch throttle: it stays where it is left, the stop before the afterburner")
@@ -382,10 +422,11 @@ TEST_CASE("touch buttons: the game's keys")
     CHECK(f.tap(TouchControl::Pause));
     CHECK(f.only(Kind::Tap, sim::kKeyS));
     // Hands apart: the stick, the fire and the throttle by three fingers.
-    REQUIRE(f.controls.down(11, 1900.0, 1200.0));
+    REQUIRE(f.press(TouchControl::Stick, 11));
     REQUIRE(f.press(TouchControl::Fire, 12));
     REQUIRE(f.press(TouchControl::Throttle, 13));
-    CHECK(f.controls.move(11, 2100.0, 1200.0));
+    const TouchBox ring = f.controls.box(TouchControl::Stick);
+    CHECK(f.controls.move(11, ring.x + ring.halfWide, ring.y));
     CHECK(f.controls.stick().x() == 1.0);
     CHECK(f.controls.up(12));
     CHECK(f.controls.stick().x() == 1.0);
@@ -510,12 +551,13 @@ TEST_CASE("touch head: a drag in the upper half turns it, two taps bring it forw
     flight.view = scene::ViewKind::Outside;
     f.controls.setFlight(flight);
     CHECK_FALSE(f.controls.down(1, 1200.0, 500.0));
-    CHECK(f.controls.down(2, 1900.0, 1200.0));
-    CHECK(f.controls.move(2, 2100.0, 1200.0));
+    const TouchBox ring = f.controls.box(TouchControl::Stick);
+    CHECK(f.press(TouchControl::Stick, 2));
+    CHECK(f.controls.move(2, ring.x + ring.halfWide, ring.y));
     flight.view = scene::ViewKind::Map;
     f.controls.setFlight(flight);
     CHECK(f.controls.stick().x() == 0.0);
-    CHECK_FALSE(f.controls.down(1, 1900.0, 1200.0));
+    CHECK_FALSE(f.controls.down(1, ring.x, ring.y));
     CHECK_FALSE(f.controls.shown(TouchControl::Fire));
     CHECK(f.controls.shown(TouchControl::View));
 }
@@ -560,7 +602,8 @@ TEST_CASE("touch controls hidden by another device, back at a touch; a track's")
     CHECK(f.controls.shown(TouchControl::Pause));
     CHECK_FALSE(f.controls.shown(TouchControl::Throttle));
     CHECK_FALSE(f.controls.shown(TouchControl::Navigation));
-    CHECK_FALSE(f.controls.down(1, 1900.0, 1200.0));
+    const TouchBox& ring = f.controls.box(TouchControl::Stick);
+    CHECK_FALSE(f.controls.down(1, ring.x, ring.y));
     CHECK(f.tap(TouchControl::Menu));
     CHECK(f.controls.shown(TouchControl::Picture));
     CHECK_FALSE(f.controls.shown(TouchControl::Eject));
