@@ -1607,7 +1607,9 @@ picture change; only then the final video rendered, **with the flight's sound**.
    side (`--side-marks colours`). The camera smooth in every outside shot: the track's own turns are taps 5 to 7 a
    second, which the usual easing leaves as stops; `--outside-ease 300` makes one motion of them (a turn of 40 steps:
    39 stops before, none after). **The full quality rendered** from the third sketch with these (2026-12-25: 2560 x 1440
-   at 60 a second, 290.4 s, 1.1 GB); it and the description wait for Marek's yes.
+   at 60 a second, 290.4 s, 1.1 GB) and **taken by Marek** (2026-12-25), with the thumbnail (`OFAB-250` at 2:36, half
+   classic, half modern), the texts for YouTube (no links: he cannot have them there) and for the release, the readme
+   for those who come from the video. Left: his upload and release; then the video's link into `README.md`.
 5. **A sketch first** (Marek, 2026-12-25): the whole comparison in a low resolution and at a low frame rate, quick to
    make, on which the cuts, the line's movement and the timing are settled with Marek; the full quality is rendered only
    after Marek approves the sketch. The same script and the same flight make both, and every cut and move is written in
