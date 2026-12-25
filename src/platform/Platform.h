@@ -355,6 +355,14 @@ const char* userFolder(const char* organisation, const char* application);
 // when it is not known.
 const char* programFolder();
 
+// The folder a person puts files for the program into and finds the program's in, where the system gives each program
+// one of its own: the iPad's and the iPhone's Files app shows it under the program's name. It ends with the separator;
+// empty elsewhere.
+const char* sharedFolder();
+
+// Each entry of a folder given to `entry` with `user`, in no order; false with lastError().
+bool listFolder(const char* folder, void (*entry)(void* user, const char* name, bool isFolder), void* user);
+
 // A file moved or renamed, over one of that name; false with lastError().
 bool renameFile(const char* from, const char* to);
 
@@ -370,7 +378,8 @@ public:
     InputFile(const InputFile&) = delete;
     InputFile& operator=(const InputFile&) = delete;
 
-    // The path in UTF-8. false when it cannot be opened, lastError() the system's reason (without the path).
+    // The path in UTF-8, its names in any case (on a system that tells capitals from small letters the names as
+    // written first). false when it cannot be opened, lastError() the system's reason (without the path).
     bool open(const char* path);
     void close();
 

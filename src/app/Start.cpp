@@ -8,6 +8,7 @@
 #include "data/ProgramSettings.h"
 #include "platform/Platform.h"
 
+#include <algorithm>
 #include <array>
 #include <span>
 #include <vector>
@@ -34,6 +35,24 @@ std::string folderOf(const std::string& path)
 {
     const size_t slash = path.find_last_of("/\\");
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
+}
+
+// The names of a folder's folders, in their order.
+std::vector<std::string> foldersIn(const std::string& folder)
+{
+    std::vector<std::string> names;
+    platform::listFolder(
+        folder.c_str(),
+        [](void* user, const char* name, bool isFolder)
+        {
+            if (isFolder)
+            {
+                static_cast<std::vector<std::string>*>(user)->push_back(name);
+            }
+        },
+        &names);
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 // The folder's line written into reborn.ini, its other lines as they are.
@@ -121,12 +140,22 @@ std::string gameFolderOfSettings(const Options& options)
 
 std::string gameFolderByProgram()
 {
+    std::vector<std::string> folders;
     const std::string own = platform::programFolder();
-    if (own.empty())
+    if (!own.empty())
     {
-        return {};
+        folders = {own, pathIn(own, "game")};
     }
-    for (const std::string& folder : {own, pathIn(own, "game")})
+    const std::string shared = platform::sharedFolder();
+    if (!shared.empty())
+    {
+        folders.push_back(shared);
+        for (const std::string& name : foldersIn(shared))
+        {
+            folders.push_back(pathIn(shared, name));
+        }
+    }
+    for (const std::string& folder : folders)
     {
         if (checkGameFolder(folder).found)
         {
@@ -154,8 +183,50 @@ bool checkGame(const std::string& folder, std::string& problems)
     return false;
 }
 
+namespace
+{
+// Where the system gives the program a folder the person copies into (the iPad, the iPhone), nothing is chosen: the
+// person is told what to copy, and it is looked for again when they are back. Never given up, as a program there does
+// not end itself.
+Asked waitForSharedGame(Options& options, Dialogs& dialogs, const std::string& shared)
+{
+    while (options.gameFolder.empty())
+    {
+        std::string there;
+        for (const std::string& name : foldersIn(shared))
+        {
+            const GameCheck check = checkGameFolder(pathIn(shared, name));
+            // A folder without the game's files is another thing's; one with a wrong copy is told, its path from the
+            // shared folder and without the hashes, which are in the log.
+            for (const std::string& problem : check.problems)
+            {
+                log(problem);
+                const size_t hashes = problem.find(" (SHA-256");
+                if (hashes != std::string::npos && problem.starts_with(shared))
+                {
+                    there += "\n\n" + problem.substr(shared.size(), hashes - shared.size());
+                }
+            }
+        }
+        dialogs.showMessage(platform::MessageKind::Information,
+                            std::string(kWhatIsNeeded) +
+                                "\n\nCopy that folder into \"Flanker Reborn\" in the Files app (On My iPad or iPhone), "
+                                "or from a computer by the cable, then press OK." +
+                                there);
+        options.gameFolder = gameFolderByProgram();
+    }
+    std::string problems;
+    return checkGame(options.gameFolder, problems) ? Asked::Done : Asked::Failed;
+}
+} // namespace
+
 Asked findGame(Options& options, Dialogs& dialogs)
 {
+    const std::string shared = platform::sharedFolder();
+    if (options.gameFolder.empty() && !shared.empty())
+    {
+        return waitForSharedGame(options, dialogs, shared);
+    }
     if (options.gameFolder.empty())
     {
         dialogs.showMessage(platform::MessageKind::Information,

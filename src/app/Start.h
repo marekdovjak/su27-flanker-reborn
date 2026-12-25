@@ -15,8 +15,8 @@ namespace reborn::app
 // reborn.old.log). Its path; empty with a console, or when it cannot be made (logged).
 std::string startLogFile(const Options& options);
 
-// The folders of the plan's facts that the command line does not name: the settings' (empty: none) and the program's
-// own or its subfolder game (empty: neither holds the game).
+// The folders of the plan's facts that the command line does not name: the settings' (empty: none), and the program's
+// own, its subfolder game, the folder shared with the person and those in it (empty: none of them holds the game).
 std::string gameFolderOfSettings(const Options& options);
 std::string gameFolderByProgram();
 

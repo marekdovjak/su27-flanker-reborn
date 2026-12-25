@@ -39,6 +39,15 @@
     <ClInclude Include="..\..\src\platform\sdl\TouchBar.h">
       <Filter>src\platform\sdl</Filter>
     </ClInclude>
+    <ClCompile Include="..\..\src\platform\sdl\PathCase.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\platform\sdl\PathCase.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\platform\sdl\FileList.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
     <None Include="..\..\src\platform\CMakeLists.txt">
       <Filter>src\platform</Filter>
     </None>

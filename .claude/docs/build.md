@@ -427,11 +427,11 @@ On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest
 
 ## The application on the iPad and the iPhone
 
-In work (M7): it builds and flies in the iOS simulator; not yet on a device (that needs a signature by an Apple
-account), and without touch, so it is flown by the command line only. The same target `reborn` with
+In work (M7): it builds and flies in the iOS simulator, the mission chosen from a list; not yet on a device (that needs
+a signature by an Apple account), and not yet flown by touch. The same target `reborn` with
 `CMAKE_SYSTEM_NAME` `iOS`: `reborn.app` with `src/app/ios/Info.plist.in`: the iPad and the iPhone, on the long side
 alone, the whole screen in its own pixels, the application's documents shown in the Files app (the player's copy of the
-game will lie there). For the simulator, on a Mac with Xcode, without the tests and the tools:
+game lies there, `app.md` "The start"). For the simulator, on a Mac with Xcode, without the tests and the tools:
 
 ```
 cmake -S . -B <build> -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator \
@@ -441,7 +441,8 @@ xcrun simctl install <device> <build>/src/app/reborn.app
 xcrun simctl launch --console <device> io.github.marekdovjak.su27-flanker-reborn --game <folder> --mission <file>
 ```
 
-The simulator draws by the processor alone (Apple's software renderer): a picture at an iPad's full resolution takes a
+Without arguments it starts as for a person: the game's folder is copied into `Documents` of the application's data
+(`xcrun simctl get_app_container <device> <identifier> data`). The simulator draws by the processor alone (Apple's software renderer): a picture at an iPad's full resolution takes a
 second or more, so nothing about speed can be learned there, and the modern ground, built a little at each picture,
 is whole only after about a minute.
 

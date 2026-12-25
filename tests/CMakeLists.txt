@@ -808,7 +808,7 @@ if(REBORN_BUILD_APP)
   # gl/SmoothTests.cpp: classic smooth's picture drawn and read back; gl/PictureScaleTests.cpp: the classic pictures
   # scaled into a window (render-classic.md "Tests").
   add_executable(reborn_gl_tests gl/GlTests.cpp gl/GlTestContext.h gl/ModernTests.cpp gl/ModernOverlayTests.cpp
-    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp)
+    gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp)
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")

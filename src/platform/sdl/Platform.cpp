@@ -1,10 +1,12 @@
 // The SDL3 backend of the platform (.claude/docs/platform.md).
 #include "platform/Platform.h"
 #include "platform/sdl/CommandKeys.h"
+#include "platform/sdl/PathCase.h"
 #include "platform/sdl/TouchBar.h"
 
 #include <SDL3/SDL.h>
 
+#include <atomic>
 #include <cstdio>
 #include <mutex>
 #include <string>
@@ -141,8 +143,49 @@ const char* lastError()
     return SDL_GetError();
 }
 
+namespace
+{
+// The program is behind another (iOS), where a call of OpenGL ends it: nothing goes on until it is back.
+std::atomic<bool> inBackground{false};
+
+#if defined(SDL_PLATFORM_IOS)
+// The system tells it within the event pump and waits for the answer: what was drawn is finished first.
+bool SDLCALL watchBackground(void* /*userdata*/, SDL_Event* event)
+{
+    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_BACKGROUND)
+    {
+        using Finish = void (*)();
+        const auto finish = reinterpret_cast<Finish>(SDL_GL_GetProcAddress("glFinish"));
+        if (SDL_GL_GetCurrentContext() != nullptr && finish != nullptr)
+        {
+            finish();
+        }
+        inBackground = event->type == SDL_EVENT_DID_ENTER_BACKGROUND;
+    }
+    else if (event->type == SDL_EVENT_WILL_ENTER_FOREGROUND)
+    {
+        inBackground = false;
+    }
+    return true;
+}
+#endif
+
+void waitInBackground()
+{
+    while (inBackground)
+    {
+        SDL_PumpEvents();
+        SDL_Delay(20);
+    }
+}
+} // namespace
+
 bool startVideo()
 {
+#if defined(SDL_PLATFORM_IOS)
+    SDL_RemoveEventWatch(watchBackground, nullptr); // once, whatever the number of starts
+    SDL_AddEventWatch(watchBackground, nullptr);
+#endif
     return SDL_InitSubSystem(SDL_INIT_VIDEO);
 }
 
@@ -377,9 +420,10 @@ bool Window::open(const WindowSettings& settings)
     {
         flags |= SDL_WINDOW_HIDDEN;
     }
-    else if (settings.fullscreen)
+    else if (settings.fullscreen || nativeContext() == GlContext::Es2)
     {
-        // SDL's fullscreen without a display mode: borderless over the desktop.
+        // SDL's fullscreen without a display mode: borderless over the desktop; the iPad's and the iPhone's window is
+        // the whole screen anyway, and so without the system's line of the time and the battery.
         flags |= SDL_WINDOW_FULLSCREEN;
     }
     // The samples asked, else half as many, down to none: a driver without them refuses the pixel format; then the
@@ -859,6 +903,7 @@ bool quitAsked()
 
 bool pollEvent(Event& event)
 {
+    waitInBackground();
     SDL_Event sdlEvent;
     while (SDL_PollEvent(&sdlEvent))
     {
@@ -998,6 +1043,7 @@ bool pollEvent(Event& event)
             break; // not used yet
         }
     }
+    waitInBackground(); // the poll itself may have put the program there
     return false;
 }
 
@@ -1037,6 +1083,15 @@ void keepOnlyTheReason()
 const char* userFolder(const char* organisation, const char* application)
 {
     static std::string folder;
+#if defined(SDL_PLATFORM_IOS)
+    // Where the person finds them: the settings, the log, the tracks.
+    (void)organisation;
+    if (folder.empty())
+    {
+        folder = std::string(sharedFolder()) + application + "/";
+    }
+    return SDL_CreateDirectory(folder.c_str()) ? folder.c_str() : nullptr;
+#else
     if (folder.empty())
     {
         char* path = SDL_GetPrefPath(organisation, application);
@@ -1048,6 +1103,7 @@ const char* userFolder(const char* organisation, const char* application)
         SDL_free(path);
     }
     return folder.c_str();
+#endif
 }
 
 const char* programFolder()
@@ -1070,6 +1126,34 @@ const char* programFolder()
     }
 #endif
     return folder;
+}
+
+const char* sharedFolder()
+{
+#if defined(SDL_PLATFORM_IOS)
+    const char* folder = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    return folder != nullptr ? folder : "";
+#else
+    return "";
+#endif
+}
+
+bool listFolder(const char* folder, void (*entry)(void* user, const char* name, bool isFolder), void* user)
+{
+    struct Given
+    {
+        void (*entry)(void* user, const char* name, bool isFolder);
+        void* user;
+    } given{entry, user};
+    const auto each = [](void* userdata, const char* in, const char* name) -> SDL_EnumerationResult
+    {
+        const Given& to = *static_cast<const Given*>(userdata);
+        SDL_PathInfo info{};
+        const std::string path = std::string(in) + name; // `in` ends with the separator
+        to.entry(to.user, name, SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY);
+        return SDL_ENUM_CONTINUE;
+    };
+    return SDL_EnumerateDirectory(folder, each, &given);
 }
 
 bool renameFile(const char* from, const char* to)
@@ -1111,6 +1195,19 @@ bool InputFile::open(const char* path)
     if (stream_ == nullptr)
     {
         keepOnlyTheReason();
+#if !defined(_WIN32)
+        // The game's files have their names in the case of whoever copied them; Windows finds them so itself.
+        const std::string reason = SDL_GetError();
+        const std::string there = pathInAnyCase(path);
+        if (!there.empty() && there != path)
+        {
+            stream_ = SDL_IOFromFile(there.c_str(), "rb");
+        }
+        if (stream_ == nullptr)
+        {
+            SDL_SetError("%s", reason.c_str());
+        }
+#endif
     }
     return stream_ != nullptr;
 }

@@ -22,7 +22,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `SwapInterval`, `WindowSettings`, `Window`, `AltEnter`,
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
-  `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
+  `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
   `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`.
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -30,7 +30,10 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   backend's other file).
 - `src/platform/sdl/WindowsConsole.cpp` — the console and the error stream on Windows ("The console and the log").
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
-- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs").
+- `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs"); `src/platform/sdl/FileList.h`,
+  `src/platform/sdl/FileList.mm` (Objective-C++, the iPad and the iPhone only) — their list of files.
+- `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
+  in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
   `src/platform/sdl/TouchBar.mm` (Objective-C++, the Mac only) — F1 to F12 on the Touch Bar ("The interface").
 - `tests/gl/EventTests.cpp` (in `reborn_gl_tests`, which has a window) — events handed to SDL and read as the backend
@@ -185,14 +188,38 @@ all events that came meanwhile are dropped, so that no key or closed window of a
   name); the shell takes only backslashes.
 - The answer comes from another thread: `SDL_GetError` is read there.
 
+**The iPad and the iPhone**: the messages are SDL's (the system's own), but SDL has no path dialogs there. `askFile` is a
+list of the folder's files over the whole screen (`chooseFromList`): a part for each filter of one extension, the names
+without it, a touch chooses; the part and the file chosen last are shown again. It cannot be cancelled, as a program
+there does not end itself. `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
+start").
+
+## The files' names in any case
+
+The game's files are asked for by the names the original uses, and Windows finds them in any case. Elsewhere
+`InputFile::open` tries the name as written and, when that fails, `pathInAnyCase`: the longest folder of the path that is
+there as written, then each name after it looked for in its folder, the letters A to Z alike in both cases, a name
+written the same first. An iPad's and an iPhone's disk tells capitals from small letters, a Mac's usually does not (nor
+does the simulator, which uses the Mac's): the tests check both when `reborn_gl_tests` is also run in a folder of a disk
+image that does (`hdiutil create -fs "Case-sensitive APFS"`).
+
+## Behind another program
+
+On the iPad and the iPhone a call of OpenGL ends a program that is not in front. The system tells it within the event
+pump: what was drawn is finished (`glFinish`), and `pollEvent` then does not return until the program is back, so the
+whole program stands. The keyboard is taken from the window before (`FocusLost`), so the flight is paused and goes on
+at `FocusGained` (`app.md`).
+
 ## The user's folder
 
 Where the program writes its files; the game folder is only read (`architecture.md` "Data"). `userFolder(organisation,
 application)` is SDL's preference path, made when missing, ending with the separator: on Windows
 `%APPDATA%\<organisation>\<application>\`. The program names it `Su27 Flanker Reborn` and `Reborn` (SDL asks for
 letters, digits and spaces only), so on Windows `%APPDATA%\Su27 Flanker Reborn\Reborn\`. The program's `--user`
-takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. **Planned**: iOS and Android the app's documents (SDL gives them), Symbian a folder on the
-memory card (its backend, M8).
+takes another (`app.md`). On the Mac `~/Library/Application Support/Su27 Flanker Reborn/Reborn/`. On the iPad and the iPhone `Reborn/` in
+`sharedFolder()`, the app's documents, which the Files app shows under the program's name: the settings, the log and the
+tracks are found there by the person too. **Planned**: Android the app's documents (SDL gives them), Symbian a folder on
+the memory card (its backend, M8).
 
 ## Traps
 

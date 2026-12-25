@@ -289,8 +289,10 @@ missing. A run is **nobody's** when an option names its work: `--play`, `--missi
 decided by `planStart` (`StartPlan`), without files or dialogs.
 
 1. **The game's folder**: `--game`; else the setting `game` ("The settings"); else the program's own folder or its
-   subfolder `game`, when it holds the game; else, by a person's start, a message says what is needed and a folder
-   dialog asks for it. A run of nobody's takes the first three and only reads the setting.
+   subfolder `game`, when it holds the game; on the iPad and the iPhone also the folder the Files app shows as the
+   program's (`platform::sharedFolder`) and each folder in it; else, by a person's start, a message says what is needed
+   and a folder dialog asks for it (on the iPad and the iPhone: what to copy where, a wrong copy there named, and it is
+   looked for again after the OK). A run of nobody's takes the first three and only reads the setting.
 2. **Its check** (`--game` above). A folder that is not the game: a box with the reasons, as the log has them, and
    what is needed, "Choose another folder" or "Quit". A folder chosen that passes is kept in `reborn.ini`: its line
    `game = <folder>` written in place of the one in force, else of the default's comment `# game =`, else at the end;

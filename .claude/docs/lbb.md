@@ -117,7 +117,7 @@ by the local test):
 
 `FileLookup` holds the slots (`setSlot`, a library or nothing) and `find(name)` gives the library and the entry, or
 no library: the file of that name in the game folder, which the program reads through `platform` (on a file system
-that tells case apart, with the search that ignores case planned in `data.md` "The game folder"). A library that did
+that tells case apart, found in any case, `platform.md` "The files' names in any case"). A library that did
 not open finds nothing, as in the original.
 
 ## Tests
