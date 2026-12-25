@@ -1625,7 +1625,7 @@ Done when Marek takes the videos and the description. What comes next is decided
 ## Later, each with its own plan
 
 **The order** (Marek, 2026-12-25; the numbers are names, not the order): M7, M10 the network game, the controls on
-Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the last line's.
+Symbian, M9 the start menu and the mission editor, the rest of M8, Android, then the last line's.
 
 - **M7: the Mac, then the iPad and the iPhone**: its own plan `m7-apple-plan.md`; built, flown and checked on the
   Mac, an iPad Pro and an iPhone 15 Plus (2026-12-25). Left: a real gamepad, and what only Marek's hands can try on the Mac.
@@ -1639,13 +1639,16 @@ Symbian, M9 the menu and the mission editor, the rest of M8, Android, then the l
 - **The controls on Symbian** (M8's first part): a mission flown in the demo-track player (`player.md`) by the E7's
   keyboard and by fingers after the iPhone's (`touch.md`); two fingers at once tried on the phone first. Left as it is
   if the phones are too slow for it.
-- M9: the menu and the mission editor (`SU27.EXE`'s part, one window in the original). **Before anything of it is
-  designed or built, the community's tools are looked through** (Marek, 2026-12-25): the mission managers, the payload
-  editor, the merger, the random missions, the campaigns, and whether anyone made an editor with a map; what each
-  solved that the original's editor does not, and Marek chooses what this one takes over (ideas only, none of their
-  code or pictures). The start: <https://www.tales-from-darkenedroom.com/post/su-27-flanker-part-4-tool-assisted-flanking>.
-  Then the original's behaviour mapped; after the editor the joystick's modern devices (the hat, the buttons past
-  four, a calibration of the program's own; M6f step 4).
+- **M9: the start menu and the mission editor.** Marek, 2026-12-25: first of all what comes up when the game starts and
+  where the flight is started from, on every device (perhaps with the settings; on the iPhone and Symbian probably a
+  simpler one), and a flight ends there; then a whole mission editor, on Windows, the Mac and the iPad only, made for
+  fingers too. In the original both are one window (`SU27.EXE`). **Before anything of it is designed or built** what
+  others made is looked through: the community's tools (the mission managers, the payload editor, the merger, the
+  random missions, the campaigns, and whether anyone made an editor with a map; the start:
+  <https://www.tales-from-darkenedroom.com/post/su-27-flanker-part-4-tool-assisted-flanking>), and the menus, the
+  settings and the editors of Flanker 2.5 and DCS World; Marek chooses what this one takes over (ideas only, no code
+  and no pictures of theirs). Then the menu, the original editor's behaviour mapped, the editor; after it the
+  joystick's modern devices (the hat, the buttons past four, a calibration of the program's own; M6f step 4).
 - M8: Symbian: the native platform backend on the toolchain M0 chose; the E7 first, then the 808, N8 and X7 with
   touch; the budgets checked on the whole flight.
 - After Apple and Symbian: Android (SDL3, GLES 3, the data through the Storage Access Framework).

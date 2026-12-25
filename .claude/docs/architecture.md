@@ -29,7 +29,7 @@ library's folder gets its own doc when it gets code.
 
 ```
 app          command line, modes, main loop, F12, settings
- ├ editor    (later) the mission editor, debug UI                 not on Symbian
+ ├ editor    (later) the mission editor, debug UI                 Windows, the Mac, the iPad
  ├ render    classic (flat, smooth) │ modern │ gl (a thin layer)
  ├ scene     views and cameras, the frame snapshot, the 2D overlay list
  ├ audio     the original's mixer, the modern one
