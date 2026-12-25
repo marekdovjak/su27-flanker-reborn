@@ -50,7 +50,7 @@ The names are an Xbox pad's; another pad has the same places.
 | Start / Menu | the pause (from a faster time too: the key given twice, as the touch controls do) |
 
 The gear, the flaps, the brakes, the autopilot, the ejection and the rest have no button: the keyboard's or the touch
-menu's. A track played (`--play`) takes the right stick, Back and Start.
+controls'. A track played (`--play`) takes the right stick, Back and Start.
 
 **The sticks.** A part about each axis's middle gives nothing, and the whole comes a little before the stick's end. A
 stick's way is a circle, made a square, so a corner gives both axes whole. No curve is laid over them: the
