@@ -409,6 +409,19 @@ if(TARGET frame-diff)
     --rgb --manifest --view --agree 99.95 a.txt rgb.txt)
   frame_diff_test(rgb-manifest-below 1 "2 pictures compared, the lowest share 99.96%.*1 below 99.97%" --rgb --manifest --view
     --agree 99.97 a.txt rgb.txt)
+  # --overlay-is, --overlay-not: only the pictures whose overlay has that number of pixels, or another.
+  frame_diff_test(rgb-overlay-is 0
+    "Left out: its overlay has 513 pixels.*1 picture left out by the overlay's pixels.*1 picture compared, the lowest share 100.00% .step 80."
+    --rgb --manifest --overlay --overlay-is 512 overlays.txt rgb-overlays.txt)
+  frame_diff_test(rgb-overlay-not 1
+    "Left out: its overlay has 512 pixels.*1 picture left out by the overlay's pixels.*1 picture compared, the lowest share 99.80% .step 160."
+    --rgb --manifest --overlay --overlay-not 512 overlays.txt rgb-overlays.txt)
+  frame_diff_test(rgb-overlay-none 0 "2 pictures left out by the overlay's pixels.*0 pictures compared" --rgb --manifest
+    --overlay --overlay-is 7 overlays.txt rgb-overlays.txt)
+  frame_diff_test(rgb-overlay-is-options 2 "--overlay-is and --overlay-not need --overlay and --manifest, one of the two"
+    --rgb --manifest --overlay-is 512 overlays.txt rgb-overlays.txt)
+  frame_diff_test(rgb-overlay-is-number 2 "--overlay-not needs a number of pixels" --rgb --manifest --overlay
+    --overlay-not some overlays.txt rgb-overlays.txt)
   # --rgb-both: two RGB pictures (the modern renderer's of two contexts), every pixel, colours within --within.
   frame_diff_test(rgb-both-same 0 "3072 pixels compared, 3072 agree .100.00%., the largest difference 0.*The same"
     --rgb-both rgb-same.bmp rgb-same.bmp)

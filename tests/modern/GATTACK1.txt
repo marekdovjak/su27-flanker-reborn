@@ -1,11 +1,13 @@
-# GATTACK1: the modern picture against classic flat at the reference frames' steps before step 480
+# GATTACK1: the modern picture against classic flat at the reference frames' steps of the whole flight
 # (tests/frames/GATTACK1.txt; verification.md "The modern picture against classic flat"): the lowest share of the
-# view's pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured
-# by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
-# M6e step 9 (2026-12-24): the frames past the first release to step 400 too; at 480 (the view F6) the overlay agrees in
-# 94.78 % (verification.md).
-until 480
-agree 96.4
+# view's pixels whose colours agree and their average, in percent; the same for the overlay, in every picture the
+# status line alone (status, status-average). Kept below the measured by less than 0.1 (the drivers' rounding), but
+# status, one value for the six attack flights (the lowest of them all 93.56). Raised as the renderer comes nearer,
+# never lowered.
+# Measured over the whole flight in M6e step 9 (2026-12-25; Marek 2026-12-24, decisions.md). Every view of the track
+# is an outside one. The lowest of the world is step 1,680: the bands' edges a row apart, the roads a pixel, the far
+# meshes this renderer keeps. The lowest of the status line in all six flights is here, 93.56 at step 2,000.
+agree 94.25
 average 97.2
-overlay 94.9
-overlay-average 95.05
+status 93.5
+status-average 94.95

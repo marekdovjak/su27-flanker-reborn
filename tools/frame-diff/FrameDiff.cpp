@@ -60,6 +60,9 @@ constexpr std::string_view kUsage =
     "  --agree <percent>    with --rgb: the least share (0 to 100, two decimals) for the same (default 100)\n"
     "  --overlay            with --rgb: A's final picture, only the overlay's pixels (outside A's view rectangle, or\n"
     "                       where its final picture differs from its world's)\n"
+    "  --overlay-is <n>     with --overlay and --manifest: only the pictures whose overlay has n pixels (640 x 18 =\n"
+    "                       11520: the status line alone); the others are counted as left out\n"
+    "  --overlay-not <n>    the same, only the pictures whose overlay has another number of pixels\n"
     "  --rgb-both           A and B are both RGB pictures (or with --manifest their manifests): every pixel\n"
     "                       compared, the share whose colours agree (the modern renderer's pictures of two\n"
     "                       contexts or builds)\n"
@@ -95,7 +98,9 @@ struct Options
     uint8_t within = 0;   // --within
     bool withinGiven = false;
     bool overlay = false;
-    uint32_t agree = 10000; // --agree in 1/100 percent
+    std::optional<uint64_t> overlayIs;  // --overlay-is
+    std::optional<uint64_t> overlayNot; // --overlay-not
+    uint32_t agree = 10000;             // --agree in 1/100 percent
     bool agreeGiven = false;
     bool onlyGiven = false;
     bool allowGiven = false;
@@ -248,6 +253,15 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
         {
             options.overlay = true;
         }
+        else if (argument == "--overlay-is" || argument == "--overlay-not")
+        {
+            uint64_t n = 0;
+            if (!value(text) || !parseNumber(text, UINT32_MAX, n))
+            {
+                return std::string(argument) + " needs a number of pixels";
+            }
+            (argument == "--overlay-is" ? options.overlayIs : options.overlayNot) = n;
+        }
         else if (argument == "--agree")
         {
             if (!value(text) || !parsePercent(text, options.agree))
@@ -367,6 +381,13 @@ std::optional<std::string> parseOptions(int argc, char** argv, Options& options)
     if (options.manifest && !options.picture.empty())
     {
         return "--picture needs two frames, not --manifest";
+    }
+    if (options.overlayIs || options.overlayNot)
+    {
+        if (!options.overlay || !options.manifest || (options.overlayIs && options.overlayNot))
+        {
+            return "--overlay-is and --overlay-not need --overlay and --manifest, one of the two";
+        }
     }
     if (options.rgbBoth)
     {
@@ -1148,8 +1169,9 @@ std::string percentText(uint32_t hundredths)
 }
 
 // A frame against an RGB picture (--rgb): kSame when the share agreeing is not below --agree, kDiffer, kBadFile.
+// compared: how many pixels were.
 int compareRgbFiles(const Options& options, const std::string& pathA, const std::string& pathB, bool heads,
-                    uint32_t& share)
+                    uint32_t& share, uint64_t& compared)
 {
     Frame a;
     RgbPicture b;
@@ -1216,6 +1238,7 @@ int compareRgbFiles(const Options& options, const std::string& pathA, const std:
         states.assign(static_cast<size_t>(a.reader.width()) * a.reader.height(), 0);
     }
     const FrameColourComparison result = compareFrameColours(pixels, colours, b.bmp, mask, states);
+    compared = result.compared;
     if (!result.sameSize)
     {
         std::printf("They differ: A is %u x %u, B %u x %u.\n", static_cast<unsigned>(a.reader.width()),
@@ -1315,7 +1338,9 @@ int compareRgbManifests(const Options& options)
     {
         return kBadFile;
     }
+    const bool byOverlay = options.overlayIs || options.overlayNot;
     uint32_t compared = 0;
+    uint32_t leftOut = 0;
     uint32_t differ = 0;
     uint32_t lowest = 10000;
     std::string lowestName;
@@ -1334,12 +1359,20 @@ int compareRgbManifests(const Options& options)
             continue;
         }
         uint32_t share = 0;
+        uint64_t pixels = 0;
         const std::string fileB = b.file(b.manifest.entry(*inB));
         const int result = options.rgbBoth ? compareRgbPictureFiles(options, a.file(entry), fileB, false, share)
-                                           : compareRgbFiles(options, a.file(entry), fileB, false, share);
+                                           : compareRgbFiles(options, a.file(entry), fileB, false, share, pixels);
         if (result == kBadFile)
         {
             return kBadFile;
+        }
+        if ((options.overlayIs && pixels != *options.overlayIs) ||
+            (options.overlayNot && pixels == *options.overlayNot))
+        {
+            std::printf("Left out: its overlay has %" PRIu64 " pixels\n", pixels);
+            ++leftOut;
+            continue;
         }
         ++compared;
         sum += share;
@@ -1357,6 +1390,16 @@ int compareRgbManifests(const Options& options)
         {
             std::printf("Note: picture %s only in B: not compared\n", frameName(entry).c_str());
         }
+    }
+    if (byOverlay)
+    {
+        std::printf("%u picture%s left out by the overlay's pixels.\n", static_cast<unsigned>(leftOut),
+                    leftOut == 1 ? "" : "s");
+    }
+    if (compared == 0 && differ == 0)
+    {
+        std::printf("0 pictures compared.\n");
+        return kSame;
     }
     std::printf("%u picture%s compared, the lowest share %s (%s), on average %s; %u below %s.\n",
                 static_cast<unsigned>(compared), compared == 1 ? "" : "s", percentText(lowest).c_str(),
@@ -1484,9 +1527,10 @@ int main(int argc, char** argv)
     if (options.rgb || options.rgbBoth)
     {
         uint32_t share = 0;
+        uint64_t pixels = 0;
         return options.manifest  ? compareRgbManifests(options)
                : options.rgbBoth ? compareRgbPictureFiles(options, options.a, options.b, true, share)
-                                 : compareRgbFiles(options, options.a, options.b, true, share);
+                                 : compareRgbFiles(options, options.a, options.b, true, share, pixels);
     }
     return options.manifest ? compareManifests(options)
                             : compareFiles(options, options.a, options.b, options.pair, true);

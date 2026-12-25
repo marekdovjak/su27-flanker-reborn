@@ -842,8 +842,9 @@ finds a target and its gun fires, the waypoint of kind 6 is set), then recorded.
 
 M5's measure (`render-modern.md`): the modern renderer's picture of the same snapshot as classic flat's, at the same
 size, through the frame's colours. `ctest`'s `modern-agree-<flight>`, the six reference flights,
-later M6a's live ones and M6c's attacks up to their first release, since M6e step 9 further (below) (`tests/tools/ModernAgree.cmake`; `until <step>` in
-`tests/modern/<flight>.txt`: the shares were measured on the pictures before it): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
+later M6a's live ones, M6c's attacks (whole, below) and the others with a file in `tests/modern/`
+(`tests/tools/ModernAgree.cmake`; `until <step>` in `tests/modern/<flight>.txt` would keep the pictures before that
+step only; no flight has one): `reborn` flies the flight as headless (the arguments of `tests/frames/<flight>.txt`)
 and at the steps of the recording's run 1 writes the classic frames and beside each the modern picture, drawn in a
 hidden window at 640 x 480 in the flat look with the original's field of view and reach (the user's folder's settings
 with `ground-distance`, `object-distance` and `detail` at 1 and `object-detail` the game's; `app.md` "The flight's
@@ -857,7 +858,13 @@ below the measured share (the drivers' rounding). Skipped without the game, the 
 The overlay the same way (M5 step 9): the modern picture drawn again with the 2D overlay over it
 (`<frame>-modern-overlay.bmp`, `modern-overlay.txt`) against classic flat's final picture in the overlay's pixels
 (`frame-diff --rgb --overlay`: outside the view's rectangle, or where classic's final picture differs from its 3D
-world), ratchets `overlay` and `overlay-average`. 2026-12-20: the cockpit flights' F1 frames 99.30 % lowest and
+world). Two kinds of picture, each with its own pair of ratchets, told apart by the overlay's number of pixels
+(`--overlay-is`, `--overlay-not`): **the status line alone** (the outside views, F5, F6, the tower: 640 x 18 = 11,520
+pixels, its traced glyphs antialiased, so 93.5 to 96 % by its text) holds `status` and `status-average`; every other
+overlay (the cockpit, with the mirrors too; the radio's boxes over an outside view) holds `overlay` and
+`overlay-average`. A file with a ratchet for a kind its flight does not show, or without one for a kind it does, fails
+the test, and so does a count of the two kinds together that is not the recording's. No flight of `tests/modern` shows
+the map (F10) or the clock (F11). 2026-12-20: the cockpit flights' F1 frames 99.30 % lowest and
 99.35 % on average (the HUD's lines and the glyphs' edges antialiased, the HUD a pixel nearer its nose); the status
 line of F2 94.3 to 94.8 % (its glyphs' edges).
 
@@ -896,21 +903,43 @@ classic has the original's coarse tiles, so its box agrees with classic only in 
 |---|---|---|---|
 | `PINPOINT` | 96.90 %, 97.64 % | 98.15, 98.3 | 96.8, 97.5 |
 
-2026-12-24, M6e step 9 (the attack flights past their first release, whose classic frames are the original's whole):
-each `until` raised to the first picture where a share falls below its ratchet, every ratchet kept (raised where the
-script said; the world's, the world's average, the overlay's, its average):
+**The six attack flights whole** (M6e step 9, 2026-12-25; the ratchets by Marek's decision of 2026-12-24,
+`decisions.md`). The shares are the lowest and the average, the world's, the cockpit's overlay's and the status line's;
+"before" the ratchets over the first pictures, up to the step named (the overlay's then of both kinds):
 
-| Flight | `until` before, now | Lowest, average (the world; the overlay) | The ratchets | Where it stops |
+| Flight | Before: to, the world; the overlay | The world | The cockpit's overlay | The status line | The ratchets: the world; the overlay; the status line |
+|---|---|---|---|---|---|
+| `CAS_1` | 800, 92.75, 97.05; 97.8, 98 | 74.15 %, 96.76 % | 97.28 %, 98.08 % (26 pictures) | 94.92 %, 95.28 % (8) | 74.1, 96.7; 97.2, 98.0; 93.5, 95.2 |
+| `CAS_1-outside` | 702, 94.6, 96.2; 94.5, 94.8 | 90.51 %, 95.74 % | | 94.46 %, 94.85 % (34) | 90.45, 95.65; 93.5, 94.8 |
+| `GATTACK1` | 480, 96.4, 97.2; 94.9, 95.05 | 94.30 %, 97.25 % | | 93.56 %, 95.01 % (27) | 94.25, 97.2; 93.5, 94.95 |
+| `GATTACK1-outside` | 192, 98.0, 98.0; 94.9, 94.9 | 93.92 %, 96.01 % | | 94.38 %, 94.74 % (27) | 93.85, 95.95; 93.5, 94.7 |
+| `PINPOINT` | 1,040, 96.3, 98.0; 97.45, 97.95 | 96.38 %, 98.18 % | 97.57 %, 98.14 % (21) | 93.61 % (1) | 96.3, 98.1; 97.5, 98.05; 93.5, 93.55 |
+| `PINPOINT-outside` | 1,280, 94.4, 95.95; 94.6, 95.0 | 94.43 %, 96.29 % | | 94.44 %, 94.93 % (22) | 94.4, 96.2; 93.5, 94.85 |
+
+`status` is one value for the six, just below the lowest of them all (`GATTACK1`, step 2,000), so the script says of
+the others that it can be raised. What each fall below the ratchets before comes from (the picture looked at):
+
+- `CAS_1`'s world, step 1,520 (74.15 %): the cockpit in a plume's thin smoke; a plume's density moves with the age
+  here, so a puff's pattern differs from classic's between its steps.
+- `CAS_1`'s overlay, step 1,280 (97.28 %): a cockpit panned up. All that does not agree is the HUD's antialiased lines
+  and glyphs and the compass's; the panel, most of the other cockpit pictures' pixels, is not in it (61,350 pixels, not
+  149,000).
+- `CAS_1-outside`, step 1,520 (90.51 %): the aircraft in an explosion's smoke, which lies before or behind it by each
+  pixel's depth, in classic as a whole (`render-modern.md` "The bodies in the air"), and the explosion's random shapes.
+- `GATTACK1`, step 1,680 (94.30 %), `GATTACK1-outside`, step 1,280 (93.92 %): the bands' and the far styles' edges a
+  row apart, the roads a pixel, the far meshes this renderer keeps at the horizon.
+- The averages: the same causes, and a plume's farthest puff, which comes in gradually here (`CAS_1` at 880).
+
+**The other flights'** ratchets of the overlay (2026-12-25): in the outside views of `AIR1`, `AIR6_ROUTE`,
+`KVOTCHUR_TURNS`, `T_FREEF_TURNS` and `T_FTOFF_CLIMB` every picture is the status line alone, the values moved to the
+new names. Two flights have both kinds, each measured:
+
+| Flight | Before (both kinds together) | The other overlays | The status line | The ratchets |
 |---|---|---|---|---|
-| `CAS_1` | 702, 800 | 92.80 %, 97.12 %; 97.88 %, 98.09 % | 92.75, 97.05; 97.8, 98 | 800, the view F6: its status line's overlay 94.92 % (outside views' are about 95 %, as `CAS_1-outside`'s) |
-| `GATTACK1` | 192, 480 | 96.47 %, 97.26 %; 94.95 %, 95.12 % | 96.4, 97.2; 94.9, 95.05 | 480, F6: the overlay 94.78 % |
-| `PINPOINT` | 722, 1,040 | 96.38 %, 98.06 %; 96.90 %, 97.65 % | 96.3, 98.0; 96.85, 97.6 | 1,040, F5: the overlay 93.61 % |
-| `PINPOINT-outside` | 722, 1,280 | 94.43 %, 96.04 %; 94.66 %, 95.02 % | 94.4, 95.95; 94.6, 95.0 | 1,280: the overlay 94.44 % |
-| `CAS_1-outside` | 702 | | 94.6, 96.2; 94.5, 94.8 | 720 would bring the world's average to 96.07 % |
-| `GATTACK1-outside` | 192 | | 98.0, 98.0; 94.9, 94.9 | 240: the overlay 94.80 % |
+| `AIR1` | 94.7, 96.7 | 98.85 %, 99.03 % (7 pictures) | 94.77 %, 95.24 % (11) | 98.8, 99.0; 94.7, 95.2 |
+| `S_LEAD_LIVE-outside` | 93.7, 94.0 | 93.81 %, 93.97 % (19, the radio's boxes) | 94.59 %, 94.79 % (5) | 93.75, 93.95; 94.5, 94.75 |
 
-2026-12-24, M6e step 9's rest: the causes past the `until`s, each picture of the six attack flights compared (the
-world; the overlay). **Errors of the modern renderer, fixed** (`render-modern.md`):
+**Errors of the modern renderer that the later pictures showed, fixed** (`render-modern.md`):
 
 | Where | What | Fix |
 |---|---|---|
@@ -919,24 +948,7 @@ world; the overlay). **Errors of the modern renderer, fixed** (`render-modern.md
 | the TV picture (`PINPOINT` 400 to 960) | none of the cells' objects (the target, its hangars) | the cells' objects through the screen's tables and light, in the view's depth passes (in one pass the ground hid them) |
 | `GATTACK1` 2,160, the tower | a wall of a large object near the tower that its side's face list leaves out | a model's faces by its side |
 | `CAS_1` 1,520, the cockpit in a plume's thin smoke | the puff at the eye left out (36.65 %) | drawn over the view (74.15 %) |
-
-**Deliberate differences**, what stops each `until` now:
-
-- **The status line's glyphs**: in the outside views and F5, F6 and the tower the overlay is the status line alone
-  (640 x 18 = 11,520 pixels), its traced glyphs antialiased: 93.5 to 95.3 % by its text (`PINPOINT` 1,040, F5,
-  93.61 %; `GATTACK1` 2,000, 93.56 %), below every cockpit flight's overlay ratchet and the outside flights' own
-  measured on their first pictures. `PINPOINT` (1,040), `CAS_1` (800), `GATTACK1` (480), `GATTACK1-outside` (240)
-  and `PINPOINT-outside` (1,280) stop there.
-- **The world by what a picture shows**: the bands' and the far styles' edges a row apart, the roads a pixel apart,
-  the far meshes this renderer keeps, the effects in its own way (an explosion's random shapes; a plume's density
-  moving with the age, so a puff's pattern differs from classic's between its steps: the rest of `CAS_1` at 1,520).
-  `CAS_1-outside` stops at 720 by its average (96.07 % with it, the ratchet 96.2 measured on 8 pictures); past the
-  status line `GATTACK1` would stop at 960 (95.81 %), `CAS_1-outside` at 880 (94.48 %), `GATTACK1-outside` at 320
-  (97.07 %, a ratchet of 2 pictures), `CAS_1` at 1,280 (a cockpit panned up: the HUD's antialiased lines are most of
-  its overlay, 97.28 %).
-
-The `until`s stay; `PINPOINT`'s overlay ratchets rise (96.85 and 97.6 to 97.45 and 97.95: its lowest 97.57 %, its average 98.05 %). What would let the flights run on is
-Marek's (`decisions.md` "Waiting for Marek").
+| `CAS_1` 1,840 and 2,400, `CAS_1-outside` 1,760 and 1,840 | plumes with the fires at their sources missing: their reach measured by the straight way | measured by the original's scaled depth (`CAS_1` 2,400: 95.32 to 95.49 %) |
 
 What does not agree, measured in every fourth picture of five flights against the pictures from before the instruments:
 of the 1,100 to 2,050 pixels a picture that the instruments change in classic, 81 to 85 % have the same colour in the

@@ -6,7 +6,12 @@
 # (the list's and the cells', their models with their parts, shadows and marks) at the original's reach and detail.
 # The overlay's shares measured anew with the cockpit's instruments (M6e step 5, Marek 2026-12-22, decisions.md): their
 # needles' and glyphs' edges are antialiased here and not in classic.
+# M6e step 9 (2026-12-25): the pictures whose overlay is the status line alone have their own ratchets (status,
+# status-average), so overlay and overlay-average hold the cockpit's only: 98.85 lowest and 99.03 on average in 7
+# pictures, the status line 94.77 and 95.24 in 11.
 agree 88.6
 average 94.5
-overlay 94.7
-overlay-average 96.7
+overlay 98.8
+overlay-average 99.0
+status 94.7
+status-average 95.2

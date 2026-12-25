@@ -1,20 +1,15 @@
-# PINPOINT: the modern picture against classic flat at the reference frames' steps before step 1040
+# PINPOINT: the modern picture against classic flat at the reference frames' steps of the whole flight
 # (tests/frames/PINPOINT.txt; verification.md "The modern picture against classic flat"): the lowest share of the
-# view's pixels whose colours agree and their average, in percent, the same for the overlay's, kept below the measured
-# by about 0.1 (the drivers' rounding); raised as the steps land, never lowered. M6c step 9: first measured.
-# The overlay's shares measured anew with the cockpit's instruments (M6e step 5, Marek 2026-12-22, decisions.md): their
-# needles' and glyphs' edges are antialiased here and not in classic.
-# The overlay's shares measured anew with the radar screen (M6e step 6, 2026-12-23): its lines, texts and traced
-# glyphs are antialiased here and not in classic, as the instruments' are; and again (2026-12-24) with what its camera
-# draws of the world inside the TV-guided weapon's frame, which this renderer draws at its own detail -- smooth ground
-# where classic has the original's coarse tiles -- so its box agrees with classic only in part, as it should.
-# M6e step 9 (2026-12-24): the frames past the first release to step 960 too; at 1,040 (the view F5) the overlay agrees
-# in 93.61 % (verification.md).
-# M6e step 9's rest (2026-12-24): the radar screen's patch over the scope's lower corners filled as the original fills
-# it (it was the box of its corners) and no dots in its camera's picture: the overlay's shares rise.
-# Then the cells' objects in its TV picture (they were missing): 97.57 % lowest, 98.05 % on average.
-until 1040
+# view's pixels whose colours agree and their average, in percent; the same for the cockpit's overlay (overlay,
+# overlay-average) and, in the pictures whose overlay is the status line alone, for that (status, status-average).
+# Kept below the measured by less than 0.1 (the drivers' rounding), but status, one value for the six attack flights
+# (the lowest of them all 93.56). Raised as the renderer comes nearer, never lowered.
+# Measured over the whole flight in M6e step 9 (2026-12-25; Marek 2026-12-24, decisions.md). The status line is in one
+# picture (step 1,040, the view F5). The lowest of the cockpit's overlay is step 800, the radar screen's camera
+# picture, which this renderer draws at its own detail.
 agree 96.3
-average 98.0
-overlay 97.45
-overlay-average 97.95
+average 98.1
+overlay 97.5
+overlay-average 98.05
+status 93.5
+status-average 93.55

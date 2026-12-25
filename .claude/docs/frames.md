@@ -304,7 +304,7 @@ does not, the largest difference of a channel. Another size is not compared.
 frame-diff [options] <A> <B>
 frame-diff --manifest [options] <A's manifest> <B's manifest>
 frame-diff --rgb [--manifest] [--agree <percent>] [--view | --rect | --exclude | --mask] [--only frame|world |
-           --overlay] [--picture <bmp>] <A> <B, an RGB picture>
+           --overlay [--overlay-is | --overlay-not <n>]] [--picture <bmp>] <A> <B, an RGB picture>
 frame-diff --rgb-both [--manifest] [--agree <percent>] [--within <n>] <A, an RGB picture> <B, an RGB picture>
 frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
 ```
@@ -333,7 +333,10 @@ frame-diff --dump <frame> [--items <first>[-[<last>]]] [--export-world <bmp>]
   line, then the count, the lowest share with its step, the average and the count below `--agree`. No `--pair`,
   `--allow` or `--max`. With `--overlay` A's final picture in the overlay's pixels only: outside A's view rectangle,
   and inside it where its final picture differs from its world's (the modern picture with its overlay,
-  `render-modern.md` "The overlay"); no `--only`.
+  `render-modern.md` "The overlay"); no `--only`. With `--overlay --manifest` only the pictures of one kind of overlay:
+  `--overlay-is <n>` those whose overlay has n pixels compared (11,520, 640 x 18: the outside views' status line
+  alone), `--overlay-not <n>` the others; each picture left out is named with its count, then their number, and the
+  summary holds only those compared ("0 pictures compared.", exit 0, when there is none: the caller checks the count).
 - **`--rgb-both`**: A too an RGB picture (with `--manifest` each of A's manifest against B's of the same step and
   view): every pixel, the share whose colours agree (`--within <n>`, 0 to 255: each channel within n; default 0, the
   same colour), the largest difference, the first beyond with both colours; "The same" while the share is not below
@@ -428,7 +431,8 @@ about 5 s in Release.
   `--items`, `--export-world`), manifests (the same, a frame differing, a frame missing, with the pair's, a bad one);
   `--rgb` (`frame-diff-rgb-*`: the same, pixels changed with and without `--view`, `--agree`, the final picture, its
   picture, not an RGB BMP, its refusals, manifests above and below `--agree`, `--overlay` against the final picture
-  and against the world's); `--rgb-both` (`frame-diff-rgb-both-*`: the same, pixels changed, `--within`, `--agree`,
+  and against the world's, `--overlay-is` and `--overlay-not` with a picture of each kind, with none, their refusals);
+  `--rgb-both` (`frame-diff-rgb-both-*`: the same, pixels changed, `--within`, `--agree`,
   manifests, a frame for A, its refusals; `--within` without it).
 - **ctest of `frame-replay`** (`frame-replay-sample-*`, on the samples' frames of 64 x 48 whose world (a polygon over
   the view and a pixel) and overlay (a polygon below it) are what their items draw): the command line's errors, a
