@@ -435,7 +435,10 @@ void Session::takeItems(std::span<const uint8_t> data, size_t at)
             restSize_ = 0;
             for (const uint8_t byte : data.subspan(at))
             {
-                rest_[restSize_++] = byte;
+                if (restSize_ < rest_.size())
+                {
+                    rest_[restSize_++] = byte;
+                }
             }
             return;
         }
@@ -564,7 +567,8 @@ void Session::takeControl(ControlKind kind, ByteReader& in)
         return;
     }
     case ControlKind::Destroyed:
-        if (SimObject* const object = world.objects.find(in.get<uint16_t>()); object != nullptr && !in.failed())
+        if (SimObject* const object = world.objects.find(in.get<uint16_t>());
+            object != nullptr && !in.failed() && (object->flags & sim::kObjectRemote) != 0)
         {
             world.debrief(data::kDebriefExploded | data::kDebriefWithId, *object);
             world.objects.removeIfDead(*object);
@@ -582,15 +586,15 @@ void Session::takeControl(ControlKind kind, ByteReader& in)
     }
     case ControlKind::StillObject:
     {
-        const int16_t objectKind = in.get<int16_t>();
+        const uint16_t objectKind = in.get<uint16_t>();
         const int32_t x = in.get<int32_t>();
         const int32_t y = in.get<int32_t>();
         const Vector3i at{x, y, in.get<int32_t>()};
         const int16_t heading = in.get<int16_t>();
         const uint8_t side = in.get<uint8_t>();
-        if (!in.failed())
+        if (!in.failed() && objectKind != 0 && objectKind < world.game.kinds.size() && side < sim::kMostSides)
         {
-            sim::addStillObject(world, static_cast<uint16_t>(objectKind), at, heading, side);
+            sim::addStillObject(world, objectKind, at, heading, side);
         }
         return;
     }
@@ -600,7 +604,7 @@ void Session::takeControl(ControlKind kind, ByteReader& in)
         in.skip(sizeof(int32_t));
         const int32_t z = in.get<int32_t>();
         const uint8_t side = in.get<uint8_t>();
-        if (!in.failed() && world.groundStore != nullptr)
+        if (!in.failed() && side < sim::kMostSides && world.groundStore != nullptr)
         {
             const sim::NearestGround nearest = sim::findNearestGround(world.groundStore->cells, world.game.kinds, z, x,
                                                                       kMarkReach, sim::kObjectTarget, 0);
@@ -684,9 +688,13 @@ void Session::takeMissionPart(ControlKind kind, ByteReader& in)
             value = in.get<uint32_t>();
         }
         group.startWaypoint = in.get<uint16_t>();
-        if (in.failed() || group.group.waypoints > data::Mission::kMaxWaypoints)
+        if (in.failed() || data::checkFlightGroup(group.group) != data::MissionError::None)
         {
             return;
+        }
+        if (group.startWaypoint >= data::Mission::kMaxWaypoints)
+        {
+            group.startWaypoint = 1;
         }
         group.route =
             std::span<const uint8_t>(route_).first(size_t{group.group.waypoints} * sizeof(data::WaypointRecord));

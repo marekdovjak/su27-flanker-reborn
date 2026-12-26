@@ -68,6 +68,7 @@ enum EcmBit : uint8_t
 inline constexpr uint32_t kObjectMovingParts = kObjectMoving | kObjectSteps | kObjectFlightModel;
 // Cleared with kObjectAlive when an object is removed: the bits of its kind's own that mark its state.
 inline constexpr uint32_t kObjectLowBits = 0xFF;
+inline constexpr uint8_t kMostSides = 8; // the tables by side have so many places (a mission's sides are 0..4)
 
 // The result of an object's 1/16 s step.
 enum class StepResult : int32_t

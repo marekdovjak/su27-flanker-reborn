@@ -229,6 +229,16 @@ MissionError Mission::fail(MissionError error, size_t offset)
     return error;
 }
 
+MissionError checkFlightGroup(const FlightGroupRecord& group)
+{
+    return group.side > Mission::kMaxSide               ? MissionError::GroupSide
+           : group.type > Mission::kMaxGroupType        ? MissionError::GroupType
+           : group.waypoints > Mission::kMaxWaypoints   ? MissionError::GroupWaypoints
+           : group.extraCount > Mission::kMaxExtras     ? MissionError::GroupExtras
+           : group.countMinus1 >= Mission::kMaxAircraft ? MissionError::GroupAircraft
+                                                        : MissionError::None;
+}
+
 MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
 {
     *this = Mission();
@@ -358,25 +368,9 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
                     return fail(MissionError::RecordCutShort, at);
                 }
                 const FlightGroupRecord group = recordAt<FlightGroupRecord>(file.subspan(body));
-                if (group.side > kMaxSide)
+                if (const MissionError error = checkFlightGroup(group); error != MissionError::None)
                 {
-                    return fail(MissionError::GroupSide, at);
-                }
-                if (group.type > kMaxGroupType)
-                {
-                    return fail(MissionError::GroupType, at);
-                }
-                if (group.waypoints > kMaxWaypoints)
-                {
-                    return fail(MissionError::GroupWaypoints, at);
-                }
-                if (group.extraCount > kMaxExtras)
-                {
-                    return fail(MissionError::GroupExtras, at);
-                }
-                if (group.countMinus1 >= kMaxAircraft)
-                {
-                    return fail(MissionError::GroupAircraft, at);
+                    return fail(error, at);
                 }
                 size = groupSize(group, readAs_);
                 // Read as FM15, a group of an older file's size (an older file flown, or its group copied into an

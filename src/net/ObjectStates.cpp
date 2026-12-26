@@ -133,6 +133,11 @@ struct Common
     {
         return (parts & part) != 0;
     }
+    // The kind and the side are places in the game's tables everywhere: no object has another.
+    bool inTables(const World& world) const
+    {
+        return !has(sim::kStateIdentity) || (kind < world.game.kinds.size() && side < sim::kMostSides);
+    }
 };
 
 Common getCommon(ByteReader& in)
@@ -185,6 +190,17 @@ void putCommon(const World& world, const SimObject& object, uint8_t parts, ByteW
     }
 }
 
+// The flags of a state, without those that would make another class of the object than it is.
+uint32_t flagsFor(const SimObject& object, uint32_t flags)
+{
+    constexpr uint32_t kOfClass = sim::kObjectAircraft | sim::kObjectPlayer | sim::kObjectOnGround;
+    const uint32_t may = object.remoteAircraft() != nullptr ? sim::kObjectAircraft | sim::kObjectPlayer
+                         : object.groundObject() != nullptr ? uint32_t{sim::kObjectOnGround}
+                                                            : 0u;
+    const uint32_t must = object.remoteAircraft() != nullptr ? uint32_t{sim::kObjectAircraft} : 0u;
+    return (flags & (~kOfClass | may)) | must | sim::kObjectRemote | sim::kObjectNotRemovable;
+}
+
 void setCommon(const World& world, SimObject& object, const Common& c)
 {
     if (c.has(sim::kStateIdentity))
@@ -192,7 +208,7 @@ void setCommon(const World& world, SimObject& object, const Common& c)
         object.kind = c.kind;
         object.side = c.side;
         object.health = c.health;
-        object.flags = c.flags | sim::kObjectRemote | sim::kObjectNotRemovable;
+        object.flags = flagsFor(object, c.flags);
     }
     if (c.has(sim::kStatePose))
     {
@@ -245,7 +261,8 @@ Vector3i fineOf(const Vector3s& v)
 ObjectStates::Read readUnit(World& world, sim::GroundObject& unit, const Common& c, ByteReader& in)
 {
     const uint8_t type = c.has(sim::kStateIdentity) ? in.get<uint8_t>() : unit.type;
-    if (in.failed() || type >= world.game.groundUnits.types.size())
+    // (The kind 0 is a free place in a map cell's list.)
+    if (in.failed() || type >= world.game.groundUnits.types.size() || (c.has(sim::kStateIdentity) && c.kind == 0))
     {
         return ObjectStates::Read::Refused;
     }
@@ -897,13 +914,17 @@ ObjectStates::Read ObjectStates::read(World& world, SimObject& object, ByteReade
     {
         return Read::Gone;
     }
+    if (!c.inTables(world))
+    {
+        return Read::Refused;
+    }
     return readInto(world, object, c, in, lagSteps);
 }
 
 SimObject* ObjectStates::make(World& world, ByteReader& in, int32_t lagSteps)
 {
     const Common c = getCommon(in);
-    if (in.failed() || c.parts != sim::kStateAll)
+    if (in.failed() || c.parts != sim::kStateAll || !c.inTables(world))
     {
         return nullptr;
     }
@@ -915,6 +936,10 @@ SimObject* ObjectStates::make(World& world, ByteReader& in, int32_t lagSteps)
     if (readInto(world, *object, c, in, lagSteps) != Read::Done)
     {
         object->flags = 0; // the slot is free again
+        if (object->groundObject() != nullptr)
+        {
+            --world.groundStore->objectCount; // (the last given: these are not asked whether they are free)
+        }
         return nullptr;
     }
     if (object->effect() != nullptr && object->kind == sim::kKindDecoy)

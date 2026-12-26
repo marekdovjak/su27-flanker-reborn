@@ -299,7 +299,9 @@ GuidedBody::Seen GuidedBody::seek(World& world, const Sight& sight)
         break;
     case kSemiActive:
     case kCommand:
-        if (owner.get()->radarTarget(world) == nullptr || (owner.get()->flags & kObjectAlive) == 0)
+        // (No owner: another computer's body whose owner is not known here, its player gone since.)
+        if (owner.get() == nullptr || owner.get()->radarTarget(world) == nullptr ||
+            (owner.get()->flags & kObjectAlive) == 0)
         {
             return Seen::Lost;
         }
@@ -307,7 +309,7 @@ GuidedBody::Seen GuidedBody::seek(World& world, const Sight& sight)
     case kActive:
         if (targetDistance > kOwnRadarWithin)
         {
-            if (owner.get()->radarTarget(world) == nullptr)
+            if (owner.get() == nullptr || owner.get()->radarTarget(world) == nullptr)
             {
                 return Seen::Lost;
             }
@@ -556,7 +558,8 @@ StepResult GuidedBody::step(World& world)
         fly(world, sun);
         return StepResult::Going;
     }
-    if ((state & kLost) != 0)
+    // (No target: another computer's body whose new target is not known here yet: straight on until it is.)
+    if ((state & kLost) != 0 || target.get() == nullptr)
     {
         fly(world, pose.axes.axis[0]);
         return StepResult::Going;
