@@ -6,7 +6,7 @@ of its own) when it comes. What was learned goes into `.claude/docs`, never here
 
 ## Now
 
-- **In work** (2026-12-26), each on a branch of its own: M9's mission editor from its step 16, Android from its step 8. The order and what each is: "Later" below.
+- **Next** (2026-12-26), each in a session and on a branch of its own: the modern picture's extras (E4, E6, E5 first), M9's steps 18 and 19, Android from its step 8 (Marek's tablet). The order and what each is: "Later" below.
 - **Left from what is done**:
   - The Nokia 808: the flights and pictures of M6b to M6f there, with `T_DSHIP`'s worst step (`verification.md`
     "Performance"); every other platform has them.
