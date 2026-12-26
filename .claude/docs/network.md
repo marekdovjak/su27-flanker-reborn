@@ -34,7 +34,7 @@ and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the s
   `src/sim/RemoteAircraft.cpp` — another computer's aircraft.
 - `src/app/NetGame.h`, `src/app/NetGame.cpp` — the program's: the socket opened, the host looked for, the waiting.
 - `src/platform/UdpSocket.h` and its backend — the system's socket (`platform.md` "The network").
-- `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`); `tests/net/` — the socket's.
+- `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`) and two flights over it (`TwoFlights.h`); `tests/net/` — the socket's.
 
 ## The parts
 
@@ -202,7 +202,26 @@ reliable when asked; then the changes are cleared. A state is that byte and the 
 - **What another computer owns** is marked (`sim.md`, the object's flags): it takes no step of its own thinking, its
   warhead only shows, its damage comes from its owner.
 
+- **A guided weapon's target or owner this computer does not know**: a whole state without its target is refused, a new
+  target not known yet is none, and the weapon flies straight on until its next state; one that needs its owner's radar
+  is lost without an owner.
+
 The fields of each class: the code's (`net`), each read back in a test.
+
+### What is not believed
+
+A packet whose head and sum are right can still hold anything; the original takes it as it is. This program refuses
+what would lead outside its tables. A refused item is left out and the flight goes on: a known object stays as it was, an
+unknown one is not made (its next part asks for it whole again), the rest of the packet is read. Checked are:
+
+- **a state** whose kind or side, weapon type, aircraft type or ground unit type is none of the tables' (the original
+  refuses the types too, a falling weapon's not), whose bytes end too soon, or a ground unit of the
+  kind 0; of its flags only those that fit its class are taken: an object never becomes an aircraft, the player or a
+  ground object by them;
+- **`0x12`** for an object of this computer: only its owner's own objects go off by it;
+- **`0x15`** of a kind outside the table, **`0x16`** of a side outside it;
+- **`0x53`** with a flight group past a mission file's limits (`mission.md`: the side, the type, the waypoints, the
+  aircraft); its starting waypoint past the route's limit is 1.
 
 ## The other player's aircraft
 
@@ -302,6 +321,12 @@ What the systems do:
   who leaves and comes again; the host leaving; a mission without a place for a second player.
 - `tests/unit/net/SessionGameTests.cpp` also records both players' flights over a late network (`NO_A2A6.MIS`, 25 s, with
   launches and hits, the guest leaves) and plays each at the same frame times: every object the same after every step.
+- `tests/unit/net/NonsenseGameTests.cpp` (the desktop, with the game): the same two flights with packets spoiled on
+  their way, the head and the sum right again: bytes, times and lengths changed, states of every class, messages and every
+  kind of control message made up at random; in the flight, while a player joins, and as tables of players; the picture is
+  made of each step and the world's lists are walked. The flights recorded meanwhile play the same after every step.
+  `REBORN_NONSENSE_ROUNDS` (how many rounds of each) and `REBORN_NONSENSE_FIRST` (the first round's number, a round told by
+  a failure again) for longer runs.
 - `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
   who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
   ends; both flights recorded, each track played without a window to its end.

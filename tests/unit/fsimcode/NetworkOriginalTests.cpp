@@ -206,11 +206,11 @@ Vector3s randomVelocity(Random& random)
 void randomAircraft(Random& random, AiAircraft& a, World& world, const std::vector<int32_t>& weapons)
 {
     const TrigTables trig = world.game.trigTables();
-    a.kind = random.next();
+    a.kind = static_cast<uint32_t>(random.range(1, static_cast<int32_t>(data::kObjectKinds) - 1));
     a.side = static_cast<uint8_t>(random.range(0, 4));
     a.health = random.range(-100, 700);
     a.flags = (random.next() & 0x000DFFFFu) | kObjectAircraft | kObjectAlive;
-    a.flags &= ~uint32_t{kObjectPlayer};
+    a.flags &= ~uint32_t{kObjectPlayer | kObjectOnGround};
     a.ecm = static_cast<uint8_t>(random.next());
     a.reportedTo = static_cast<uint8_t>(random.next());
     a.pose.axes = axesFromAngles(trig, static_cast<int16_t>(random.range(0, 0x3FFF)),

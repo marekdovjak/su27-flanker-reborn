@@ -17,6 +17,8 @@ _Last updated: 2026-12-26_
 - **Step 6 done** (2026-12-26): the other's aircraft looked at in the modern picture, classic flat and on the map.
 - **Step 9 done** (2026-12-26): both players' flights recorded and played, the same after every step in the test;
   two tracks the original recorded give its debriefings, event by event.
+- **Packets without sense** (2026-12-26): a test of the session with spoiled and made-up content, also under GCC's
+  sanitizers and in a Debug build; what it found is refused now (`network.md` "What is not believed").
 - **Step 8 done** (2026-12-26): the original hosts and joins, hits count both ways, the debriefings agree step by step.
 
 ## Decided
