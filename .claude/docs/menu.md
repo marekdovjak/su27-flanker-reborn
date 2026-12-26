@@ -60,7 +60,8 @@ opens no file and no window; a briefing it wants to show it asks for (`wantedBri
 - **The missions, the recordings**: the list at the left, the chosen one's briefing with FLY or PLAY at the right,
   above them whose files are shown and the search. NAME and TIME, pressed, are the order. Enter or a double press on
   a line flies it at once; Enter in the search goes into the list. A recording has its file's name as a second line,
-  since many are made of one mission. A damaged one says why and has no FLY.
+  since many are made of one mission; a mission has it when another shown has the same title (the path when the file's
+  name is the same too). A damaged one says why and has no FLY.
 - **The same line stays chosen** by the place and the path when the files are found again after a flight, or the
   order and the filter change.
 - **After a mission** (`MenuPage::After`; a recording played comes back to where it was started): FLY AGAIN, which has

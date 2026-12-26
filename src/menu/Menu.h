@@ -144,6 +144,8 @@ private:
         bool show = true; // brought into view at the next build
     };
 
+    // What tells the entry from another shown with the same title: its file's name, or its path; empty: no other.
+    std::string_view tellsApart(const MissionEntry& entry) const;
     void background(ui::Ui& ui, float dimmed) const;
     MenuAction startPage(ui::Ui& ui);
     MenuAction listPage(ui::Ui& ui, ListPage& page);

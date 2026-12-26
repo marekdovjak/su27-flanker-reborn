@@ -46,6 +46,8 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 | Back | the page's button | the page's button | Escape | the right button |
 
 - A finger that moved a little scrolls and presses nothing. A mouse's drag scrolls only by the bar.
+- A list moved for a row (`show`, the keys) begins with a whole row, also at its end; the wheel and a finger leave it
+  where they do.
 - The element the keys act on is marked only after a key or a pad was used.
 - A list's row chosen by a press; pressed twice or by Enter it is done what the row is for.
 - A field come to by a key has all its text selected; pressed, the cursor goes under the pointer. A text that does not

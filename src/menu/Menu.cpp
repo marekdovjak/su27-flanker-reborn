@@ -193,6 +193,24 @@ void Menu::chooseBeside(ListPage& page, size_t entry) const
     }
 }
 
+std::string_view Menu::tellsApart(const MissionEntry& entry) const
+{
+    std::string_view by;
+    for (const uint16_t index : list_.shown())
+    {
+        const MissionEntry& other = list_.entry(index);
+        if (&other != &entry && other.title() == entry.title())
+        {
+            if (fileName(other) == fileName(entry))
+            {
+                return entry.path();
+            }
+            by = fileName(entry);
+        }
+    }
+    return by;
+}
+
 // A calm sky, far hills and the ground over the whole window; nothing is loaded for it.
 void Menu::background(ui::Ui& ui, float dimmed) const
 {
@@ -444,11 +462,13 @@ MenuAction Menu::listPage(ui::Ui& ui, ListPage& page)
         const float base = row.y + 37.0f;
         const float opacity = entry.read && !summary.sound() ? 0.5f : 1.0f;
         const float widest = time - 16.0f - name;
-        if (tracks)
+        // A recording always has its file's name: many are made of one mission.
+        std::string_view file = tellsApart(entry);
+        file = file.empty() && tracks ? fileName(entry) : file;
+        if (!file.empty())
         {
             ui.label(name, row.y + 28.0f, entry.title(), 18.0f, Weight::Strong, opacity, Align::Left, widest);
-            ui.label(name, row.y + 48.0f, fileName(entry), 13.0f, Weight::Regular, 0.65f * opacity, Align::Left,
-                     widest);
+            ui.label(name, row.y + 48.0f, file, 13.0f, Weight::Regular, 0.65f * opacity, Align::Left, widest);
         }
         else
         {

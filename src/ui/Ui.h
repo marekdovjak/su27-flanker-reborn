@@ -302,6 +302,7 @@ private:
         Box box;
         Box clipBefore;
         float rowHeight = 0.0f;
+        float content = 0.0f; // the height of all of it
         float at = 0.0f;
         size_t count = 0;
         size_t* chosen = nullptr;

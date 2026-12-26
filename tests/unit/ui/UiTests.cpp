@@ -371,6 +371,47 @@ TEST_CASE("ui: a list by the wheel, the keys, two presses, its bar")
     CHECK(changes == 0);
 }
 
+TEST_CASE("ui: a list moved for a row begins with a whole row")
+{
+    size_t chosen = 0;
+    size_t first = 0;
+    size_t last = 0;
+    float top = 0.0f; // of the first row drawn, from the list's top
+    float bottom = 0.0f;
+    Page page(
+        [&](Ui& ui)
+        {
+            ui.beginList("missions", {100, 100, 400, 560}, 62.0f, 221, chosen, first, last);
+            top = ui.row(first).y - 100.0f;
+            bottom = ui.row(chosen).bottom() - 660.0f;
+            ui.endList();
+        });
+    const auto whole = [&]
+    {
+        CHECK(top == doctest::Approx(0.0f).epsilon(0.001));
+        CHECK(bottom <= 0.01f);
+    };
+    for (const size_t row : {size_t{100}, size_t{3}, size_t{57}, size_t{212}, size_t{220}})
+    {
+        chosen = row;
+        page.ui->show("missions", row);
+        page.send({});
+        whole();
+    }
+    page.send(Kind::Home);
+    for (int i = 0; i < 40; ++i)
+    {
+        page.go(Direction::Down);
+        whole();
+    }
+    page.wheel(200, 300, -1.3f);
+    page.go(Direction::Up);
+    whole();
+    page.send(Kind::End);
+    CHECK(chosen == 220);
+    whole();
+}
+
 TEST_CASE("ui: a list by a finger: a drag scrolls and chooses nothing, it runs on and stops")
 {
     size_t chosen = 0;

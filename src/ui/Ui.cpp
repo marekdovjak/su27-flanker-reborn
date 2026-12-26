@@ -29,6 +29,13 @@ float away(float v)
 {
     return v < 0.0f ? -v : v;
 }
+
+// The least height of whole rows that holds `height`.
+float wholeRows(float height, float row)
+{
+    const float rows = static_cast<float>(static_cast<int32_t>(height / row));
+    return rows * row + 0.01f < height ? (rows + 1.0f) * row : rows * row;
+}
 } // namespace
 
 Ui::Ui(Canvas& canvas, std::span<char> spoken) : canvas_(canvas), spoken_(spoken) {}
@@ -769,8 +776,10 @@ void Ui::beginList(std::string_view name, const Box& box, float rowHeight, size_
     list_.count = count;
     list_.chosen = &chosen;
     list_.result = {};
-    const float content = rowHeight * static_cast<float>(count);
-    scrollBy(scroll, box, content);
+    // Its end lies on a whole row at the top too.
+    const float beyond = rowHeight * static_cast<float>(count) - box.h;
+    list_.content = beyond > 0.0f ? box.h + wholeRows(beyond, rowHeight) : box.h;
+    scrollBy(scroll, box, list_.content);
     if (usable && !used_ && focus_ == id && count != 0)
     {
         const size_t page = static_cast<size_t>(most(1.0f, box.h / rowHeight - 1.0f));
@@ -845,7 +854,8 @@ void Ui::beginList(std::string_view name, const Box& box, float rowHeight, size_
         {
             // A row beside it stays seen, so that it is plain that the list goes on.
             scroll.at = within(scroll.at, top + 2.0f * rowHeight - box.h, top - rowHeight);
-            scroll.at = within(scroll.at, 0.0f, scroll.most);
+            // Moved for it, the list begins with a whole row.
+            scroll.at = within(wholeRows(scroll.at, rowHeight), 0.0f, scroll.most);
         }
         scroll.wanted = kNone;
     }
@@ -878,7 +888,7 @@ Box Ui::row(size_t index) const
 Ui::ListResult Ui::endList()
 {
     canvas_.unclip(list_.clipBefore);
-    scrollBar(scrollOf(list_.id), list_.box, list_.rowHeight * static_cast<float>(list_.count));
+    scrollBar(scrollOf(list_.id), list_.box, list_.content);
     ring(list_.id, list_.box, 8.0f);
     list_.id = 0;
     return list_.result;

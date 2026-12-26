@@ -225,6 +225,24 @@ TEST_CASE("menu: a mission chosen and flown, the page left and opened again on t
     CHECK(action.what == MenuAction::What::Fly);
 }
 
+TEST_CASE("menu: missions of the same title are told apart by their files")
+{
+    Program p;
+    p.list.add(MissionPlace::Game, "New missions/STRIKE/DAWN_8.MIS");
+    p.list.add(MissionPlace::Game, "New missions/A/COPY.MIS");
+    p.list.add(MissionPlace::Game, "New missions/B/COPY.MIS");
+    p.list.setSummary(7, summary(data::MissionFileKind::Mission, "Dawn patrol", 400, 2));
+    p.list.setSummary(8, summary(data::MissionFileKind::Mission, "Copy", 400, 2));
+    p.list.setSummary(9, summary(data::MissionFileKind::Mission, "Copy", 400, 2));
+    p.menu->listChanged();
+    p.tap("missions");
+    CHECK(p.says("\nDAWN.MIS\n"));
+    CHECK(p.says("\nDAWN_8.MIS\n"));
+    CHECK(p.says("\nNew missions/A/COPY.MIS\n")); // the files' names are the same too
+    CHECK(p.says("\nNew missions/B/COPY.MIS\n"));
+    CHECK_FALSE(p.says("\nT_LAND.MIS\n")); // the only Landing
+}
+
 TEST_CASE("menu: a damaged mission says why and cannot be flown")
 {
     Program p;
