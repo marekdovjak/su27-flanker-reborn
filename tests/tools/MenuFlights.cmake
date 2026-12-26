@@ -46,6 +46,7 @@ endforeach()
 
 start(0 "wait
 live 19:20
+renew
 expect FIRST FLIGHT
 expect Free flight
 trace ${OUT}/first.trace

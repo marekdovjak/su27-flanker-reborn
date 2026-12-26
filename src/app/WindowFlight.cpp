@@ -51,6 +51,7 @@ constexpr uint16_t kScanCtrl = 0x1D;
 constexpr uint16_t kScanRightCtrl = platform::kScanCodeExtended | 0x1D;
 // --press's name of the report key (the window's own, not a key of the trace's names).
 constexpr std::string_view kPressReportName = "prtscn";
+constexpr std::string_view kPressRenewName = "renew";
 // --press's name of the left Alt (the names of the keys give Alt's code, the right Ctrl's in the window) and the code
 // that stands for it in the script read: no key of the names has it.
 constexpr std::string_view kPressAltName = "leftalt";
@@ -124,7 +125,8 @@ bool sameName(std::string_view a, std::string_view b)
 
 // --press: the keys given as the window's, each at the start of a picture (Name@picture[+pictures]: pressed before
 // that frame of the flight, let go so many frames later); `prtscn@picture` the report key at that picture's refresh
-// (into `reports`, the pictures' numbers); false with the reason logged.
+// (into `reports`, the pictures' numbers), `renew@picture` the graphics made anew as after the system took them
+// (`renewals`); false with the reason logged.
 // An entry with seconds (Name@<seconds>s[+<seconds>s]) is given by the loop's clock instead of the pictures' numbers:
 // before the first frame at or after that moment (into `timed`).
 struct TimedPress
@@ -146,7 +148,7 @@ std::optional<int64_t> pressMs(std::string_view text)
 }
 
 bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& presses, std::vector<int64_t>& reports,
-                 std::vector<TimedPress>& timed)
+                 std::vector<int64_t>& renewals, std::vector<TimedPress>& timed)
 {
     // The report key's entries taken out first: the rest is the trace's key script.
     std::string script;
@@ -160,16 +162,18 @@ bool readPresses(const std::string& given, std::vector<data::ScriptedKey>& press
             entry.replace(0, at, kPressAltScript);
             at = kPressAltScript.size();
         }
-        if (at != std::string::npos && sameName(std::string_view(entry).substr(0, at), kPressReportName))
+        const bool renewal =
+            at != std::string::npos && sameName(std::string_view(entry).substr(0, at), kPressRenewName);
+        if (renewal || (at != std::string::npos && sameName(std::string_view(entry).substr(0, at), kPressReportName)))
         {
             const std::string number = entry.substr(
                 at + 1, entry.find('+') == std::string::npos ? std::string::npos : entry.find('+') - at - 1);
             if (number.empty() || number.find_first_not_of("0123456789") != std::string::npos || number.size() > 9)
             {
-                platform::log(("--press: '" + entry + "' is no prtscn@picture").c_str());
+                platform::log(("--press: '" + entry + "' is no prtscn@picture or renew@picture").c_str());
                 return false;
             }
-            reports.push_back(std::stoll(number));
+            (renewal ? renewals : reports).push_back(std::stoll(number));
         }
         else if (at != std::string::npos && (entry.back() == 's' || entry.back() == 'S'))
         {
@@ -495,12 +499,14 @@ int runWindowFlight(const Options& options, Display* shared)
     sim::FlightSetup setup;
     std::vector<data::ScriptedKey> presses;
     std::vector<int64_t> pressedReports;  // --press's report key: the pictures' numbers
+    std::vector<int64_t> renewals;        // --press's `renew`, the same
     std::vector<TimedPress> timedPresses; // --press's keys given in seconds
     std::string capture;
     std::vector<MouseEntry> mouseScript; // --mouse
     std::vector<TouchEntry> touchScript; // its fingers at the touch controls
     std::vector<GamepadEntry> gamepadScript;
-    if (!readFlightFiles(options, files, setup) || !readPresses(options.press, presses, pressedReports, timedPresses) ||
+    if (!readFlightFiles(options, files, setup) ||
+        !readPresses(options.press, presses, pressedReports, renewals, timedPresses) ||
         !readMouse(options.mouse, mouseScript, touchScript) ||
         !readGamepadScript(options.gamepadScript, gamepadScript) || !capturePath(options, capture))
     {
@@ -751,6 +757,28 @@ int runWindowFlight(const Options& options, Display* shared)
         }
     } made{display, shared != nullptr, modern, gpuTimer, touch};
     const uint32_t displayClock = options.displayClock;
+    // The renderers in the window's context, from what the flight holds; false logged.
+    const auto makePictures = [&]()
+    {
+        std::array<char, 1024> glLog{};
+        if (!modern.create(display.gl, glLog.data(), glLog.size()))
+        {
+            platform::log((std::string("The modern renderer cannot be made: ") + glLog.data()).c_str());
+            return false;
+        }
+        if (!display.makeSmooth() || (touch.on() && !touch.makePainter(display.gl)))
+        {
+            return false;
+        }
+        setUpModern(modern, pictures, settings);
+        modern.setSmooth(smoothWay(settings.smooth));
+        modern.setDepthBits(display.window.depthBits());
+        modern.setClock(&platform::microseconds); // the parts' times (the frame times' build_us)
+        modern.setStencilBits(display.window.stencilBits());
+        display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
+        display.presenter.setPalette(pictures.palette());
+        return true;
+    };
     if (options.frames != 0)
     {
         platform::WindowSettings window = flightWindow(options, settings);
@@ -762,24 +790,11 @@ int runWindowFlight(const Options& options, Display* shared)
         {
             return kExitFailed;
         }
-        std::array<char, 1024> glLog{};
-        if (!modern.create(display.gl, glLog.data(), glLog.size()))
+        if (!makePictures())
         {
-            platform::log((std::string("The modern renderer cannot be made: ") + glLog.data()).c_str());
             return kExitFailed;
         }
         modernMade = true;
-        if (!display.makeSmooth() || (touch.on() && !touch.makePainter(display.gl)))
-        {
-            return kExitFailed;
-        }
-        setUpModern(modern, pictures, settings);
-        modern.setSmooth(smoothWay(settings.smooth));
-        modern.setDepthBits(display.window.depthBits());
-        modern.setClock(&platform::microseconds); // the parts' times (the frame times' build_us)
-        modern.setStencilBits(display.window.stencilBits());
-        display.presenter.setPicture(pictures.frame(), FlightPictures::kWidth, FlightPictures::kHeight);
-        display.presenter.setPalette(pictures.palette());
         if (!options.frameTimes.empty())
         {
             gpuTimer.create(display.gl);
@@ -883,6 +898,7 @@ int runWindowFlight(const Options& options, Display* shared)
     uint32_t reportsWanted = 0; // the report key pressed, not taken yet
     bool shiftHeld[2] = {false, false};
     size_t nextReport = 0;
+    size_t nextRenewal = 0;
     Reports reports;
     std::string reportFolder;
     const std::string flightStem = flightName.substr(0, flightName.find_last_of('.'));
@@ -1196,6 +1212,33 @@ int runWindowFlight(const Options& options, Display* shared)
         if (!running)
         {
             break;
+        }
+        // The system took the context and gave an empty one (Android), or --press's `renew`: everything of GL again.
+        bool renewed = display.window.contextRenewed();
+        for (; nextRenewal < renewals.size() && renewals[nextRenewal] <= frames; ++nextRenewal)
+        {
+            renewed = true;
+        }
+        if (renewed)
+        {
+            // All of the old given back before anything new is made: its names are nobody's in the new context.
+            const bool timed = gpuTimer.on();
+            gpuTimer.destroy();
+            touch.destroyPainter();
+            modern.destroy();
+            if (!display.renew(true) || !makePictures())
+            {
+                failed = true;
+                break;
+            }
+            if (timed)
+            {
+                gpuTimer.create(display.gl);
+            }
+            smoothSeen = 0;
+            smoothDrawn = 0;
+            smoothOnFrame = false;
+            platform::log("The graphics were made anew");
         }
         // Left before its first picture, the flight pauses once that is shown: else the window stays black.
         if (windowLeft && pauseWhenLeft && !clock.paused && refreshes != 0)

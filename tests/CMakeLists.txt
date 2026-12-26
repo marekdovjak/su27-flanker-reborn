@@ -1020,6 +1020,12 @@ if(REBORN_BUILD_APP)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/menu -DMISSION=T_FREEF.MIS
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/MenuFlights.cmake)
     set_tests_properties(app-window-menu PROPERTIES TIMEOUT 600)
+    # Everything of GL made anew in a flight, as after Android took the context: the same pictures and trace as without.
+    add_test(NAME app-window-renew COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      -DCHECK=$<TARGET_FILE:reborn_capture_check>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/renew -DMISSION=T_FTOFF.MIS
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/RenewFlight.cmake)
+    set_tests_properties(app-window-renew PROPERTIES TIMEOUT 200)
     # A network game of two programs on this computer: the one who joined leaves first, then the host.
     add_test(NAME app-window-network COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network

@@ -27,10 +27,8 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
         close();
         return false;
     }
-    const char* missing = "";
-    if (!render::gl::load(gl, &missing))
+    if (!loadGl())
     {
-        platform::log((std::string("The OpenGL driver lacks ") + missing).c_str());
         close();
         return false;
     }
@@ -63,6 +61,23 @@ bool Display::open(const platform::WindowSettings& settings, bool withPresenter)
         return false;
     }
     return true;
+}
+
+bool Display::loadGl()
+{
+    const char* missing = "";
+    if (!render::gl::load(gl, &missing))
+    {
+        platform::log((std::string("The OpenGL driver lacks ") + missing).c_str());
+        return false;
+    }
+    return true;
+}
+
+bool Display::renew(bool withPresenter)
+{
+    dropRenderers();
+    return loadGl() && (!withPresenter || makePresenter());
 }
 
 bool Display::takeOver(const platform::WindowSettings& settings, bool withPresenter)

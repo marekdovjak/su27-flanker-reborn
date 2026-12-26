@@ -4,6 +4,7 @@
 // size, classic flat's PNG the frame's picture through its palette (.claude/docs/app.md "Tests").
 //   reborn_capture_check <game folder> <picture: SWnn.IMG or SU27.PCX> <capture.bmp>
 //   reborn_capture_check --frame <frame.bmp> <capture.bmp>
+//   reborn_capture_check --near <one.png> <other.png>
 //   reborn_capture_check --report <modern.png> <width> <height> <classic.png> <frame.bmp>
 // Its own readers, independent of the program's writers: the BMP a 24-bit BI_RGB file, the bottom row first; the PNG
 // 8-bit RGB in stored deflate blocks (what the program writes), its CRCs and Adler-32 checked.
@@ -17,6 +18,7 @@
 #include "data/TimeOfDay.h"
 #include "sim/TimeOfDay.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -270,8 +272,43 @@ int checkReport(char** argv)
 }
 } // namespace
 
+// Two pictures of the same moment drawn by another set of GL's objects: no channel farther apart than `kNear`, in at
+// most `kNearPixels` pixels (a glyph's place in the atlas moves the rounding of its edges).
+int checkNear(const std::string& one, const std::string& other)
+{
+    constexpr int kNear = 8;
+    constexpr size_t kNearPixels = 1000;
+    Expected a;
+    Expected b;
+    if (!readPng(one, a) || !readPng(other, b))
+    {
+        return 1;
+    }
+    if (a.width != b.width || a.height != b.height || a.pixels.size() != b.pixels.size())
+    {
+        std::fprintf(stderr, "the pictures' sizes differ\n");
+        return 1;
+    }
+    size_t differ = 0;
+    int most = 0;
+    for (size_t i = 0; i < a.pixels.size(); ++i)
+    {
+        const Rgb& p = a.pixels[i];
+        const Rgb& q = b.pixels[i];
+        const int apart = std::max({std::abs(p.r - q.r), std::abs(p.g - q.g), std::abs(p.b - q.b)});
+        differ += apart != 0 ? 1 : 0;
+        most = std::max(most, apart);
+    }
+    std::printf("%zu pixels differ, by %d at most\n", differ, most);
+    return most <= kNear && differ <= kNearPixels ? 0 : 1;
+}
+
 int main(int argc, char** argv)
 {
+    if (argc == 4 && std::string(argv[1]) == "--near")
+    {
+        return checkNear(argv[2], argv[3]);
+    }
     if (argc == 7 && std::string(argv[1]) == "--report")
     {
         return checkReport(argv);
