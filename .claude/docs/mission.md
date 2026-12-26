@@ -73,12 +73,15 @@ All numbers little-endian. A **string** is a 16-bit length and that many charact
 |---|---|---|
 | `+0x00` | 2 | read by nothing |
 | `+0x02` | 4 | `clock`: the clock at the start, in 1/16 s steps (the time of day): the first step's clock after it is this + 1 (**verified** 2026-12-19, `AIR1` and its reference) |
-| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead |
+| `+0x06` | 4 | `stamp`: the random generators' seed (**verified** 2026-12-19, the reference's `seed`); a mission flown live takes the system's time instead; the original's editor saves 0 for a mission |
 | `+0x0A` | 1 | the player's side (a flight group with the player sets it again) |
-| `+0x0B` | 1 | `1`: an aircraft without the stores' drag gets kind `0xFF` |
+| `+0x0B` | 1 | the mission's class in the original's editor, 0..4 (`editor.md` "The class and the password"); in the simulator `1`: an aircraft without the stores' drag gets kind `0xFF` |
 | `+0x0C`, `+0x0D` | 1, 1 | the lowest and the highest skill |
 | `+0x0E` | 1 | the options: 1 a lenient touchdown, 2 no view keys, 4 fly on, 8 the map shows every object |
-| `+0x0F` | 23 | read by nothing (copied whole into a saved mission) |
+| `+0x0F` | 1 | 0 |
+| `+0x10` | 12 | where the editor's map stood: x, a height or a scale (0x00F42400 at first; which was not settled), z (32 bits each) |
+| `+0x1C` | 2 | the length of the class's password |
+| `+0x1E` | 8 | the password, scrambled |
 | `+0x26` | 1 | the damage level 0..3 (more is 3): the player's strengths and health shifted left by it |
 
 ## The records
@@ -100,9 +103,25 @@ error 6).
 
 A flight group's record (20 bytes): flags (`0x40` by chance), a number (set while it spawns), the side, the type (below
 14 an aircraft type, up to `0x27` a Su-27's flight model with the kind `type + 0x141`), the aircraft minus 1, the task
-(a bit number), the waypoints, the extra values, 8 pilot bytes (4 the player, else a skill), the steps before it comes
-(32 bits). A waypoint (18 bytes): x, y, z (32 bits), the speed, the kind (0 a turning point, 1 take-off, 2 landing, ...),
+(a bit number), the waypoints, the extra values, 4 pilot bytes (4 the player, else a skill), the fuel in kg (32 bits; the
+code's `pilots[4..7]`), the steps before it comes (32 bits). What the tasks, the waypoints' kinds and the extra values
+mean: `editor.md`. A waypoint (18 bytes): x, y, z (32 bits), the speed, the kind (0 a turning point, 1 take-off, 2 landing, ...),
 on the first point the aircraft (16 bits each).
+
+### The weather's own numbers
+
+The 12 bytes from `+0x1C`, the 4 at `+0x2C` and the last 2 of the weather's record are read by nothing in the
+simulator. The original's editor keeps in them what the player set, 16 bits each: the temperature in °C (-15 to 35),
+the pressure in hPa, the wind high up (its speed, then the direction it blows from in degrees), the wind near the
+ground the same way. A wind's speed is in 1/2 m/s (1/32 m per 1/16 s step, as the flight model takes it); the player
+sets it in km/h. At `+0x2C` is the cloud layer's top (32 bits, 1/32 m); the last 2 bytes were not settled. The rest
+follows (all 74 weather records of the folder agree, 2026-12-26; divisions cut towards 0 unless said):
+
+- `t` = (temperature - 15) × 16,384 / 288, `p` = pressure × 16,384 / 1,013.
+- The density and the thrust scale: `p - t`. The speed of sound: `t / 2 + 0x4000`. The fuel scale: speed of sound ×
+  `p` / density (within 1).
+- A wind's x and z: its speed times the cosine and the sine of the direction + 180°; y 0.
+- The low band's turbulence is 0; the limit, the middle and the high one are twice what the player sets.
 
 ### How the records end
 
