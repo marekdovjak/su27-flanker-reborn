@@ -35,6 +35,9 @@ bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecor
 bool setAircraft(MissionDocument& document, ItemId id, const Group& flight);
 // The player flies the group's first aircraft; whoever he was before gets a computer's pilot of the highest skill.
 bool setPlayer(MissionDocument& document, ItemId id);
+// The mission begins at `clock` (the time of day in steps) and the player's flight with it, neither later nor by
+// chance. Who came some time after the player still does, who came sooner begins with him; so do the failures.
+bool beginWithFlight(MissionDocument& document, ItemId id, uint32_t clock, uint32_t joins = 0);
 bool setWeapons(MissionDocument& document, ItemId id, std::span<const uint32_t> load);
 // The route. A point put in or taken out before the starting waypoint moves that with it.
 bool addPoint(MissionDocument& document, ItemId id, size_t before, const data::WaypointRecord& point);

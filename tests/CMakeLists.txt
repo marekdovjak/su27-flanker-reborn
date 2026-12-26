@@ -117,6 +117,7 @@ add_executable(reborn_unit_tests
   unit/scene/CockpitSidesTests.cpp
   unit/scene/OutsideLookTests.cpp
   unit/scene/TouchControlsTests.cpp
+  unit/scene/LateFlightTests.cpp
   unit/scene/GamepadControlsTests.cpp
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
@@ -1015,6 +1016,12 @@ if(REBORN_BUILD_APP)
     add_test(NAME app-view COMMAND reborn --game ${REBORN_GAME_DIR} --view --frames 30 --hidden-window)
     set_tests_properties(app-view PROPERTIES
       PASS_REGULAR_EXPRESSION "Page 1 of [0-9]+: palette.*Ended after 30 pictures")
+    # A mission of the game whose player comes a minute after its beginning: the black picture says when.
+    add_test(NAME app-window-late COMMAND reborn --game ${REBORN_GAME_DIR} --mission PILOT_4.MIS --steps 30
+      --hidden-window --sound off --user ${CMAKE_CURRENT_BINARY_DIR}/late
+      --capture ${CMAKE_CURRENT_BINARY_DIR}/late.bmp)
+    set_tests_properties(app-window-late PROPERTIES
+      PASS_REGULAR_EXPRESSION "Your flight comes at [0-9:]+.*the window's picture of step [0-9]+ with the notice")
     # The start by a person, the dialogs answered from a file.
     add_test(NAME app-window-start COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/start -DMISSION=T_FREEF.MIS

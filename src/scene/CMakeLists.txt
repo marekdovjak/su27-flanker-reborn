@@ -8,5 +8,5 @@ reborn_add_library(scene
     GroundMeshes.h GroundMeshes.cpp CockpitSides.h CockpitSides.cpp OutsideLook.h OutsideLook.cpp
     VirtualStick.h VirtualStick.cpp GamepadControls.h GamepadControls.cpp
     TouchControls.h TouchControls.cpp TouchLayout.cpp TouchPicture.cpp TouchLettering.h TouchLettering.cpp TouchShapes.h
-    Notice.h Notice.cpp
+    Notice.h Notice.cpp LateFlight.h LateFlight.cpp
 )

@@ -694,6 +694,82 @@ TEST_CASE("editor page: a flight's aircraft, task, number, pilots; its weapons k
     CHECK(e.document.find(e.enemy) == nullptr);
 }
 
+TEST_CASE("editor page: when a flight comes; the player's is there from the beginning, else FLY asks")
+{
+    constexpr int32_t kMinute = 960;
+    constexpr uint32_t kHour = 60 * kMinute;
+    Editor e;
+    const auto part = [&e](std::string_view name, float middle, std::string_view typed)
+    {
+        e.send({});
+        ui::Box box;
+        REQUIRE(e.ui.find(name, box));
+        const float each = (box.w - 2.0f * box.h) / 3.0f;
+        e.press(box.x + box.h + each * (middle + 0.5f), box.y + box.h / 2.0f);
+        ui::Input input;
+        input.kind = Kind::Text;
+        input.text = typed;
+        e.send(input);
+        e.send({});
+    };
+    const auto flightTab = [&e](ItemId id)
+    {
+        e.document.select({{id, 0}});
+        e.send({});
+        ui::Box tabs;
+        REQUIRE(e.ui.find("tab", tabs));
+        e.press(tabs.x + 20.0f, tabs.y + 20.0f);
+    };
+    // Another's: it comes later than the mission begins.
+    flightTab(e.enemy);
+    CHECK(e.says("Comes at"));
+    CHECK(e.shows("chance"));
+    part("comes", 0.0f, "2030");
+    CHECK(inHand(e).record.startTime == 510 * kMinute);
+    CHECK(e.document.head().clock == 12 * kHour);
+    CHECK(e.says("20:30:00"));
+    part("comes", 0.0f, "08"); // before the mission: at once
+    CHECK(inHand(e).record.startTime == 0);
+    CHECK(e.says("12:00:00"));
+
+    // The player's: the mission's own time.
+    flightTab(e.player);
+    CHECK(e.says("Starts at"));
+    CHECK_FALSE(e.shows("chance"));
+    part("comes", 0.0f, "20");
+    CHECK(inHand(e).record.startTime == 0);
+    CHECK(e.document.head().clock == 20 * kHour);
+    CHECK(e.tap("fly") == What::Fly);
+
+    // One that comes later, as an older file or this program's own before had it.
+    data::FlightGroupRecord record = groupOf(*e.document.find(e.player)).record;
+    record.startTime = 88 * kMinute;
+    REQUIRE(setGroup(e.document, e.player, record));
+    CHECK(e.tap("fly") == What::Nothing);
+    CHECK(e.says("You come only at 21:28:00"));
+    CHECK(e.says("The mission begins at 20:00:00"));
+    CHECK(e.tap("not-yet") == What::Nothing);
+    CHECK(e.document.head().clock == 20 * kHour);
+    e.tap("fly");
+    CHECK(e.tap("wait-for-me") == What::Fly);
+    CHECK(groupOf(*e.document.find(e.player)).record.startTime == 88 * kMinute);
+    e.tap("fly");
+    CHECK(e.tap("start-now") == What::Fly);
+    CHECK(groupOf(*e.document.find(e.player)).record.startTime == 0);
+    CHECK(e.document.head().clock == 21 * kHour + 28 * kMinute);
+    CHECK(e.tap("fly") == What::Fly); // nothing more to ask
+
+    record.startTime = 0;
+    record.flags = 0x40;
+    REQUIRE(setGroup(e.document, e.player, record));
+    flightTab(e.player);
+    CHECK(e.shows("chance")); // to be taken off
+    e.tap("fly");
+    CHECK(e.says("You come by chance only"));
+    CHECK(e.tap("start-now") == What::Fly);
+    CHECK(groupOf(*e.document.find(e.player)).record.flags == 0);
+}
+
 TEST_CASE("editor page: a point's action, height, speed and arrival; a take-off dragged stands on an airfield")
 {
     Editor e;
@@ -719,6 +795,19 @@ TEST_CASE("editor page: a point's action, height, speed and arrival; a take-off 
     const int16_t fast = inHand(e).route[1].speed;
     press("arrival", true);
     CHECK(inHand(e).route[1].speed < fast);
+    // Written, it is met by the speed as near as the type can fly.
+    {
+        ui::Box box;
+        REQUIRE(e.ui.find("arrival", box));
+        e.press(box.x + box.h + 5.0f, box.y + box.h / 2.0f); // the hours
+        ui::Input input;
+        input.kind = Kind::Text;
+        input.text = "13";
+        e.send(input);
+        e.send({});
+        CHECK(inHand(e).route[1].speed == 200); // the slowest
+        e.tap("undo");
+    }
     pickOf(e, "action", 3);
     CHECK(inHand(e).route[1].kind == 3);
 

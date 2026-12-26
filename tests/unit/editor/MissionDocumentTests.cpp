@@ -539,6 +539,66 @@ TEST_CASE("editor: one system's failure; the others of its record stay")
     CHECK(document.items()[0].as<data::FailureRecord>().failures == 0x0002);
 }
 
+TEST_CASE("editor: the mission begins with the player's flight")
+{
+    MissionDocument document;
+    document.startNew();
+    constexpr int32_t kMinute = 960;
+    const auto add = [&document](uint8_t pilot, int32_t comes, uint8_t flags)
+    {
+        Group group = someGroup(0, 0, 3);
+        group.record.pilots[0] = pilot;
+        group.record.startTime = comes;
+        group.record.flags = flags;
+        return addGroup(document, group);
+    };
+    const ItemId player = add(4, 88 * kMinute, 0x50);
+    const ItemId sooner = add(1, 10 * kMinute, 0x40);
+    const ItemId later = add(1, 100 * kMinute, 0);
+    const ItemId there = add(1, 0, 0);
+    data::FailureRecord failure{0x1, 90 * kMinute, 0};
+    CHECK(setSystemFailure(document, 0x1, failure));
+    CHECK(setSystemFailure(document, 0x4, data::FailureRecord{0x4, 5 * kMinute, 0}));
+    CHECK(setSystemFailure(document, 0x8, data::FailureRecord{0x8, 0, 30 * kMinute}));
+    const std::vector<uint8_t> before = document.save();
+    const auto recordOf = [&document](ItemId id) { return groupOf(*document.find(id)).record; };
+    const auto failureAt = [&document](size_t index)
+    {
+        std::vector<uint32_t> times;
+        for (const Item& item : document.items())
+        {
+            if (item.is(data::MissionRecordType::Failure))
+            {
+                times.push_back(item.as<data::FailureRecord>().time);
+            }
+        }
+        return times.at(index);
+    };
+
+    const uint32_t clock = 20 * 60 * kMinute;
+    CHECK(beginWithFlight(document, player, clock));
+    CHECK(document.head().clock == clock);
+    CHECK(recordOf(player).startTime == 0);
+    CHECK(recordOf(player).flags == 0x10);
+    CHECK(recordOf(sooner).startTime == 0);
+    CHECK(recordOf(sooner).flags == 0x40);
+    CHECK(recordOf(later).startTime == 12 * kMinute);
+    CHECK(recordOf(there).startTime == 0);
+    CHECK(failureAt(0) == 2 * kMinute);
+    CHECK(failureAt(1) == 1); // 0 would be a random time
+    CHECK(failureAt(2) == 0);
+    CHECK(document.undo());
+    CHECK(document.save() == before);
+
+    // Again, with nobody waiting: the clock alone.
+    CHECK(document.redo());
+    CHECK(beginWithFlight(document, player, 0));
+    CHECK(document.head().clock == 0);
+    CHECK(recordOf(later).startTime == 12 * kMinute);
+    CHECK(failureAt(0) == 2 * kMinute);
+    CHECK_FALSE(beginWithFlight(document, 999, 0));
+}
+
 TEST_CASE("editor: the checks before a flight")
 {
     using enum MissionFault;
@@ -555,6 +615,16 @@ TEST_CASE("editor: the checks before a flight")
     CHECK(checkMission(document).empty());
     const ItemId second = addGroup(document, group);
     CHECK(checkMission(document) == std::vector<FoundFault>{{SeveralPlayers, second}});
+    group.record.startTime = 1;
+    CHECK(setGroup(document, first, group.record));
+    CHECK(checkMission(document) == std::vector<FoundFault>{{PlayerLater, first}, {SeveralPlayers, second}});
+    CHECK_FALSE(isGrave(PlayerLater));
+    group.record.startTime = 0;
+    group.record.flags = 0x40;
+    CHECK(setGroup(document, first, group.record));
+    CHECK(checkMission(document).front() == FoundFault{PlayerLater, first});
+    group.record.flags = 0;
+    CHECK(setGroup(document, first, group.record));
     const ItemId third = addGroup(document, someGroup(0, 0, 1));
     CHECK(checkMission(document).back() == FoundFault{OnePoint, third});
     // What no command makes but a file may hold.
@@ -579,7 +649,7 @@ TEST_CASE("editor (game): the game's missions edited at random and taken back")
 #if defined(REBORN_GAME_DIR_STRING)
     size_t files = 0;
     size_t onlyLookedAt = 0;
-    size_t faults[9] = {};
+    size_t faults[10] = {};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(REBORN_GAME_DIR_STRING))
     {
         std::string extension = entry.path().extension().string();
@@ -609,7 +679,7 @@ TEST_CASE("editor (game): the game's missions edited at random and taken back")
     CHECK(files >= 52); // the CD's own MISSION folder
     MESSAGE(files, " missions, ", onlyLookedAt, " only to be looked at; the checks: ", faults[0], " without a player, ",
             faults[1], " a player who cannot fly, ", faults[2], " more players, ", faults[3], " no route, ", faults[7],
-            " start past the route, ", faults[8], " one point");
+            " start past the route, ", faults[8], " one point, ", faults[9], " with the player coming later");
 #else
     MESSAGE("REBORN_GAME_DIR not given: the game's missions are not edited");
 #endif

@@ -108,6 +108,7 @@ lie on the map.
   attacked or defended.
 - The time at the top: the time of day, the skills, how much your aircraft
   bears, its failures. WEATHER and BRIEFING beside it.
+- A time: click its hours, minutes or seconds, then type them or press - and +.
 
 - Drag the map to move it, turn the wheel to zoom (with fingers: one, two).
 - Click a thing to select it. What is selected can be dragged, copied, pasted

@@ -48,6 +48,18 @@ scrolled, where the keys are, the cursor) `Ui` keeps by the element's name; a na
 - A list moved for a row (`show`, the keys) begins with a whole row, also at its end; the wheel and a finger leave it
   where they do.
 - The element the keys act on is marked only after a key or a pad was used.
+
+## Numbers and times
+
+- **A number** (`Ui::stepper`) lies between − and +. Held down it goes on after 0.4 s, 14 times a second, after 1.5 s
+  twice as fast, after 3 s at every picture. The arrows left and right are − and +.
+- **A time of day** (`Ui::clock`, Marek, 2026-12-26: eight hours by the minute took too long) is the same, and its
+  hours, minutes and seconds are taken in hand one by one, by a press on them or by Enter: − and + then go by that one
+  (the hours held go on 6 times a second). With none in hand they go by the step the page gives.
+- **Typed**, with a part in hand: two digits write it and go on to the next (`2030` after a press on the hours); a digit
+  that can only be the last one goes on at once, a colon after a single one too. A digit alone counts when the person
+  goes elsewhere. What no clock has (`29`) is not taken. Backspace drops the digit, Escape lets the part go. A finger
+  takes a part without the system's keyboard coming up.
 - A list's row chosen by a press; pressed twice or by Enter it is done what the row is for.
 - A field of one line come to by a key has all its text selected; pressed, the cursor goes under the pointer. A text that does not
   fit whole is refused whole, so no letter is ever cut in half.

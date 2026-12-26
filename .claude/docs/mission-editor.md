@@ -87,7 +87,8 @@ the ground's picture (`render-map.md`).
 `checkMission` names the faults and puts nothing right: nobody the player, a player's type he does not fly, more groups
 with the player (the first is flown), a group without a route, more than 32 points, 4 aircraft or 12 values, a starting
 waypoint outside the route; and, worth a word only, a group of one point not on the ground alert, which the original's
-editor drops when it saves (`editor.md`).
+editor drops when it saves (`editor.md`); and the player's flight coming later than the mission begins, or by chance,
+which FLY asks about ("A flight").
 
 ## The page
 
@@ -113,8 +114,17 @@ editor drops when it saves (`editor.md`).
   it with a take-off; at the route's end it lands there. While nobody is the player it is his (a Su-27); a later one has
   the type and the side last chosen. Two aircraft on patrol (or the first task the type can have), the usual load, half
   the fuel, the skill 1.
-- **FLIGHT**: the type, the side, the task (those the type can have), how many (1 to 4), when it comes (by minutes), by
-  chance, each pilot's skill. The first pilot of a Su-27's flight can be you, or another player of a network game.
+- **FLIGHT**: the type, the side, the task (those the type can have), how many (1 to 4), when it comes (`ui.md` "Numbers
+  and times"), by chance, each pilot's skill. The first pilot of a Su-27's flight can be you, or another player of a network game.
+- **Your flight begins with the mission** (Marek, 2026-12-26: his own was set to 13:28 in a mission of 12:00, and the
+  flight began with a minute of a black screen; with anything else in the mission it had been 88, `app.md` "A flight
+  that comes later"). So its time says "Starts at" and is
+  the mission's time of day (`beginWithFlight`), and there is no "By chance". A file can have it otherwise: 11 of the
+  game's 204 missions with a player do, by 0.5 to 16 minutes (compared). The mission's panel says so and FLY asks: start
+  with me, as it is, cancel. Starting with him takes his wait off all of them: who came some time after him still does,
+  who came sooner begins with him, and the failures' times go along.
+- **Another's time written before the mission's** (08:00 in a mission of 12:00) is at once; one past midnight is the next
+  day's.
 - **Another type** comes with its own usual load of the task, the same tenths of its fuel, and its own heights and
   speeds where the route's are outside them. The list of types is where the player says so; one step back brings all
   of it back.
@@ -124,7 +134,7 @@ editor drops when it saves (`editor.md`).
   follows its task with the usual load, until another is chosen. The type's highest weight is in no table found, so
   the sketch's bar of it is not there.
 - **ROUTE**: a point at a time: its action, height (steps of 10 m near the ground, up to 500 m high up), speed (10
-  km/h) and arrival (10 s; it changes the speed there). Take-off is offered at the first point, landing at the last.
+  km/h) and arrival (10 s, or written; it changes the speed there, within what the type can fly). Take-off is offered at the first point, landing at the last.
   ADD POINTS puts further ones after the point in hand, before a landing. Under it the whole route, its time and the
   fuel at its end: an estimate from the type's range, the tanks it carries not counted.
 - The arrival is the original editor's (`editor.md` "The route"); it is not in the file.
@@ -144,7 +154,7 @@ editor drops when it saves (`editor.md`).
 
 ## The mission itself
 
-- **Time and rules**: the time of day by 10 minutes; the player's side (his flight gives it when there is one); the
+- **Time and rules**: the time of day, by 10 minutes or written; the player's side (his flight gives it when there is one); the
   lowest and the highest skill, kept in order; how much the player's aircraft bears; the easy landing, the outside
   views, the map that shows everything. "Fly on" is not offered: nothing reads it here; the file's stays.
 - **Your failures**: each of the thirteen systems works, fails at a time or within one; a time the list has not stays

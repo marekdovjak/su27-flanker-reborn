@@ -9,12 +9,14 @@ namespace
 {
 constexpr uint8_t kPlayer = 4;         // a pilot byte
 constexpr uint8_t kGroundAlert = 4;    // a task (editor.md "The tasks")
+constexpr uint8_t kByChance = 0x40;    // a flag
 constexpr uint8_t kAircraftTypes = 14; // above them the Su-27 again
 } // namespace
 
 bool isGrave(MissionFault fault)
 {
-    return fault != MissionFault::OnePoint && fault != MissionFault::SeveralPlayers;
+    return fault != MissionFault::OnePoint && fault != MissionFault::SeveralPlayers &&
+           fault != MissionFault::PlayerLater;
 }
 
 std::vector<FoundFault> checkMission(const MissionDocument& document)
@@ -39,6 +41,10 @@ std::vector<FoundFault> checkMission(const MissionDocument& document)
             if (record.type != 0 && record.type < kAircraftTypes)
             {
                 found.push_back({MissionFault::PlayerCannotFly, item.id});
+            }
+            else if (players == 1 && (record.startTime > 0 || (record.flags & kByChance) != 0))
+            {
+                found.push_back({MissionFault::PlayerLater, item.id});
             }
         }
         if (group.route.empty())

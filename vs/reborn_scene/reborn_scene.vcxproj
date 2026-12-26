@@ -201,6 +201,8 @@
     <ClInclude Include="..\..\src\scene\TouchShapes.h" />
     <ClInclude Include="..\..\src\scene\Notice.h" />
     <ClCompile Include="..\..\src\scene\Notice.cpp" />
+    <ClInclude Include="..\..\src\scene\LateFlight.h" />
+    <ClCompile Include="..\..\src\scene\LateFlight.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

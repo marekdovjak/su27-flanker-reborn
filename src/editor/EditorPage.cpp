@@ -92,6 +92,8 @@ const char* faultText(MissionFault fault)
         return "A flight starts past the end of its route.";
     case MissionFault::OnePoint:
         return "A flight has a single point and does not wait on the ground.";
+    case MissionFault::PlayerLater:
+        return "Your flight comes after the mission begins: until then the screen is black.";
     }
     return "";
 }
@@ -1061,7 +1063,12 @@ void EditorPage::topBar(ui::Ui& ui, EditorAction& action)
                 }
             }
         }
-        if (why.empty())
+        if (why.empty() && playerLater() != 0)
+        {
+            over_ = Over::Later;
+            overNew_ = true;
+        }
+        else if (why.empty())
         {
             action.what = EditorAction::What::Fly;
         }
@@ -1464,23 +1471,35 @@ void EditorPage::flightTab(ui::Ui& ui, const Item& item, const Group& group, flo
         setGroup(document_, item.id, record, steps(item.id, -1, 0));
     }
     y += high;
-    constexpr int32_t kMinute = 960; // steps
-    if (const int32_t by = ui.stepper("comes", control(ui, y, high, "Comes at"),
-                                      clockText(int64_t{document_.head().clock} + record.startTime, true), 16.0f);
-        by != 0)
+    // The mission waits for nobody: the player's own time is the mission's.
+    const bool yours = record.pilots[0] == kPilotYou;
+    const int64_t begins = document_.head().clock;
+    const auto comes = ui.clock("comes", control(ui, y, high, yours ? "Starts at" : "Comes at"),
+                                secondsOfDay(begins + record.startTime), true, 60, 16.0f);
+    if (yours && (comes.by != 0 || comes.typed >= 0))
     {
-        record.startTime = std::clamp(record.startTime + by * kMinute, 0, 24 * 60 * kMinute);
+        beginWithFlight(document_, item.id, clockPut(begins + record.startTime, comes.by, comes.typed),
+                        steps(item.id, -1, 1));
+    }
+    else if (comes.by != 0 || comes.typed >= 0)
+    {
+        record.startTime = comes.typed >= 0 ? waitUntil(begins, comes.typed)
+                                            : static_cast<int32_t>(std::clamp<int64_t>(
+                                                  int64_t{record.startTime} + int64_t{16} * comes.by, 0, kDaySteps));
         setGroup(document_, item.id, record, steps(item.id, -1, 1));
     }
     y += high;
     constexpr uint8_t kByChance = 0x40;
     bool chance = (record.flags & kByChance) != 0;
-    if (ui.toggle("chance", control(ui, y, high, "By chance"), chance))
+    if (!yours || chance) // the player's own is not to be left to chance
     {
-        record.flags = static_cast<uint8_t>(chance ? record.flags | kByChance : record.flags & ~kByChance);
-        setGroup(document_, item.id, record);
+        if (ui.toggle("chance", control(ui, y, high, "By chance"), chance))
+        {
+            record.flags = static_cast<uint8_t>(chance ? record.flags | kByChance : record.flags & ~kByChance);
+            setGroup(document_, item.id, record);
+        }
+        y += high;
     }
-    y += high;
     for (size_t i = 0; i < pilots; ++i)
     {
         const std::string number = std::to_string(i + 1);
@@ -1680,23 +1699,37 @@ void EditorPage::routeTab(ui::Ui& ui, const Item& item, const Group& group, floa
         const std::string arrival = clockText(static_cast<int64_t>(arrivals[at]), true);
         if (point == 0)
         {
-            row(ui, y, "Comes at", arrival);
+            row(ui, y, group.record.pilots[0] == kPilotYou ? "Starts at" : "Comes at", arrival);
         }
         else if (now.kind == kPointLand)
         {
             row(ui, y, "Arrival", arrival);
         }
-        else if (const int32_t by = ui.stepper("arrival", control(ui, y, high, "Arrival"), arrival); by != 0)
+        else
         {
-            // Ten seconds sooner or later: the speed there that gives it.
-            constexpr double kTen = 160.0;
-            const double wanted = (std::floor(arrivals[at] / kTen) + by) * kTen - leaves;
-            const double leg = legMetres(group.route[at - 1], now) * kUnits;
-            const auto speed = static_cast<int32_t>(std::lround(std::min(leg / std::max(wanted, 1.0), 30000.0)));
-            const int32_t before = now.speed;
-            now.speed = static_cast<int16_t>(by > 0 ? std::min(speed, before - 1) : std::max(speed, before + 1));
-            rules.holdPoint(group.record.type, now);
-            setPoint(document_, item.id, at, now, steps(item.id, point, 5));
+            const int32_t shown = secondsOfDay(static_cast<int64_t>(arrivals[at]));
+            const auto put = ui.clock("arrival", control(ui, y, high, "Arrival"), shown, true, 10);
+            int32_t by = put.by;
+            if (put.typed >= 0) // the nearer way round the day
+            {
+                constexpr int32_t kHalf = 12 * 60 * 60;
+                by = (put.typed - shown + 3 * kHalf) % (2 * kHalf) - kHalf;
+            }
+            if (by != 0)
+            {
+                // The speed there that gives it; the ten seconds of − and + are whole ones.
+                constexpr double kTen = 160.0;
+                const double to = put.typed < 0 && std::abs(by) == 10
+                                      ? (std::floor(arrivals[at] / kTen) + by / 10) * kTen
+                                      : arrivals[at] + 16.0 * by;
+                const double leg = legMetres(group.route[at - 1], now) * kUnits;
+                const auto speed =
+                    static_cast<int32_t>(std::lround(std::min(leg / std::max(to - leaves, 1.0), 30000.0)));
+                const int32_t before = now.speed;
+                now.speed = static_cast<int16_t>(by > 0 ? std::min(speed, before - 1) : std::max(speed, before + 1));
+                rules.holdPoint(group.record.type, now);
+                setPoint(document_, item.id, at, now, steps(item.id, point, 5));
+            }
         }
         y += high + 4.0f;
         ui.line(panel_.x + 20.0f, y, right - 2.0f);
@@ -1717,6 +1750,18 @@ void EditorPage::routeTab(ui::Ui& ui, const Item& item, const Group& group, floa
 bool EditorPage::canAdd() const
 {
     return !document_.readOnly() && !facts_.rules.aircraft.empty();
+}
+
+ItemId EditorPage::playerLater() const
+{
+    for (const FoundFault& found : checkMission(document_))
+    {
+        if (found.fault == MissionFault::PlayerLater)
+        {
+            return found.item;
+        }
+    }
+    return 0;
 }
 
 bool EditorPage::somebodyPlays() const
@@ -2108,6 +2153,45 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
             action.name = std::string(name_.data(), nameLength_) + ".MIS";
         }
         else if (button("cancel", 1, 2, "CANCEL", ButtonKind::Plain) || ui.back())
+        {
+            close();
+        }
+        break;
+    }
+    case Over::Later:
+    {
+        const Item* item = document_.find(playerLater());
+        if (item == nullptr)
+        {
+            close();
+            break;
+        }
+        if (first)
+        {
+            ui.focus("start-now");
+        }
+        const data::FlightGroupRecord record = groupOf(*item).record;
+        const int64_t begins = document_.head().clock;
+        const int64_t comes = begins + record.startTime;
+        head(record.startTime > 0 ? "You come only at " + clockText(comes, true) : "You come by chance only");
+        ui.longText("message", text,
+                    record.startTime > 0
+                        ? "The mission begins at " + clockText(begins, true) + ". Until you come the screen is black."
+                        : std::string("Your flight can come up to 4 minutes later, or not at all. Until you come the "
+                                      "screen is black."),
+                    17.0f, 26.0f);
+        if (button("start-now", 0, 3, "START WITH ME", ButtonKind::Go))
+        {
+            close();
+            beginWithFlight(document_, item->id, clockPut(comes, 0, -1));
+            action.what = EditorAction::What::Fly;
+        }
+        else if (button("wait-for-me", 1, 3, "FLY IT AS IT IS", ButtonKind::Plain))
+        {
+            close();
+            action.what = EditorAction::What::Fly;
+        }
+        else if (button("not-yet", 2, 3, "CANCEL", ButtonKind::Plain) || ui.back())
         {
             close();
         }

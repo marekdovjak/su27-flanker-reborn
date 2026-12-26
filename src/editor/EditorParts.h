@@ -42,6 +42,29 @@ inline std::string clockText(int64_t steps, bool seconds)
     return text.data();
 }
 
+inline constexpr int64_t kDaySteps = int64_t{24} * 60 * 60 * 16;
+
+// A clock's time of day in seconds, as ui::Ui::clock takes it.
+inline int32_t secondsOfDay(int64_t steps)
+{
+    return static_cast<int32_t>((steps % kDaySteps + kDaySteps) % kDaySteps / 16);
+}
+
+// The clock put sooner or later by `by` seconds, or at the time `typed` (-1: none): a time of day in steps.
+inline uint32_t clockPut(int64_t steps, int32_t by, int32_t typed)
+{
+    const int64_t to = typed >= 0 ? int64_t{16} * typed : steps + int64_t{16} * by;
+    return static_cast<uint32_t>((to % kDaySteps + kDaySteps) % kDaySteps);
+}
+
+// How long after `begins` a flight comes that is to be there at the time of day `typed` (seconds). Past midnight too,
+// but a time further than half a day behind the beginning is meant before it: at once.
+inline int32_t waitUntil(int64_t begins, int32_t typed)
+{
+    const int64_t wait = clockPut(int64_t{16} * typed - begins, 0, -1);
+    return wait > kDaySteps / 2 && typed < secondsOfDay(begins) ? 0 : static_cast<int32_t>(wait);
+}
+
 inline std::string kilometres(double metres)
 {
     std::array<char, 32> text{};

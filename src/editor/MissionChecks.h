@@ -20,6 +20,7 @@ enum class MissionFault : uint8_t
     StartPastRoute,  // the starting waypoint is not one of the route's
                      // Worth a word.
     OnePoint,        // a group with one point that is not on the ground alert: the original's editor drops it at a save
+    PlayerLater,     // the player's group comes after the mission begins, or by chance: nothing is seen until then
 };
 
 struct FoundFault

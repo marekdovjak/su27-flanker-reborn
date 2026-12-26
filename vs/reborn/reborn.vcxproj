@@ -152,8 +152,8 @@
     <ClCompile Include="..\..\src\app\FlightVideo.cpp" />
     <ClInclude Include="..\..\src\app\NetGame.h" />
     <ClCompile Include="..\..\src\app\NetGame.cpp" />
-    <ClInclude Include="..\..\src\app\HostNotice.h" />
-    <ClCompile Include="..\..\src\app\HostNotice.cpp" />
+    <ClInclude Include="..\..\src\app\FlightNotice.h" />
+    <ClCompile Include="..\..\src\app\FlightNotice.cpp" />
     <ClInclude Include="..\..\src\app\LastHost.h" />
     <ClCompile Include="..\..\src\app\LastHost.cpp" />
     <ClInclude Include="..\..\src\app\StartPlan.h" />

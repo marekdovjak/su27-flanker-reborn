@@ -7,11 +7,11 @@
 #include "app/Flight.h"
 #include "app/FlightAudio.h"
 #include "app/FlightGamepad.h"
+#include "app/FlightNotice.h"
 #include "app/FlightPictures.h"
 #include "app/FlightTouch.h"
 #include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
-#include "app/HostNotice.h"
 #include "app/ModernPictures.h"
 #include "app/NetGame.h"
 #include "app/NumpadByAlt.h"
@@ -623,11 +623,11 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         netGame.play(player);
         setup.network = &netGame.session();
     }
-    // Who is there, told to the host over the picture.
-    HostNotice notice;
+    // Words over the picture: who is there, told to the host; when the player's flight comes (below, once loaded).
+    FlightNotice notice;
     if (options.hosts)
     {
-        notice.start(netGame.session(), options.hiddenWindow);
+        notice.startHost(netGame.session(), options.hiddenWindow);
     }
     const bool inAir = setup.joined != nullptr ? startsInAir(setup.joined->group) : playerStartsInAir(files.bytes);
     // The controls for fingers (touch.md): a joystick of their own under a real one's readings.
@@ -694,6 +694,10 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         run.finish();
         return kExitFailed;
     }
+    if (!options.mission.empty() && !options.hosts && !netGame.joins())
+    {
+        notice.startMission(run.world(), options.hiddenWindow);
+    }
     if (netGame.joins() && !netGame.waitForFlight(goOn))
     {
         run.finish();
@@ -741,7 +745,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         render::modern::ModernRenderer& modern;
         GpuTimer& gpuTimer;
         FlightTouch& touch;
-        HostNotice& notice;
+        FlightNotice& notice;
         bool there = true;
 
         void giveBack()
@@ -1607,7 +1611,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 reportUs += platform::microseconds() - start;
             }
         }
-        notice.refresh(display.window, world, static_cast<uint32_t>(refreshUs / 1000));
+        notice.refresh(display.window, world, static_cast<uint32_t>(refreshUs / 1000), touch.on());
         notice.draw(width, height, touch.layout()); // under an open list of the controls
         touch.draw(width, height);
         if (gpuMeasured)
@@ -1743,7 +1747,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         std::string error;
         if (touch.on() || notice.on())
         {
-            // The window's whole picture with what lies over it (the controls, the host's notice), drawn once more.
+            // The window's whole picture with what lies over it (the controls, the notice), drawn once more.
             int32_t width = 0;
             int32_t height = 0;
             display.window.pixelSize(width, height);
@@ -1776,7 +1780,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             {
                 platform::log(("Wrote " + capture + ": the window's picture of step " +
                                std::to_string(pictures.step()) +
-                               (touch.on() ? " with the touch controls, " : " with the host's notice, ") +
+                               (touch.on() ? " with the touch controls, " : " with the notice, ") +
                                std::to_string(width) + " x " + std::to_string(height))
                                   .c_str());
             }

@@ -31,8 +31,8 @@ and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the s
 - `src/net/Session.h`, `src/net/Session.cpp` — the session: a joiner fed by the host, the items of the packets read and
   written, the clock, who leaves.
 - `src/net/PlayersNews.h`, `src/net/PlayersNews.cpp` — what the host is told of the others; `src/scene/Notice.h`,
-  `src/scene/Notice.cpp` — where the words lie and their shapes; `src/app/HostNotice.h`, `src/app/HostNotice.cpp` —
-  both in a window's flight.
+  `src/scene/Notice.cpp` — where the words lie and their shapes; `src/app/FlightNotice.h`, `src/app/FlightNotice.cpp`
+  — both in a window's flight.
 - `src/net/ObjectStates.h`, `src/net/ObjectStates.cpp` — an object's state into bytes and back, a new object from one.
 - `src/sim/NetworkGame.h` — what the world tells and asks (the session is it); `src/sim/RemoteAircraft.h`,
   `src/sim/RemoteAircraft.cpp` — another computer's aircraft.

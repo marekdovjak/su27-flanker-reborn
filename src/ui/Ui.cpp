@@ -13,7 +13,8 @@ constexpr float kBarWide = 14.0f;     // where the mouse takes a list's bar
 constexpr uint64_t kTwice = 450;      // ms between the two presses of a row
 constexpr uint64_t kRepeatFrom = 400; // ms a number's button is held before it goes on
 constexpr uint64_t kRepeatEach = 70;
-constexpr float kNotch = 72.0f; // points a notch of the wheel scrolls
+constexpr uint64_t kRepeatHours = 160; // a day has only 24
+constexpr float kNotch = 72.0f;        // points a notch of the wheel scrolls
 
 float least(float a, float b)
 {
@@ -414,10 +415,8 @@ bool Ui::slider(std::string_view name, const Box& box, float& value, float step)
     return value != before;
 }
 
-int32_t Ui::stepper(std::string_view name, const Box& box, std::string_view text, float size)
+int32_t Ui::ends(Id id, const Box& box, bool usable, uint64_t each)
 {
-    const Id id = idOf(name);
-    const bool usable = add(id, box, true);
     const Box minus{box.x, box.y, box.h, box.h};
     const Box plus{box.right() - box.h, box.y, box.h, box.h};
     int32_t by = 0;
@@ -439,7 +438,9 @@ int32_t Ui::stepper(std::string_view name, const Box& box, std::string_view text
         if (held_ == id && input_.kind != Input::Kind::Up && (over(minus) || over(plus)))
         {
             moving_ = true;
-            if (now_ >= heldSince_ + kRepeatFrom && now_ >= repeated_ + kRepeatEach)
+            const uint64_t held = now_ - heldSince_;
+            const uint64_t pause = each != 0 ? each : held < 1500 ? kRepeatEach : held < 3000 ? kRepeatEach / 2 : 14;
+            if (held >= kRepeatFrom && now_ >= repeated_ + pause)
             {
                 repeated_ = now_;
                 by = over(minus) ? -1 : 1;
@@ -454,10 +455,171 @@ int32_t Ui::stepper(std::string_view name, const Box& box, std::string_view text
     const float middle = box.y + box.h / 2.0f;
     canvas_.text(minus.x + minus.w / 2.0f, middle + 8.0f, "\u2212", 24.0f, kLight, Weight::Regular, Align::Middle);
     canvas_.text(plus.x + plus.w / 2.0f, middle + 8.0f, "+", 24.0f, kLight, Weight::Regular, Align::Middle);
-    label(box.x + box.w / 2.0f, middle + size * 0.35f, text, size, Weight::Strong, 1.0f, Align::Middle,
-          box.w - 2.0f * box.h - 8.0f);
     ring(id, box, 9.0f);
     return by;
+}
+
+int32_t Ui::stepper(std::string_view name, const Box& box, std::string_view text, float size)
+{
+    const Id id = idOf(name);
+    const int32_t by = ends(id, box, add(id, box, true), 0);
+    label(box.x + box.w / 2.0f, box.y + box.h / 2.0f + size * 0.35f, text, size, Weight::Strong, 1.0f, Align::Middle,
+          box.w - 2.0f * box.h - 8.0f);
+    return by;
+}
+
+Ui::ClockResult Ui::clock(std::string_view name, const Box& box, int32_t now, bool seconds, int32_t usual, float size)
+{
+    using Kind = Input::Kind;
+    constexpr std::array<int32_t, 3> kEach{3600, 60, 1};
+    constexpr std::array<int32_t, 3> kMany{24, 60, 60};
+    const Id id = idOf(name);
+    const bool usable = add(id, box, true);
+    const size_t parts = seconds ? 3 : 2;
+    const float from = box.x + box.h;
+    const float each = (box.w - 2.0f * box.h) / static_cast<float>(parts);
+    const auto inHand = [&] { return clock_.id == id && clock_.part < parts; };
+    ClockResult result;
+    int32_t time = now;
+    const auto write = [&](int32_t value)
+    {
+        time += (value - time / kEach[clock_.part] % kMany[clock_.part]) * kEach[clock_.part];
+        result.typed = time;
+        clock_.digit = -1;
+    };
+    // A digit alone is a number too, once the person goes on.
+    const auto finish = [&]
+    {
+        const bool alone = inHand() && clock_.digit >= 0;
+        if (alone)
+        {
+            write(clock_.digit);
+        }
+        return alone;
+    };
+    const auto next = [&] { clock_.part = clock_.part + 1 < parts ? clock_.part + 1 : clock_.part; };
+
+    if (usable && clock_.id == id && (focus_ != id || (input_.kind == Kind::Down && !over(box))))
+    {
+        finish();
+        clock_ = {};
+    }
+    const bool enter = usable && !used_ && focus_ == id && input_.kind == Kind::Press;
+    const bool down = usable && !used_ && input_.kind == Kind::Down && over(box);
+    const int32_t turned = ends(id, box, usable, inHand() && clock_.part == 0 ? kRepeatHours : 0);
+    if (down)
+    {
+        finish();
+        const float in = (x_ - from) / each;
+        if (in >= 0.0f && in < static_cast<float>(parts))
+        {
+            clock_ = {id, static_cast<size_t>(in), -1};
+        }
+        else if (clock_.id != id)
+        {
+            clock_ = {id, kNone, -1};
+        }
+    }
+    else if (enter)
+    {
+        const bool alone = finish();
+        if (!inHand())
+        {
+            clock_ = {id, 0, -1};
+        }
+        else if (alone || clock_.part + 1 < parts)
+        {
+            next();
+        }
+        else
+        {
+            clock_ = {};
+        }
+    }
+    else if (turned != 0 && !finish())
+    {
+        result.by = turned * (inHand() ? kEach[clock_.part] : usual);
+    }
+    else if (usable && !used_ && focus_ == id)
+    {
+        if (input_.kind == Kind::Text)
+        {
+            used_ = true;
+            clock_ = inHand() ? clock_ : decltype(clock_){id, 0, -1};
+            for (const char c : input_.text)
+            {
+                const int32_t digit = c - '0';
+                if (digit < 0 || digit > 9)
+                {
+                    if (finish()) // a colon after a single digit
+                    {
+                        next();
+                    }
+                }
+                else if (clock_.digit < 0 && 10 * digit < kMany[clock_.part])
+                {
+                    clock_.digit = digit;
+                }
+                else if (const int32_t both = 10 * (clock_.digit < 0 ? 0 : clock_.digit) + digit;
+                         both < kMany[clock_.part])
+                {
+                    write(both);
+                    next();
+                }
+            }
+        }
+        else if (inHand() && (input_.kind == Kind::Erase || input_.kind == Kind::Delete))
+        {
+            used_ = true;
+            clock_.digit = -1;
+        }
+        else if (inHand() && input_.kind == Kind::Back)
+        {
+            used_ = true;
+            clock_ = {};
+        }
+    }
+
+    const float two = textWidth("00", size, Weight::Strong);
+    const float colon = textWidth(":", size, Weight::Strong) + 2.0f;
+    const float middle = box.y + box.h / 2.0f;
+    float x = box.x + box.w / 2.0f - (two * static_cast<float>(parts) + colon * static_cast<float>(parts - 1)) / 2.0f;
+    std::array<char, 8> words{};
+    for (size_t i = 0; i < parts; ++i)
+    {
+        const int32_t value = time / kEach[i] % kMany[i];
+        const bool taken = usable && focus_ == id && inHand() && clock_.part == i;
+        const bool begun = taken && clock_.digit >= 0;
+        char* text = &words[i * 3];
+        text[0] = static_cast<char>('0' + (begun ? clock_.digit : value / 10));
+        text[1] = begun ? '_' : static_cast<char>('0' + value % 10);
+        const float at = from + each * static_cast<float>(i);
+        const bool under = usable && !finger_ && over({at, box.y, each, box.h});
+        if (taken || under)
+        {
+            canvas_.box({x - 4.0f, middle - size * 0.75f, two + 8.0f, size * 1.5f},
+                        taken ? kGreen.with(0.9f) : kLight.with(0.12f), 5.0f);
+        }
+        const float line = middle + size * 0.35f;
+        canvas_.text(x + two / 2.0f, line, {text, 2}, size, kLight, Weight::Strong, Align::Middle);
+        x += two;
+        if (i + 1 < parts)
+        {
+            text[2] = ':';
+            canvas_.text(x + colon / 2.0f, line, ":", size, kLight, Weight::Strong, Align::Middle);
+            x += colon;
+        }
+    }
+    say({words.data(), parts * 3 - 1});
+    if (usable && focus_ == id && inHand() && !finger_)
+    {
+        typing_ = true;
+        typingLines_ = false;
+        typedInto_ = id;
+        typingBox_ = box;
+        typingCaret_ = box.w / 2.0f;
+    }
+    return result;
 }
 
 bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size_t& length, std::string_view empty,

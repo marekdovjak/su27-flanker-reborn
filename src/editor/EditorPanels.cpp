@@ -26,7 +26,6 @@ using ui::Weight;
 namespace
 {
 constexpr uint32_t kMinute = 16 * 60; // in steps
-constexpr uint32_t kDay = 24 * 60 * kMinute;
 constexpr std::array<const char*, 4> kToughness{"Normal", "Good", "High", "Highest"};
 
 // What a failure's list offers: at a time, or at some time until then; minutes.
@@ -392,14 +391,11 @@ void EditorPage::rulesSheet(ui::Ui& ui, float y)
     constexpr float kLong = 200.0f;
     const float high = sheetRow(ui, y, 9);
     data::MissionHeadRecord head = document_.head();
-    if (const int32_t by =
-            ui.stepper("clock", control(ui, y, high, "Time of day", kWords), clockText(head.clock, false));
-        by != 0)
+    const auto put =
+        ui.clock("clock", control(ui, y, high, "Time of day", kWords), secondsOfDay(head.clock), false, 600);
+    if (put.by != 0 || put.typed >= 0)
     {
-        constexpr uint32_t kStep = 10 * kMinute;
-        const uint32_t now = head.clock % kDay;
-        head.clock =
-            by > 0 ? (now / kStep + 1) * kStep % kDay : ((now + kStep - 1) / kStep * kStep + kDay - kStep) % kDay;
+        head.clock = clockPut(head.clock, put.by, put.typed);
         setHead(document_, head, steps(0, -1, 11));
     }
     y += high;

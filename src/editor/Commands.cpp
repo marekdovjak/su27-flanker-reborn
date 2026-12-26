@@ -12,6 +12,7 @@ namespace
 using data::MissionRecordType;
 
 constexpr uint8_t kPlayer = 4;       // a pilot byte: the player
+constexpr uint8_t kByChance = 0x40;  // a flight group's flag
 constexpr uint8_t kHighestSkill = 3; // a computer's pilot
 
 // The x and z of a record with a place, by its type.
@@ -620,6 +621,45 @@ bool setSystemFailure(MissionDocument& document, uint16_t system, const std::opt
         command.insert(after != 0 ? after : document.items().size(), static_cast<int16_t>(MissionRecordType::Failure),
                        bytesOf(*failure));
     }
+    return true;
+}
+
+bool beginWithFlight(MissionDocument& document, ItemId id, uint32_t clock, uint32_t joins)
+{
+    const Item* flown = groupItem(document, id);
+    if (flown == nullptr || document.readOnly())
+    {
+        return false;
+    }
+    const int32_t waited = std::max(groupOf(*flown).record.startTime, 0);
+    Command command(document, CommandKind::ChangeMission, joins);
+    for (const Item& item : document.items())
+    {
+        if (item.is(MissionRecordType::FlightGroup))
+        {
+            Group group = groupOf(item);
+            const data::FlightGroupRecord before = group.record;
+            group.record.startTime = item.id == id ? 0 : std::max(before.startTime - waited, 0);
+            group.record.flags = static_cast<uint8_t>(item.id == id ? before.flags & ~kByChance : before.flags);
+            if (group.record.startTime != before.startTime || group.record.flags != before.flags)
+            {
+                command.replace(item.id, bytesOf(group));
+            }
+        }
+        else if (item.is(MissionRecordType::Failure) && waited != 0)
+        {
+            auto failure = item.as<data::FailureRecord>();
+            if (failure.time != 0) // 0: at a random time, counted from the beginning
+            {
+                const auto wait = static_cast<uint32_t>(waited);
+                failure.time = failure.time > wait ? failure.time - wait : 1;
+                command.replace(item.id, bytesOf(failure));
+            }
+        }
+    }
+    data::MissionHeadRecord head = document.head();
+    head.clock = clock;
+    command.setHead(head);
     return true;
 }
 

@@ -47,6 +47,9 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   file written as it goes (`--record`); the flight without a window, `sim`'s headless run (`sim.md` "A flight run
   headless").
 - `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
+- `src/app/FlightNotice.h`, `src/app/FlightNotice.cpp` — a line of words over its picture; `src/scene/LateFlight.h`,
+  `src/scene/LateFlight.cpp` — those of a flight that comes later (below), `tests/unit/scene/LateFlightTests.cpp` and
+  `app-window-late` their tests.
 - `src/app/NumpadByAlt.h`, `src/app/NumpadByAlt.cpp` — the numpad's keys on a keyboard without one ("The numpad by
   Alt"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
 - `src/app/Seconds.h`, `src/app/Seconds.cpp` — the seconds of the command line and `--press`, read;
@@ -733,6 +736,16 @@ What it shows: the views of `scene.md` (F1 the cockpit with its picture and the 
 the status line; the numpad turns them); the objects of the world (`render-classic.md`). With nothing to follow (the
 player's aircraft destroyed and nothing else in the world) the view draws nothing: the world stays black, and only
 Ctrl+Q (the player may no longer command: Escape does nothing) or closing the window ends the flight.
+
+### A flight that comes later
+
+A mission can have the player's flight come after it begins, or by chance (one in eight does not come at all). Until
+then the view has nothing to follow and the world stays black, as in the original, and the player may not command:
+Escape does nothing. In a flight in the window a line over the picture says so, in every renderer: "Your flight comes at
+13:28:00. Ctrl+A: faster, Ctrl+Q: end" (with the touch controls without the keys), or "Your flight does not come"; the
+log has it too. It is gone once the aircraft is there. `scene::LateFlight` reads the player's group among the world's
+events and changes nothing; a track played and a network game have no such line. It lies and is drawn as the host's
+(`network.md` "Who is there"); `--capture` then takes the window's whole picture.
 
 ### The flight's video
 

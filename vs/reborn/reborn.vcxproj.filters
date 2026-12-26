@@ -198,10 +198,10 @@
     <ClCompile Include="..\..\src\app\NetGame.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\src\app\HostNotice.h">
+    <ClInclude Include="..\..\src\app\FlightNotice.h">
       <Filter>src\app</Filter>
     </ClInclude>
-    <ClCompile Include="..\..\src\app\HostNotice.cpp">
+    <ClCompile Include="..\..\src\app\FlightNotice.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\app\LastHost.h">

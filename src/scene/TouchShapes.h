@@ -1,5 +1,5 @@
 // The boxes and the words drawn over a picture, into the shapes the painter takes (.claude/docs/touch.md "The
-// picture"): the touch controls' and the notices' ("The host's notice", network.md).
+// picture"): the touch controls' and the notices' (network.md "Who is there", app.md "A flight that comes later").
 #pragma once
 
 #include "scene/TouchControls.h"
@@ -38,7 +38,7 @@ public:
     // A text about (x, y), its capitals `high` units, made smaller to fit `most` pixels (0: any width).
     void text(std::string_view words, double x, double y, double high, double most, const TouchColour& colour)
     {
-        std::array<TouchStroke, 160> strokes{};
+        std::array<TouchStroke, 320> strokes{}; // the longest words are a notice's (LateFlight.cpp)
         const size_t count = touchText(words, strokes);
         double size = high * unit_;
         const double wide = static_cast<double>(touchTextWidth(words)) * size;

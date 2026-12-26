@@ -135,6 +135,7 @@ private:
         Which,
         Pick,
         Briefing,
+        Later, // the player's flight comes later than the mission begins
     };
     // What a tap on the map does.
     enum class Mode : uint8_t
@@ -268,6 +269,7 @@ private:
     float row(ui::Ui& ui, float y, std::string_view name, std::string_view value);
     void statusLine(ui::Ui& ui);
     void overPage(ui::Ui& ui, EditorAction& action);
+    ItemId playerLater() const; // the player's flight when it is not there from the beginning, else 0
     void mapInput(ui::Ui& ui);
     void tap(double x, double y);
     void showMission();

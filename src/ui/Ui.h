@@ -175,8 +175,17 @@ public:
     bool toggle(std::string_view name, const Box& box, bool& on);
     // 0..1 along the box, in steps of `step` (keys go by them too).
     bool slider(std::string_view name, const Box& box, float& value, float step);
-    // A number's text between − and +: -1 or 1 pressed, 0 nothing. Held down it goes on.
+    // A number's text between − and +: -1 or 1 pressed, 0 nothing. Held down it goes on, faster and faster.
     int32_t stepper(std::string_view name, const Box& box, std::string_view text, float size = 17.0f);
+    // A time of day between − and +. Its hours, minutes and seconds are taken in hand by a press or by Enter: − and +
+    // go by that one, digits write it and go on to the next. With none in hand − and + go by `usual` seconds.
+    struct ClockResult
+    {
+        int32_t by = 0;     // seconds later (sooner: below 0)
+        int32_t typed = -1; // the time written, in seconds of the day; -1: none
+    };
+    ClockResult clock(std::string_view name, const Box& box, int32_t now, bool seconds, int32_t usual,
+                      float size = 17.0f);
     // One line of typed text in `text` (`length` bytes of it in use); true when it changed.
     bool field(std::string_view name, const Box& box, std::span<char> text, size_t& length, std::string_view empty,
                float size = 17.0f);
@@ -279,6 +288,9 @@ private:
     // Pressed and let go on it, or by the keys.
     bool pressed(Id id, const Box& box);
     bool over(const Box& box) const;
+    // − and + at the ends of a number's box, and the box: -1 or 1 when one is pressed or goes on held. `each`: the
+    // milliseconds between two, 0: fewer and fewer.
+    int32_t ends(Id id, const Box& box, bool usable, uint64_t each);
     void ring(Id id, const Box& box, float radius);
     void say(std::string_view text);
     Scroll& scrollOf(Id id);
@@ -341,6 +353,14 @@ private:
         size_t* chosen = nullptr;
         ListResult result;
     } list_;
+
+    // The time in hand.
+    struct
+    {
+        Id id = 0;
+        size_t part = kNone; // the hours, the minutes, the seconds
+        int32_t digit = -1;  // the first digit of two
+    } clock_;
 
     // The field typed into.
     size_t caret_ = 0;

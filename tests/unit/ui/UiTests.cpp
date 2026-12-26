@@ -250,6 +250,163 @@ TEST_CASE("ui: one of several, a switch, a slider, a number")
     CHECK_FALSE(page.ui->moving());
 }
 
+TEST_CASE("ui: a number held down goes on faster and faster")
+{
+    int number = 0;
+    Page page([&](Ui& ui) { number += ui.stepper("wind", {100, 280, 200, 48}, "5"); });
+    std::array<int, 3> after{};
+    page.point(Kind::Down, 280, 300);
+    for (int second = 0; second < 6; ++second)
+    {
+        const int before = number;
+        for (int i = 0; i < 60; ++i)
+        {
+            page.now += 17;
+            page.send({});
+        }
+        after[static_cast<size_t>(second) / 2] = number - before;
+    }
+    page.point(Kind::Up, 280, 300);
+    CHECK(after[0] >= 12);
+    CHECK(after[1] >= 25);
+    CHECK(after[2] >= 58); // at every picture
+}
+
+TEST_CASE("ui: a time of day: its parts pressed, turned, written, by Enter")
+{
+    int32_t time = 12 * 3600;
+    int changes = 0;
+    bool seconds = true;
+    int back = 0;
+    Page page(
+        [&](Ui& ui)
+        {
+            // The ends 48 wide, each part 50 of the middle.
+            const Ui::ClockResult put = ui.clock("comes", {100, 100, 246, 48}, time, seconds, 60);
+            CHECK((put.by == 0 || put.typed < 0));
+            changes += put.by != 0 || put.typed >= 0 ? 1 : 0;
+            time = put.typed >= 0 ? put.typed : (time + put.by + 86400) % 86400;
+            ui.button("fly", {100, 200, 300, 48}, "FLY");
+            back += ui.back() ? 1 : 0;
+        });
+    const auto at = [](int32_t hour, int32_t minute, int32_t second) { return hour * 3600 + minute * 60 + second; };
+    const auto tap = [&page](float x) { page.press(x, 120); };
+    constexpr float kMinus = 120;
+    constexpr float kHours = 170;
+    constexpr float kMinutes = 222;
+    constexpr float kSeconds = 272;
+    constexpr float kPlus = 330;
+    CHECK(page.ui->spoken() == "12:00:00\nFLY\n");
+
+    // None in hand: the usual step. Then each by its own.
+    tap(kPlus);
+    CHECK(time == at(12, 1, 0));
+    Box place;
+    float caret = 0.0f;
+    CHECK_FALSE(page.ui->typing(place, caret)); // the page's own keys stay
+    tap(kHours);
+    CHECK(changes == 1);
+    CHECK(page.ui->typing(place, caret));
+    tap(kPlus);
+    tap(kPlus);
+    CHECK(time == at(14, 1, 0));
+    tap(kSeconds);
+    tap(kMinus);
+    CHECK(time == at(14, 0, 59));
+    tap(kMinutes);
+    tap(kMinus);
+    tap(kMinus);
+    CHECK(time == at(13, 58, 59));
+    page.go(Direction::Right);
+    CHECK(time == at(13, 59, 59));
+
+    // Written: the hours, then it goes on by itself.
+    tap(kHours);
+    page.type("2");
+    CHECK(time == at(13, 59, 59)); // not yet
+    page.send({});
+    CHECK(page.ui->spoken() == "2_:59:59\nFLY\n");
+    page.type("0");
+    CHECK(time == at(20, 59, 59));
+    page.type("15");
+    CHECK(time == at(20, 15, 59));
+    page.type("00");
+    CHECK(time == at(20, 15, 0));
+    tap(kHours);
+    page.type("6:05:07"); // no hour begins with 6
+    CHECK(time == at(6, 5, 7));
+    tap(kHours);
+    page.type("1:2:3");
+    page.send(Kind::Press); // the 3 alone
+    CHECK(time == at(1, 2, 3));
+    tap(kHours);
+    page.type("29"); // there is no such hour
+    CHECK(time == at(1, 2, 3));
+    page.send(Kind::Erase);
+    page.type("23");
+    CHECK(time == at(23, 2, 3));
+
+    // One digit and away: it counts, once.
+    tap(kHours);
+    page.type("1");
+    const int before = changes;
+    page.press(200, 220);
+    CHECK(time == at(1, 2, 3));
+    CHECK(changes == before + 1);
+    CHECK_FALSE(page.ui->typing(place, caret));
+    page.type("5");
+    CHECK(changes == before + 1);
+
+    // Escape lets the part go, then it is the page's.
+    tap(kMinutes);
+    page.send(Kind::Back);
+    CHECK(back == 0);
+    CHECK_FALSE(page.ui->typing(place, caret));
+    page.send(Kind::Back);
+    CHECK(back == 1);
+
+    // By the keys alone: Enter takes the hours, the minutes, the seconds, none.
+    page.ui->focus("comes");
+    page.send(Kind::Press);
+    page.go(Direction::Left);
+    CHECK(time == at(0, 2, 3));
+    page.send(Kind::Press);
+    page.send(Kind::Press);
+    page.go(Direction::Right);
+    CHECK(time == at(0, 2, 4));
+    page.send(Kind::Press);
+    page.go(Direction::Right);
+    CHECK(time == at(0, 3, 4));
+
+    // A finger takes a part without the system's keyboard.
+    page.finger = true;
+    tap(kHours);
+    CHECK_FALSE(page.ui->typing(place, caret));
+    tap(kPlus);
+    CHECK(time == at(1, 3, 4));
+
+    // Without seconds two parts of 75.
+    seconds = false;
+    tap(250);
+    tap(kPlus);
+    CHECK(time == at(1, 4, 4));
+    page.send({});
+    CHECK(page.ui->spoken() == "01:04\nFLY\n");
+
+    // Eight hours by the minutes, held: well under a quarter of a minute.
+    page.press(200, 220);
+    time = at(12, 0, 0);
+    const uint64_t from = page.now;
+    page.point(Kind::Down, kPlus, 120);
+    while (time < at(20, 0, 0) && page.now < from + 60000)
+    {
+        page.now += 17;
+        page.send({});
+    }
+    CHECK(page.now - from < 12000);
+    page.point(Kind::Up, kPlus, 120);
+}
+
 TEST_CASE("ui: a field let go when the system's keyboard was closed")
 {
     std::array<char, 16> text{};
