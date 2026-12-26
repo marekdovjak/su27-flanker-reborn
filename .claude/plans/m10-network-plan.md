@@ -52,8 +52,15 @@ _Last updated: 2026-12-26_
 8. **With the original**: it as the host and as the joiner, on one computer, the missions made for two. *Check*: both
    see each other at the same places over a minute; a hit both ways.
 9. **The recorded network game** played (`F=12`). *Check*: a game of step 5 recorded and played: the same states.
-10. **Marek**: Windows with the Mac, then the iPad or the iPhone at home. The system's question about the network
-    on Apple's devices (`Info.plist`) belongs here.
+10. **Marek**, by hand (nobody has flown it with a stick or fingers yet):
+    1. Windows hosts: `reborn.exe`, "Host a game", `NC_A2A1.MIS` (together). The first window shows the address for
+       the others; Windows asks about the network once for each new program: allow it.
+    2. The Mac joins: "Join", that address. Both see each other's aircraft, its gear and its shots; F2 looks at it.
+    3. Against each other: `NO_A2A6.MIS`; a hit and a fall must be the same on both screens.
+    4. The window put behind another for a while: that aircraft flies on at the other player.
+    5. Then the iPad or the iPhone joins (signed again with this program; iOS asks about the local network: allow
+       it), and once it hosts.
+    6. The host leaves: the flight ends at the other with a message.
 
 ## Done when
 

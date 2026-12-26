@@ -324,7 +324,11 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    or a finger): "Fly alone" (Enter), "Host a game" (H), "Join" at an address typed there (the digits, the point, a
    colon and a port by the keyboard; Enter with an address), "Quit" (Escape; none on the iPad and the iPhone). It shows
    this computer's address for the others and offers the one joined last (`last-host.txt` in the user's folder). Simple
-   on purpose: M9's start menu replaces it.
+   on purpose: M9's start menu replaces it. **What a menu calls instead**: nothing of the screen. A flight in the
+   window is a network game by its options alone: `Options::hosts` with `mission` (the file), or `Options::join`
+   ("address" or "address:port") without one; `callsign` and `netAddress` as from the command line. The flight opens
+   `NetGame`, waits for the host (up to 30 s, no window yet) and returns `kExitFailed` with the reason logged last. The
+   own address to show: `platform::ownAddresses`.
 4. **The flights**: a file dialog for a mission or a track (`*.mis`, `*.trk`, any case; a hosted game: a mission), shown
    first in the game's `MISSION` folder, later where the last one was chosen (within this run). The extension says flown
    or played; then "A flight in the window" with the command line's options. After it the dialog comes again; cancelled,
