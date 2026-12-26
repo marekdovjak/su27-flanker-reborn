@@ -31,6 +31,9 @@ public:
     {
         return smoothMade_;
     }
+    // The context is a new, empty one: GL's functions loaded again and the renderers there were made again (the
+    // presenter when `withPresenter`). What others made in GL is given back before. False logged.
+    bool renew(bool withPresenter);
     // The renderers given back, the window kept (its context current).
     void dropRenderers();
     // The renderers, the window, the video.
@@ -45,6 +48,7 @@ public:
     render::classic::SmoothRenderer smooth;
 
 private:
+    bool loadGl();
     bool makePresenter();
 
     bool video_ = false;

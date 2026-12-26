@@ -37,6 +37,11 @@ public:
     // The scene and what it made in GL given back (the context current). The next start loads it again.
     void stop();
 
+    // The context is a new, empty one: what the scene had in GL given back, then made again. The menu's own things of
+    // GL lie between the two.
+    void dropGl();
+    void makeGl(const render::gl::Functions& gl);
+
     // Its mission runs on by the wall clock's ms; true: there is another picture to show, at most about 30 a second.
     bool refresh(const render::gl::Functions& gl, uint64_t now);
     // How much of it is seen over the calm background, 0 to 1: 0 while it is not loaded, then it comes in.
@@ -54,6 +59,7 @@ private:
     struct Parts;
     void load(const Options& options, std::optional<int> minute);
     void take(const render::gl::Functions& gl, uint64_t now);
+    bool makeModern(const render::gl::Functions& gl, Scene& scene);
     void giveUp(const char* why);
 
     std::unique_ptr<Parts> parts_;

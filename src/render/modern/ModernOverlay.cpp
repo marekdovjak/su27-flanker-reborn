@@ -389,6 +389,7 @@ bool ModernOverlay::create(const Functions& functions, char* log, size_t logSize
         canvasDrawn_ = new uint8_t[kMaxPicturePixels];
     }
     cellCount_ = 0;
+    frame_ = 0; // the palette's texture is filled at the first list
     shelfX_ = shelfY_ = shelfHeight_ = 0;
     return true;
 }
