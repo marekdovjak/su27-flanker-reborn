@@ -33,13 +33,14 @@ int32_t distanceBetween(const SimObject& a, const SimObject& b)
     const Vector3i offset = core::fixed::sub(a.pose.position, b.pose.position);
     return approxLength3(offset.x, offset.y, offset.z);
 }
-
-// This computer's AI aircraft of an object, null for any other (another player's too).
-AiAircraft* aiAircraft(World& world, SimObject* object)
-{
-    return asAircraft(object) != nullptr ? world.asAiAircraft(object) : nullptr;
-}
 } // namespace
+
+AiAircraft* aiAircraft(const World& world, SimObject* object)
+{
+    Aircraft* const aircraft = asAircraft(object);
+    const bool other = aircraft == nullptr || aircraft == &world.player || aircraft->remoteAircraft() != nullptr;
+    return other ? nullptr : static_cast<AiAircraft*>(aircraft);
+}
 
 bool Aircraft::isEnemyInTheAir(const SimObject& object) const
 {

@@ -343,4 +343,7 @@ struct AiStore
     size_t count = 0;
 };
 
+// This computer's AI aircraft that an object is, null for any other: the player's, another computer's (a network game).
+AiAircraft* aiAircraft(const World& world, SimObject* object);
+
 } // namespace reborn::sim

@@ -1196,32 +1196,33 @@ void Session::sendContacts()
 
 void Session::feed(uint8_t player)
 {
-    const auto done = [&] { return transport_.waiting(player) == 0; };
-    if (feeds_[player] == Feed::Hello)
+    Feed& state = feeds_[slotOf(player)];
+    const auto done = [this, player] { return transport_.waiting(player) == 0; };
+    if (state == Feed::Hello)
     {
         feedHead(player);
-        feeds_[player] = Feed::Head;
+        state = Feed::Head;
     }
-    if (feeds_[player] == Feed::Head && done())
+    if (state == Feed::Head && done())
     {
         Outgoing out;
         control(out, player, true, ControlKind::MissionStarts);
         send(out, player, true);
-        feeds_[player] = Feed::Start;
+        state = Feed::Start;
     }
-    if (feeds_[player] == Feed::Start && done())
+    if (state == Feed::Start && done())
     {
         feedObjects(player);
-        feeds_[player] = Feed::Objects;
+        state = Feed::Objects;
     }
-    if (feeds_[player] == Feed::Objects && done())
+    if (state == Feed::Objects && done())
     {
         Outgoing out;
         control(out, player, true, ControlKind::Clock).put<uint32_t>(simMs());
         control(out, player, true, ControlKind::Running);
         send(out, player, true);
         contactsAt_ = {world_->clock + kFirstContacts, world_->clock + kFirstContacts + kSecondContacts};
-        feeds_[player] = Feed::Fed;
+        state = Feed::Fed;
     }
 }
 

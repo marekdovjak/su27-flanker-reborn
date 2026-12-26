@@ -393,7 +393,7 @@ TEST_CASE("net (game): a player joins the host, each sees the other where it is"
         CHECK(f.guestLoaded);
         CHECK(f.guest.session->ownPlayer() == 1);
         CHECK(f.guest.world->playerPlaced);
-        CHECK(f.guest.world->head.stamp == f.host.world->head.stamp);
+        CHECK(uint32_t{f.guest.world->head.stamp} == uint32_t{f.host.world->head.stamp}); // (packed)
 
         f.run(10000);
         CHECK(f.hostEnd == sim::FrameEnd::Going);
