@@ -2,6 +2,7 @@
 
 #include "core/X86.h"
 #include "sim/DebriefingLog.h"
+#include "sim/NetworkGame.h"
 
 namespace reborn::sim
 {
@@ -19,7 +20,7 @@ size_t ObjectList::bucketOf(uint16_t id)
     return static_cast<size_t>(x86::add(x86::sar(value, 8), value)) & (kBuckets - 1);
 }
 
-void ObjectList::add(SimObject& object)
+void ObjectList::link(SimObject& object, uint16_t id)
 {
     object.flags |= kObjectAlive;
     // (A ground object's map cell entry is made before: addGroundObject, sim/GroundObjects.h.)
@@ -34,14 +35,37 @@ void ObjectList::add(SimObject& object)
         head_ = &object;
     }
     ++added_;
-    lastId_ = static_cast<uint16_t>(((lastId_ + idStep_) & kIdNumberMask) | ownIdBase_);
-    const size_t bucket = bucketOf(lastId_);
+    const size_t bucket = bucketOf(id);
     object.idNext_ = buckets_[bucket];
     buckets_[bucket] = &object;
-    object.id = lastId_;
+    object.id = id;
     if (debriefing_ != nullptr)
     {
         debriefing_->added(object);
+    }
+}
+
+void ObjectList::add(SimObject& object)
+{
+    lastId_ = static_cast<uint16_t>(((lastId_ + idStep_) & kIdNumberMask) | ownIdBase_);
+    link(object, lastId_);
+    if (network_ != nullptr && object.changed != 0 && network_->on())
+    {
+        network_->objectAdded(object);
+    }
+}
+
+void ObjectList::addWithId(SimObject& object, uint16_t id)
+{
+    link(object, id);
+}
+
+void ObjectList::removeIfDead(SimObject& object)
+{
+    object.flags &= ~uint32_t{kObjectNotRemovable};
+    if ((object.flags & kObjectAlive) == 0)
+    {
+        remove(object);
     }
 }
 
@@ -76,6 +100,10 @@ void ObjectList::remove(SimObject& object)
     object.flags &= ~(kObjectAlive | kObjectLowBits);
     unlinkFrom(head_, object);
     unlinkFrom(stillHead_, object);
+    if (network_ != nullptr && (object.flags & kObjectSent) != 0 && network_->on())
+    {
+        network_->objectRemoved(object);
+    }
     SimObject** link = &buckets_[bucketOf(object.id)];
     while (*link != nullptr && *link != &object)
     {
@@ -117,6 +145,17 @@ void MessageQueue::clear()
 }
 
 void MessageQueue::send(const Message& message)
+{
+    if (network_ != nullptr && message.to != 0 && message.to != kEveryObject && network_->running() &&
+        (message.to >> 12) != network_->ownPlayer())
+    {
+        network_->sendMessage(message);
+        return;
+    }
+    queue(message);
+}
+
+void MessageQueue::queue(const Message& message)
 {
     if (count_ == kCapacity)
     {

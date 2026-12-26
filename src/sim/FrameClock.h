@@ -1,7 +1,8 @@
 // The flight's time as the original keeps it beside the simulation: the milliseconds each picture moves it by, the
 // world's steps and the flight-model sub-steps' part they reach, and the pictures' pacing that makes each picture's
 // advance (the period by levels, a late picture's lateness, the speed, the pause, fast time). The simulation's steps
-// never read it: a picture's advance is the clock's input (.claude/docs/sim.md "The time loop", architecture.md "Time").
+// never read it: a picture's advance is the clock's input (.claude/docs/sim.md "The time loop", architecture.md
+// "Time").
 #pragma once
 
 #include "core/Types.h"
@@ -19,7 +20,7 @@ public:
     static constexpr int32_t kResumeLevel = 5;
     static constexpr int32_t kAccelerateBelowLevel = 15;
     static constexpr uint16_t kAccelerateBelowSpeed = 0x80;
-    static constexpr int32_t kMaxLateness = 1000; // ms a late picture adds at most
+    static constexpr int32_t kMaxLateness = 1000;   // ms a late picture adds at most
     static constexpr int64_t kMaxPredictAhead = 20; // ms
 
     void setRates(const SimRates& simRates)
@@ -30,16 +31,19 @@ public:
     void setTables(const std::array<data::FrameLevel, data::kFrameLevels>& levels, uint32_t fastTimeStepMs);
 
     // The time set to a step's start (the mission head's clock, an empty world's jump): the original's milliseconds and
-    // back through whole 1/8 s, so an even step and part 0 (its slip, harmless: the next advance computes them anew); no
-    // lateness, the next picture due a period after the next pacing's moment. Returns the step.
+    // back through whole 1/8 s, so an even step and part 0 (its slip, harmless: the next advance computes them anew);
+    // no lateness, the next picture due a period after the next pacing's moment. Returns the step.
     uint32_t set(uint32_t stepCount);
+    // The time set to a moment (a network game's shared time): its step and its sub-steps' part, no lateness, the next
+    // picture due a period after the next pacing's moment.
+    void setMs(int64_t ms);
 
     // The time on by a picture's advance (ms): the step it reaches and its sub-steps' part; with `predict` (the files
     // below FM15) the part 0 and the drawn poses predicted ahead by the ms past the step's start, at most 20.
     void advance(int64_t advanceMs);
 
-    // The ms at a step's start, rounded down (the prediction's measure), and the first whole ms in the step (a time that
-    // reaches it with part 0).
+    // The ms at a step's start, rounded down (the prediction's measure), and the first whole ms in the step (a time
+    // that reaches it with part 0).
     int64_t stepStartMs(uint32_t step) const;
     int64_t firstMsOfStep(uint32_t step) const;
 

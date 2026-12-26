@@ -41,6 +41,14 @@ struct Options
     // --record <track>: the mission flown written there as a track as the original records one (mission.md "Writing a
     // track"); empty: in the window the settings' record says, headless none.
     std::string record;
+    // A network game (network.md "The start"): --host: the mission of --mission flown with others, this computer its
+    // host; --join <address>[:<port>]: the flight of the host there (--mission: this player's own file of the host's
+    // mission, for a host that is the original). --callsign <name>: the player's name at the others; empty: su27.ini's.
+    // --net-address <address>: the computer's address the game uses; empty: any.
+    bool hosts = false;
+    std::string join;
+    std::string callsign;
+    std::string netAddress;
     std::string controlsFrom; // --controls-from <trace>: the scripted controls of that trace into this one's head
     std::string keys;         // --keys <script>: the scripted keys in the recorder's script (Name@step[+held],...)
     // --joystick <script>: a joystick's readings (name=value@step,...: sim.md "The joystick"), the joystick that reads

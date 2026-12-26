@@ -64,10 +64,21 @@ bool touchWanted(const Options& options, const data::ProgramSettings& settings, 
            (settings.touch == data::TouchSetting::On || platform::touchDevice());
 }
 
-bool playerStartsInAir(std::span<const uint8_t> file)
+bool startsInAir(const data::MissionFlightGroup& group)
 {
     // As the player's aircraft is placed (sim.md "The player's aircraft"): lower than this it stands on the ground.
     constexpr int32_t kOnGroundBelow = 0x140;
+    if (group.group.waypoints == 0)
+    {
+        return true;
+    }
+    const size_t from = group.startWaypoint > 1 ? group.startWaypoint - size_t{1} : size_t{0};
+    const data::WaypointRecord start = group.waypoint(from < group.group.waypoints ? from : 0);
+    return start.kind != sim::kWaypointTakeOff && start.y >= kOnGroundBelow;
+}
+
+bool playerStartsInAir(std::span<const uint8_t> file)
+{
     data::Mission mission;
     if (mission.open(file, data::MissionStart::Fly) != data::MissionError::None)
     {
@@ -85,9 +96,7 @@ bool playerStartsInAir(std::span<const uint8_t> file)
         {
             continue;
         }
-        const size_t from = group.startWaypoint > 1 ? group.startWaypoint - size_t{1} : size_t{0};
-        const data::WaypointRecord start = group.waypoint(from < group.group.waypoints ? from : 0);
-        return start.kind != sim::kWaypointTakeOff && start.y >= kOnGroundBelow;
+        return startsInAir(group);
     }
     return true;
 }

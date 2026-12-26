@@ -1426,7 +1426,8 @@ void moveDrawnSwitches(sim::World& world, const fixed::Pose& pose, const ViewCor
     const std::array<int16_t, 7>& travel = world.game.tables.switchTravel;
     for (sim::SimObject* object = world.objects.first(); object != nullptr; object = object->next())
     {
-        sim::AiAircraft* const aircraft = world.asAiAircraft(object);
+        // Every aircraft but the player's, whose switches its own step moves on.
+        sim::Aircraft* const aircraft = object == &world.player ? nullptr : sim::asAircraft(object);
         if (aircraft == nullptr || object->id == hidden)
         {
             continue;

@@ -94,7 +94,10 @@ bool Airfields::claimRunway(World& world, size_t slot, int32_t steps)
         }
     }
     airfield.busyUntil = x86::add(clock, steps);
-    // (A network game tells the others: planned with the network game.)
+    if (world.networkRunning())
+    {
+        world.network->runwayTaken(slot, airfield.busyUntil);
+    }
     return true;
 }
 

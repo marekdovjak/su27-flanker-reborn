@@ -57,7 +57,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     const std::array<std::string, 3> candidates{name, pathIn(options.gameFolder, name),
                                                 pathIn(pathIn(options.gameFolder, "MISSION"), name)};
     bool found = false;
-    for (size_t i = 0; i < candidates.size() && !found; ++i)
+    for (size_t i = 0; i < candidates.size() && !found && !name.empty(); ++i)
     {
         if (i > 0 && isAbsolutePath(name))
         {
@@ -69,7 +69,18 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
             found = true;
         }
     }
-    if (!found)
+    if (!options.join.empty())
+    {
+        // The flight comes from the host; the file is this player's own of its mission.
+        files.path = "the host's mission";
+        if (!found && !name.empty())
+        {
+            platform::log(
+                (name + ": cannot be read in the current folder, the game folder or its MISSION folder").c_str());
+            return false;
+        }
+    }
+    else if (!found)
     {
         platform::log((name + ": cannot be read in the current folder, the game folder or its MISSION folder").c_str());
         return false;

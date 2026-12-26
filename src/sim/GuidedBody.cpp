@@ -160,12 +160,18 @@ int32_t GuidedBody::motorEntry(const World& world) const
     return (motor - motorTable(world, weaponType)) / kEntry;
 }
 
+void GuidedBody::stateRead(const World& world)
+{
+    motor = motorTable(world, weaponType);
+}
+
 void GuidedBody::make(const World& world, SimObject& launcher, const Vector3s& offset, const Vector3s& axis,
                       SimObject& at, uint8_t slot, SimObject* guide)
 {
     weaponType = slot;
     const data::WeaponType& body = type(world);
     constructMoving(world, static_cast<uint32_t>(body.pylonKind));
+    changed = kStateAll;
     collision.init(body.collisionFlags, kFirstCheck);
     age = 0;
     terrainIn = 0;
@@ -232,9 +238,11 @@ void GuidedBody::receive(World& world, const Message& message)
     target.set(nullptr);
 }
 
-void GuidedBody::lose(const World& world)
+void GuidedBody::lose(World& world)
 {
     state |= kLost | kToWarn;
+    changed |= kStateTarget;
+    world.sendStatesNow = true;
     age = sub(type(world).flightTime, kLostSteps);
 }
 
@@ -258,6 +266,11 @@ void GuidedBody::pickAnother(World& world, uint32_t seen, int16_t cone, const Si
     SimObject* const before = target.get();
     const uint16_t idBefore = before->id;
     target.set(seekerPick(world, seen, cone, targetDistance, *this, before, sight.direction));
+    if (target.get() != before)
+    {
+        changed |= kStateTarget;
+        world.sendStatesNow = true;
+    }
     if (world.version > data::MissionVersion::FM11 && target.get() != nullptr && target.get()->id != idBefore)
     {
         state |= kToWarn;

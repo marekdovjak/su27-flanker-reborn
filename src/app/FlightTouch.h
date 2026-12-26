@@ -43,6 +43,8 @@ bool touchWanted(const Options& options, const data::ProgramSettings& settings, 
 
 // Whether the flight file's player starts in the air: the virtual throttle then stands where the game puts its own.
 bool playerStartsInAir(std::span<const uint8_t> mission);
+// The same of the player's own flight group.
+bool startsInAir(const data::MissionFlightGroup& group);
 
 class FlightTouch
 {

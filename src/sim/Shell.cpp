@@ -33,6 +33,7 @@ int16_t along(int16_t nose, int16_t speed)
 
 void Shell::launched()
 {
+    changed = kStateAll;
     speed = low16(static_cast<int32_t>(fixed::length(velocity)));
     velocityFine = {x86::shl(int32_t{velocity.x}, 14), x86::shl(int32_t{velocity.y}, 14),
                     x86::shl(int32_t{velocity.z}, 14)};

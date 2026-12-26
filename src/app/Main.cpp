@@ -265,7 +265,7 @@ int runProgram(int argc, char** argv, reborn::app::Options& options, reborn::app
     }
     app::StartFacts facts;
     facts.attended = options.attended;
-    facts.flight = !options.play.empty() || !options.mission.empty();
+    facts.flight = !options.play.empty() || !options.mission.empty() || !options.join.empty();
     facts.view = options.view;
     facts.frames = options.frames >= 0;
     facts.gameGiven = !options.gameFolder.empty();

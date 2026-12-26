@@ -11,6 +11,7 @@
 #include "app/FlightVideo.h"
 #include "app/FrameTimesFile.h"
 #include "app/ModernPictures.h"
+#include "app/NetGame.h"
 #include "app/NumpadByAlt.h"
 #include "app/Reports.h"
 #include "app/Seconds.h"
@@ -467,7 +468,8 @@ int runWindowFlight(const Options& options)
     // The flight written as a track (app.md "The settings"): --record's file, else with the settings' record a
     // mission's into the user's folder's tracks.
     std::string trackPath = options.record;
-    if (trackPath.empty() && settings.record && !options.mission.empty() &&
+    const bool network = options.hosts || !options.join.empty();
+    if (trackPath.empty() && settings.record && !options.mission.empty() && !network &&
         !trackPathFor(options, files.path, trackPath))
     {
         return kExitFailed;
@@ -548,13 +550,32 @@ int runWindowFlight(const Options& options)
                     .c_str());
         }
     }
+    // A network game: a player who joins waits for the host's mission here (for its objects once the world is loaded).
+    NetGame netGame;
+    if (network)
+    {
+        std::vector<uint8_t> own;
+        if (!options.join.empty())
+        {
+            own.swap(files.bytes);
+            setup.file = {};
+        }
+        if (!netGame.open(options, std::move(own)) || (netGame.joins() && !netGame.waitForMission()))
+        {
+            return kExitFailed;
+        }
+        setup.network = &netGame.session();
+        setup.joined = netGame.joins() ? &netGame.session().mission() : nullptr;
+        setup.callsign = options.callsign;
+    }
+    const bool inAir = setup.joined != nullptr ? startsInAir(setup.joined->group) : playerStartsInAir(files.bytes);
     // The controls for fingers (touch.md): a joystick of their own under a real one's readings.
     FlightTouch touch;
     const sim::JoystickDevice realJoystick = setup.windowJoystick;
     if (touchWanted(options, settings, scripted))
     {
         const bool flies = options.play.empty();
-        touch.start(flies, playerStartsInAir(files.bytes), options.hiddenWindow, std::move(touchScript));
+        touch.start(flies, inAir, options.hiddenWindow, std::move(touchScript));
         if (flies && options.joystick.empty() && options.controlsFrom.empty())
         {
             const sim::JoystickReading real = setup.windowJoystickStart;
@@ -574,8 +595,7 @@ int runWindowFlight(const Options& options)
     if (gamepadRead || !gamepadScript.empty())
     {
         const bool flies = options.play.empty();
-        gamepad.start(flies, playerStartsInAir(files.bytes), std::move(gamepadScript),
-                      touch.on() ? &touch.stick() : nullptr);
+        gamepad.start(flies, inAir, std::move(gamepadScript), touch.on() ? &touch.stick() : nullptr);
         if (flies && !touch.on() && gamepad.connected() && !realJoystick.present && options.joystick.empty() &&
             options.controlsFrom.empty())
         {
@@ -599,7 +619,21 @@ int runWindowFlight(const Options& options)
     setup.pictures = &pictures;
 
     sim::FlightRun run(files.files, setup, files.host);
+    // The others are told of the end while the world is still here.
+    struct Leaving
+    {
+        NetGame& game;
+        ~Leaving()
+        {
+            game.close();
+        }
+    } leaving{netGame};
     if (!run.open())
+    {
+        run.finish();
+        return kExitFailed;
+    }
+    if (netGame.joins() && !netGame.waitForFlight())
     {
         run.finish();
         return kExitFailed;
@@ -727,7 +761,8 @@ int runWindowFlight(const Options& options)
     {
         return kExitFailed;
     }
-    const bool pauseWhenLeft = options.frames < 0 && !video.isOpen();
+    // (The players of a network game share the time: it goes on.)
+    const bool pauseWhenLeft = options.frames < 0 && !video.isOpen() && !network;
     // The classic pictures' size in the window (the setting classic-size).
     const render::classic::PictureFit classicFit = settings.classicSize == data::ClassicSizeSetting::Whole
                                                        ? render::classic::PictureFit::Whole
@@ -1703,6 +1738,7 @@ int runWindowFlight(const Options& options)
     }
     display.close();
 
+    netGame.close();
     const sim::FlightOutcome outcome = run.finish();
     platform::log(("Ended after " + std::to_string(frames) + " pictures").c_str());
     if (refreshes != 0)

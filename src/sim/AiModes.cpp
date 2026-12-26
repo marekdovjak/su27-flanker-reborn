@@ -646,10 +646,10 @@ int32_t AiAircraft::modeFormation(World& world)
         if ((world.clock & 0xF) == 0)
         {
             // Every 16 steps the leader's switches taken over.
-            const uint16_t changed = static_cast<uint16_t>(switches.on ^ lead->switches.on);
-            if (changed != 0)
+            const uint16_t different = static_cast<uint16_t>(switches.on ^ lead->switches.on);
+            if (different != 0)
             {
-                if ((changed & Switches::kGear) != 0 && (lead->switches.on & Switches::kGear) != 0)
+                if ((different & Switches::kGear) != 0 && (lead->switches.on & Switches::kGear) != 0)
                 {
                     // The leader's gear down: the third of the flight splits off to land on its own, the others
                     // close up.
@@ -662,11 +662,11 @@ int32_t AiAircraft::modeFormation(World& world)
                     flightFlags = static_cast<uint16_t>(flightFlags | kFlightClose);
                 }
                 // The leader's chute dropped: ours dropped too.
-                if ((changed & Switches::kChute) != 0 && (switches.on & Switches::kChute) != 0)
+                if ((different & Switches::kChute) != 0 && (switches.on & Switches::kChute) != 0)
                 {
                     dropDragChute(world, *this);
                 }
-                switches.toggle(changed, world.clock, world.game.tables.switchTravel);
+                switches.toggle(different, world.clock, world.game.tables.switchTravel);
                 if ((switches.on & Switches::kAfterburner) != 0)
                 {
                     aiFlags |= kAiAfterburner;

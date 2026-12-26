@@ -6,6 +6,7 @@
 #include "sim/EjectionSeat.h"
 #include "sim/GroundObjects.h"
 #include "sim/GuidedBody.h"
+#include "sim/RemoteAircraft.h"
 #include "sim/Shell.h"
 #include "sim/SmokePlume.h"
 #include "sim/Trail.h"
@@ -379,6 +380,14 @@ void takeSnapshot(sim::World& world, const Views& views, int32_t glare, uint32_t
                 out.states[0] = static_cast<int16_t>(out.states[0] | kLampGun);
             }
         }
+        else if (const sim::RemoteAircraft* remote = object->remoteAircraft())
+        {
+            remoteStateWords(world, *remote, out);
+            if (remote->stations.gunFired > clockBefore)
+            {
+                out.states[0] = static_cast<int16_t>(out.states[0] | kLampGun);
+            }
+        }
         else if (bodyStateWords(world, *object, out))
         {
             // An effect is drawn after the ground, but for a store let go.
@@ -558,6 +567,38 @@ void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, Draw
     object.turnPitch = aircraft.alpha;
 }
 
+void remoteStateWords(const sim::World& world, const sim::RemoteAircraft& aircraft, DrawnObject& object)
+{
+    const data::SimTables& tables = world.game.tables;
+    sim::Switches switches = aircraft.switches;
+    switches.advance(world.clock, tables.switchTravel);
+    std::array<int16_t, kModelStateWords>& states = object.states;
+    aircraftWords(world, aircraft, switches, states);
+    uint16_t lamps = static_cast<uint16_t>(states[0]);
+    if (aircraft.speed != 0)
+    {
+        lamps = static_cast<uint16_t>(lamps | kLampMoving);
+    }
+    lamps =
+        static_cast<uint16_t>(lamps | ((aircraft.flightFlags & sim::kFlightPilotOut) == 0 ? kLampIntact : kLampDown));
+    states[0] = static_cast<int16_t>(lamps);
+    states[1] = static_cast<int16_t>(x86::mul(int32_t{aircraft.rates.x}, -8));
+    states[2] = static_cast<int16_t>(x86::mul(int32_t{aircraft.rates.z}, -0x20));
+    states[3] = static_cast<int16_t>(x86::shl(int32_t{aircraft.rates.y}, 5));
+    const int32_t burnerTravel = x86::mul(int32_t{switches.travel[5]}, kAfterburnerWordRange);
+    const auto burner = x86::idiv(int64_t{burnerTravel}, int32_t{tables.switchTravel[5]});
+    states[13] = static_cast<int16_t>(static_cast<int16_t>(burner.quotient) + kAfterburnerWordBase);
+    states[16] = travelShare(switches, tables, 4);
+    states[14] = aircraft.speed > kAiAlphaSpeed ? aircraft.alpha : int16_t{0};
+    states[15] = aircraft.alpha;
+    states[17] = aircraft.mach;
+    object.stateCount = static_cast<uint8_t>(kModelStateWords);
+    // The model pitched by the angle of attack.
+    object.modelTurned = true;
+    object.turnHeading = 0;
+    object.turnPitch = aircraft.alpha;
+}
+
 std::array<int16_t, 3> turnAntenna(uint32_t clock, sim::Antenna& antenna, int16_t toHeading, int16_t toPitch, bool on)
 {
     uint16_t steps = static_cast<uint16_t>(static_cast<int16_t>(clock) - antenna.clock);
@@ -654,6 +695,7 @@ size_t unitStateWords(sim::World& world, sim::GroundObject& object, std::span<in
         break;
     case GroundClass::Object:
     case GroundClass::SamSite:
+    case GroundClass::Remote:
         break;
     }
     return fits ? count : 0;

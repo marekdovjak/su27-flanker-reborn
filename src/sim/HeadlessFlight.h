@@ -18,6 +18,9 @@
 namespace reborn::sim
 {
 
+class NetworkGame;
+struct JoinedMission;
+
 // What a flight run needs of the program that runs it.
 class FlightHost
 {
@@ -113,6 +116,12 @@ struct FlightSetup
     // played; mission.md "Writing a track"): the head as the mission is loaded, each record as its step ends. Null:
     // not recorded.
     data::TraceSink* track = nullptr;
+    // A network game (.claude/docs/network.md): the session, told of the world and of each frame of the window; null:
+    // the flight is alone. `joined`: what the host sent, flown in place of `file` (then empty); null: the host's
+    // flight.
+    NetworkGame* network = nullptr;
+    const JoinedMission* joined = nullptr;
+    std::string_view callsign;           // the player's; empty: the game's su27.ini says
     bool time = false;                   // every step timed (FlightHost::ticks), the slowest logged
     PictureListener* pictures = nullptr; // told of each picture; none: the pictures' simulation part only
     bool drawnPrediction = true;         // World::drawnPrediction

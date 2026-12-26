@@ -230,7 +230,7 @@ void AiAircraft::partFlight(World& world)
         const int32_t last = sub(int32_t{waypointCount}, 1);
         follower->waypoint =
             waypoint < 1 ? int16_t{1} : static_cast<int16_t>(last < waypoint ? last : int32_t{waypoint});
-        AiAircraft* const own = follower != &world.player ? static_cast<AiAircraft*>(follower) : nullptr;
+        AiAircraft* const own = world.asAiAircraft(follower);
         if (own != nullptr && own->mode == kAiFormation)
         {
             own->setWaypoint(world, route[own->waypoint].kind);

@@ -31,6 +31,7 @@ enum class GroundClass : uint8_t
     SearchTrackRadar,  // a fire channel and a sensor
     EarlyWarningRadar, // a sensor whose search is its step
     SamSite,           // no kind, no health: links the radars and launchers of its system and directs them
+    Remote,            // another computer's unit in a network game: its own computer steps it (network.md)
 };
 
 // A search radar or sight.
@@ -220,6 +221,10 @@ void initSensor(World& world, UnitSensor& sensor, uint8_t radarType);
 // A ground object into the world (ObjectList::add for an object on the ground): alive, its map cell's entry made or
 // moved (GroundObject_updateCell), then onto its list.
 void addGroundObject(World& world, GroundObject& object);
+
+// A still object another computer tells of (a network game), of `kind` at `position` turned by `heading`: into the
+// world and its map cell. Nothing when this code's list is full or the world has no ground store.
+void addStillObject(World& world, uint16_t kind, const core::fixed::Vector3i& position, int16_t heading, uint8_t side);
 
 // GroundObject_updateCell: the entry of its cell at its place (a new one in the cell its position falls in, the old
 // one removed when it moved to another cell), the entry's heading, kind and health its own; the object on its kind's

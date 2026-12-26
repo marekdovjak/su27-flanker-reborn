@@ -109,13 +109,16 @@ add_executable(reborn_unit_tests
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
   unit/net/TransportTests.cpp
+  unit/net/SessionGameTests.cpp
   unit/audio/AudioTests.cpp
   unit/audio/SoundGameTests.cpp
   # The program's start and its keys: their decisions alone, without the platform.
   ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
   ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/NetMenu.h ${PROJECT_SOURCE_DIR}/src/app/NetMenu.cpp
   unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp
+  unit/app/NetMenuTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -161,6 +164,7 @@ if(REBORN_GAME_DIR)
     unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
     unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp unit/audio/SoundGameTests.cpp
+    unit/net/SessionGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()

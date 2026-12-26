@@ -5,10 +5,12 @@ itself can be one of them. What is still to do and how each step is checked; wha
 `.claude/docs/network.md`, what is done gets one or two lines here.
 
 ## Status
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-26_
 
 - The protocol **read** whole and written down (`network.md`).
 - **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows; POSIX not compiled yet).
+- **Steps 3 to 5 built** (2026-12-26): the states, the simulation's side, the session; `--host` and `--join` of step 7. The
+  states not compared with the original's routines yet.
 
 ## Decided
 

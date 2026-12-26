@@ -39,6 +39,8 @@ units and the AI aircraft decide (`ai.md`).
 - `src/sim/SimObject.h` — an object of the world: its id, side, kind, flags, health, pose, velocities and its steps.
 - `src/sim/ObjectList.h`, `src/sim/ObjectList.cpp` — the object list, the still objects, the table of ids, the
   messages.
+- `src/sim/NetworkGame.h`, `src/sim/RemoteAircraft.h`, `src/sim/RemoteAircraft.cpp` — a network game's side of the
+  world: what it tells the session, another computer's aircraft (`network.md`).
 - `src/sim/Events.h`, `src/sim/Events.cpp` — the events by their time.
 - `src/sim/GameData.h`, `src/sim/GameData.cpp` — the game's data a flight needs, loaded once.
 - `src/sim/MapCells.h`, `src/sim/MapCells.cpp` — the map's cells and their objects as the simulation keeps them, the
@@ -174,6 +176,9 @@ Bits 0..10 come from the kind (`data.md` "The object kinds"); bits 11..15 of a k
   objects and units"). A target or a weapon added is an event of the debriefing (`debriefing.md`).
 - **Removing** (not for flag `0x200000`): a target with health an event of the debriefing; then health 0, flags `0x8000` and `0xFF` cleared, out of both lists and its
   bucket, id 0. Its link to the next object stays, so a walk of the list that removes it goes on.
+- **In a network game** (`network.md`) the ids of this computer's objects have its number in the top 4 bits
+  (`ObjectList::setOwnIds`), another computer's object is listed by the id its owner gave (`addWithId`), and the list
+  tells the session what comes and goes; a message to another computer's object goes to its owner.
 - **Finding** an id: its bucket's chain, the newest first.
 - **Messages** (from, to, kind, argument) wait on a stack and are delivered at the step's end, the last sent first; to
   `0xFFFF` every object of the list, else the object of the id if there is one. This code keeps at most 512 a step and
@@ -399,8 +404,8 @@ the original exists at those rates):
 **Read.** The end code (`World::flightEnd`) is set during the frame: 2 crashed, 3 and 6 collided, 4 ejected, 7 quit
 (Escape, Ctrl+Q), 8 nothing of the mission left, 11 a track's end (5 asks the route back to waypoint 0 and is no
 end). At the frame's end (`World::endFrame`) only 7 (the end dialog) and 11 end the flight; any other code is cleared
-and the flight goes on, the view outside after a crash. (A network game keeps 7 and 10 for its session: with the
-network.) Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
+and the flight goes on, the view outside after a crash. A network game ends by 7 and by 10, the host's leaving
+(`network.md`). Headless a mission flown runs to its `--steps` whatever happens in it; a track to its end or its own quit.
 
 **The player's step and the code** (**read**; **verified** 2026-12-24 by `6DONE` and `SPEED`, M6g step 5): in НАВ the
 player's update ends after the navigation's step when any code but 7 is set by then, the ejection's 4 from the key
@@ -1194,6 +1199,10 @@ the flight replays headless from its own controls (`--controls-from`, `verificat
 16,384 controls in all (more are logged and not kept: that trace does not replay). The split is forced (0 by default,
 `decisions.md`), so the steps never depend on the advances: a flight flown with a key script in the window gives the
 headless trace (`verification.md` "The independence of the simulation").
+
+**A network game** (`FlightSetup::network`, `network.md`): the session is told of the world before and after its load and
+of each frame's moment; a joined flight is the mission the host sent (`FlightSetup::joined`, `World::loadJoined`), the
+split the clock's on both. The window's keys that pause the flight or change its pace do nothing then.
 
 **A flight written as a track** (`FlightSetup::track`, a mission flown; `mission.md` "Writing a track"): after the
 load the track's head (the mission as read, the head as applied, the game's callsign) goes into the program's sink,
