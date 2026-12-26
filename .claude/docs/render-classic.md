@@ -614,8 +614,8 @@ them (`data.md` "The object kinds", `models.md` "The models"); a kind whose mode
   the eye is most in front of, none: nothing). The faces: lines and loops at the levels with flag 2 (a polyline of
   clipped lines); a polygon (kind 4 only with flag 1) in its front or back colour by the side its first corner's
   normal faces, shaded lit (bit 14 and the level's flag 4: the sun's light along the normal turned into the camera's
-  frame, plus the ambient) or flat; a patterned face in its colour and pattern, transparent (fill 2), one colour (fill
-  0) or two (fill 1), then its outline with flag 2; light points at night only, by the distance against the half size
+  frame by the model's axes, so a part drawn smaller gets as much less of it, plus the ambient) or flat; a patterned
+  face in its colour and pattern, transparent (fill 2), one colour (fill 0) or two (fill 1), then its outline with flag 2; light points at night only, by the distance against the half size
   markers, or the dots' symbols 0, 2 or 4; parts. A smooth polygon is drawn flat (the software driver).
 - **The shading** (`Shading.h` with `scene`'s `ModelColours`; **verified** against the original's routines, "Tests"): a
   colour word resolved (bit 15: the scene's slots with bit 14, else the model's colours); flat:

@@ -5,7 +5,7 @@
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
 // shadow by day; a trail begun at its object as drawn (the smooth motion's pose too), the ring's places ahead left out;
 // the shades of every colour word within classic's ramp, the brightest at its top; a flat part's faces it is drawn
-// over.
+// over; a part drawn smaller lit by the sun as classic's.
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
@@ -625,8 +625,9 @@ namespace
 // sloping through the marking's plane (up to 5 above it), 1 bent (its corners out of one plane, the fold 8 above it), 2
 // far above it, 3 bent the other way (two corners above it, under it where they overlap), 4 facing away; the part is 5,
 // 6 a square as 0 after it. With `sides` two sides: the one toward -z draws the part before the squares 1 to 4 (0 alone
-// before it), the one toward +z everything in order.
-void writeFlatPart(Bytes& b, bool sides)
+// before it), the one toward +z everything in order. The marking is lit by the sun; with `scale` (0x4000 = 1) it is
+// drawn so much smaller.
+void writeFlatPart(Bytes& b, bool sides, uint16_t scale = 0)
 {
     b.size = 0;
     constexpr int16_t kSlope = 1630; // the slope's normal: 0.0995, 0, 0.995
@@ -639,13 +640,13 @@ void writeFlatPart(Bytes& b, bool sides)
         {20, -20, -20, 20},
     }};
     constexpr std::array<std::array<int16_t, 2>, 4> kSquare = {{{-200, -200}, {200, -200}, {200, 200}, {-200, 200}}};
-    const auto square = [&b](uint16_t corners, int32_t normalX, int32_t normalZ)
+    const auto square = [&b](uint16_t corners, int32_t normalX, int32_t normalZ, uint16_t colour = 0x0F03)
     {
         const uint16_t at = b.here();
         b.u8(2);
         b.u16(4);
         b.u16(corners);
-        b.u16(0x0F03);
+        b.u16(colour);
         b.u16(0xFFFF);
         b.s16(normalX);
         b.s16(0);
@@ -687,9 +688,15 @@ void writeFlatPart(Bytes& b, bool sides)
     faces[5] = b.here();
     const size_t partAt = b.size;
     b.u8(0x10);
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 5; ++i)
     {
-        b.u16(0); // the nested model (below), always drawn, no pivot, no commands
+        b.u16(0); // the nested model (below), always drawn, no pivot
+    }
+    b.u16(scale != 0 ? 1 : 0); // its commands: the scale alone
+    if (scale != 0)
+    {
+        b.u16(5);
+        b.u16(scale);
     }
     b.set16(root + 0x13, b.here());
     b.u16(static_cast<uint32_t>(faces.size()));
@@ -732,7 +739,7 @@ void writeFlatPart(Bytes& b, bool sides)
         b.s16(0);
     }
     const uint16_t nestedCorners = cornersFrom(0);
-    const uint16_t nestedFace = square(nestedCorners, 0, -kOne);
+    const uint16_t nestedFace = square(nestedCorners, 0, -kOne, 0x4F03);
     b.set16(nested + 0x13, b.here());
     b.u16(1);
     b.u16(nestedFace);
@@ -807,6 +814,55 @@ TEST_CASE("modern objects: a flat part is drawn over the faces before it that st
         REQUIRE(marking != nullptr);
         CHECK(marking->coverCount == 0);
     }
+}
+
+TEST_CASE("modern objects: a part drawn smaller is lit by the sun as much less, as classic's")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    constexpr int16_t kLight = 0x2000; // the ambient and the sun's light
+    std::array<float, 2> shades{};
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const uint16_t scale = i == 0 ? 0x4000 : 0x2000;
+        CAPTURE(scale);
+        writeFlatPart(g.bytes, false, scale);
+        REQUIRE(g.models.models[kKind].open(g.bytes.bytes()) == data::ModelError::None);
+        g.meshes.build(g.models, nullptr, nullptr);
+        objects.setModels(&g.models, &g.meshes, &g.tables);
+        objects.setMap(nullptr);
+        objects.setSettings(modern::ObjectSettings{1, 1, 3});
+        // The object turned by about 17 degrees, the sun to one side of the eye.
+        place(g.snapshot, 1000, 0);
+        g.snapshot.timeOfDay.ambient = kLight;
+        g.snapshot.timeOfDay.sunLight = kLight;
+        g.snapshot.timeOfDay.sunDirection = {0x1000, 0, -0x3DFC};
+        fixed::Axes axes = fixed::identityAxes();
+        fixed::turnHeading(g.trig.tables(), axes, 0x300);
+        g.snapshot.objects[0].drawn.axes = axes;
+        objects.build(g.snapshot, camera640(g.snapshot));
+        const modern::ModelDraw* marking = nullptr;
+        for (const modern::ModelDraw& d : objects.draws())
+        {
+            marking = d.mesh == 0 ? &d : marking;
+        }
+        REQUIRE(marking != nullptr);
+        REQUIRE(marking->entryCount == 1);
+        // The marking's normal is -z of its own frame.
+        shades[i] = modern::entryShade(objects.entries()[marking->firstEntry], kLight, kLight, -marking->sun.z, false);
+        for (fixed::Vector3s& axis : axes.axis)
+        {
+            axis = {static_cast<int16_t>(axis.x * scale / kOne), static_cast<int16_t>(axis.y * scale / kOne),
+                    static_cast<int16_t>(axis.z * scale / kOne)};
+        }
+        const uint8_t classic = reborn::render::classic::litColour(g.tables, 0x4F03, fixed::Vector3s{0, 0, -kOne}, axes,
+                                                                   g.snapshot.timeOfDay.sunDirection, kLight, kLight,
+                                                                   modern::kEngineColourBase);
+        CHECK(closeTo(shades[i], static_cast<float>(classic), 1.0f));
+    }
+    // By half the sun's light darker, a quarter of the ramp's 16 shades.
+    CHECK(closeTo(shades[0] - shades[1], 4.0f, 1.0f));
 }
 
 TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects the cells hold")

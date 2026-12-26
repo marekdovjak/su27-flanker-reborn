@@ -244,8 +244,9 @@ here is how they are drawn and the multipliers.
   the brightness, held to 0..255, times the ramp's shades per unit (1/8 grey, 32 shades; 1/16 the others); smooth,
   that less half a shade held between the ramp's base and its top (base + 256 × scale - 1, so the brightest light
   reaches the top, classic's white); flat, its whole part (classic's index). `entryShade` is the same arithmetic on
-  the CPU, the tests' reference. The ambient and the sun's light are added in floats, where the original adds them in
-  16 bits (a sum past `0x7FFF` would wrap; the game's lights stay below). A patterned face: the flat look its 4 x 4 pattern by the target's pixels, the smooth look its two colours
+  the CPU, the tests' reference. The normal meets the sun turned by the model's axes as they are, their scale too, as
+  the original's: a part drawn at half its size (the Su-27's number, a flag) gets half the sun's light. The ambient and
+  the sun's light are added in floats, where the original adds them in 16 bits (a sum past `0x7FFF` would wrap; the game's lights stay below). A patterned face: the flat look its 4 x 4 pattern by the target's pixels, the smooth look its two colours
   mixed by the pattern's share (a clear bit transparent).
 - **Which objects** (as classic's, `render-classic.md` "The objects"): the object list's (not those on the ground,
   the cells hold them; the cockpit's subject not in the cockpit view) within their kind's draw distance times the
@@ -643,7 +644,7 @@ the same ratchets. The ground's triangles: `scene.md` "Tests".
 and tables written there: a concave polygon and one of 128 corners cut into triangles; a model's lists, levels,
 colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; the faces a
 flat part is drawn over (a sloping one and a bent one before it; not one far above it, under it, turned away or after
-it, by the side's order too; none far off); an object at
+it, by the side's order too; none far off); a part drawn at half its size in classic's shade; an object at
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
 farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
 cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four

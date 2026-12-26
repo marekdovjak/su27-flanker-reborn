@@ -1407,7 +1407,8 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
     draw.radius = m.radius * (scale > 0.0f ? scale : 1.0f);
     draw.depth = camera_ != nullptr ? dot(camera_->axes[2], frame.origin) : 0.0f;
     draw.eye = inverseAlong(frame.axes, negated(frame.origin));
-    draw.sun = unit(inverseAlong(frame.axes, sunWorld_));
+    // Not made unit: the sun lights a model drawn smaller as much less, as the original's normals turned by its axes.
+    draw.sun = {dot(frame.axes[0], sunWorld_), dot(frame.axes[1], sunWorld_), dot(frame.axes[2], sunWorld_)};
     return &draw;
 }
 
