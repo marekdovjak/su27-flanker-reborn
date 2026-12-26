@@ -45,7 +45,8 @@ public:
         float sunLight = 0.0f;
     };
     // The draws and marks within the pass, the palette's texture bound to unit 1. With `stencil` (the target has a
-    // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap; the stencil is cleared.
+    // stencil buffer) the shadows darken each pixel once, wherever their triangles overlap, and a flat part is drawn
+    // over the faces of its model that stand above it; the stencil is cleared.
     void draw(const ModernObjects& objects, const ModernCamera& camera, const DepthPass& pass, Look look,
               const Light& light, gl::GLuint paletteTexture, bool stencil);
     // The draws made in the last pass's drawing (the tests).
@@ -64,7 +65,11 @@ private:
     static uint32_t upload(void* context, const ModelMesh& mesh, std::span<const MeshVertex> vertices,
                            const std::array<std::span<const uint16_t>, kMeshLists>& indices);
     void freeBuffers();
-    void drawModel(const ModernObjects& objects, const ModelDraw& draw, const std::array<float, 16>& projection);
+    void drawModel(const ModernObjects& objects, const ModelDraw& draw);
+    // drawModel's halves: its mesh's buffers and its values set, and its lists drawn.
+    void useModel(const ModernObjects& objects, const ModelDraw& draw);
+    void drawLists(const ModelDraw& draw);
+    void drawOverCovers(const ModernObjects& objects, const ModelDraw& draw);
 
     const gl::Functions* gl_ = nullptr;
     gl::GLuint program_ = 0;
@@ -90,6 +95,7 @@ private:
     float pointValue_ = -1.0f;
     uint32_t entriesFirst_ = 0xFFFFFFFFu; // the colour entries given last (their range in the objects' entries)
     uint32_t entriesCount_ = 0;
+    int32_t stencilMark_ = 0; // the last flat part's mark in the pass's stencil (0: none yet, the stencil not cleared)
 };
 
 } // namespace reborn::render::modern

@@ -285,6 +285,17 @@ here is how they are drawn and the multipliers.
   `kFlatPartLayers` layers over what it lies on, and the same again over each flat part drawn before it in the same
   plane (the original draws a model's faces and parts in order, the later over the earlier; with depth they would
   fight).
+- **A marking over the faces it lies on**: a flat part is one plane and the hull under it is not, so part of it lies
+  under the hull (the Su-27's number under the canopy by up to 7 of its 48 units' height), where the depth would hide
+  it near the eye. The original draws it after the hull, so whole. `coverFlatPart` finds the faces of the part's own
+  model that the original draws before it (the side's list up to the part, or the faces' numbers) and that stand above
+  it where the eye sees the two overlap (within the part's rectangle, `ModelMesh::planeCorners`): near parallel to it,
+  above it by at most a quarter of its shorter side (a face farther above is not one it lies on), and by more than its
+  layers already hold (so none far off). A face whose corners are not in one plane is looked at by its triangles, as it
+  is drawn. The painter (`drawOverCovers`) draws the part with its layers, then those faces again without colour, which
+  marks in the stencil the pixels where they are what is seen, then the part once more over the marked pixels alone, its
+  depth neither tested nor written. So whatever is nearer than the hull (the MiG-29's wing over its number) still hides
+  it. Without a stencil (the radar screen's picture) the layers alone.
 - **Light points** at night (the scene's slot 0): a pixel beyond the model's half size, else the dot symbols' sizes by
   the distance, times the target's scale.
 - **Shadows** by day (the camera's flag 1): the model's shadow faces (and its shadow list's parts; a part without a
@@ -295,8 +306,8 @@ here is how they are drawn and the multipliers.
 - **The layers**: a decal's pull towards the camera, a small share of its distance per layer (the faces' decals, the
   planar parts, the ground's flat kinds, the shadows): the original draws them in order; here the depth decides.
 - **Drawing** (each depth pass after the ground, `ObjectPainter::draw`): the models with depth (`LEQUAL`), then the
-  shadows, then the marks, in the objects' order (a draw binds its model's buffers and sets the shadow's, the
-  layers' and the light points' values and its colour entries only when they differ from the draw before: a draw
+  shadows, then the marks, in the objects' order (a marking over its faces right after its own draw; a draw binds its
+  model's buffers and sets the shadow's, the layers' and the light points' values and its colour entries only when they differ from the draw before: a draw
   whose resolved entries equal the draw's before shares their range in `entries()`); blending for the smooth look's
   patterns and shadows. **Each pixel a shadow covers is
   darkened once**, as classic's even pattern, wherever the shadows' triangles overlap (a model's faces, its parts
@@ -604,7 +615,7 @@ flight's pictures"). The shaders are GLSL ES 1.00, high precision where the frag
 The tests without a context are portable (`tests/unit/render/`, in `reborn_unit_tests` on every desktop and, but
 the `*GameTests.cpp`, in the Symbian unit program, `build.md` "The tests"); those with one are in `reborn_gl_tests`
 (Windows). For Symbian the large tables are blocks of their own, none above about 4 MB (`build.md` "Traps"):
-`ModelMeshes` (about 2.6 MB on x64, 1.9 MB on ARM) makes its build scratch at its first mesh (the vertices, 2 MB, and
+`ModelMeshes` (about 3.7 MB on x64) makes its build scratch at its first mesh (the vertices, 2 MB, and
 the indices and faces, about 1 MB), `ModernObjects` (about 4.5 MB on x64, 3.7 MB on ARM, its trails' vertices the
 smoke's too) its cells' cache with the map (about 2 MB), and the tests make each on the heap, a case's own (gone with
 it) and first in Symbian B's program.
@@ -618,7 +629,9 @@ between, the horizon), the sun (its pixels at the hot spot, a gap, hidden by the
 camera), the depth's passes reported; with prediction and a climbing subject, the ground's horizon (its cut and
 haze) the one of the smooth motion's camera, not the snapshot's; a shadow alone (a model turned
 about every axis whose shadow's faces overlap, one above the other and a flattened part with a decal on it, the sun to one side, looked at from above):
-every pixel of the picture as without the day's flag or darkened by the shadow's share exactly once; a face flat by
+every pixel of the picture as without the day's flag or darkened by the shadow's share exactly once; a marking half under
+the sloping face it lies on the same in every pixel as with that face wholly under it, the later plate over its corner
+too; a face flat by
 the ambient in both looks: at the brightest light the grey ramp's top, at a middle light classic's index (flat) and
 half way between its neighbours (smooth), as `entryShade` says. ctest's `modern-agree-<flight>` (`verification.md`) compares whole flights at
 the original's reach (the user's settings with the distances at 1): the world's share and the overlay's (`overlay`,
@@ -628,7 +641,9 @@ the same ratchets. The ground's triangles: `scene.md` "Tests".
 
 `tests/unit/render/ModernObjectsTests.cpp` (no context) on a model
 and tables written there: a concave polygon and one of 128 corners cut into triangles; a model's lists, levels,
-colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; an object at
+colour entries, part, shadow and planar flag; its vertices' decal layer, back colour and smooth normals; the faces a
+flat part is drawn over (a sloping one and a bent one before it; not one far above it, under it, turned away or after
+it, by the side's order too; none far off); an object at
 its level with its part posed where classic's 16-bit transform puts it, its colours, its light points at night,
 farther a mark, past its reach nothing, the detail and the distance multipliers and a larger target moving them; the
 cockpit's subject and the objects on the ground not drawn; a trail's beginning at its object's offset point in the four
@@ -680,6 +695,8 @@ look shown (off and interpolating), the look none the snapshot's camera, the coc
   (nor as a local in a source file that includes them).
 - A model's flat parts in one plane (the fin and its flag) need the ranking of "The objects": a fixed layer for all
   of them leaves the later one hidden in the earlier.
+- More layers do not mend a marking its hull hides: what it needs grows without end as the eye comes near the hull's
+  plane, and pulled that far it shows through whatever is near above it (the MiG-29's wing, seen from above).
 - The meshes' tables are fixed arrays of several megabytes: `ModelMeshes` and `ModernObjects` live on the heap.
 - A picture draws at most `ModernObjects::kMaxDraws` (8,192) models (more counted in `leftOut`): the highest
   multipliers reach it near the airfields; the defaults stay well below (`verification.md` "Performance").

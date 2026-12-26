@@ -28,21 +28,6 @@ bool normalise(Vec3& v)
     return true;
 }
 
-// Newell's normal of a polygon's corners (any winding, concave too).
-Vec3 newellNormal(std::span<const Vec3> corners)
-{
-    Vec3 n{};
-    for (size_t i = 0; i < corners.size(); ++i)
-    {
-        const Vec3& a = corners[i];
-        const Vec3& b = corners[(i + 1) % corners.size()];
-        n.x += (a.y - b.y) * (a.z + b.z);
-        n.y += (a.z - b.z) * (a.x + b.x);
-        n.z += (a.x - b.x) * (a.y + b.y);
-    }
-    return n;
-}
-
 // The axis the normal is longest along (0 x, 1 y, 2 z): the plane is seen along it.
 uint8_t dominantAxis(const Vec3& n)
 {
@@ -85,6 +70,20 @@ float area2(float ax, float ay, float bx, float by, float cx, float cy)
     return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 }
 } // namespace
+
+Vec3 newellNormal(std::span<const Vec3> corners)
+{
+    Vec3 n{};
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        const Vec3& a = corners[i];
+        const Vec3& b = corners[(i + 1) % corners.size()];
+        n.x += (a.y - b.y) * (a.z + b.z);
+        n.y += (a.z - b.z) * (a.x + b.x);
+        n.z += (a.x - b.x) * (a.y + b.y);
+    }
+    return n;
+}
 
 size_t triangulate(std::span<const Vec3> corners, const Vec3& normal, std::span<uint16_t> out)
 {
@@ -234,6 +233,7 @@ void ModelMeshes::clear()
     levelCount_ = 0;
     entryCount_ = 0;
     partCount_ = 0;
+    faceCount_ = 0;
     kindMeshes_.fill(-1);
     errors = {};
     mostVertices = 0;
@@ -691,11 +691,37 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
         }
     }
 
+    // Where each polygon's triangles lie (a flat part's drawing over the faces under it asks).
+    if (faceCount_ + static_cast<size_t>(faceTotal) <= faces_.size())
+    {
+        mesh.firstFace = static_cast<uint32_t>(faceCount_);
+        mesh.faceCount = static_cast<uint32_t>(faceTotal);
+        for (int32_t f = 0; f < faceTotal; ++f)
+        {
+            const FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
+            faces_[faceCount_++] = MeshFace{a.firstIndex, static_cast<uint16_t>(a.indexCount), a.list};
+        }
+    }
+
     // Planar: every polygon in the first one's plane.
     {
+        // The point of a face's plane at two coordinates of `planar`.
+        const auto onPlane = [](const FaceSpan& face, float u, float v) -> Vec3
+        {
+            const Vec3& n = face.normal;
+            switch (face.axis)
+            {
+            case 0:
+                return {(face.distance - n.y * u - n.z * v) / n.x, u, v};
+            case 1:
+                return {v, (face.distance - n.z * u - n.x * v) / n.y, u};
+            default:
+                return {u, v, (face.distance - n.x * u - n.y * v) / n.z};
+            }
+        };
         const FaceSpan* first = nullptr;
-        bool planar = true;
-        for (int32_t f = 0; f < faceTotal && planar; ++f)
+        bool onePlane = true;
+        for (int32_t f = 0; f < faceTotal && onePlane; ++f)
         {
             const FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
             if (a.list != kListFaces && a.list != kListDetail)
@@ -708,14 +734,34 @@ MeshError ModelMeshes::buildOne(ModelMesh& mesh, MeshScratch& scratch, std::arra
                 continue;
             }
             const float along = dot(a.normal, first->normal);
-            planar = magnitude(along) >= 0.999f &&
-                     magnitude(a.distance - (along < 0.0f ? -first->distance : first->distance)) <= kPlaneTolerance;
+            onePlane = magnitude(along) >= 0.999f &&
+                       magnitude(a.distance - (along < 0.0f ? -first->distance : first->distance)) <= kPlaneTolerance;
         }
-        mesh.planar = first != nullptr && planar;
+        mesh.planar = first != nullptr && onePlane;
         if (mesh.planar)
         {
             mesh.planeNormal = first->normal;
             mesh.planeDistance = first->distance;
+            // The rectangle around its polygons, seen along the plane's longest axis.
+            float low[2] = {first->minU, first->minV};
+            float high[2] = {first->maxU, first->maxV};
+            for (int32_t f = 0; f < faceTotal; ++f)
+            {
+                const FaceSpan& a = scratch_->faces[static_cast<size_t>(f)];
+                for (uint32_t i = 0; (a.list == kListFaces || a.list == kListDetail) && i < a.corners; ++i)
+                {
+                    const MeshVertex& v = scratch.vertices[a.firstVertex + i];
+                    float at[2] = {};
+                    planar(Vec3{v.x, v.y, v.z}, first->axis, false, at[0], at[1]);
+                    for (size_t k = 0; k < 2; ++k)
+                    {
+                        low[k] = at[k] < low[k] ? at[k] : low[k];
+                        high[k] = at[k] > high[k] ? at[k] : high[k];
+                    }
+                }
+            }
+            mesh.planeCorners = {onPlane(*first, low[0], low[1]), onPlane(*first, high[0], low[1]),
+                                 onPlane(*first, high[0], high[1]), onPlane(*first, low[0], high[1])};
         }
     }
 

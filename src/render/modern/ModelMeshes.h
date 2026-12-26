@@ -86,6 +86,14 @@ struct MeshPart
     uint32_t sides = 0;    // the sides whose face lists name it, a bit each (a mesh with sides)
 };
 
+// Where a polygon's triangles lie in a mesh's list (no indices: a face of another kind, or not drawn).
+struct MeshFace
+{
+    uint32_t firstIndex = 0;
+    uint16_t indexCount = 0;
+    uint8_t list = kMeshLists;
+};
+
 // A built mesh's description (its vertices and indices are handed to the GPU, not kept).
 struct ModelMesh
 {
@@ -99,12 +107,15 @@ struct ModelMesh
     uint16_t entryCount = 0;
     uint32_t firstPart = 0;
     uint16_t partCount = 0;
+    uint32_t firstFace = 0; // its faces' triangles, by their numbers
+    uint32_t faceCount = 0; // 0: none kept (the table full)
     bool hasShadow = false;
     uint16_t shadowDistance = 0;
     float radius = 0.0f; // the farthest vertex from the model's origin (world units)
     bool planar = false; // its polygons all in one plane (a marking drawn over the model it lies on)
     Vec3 planeNormal{};  // a planar mesh's plane (model units): its unit normal and its distance from the origin
     float planeDistance = 0.0f;
+    std::array<Vec3, 4> planeCorners{}; // and the corners, in turn, of the rectangle in it that holds its polygons
     // Its sides (models.md "The tables"): a draw shows only the faces of the side the eye is most in front of (each
     // vertex's `sides`), none while no side faces the eye; 0: every face (no sides, or more than kMaxMeshSides).
     uint8_t sideCount = 0;
@@ -135,6 +146,9 @@ inline constexpr size_t kMaxEntries = 64;
 // triangles.
 size_t triangulate(std::span<const Vec3> corners, const Vec3& normal, std::span<uint16_t> out);
 
+// The normal of a polygon's corners by Newell's sum (any winding, concave too), its length twice their area.
+Vec3 newellNormal(std::span<const Vec3> corners);
+
 // What a mesh is built into: the scratch of its vertices and of each list's indices.
 struct MeshScratch
 {
@@ -150,6 +164,7 @@ public:
     static constexpr size_t kMaxLevels = 8192;
     static constexpr size_t kMaxEntryTable = kMaxMeshes * 16;
     static constexpr size_t kMaxParts = 32768;
+    static constexpr size_t kMaxFaces = 65536;
     static constexpr size_t kScratchVertices = 32768; // 2 MB (the original's largest model has 1,404)
     static constexpr size_t kScratchIndices = 196608;
 
@@ -196,6 +211,12 @@ public:
         return parts_[mesh.firstPart + index];
     }
 
+    // The triangles of a polygon of the mesh by its face's number.
+    MeshFace face(const ModelMesh& mesh, size_t number) const
+    {
+        return number < mesh.faceCount ? faces_[mesh.firstFace + number] : MeshFace{};
+    }
+
     // What the building met: the meshes not whole (by MeshError), the most vertices, triangles and entries of one.
     std::array<uint32_t, 5> errors{};
     uint32_t mostVertices = 0;
@@ -216,6 +237,8 @@ private:
     size_t entryCount_ = 0;
     std::array<MeshPart, kMaxParts> parts_{};
     size_t partCount_ = 0;
+    std::array<MeshFace, kMaxFaces> faces_{};
+    size_t faceCount_ = 0;
 
     // The scratch of one mesh (its vertices, its lists' indices) and of its faces while it is built: blocks of their
     // own on the heap, made at the first mesh, so no block is larger than a few MB (build.md "Traps": Symbian B).

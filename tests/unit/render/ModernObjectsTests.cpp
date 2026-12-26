@@ -4,7 +4,8 @@
 // shadow); an object drawn as its model at the level its distance chooses, its part posed (the pivot where classic's
 // 16-bit transform puts it, within its rounding), farther a mark, past its reach nothing; the colours resolved; the
 // shadow by day; a trail begun at its object as drawn (the smooth motion's pose too), the ring's places ahead left out;
-// the shades of every colour word within classic's ramp, the brightest at its top.
+// the shades of every colour word within classic's ramp, the brightest at its top; a flat part's faces it is drawn
+// over.
 #include "render/modern/ModelMeshes.h"
 #include "render/modern/ModernCamera.h"
 #include "render/modern/ModernObjects.h"
@@ -616,6 +617,196 @@ TEST_CASE("modern objects: an object's model at its level, its part posed, farth
     objects.build(g.snapshot, big);
     CHECK(objects.sizeFactor() == 2.0f);
     CHECK_FALSE(objects.draws().empty());
+}
+
+namespace
+{
+// A model with a flat part (a marking, 100 wide, in the plane z = 0, facing -z) and squares of 400 facing -z: 0
+// sloping through the marking's plane (up to 5 above it), 1 bent (its corners out of one plane, the fold 8 above it), 2
+// far above it, 3 bent the other way (two corners above it, under it where they overlap), 4 facing away; the part is 5,
+// 6 a square as 0 after it. With `sides` two sides: the one toward -z draws the part before the squares 1 to 4 (0 alone
+// before it), the one toward +z everything in order.
+void writeFlatPart(Bytes& b, bool sides)
+{
+    b.size = 0;
+    constexpr int16_t kSlope = 1630; // the slope's normal: 0.0995, 0, 0.995
+    constexpr std::array<std::array<int16_t, 4>, 6> kDepths = {{
+        {20, -20, -20, 20},
+        {8, -8, 8, -8},
+        {-90, -90, -90, -90},
+        {-8, 8, -8, 8},
+        {-3, -3, -3, -3},
+        {20, -20, -20, 20},
+    }};
+    constexpr std::array<std::array<int16_t, 2>, 4> kSquare = {{{-200, -200}, {200, -200}, {200, 200}, {-200, 200}}};
+    const auto square = [&b](uint16_t corners, int32_t normalX, int32_t normalZ)
+    {
+        const uint16_t at = b.here();
+        b.u8(2);
+        b.u16(4);
+        b.u16(corners);
+        b.u16(0x0F03);
+        b.u16(0xFFFF);
+        b.s16(normalX);
+        b.s16(0);
+        b.s16(normalZ);
+        return at;
+    };
+    const auto cornersFrom = [&b](uint16_t first)
+    {
+        const uint16_t at = b.here();
+        for (uint16_t c = 0; c < 4; ++c)
+        {
+            b.u16(static_cast<uint32_t>(first + c));
+        }
+        return at;
+    };
+    const size_t root = head(b, 800);
+    b.set16(root + 0x11, b.here());
+    b.u16(static_cast<uint32_t>(4 * kDepths.size()));
+    for (const std::array<int16_t, 4>& depths : kDepths)
+    {
+        for (size_t c = 0; c < 4; ++c)
+        {
+            b.s16(kSquare[c][0]);
+            b.s16(kSquare[c][1]);
+            b.s16(depths[c]);
+        }
+    }
+    std::array<uint16_t, 6> corners{};
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        corners[i] = cornersFrom(static_cast<uint16_t>(4 * i));
+    }
+    std::array<uint16_t, 7> faces{};
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        const bool slope = i == 0 || i == 5;
+        faces[i < 5 ? i : 6] = square(corners[i], slope ? -kSlope : 0, i == 4 ? kOne : (slope ? -16303 : -kOne));
+    }
+    faces[5] = b.here();
+    const size_t partAt = b.size;
+    b.u8(0x10);
+    for (int i = 0; i < 6; ++i)
+    {
+        b.u16(0); // the nested model (below), always drawn, no pivot, no commands
+    }
+    b.set16(root + 0x13, b.here());
+    b.u16(static_cast<uint32_t>(faces.size()));
+    for (const uint16_t f : faces)
+    {
+        b.u16(f);
+    }
+    if (sides)
+    {
+        const auto list = [&b](std::initializer_list<uint16_t> numbers)
+        {
+            const uint16_t at = b.here();
+            b.u16(static_cast<uint32_t>(numbers.size()));
+            for (const uint16_t n : numbers)
+            {
+                b.u16(n);
+            }
+            return at;
+        };
+        const uint16_t front = list({0, 5, 1, 2, 3, 4, 6});
+        const uint16_t behind = list({0, 1, 2, 3, 4, 5, 6});
+        b.set16(root + 0x15, b.here());
+        b.u16(2);
+        for (const bool toFront : {true, false})
+        {
+            b.s16(0);
+            b.s16(0);
+            b.s16(toFront ? -kOne : kOne);
+            b.u16(toFront ? front : behind);
+        }
+    }
+    b.set16(partAt + 1, b.here());
+    const size_t nested = head(b, 100);
+    b.set16(nested + 0x11, b.here());
+    b.u16(4);
+    for (const std::array<int16_t, 2>& c : kSquare)
+    {
+        b.s16(c[0] / 4);
+        b.s16(c[1] / 4);
+        b.s16(0);
+    }
+    const uint16_t nestedCorners = cornersFrom(0);
+    const uint16_t nestedFace = square(nestedCorners, 0, -kOne);
+    b.set16(nested + 0x13, b.here());
+    b.u16(1);
+    b.u16(nestedFace);
+}
+} // namespace
+
+TEST_CASE("modern objects: a flat part is drawn over the faces before it that stand a little above it")
+{
+    const SharedCase sharedCase;
+    Shared& g = shared();
+    modern::ModernObjects& objects = g.objects;
+    for (const bool sides : {false, true})
+    {
+        CAPTURE(sides);
+        writeFlatPart(g.bytes, sides);
+        REQUIRE(g.models.models[kKind].open(g.bytes.bytes()) == data::ModelError::None);
+        g.meshes.build(g.models, nullptr, nullptr);
+        const modern::ModelMesh& root = g.meshes.mesh(g.meshes.kindMesh(kKind));
+        REQUIRE(root.faceCount == 7);
+        objects.setModels(&g.models, &g.meshes, &g.tables);
+        objects.setMap(nullptr);
+        objects.setSettings(modern::ObjectSettings{1, 1, 3});
+        // The marking's draw and the faces it is drawn over.
+        const auto part = [&objects]() -> const modern::ModelDraw*
+        {
+            for (const modern::ModelDraw& d : objects.draws())
+            {
+                if (d.mesh == 0)
+                {
+                    return &d;
+                }
+            }
+            return nullptr;
+        };
+        const auto isFace = [&](size_t cover, size_t number)
+        {
+            const modern::MeshFace face = g.meshes.face(root, number);
+            return objects.covers()[cover].firstIndex == face.firstIndex &&
+                   objects.covers()[cover].indexCount == face.indexCount && face.indexCount == 6 &&
+                   objects.covers()[cover].list == modern::kListFaces;
+        };
+
+        // From -z, near: the sloping square and the bent one before the part (by the side's order the first alone).
+        place(g.snapshot, 1000, 0);
+        objects.build(g.snapshot, camera640(g.snapshot));
+        const modern::ModelDraw* marking = part();
+        REQUIRE(marking != nullptr);
+        REQUIRE(marking->coverCount == (sides ? 1u : 2u));
+        CHECK(isFace(marking->firstCover, 0));
+        if (!sides)
+        {
+            CHECK(isFace(marking->firstCover + 1, 1));
+        }
+        REQUIRE(marking->under < objects.draws().size());
+        CHECK(objects.draws()[marking->under].mesh == g.meshes.kindMesh(kKind));
+
+        // Far off the layers alone hold it over them.
+        place(g.snapshot, 12000, 0);
+        objects.build(g.snapshot, camera640(g.snapshot));
+        marking = part();
+        REQUIRE(marking != nullptr);
+        CHECK(marking->coverCount == 0);
+        CHECK(objects.covers().empty());
+
+        // From behind, where the squares and the marking face away: none.
+        place(g.snapshot, 1000, 0);
+        g.snapshot.camera.pose.axes.axis[0] = {-kOne, 0, 0};
+        g.snapshot.camera.pose.axes.axis[2] = {0, 0, -kOne};
+        g.snapshot.camera.pose.position = {0, 0, 1000};
+        objects.build(g.snapshot, camera640(g.snapshot));
+        marking = part();
+        REQUIRE(marking != nullptr);
+        CHECK(marking->coverCount == 0);
+    }
 }
 
 TEST_CASE("modern objects: the cockpit's subject is not drawn, nor the objects the cells hold")

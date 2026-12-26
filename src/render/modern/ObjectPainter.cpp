@@ -247,8 +247,7 @@ constexpr const char* kTrailFragment =
 
 // Desktop GL's switch for gl_PointSize (OpenGL ES always has it).
 constexpr GLenum kProgramPointSize = 0x8642;
-// A layer's pull towards the camera, a share of the distance; a shadow is drawn so many layers over the ground.
-constexpr float kLayerShare = 1.0f / 2048.0f;
+// A shadow is drawn so many layers (kLayerShare) over the ground.
 constexpr float kShadowLayers = 3.0f;
 constexpr size_t kMarkFloats = 5;
 constexpr size_t kTrailFloats = 8;
@@ -438,6 +437,7 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     sideValue_ = -2.0f;
     entriesFirst_ = 0xFFFFFFFFu;
     entriesCount_ = 0;
+    stencilMark_ = 0;
     // The models, then the shadows over the ground they lie on, each pixel darkened once: with a stencil, a pixel's
     // first shadow fragment marks it and no other of any shadow passes there (the shadows' triangles overlap where
     // the model's faces do, and in one plane their depths differ by the rounding); without, a strict depth test
@@ -464,7 +464,11 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
                 f.stencilOp(kKeep, kKeep, kReplace);
                 f.depthMask(kFalse);
             }
-            drawModel(objects, d, projection);
+            drawModel(objects, d);
+            if (stencil && !shadows && d.coverCount > 0)
+            {
+                drawOverCovers(objects, d);
+            }
         }
         if (marking)
         {
@@ -569,14 +573,61 @@ void ObjectPainter::draw(const ModernObjects& objects, const ModernCamera& camer
     f.disable(kBlend);
 }
 
-void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, const std::array<float, 16>& projection)
+void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d)
 {
-    (void)projection;
-    const ModelMesh& mesh = meshes_.mesh(d.mesh);
-    if (mesh.gpu >= bufferCount_)
+    if (meshes_.mesh(d.mesh).gpu < bufferCount_)
+    {
+        useModel(objects, d);
+        drawLists(d);
+        ++drawn_;
+    }
+}
+
+void ObjectPainter::drawOverCovers(const ModernObjects& objects, const ModelDraw& d)
+{
+    // The original draws a flat part after the faces it lies on, whatever stands above it by a little; here the depth
+    // has hidden it there. Those faces again where they are what is seen (their own depth is the target's), marked in
+    // the stencil, then the part over the marked pixels alone. Its depth is not written: the faces' stays.
+    const ModelDraw& under = objects.draws()[d.under];
+    if (meshes_.mesh(under.mesh).gpu >= bufferCount_ || meshes_.mesh(d.mesh).gpu >= bufferCount_)
     {
         return;
     }
+    const Functions& f = *gl_;
+    f.stencilMask(0xFF);
+    if (stencilMark_ == 0 || stencilMark_ == 0xFF)
+    {
+        f.clearStencil(0);
+        f.clear(kStencilBufferBit);
+        stencilMark_ = 0;
+    }
+    ++stencilMark_;
+    f.enable(kStencilTest);
+    f.stencilFunc(kAlways, stencilMark_, 0xFF);
+    f.stencilOp(kKeep, kKeep, kReplace);
+    f.colorMask(kFalse, kFalse, kFalse, kFalse);
+    f.depthMask(kFalse);
+    useModel(objects, under);
+    const Buffers& b = buffers_[meshes_.mesh(under.mesh).gpu];
+    for (const MeshFace& face : objects.covers().subspan(d.firstCover, d.coverCount))
+    {
+        f.drawElements(kTriangles, face.indexCount, kUnsignedShort,
+                       offsetPointer((size_t{b.first[face.list]} + face.firstIndex) * sizeof(uint16_t)));
+    }
+    f.colorMask(kTrue, kTrue, kTrue, kTrue);
+    f.stencilFunc(kEqual, stencilMark_, 0xFF);
+    f.stencilOp(kKeep, kKeep, kKeep);
+    f.depthFunc(kAlways);
+    useModel(objects, d);
+    drawLists(d);
+    f.depthFunc(kLequal);
+    f.depthMask(kTrue);
+    f.disable(kStencilTest);
+}
+
+void ObjectPainter::useModel(const ModernObjects& objects, const ModelDraw& d)
+{
+    const ModelMesh& mesh = meshes_.mesh(d.mesh);
     const Functions& f = *gl_;
     const Buffers& b = buffers_[mesh.gpu];
     const std::array<float, 16> model = {d.axes[0].x, d.axes[0].y, d.axes[0].z, 0.0f,        d.axes[1].x, d.axes[1].y,
@@ -628,6 +679,13 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
         f.vertexAttribPointer(3, 4, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, front)));
         f.vertexAttribPointer(4, 2, kFloat, kFalse, stride, offsetPointer(offsetof(MeshVertex, layer)));
     }
+}
+
+void ObjectPainter::drawLists(const ModelDraw& d)
+{
+    const Functions& f = *gl_;
+    const ModelMesh& mesh = meshes_.mesh(d.mesh);
+    const Buffers& b = buffers_[mesh.gpu];
     const auto list = [&](GLenum mode, MeshList l, uint32_t count)
     {
         if (count > 0)
@@ -637,7 +695,6 @@ void ObjectPainter::drawModel(const ModernObjects& objects, const ModelDraw& d, 
         }
     };
     const MeshLevel& level = meshes_.level(mesh, d.level);
-    ++drawn_;
     if (d.shadow == ShadowMode::List)
     {
         list(kTriangles, kListShadow, mesh.indexCount[kListShadow]);

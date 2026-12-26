@@ -1,7 +1,7 @@
 // The modern renderer drawn on the hidden window's context (render-modern.md "Tests"; its parts without a context are
 // tests/unit/render/ModernCameraTests.cpp): the backdrop (flat: each pixel its slice's colours and pattern; smooth: the
-// gradients and the sharp horizon), the sun's picture, every part from the smooth motion's camera, a shadow and the
-// faces' shades drawn and read back.
+// gradients and the sharp horizon), the sun's picture, every part from the smooth motion's camera, a shadow, a flat
+// part partly under its model's face and the faces' shades drawn and read back.
 #include <doctest/doctest.h>
 
 #include "core/Pose.h"
@@ -514,6 +514,58 @@ struct ShadowModel
         set16(partAt + 1, nestedAt);
     }
 
+    // A marking on a sloping face, seen from above: the face (its height falling by a fifth of x from `lift` in the
+    // middle), then a part of a square in the plane y = 0 (the marking, partly under the face), then a plate over the
+    // marking's corner, each facing up in a brightness of its own.
+    void writeMarking(int16_t lift)
+    {
+        size = 0;
+        const auto high = static_cast<int16_t>(lift + 40);
+        const auto low = static_cast<int16_t>(lift - 40);
+        const std::array<std::array<int16_t, 3>, 8> rootVertices = {{
+            {-200, high, -200},
+            {200, low, -200},
+            {200, low, 200},
+            {-200, high, 200}, // the sloping face
+            {-60, 30, 0},
+            {-30, 30, 0},
+            {-30, 30, 60},
+            {-60, 30, 60}, // the plate
+        }};
+        constexpr std::array<std::array<int16_t, 3>, 4> partVertices = {{
+            {-60, 0, -60},
+            {60, 0, -60},
+            {60, 0, 60},
+            {-60, 0, 60},
+        }};
+        const size_t root = head();
+        std::array<uint16_t, 2> squaresAt{};
+        squares(root, rootVertices, squaresAt, 0x0F03, 0x4000);
+        const size_t slope = squaresAt[0] - data::kModelOffsetBase;
+        set16(slope + 9, 0x0C8D); // its normal: 0.196, 0.981, 0
+        set16(slope + 11, 0x3EC3);
+        set16(squaresAt[1] - data::kModelOffsetBase + 5, 0x0803);
+        const uint16_t part = here();
+        const size_t partAt = size;
+        u8(0x10);
+        for (int i = 0; i < 6; ++i)
+        {
+            u16(0); // the nested model (below), always drawn, no pivot, no commands
+        }
+        set16(root + 0x13, here());
+        u16(3);
+        u16(squaresAt[0]);
+        u16(part);
+        u16(squaresAt[1]);
+        set16(partAt + 1, here());
+        const size_t nested = head();
+        std::array<uint16_t, 1> partFaces{};
+        squares(nested, partVertices, partFaces, 0x0203, 0x4000);
+        set16(nested + 0x13, here());
+        u16(1);
+        u16(partFaces[0]);
+    }
+
     // A square facing up in the colour given (no shadow).
     void writeFace(uint16_t colour)
     {
@@ -640,6 +692,80 @@ TEST_CASE("modern objects: a shadow darkens each pixel it covers once, where its
     CHECK(once > 2000);
     CHECK(other == 0);
     drawn.renderer->setObjectModels(nullptr, nullptr);
+}
+
+TEST_CASE("modern objects: a marking partly under the face it lies on is drawn whole, under a later face not")
+{
+    reborn::render::gl::Functions* context = glTestContext();
+    REQUIRE(context != nullptr);
+    Drawn drawn;
+    REQUIRE(drawn.make(*context));
+    drawn.renderer->setLook(modern::Look::Flat);
+    scene::FrameSnapshot& snap = *drawn.snapshot;
+    snap.view = scene::ViewKind::Outside;
+    snap.camera.pose.axes.axis[0] = {0x4000, 0, 0};
+    snap.camera.pose.axes.axis[1] = {0, 0, -0x4000};
+    snap.camera.pose.axes.axis[2] = {0, -0x4000, 0};
+    snap.camera.pose.position = {0, 1000, 0};
+    // Light 120, 16 and 64: classic's shades 15, 2 and 8 of the grey ramp (from index 26).
+    const data::Rgb face{200, 200, 200};
+    const data::Rgb marking{250, 0, 0};
+    const data::Rgb plate{0, 250, 0};
+    snap.palette[41] = face;
+    snap.palette[28] = marking;
+    snap.palette[34] = plate;
+    snap.timeOfDay.cameraFlags = 0;
+    snap.timeOfDay.ambient = 0x2000;
+    snap.objectCount = 1;
+    scene::DrawnObject& o = snap.objects[0];
+    o.id = 1;
+    o.kind = ShadowScene::kKind;
+    o.flags = 0;
+    o.drawn.axes = reborn::core::fixed::identityAxes();
+    o.drawn.position = {0, 0, 0};
+
+    // With the face wholly under the marking (nothing for the depth to hide) and through its middle: the same marking
+    // and the same plate over it, pixel for pixel.
+    std::array<std::vector<uint8_t>, 2> pictures;
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const auto made = std::make_unique<ShadowScene>();
+        ShadowScene& s = *made;
+        s.model.writeMarking(i == 0 ? int16_t{-100} : int16_t{0});
+        REQUIRE(s.models.models[ShadowScene::kKind].open(
+                    std::span<const uint8_t>(s.model.bytes.data(), s.model.size)) == data::ModelError::None);
+        s.models.present[ShadowScene::kKind] = true;
+        s.models.trig = &s.trig;
+        data::ObjectKind& kind = s.models.kinds[ShadowScene::kKind];
+        kind.hasShape = true;
+        kind.radius = 20;
+        kind.drawDistance = 3000;
+        drawn.renderer->setObjectModels(&s.models, nullptr);
+        REQUIRE(drawn.capture());
+        pictures[i] = drawn.rgba;
+        CHECK(drawn.renderer->objects().covers().size() == i);
+        drawn.renderer->setObjectModels(nullptr, nullptr);
+    }
+    size_t markings = 0;
+    size_t plates = 0;
+    size_t different = 0;
+    for (int y = 0; y < 480; ++y)
+    {
+        for (int x = 0; x < 640; ++x)
+        {
+            const Pixel whole = at(pictures[0], 640, 480, x, y);
+            const Pixel under = at(pictures[1], 640, 480, x, y);
+            const bool isMarking = same(whole, marking);
+            const bool isPlate = same(whole, plate);
+            markings += isMarking ? 1 : 0;
+            plates += isPlate ? 1 : 0;
+            different += isMarking != same(under, marking) || isPlate != same(under, plate) ? 1 : 0;
+        }
+    }
+    MESSAGE("the marking's pixels: " << markings << ", the plate's " << plates << ", different " << different);
+    CHECK(markings > 2000);
+    CHECK(plates > 200);
+    CHECK(different == 0);
 }
 
 TEST_CASE("modern objects: a face's shades are classic's ramp's, the brightest at its top, in both looks")

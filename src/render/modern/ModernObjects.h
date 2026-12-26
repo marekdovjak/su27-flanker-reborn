@@ -78,6 +78,9 @@ struct RadarScreenScene
 // ramp's base to its top, base + 256 * scale - 1), in the original's whole steps in the flat one (classic's index).
 float entryShade(const ShadeEntry& entry, float ambient, float sunLight, float facing, bool smooth);
 
+// A layer's pull towards the camera, a share of the distance.
+inline constexpr float kLayerShare = 1.0f / 2048.0f;
+
 enum class ShadowMode : uint8_t
 {
     None,     // the model
@@ -106,6 +109,11 @@ struct ModelDraw
     float pointSize = 0.0f; // the light points' size in the target's pixels; 0 by day
     uint32_t object = 0;    // its object's number in the picture
     int32_t side = -1;      // the side whose faces are drawn (a mesh with sides); -1 every face
+    // A flat part (a marking) some of its model's faces before it stand above: that model's draw, and those faces
+    // (`covers()`), where it is drawn over them; none: no face does.
+    uint32_t under = 0;
+    uint32_t firstCover = 0;
+    uint32_t coverCount = 0;
 };
 
 // An object too small for its model: a mark at its place, its side in the target's pixels.
@@ -157,6 +165,7 @@ struct ObjectsReport
 class ModernObjects
 {
 public:
+    static constexpr size_t kMaxCovers = 4096;
     static constexpr size_t kMaxDraws = 8192;
     static constexpr size_t kMaxMarks = 16384;
     static constexpr size_t kMaxEntries = 131072;
@@ -230,6 +239,11 @@ public:
         seed_ = buildSeed_;
     }
 
+    // The faces' triangles the draws' covers name (ModelDraw::firstCover, in the mesh of the draw under).
+    std::span<const MeshFace> covers() const
+    {
+        return {covers_.data(), coverCount_};
+    }
     std::span<const ModelDraw> draws() const
     {
         return {draws_.data(), drawCount_};
@@ -282,6 +296,9 @@ private:
         float ground = 0.0f;  // the ground's height under it, relative to the camera
         float layers = 0.0f;  // the layers it is drawn over what lies under it
         bool flatten = false; // its draws flattened into a shadow
+        uint32_t under = 0;   // a flat part's: ModelDraw's
+        uint32_t firstCover = 0;
+        uint32_t coverCount = 0;
     };
 
     void listObject(const scene::DrawnObject& object, const scene::smooth::SmoothPose* pose,
@@ -349,7 +366,8 @@ private:
                int depth);
     void shadow(int32_t mesh, const Frame& frame, const scene::ColourWords& colours, const Item& item, int depth);
     // The flat parts a model drew, in its order: a later one in the plane of an earlier one is drawn a layer over it
-    // (the original draws a model's faces and parts in order, the later over the earlier).
+    // (the original draws a model's faces and parts in order, the later over the earlier); and the model they lie on:
+    // its draw, its frame, the side its faces are drawn by (-1: every face) and its level.
     struct FlatPart
     {
         Vec3 normal;
@@ -358,6 +376,11 @@ private:
     };
     struct FlatParts
     {
+        const ModelMesh& mesh;
+        const Frame& frame;
+        int32_t draw = -1; // -1: none (the draws full, or flattened into a shadow)
+        int32_t side = -1;
+        const MeshLevel& level;
         std::array<FlatPart, 32> parts{};
         size_t count = 0;
     };
@@ -365,6 +388,9 @@ private:
     void childModel(const MeshPart& part, const Frame& posed, scene::ColourWords& moved, const Item& item, int depth,
                     bool inShadow, FlatParts* flat);
     float flatRank(int32_t mesh, const Frame& posed, FlatParts& flat) const;
+    // The faces of its model drawn before a flat part that stand above it where they overlap, into the item's covers:
+    // the depth would hide it there, the original draws it over them.
+    void coverFlatPart(int32_t mesh, const MeshPart& part, const Frame& posed, const FlatParts& flat, Item& item);
     void flatten(ModelDraw& draw, const Item& item) const;
     bool posePart(const ModelMesh& mesh, const MeshPart& part, const Frame& frame, scene::ColourWords& colours,
                   Frame& out);
@@ -412,6 +438,8 @@ private:
 
     std::array<ModelDraw, kMaxDraws> draws_{};
     size_t drawCount_ = 0;
+    std::array<MeshFace, kMaxCovers> covers_{};
+    size_t coverCount_ = 0;
     std::array<MarkDraw, kMaxMarks> marks_{};
     size_t markCount_ = 0;
     std::array<ShadeEntry, kMaxEntries> entries_{};

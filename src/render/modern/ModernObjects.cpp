@@ -21,8 +21,11 @@ namespace
 constexpr float kOne = 16384.0f;
 constexpr float kFlatPartLayers = 4.0f; // a flat part over what it lies on (its plane may only near the curved one)
 constexpr float kSamePlane = 0.999f;    // two flat parts' normals this near parallel ...
-constexpr float kPlaneApart = 4.0f; // ... and their planes this near (world units): the later drawn over the earlier
-constexpr float kNearest = 8.0f;    // nothing nearer the camera than this (world units) is drawn
+constexpr float kPlaneApart = 4.0f;  // ... and their planes this near (world units): the later drawn over the earlier
+constexpr float kLiesAlong = 0.9f;   // a face a flat part lies on: their normals this near parallel ...
+constexpr float kLiesWithin = 0.25f; // ... and above it by at most this part of its shorter side
+constexpr float kLevelFace = 0.25f;  // a face's corners this near one plane (the model's units): taken whole
+constexpr float kNearest = 8.0f;     // nothing nearer the camera than this (world units) is drawn
 
 // The original's numbers the objects' drawing reads (render-classic.md "The objects").
 constexpr int32_t kNearKinds = 20000;      // a kind drawn nearer than this: beyond half of it a dot (aircraft only)
@@ -255,6 +258,7 @@ void ModernObjects::buildScene(const scene::FrameSnapshot& snapshot, const Moder
                                const SmoothMotion* motion)
 {
     drawCount_ = 0;
+    coverCount_ = 0;
     markCount_ = 0;
     entryCount_ = 0;
     lastEntryFirst_ = 0;
@@ -1390,6 +1394,9 @@ ModelDraw* ModernObjects::addDraw(int32_t mesh, const Frame& frame, const Item& 
     draw.origin = frame.origin;
     draw.object = item.object;
     draw.layers = item.layers;
+    draw.under = item.under;
+    draw.firstCover = item.firstCover;
+    draw.coverCount = item.coverCount;
     const ModelMesh& m = meshes_->mesh(mesh);
     float scale = 0.0f;
     for (const Vec3& axis : frame.axes)
@@ -1620,7 +1627,8 @@ void ModernObjects::model(int32_t meshIndex, const Frame& frame, const scene::Co
             }
         }
     }
-    FlatParts flat;
+    FlatParts flat{mesh, frame, draw != nullptr && !item.flatten ? static_cast<int32_t>(draw - draws_.data()) : -1,
+                   bySide ? faceSide : -1, chosen};
     for (size_t i = 0; i < mesh.partCount; ++i)
     {
         const MeshPart& part = meshes_->part(mesh, i);
@@ -1669,17 +1677,212 @@ float ModernObjects::flatRank(int32_t mesh, const Frame& posed, FlatParts& flat)
     return rank;
 }
 
+namespace
+{
+// A point of a flat part's plane by the part's rectangle: 0..1 along each of its two sides within it.
+struct PlanePoint
+{
+    float u = 0.0f;
+    float v = 0.0f;
+};
+
+// A polygon of the plane cut to where `sign` times (u, or v) is at most `most` (Sutherland and Hodgman's way); the
+// count of points left in `out`.
+size_t cutPolygon(std::span<const PlanePoint> in, bool alongV, float sign, float most, std::span<PlanePoint> out)
+{
+    size_t made = 0;
+    const auto over = [&](const PlanePoint& p) { return sign * (alongV ? p.v : p.u) - most; };
+    for (size_t i = 0; i < in.size(); ++i)
+    {
+        const PlanePoint& a = in[i];
+        const PlanePoint& b = in[(i + 1) % in.size()];
+        const float overA = over(a);
+        const float overB = over(b);
+        if (overA <= 0.0f && made < out.size())
+        {
+            out[made++] = a;
+        }
+        if ((overA > 0.0f) != (overB > 0.0f) && made < out.size())
+        {
+            const float t = overA / (overA - overB);
+            out[made++] = {a.u + t * (b.u - a.u), a.v + t * (b.v - a.v)};
+        }
+    }
+    return made;
+}
+} // namespace
+
+void ModernObjects::coverFlatPart(int32_t mesh, const MeshPart& part, const Frame& posed, const FlatParts& flat,
+                                  Item& item)
+{
+    if (flat.draw < 0)
+    {
+        return;
+    }
+    // The part's rectangle and the eye in its model's frame.
+    const std::array<Vec3, 3>& axes = flat.frame.axes;
+    const Vec3 toModel = negated(flat.frame.origin);
+    const std::array<Vec3, 4>& plane = meshes_->mesh(mesh).planeCorners;
+    const auto inModel = [&](const Vec3& corner)
+    { return inverseAlong(axes, add(add(posed.origin, along(posed.axes, corner)), toModel)); };
+    const Vec3 eye = inverseAlong(axes, toModel);
+    const Vec3 at = inModel(plane[0]);
+    const Vec3 sideU = add(inModel(plane[1]), negated(at));
+    const Vec3 sideV = add(inModel(plane[3]), negated(at));
+    const Vec3 across = cross(sideU, sideV);
+    const float area2 = dot(across, across);
+    if (!(area2 > 0.0f))
+    {
+        return;
+    }
+    const Vec3 normal = unit(across);
+    const float lengthU = squareRoot(dot(sideU, sideU));
+    const float lengthV = squareRoot(dot(sideV, sideV));
+    const float shorter = lengthU < lengthV ? lengthU : lengthV;
+    const Vec3 fromEye = add(eye, negated(at));
+    const float eyeHigh = dot(normal, fromEye); // over the part's plane, on either side
+
+    // The model's faces drawn before the part, in the original's order: the side's list, or their numbers.
+    const data::ModelShape& shape = flat.mesh.shape;
+    const int16_t shift = shape.head().shift;
+    const float unitSize = shift > 0 && shift < 16 ? static_cast<float>(1u << shift) : 1.0f;
+    data::ModelFaceList list;
+    int32_t count = part.faceNumber;
+    if (flat.side >= 0)
+    {
+        list = shape.sideFaces(flat.side);
+        count = list.count();
+    }
+    // The layers it is drawn over its model already hold a face this share of the distance above it (half of them: the
+    // face may be a decal itself).
+    constexpr float kHeld = 0.5f * kFlatPartLayers * kLayerShare;
+    item.under = static_cast<uint32_t>(flat.draw);
+    item.firstCover = static_cast<uint32_t>(coverCount_);
+    std::array<Vec3, kMaxPolygonCorners> corners;
+    std::array<uint16_t, 3 * kMaxPolygonCorners> cut;
+    std::array<PlanePoint, 2 * kMaxPolygonCorners> first;
+    std::array<PlanePoint, 2 * kMaxPolygonCorners> second;
+    // Whether a flat piece of a face (its corners, its normal out to the eye's side) stands above the part.
+    const auto above = [&](std::span<const Vec3> points, const Vec3& out) -> bool
+    {
+        const float level = dot(out, points[0]);
+        const float eyeAbove = dot(out, eye) - level;
+        if (!(eyeAbove > 0.0f))
+        {
+            return false;
+        }
+        // Where it lies over the part's rectangle as the eye sees it: how far the part lies under its plane there (the
+        // most at a corner of the overlap).
+        for (size_t c = 0; c < points.size(); ++c)
+        {
+            // The corner along the eye's ray onto the part's plane; one as high over it as the eye straight down.
+            Vec3 from = add(points[c], negated(at));
+            const float below = eyeHigh - dot(normal, from);
+            if (below * eyeHigh > 0.0f)
+            {
+                from = add(fromEye, scaled(add(points[c], negated(eye)), eyeHigh / below));
+            }
+            first[c] = {dot(cross(from, sideV), across) / area2, dot(cross(sideU, from), across) / area2};
+        }
+        size_t left = cutPolygon(std::span<const PlanePoint>(first.data(), points.size()), false, 1.0f, 1.0f, second);
+        left = cutPolygon(std::span<const PlanePoint>(second.data(), left), false, -1.0f, 0.0f, first);
+        left = cutPolygon(std::span<const PlanePoint>(first.data(), left), true, 1.0f, 1.0f, second);
+        left = cutPolygon(std::span<const PlanePoint>(second.data(), left), true, -1.0f, 0.0f, first);
+        float deepest = 0.0f;
+        for (size_t c = 0; c < left; ++c)
+        {
+            const Vec3 p = add(at, add(scaled(sideU, first[c].u), scaled(sideV, first[c].v)));
+            const float under = level - dot(out, p);
+            deepest = under > deepest ? under : deepest;
+        }
+        return deepest <= kLiesWithin * shorter && deepest > kHeld * (deepest + eyeAbove);
+    };
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const int32_t number = flat.side >= 0 ? list.face(i) : i;
+        if (number == part.faceNumber)
+        {
+            break;
+        }
+        if (number >= flat.level.faceCount)
+        {
+            continue;
+        }
+        const data::ModelFace face = shape.face(number);
+        if (face.kind() != data::ModelFaceKind::Polygon &&
+            (face.kind() != data::ModelFaceKind::Detail || (flat.level.flags & data::kModelLevelDetail) == 0))
+        {
+            continue;
+        }
+        const data::ModelPolygonRecord record = face.polygon();
+        const Vec3 out{record.normal[0] / kOne, record.normal[1] / kOne, record.normal[2] / kOne};
+        const float parallel = dot(out, normal);
+        const int32_t cornerCount = face.smooth() ? face.cornerCount() - 1 : face.cornerCount();
+        if ((parallel < kLiesAlong && parallel > -kLiesAlong) || cornerCount < 3 ||
+            cornerCount > static_cast<int32_t>(kMaxPolygonCorners))
+        {
+            continue;
+        }
+        bool under = true; // every corner under the part's plane, as the eye sees it
+        for (int32_t c = 0; c < cornerCount; ++c)
+        {
+            const data::ModelVertexRecord v = shape.vertex(face.corner(c));
+            const Vec3 p{v.x * unitSize, v.y * unitSize, v.z * unitSize};
+            corners[static_cast<size_t>(c)] = p;
+            under = under && dot(normal, add(p, negated(at))) * eyeHigh <= 0.0f;
+        }
+        if (under)
+        {
+            continue;
+        }
+        // Drawn toward the eye, by its own normal as the original asks it; its plane then by its corners.
+        const bool back = dot(out, add(eye, negated(corners[0]))) < 0.0f;
+        if ((back ? record.backColour : record.colour) == data::kModelColourNone)
+        {
+            continue;
+        }
+        const std::span<const Vec3> points(corners.data(), static_cast<size_t>(cornerCount));
+        const auto toEye = [&](const Vec3& n) { return (dot(n, out) < 0.0f) != back ? negated(n) : n; };
+        const Vec3 own = unit(newellNormal(points));
+        bool level = true;
+        for (const Vec3& p : points)
+        {
+            const float off = dot(own, add(p, negated(corners[0])));
+            level = level && off <= kLevelFace && off >= -kLevelFace;
+        }
+        bool covers = level && above(points, toEye(own));
+        // Corners out of one plane: as it is drawn, a triangle at a time.
+        const size_t triangles = level ? 0 : triangulate(points, own, cut);
+        for (size_t t = 0; t < triangles && !covers; ++t)
+        {
+            const std::array<Vec3, 3> three = {corners[cut[3 * t]], corners[cut[3 * t + 1]], corners[cut[3 * t + 2]]};
+            covers = above(three, toEye(unit(newellNormal(three))));
+        }
+        const MeshFace drawn = meshes_->face(flat.mesh, static_cast<size_t>(number));
+        if (covers && drawn.indexCount > 0 && coverCount_ < covers_.size())
+        {
+            covers_[coverCount_++] = drawn;
+            ++item.coverCount;
+        }
+    }
+}
+
 void ModernObjects::childModel(const MeshPart& part, const Frame& posed, scene::ColourWords& moved, const Item& parent,
                                int depth, bool inShadow, FlatParts* flat)
 {
     // A flat part's model (a marking) lies on its model: a layer over it, and over each flat part before it in its
-    // plane.
+    // plane, and over its model's faces before it that stand above it.
     const auto over = [&](int32_t mesh)
     {
         Item item = parent;
+        item.coverCount = 0;
         if (mesh >= 0 && meshes_->mesh(mesh).planar)
         {
             item.layers += kFlatPartLayers * (1.0f + (flat != nullptr ? flatRank(mesh, posed, *flat) : 0.0f));
+            if (flat != nullptr)
+            {
+                coverFlatPart(mesh, part, posed, *flat, item);
+            }
         }
         return item;
     };
