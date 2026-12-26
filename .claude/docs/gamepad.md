@@ -6,7 +6,8 @@ The flight with a standard pad (Xbox, PlayStation, MFi), on every platform the w
 by its own ways: the sticks, the triggers and the shoulders as a joystick's readings, the buttons as the game's keys.
 The simulation knows nothing of it, so a flight by a pad is recorded and replayed as any other.
 
-Built; tried by a script's pad and by SDL's virtual one on Windows. No real pad has flown it yet: how a stick feels,
+Built; tried by a script's pad, by SDL's virtual one on Windows and by two that Android's emulator has in its system
+(an Xbox One's, a DualSense). No real pad has flown it yet: how a stick feels,
 the paces of the throttle and the head and each system's button names wait for one.
 
 ## Scope
@@ -25,6 +26,7 @@ simulation (`sim.md` "The joystick"), the keys' meaning (`sim.md` "The keys"), t
 - `src/app/VirtualJoystick.h`, `src/app/VirtualJoystick.cpp` — the virtual joystick as the flight's: its readings under
   a real one's, the keyboard's keys that move it; shared with the touch controls.
 - `tests/unit/scene/GamepadControlsTests.cpp`, `tests/gl/GamepadTests.cpp` — the tests.
+- `tools/android/pad.py` — a pad in Android's emulator by a script of steps.
 
 ## The layout
 
@@ -101,3 +103,6 @@ end logs the keys given.
   `app-window-gamepad-later`: a pad connected in a flight of the keyboard;
   `app-window-independence-gamepad`, `app-window-independence-gamepad-touch`: over `T_FREEF.MIS`, alone and with the
   touch controls on. Each trace replayed headless the same.
+- `tools/android/app.sh check-gamepad`: the first of these flights in Android's emulator, then `T_FREEF.MIS` by an Xbox
+  One's pad and a DualSense that the system itself has (`tools/android/pad.py`), so through Android's own layouts of the
+  pads and SDL's (`build.md` "The application on Android").
