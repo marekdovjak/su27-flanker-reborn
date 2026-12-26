@@ -1,5 +1,6 @@
 // The settings' file in the user's folder (app.md "The settings"): made, read apart from the command line's options,
 // one setting written and the rest left as the player has it.
+#include "app/Callsign.h"
 #include "app/Files.h"
 #include "app/Settings.h"
 
@@ -88,4 +89,24 @@ TEST_CASE("settings: a missing file made, several settings at once, a name that 
     CHECK(user.text() == before);
     CHECK(app::keepSettings(user.options, {}, {"ground-distance", "object-distance", "detail"}, error));
     CHECK(app::loadFileSettings(user.options) == data::ProgramSettings{});
+}
+
+TEST_CASE("settings: the callsign, an option of this start above the settings', else the game's own")
+{
+    data::ProgramSettings settings;
+    CHECK(app::playerCallsign("", settings).empty()); // su27.ini's
+    CHECK(app::playerCallsign("Guest", settings) == "Guest");
+    REQUIRE(settings.setCallsign("Viper"));
+    CHECK(app::playerCallsign("", settings) == "Viper");
+    CHECK(app::playerCallsign("Guest", settings) == "Guest");
+
+    // Kept in the file, then taken out of it again.
+    User user;
+    std::string error;
+    REQUIRE_MESSAGE(app::keepSettings(user.options, settings, {"callsign"}, error), error);
+    CHECK(user.text().find("\ncallsign = Viper\n") != std::string::npos);
+    CHECK(app::loadSettings(user.options).callsignName() == "Viper");
+    settings.callsign = {};
+    REQUIRE_MESSAGE(app::keepSettings(user.options, settings, {"callsign"}, error), error);
+    CHECK(user.text().find("\n# callsign =\n") != std::string::npos);
 }

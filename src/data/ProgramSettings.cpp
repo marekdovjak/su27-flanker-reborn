@@ -139,6 +139,26 @@ std::string_view ProgramSettings::gameFolder() const
     return whole.substr(0, whole.find('\0'));
 }
 
+std::string_view ProgramSettings::callsignName() const
+{
+    const std::string_view whole(callsign.data(), callsign.size());
+    return whole.substr(0, whole.find('\0'));
+}
+
+bool ProgramSettings::setCallsign(std::string_view name)
+{
+    if (!isCallsign(name))
+    {
+        return false;
+    }
+    callsign = {};
+    for (size_t i = 0; i < name.size(); ++i)
+    {
+        callsign[i] = name[i];
+    }
+    return true;
+}
+
 bool ProgramSettings::setGameFolder(std::string_view folder)
 {
     if (folder.size() >= game.size())
@@ -743,6 +763,13 @@ size_t readProgramSettings(std::string_view text, ProgramSettings& settings, std
                 problem(lineNumber, "record takes on or off");
             }
         }
+        else if (sameWord(name, "callsign"))
+        {
+            if (!settings.setCallsign(value))
+            {
+                problem(lineNumber, "callsign takes 1 to 10 plain letters, digits or signs");
+            }
+        }
         else if (sameWord(name, "joystick-invert"))
         {
             // none, or any of the four axes' words, each once.
@@ -866,7 +893,7 @@ struct SettingLine
     std::string_view comment;
 };
 
-constexpr std::array<SettingLine, 33> kSettingLines = {{
+constexpr std::array<SettingLine, 34> kSettingLines = {{
     {"renderer", "# The picture at the start: modern, classic (classic flat, the original's software picture) or\n"
                  "# classic-smooth (the original's OpenGL picture). F12 cycles them.\n"},
     {"fullscreen", "\n# Borderless fullscreen at the start: on or off (Alt+Enter switches it).\n"},
@@ -927,6 +954,7 @@ constexpr std::array<SettingLine, 33> kSettingLines = {{
     {"touch", "\n# The controls for fingers over the picture: auto (on an iPad or an iPhone), on or off.\n"},
     {"record", "\n# Each mission flown written as a track (*.TRK, as the original records one) into this folder's "
                "tracks:\n# on or off.\n"},
+    {"callsign", "\n# Your callsign, up to 10 letters (no diacritics); none: the one of the game's su27.ini.\n"},
     {"game", "\n# The folder of your own Su-27 Flanker SCE 1.5 (with FSIM.LBB and SU27.EXE), whole to the line's end; "
              "asked at\n# the start and kept here.\n"},
 }};
@@ -941,6 +969,10 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
     else if (name == "record")
     {
         text.add(settings.record ? std::string_view("on") : std::string_view("off"));
+    }
+    else if (name == "callsign")
+    {
+        text.add(settings.callsignName());
     }
     else if (name == "fullscreen")
     {
@@ -1100,7 +1132,7 @@ void addValue(Text& text, const ProgramSettings& settings, std::string_view name
 }
 
 // The setting's line without its end, `# name = default` or `name = value`; whether it is the default's. The game's
-// folder has no default: the comment without a value.
+// folder and the callsign have no default: the comment without a value.
 bool addSetting(Text& text, const ProgramSettings& settings, std::string_view name)
 {
     if (name == "game")
@@ -1121,7 +1153,7 @@ bool addSetting(Text& text, const ProgramSettings& settings, std::string_view na
     const bool isDefault = value == std::string_view(fallback.data(), theirs.length);
     text.add(isDefault ? "# " : "");
     text.add(name);
-    text.add(" = ");
+    text.add(value.empty() ? " =" : " = ");
     text.add(value);
     return isDefault;
 }

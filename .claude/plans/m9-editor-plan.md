@@ -11,6 +11,8 @@ _Last updated: 2026-12-26_
 - **The survey done** (2026-12-26): the community's tools, Flanker 2.0 and 2.5, DCS World. What is taken over is in
   "What it is" below.
 - **1 done** (2026-12-26): any setting written into `reborn.ini` in its place (`app.md` "The settings").
+- **2 done** (2026-12-26): the setting `callsign` and `playerCallsign` (`app.md` "The callsign"); no flight reads it
+  until M10's line does.
 - **3 done** (2026-12-26): typed text, the keys that edit it and the clipboard in `platform` (`platform.md` "Typed
   text"); the iPad's keyboard is tried in step 10.
 - The sketches are with the developer, not in the repository; nothing with a look is begun.

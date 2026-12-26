@@ -12,6 +12,22 @@ uint32_t read32(std::span<const uint8_t> bytes, size_t at)
 }
 } // namespace
 
+bool isCallsign(std::string_view name)
+{
+    if (name.empty() || name.size() >= kCallsignSize || name.front() == ' ' || name.back() == ' ')
+    {
+        return false;
+    }
+    for (const char c : name)
+    {
+        if (c < ' ' || c > '~' || c == '#')
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 Settings readSettings(std::span<const uint8_t> file)
 {
     Settings settings;

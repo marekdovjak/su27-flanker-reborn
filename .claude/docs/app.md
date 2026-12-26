@@ -65,6 +65,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
   (`--pictures` with `--renderer classic-smooth`).
 - `src/render/modern/` — the modern renderer (`render-modern.md`).
 - `tests/app/FrameTimesCheck.cpp` — `reborn_frame_times_check`: a `--frame-times` file read back and checked.
+- `src/app/Callsign.h`, `src/app/Callsign.cpp` — the player's callsign ("The callsign").
 - `tests/gl/SettingsTests.cpp` — the settings' file made, read and one setting written in the user's folder (in
   `reborn_gl_tests`).
 - `tests/unit/data/ProgramFilesTests.cpp` — the frame times and the settings written and read back, the settings'
@@ -612,8 +613,17 @@ they are.
 | `gamepad` | `on`, `joystick` | `on` | a gamepad connected flies the aircraft with the layout of `gamepad.md`, or is read as a joystick like any other (`joystick-axes`); never with `joystick` = `off` |
 | `touch` | `auto`, `on`, `off` | `auto` | the controls for fingers over the picture (`touch.md`): on an iPad and an iPhone alone, everywhere or never; not in a scripted flight or a hidden window |
 | `record` | `on`, `off` | `off` | each mission flown in the window written as a track into the user's folder's `tracks` (made when missing) as `<mission>-<n>.TRK`, n the first number free from 1 (`--record`, "The command line"); the original has no key for it: its editor's start records |
+| `callsign` | 1 to 10 letters, digits and signs of plain ASCII, no `#` | none | the player's name ("The callsign") |
 | `game` | a folder | none | the folder of the player's Su-27 Flanker SCE 1.5 ("The start"), in UTF-8, taken whole to the line's end (spaces, diacritics and `#` too), under 1024 bytes |
 | `smooth` | `off`, `interpolate`, `predict` | `predict` | the modern picture's motion between the simulation's steps: the latest frame as it is, between the steps a step behind (with the frames on the steps), or ahead of the latest step and corrected (`render-modern.md` "Smooth motion"); prediction by default, Marek's choice after M5 step 8's measurement (`decisions.md` 2026-12-20, `verification.md` "Performance") |
+
+### The callsign
+
+`playerCallsign` (`src/app/Callsign.h`) gives it from one place: an option of this start (**planned**: `--callsign`, the
+network game's), else the setting `callsign`, else empty: then the game's `su27.ini` says it, as the simulation reads
+it (`data.md` "The settings"). `data::isCallsign` says for all of them what a name can be: the original keeps 10
+characters and a 0, and a `#` begins a comment in `reborn.ini`. No flight reads the setting yet: it is for the menu
+(`menu.md`) and the network game; a track recorded has `su27.ini`'s.
 
 ### The joystick
 

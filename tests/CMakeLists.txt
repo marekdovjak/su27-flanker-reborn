@@ -823,7 +823,8 @@ if(REBORN_BUILD_APP)
     gl/SmoothTests.cpp gl/PictureScaleTests.cpp gl/EventTests.cpp gl/FileTests.cpp gl/TouchPainterTests.cpp
     gl/GamepadTests.cpp
     # The settings written into the user's folder, by the application's own sources (app.md "The settings").
-    gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp)
+    gl/SettingsTests.cpp ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp ${PROJECT_SOURCE_DIR}/src/app/Files.cpp
+    ${PROJECT_SOURCE_DIR}/src/app/Callsign.cpp)
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(reborn_gl_tests PRIVATE gl/TouchBarTests.mm)
     set_source_files_properties(gl/TouchBarTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wall;-Wextra")

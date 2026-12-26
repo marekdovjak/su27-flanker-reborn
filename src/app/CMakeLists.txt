@@ -16,6 +16,7 @@ add_executable(reborn
   NumpadByAlt.h NumpadByAlt.cpp
   Seconds.h Seconds.cpp
   Settings.h Settings.cpp
+  Callsign.h Callsign.cpp
   FrameTimesFile.h FrameTimesFile.cpp
   Reports.h Reports.cpp
   FlightAudio.h FlightAudio.cpp

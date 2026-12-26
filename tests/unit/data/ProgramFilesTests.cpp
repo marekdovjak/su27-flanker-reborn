@@ -798,6 +798,44 @@ TEST_CASE("program files: a picture written as a PNG and read back")
     delete pictures;
 }
 
+TEST_CASE("program settings: the callsign, none by default")
+{
+    CHECK(isCallsign("Viper"));
+    CHECK(isCallsign("0123456789"));
+    CHECK(isCallsign("A 1.x~!"));
+    for (const std::string_view none : {std::string_view(""), std::string_view("01234567890"), std::string_view(" a"),
+                                        std::string_view("a "), std::string_view("a#1"), std::string_view("a\tb"),
+                                        std::string_view("\xC5\xBD"
+                                                         "aba"),
+                                        std::string_view("a\x7F")})
+    {
+        CAPTURE(none);
+        CHECK_FALSE(isCallsign(none));
+    }
+
+    ProgramSettings settings;
+    CHECK(settings.callsignName().empty());
+    std::array<char, kMaxProgramSettingsText> written{};
+    size_t length = writeProgramSettings(settings, written);
+    CHECK(countOf(std::string_view(written.data(), length), "\n# callsign =\n") == 1);
+    std::array<ProgramSettingsProblem, 2> problems{};
+    CHECK(readProgramSettings("Callsign =  Night Owl1 # mine\r\n", settings, problems) == 0);
+    CHECK(settings.callsignName() == "Night Owl1");
+    length = writeProgramSettings(settings, written);
+    CHECK(countOf(std::string_view(written.data(), length), "\ncallsign = Night Owl1\n") == 1);
+    ProgramSettings back;
+    CHECK(readProgramSettings(std::string_view(written.data(), length), back, problems) == 0);
+    CHECK(back == settings);
+    // A shorter one leaves nothing of the longer; one that is none keeps what was.
+    CHECK(settings.setCallsign("Owl"));
+    ProgramSettings owl;
+    CHECK(owl.setCallsign("Owl"));
+    CHECK(settings == owl);
+    CHECK(readProgramSettings("callsign = far too long a name\ncallsign =\n", settings, problems) == 2);
+    CHECK(problems[0].reason == std::string_view("callsign takes 1 to 10 plain letters, digits or signs"));
+    CHECK(settings.callsignName() == "Owl");
+}
+
 TEST_CASE("program settings: the game folder taken whole, without a default")
 {
     std::array<ProgramSettingsProblem, 4> problems{};
@@ -945,6 +983,7 @@ TEST_CASE("program settings: every setting written into the defaults' file and r
         "gamepad = joystick",
         "touch = off",
         "record = on",
+        "callsign = Viper 1",
         "game = C:\\Hry #1\\Su-27",
     };
     std::array<char, kMaxProgramSettingsText> written{};

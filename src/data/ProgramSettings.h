@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Types.h"
+#include "data/Settings.h"
 
 #include <array>
 #include <cstddef>
@@ -191,6 +192,12 @@ struct ProgramSettings
     // Each mission flown in the window written as a track into the user's folder's tracks (app.md "The settings";
     // the original records a track only when its editor starts the flight so).
     bool record = false;
+
+    // The player's callsign (app.md "The callsign"), its bytes after it 0; empty: the game's su27.ini's.
+    std::array<char, kCallsignSize> callsign{};
+    std::string_view callsignName() const;
+    // False (and nothing set) for a name that is none (isCallsign).
+    bool setCallsign(std::string_view name);
 
     // The player's game folder (app.md "The start"): a path in UTF-8 that ends with a 0, the bytes after it 0; empty:
     // none set.
