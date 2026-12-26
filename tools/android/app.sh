@@ -11,6 +11,9 @@
 #   tools/android/app.sh check GAME_FOLDER [FOLDER]   the game's files put beside it, a mission flown: its pictures into
 #                                                     FOLDER (build/android/app/check), "back", put aside and called
 #                                                     back ten times (REBORN_APP_TIMES), a run that ends by itself
+#   tools/android/app.sh check-copy GAME_FOLDER [FOLDER]   the game's folder chosen in the system's window and copied, by
+#                                                     taps in the emulator: a folder without the game, another version,
+#                                                     a full device, a copy given up, then the whole one
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -126,12 +129,73 @@ check() {
     echo "the application flies, takes \"back\" and came back $times times: $out"
 }
 
+# The texts on the screen, a line each: the middle of its place and the text.
+texts() {
+    device shell "uiautomator dump /sdcard/reborn-ui.xml > /dev/null 2>&1; cat /sdcard/reborn-ui.xml; rm -f /sdcard/reborn-ui.xml" \
+        | tr -d '\r' | sed 's/>/>\n/g' \
+        | sed -nE 's/.*text="([^"]+)".* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\2 \3 \4 \5 \1/p' \
+        | awk '{ x = int(($1 + $3) / 2); y = int(($2 + $4) / 2); $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print x, y, $0 }'
+}
+# A tap on the text; false when it is not there within the seconds.
+tap() {
+    local found x y rest
+    for _ in $(seq 1 "$(($2 * 2))"); do
+        found=$(texts | grep -m 1 -E "^[0-9]+ [0-9]+ $1\$") && break
+        sleep 0.5
+    done
+    [ -n "$found" ] || return 1
+    read -r x y rest <<< "$found"
+    device shell input tap "$x" "$y"
+}
+# The folder of the test's own in Download shown to the program.
+choose() {
+    tap "Choose the folder" 20 || fail "no question for the game's folder"
+    tap RebornCheck 20 || fail "the system's window does not show Download"
+    tap "$1" 10 || fail "no folder $1"
+    tap "USE THIS FOLDER" 10 || fail "$1 cannot be chosen"
+    tap ALLOW 10 || true
+}
+sums() { device shell "cd $1 && find . -type f -exec md5sum {} + | sort" | md5sum; }
+
+check_copy() {
+    local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files
+    local test=/sdcard/Download/RebornCheck full=/data/local/tmp/reborn-full free
+    mkdir -p "$out"
+    device shell "mkdir -p $test/Nothing $test/Wrong; echo x > $test/Nothing/readme.txt; echo x > $test/Wrong/FSIM.LBB; echo x > $test/Wrong/SU27.EXE"
+    device push -z zstd --sync "$(cygpath -m "$game")/." "$test/Whole/" | tail -1
+    device shell "am force-stop $name; rm -rf $files/Game"
+    start
+    choose Nothing
+    until_ 20 said "does not hold" 1 || fail "a folder without the game is not told"
+    choose Wrong
+    until_ 20 said "was not found in" 1 || fail "another version is not told"
+    free=$(device shell "df -k /sdcard" | awk 'END { print int($4 / 1024) }')
+    device shell "fallocate -l $(((free - 100) * 1048576)) $full"
+    choose Whole
+    until_ 60 said "MB free" 1 || { device shell rm -f "$full"; fail "a full device is not told"; }
+    device shell rm -f "$full"
+    choose Whole
+    tap Cancel 20 || fail "a copy cannot be cancelled"
+    until_ 20 said "given up" 1 || fail "a copy cancelled goes on"
+    device shell "[ ! -e $files/Copying ]" || fail "half a copy is left"
+    choose Whole
+    sleep 3
+    device exec-out screencap -p > "$out/copy.png"
+    until_ 100 said "Found Su-27" 1 || fail "the game copied is not found"
+    [ "$(sums $files/Game)" = "$(sums $test/Whole)" ] || fail "the copy differs"
+    sleep 2
+    device exec-out screencap -p > "$out/copied.png"
+    device shell "am force-stop $name; rm -rf $test"
+    echo "the game is copied whole; a wrong folder, a full device and a copy given up are told: $out"
+}
+
 case "${1:-}" in
 check) shift; check "$@" ;;
+check-copy) shift; check_copy "$@" ;;
 build) shift; build "$@" ;;
 install) device install -r "$package" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop or check" >&2; exit 2 ;;
+*) echo "build, install, start, log, stop, check or check-copy" >&2; exit 2 ;;
 esac

@@ -571,6 +571,10 @@ and SDL's source, which it takes from the desktop's build folder.
   "back" (the flight goes on), puts the program aside and calls it back ten times (paused each time, the same process
   after, the picture moving at the end) and lets a run end by itself (no process stays). The pictures come into
   `build/android/app/check`; about half a minute.
+- **The copy's check**: `app.sh check-copy <the game folder>` puts folders of its own into the emulator's Download and
+  chooses them by taps in the system's window, found by their texts (English): one without the game, another version, the
+  whole game with the device nearly full, a copy given up, then the whole copy, its files compared by their MD5. It
+  removes the game from the application's folder first, so it is for the emulator. About two minutes.
 - **An update needs the same key**: a package signed by another machine's test key is refused until the old one is
   removed, with its folder.
 

@@ -19,7 +19,9 @@ _Last updated: 2026-12-26_
   under the fingers' controls, takes "back" and comes back whole after being put aside ten times (`build.md` "The
   application on Android", `platform.md` "Behind another program"). Left to M9's files: "back" opening the flight's menu,
   everything of GL made again when the context was lost.
-- **Known from SDL 3.4.22's source**: its dialogs on Android open files but no folder.
+- **Step 4 done** (2026-12-26): the game's folder chosen in the system's window and copied into the app's own, a folder
+  without the game, another version, a full device and a copy given up told (`platform.md` "The dialogs", `build.md` "The
+  application on Android").
 
 ## What is there already
 

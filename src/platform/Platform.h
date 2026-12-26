@@ -62,6 +62,12 @@ enum class MessageKind : uint8_t
 // name.
 DialogPath askFolder(const char* title, const char* accept, const char* folder);
 DialogPath askFile(const char* title, const char* folder, std::span<const FileFilter> filters);
+// Whether this system gives another program's folder only through its own window, to be copied (Android).
+bool copiesFolders();
+// The folder chosen in the system's window that holds every file of `needed` (names, their case free; it may lie a
+// little below the one chosen), copied whole to the folder `to` with the progress shown under `title`; what `to` held
+// before is replaced, and only by a whole copy. Failed: lastError() says why in words for the person.
+DialogPath copyFolder(const char* title, const char* to, std::span<const char* const> needed);
 // A message with an OK; false when it could not be shown.
 bool showMessage(MessageKind kind, const char* title, const char* text);
 // A question of two buttons: true for `yes`; false for `no`, for a box closed or not shown.

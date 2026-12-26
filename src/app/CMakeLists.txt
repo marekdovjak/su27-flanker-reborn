@@ -13,6 +13,7 @@ target_sources(reborn PRIVATE
   Main.cpp
   CommandLine.h CommandLine.cpp
   GameCheck.h GameCheck.cpp
+  GameCopy.h GameCopy.cpp
   Files.h Files.cpp
   Capture.h Capture.cpp
   ViewerPages.h ViewerPages.cpp

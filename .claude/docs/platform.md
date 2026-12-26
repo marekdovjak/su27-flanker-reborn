@@ -23,7 +23,7 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   `glProcAddress`, `Key`, `Event`, `MouseButton`, `kScanCodeExtended`, `pollEvent`, `quitAsked`, `startJoysticks`, `JoystickState`,
   `stopJoysticks`, `joystickState`, `GamepadState`, `gamepadState`, `milliseconds`, `microseconds`, `sleep`, `userFolder`, `programFolder`,
   `sharedFolder`, `listFolder`, `makeFolder`, `renameFile`, `environment`, `hasConsole`, `openLogFile`, `lastLogLine`, the dialogs (`askFolder`,
-  `askFile`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
+  `askFile`, `copiesFolders`, `copyFolder`, `showMessage`, `askQuestion`), `InputFile`, `OutputFile`; `Window::copyPicture` ("The clipboard").
 - `src/platform/sdl/Main.cpp` — the entry point: SDL's `main`, which calls `programMain`; on the iPad and the iPhone it
   ends the process after it (SDL's application would run on there, its screen black).
 - `src/platform/sdl/Platform.cpp` — the SDL3 backend.
@@ -33,6 +33,8 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
 - `src/platform/sdl/PosixConsole.cpp` — the error stream elsewhere ("The console and the log").
 - `src/platform/sdl/Dialogs.cpp` — the dialogs ("The dialogs"); `src/platform/sdl/FileList.h`,
   `src/platform/sdl/FileList.mm` (Objective-C++, the iPad and the iPhone only) — their list of files.
+- `src/platform/sdl/AndroidFolder.cpp` — a folder copied on Android ("The dialogs"), over the application's Java part:
+  `src/app/android/java/io/github/marekdovjak/su27flankerreborn/FolderCopy.java`, which `FlankerActivity.java` starts.
 - `src/platform/sdl/PathCase.h`, `src/platform/sdl/PathCase.cpp` — a path's names found in any case ("The files' names
   in any case"); `tests/gl/FileTests.cpp` (in `reborn_gl_tests`) — its tests.
 - `src/platform/sdl/CommandKeys.h` — the keys by the Mac's Command; `src/platform/sdl/TouchBar.h`,
@@ -233,6 +235,23 @@ list of the folder's files over the whole screen (`chooseFromList`): a part for 
 without it, a touch chooses; the part and the file chosen last are shown again. It cannot be cancelled, as a program
 there does not end itself. `askFolder` fails: the game lies in the program's own folder (`sharedFolder`, `app.md` "The
 start").
+
+**Android** gives a program no other program's folder by its path, only one the person shows in the system's own
+window, and that by documents, not files; SDL's dialog knows no folder there at all. So `copiesFolders()` is true and
+`copyFolder(title, to, needed)` copies the folder shown into this program's own. Java does it (`FolderCopy`), the
+native side starts it and asks for its state while it pumps the events:
+
+- The window opens in Download. The system refuses the storage's root and Download itself (it says so there), so the
+  folder wanted must be a folder in them. It may lie up to two folders below the one shown: the first that holds every
+  file of `needed`.
+- All its files are listed first, for their size: with less room than that and 32 MB more nothing is copied, and the
+  person reads how much to free. Then a bar shows the megabytes, "Cancel" gives up, the screen stays on.
+- The copy grows in `Copying/` beside its place and is moved there when it is whole, so half a copy is never taken for
+  the game. Not in the cache: a folder cannot be moved from there (tried on Android 15).
+- What fails is told in `lastError()` in words for the person. A program put aside while it copies goes on copying, as
+  long as the system lets it live; killed, it starts anew at the next choice.
+- No lambda in the Java part: the build tools have no stubs of them for `javac` (`build.md` "The application on
+  Android").
 
 ## The files' names in any case
 
