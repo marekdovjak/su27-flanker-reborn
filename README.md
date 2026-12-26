@@ -159,7 +159,8 @@ drawn by this program from such a copy.
 
 ## Platforms
 
-Windows and macOS; iPadOS and iOS from the source. Later, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
+Windows and macOS; iPadOS and iOS from the source. Android, tablets and phones, is next: it flies in the emulator
+already, but was not tried on a real device yet. Later, for old times' sake, Symbian (Nokia Belle: E7, N8, 808).
 
 ## Related
 
