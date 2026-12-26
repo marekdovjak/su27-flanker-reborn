@@ -101,7 +101,7 @@ struct REBORN_PACKED WeatherRecord
     std::array<uint8_t, 12> unused28;
     int32_t cloudHeight;
     std::array<uint8_t, 4> unused44;
-    int16_t clouds; // not 0: clouds
+    int16_t clouds; // 1: clouds; anything else none
     std::array<uint8_t, 2> unused50;
 };
 

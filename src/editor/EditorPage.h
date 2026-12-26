@@ -7,6 +7,7 @@
 #include "editor/FlightRules.h"
 #include "editor/MapCamera.h"
 #include "editor/MissionDocument.h"
+#include "editor/MissionRules.h"
 #include "ui/Ui.h"
 
 #include <array>
@@ -20,27 +21,12 @@
 namespace reborn::editor
 {
 
-enum class UnitSign : uint8_t
-{
-    AirDefence,
-    Ship,
-    Radar,
-    Object,
-};
-
-struct UnitKindFacts
-{
-    std::string name;
-    UnitSign sign = UnitSign::Object;
-    double reach = 0.0; // metres its weapons reach
-};
-
 // What the page is told of the game and the device.
 struct EditorFacts
 {
     bool touch = false;
-    FlightRules rules;                // the aircraft types, the weapons, the airfields
-    std::vector<UnitKindFacts> units; // the ground unit types
+    FlightRules rules; // the aircraft types, the weapons, the airfields
+    UnitRules units;   // what else can be put on the map
 };
 
 struct EditorAction
@@ -148,6 +134,7 @@ private:
         Message,
         Which,
         Pick,
+        Briefing,
     };
     // What a tap on the map does.
     enum class Mode : uint8_t
@@ -155,6 +142,16 @@ private:
         Select,
         NewFlight,
         AddPoints, // of the flight in hand
+        NewUnit,   // of newSign_, until another mode is chosen
+        NewMark,
+    };
+    // What the panel shows of the mission itself.
+    enum class Sheet : uint8_t
+    {
+        None,
+        Rules,
+        Weather,
+        Failures,
     };
     // What the list beside the panel is of.
     enum class Pick : uint8_t
@@ -164,6 +161,14 @@ private:
         Task,
         Pilot,
         Action,
+        NewSide, // from here on not of a flight
+        UnitSide,
+        UnitSkill,
+        MissionSide,
+        LowSkill,
+        HighSkill,
+        Toughness,
+        Failure,
     };
     struct Option
     {
@@ -216,9 +221,9 @@ private:
     void weaponsTab(ui::Ui& ui, const Item& item, const Group& group, float y);
     void routeTab(ui::Ui& ui, const Item& item, const Group& group, float y);
     // The place of a row's control; its name is written at the left.
-    ui::Box control(ui::Ui& ui, float y, float high, std::string_view name);
+    ui::Box control(ui::Ui& ui, float y, float high, std::string_view name, float words = 96.0f);
     void pickRow(ui::Ui& ui, float y, float high, std::string_view label, std::string_view name, std::string_view value,
-                 Pick pick, size_t pilot = 0);
+                 Pick pick, size_t pilot = 0, float words = 96.0f);
     std::vector<Option> options() const;
     void choose(int32_t value);
     void banner(ui::Ui& ui);
@@ -236,6 +241,30 @@ private:
     void settle(const std::vector<ItemId>& flights, CommandKind kind, uint32_t joins);
     std::vector<ItemId> flightsInHand() const;
     void unitPanel(ui::Ui& ui, const Item& item);
+
+    // EditorPanels.cpp
+    bool canPlace() const;
+    uint8_t unitSide() const; // of the next new unit
+    const Item* unitInHand() const;
+    void addUnitAt(double x, double y);
+    void addMarkAt(double x, double y);
+    void placingPanel(ui::Ui& ui);
+    // `whose`: another's list begins at the kind it has.
+    bool kindList(ui::Ui& ui, const ui::Box& box, UnitSign sign, uint16_t& kind, int64_t whose);
+    bool courseRow(ui::Ui& ui, float y, float high, int32_t& course);
+    bool markChoice(ui::Ui& ui, float y, uint8_t& mode);
+    void openSheet(Sheet sheet);
+    void sheetPanel(ui::Ui& ui);
+    float sheetRow(const ui::Ui& ui, float y, size_t rows) const;
+    void rulesSheet(ui::Ui& ui, float y);
+    void failuresSheet(ui::Ui& ui, float y);
+    void weatherSheet(ui::Ui& ui, float y);
+    void sheetOptions(std::vector<Option>& all) const;
+    void sheetChoose(int32_t value);
+    void openBriefing();
+    void keepBriefing();
+    void briefingPage(ui::Ui& ui);
+
     float row(ui::Ui& ui, float y, std::string_view name, std::string_view value);
     void statusLine(ui::Ui& ui);
     void overPage(ui::Ui& ui, EditorAction& action);
@@ -275,6 +304,20 @@ private:
     uint32_t stepsJoin_ = 0;
     ItemId loadsOf_ = 0; // whose loads are shown: another's begin at the one it has
     Clipboard clipboard_;
+
+    Sheet sheet_ = Sheet::None;
+    UnitSign newSign_ = UnitSign::AirDefence;
+    std::array<uint16_t, 5> newKinds_{}; // by the sign: as last chosen
+    int16_t newHeading_ = 0;
+    uint8_t unitSide_ = 0; // 0: not the player's
+    uint8_t newMark_ = 0;
+    int64_t kindsOf_ = 0; // whose kinds are shown
+    std::vector<char> titleText_;
+    size_t titleLength_ = 0;
+    std::vector<char> briefText_;
+    size_t briefLength_ = 0;
+    std::string titleWas_;
+    std::string briefWas_;
 
     std::vector<Mark> marks_;
     Gesture gesture_ = Gesture::None;

@@ -100,7 +100,7 @@ error 6).
 | 1 | 20 + 4 × extras + 18 × waypoints (+ 2 from `FM15`) | a flight group: the record, the extra values, the route, from `FM15` the starting waypoint (older files start at 1). Limits: side at most 4, type at most `0x27`, at most 32 waypoints and 12 extra values |
 | 2 | 21 | a ground or sea unit: flags (`0x40` by chance, `0x80` destroyed before the mission), a number, the side (at most 4), the type (below `0x1E` a unit type, `0xFF` an object of the kind, others make nothing), x, y, z, the heading, the skill, the kind |
 | 8 | 10 | a failure of the player's aircraft: the systems' bits, the steps until it fails (0: a random time up to the third value), that limit |
-| 10 | 52 | the weather: the air's density (`0x4000` = 1) and the speed of sound at sea level, the engines' fuel and thrust scales, the turbulence (a limit and three height bands), the wind high and low (x, y, z), 12 bytes read by nothing, the cloud layer's height (32 bits), 4 bytes, clouds on (16 bits), 2 bytes |
+| 10 | 52 | the weather: the air's density (`0x4000` = 1) and the speed of sound at sea level, the engines' fuel and thrust scales, the turbulence (a limit and three height bands), the wind high and low (x, y, z), 12 bytes read by nothing, the cloud layer's height (32 bits), 4 bytes, clouds (16 bits: 1, anything else none), 2 bytes |
 | `0xC` | 13 | a target mark: a mode (1: the object marked gets the player's side when it has none; any other: the other side's), x, y, z (`sim.md` "The mission's targets, hits and craters") |
 | `0x15` | 20 | a hit on the map's objects: x, y, z, the damage, the radius (16 bits each), the clock |
 | `0x16` | 20 | a crater: the kind, x, y, z, the heading, the clock |

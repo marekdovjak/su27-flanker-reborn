@@ -63,7 +63,7 @@ MissionSummary summariseMission(std::span<const uint8_t> file, MissionFileKind k
         if (record.is(MissionRecordType::Weather))
         {
             const WeatherRecord weather = record.as<WeatherRecord>();
-            summary.clouds = weather.clouds != 0;
+            summary.clouds = weather.clouds == 1;
             summary.wind = windSpeed(weather);
         }
         if (!record.is(MissionRecordType::FlightGroup))

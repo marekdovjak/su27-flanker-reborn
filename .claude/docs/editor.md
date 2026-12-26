@@ -16,9 +16,13 @@ simulation does with a record (`sim.md`), the menu (`menu.md`), this program's o
 ## Key Files
 
 - `src/data/EditorTables.h`, `src/data/EditorTables.cpp` — the aircraft types, their loads and the weapons' names and
-  weights read from the player's `SU27.EXE`.
+  weights, the object kinds' names and where each can be put, read from the player's `SU27.EXE`.
 - `src/editor/FlightRules.h`, `src/editor/FlightRules.cpp` — these rules for this program's editor: the tasks, the
   loads, the fuel, the heights and speeds, what is put right in a route.
+- `src/editor/MissionRules.h`, `src/editor/MissionRules.cpp` — the units, the weather and the failures for this
+  program's editor.
+- `tests/unit/editor/MissionRulesTests.cpp` — the missions' weather made again of its own numbers the same byte for
+  byte, every unit of theirs one the lists have.
 - `tests/unit/data/EditorTablesTests.cpp` — the tables from a file written there, and the player's own.
 - `tests/unit/editor/FlightRulesTests.cpp` — the rules on the 650 flights of the game's `MISSION` folder: none of them
   changes anything there.
@@ -126,6 +130,34 @@ height locked, 12 unlocked. What it puts right at each change and before saving:
   over its speed (300 for a speed below 190, in 1/2 m/s), 960 s for a take-off and 3,840 for a landing in the clock's steps of
   1/16 s (60 and 240 s; the units of the legs' share were not followed).
 
+## The units and the objects
+
+- **The object kinds** lie at `0x453A38`, 27 (`0x1B`) bytes each, by the kind (1 to 362): `+0x00` the ground unit
+  type the kind is (8 bits), `+0x02` what it is (8 bits: 1 air defence, 2 a ship, 4 a radar, 8 an aircraft, `0x80`
+  another thing, `0x10` it can be put into a mission), `+0x0E` the address of its short name, `+0x12` of its long one,
+  `+0x16` its size (32 bits), `+0x1A` which part of the encyclopedia shows it.
+- **What can be put** (compared: every kind in the missions is among them): 14 kinds of air defence, 13 ships, 2
+  radars, 40 aircraft and 17 other things. As a thing that only stands there any of them, the first three too.
+- **A unit's dialog**: the side, the kind (those of its sort), the heading, the skill, by chance. A standing object has
+  no skill.
+- **The record** (`mission.md`): the kind and its unit type, for a standing object the type `0xFF`; the flags `0x0C`,
+  in every unit of the folder (what the two mean was not found; the simulator reads neither), and `0x40` by chance;
+  the number 0; the height 0 in all 11,343 units of the folder (compared), the simulator puts them on the ground.
+
+## The failures
+
+Thirteen systems, each with a record of its own (compared: no record has two bits): `0x1` the radar, `0x4` the optical
+sensor, `0x8` the missile warning, `0x10` the hydraulics, `0x20` the autopilot, `0x40` and `0x80` the left and the right
+engine, `0x100` the pitot tube, `0x400` the helmet sight, `0x800` the flight control, `0x1000` the jammer, `0x2000` the
+head-up display, `0x4000` the radar screen. Either at an exact time (`time` in steps, `upTo` 0) or at a random one up
+to `upTo` (`time` 0). They are the player's aircraft's alone.
+
+## The rules
+
+The lowest and the highest skill hold every pilot and unit of the mission between them; the player's strength has four
+levels (`damageLevel`, `mission.md`). Compared: 198 missions have no option set, 14 forbid the outside views, 7 have the
+easy landing, 2 the map that shows everything; none has "fly on", which this program's simulation does not read either.
+
 ## The target marks
 
 Record `0xC`: a place on the ground (its height 0) and a mode chosen as it is placed: a target to attack or one to
@@ -151,6 +183,5 @@ none).
 
 - Whether it limits the number of groups and objects.
 - Whether a mission saved by this program opens in it the same: needs a run of the original (the plan's step 12).
-- The ground units' list (the folder's missions have 29 unit types and 59 kinds of other objects) and what the flags 4
-  and 8 mean, set in every unit of the folder.
-- How the failures' dialog fills its record.
+- What the flags 4 and 8 of a unit mean, set in every one of the folder.
+- The limits its weather's dialog holds the numbers to.

@@ -37,8 +37,7 @@ on an iPad and an iPhone too, by touch; that one you [build yourself](#on-an-ipa
   original game.
 - Open source (MIT).
 
-Not there yet: the rest of the mission editor (new units and targets, the time, the weather and the briefing) and a
-screen for the debriefing.
+Not there yet: a screen for the debriefing, and the models and the encyclopedia of the original's editor.
 
 ## Fly it
 
@@ -72,9 +71,9 @@ On Windows and on a Mac the picture is the same, here from outside (F2):
 
 **The mission editor**: press MISSION EDITOR for a new mission, or choose one under MISSIONS and press EDIT A COPY. Put
 flights on the map, from an airfield or in the air, tap out their routes and choose the aircraft, their task, pilots,
-weapons and fuel. What is on the map can be moved, copied and deleted, each step taken back, the mission saved as your own
-and flown straight from the editor. The game's own missions stay as they are. New units and targets cannot be put in yet,
-and the time and the weather are only shown.
+weapons and fuel. Add air defence, ships, radars, buildings and targets, set the time, the weather and your aircraft's
+failures and write the briefing. What is on the map can be moved, copied and deleted, each step taken back, the mission saved as your own
+and flown straight from the editor. The game's own missions stay as they are.
 
 **With others on your home network**: NETWORK GAME in the menu. One player hosts: tells the others the address shown
 there and chooses a mission made for two or more (typed into its Search, `NC_` finds those flown together, `NO_` those

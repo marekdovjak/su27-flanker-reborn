@@ -44,6 +44,7 @@ add_executable(reborn_unit_tests
   unit/menu/SettingsPagesTests.cpp
   unit/editor/MissionDocumentTests.cpp
   unit/editor/EditorPageTests.cpp
+  unit/editor/MissionRulesTests.cpp
   unit/editor/FlightRulesTests.cpp
   unit/data/EditorTablesTests.cpp
   unit/ui/FontTests.cpp
@@ -170,6 +171,7 @@ if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
     unit/editor/MissionDocumentTests.cpp unit/editor/FlightRulesTests.cpp unit/data/EditorTablesTests.cpp
+    unit/editor/MissionRulesTests.cpp
     unit/sim/HitsGameTests.cpp unit/sim/JoystickGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp

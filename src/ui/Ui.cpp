@@ -482,8 +482,11 @@ bool Ui::field(std::string_view name, const Box& box, std::span<char> text, size
             anchor_ = 0; // all of it, so that typing begins anew
             fieldShift_ = 0.0f;
         }
-        caret_ = caret_ < length ? caret_ : length;
-        anchor_ = anchor_ < length ? anchor_ : length;
+        if (focus_ == id || down) // else they are another field's
+        {
+            caret_ = caret_ < length ? caret_ : length;
+            anchor_ = anchor_ < length ? anchor_ : length;
+        }
         if (down || (held_ == id && input_.kind == Kind::Move))
         {
             const float at = x_ - box.x - kIn + fieldShift_;

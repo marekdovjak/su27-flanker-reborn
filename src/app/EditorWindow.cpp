@@ -2,6 +2,7 @@
 
 #include "app/Files.h"
 #include "app/Settings.h"
+#include "data/EditorTables.h"
 #include "data/FileLookup.h"
 #include "data/GameText.h"
 #include "data/GroundUnitTypes.h"
@@ -193,6 +194,14 @@ editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8
     if (readWholeFile(pathIn(folder, "SU27.EXE"), exe, error))
     {
         facts.rules.read(exe);
+        auto objects = std::make_unique<data::EditorObjectTable>();
+        if (data::readEditorObjects(exe, *objects))
+        {
+            for (const data::EditorObject& object : *objects)
+            {
+                facts.units.objects.push_back({std::string(object.nameText()), object.unitType, object.places});
+            }
+        }
     }
     if (const std::optional<data::GroundUnitTables> units = data::readGroundUnitTables(fsim))
     {
@@ -210,7 +219,13 @@ editor::EditorFacts readFacts(const std::string& folder, const std::vector<uint8
             fact.sign = ships->ship(type.kind)   ? editor::UnitSign::Ship
                         : kind >= 4 && kind <= 7 ? editor::UnitSign::Radar
                                                  : editor::UnitSign::AirDefence;
-            facts.units.push_back(std::move(fact));
+            const data::GroundUnitClass is = type.unitClass();
+            fact.part = is == data::GroundUnitClass::Launcher ? editor::UnitPart::Launcher
+                        : is == data::GroundUnitClass::SearchRadar || is == data::GroundUnitClass::TrackRadar ||
+                                is == data::GroundUnitClass::SearchTrackRadar
+                            ? editor::UnitPart::Guide
+                            : editor::UnitPart::Whole;
+            facts.units.units.push_back(std::move(fact));
         }
     }
     if (const std::optional<data::SimTables> tables = data::readSimTables(fsim))

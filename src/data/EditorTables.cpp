@@ -168,4 +168,41 @@ std::optional<EditorAircraftTable> readEditorAircraft(std::span<const uint8_t> e
     return table;
 }
 
+std::string_view EditorObject::nameText() const
+{
+    return upToZero(name);
+}
+
+bool readEditorObjects(std::span<const uint8_t> exe, EditorObjectTable& table)
+{
+    constexpr size_t kSize = 0x1B;
+    const std::optional<PeImage> image = PeImage::parse(exe);
+    const auto bytes = image ? image->bytesAt(kEditorObjectsAddress, static_cast<uint32_t>(kSize * table.size()))
+                             : std::optional<std::span<const uint8_t>>();
+    if (!bytes)
+    {
+        return false;
+    }
+    for (size_t kind = 1; kind < table.size(); ++kind)
+    {
+        EditorObject& object = table[kind];
+        object = {};
+        object.unitType = (*bytes)[kSize * kind];
+        object.places = (*bytes)[kSize * kind + 2];
+        const auto name =
+            image->bytesAt(number(*bytes, kSize * kind + 0x12, 4), static_cast<uint32_t>(sizeof object.name));
+        if (name)
+        {
+            copyLetters(*name, 0, object.name);
+            object.name.back() = 0;
+        }
+        // One with no name is never one to put on the map.
+        if (!isPlain(object.nameText()) || (object.nameText().empty() && (object.places & kEditorStanding) != 0))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace reborn::data

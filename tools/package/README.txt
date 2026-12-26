@@ -103,6 +103,11 @@ lie on the map.
   a landing.
 - FLIGHT, WEAPONS and ROUTE at the right: the aircraft, their task and pilots,
   the weapons and the fuel, each point's action, height and speed.
+- AIR DEF., SHIP, RADAR, OBJECT: choose one at the right, click on the map for
+  each, then DONE. An OBJECT only stands there. TARGET marks what is to be
+  attacked or defended.
+- The time at the top: the time of day, the skills, how much your aircraft
+  bears, its failures. WEATHER and BRIEFING beside it.
 
 - Drag the map to move it, turn the wheel to zoom (with fingers: one, two).
 - Click a thing to select it. What is selected can be dragged, copied, pasted
@@ -111,9 +116,6 @@ lie on the map.
 - SAVE asks for a name and keeps the mission as yours, under MINE. The game's
   own missions are never changed.
 - FLY flies it at once, also when it is not saved. BACK TO THE EDITOR follows.
-
-New units and targets cannot be put in yet. The time, the weather and the
-briefing are only shown.
 
 
 With others
@@ -305,7 +307,7 @@ In the Finder choose Go, Go to Folder and paste this to open it:
 What is not there yet
 ---------------------
 
-- The rest of the mission editor (see above).
+- The models and the encyclopedia of the original's editor.
 - The debriefing's screen: its button after a flight is grey.
 - The network game over the internet; only a home network is tried.
 - The original's videos and its help.

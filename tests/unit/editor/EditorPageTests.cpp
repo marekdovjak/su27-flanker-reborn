@@ -3,6 +3,8 @@
 // without; what is dragged lands where it is let go; one step back for a whole drag; the questions before work is lost.
 #include "editor/EditorPage.h"
 
+#include "data/EditorTables.h"
+
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -139,7 +141,13 @@ struct Editor
         EditorFacts facts;
         facts.touch = touch;
         facts.rules = someRules();
-        facts.units = {{"Launcher", UnitSign::AirDefence, 20000.0}, {"Boat", UnitSign::Ship, 0.0}};
+        facts.units.units = {{"Launcher", UnitSign::AirDefence, 20000.0}, {"Boat", UnitSign::Ship, 0.0}};
+        facts.units.objects.resize(6);
+        facts.units.objects[1] = {"Launcher", 0, data::kEditorAirDefence | data::kEditorStanding};
+        facts.units.objects[2] = {"Gun", 0, data::kEditorAirDefence | data::kEditorStanding};
+        facts.units.objects[3] = {"Boat", 1, data::kEditorShip | data::kEditorStanding};
+        facts.units.objects[4] = {"Lorry", 0, data::kEditorStanding};
+        facts.units.objects[5] = {"Parked", 0, data::kEditorAircraftKind | data::kEditorStanding};
         page.setFacts(facts);
         page.camera().setPerspective(perspective, hills);
         page.setGround(hills, {-200000.0, 200000.0, -200000.0, 200000.0, 1300.0});
@@ -735,4 +743,238 @@ TEST_CASE("editor page: a point's action, height, speed and arrival; a take-off 
     CHECK(inHand(e).route[0].x == 0);
     pickOf(e, "action", 0); // in the air again
     CHECK(inHand(e).route[0].y == 2000 * 32);
+}
+
+TEST_CASE("editor page: units, objects and targets put on the map one after another and changed")
+{
+    for (const bool touch : {false, true})
+    {
+        CAPTURE(touch);
+        Editor e(false, touch);
+        e.document.startNew();
+        e.page.opened("", false);
+        e.send({});
+        e.page.camera().look(0.0, 0.0, 100.0, hills);
+        const auto at = [&e](double north, double east)
+        {
+            double x = 0.0;
+            double y = 0.0;
+            e.page.camera().toPage({north, east, hills(north, east)}, x, y);
+            REQUIRE(e.page.overMap(x, y));
+            e.press(x, y);
+        };
+        const auto unit = [&e](size_t index) { return e.document.items()[index].as<data::UnitRecord>(); };
+        const auto kind = [&e, touch](size_t index)
+        {
+            e.send({});
+            ui::Box list;
+            REQUIRE(e.ui.find("kinds", list));
+            const float high = touch ? 50.0f : 42.0f;
+            e.press(list.x + 40.0f, list.y + high * (static_cast<float>(index) + 0.5f));
+        };
+
+        e.tap("defence");
+        CHECK(e.says("Tap the map where it stands"));
+        CHECK(e.says("Launcher"));
+        at(5000.0, 2000.0);
+        kind(1);
+        CHECK(e.says("Gun"));
+        at(-5000.0, 2000.0);
+        REQUIRE(e.document.items().size() == 2);
+        CHECK(unit(0).kind == 1);
+        CHECK(unit(0).type == 0);
+        CHECK(unit(0).side == 2); // the other one's
+        CHECK(unit(0).skill == 1);
+        CHECK(unit(0).flags == 0x0C);
+        CHECK(unit(0).y == 0);
+        CHECK(std::abs(unit(0).x - 5000 * 32) < 100 * 32);
+        CHECK(unit(1).kind == 2);
+        e.tap("ship");
+        at(0.0, -20000.0);
+        CHECK(unit(2).type == 1);
+        CHECK(unit(2).kind == 3);
+        e.tap("object");
+        CHECK(e.says("does not fight"));
+        pickOf(e, "side", 1);
+        kind(1); // after the lorry the aircraft
+        at(10000.0, 10000.0);
+        CHECK(unit(3).type == 0xFF);
+        CHECK(unit(3).kind == 5);
+        CHECK(unit(3).side == 1);
+        CHECK(unit(3).skill == 0xFF);
+        e.tap("target");
+        at(-10000.0, -10000.0);
+        REQUIRE(e.document.items().size() == 5);
+        CHECK(e.document.items()[4].as<data::TargetMarkRecord>().mode == 0);
+        e.tap("mode-done");
+
+        // Each in hand.
+        const std::vector<uint8_t> before = e.document.save();
+        CHECK(e.says("To attack"));
+        ui::Box modes;
+        REQUIRE(e.ui.find("mark-mode", modes));
+        e.press(modes.right() - 20.0f, modes.y + 20.0f);
+        CHECK(e.document.items()[4].as<data::TargetMarkRecord>().mode == 1);
+        CHECK(e.says("To defend"));
+        e.document.select({{e.document.items()[0].id, -1}});
+        CHECK(e.says("reach 20 km"));
+        pickOf(e, "skill", 3);
+        pickOf(e, "side", 3);
+        e.tap("chance");
+        kind(1);
+        CHECK(unit(0).skill == 3);
+        CHECK(unit(0).side == 3);
+        CHECK(unit(0).flags == 0x4C);
+        CHECK(unit(0).kind == 2);
+        ui::Box course;
+        REQUIRE(e.ui.find("course", course));
+        for (int i = 0; i < 9; ++i)
+        {
+            e.press(course.right() - 10.0f, course.y + 10.0f);
+        }
+        CHECK(courseOf(unit(0).heading) == 90);
+        CHECK(e.says("90"));
+        e.tap("undo"); // the presses together
+        CHECK(unit(0).heading == 0);
+        for (int i = 0; i < 5; ++i)
+        {
+            e.tap("undo");
+        }
+        CHECK(e.document.save() == before);
+        e.document.select({{e.document.items()[3].id, -1}});
+        CHECK_FALSE(e.shows("skill"));
+        CHECK_FALSE(e.shows("chance"));
+        e.tap("delete");
+        CHECK(e.document.items().size() == 4);
+    }
+}
+
+TEST_CASE("editor page: the time and the rules, the failures, the weather, each a step of the history")
+{
+    for (const bool touch : {false, true})
+    {
+        CAPTURE(touch);
+        Editor e(false, touch);
+        const std::vector<uint8_t> before = e.document.save();
+        const auto end = [&e](std::string_view name, bool more)
+        {
+            e.send({});
+            ui::Box box;
+            REQUIRE(e.ui.find(name, box));
+            e.press(more ? box.right() - 10.0f : box.x + 10.0f, box.y + 10.0f);
+        };
+        const uint32_t clock = e.document.head().clock;
+        e.tap("time");
+        end("clock", true);
+        end("clock", true);
+        CHECK(e.document.head().clock % 9600 == 0);
+        CHECK(e.document.head().clock > clock);
+        pickOf(e, "low-skill", 2);
+        pickOf(e, "high-skill", 1);
+        CHECK(e.document.head().minSkill == 1);
+        CHECK(e.document.head().maxSkill == 1);
+        pickOf(e, "toughness", 3);
+        CHECK(e.document.head().damageLevel == 3);
+        e.tap("easy-landing");
+        e.tap("view-keys");
+        e.tap("map-all");
+        CHECK(e.document.head().options == 0x0B);
+        CHECK_FALSE(e.shows("mission-side")); // the player's flight gives it
+
+        e.tap("failures");
+        const auto failure = [&e](size_t index) { return e.document.items()[3 + index].as<data::FailureRecord>(); };
+        pickOf(e, "fail-1", 5);
+        pickOf(e, "fail-13", 0x10000 + 30);
+        REQUIRE(e.document.items().size() == 5);
+        CHECK(failure(0).failures == 0x1);
+        CHECK(failure(0).time == 5 * 960);
+        CHECK(failure(0).upTo == 0);
+        CHECK(failure(1).failures == 0x4000);
+        CHECK(failure(1).time == 0);
+        CHECK(failure(1).upTo == 30 * 960);
+        CHECK(e.says("Within 30 min"));
+        pickOf(e, "fail-1", 0);
+        REQUIRE(e.document.items().size() == 4);
+        CHECK(failure(0).failures == 0x4000);
+        e.tap("sheet-done");
+        CHECK(e.says("YOUR FAILURES: 1"));
+
+        e.tap("weather");
+        CHECK(e.says("no clouds, no wind"));
+        e.tap("own-weather");
+        const auto weather = [&e]
+        {
+            for (const Item& item : e.document.items())
+            {
+                if (item.is(data::MissionRecordType::Weather))
+                {
+                    return item.as<data::WeatherRecord>();
+                }
+            }
+            FAIL("no weather");
+            return data::WeatherRecord{};
+        };
+        CHECK(weatherOf(weather()) == WeatherValues{});
+        end("temperature", false);
+        end("temperature", false);
+        end("wind-low", true);
+        end("wind-low-from", false);
+        end("gusts-high", true);
+        e.tap("clouds");
+        end("cloud-base", true);
+        const WeatherValues now = weatherOf(weather());
+        CHECK(now.temperature == 13);
+        CHECK(now.windLow == 2);
+        CHECK(now.windLowFrom == 350);
+        CHECK(now.gusts[2] == 1);
+        CHECK(now.clouds);
+        CHECK(now.cloudBase == 2100);
+        e.tap("sheet-done");
+        CHECK(e.says("The mission"));
+        for (int i = 0; i < 17; ++i) // each press above; those of one control beside each other are one
+        {
+            CHECK(e.document.save() != before);
+            e.tap("undo");
+        }
+        CHECK(e.document.save() == before);
+    }
+}
+
+TEST_CASE("editor page: the title and the briefing written; not kept by CANCEL")
+{
+    Editor e(false, false);
+    const auto type = [&e](std::string_view name, std::string_view text)
+    {
+        ui::Box box;
+        e.send({});
+        REQUIRE(e.ui.find(name, box));
+        e.press(box.x + 30.0f, box.y + 20.0f);
+        ui::Input input;
+        input.kind = Kind::Text;
+        input.text = text;
+        e.send(input);
+    };
+    e.tap("briefing");
+    type("title", "The bridge");
+    type("briefing-text", "Fly low.\nCome home.");
+    e.tap("briefing-cancel");
+    CHECK(e.document.title().empty());
+    CHECK_FALSE(e.document.changed());
+    e.tap("briefing");
+    type("title", "The bridge");
+    type("briefing-text", "Fly low.\nCome home.");
+    e.tap("briefing-done");
+    CHECK(e.document.title() == "The bridge");
+    CHECK(e.document.briefing() == "Fly low.\r\nCome home.");
+    e.tap("undo");
+    CHECK_FALSE(e.document.changed());
+    e.tap("redo");
+    e.tap("briefing");
+    e.tap("briefing-done"); // nothing typed: nothing changed
+    CHECK_FALSE(e.document.canRedo());
+    CHECK(e.document.title() == "The bridge");
+    e.tap("briefing");
+    type("title", "\xD0\x96");
+    e.tap("briefing-done");
+    CHECK(e.says("question marks"));
 }

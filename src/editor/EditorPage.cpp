@@ -3,6 +3,7 @@
 #include "data/GameText.h"
 #include "data/MissionSummary.h"
 #include "editor/Commands.h"
+#include "editor/EditorParts.h"
 #include "editor/MissionChecks.h"
 
 #include <algorithm>
@@ -24,8 +25,6 @@ using ui::Weight;
 
 namespace
 {
-constexpr double kUnits = 32.0; // of the world in a metre
-
 constexpr Colour kOwn = ui::colour(0x62B0FF);
 constexpr Colour kEnemy = ui::colour(0xFF7A66);
 constexpr Colour kNobody = ui::colour(0xE4E8E2);
@@ -33,7 +32,6 @@ constexpr Colour kSelected = ui::colour(0xFFD166);
 constexpr Colour kDark = ui::colour(0x10201C);
 constexpr Colour kLines = ui::colour(0x21302D);
 
-constexpr const char* kDot = "  \u00B7  ";
 constexpr size_t kMostWhich = 8;
 
 constexpr std::array<const char*, 14> kTasks{
@@ -42,35 +40,6 @@ constexpr std::array<const char*, 14> kTasks{
 constexpr std::array<const char*, 13> kActions{
     "TURN",        "TAKE OFF",  "LAND",       "DROP BOMBS",  "MISSILE, GROUND", "MISSILE, SHIP", "ROCKETS",
     "LOOP BEGINS", "LOOP ENDS", "WINGMEN ON", "WINGMEN OFF", "HEIGHT LOCKED",   "HEIGHT FREE"};
-constexpr std::array<const char*, 6> kSkills{"Average", "Good", "High", "Excellent", "You", "Another player"};
-
-std::string number(int64_t value)
-{
-    std::string digits = std::to_string(value < 0 ? -value : value);
-    for (size_t at = digits.size(); at > 3;)
-    {
-        at -= 3;
-        digits.insert(at, ",");
-    }
-    return value < 0 ? "-" + digits : digits;
-}
-
-std::string clockText(int64_t steps, bool seconds)
-{
-    const int64_t s = (steps / 16) % (24 * 60 * 60);
-    std::array<char, 16> text{};
-    if (seconds)
-    {
-        std::snprintf(text.data(), text.size(), "%02d:%02d:%02d", static_cast<int>(s / 3600),
-                      static_cast<int>(s / 60 % 60), static_cast<int>(s % 60));
-    }
-    else
-    {
-        std::snprintf(text.data(), text.size(), "%02d:%02d", static_cast<int>(s / 3600), static_cast<int>(s / 60 % 60));
-    }
-    return text.data();
-}
-
 // 1/2 m/s and km/h, as the original's editor turns one into the other: 800 km/h is 444.
 int32_t speedOf(int32_t kmh)
 {
@@ -80,13 +49,6 @@ int32_t kmhOf(int32_t speed)
 {
     const int32_t round = (speed * 9 / 5 + 5) / 10 * 10;
     return speedOf(round) == speed ? round : static_cast<int32_t>(std::lround(speed * 1.8));
-}
-
-std::string kilometres(double metres)
-{
-    std::array<char, 32> text{};
-    std::snprintf(text.data(), text.size(), metres < 10000.0 ? "%.1f km" : "%.0f km", metres / 1000.0);
-    return text.data();
 }
 
 std::string plainText(const std::string& game)
@@ -379,10 +341,9 @@ std::string EditorPage::nameOf(const Picked& picked) const
     }
     if (item->is(MissionRecordType::Unit))
     {
-        const auto unit = item->as<data::UnitRecord>();
-        return unit.type < facts_.units.size() ? facts_.units[unit.type].name : "Object " + std::to_string(unit.kind);
+        return facts_.units.nameOf(item->as<data::UnitRecord>());
     }
-    return item->is(MissionRecordType::TargetMark) ? "Target mark" : "";
+    return item->is(MissionRecordType::TargetMark) ? "Target" : "";
 }
 
 Colour EditorPage::colourOf(uint8_t side) const
@@ -433,6 +394,9 @@ void EditorPage::opened(std::string_view file, bool own)
     gesture_ = Gesture::None;
     tab_ = Tab::Route;
     mode_ = Mode::Select;
+    sheet_ = Sheet::None;
+    unitSide_ = 0;
+    kindsOf_ = 0;
     made_.clear();
     stepsOf_ = {};
 }
@@ -659,6 +623,10 @@ EditorAction EditorPage::build(ui::Ui& ui)
             {
                 setMode(Mode::Select);
             }
+            else if (sheet_ != Sheet::None)
+            {
+                sheet_ = Sheet::None;
+            }
             else if (!document_.selection().empty())
             {
                 document_.select({});
@@ -703,6 +671,7 @@ void EditorPage::drawSign(ui::Canvas& canvas, double x, double y, UnitSign sign,
         outline(canvas, x, y, 0.0, size, kRadar, colour);
         break;
     case UnitSign::Object:
+    case UnitSign::Parked:
         outline(canvas, x, y, 0.0, size * 0.8, kObject, colour);
         break;
     }
@@ -799,7 +768,7 @@ void EditorPage::drawMap(ui::Ui& ui)
             continue;
         }
         const auto unit = item.as<data::UnitRecord>();
-        const double reach = unit.type < facts_.units.size() ? facts_.units[unit.type].reach / camera_.scale() : 0.0;
+        const double reach = facts_.units.reachOf(unit) / camera_.scale();
         double x = 0.0;
         double y = 0.0;
         if (reach < 16.0 || reach > 4000.0 || !placeOf({item.id, -1}, x, y))
@@ -873,17 +842,35 @@ void EditorPage::drawMap(ui::Ui& ui)
             else if (item.is(MissionRecordType::Unit))
             {
                 const auto unit = item.as<data::UnitRecord>();
-                drawSign(canvas, x, y,
-                         unit.type < facts_.units.size() ? facts_.units[unit.type].sign : UnitSign::Object,
-                         colourOf(unit.side));
+                const UnitSign sign = facts_.units.signOf(unit);
+                const double turn = courseOf(unit.heading) * 3.14159265358979 / 180.0;
+                if (selected)
+                {
+                    // Where it is turned to.
+                    const double c = -std::cos(turn);
+                    const double s = std::sin(turn);
+                    canvas.line(static_cast<float>(x + 26.0 * size * s), static_cast<float>(y + 26.0 * size * c),
+                                static_cast<float>(x + 42.0 * size * s), static_cast<float>(y + 42.0 * size * c), 3.0f,
+                                kSelected);
+                }
+                if (sign == UnitSign::Parked)
+                {
+                    drawAircraft(canvas, x, y, turn, size * 0.7, colourOf(unit.side));
+                }
+                else
+                {
+                    drawSign(canvas, x, y, sign, colourOf(unit.side));
+                }
             }
             else
             {
-                circle(canvas, x, y, 9.0, {0, 0, 0, 0}, kSelected, 2.0f);
+                const bool defend = item.as<data::TargetMarkRecord>().mode == 1;
+                const Colour colour = defend ? kOwn : kSelected;
+                circle(canvas, x, y, 9.0, {0, 0, 0, 0}, colour, 2.0f);
                 const float px = static_cast<float>(x);
                 const float py = static_cast<float>(y);
-                canvas.line(px - 13.0f, py, px + 13.0f, py, 2.0f, kSelected);
-                canvas.line(px, py - 13.0f, px, py + 13.0f, 2.0f, kSelected);
+                canvas.line(px - 13.0f, py, px + 13.0f, py, 2.0f, colour);
+                canvas.line(px, py - 13.0f, px, py + 13.0f, 2.0f, colour);
             }
         }
     }
@@ -922,13 +909,23 @@ void EditorPage::strip(ui::Ui& ui)
     for (size_t i = 0; i < kKinds.size(); ++i)
     {
         const Box box{strip_.x + 6.0f, strip_.y + 6.0f + static_cast<float>(i) * (high + 4.0f), strip_.w - 12.0f, high};
-        const bool on = i == 0 ? mode_ != Mode::NewFlight : i == 1 && mode_ == Mode::NewFlight;
-        const bool usable = i == 0 || (i == 1 && canAdd()); // the others are step 17's
+        constexpr std::array<Mode, 7> kModes{Mode::Select,  Mode::NewFlight, Mode::NewUnit, Mode::NewUnit,
+                                             Mode::NewUnit, Mode::NewUnit,   Mode::NewMark};
+        const Mode mode = kModes[i];
+        const auto sign = static_cast<UnitSign>(i >= 2 && i <= 5 ? i - 2 : 0);
+        const bool on = mode == Mode::NewUnit ? mode_ == mode && newSign_ == sign
+                        : i == 0              ? mode_ == Mode::Select || mode_ == Mode::AddPoints
+                                              : mode_ == mode;
+        const bool usable = i == 0                  ? true
+                            : i == 1                ? canAdd()
+                            : mode == Mode::NewUnit ? canPlace()
+                                                    : !document_.readOnly();
         ButtonLook look;
         look.kind = on ? ButtonKind::On : usable ? ButtonKind::Bare : ButtonKind::Dim;
         if (ui.button(kKinds[i].name, box, "", look))
         {
-            setMode(i == 0 ? Mode::Select : Mode::NewFlight);
+            newSign_ = mode == Mode::NewUnit ? sign : newSign_;
+            setMode(mode);
         }
         const Colour colour = ui::kLight.with(usable ? 1.0f : 0.4f);
         const float x = box.x + box.w / 2.0f;
@@ -1023,11 +1020,22 @@ void EditorPage::topBar(ui::Ui& ui, EditorAction& action)
         key(EditorKey::Paste);
     }
     x += 90.0f;
-    button("time", x, 74.0f, clockText(document_.head().clock, false), 14.0f, false);
+    const auto kindOf = [](bool on) { return on ? ButtonKind::On : ButtonKind::Plain; };
+    if (button("time", x, 74.0f, clockText(document_.head().clock, false), 14.0f, true,
+               kindOf(sheet_ == Sheet::Rules || sheet_ == Sheet::Failures)))
+    {
+        openSheet(sheet_ == Sheet::Failures ? Sheet::Failures : Sheet::Rules);
+    }
     x += 80.0f;
-    button("weather", x, 92.0f, "WEATHER", 14.0f, false);
+    if (button("weather", x, 92.0f, "WEATHER", 14.0f, true, kindOf(sheet_ == Sheet::Weather)))
+    {
+        openSheet(Sheet::Weather);
+    }
     x += 98.0f;
-    button("briefing", x, 96.0f, "BRIEFING", 14.0f, false);
+    if (button("briefing", x, 96.0f, "BRIEFING", 14.0f, true))
+    {
+        openBriefing();
+    }
     x += 102.0f;
     if (button("more", x, 68.0f, "MORE", 14.0f, true))
     {
@@ -1079,7 +1087,22 @@ float EditorPage::row(ui::Ui& ui, float y, std::string_view name, std::string_vi
 void EditorPage::panel(ui::Ui& ui)
 {
     ui.canvas().box(panel_, ui::kPanel.with(0.95f));
+    if (mode_ == Mode::NewUnit || mode_ == Mode::NewMark)
+    {
+        placingPanel(ui);
+        return;
+    }
+    kindsOf_ = document_.selection().empty() ? 0 : kindsOf_;
     const Selection& picked = document_.selection();
+    if (!picked.empty())
+    {
+        sheet_ = Sheet::None;
+    }
+    if (sheet_ != Sheet::None)
+    {
+        sheetPanel(ui);
+        return;
+    }
     if (picked.empty())
     {
         missionPanel(ui);
@@ -1228,16 +1251,16 @@ void EditorPage::flightPanel(ui::Ui& ui, const Item& item)
     ui.enable(over_ == Over::None);
 }
 
-Box EditorPage::control(ui::Ui& ui, float y, float high, std::string_view name)
+Box EditorPage::control(ui::Ui& ui, float y, float high, std::string_view name, float words)
 {
-    ui.label(panel_.x + 20.0f, y + high / 2.0f + 3.0f, name, 16.0f, Weight::Regular, 0.9f, Align::Left, 96.0f);
-    return {panel_.x + 116.0f, y, panelWide_ - 130.0f, high - 6.0f};
+    ui.label(panel_.x + 20.0f, y + high / 2.0f + 3.0f, name, 16.0f, Weight::Regular, 0.9f, Align::Left, words);
+    return {panel_.x + 20.0f + words, y, panelWide_ - 34.0f - words, high - 6.0f};
 }
 
 void EditorPage::pickRow(ui::Ui& ui, float y, float high, std::string_view label, std::string_view name,
-                         std::string_view value, Pick pick, size_t pilot)
+                         std::string_view value, Pick pick, size_t pilot, float words)
 {
-    const Box box = control(ui, y, high, label);
+    const Box box = control(ui, y, high, label, words);
     ButtonLook look;
     look.size = 16.0f;
     look.align = Align::Left;
@@ -1248,7 +1271,10 @@ void EditorPage::pickRow(ui::Ui& ui, float y, float high, std::string_view label
         pick_ = pick;
         pickPilot_ = pilot;
         pickY_ = y;
-        setMode(Mode::Select);
+        if (pick != Pick::NewSide)
+        {
+            setMode(Mode::Select);
+        }
     }
     const float x = box.right() - 18.0f;
     const float middle = box.y + box.h / 2.0f;
@@ -1258,6 +1284,11 @@ void EditorPage::pickRow(ui::Ui& ui, float y, float high, std::string_view label
 std::vector<EditorPage::Option> EditorPage::options() const
 {
     std::vector<Option> all;
+    if (pick_ >= Pick::NewSide)
+    {
+        sheetOptions(all);
+        return all;
+    }
     const Item* item = flightInHand();
     if (item == nullptr)
     {
@@ -1319,12 +1350,19 @@ std::vector<EditorPage::Option> EditorPage::options() const
         }
         break;
     }
+    default:
+        break;
     }
     return all;
 }
 
 void EditorPage::choose(int32_t value)
 {
+    if (pick_ >= Pick::NewSide)
+    {
+        sheetChoose(value);
+        return;
+    }
     const Item* item = flightInHand();
     if (item == nullptr)
     {
@@ -1389,6 +1427,8 @@ void EditorPage::choose(int32_t value)
         }
         break;
     }
+    default:
+        break;
     }
 }
 
@@ -1734,8 +1774,9 @@ void EditorPage::settle(const std::vector<ItemId>& flights, CommandKind kind, ui
 void EditorPage::setMode(Mode mode)
 {
     mode_ = mode;
-    if (mode == Mode::NewFlight)
+    if (mode != Mode::Select && mode != Mode::AddPoints)
     {
+        sheet_ = Sheet::None;
         document_.select({});
     }
 }
@@ -1748,17 +1789,31 @@ void EditorPage::banner(ui::Ui& ui)
         return;
     }
     const bool flight = mode_ == Mode::NewFlight;
+    const bool unit = mode_ == Mode::NewUnit;
+    const bool mark = mode_ == Mode::NewMark;
+    std::string more = flight ? "On an airfield it takes off" : "On an airfield it lands";
+    if (unit)
+    {
+        data::UnitRecord record{};
+        facts_.units.setKind(record, newSign_, newKinds_[static_cast<size_t>(newSign_)]);
+        more = facts_.units.nameOf(record) + kDot + std::string(data::missionSideName(unitSide()));
+    }
+    else if (mark)
+    {
+        more = newMark_ == 1 ? "What is nearest is to be defended" : "What is nearest is to be attacked";
+    }
     const float left = strip_.right() + 10.0f;
     const float wide = std::min(500.0f, panel_.x - left - 10.0f);
     banner_ = {left + (panel_.x - left - wide) / 2.0f, barHigh_ + 12.0f, wide, 64.0f};
     ui.panel(banner_, 0.95f, 14.0f);
     ui.label(banner_.x + 22.0f, banner_.y + 28.0f,
-             !flight           ? "Tap the map to add points"
+             unit              ? "Tap the map where it stands"
+             : mark            ? "Tap the map at the target"
+             : !flight         ? "Tap the map to add points"
              : somebodyPlays() ? "Tap the map where the flight begins"
                                : "Tap the map where your flight begins",
              18.0f, Weight::Strong, 1.0f, Align::Left, wide - 160.0f);
-    ui.label(banner_.x + 22.0f, banner_.y + 50.0f, flight ? "On an airfield it takes off" : "On an airfield it lands",
-             14.0f, Weight::Regular, 0.85f, Align::Left, wide - 160.0f);
+    ui.label(banner_.x + 22.0f, banner_.y + 50.0f, more, 14.0f, Weight::Regular, 0.85f, Align::Left, wide - 160.0f);
     ButtonLook look;
     look.kind = flight ? ButtonKind::Plain : ButtonKind::Go;
     if (ui.button("mode-done", {banner_.right() - 126.0f, banner_.y + 8.0f, 118.0f, 48.0f}, flight ? "CANCEL" : "DONE",
@@ -1864,40 +1919,6 @@ void EditorPage::addPointAt(double x, double y)
     }
 }
 
-void EditorPage::unitPanel(ui::Ui& ui, const Item& item)
-{
-    const float x = panel_.x + 20.0f;
-    ui.label(x, barHigh_ + 34.0f, nameOf({item.id, -1}), 22.0f, Weight::Bold, 1.0f, Align::Left, panelWide_ - 40.0f);
-    float y = barHigh_ + 76.0f;
-    std::string_view about = "A place to attack or to defend";
-    if (item.is(MissionRecordType::Unit))
-    {
-        const auto unit = item.as<data::UnitRecord>();
-        const UnitSign sign = unit.type < facts_.units.size() ? facts_.units[unit.type].sign : UnitSign::Object;
-        about = sign == UnitSign::AirDefence ? "Air defence"
-                : sign == UnitSign::Ship     ? "Ship"
-                : sign == UnitSign::Radar    ? "Radar"
-                                             : "Object";
-        y = row(ui, y, "Side", data::missionSideName(unit.side));
-        y = row(ui, y, "Skill", unit.skill < 4 ? kSkills[unit.skill] : "Unknown");
-        // The original's angle goes against the clock, 0x4000 a turn.
-        const int32_t course = -unit.heading & 0x3FFF;
-        y = row(ui, y, "Course", number(std::lround(course * 360.0 / 16384.0) % 360) + "\u00B0");
-        if (unit.type < facts_.units.size() && facts_.units[unit.type].reach > 0.0)
-        {
-            y = row(ui, y, "Reach", kilometres(facts_.units[unit.type].reach));
-        }
-        y = row(ui, y, "By chance", (unit.flags & 0x40) != 0 ? "yes" : "no");
-        if ((unit.flags & 0x80) != 0)
-        {
-            y = row(ui, y, "State", "destroyed");
-        }
-    }
-    ui.label(x, barHigh_ + 58.0f, about, 15.0f, Weight::Regular, 0.85f);
-    const MapPoint place = groundOf({item.id, -1});
-    row(ui, y, "Ground", number(std::lround(place.up)) + " m");
-}
-
 // ---- over the page
 
 void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
@@ -1932,6 +1953,11 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
             close();
         }
         overNew_ = false;
+        return;
+    }
+    if (over_ == Over::Briefing)
+    {
+        briefingPage(ui);
         return;
     }
     if (over_ == Over::Which)
@@ -2268,6 +2294,14 @@ void EditorPage::mapInput(ui::Ui& ui)
             else if (mode_ == Mode::AddPoints)
             {
                 addPointAt(x, y);
+            }
+            else if (mode_ == Mode::NewUnit)
+            {
+                addUnitAt(x, y);
+            }
+            else if (mode_ == Mode::NewMark)
+            {
+                addMarkAt(x, y);
             }
             else
             {

@@ -281,6 +281,27 @@ TEST_CASE("ui: a field let go when the system's keyboard was closed")
     CHECK(page.ui->focused("search"));
 }
 
+TEST_CASE("ui: a short field beside a longer text: the cursor is the one's in hand")
+{
+    std::array<char, 64> title{};
+    std::array<char, 64> text{};
+    size_t titleLength = 0;
+    size_t length = 0;
+    Page page(
+        [&](Ui& ui)
+        {
+            ui.field("title", {100, 100, 300, 48}, title, titleLength, "Title");
+            ui.textArea("text", {100, 200, 600, 300}, text, length, "Text");
+        });
+    page.press(200, 120);
+    page.type("one");
+    page.press(200, 400);
+    page.type("a longer text");
+    page.type(" goes on");
+    CHECK(std::string(text.data(), length) == "a longer text goes on");
+    CHECK(std::string(title.data(), titleLength) == "one");
+}
+
 TEST_CASE("ui: a field of text: typed, moved in, selected, copied, full")
 {
     std::array<char, 16> text{};

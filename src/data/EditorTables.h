@@ -1,8 +1,10 @@
 // The tables of the original's mission editor in the player's SU27.EXE, read at their places (.claude/docs/editor.md):
-// the aircraft types' names, numbers and loads, the weapons' names and weights. Nothing of the original is copied.
+// the aircraft types' names, numbers and loads, the weapons' names and weights, the object kinds' names and where
+// each can be put. Nothing of the original is copied.
 #pragma once
 
 #include "core/Types.h"
+#include "data/ObjectKinds.h"
 
 #include <array>
 #include <cstddef>
@@ -19,7 +21,8 @@ inline constexpr size_t kEditorAircraft = 14; // the types past them are the Su-
 inline constexpr uint32_t kEditorWeaponsAddress = 0x451CA0;
 inline constexpr size_t kEditorWeapons = 52; // by the weapon's number; 0 is none
 inline constexpr size_t kEditorLoadValues = 12;
-inline constexpr size_t kEditorMostLoads = 128; // of a type; SCE 1.5 has at most 48
+inline constexpr size_t kEditorMostLoads = 128;             // of a type; SCE 1.5 has at most 48
+inline constexpr uint32_t kEditorObjectsAddress = 0x453A38; // a record of 0x1B bytes for each object kind
 
 #pragma pack(push, 1)
 struct REBORN_PACKED EditorAircraftRecord
@@ -90,5 +93,27 @@ size_t readEditorLoads(std::span<const uint8_t> exe, const EditorAircraft& type,
 
 using EditorWeaponTable = std::array<EditorWeapon, kEditorWeapons>;
 std::optional<EditorWeaponTable> readEditorWeapons(std::span<const uint8_t> exe);
+
+// What of the object kinds the editor offers (`places`).
+enum EditorPlaces : uint8_t
+{
+    kEditorAirDefence = 0x1,
+    kEditorShip = 0x2,
+    kEditorRadar = 0x4,
+    kEditorAircraftKind = 0x8,
+    kEditorStanding = 0x10, // can be put as an object that only stands there
+};
+
+struct EditorObject
+{
+    std::array<char, 24> name{}; // empty: none
+    uint8_t unitType = 0;        // the ground unit's type, for one of the first three
+    uint8_t places = 0;
+
+    std::string_view nameText() const;
+};
+using EditorObjectTable = std::array<EditorObject, kObjectKinds>; // by the kind
+// True when `table` was filled.
+bool readEditorObjects(std::span<const uint8_t> exe, EditorObjectTable& table);
 
 } // namespace reborn::data

@@ -4,8 +4,9 @@
 
 This program's own mission editor (M9). Built (2026-12-26): the mission edited without a window (the document, its
 history, the commands, the checks), on `data`'s reader and writer; the map and its page: things looked at, selected,
-moved, copied, deleted, the mission saved, flown and back. **Planned**: new things and every value changed in the
-panels (`.claude/plans/m9-editor-plan.md` steps 16 to 19). It must save what the original opens, and never lose or
+moved, copied, deleted, the mission saved, flown and back; every kind of thing put on the map and its values changed;
+the mission's time, rules, failures, weather, title and briefing. **Planned**: the models and the encyclopedia, the
+whole of it on every platform (`.claude/plans/m9-editor-plan.md` steps 18 and 19). It must save what the original opens, and never lose or
 change a group's weapons unasked.
 
 ## Scope
@@ -24,13 +25,17 @@ the ground's picture (`render-map.md`).
 - `src/editor/MapCamera.h`, `src/editor/MapCamera.cpp` — where a place of the map is seen on the page and back.
 - `src/editor/FlightRules.h`, `src/editor/FlightRules.cpp` — what a flight can be, by the original's rules
   (`editor.md`): used only on a flight the player changes.
-- `src/editor/EditorPage.h`, `src/editor/EditorPage.cpp` — the page: the bar, the strip, the panels, the map's marks,
-  the pointer on the map, the questions.
+- `src/editor/MissionRules.h`, `src/editor/MissionRules.cpp` — the weather's numbers, the systems that fail, the units
+  and objects that can be put on the map (`editor.md`).
+- `src/editor/EditorPage.h`, `src/editor/EditorPage.cpp` — the page: the bar, the strip, a flight's panel, the map's
+  marks, the pointer on the map, the questions; `src/editor/EditorPanels.cpp` — the panels of all else: units, objects,
+  marks, the mission's sheets, the briefing; `src/editor/EditorParts.h` — the numbers and words both write.
 - `src/app/EditorWindow.h`, `src/app/EditorWindow.cpp` — the editor in the menu's window: the map read, the files, the
   work not saved, the flight's copy, the right button, two fingers, the keys with Ctrl.
 - `src/editor/CMakeLists.txt` — the library.
 - `tests/unit/editor/MissionDocumentTests.cpp` — the document, also on the game's own missions; the desktop.
 - `tests/unit/editor/EditorPageTests.cpp` — the camera and the page by made input, over hills written there.
+- `tests/unit/editor/MissionRulesTests.cpp` — the weather and the units, also of the game's missions.
 - `tests/tools/EditorFlights.cmake` — the program's editor used by a script (`app-window-editor`).
 
 ## The document
@@ -88,17 +93,18 @@ editor drops when it saves (`editor.md`).
 
 `EditorPage` is built as every page of `ui` and says what the application is to do (`EditorAction`); it opens no file.
 
-- **The bar**: the way back, the mission's title with a dot while it is not saved, undo and redo, copy and paste, MORE
-  (the map's view, select all), SAVE, FLY. The time, the weather and the briefing are dim until step 17.
-- **The strip** at the left: SELECT, AIRCRAFT (a new flight); the other kinds are dim until step 17.
-- **The panel** at the right: of a flight three tabs ("A flight"), of a unit its side, skill, course and reach (only
-  read until step 17), of nothing the mission's counts and what the checks found, and ADD YOUR FLIGHT while nobody is
+- **The bar**: the way back, the mission's title with a dot while it is not saved, undo and redo, copy and paste, the
+  time, WEATHER and BRIEFING ("The mission itself"), MORE (the map's view, select all), SAVE, FLY.
+- **The strip** at the left: SELECT and what can be put on the map: AIRCRAFT ("A flight"), AIR DEF., SHIP, RADAR,
+  OBJECT, TARGET ("Units, objects and targets"). Dim when the player's `SU27.EXE` cannot be read.
+- **The panel** at the right: of a flight three tabs ("A flight"), of a unit, an object or a mark its values, of nothing the mission's counts and what the checks found, and ADD YOUR FLIGHT while nobody is
   the player.
 - **MENU** leads back to where the editor was opened from; on the first page its button is then the one in hand.
 - **The status line**: the place under the pointer in kilometres north and east of the map's middle, its ground's
   height, the view. The game's data name neither degrees nor the airfields, so there are none here.
 - **The marks**: the player's side blue, the others red, what is selected yellow. A route's points are shown for the
-  flight in hand alone. A ring is the farthest reach of an air defence unit's weapons.
+  flight in hand alone. A ring is the farthest reach of an air defence unit's weapons; a line from what is in hand shows
+  where it is turned to. A mark to attack is yellow, one to defend blue.
 - **FLY** with a grave fault says which and does not fly. Leaving with work not saved asks.
 
 ## A flight
@@ -122,6 +128,34 @@ editor drops when it saves (`editor.md`).
   ADD POINTS puts further ones after the point in hand, before a landing. Under it the whole route, its time and the
   fuel at its end: an estimate from the type's range, the tanks it carries not counted.
 - The arrival is the original editor's (`editor.md` "The route"); it is not in the file.
+
+## Units, objects and targets
+
+- **New ones**: a kind of the strip, then its list at the right with the side and the course, then a tap on the map for
+  each, until DONE or another kind. The side is the other one's until another is chosen; the kind, the side and the
+  course stay for the next. The names are those of the player's `SU27.EXE`.
+- **OBJECT** is a thing that only stands there: vehicles and buildings, parked aircraft, also air defence, radars and
+  ships that do not fight.
+- **In hand**: the side, the skill and by chance (not of an object), the course by 10°, and the list of its sort: another
+  kind takes its place. A launcher and its system's radar work only together, 5 km from each other at the most
+  (`sim.md`): the panel says so of each. A ship on land is said to be there, not moved.
+- **A target mark**: to attack or to defend. It is the simulation that finds what it means: the nearest thing that can be
+  a target, 3 km away at the most (`sim.md`).
+
+## The mission itself
+
+- **Time and rules**: the time of day by 10 minutes; the player's side (his flight gives it when there is one); the
+  lowest and the highest skill, kept in order; how much the player's aircraft bears; the easy landing, the outside
+  views, the map that shows everything. "Fly on" is not offered: nothing reads it here; the file's stays.
+- **Your failures**: each of the thirteen systems works, fails at a time or within one; a time the list has not stays
+  until another is chosen.
+- **The weather**: none of its own, or the temperature, the pressure, two winds, three turbulences, the clouds and their
+  height (2,000 to 4,000 m, what the simulation holds them to). Only what follows from a number that was changed is
+  worked out anew.
+- **The title and the briefing** on a page over the map, one step of the history when it is left by DONE. The file's
+  letters are Western Europe's: another becomes a question mark, and the page says so.
+- **Not here**: the day (the file has none, only the time), the class and the password (kept as they are; a classified
+  mission is edited as any other, Marek's decision).
 
 ## The map
 
@@ -158,8 +192,10 @@ editor drops when it saves (`editor.md`).
 `editor camera: ...`, `editor page: ...`: a place pressed and seen the same at every zoom in both views, a waypoint
 dragged over hills landing at the same place in both, one step back for a drag, two fingers, the questions, the first
 view of a mission with nothing in it at three windows' shapes. A mission made of nothing, a flight's every value, a load
-chosen, another type, each taken back.
-`app-window-editor`: a mission made of nothing and saved flies from the editor as by itself; a game's mission saved as
+chosen, another type, each taken back. Each kind of unit put and changed, the rules, the failures, the weather, the
+texts, all taken back to the first bytes.
+`app-window-editor`: a mission made of nothing and saved flies from the editor as by itself, then with everything else
+a mission can have, each kind once; a game's mission saved as
 it is is the same file, flown from the editor its trace is the mission's
 own; a waypoint moved, taken back, saved; work left waits in the next start; the game's folder unchanged.
 `tests/unit/editor/MissionDocumentTests.cpp`: random changes of every kind, undone and done again, on a mission of the

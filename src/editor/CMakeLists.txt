@@ -7,6 +7,7 @@ reborn_add_library(editor
     Commands.h Commands.cpp
     MissionChecks.h MissionChecks.cpp
     FlightRules.h FlightRules.cpp
+    MissionRules.h MissionRules.cpp
     MapCamera.h MapCamera.cpp
-    EditorPage.h EditorPage.cpp
+    EditorPage.h EditorPage.cpp EditorPanels.cpp EditorParts.h
 )

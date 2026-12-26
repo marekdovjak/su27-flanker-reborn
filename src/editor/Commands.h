@@ -45,15 +45,22 @@ bool setRoute(MissionDocument& document, ItemId id, std::span<const data::Waypoi
               CommandKind kind = CommandKind::ChangeRoute);
 bool setStart(MissionDocument& document, ItemId id, uint16_t start);
 
-bool setUnit(MissionDocument& document, ItemId id, const data::UnitRecord& unit);
+bool setUnit(MissionDocument& document, ItemId id, const data::UnitRecord& unit, uint32_t joins = 0);
 bool setTargetMark(MissionDocument& document, ItemId id, const data::TargetMarkRecord& mark);
 bool setFailure(MissionDocument& document, ItemId id, const data::FailureRecord& failure);
 // The mission's one weather; nothing: none.
-bool setWeather(MissionDocument& document, const std::optional<data::WeatherRecord>& weather);
+bool setWeather(MissionDocument& document, const std::optional<data::WeatherRecord>& weather, uint32_t joins = 0);
+// One system's failure, its bit of FailureRecord::failures; nothing: it does not fail. A record of several systems
+// keeps the others.
+bool setSystemFailure(MissionDocument& document, uint16_t system, const std::optional<data::FailureRecord>& failure,
+                      uint32_t joins = 0);
 
-bool setHead(MissionDocument& document, const data::MissionHeadRecord& head);
+bool setHead(MissionDocument& document, const data::MissionHeadRecord& head, uint32_t joins = 0);
 // In the game's letters (data::gameTextFromUtf8), cut to what the original reads.
 bool setTitle(MissionDocument& document, std::string_view title);
 bool setBriefing(MissionDocument& document, std::string_view briefing);
+// Both at once; nothing: left as it is.
+bool setTexts(MissionDocument& document, const std::optional<std::string>& title,
+              const std::optional<std::string>& briefing);
 
 } // namespace reborn::editor

@@ -45,6 +45,8 @@ _Last updated: 2026-12-26_
   (`mission-editor.md`). Left: Marek with the mouse and on the iPad; several things selected by a box.
 - **16 done but for the original** (2026-12-26): a new flight, its values, route, loads and fuel (`mission-editor.md` "A
   flight", `editor.md`). The rules change nothing in the 650 flights of the game's missions.
+- **17 done but for the original** (2026-12-26): units, objects, targets, the time and the rules, the failures, the
+  weather, the briefing (`mission-editor.md` "Units, objects and targets", "The mission itself").
 - **Open**: a mission saved here opened and flown by the original, and the same change made in both editors (they need
   the original run); the editor on a real iPad and on Android; a question before the old recording behind a mission is
   lost (now the mission's panel says it); values that take their time by single presses, such as a start an hour later.

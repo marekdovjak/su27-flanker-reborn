@@ -519,6 +519,26 @@ TEST_CASE("editor: one weather")
     CHECK(document.items().empty());
 }
 
+TEST_CASE("editor: one system's failure; the others of its record stay")
+{
+    MissionDocument document;
+    document.startNew();
+    addFailure(document, {0x0003, 100, 0});
+    addFailure(document, {0x0001, 200, 0});
+    setSystemFailure(document, 0x0001, data::FailureRecord{0x0001, 300, 0});
+    REQUIRE(document.items().size() == 2);
+    CHECK(document.items()[0].as<data::FailureRecord>().failures == 0x0002);
+    CHECK(document.items()[0].as<data::FailureRecord>().time == 100);
+    CHECK(document.items()[1].as<data::FailureRecord>().time == 300);
+    setSystemFailure(document, 0x0002, std::nullopt);
+    setSystemFailure(document, 0x0004, data::FailureRecord{0x0004, 0, 400});
+    REQUIRE(document.items().size() == 2);
+    CHECK(document.items()[1].as<data::FailureRecord>().upTo == 400);
+    document.undo();
+    document.undo();
+    CHECK(document.items()[0].as<data::FailureRecord>().failures == 0x0002);
+}
+
 TEST_CASE("editor: the checks before a flight")
 {
     using enum MissionFault;

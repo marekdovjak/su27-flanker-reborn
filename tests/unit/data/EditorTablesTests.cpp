@@ -76,6 +76,14 @@ struct Exe
             put(weapon + 0x10, 100 + i, 2);
             put(weapon + 0x12, i, 2);
         }
+        put(at(kRecords + 0xC00), 0x54414F42, 4); // "BOAT"
+        for (uint32_t i = 0; i < kObjectKinds; ++i)
+        {
+            const size_t object = at(kEditorObjectsAddress) + 0x1B * i;
+            put(object, i, 1);
+            put(object + 2, i == 7 ? kEditorShip | kEditorStanding : 0, 1);
+            put(object + 0x12, kRecords + 0xC00, 4);
+        }
     }
 };
 } // namespace
@@ -103,6 +111,13 @@ TEST_CASE("editor tables: the aircraft types from a file written here; not from 
     CHECK((*weapons)[3].nameText() == "3");
     CHECK((*weapons)[3].kg == 103);
     CHECK_FALSE(readEditorWeapons({}));
+    EditorObjectTable objects;
+    REQUIRE(readEditorObjects(exe.bytes, objects));
+    CHECK(objects[0].nameText().empty());
+    CHECK(objects[7].nameText() == "BOAT");
+    CHECK(objects[7].unitType == 7);
+    CHECK(objects[7].places == (kEditorShip | kEditorStanding));
+    CHECK_FALSE(readEditorObjects({}, objects));
 
     CHECK_FALSE(readEditorAircraft({}));
     exe.bytes[Exe::at(kRecords)] = 0x07; // a name of no letters
@@ -138,6 +153,10 @@ TEST_CASE("editor tables (game): the player's own SU27.EXE")
         }
     }
     REQUIRE(readEditorWeapons(bytes));
+    EditorObjectTable objects;
+    REQUIRE(readEditorObjects(bytes, objects));
+    CHECK((objects[41].places & kEditorAirDefence) != 0); // the kind the launcher type 0 is drawn as
+    CHECK(objects[41].unitType == 0);
 #else
     MESSAGE("no game folder: not read");
 #endif

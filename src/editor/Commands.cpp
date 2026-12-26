@@ -523,10 +523,10 @@ bool setStart(MissionDocument& document, ItemId id, uint16_t start)
     return change(document, CommandKind::ChangeRoute, id, MissionRecordType::FlightGroup, bytesOf(group));
 }
 
-bool setUnit(MissionDocument& document, ItemId id, const data::UnitRecord& unit)
+bool setUnit(MissionDocument& document, ItemId id, const data::UnitRecord& unit, uint32_t joins)
 {
     return unit.side <= data::Mission::kMaxSide &&
-           change(document, CommandKind::ChangeUnit, id, MissionRecordType::Unit, bytesOf(unit));
+           change(document, CommandKind::ChangeUnit, id, MissionRecordType::Unit, bytesOf(unit), joins);
 }
 
 bool setTargetMark(MissionDocument& document, ItemId id, const data::TargetMarkRecord& mark)
@@ -539,7 +539,7 @@ bool setFailure(MissionDocument& document, ItemId id, const data::FailureRecord&
     return change(document, CommandKind::ChangeRecord, id, MissionRecordType::Failure, bytesOf(failure));
 }
 
-bool setWeather(MissionDocument& document, const std::optional<data::WeatherRecord>& weather)
+bool setWeather(MissionDocument& document, const std::optional<data::WeatherRecord>& weather, uint32_t joins)
 {
     if (document.readOnly())
     {
@@ -553,7 +553,7 @@ bool setWeather(MissionDocument& document, const std::optional<data::WeatherReco
             there.push_back(item.id);
         }
     }
-    Command command(document, CommandKind::ChangeWeather);
+    Command command(document, CommandKind::ChangeWeather, joins);
     if (weather && there.empty())
     {
         command.insert(0, static_cast<int16_t>(MissionRecordType::Weather), bytesOf(*weather));
@@ -573,9 +573,59 @@ bool setWeather(MissionDocument& document, const std::optional<data::WeatherReco
     return true;
 }
 
-bool setHead(MissionDocument& document, const data::MissionHeadRecord& head)
+bool setSystemFailure(MissionDocument& document, uint16_t system, const std::optional<data::FailureRecord>& failure,
+                      uint32_t joins)
 {
-    Command(document, CommandKind::ChangeMission).setHead(head);
+    if (document.readOnly())
+    {
+        return false;
+    }
+    std::vector<ItemId> there;
+    size_t after = 0; // the last failure's place
+    for (size_t i = 0; i < document.items().size(); ++i)
+    {
+        const Item& item = document.items()[i];
+        if (item.is(MissionRecordType::Failure))
+        {
+            after = i + 1;
+            if ((item.as<data::FailureRecord>().failures & system) != 0)
+            {
+                there.push_back(item.id);
+            }
+        }
+    }
+    Command command(document, CommandKind::ChangeRecord, joins);
+    bool written = !failure;
+    for (const ItemId id : there)
+    {
+        auto record = document.find(id)->as<data::FailureRecord>();
+        if (record.failures != system)
+        {
+            record.failures = static_cast<uint16_t>(record.failures & ~system);
+            command.replace(id, bytesOf(record));
+        }
+        else if (written)
+        {
+            command.remove(id);
+            --after;
+        }
+        else
+        {
+            command.replace(id, bytesOf(*failure));
+            written = true;
+        }
+    }
+    if (!written)
+    {
+        command.insert(after != 0 ? after : document.items().size(), static_cast<int16_t>(MissionRecordType::Failure),
+                       bytesOf(*failure));
+    }
+    return true;
+}
+
+bool setHead(MissionDocument& document, const data::MissionHeadRecord& head, uint32_t joins)
+{
+    Command(document, CommandKind::ChangeMission, joins).setHead(head);
     return !document.readOnly();
 }
 
@@ -588,6 +638,21 @@ bool setTitle(MissionDocument& document, std::string_view title)
 bool setBriefing(MissionDocument& document, std::string_view briefing)
 {
     Command(document, CommandKind::ChangeMission).setBriefing(briefing);
+    return !document.readOnly();
+}
+
+bool setTexts(MissionDocument& document, const std::optional<std::string>& title,
+              const std::optional<std::string>& briefing)
+{
+    Command command(document, CommandKind::ChangeMission);
+    if (title)
+    {
+        command.setTitle(*title);
+    }
+    if (briefing)
+    {
+        command.setBriefing(*briefing);
+    }
     return !document.readOnly();
 }
 

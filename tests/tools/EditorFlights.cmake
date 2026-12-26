@@ -216,6 +216,68 @@ if(NOT result EQUAL 0)
 endif()
 compare("${OUT}/made.trace" "${OUT}/made-alone.trace" same)
 
+# Everything else a mission has, each kind once: air defence, a ship, a radar, a standing object, a target; the time,
+# the rules, a failure, the weather, the briefing; flown from the editor and by itself the same.
+start(0 "wait
+tap missions
+tap search
+type missions/made
+wait
+tap edit
+wait
+editor look 10 20 250
+tap defence
+expect Tap the map where it stands
+editor put 25 12
+tap ship
+editor put -40 0
+tap radar
+editor put 30 20
+tap object
+editor put -3 -3
+tap target
+expect Tap the map at the target
+editor put -3 -3.2
+tap mode-done
+expect To attack
+tap time
+tap low-skill
+tap pick-2
+tap toughness
+tap pick-3
+tap failures
+tap fail-5
+tap pick-1
+tap weather
+tap own-weather
+tap clouds
+tap sheet-done
+tap briefing
+tap title
+type The bridge
+tap briefing-text
+type Fly low.
+tap briefing-done
+expect The bridge
+expect 4
+tap save
+trace ${OUT}/full.trace
+tap fly
+wait
+tap to-editor
+wait
+tap menu
+wait
+quit
+")
+execute_process(COMMAND "${PROGRAM}" ${common} --mission "${made}" --trace "${OUT}/full-alone.trace"
+  RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 200)
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR "${made} with everything: exit code ${result}\n${output}${errors}")
+endif()
+compare("${OUT}/full.trace" "${OUT}/full-alone.trace" same)
+compare("${OUT}/full.trace" "${OUT}/made.trace" different)
+
 file(READ "${user}/reborn.ini" settings)
 if(NOT settings MATCHES "editor-map *= *flat")
   message(FATAL_ERROR "The map's view is not kept in the settings")
