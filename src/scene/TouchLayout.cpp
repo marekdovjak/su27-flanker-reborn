@@ -15,6 +15,12 @@ constexpr double kPhoneWide = 760.0;
 constexpr double kPhoneHigh = 390.0;
 constexpr double kPocketWide = 640.0;
 constexpr double kPocketHigh = 360.0;
+// What the left side's column of each takes from the top's edge down, its gaps the least they may be: the top row, the
+// systems, the throttle; and how much of the bottom's edge it may lie over.
+constexpr double kTabletColumn = 758.0;
+constexpr double kTabletOverBottom = 20.0;
+constexpr double kPhoneColumn = 366.0;
+constexpr double kPhoneOverBottom = 21.0;
 
 constexpr TouchControl kMenuItems[] = {TouchControl::EndFlight, TouchControl::Picture, TouchControl::Sound,
                                        TouchControl::Time,      TouchControl::Jammer,  TouchControl::Eject};
@@ -123,6 +129,14 @@ void TouchLayout::set(const TouchArea& area)
     const double leastHigh = area.pocket ? kPocketHigh : phone_ ? kPhoneHigh : kTabletHigh;
     double smaller = atMost(high / leastHigh, 1.0);
     smaller = atMost(smaller, wide / leastWide);
+    if (!area.pocket)
+    {
+        // The edges kept at the top and the bottom leave less for the column.
+        const double column = phone_ ? kPhoneColumn : kTabletColumn;
+        const double over = phone_ ? kPhoneOverBottom : kTabletOverBottom;
+        smaller = atMost(smaller, (area.height - area.top) / scale / column);
+        smaller = atMost(smaller, (area.height - area.top - area.bottom) / scale / (column - over));
+    }
     unit_ = scale * atLeast(smaller, 0.1);
     // The cockpit's picture stands in the window's middle, as large as it fits.
     const double picture = atMost(area.width / kPictureWide, area.height / kPictureHigh);
@@ -150,7 +164,7 @@ void TouchLayout::tablet(double wide, double high)
     const double right = wide - area_.right / unit_ - 20.0;
     const double top = area_.top / unit_ + 20.0;
     // The bottom's controls keep clear of its edge by more than the system's strip there.
-    const double bottom = high - atLeast(area_.bottom / unit_ - 20.0, 0.0);
+    const double bottom = high - atLeast(area_.bottom / unit_ - kTabletOverBottom, 0.0);
     const double middle = (left + right) / 2.0;
 
     // The top row: 52 high.
@@ -199,7 +213,7 @@ void TouchLayout::handheld(double wide, double high)
     const double left = atLeast(area_.left / unit_, 14.0);
     const double right = wide - atLeast(area_.right / unit_, 14.0);
     const double top = area_.top / unit_ + 12.0;
-    const double bottom = high - atLeast(area_.bottom / unit_ - 21.0, 0.0);
+    const double bottom = high - atLeast(area_.bottom / unit_ - kPhoneOverBottom, 0.0);
     const double middle = (left + right) / 2.0;
 
     const auto topRow = [&](TouchControl control, double x, double across)

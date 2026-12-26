@@ -1,11 +1,17 @@
 package io.github.marekdovjak.su27flankerreborn;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
+import android.view.View;
+import android.view.WindowInsets;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLSurface;
 
 /** The application's window on Android: SDL's own, which runs the program (libmain.so, SDL linked into it). */
 public class FlankerActivity extends SDLActivity {
@@ -21,6 +27,35 @@ public class FlankerActivity extends SDLActivity {
     @Override
     protected String[] getLibraries() {
         return new String[] { "main" };
+    }
+
+    /**
+     * The edges the program keeps clear: SDL's, but at the top only what is really there (a camera's cut-out, a bar
+     * shown). SDL counts the zone a bar is pulled down from too, where a button is tapped as anywhere else, and the
+     * controls would be pushed over the HUD for it.
+     */
+    @Override
+    protected SDLSurface createSDLSurface(Context context) {
+        return new Surface(context);
+    }
+
+    private static final class Surface extends SDLSurface {
+        Surface(Context context) {
+            super(context);
+        }
+
+        @Override
+        public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+            final WindowInsets given = super.onApplyWindowInsets(view, insets);
+            if (Build.VERSION.SDK_INT >= 30) {
+                final Insets there = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                final Insets sides = Insets.max(there, insets.getInsets(WindowInsets.Type.systemGestures()
+                        | WindowInsets.Type.mandatorySystemGestures() | WindowInsets.Type.tappableElement()));
+                SDLActivity.onNativeInsetsChanged(sides.left, sides.right, there.top, sides.bottom);
+            }
+            return given;
+        }
     }
 
     /**

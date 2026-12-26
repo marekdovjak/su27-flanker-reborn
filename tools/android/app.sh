@@ -15,6 +15,9 @@
 #                                                     taps in the emulator: a folder without the game, another version,
 #                                                     a full device, a copy given up, the application ended in the
 #                                                     middle of one, then the whole one
+#   tools/android/app.sh check-touch GAME_FOLDER [FOLDER]   a take-off by scripted fingers on the device's own layout, its
+#                                                     trace replayed headless on Windows the same (after check, which
+#                                                     puts the game there)
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -126,15 +129,15 @@ check() {
     echo "context made anew: $(lines "OpenGL context: a new one") of $times"
     # The three pictures by the menu's PICTURE and the flight's end by END FLIGHT, at their places on this tablet.
     if device shell wm size | grep -q 'size: 1600x2560\|size: 2560x1600'; then
-        device shell input tap 157 138
+        device shell input tap 157 90
         sleep 1
         for number in classic-flat classic-smooth modern; do
-            device shell input tap 265 374
+            device shell input tap 265 326
             until_ 10 said "F12: " "$((++pictures))" || fail "PICTURE gives no $number picture"
             sleep 2
             device exec-out screencap -p > "$out/$number.png"
         done
-        device shell input tap 265 273
+        device shell input tap 265 225
         until_ 10 said "The sound's gaps: " 1 || fail "END FLIGHT does not end it"
         device logcat -d -s SDL/APP | tr -d '\r' | sed -n "s/.*: \(The sound's gaps\|Refreshes\)/\1/p"
     fi
@@ -142,6 +145,26 @@ check() {
     start --mission "$files/Game/MISSION/${REBORN_APP_MISSION:-AIR1.MIS}" --frames 10
     until_ 60 gone || fail "a run that ended left its process"
     echo "the application flies, takes \"back\" and came back $times times: $out"
+}
+
+check_touch() {
+    local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files build=build/windows-msvc-x64
+    local reborn=$build/src/app/Release/reborn.exe diff mission=T_FTOFF.MIS
+    diff=$(find $build/tools -path '*Release*' -name trace-diff.exe | head -1)
+    [ -f "$reborn" ] && [ -n "$diff" ] || { echo "no reborn or trace-diff built for Windows" >&2; exit 2; }
+    mkdir -p "$out"
+    device shell "rm -f $files/touch.trace"
+    # The script of ctest's app-window-touch.
+    start --game "$files/Game" --mission "$files/Game/MISSION/$mission" --seed 1234 --display-clock 60 --touch on \
+        --frames 420 --trace "$files/touch.trace" --mouse "touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
+    until_ 240 gone || fail "the flight by fingers does not end"
+    device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: \(The touch controls: .*\)/\1/p'
+    device pull "$files/touch.trace" "$out/touch.trace" > /dev/null 2>&1 || fail "no trace"
+    device shell "rm -f $files/touch.trace"
+    "$reborn" --game "$(cygpath -m "$game")" --mission "$(cygpath -m "$game")/MISSION/$mission" --seed 1234 --headless \
+        --controls-from "$out/touch.trace" --trace "$out/touch-headless.trace" > "$out/touch-headless.log" 2>&1 \
+        || { tail -5 "$out/touch-headless.log" >&2; fail "no headless replay"; }
+    "$diff" "$out/touch.trace" "$out/touch-headless.trace" || fail "the flight by fingers is another one headless"
 }
 
 # The texts on the screen, a line each: the middle of its place and the text.
@@ -229,10 +252,11 @@ check_copy() {
 case "${1:-}" in
 check) shift; check "$@" ;;
 check-copy) shift; check_copy "$@" ;;
+check-touch) shift; check_touch "$@" ;;
 build) shift; build "$@" ;;
 install) device install -r "$package" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop, check or check-copy" >&2; exit 2 ;;
+*) echo "build, install, start, log, stop, check, check-copy or check-touch" >&2; exit 2 ;;
 esac

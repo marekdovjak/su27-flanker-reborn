@@ -25,6 +25,9 @@ _Last updated: 2026-12-26_
 - **Step 5 done** (2026-12-26): the three pictures by the menu's PICTURE, the same as Windows' OpenGL ES 2.0 ones
   (`verification.md` "The pictures on Android"); the log tells what the driver lacks and the sound's gaps, and each gap
   has more sound made ahead (`audio.md` "The modern style"). A device's driver and speed: step 8.
+- **Step 6 done** (2026-12-26): the touch layouts at Android's sizes and edges, two faults of theirs mended (the menu
+  over the systems where the top's edge is kept, the top row over a phone's HUD), a take-off by scripted fingers the
+  same headless on the virtual tablet and phone (`touch.md` "The tests"). A hand's flight on a device: step 8.
 
 ## What is there already
 

@@ -54,7 +54,10 @@ A track played (`--play`) has only the view's button, the pause and the menu wit
 
 Everything is measured in points (a finger's size is the same on every display): the window's pixels by the display's
 scale, within the safe edges the system keeps. A window whose shorter side has fewer than 600 points has the phone's
-layout, any other the tablet's; a window smaller than the layout was drawn for gets everything smaller by one factor.
+layout, any other the tablet's; a window smaller than the layout was drawn for gets everything smaller by one factor,
+and so does one whose edges at the top and the bottom leave too little for the left side's column (the menu, the
+systems, the throttle). The log names the layout, the points, the unit and the edges at the flight's start and when
+they change.
 A hidden window (the tests') has one pixel a point, so a script finds the same layout on every machine.
 
 | Part | Tablet | Phone |
@@ -151,11 +154,15 @@ given. `--capture` with the controls on writes the window's whole picture with t
 
 ## The tests
 
-- `reborn_unit_tests`, "touch ...": the layout on seven windows, the small phone's among them (inside the safe edges, nothing over anything, a finger's
+- `reborn_unit_tests`, "touch ...": the layout on thirteen windows, the small phone's and Android's tablets and phones
+  with their edges among them (inside the safe edges, nothing over anything, a finger's
   size, no button at the right hand's side), every finger's effect, the throttle by the default calibration, the keys'
   times, the lettering. Every platform.
 - `reborn_gl_tests`, "touch painter ...": the shapes' places, colours and areas, in GL 3.3 and OpenGL ES 2.0, and the
   frame presenter's picture the same after them.
+- `tools/android/app.sh check-touch`: that flight in Android's emulator, on its own layout (`build.md` "The application
+  on Android"). Verified 2026-12-26 on the virtual tablet (1280 x 800 points) and the virtual phone (914 x 411): the
+  trace replayed headless on Windows the same at every one of its 909 steps.
 - `app-window-touch`: `T_FTOFF.MIS` taken off by fingers (the throttle past its stop, the stick pulled, the gear, the
   views, the picture's modes), the trace replayed headless the same; `app-window-independence-touch`: the same over
   `T_FREEF.MIS`.

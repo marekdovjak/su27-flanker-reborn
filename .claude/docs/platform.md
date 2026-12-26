@@ -111,7 +111,9 @@ Owns: `src/platform/`, the interface (`src/platform/Platform.h`) and its backend
   of the window, in pixels. On iOS the video starts with SDL's `SDL_HINT_IOS_HIDE_HOME_INDICATOR` at 2: the home
   indicator is dimmed and the system's gestures from the edges wait for a second swipe. On Android the edges are what
   the system names (its bars, its gestures' zones, the camera's cut-out) from Android 11 on; before it SDL tells
-  none, and the system itself keeps the window off the cut-out.
+  none, and the system itself keeps the window off the cut-out. At the top only a cut-out and a bar shown count
+  (`FlankerActivity`'s own surface): SDL adds the zone a hidden bar is pulled down from, where a tap works as anywhere,
+  and the top row would lie over the HUD's speed, heading and altitude on a phone.
 - **Android's "back"** (its button or the swipe from an edge) comes as a key, `Key::Back`, with the scan code 0, so it is
   no key of the game and ends nothing by itself (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`).
 - **The mouse and the fingers**: `MouseDown` and `MouseUp` (the button: left, middle, right, other), `MouseMotion`

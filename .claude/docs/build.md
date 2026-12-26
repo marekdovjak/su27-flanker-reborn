@@ -580,6 +580,12 @@ and SDL's source, which it takes from the desktop's build folder.
   whole game with the device nearly full, a copy given up, the application ended in the middle of a copy (what it left
   gone at the next start, with the game brought by the cable meanwhile too), then the whole copy, its files compared by
   their MD5. It removes the game from the application's folder first, so it is for the emulator. About two and a half minutes.
+- **The fingers' check**: `app.sh check-touch <the game folder>` takes off by scripted fingers on the device's own
+  layout and replays the trace headless on Windows: the same (`touch.md` "The tests"). After `check`, which puts the
+  game there. About two minutes with the processor drawing.
+- **Other displays**: `adb shell wm size 2048x1536` and `wm density 320` give the running emulator another display
+  (`reset` gives its own back), `cmd overlay enable com.android.internal.display.cutout.emulation.hole` a camera's
+  hole at the device's natural top.
 - **An update needs the same key**: a package signed by another machine's test key is refused until the old one is
   removed, with its folder.
 
