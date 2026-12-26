@@ -177,6 +177,27 @@ and ends in it, the settings are changed there, and the docs agree with the code
     *Files*: `src/app/Display.*`, `src/app/WindowFlight.*`, `src/app/Start.cpp`. *Check*: every `app-window-*` test;
     the independence tests; many flights in a row leave no GL object and no memory behind.
 
+    **The menu's background live, drawn by the engine** (Marek's wish, 2026-12-26), in the same step: a Su-27 parked on
+    the runway, buildings and radars behind it, the aircraft in the free part right of the buttons; the radars turn, the
+    time is the device's own and goes on. Not Marek's words but the plan's, to be changed for a better reason:
+    - *The scene*: `MISSION/T_FTOFF.MIS` from the player's files, the outside view at heading -72, pitch -12, distance
+      59 %, the modern picture; the view's axis moved right (`ModernCamera`, its centre), nothing stretched. The
+      mission's clock (offset 8 of the head, 1/16 s since midnight) set in memory only; the player's file is never
+      written.
+    - *It comes in*: the menu shows at once with today's calm background, the scene fades in when loaded. The calm one
+      stays for a mission missing, a scene that does not load, and a slow device. The other pages have the same scene,
+      darkened as today.
+    - *Quiet and cheap*: no sound, no status line, no controls; at most 30 pictures a second, none while the window is
+      not seen. After a sleep the clock is set to the device's again.
+    - *The setting* (live or calm) is in `reborn.ini` only, not on the settings' page.
+    - *It never touches a flight*: with no room for two worlds at once it is dropped before a flight and loaded again
+      after it.
+    - *The phone*: where the aircraft has no room, a view chosen for the place there is.
+
+    *Check*: `app-window-menu`'s traces the same byte for byte; the aircraft in its place and the mission not ended
+    after an hour; the menu readable at midnight, in the morning, by day and in the evening; pictures of each and of the
+    phone's; the cost of a picture on the notebook and the iPad.
+
 ## The editor
 
 **Done when** Marek makes a new mission and changes one of the game's on Windows, the Mac and the iPad, saves both,
