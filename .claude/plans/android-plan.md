@@ -28,6 +28,9 @@ _Last updated: 2026-12-26_
 - **Step 6 done** (2026-12-26): the touch layouts at Android's sizes and edges, two faults of theirs mended (the menu
   over the systems where the top's edge is kept, the top row over a phone's HUD), a take-off by scripted fingers the
   same headless on the virtual tablet and phone (`touch.md` "The tests"). A hand's flight on a device: step 8.
+- **Step 7 done** (2026-12-26): a gamepad flies and goes through the menu without a change of the program: a script's
+  pad, then an Xbox One's and a DualSense made in the emulator's system, taken away and back, each flight the same
+  headless (`gamepad.md` "The tests"). A real pad: step 8, if Marek has one by hand.
 
 ## What is there already
 

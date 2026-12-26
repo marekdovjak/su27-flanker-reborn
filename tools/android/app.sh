@@ -20,6 +20,8 @@
 #   tools/android/app.sh check-touch GAME_FOLDER [FOLDER]   a take-off by scripted fingers on the device's own layout, its
 #                                                     trace replayed headless on Windows the same (after check, which
 #                                                     puts the game there)
+#   tools/android/app.sh check-gamepad GAME_FOLDER [FOLDER]   the same by a script's gamepad, then by two the system itself
+#                                                     has (pad.py): found, flying, taken away and back
 # REBORN_APP_CONFIG: Release (default) or Debug. REBORN_ANDROID_KEY: the key of a package for a player, with
 # REBORN_ANDROID_KEY_PASSWORD; without it the package is one for tests: open to a debugger, and the only one that takes
 # a command line.
@@ -217,24 +219,65 @@ check_menu() {
     echo "the menu flies a mission, takes \"back\", rests while nobody sees it and goes on after: $out"
 }
 
-check_touch() {
-    local game=${1:?the game\'s folder} out=${2:-$work/check} files=/sdcard/Android/data/$name/files build=build/windows-msvc-x64
-    local reborn=$build/src/app/Release/reborn.exe diff mission=T_FTOFF.MIS
+# flown_start NAME MISSION ARGUMENTS...: the mission flown in the application with the arguments, its trace written on
+# the device; flown_same NAME MISSION GAME_FOLDER OUT: the flight's end waited for, what the log says of the controls
+# told, the trace replayed headless on Windows the same.
+flown_files=/sdcard/Android/data/$name/files
+flown_start() {
+    local by=$1 mission=$2
+    shift 2
+    device shell "[ -e $flown_files/Game ]" || fail "no game there: check puts it there"
+    device shell "rm -f $flown_files/$by.trace"
+    start --game "$flown_files/Game" --mission "$flown_files/Game/MISSION/$mission" --seed 1234 \
+        --trace "$flown_files/$by.trace" "$@"
+}
+flown_same() {
+    local by=$1 mission=$2 game=$3 out=$4 build=build/windows-msvc-x64 diff
+    local reborn=$build/src/app/Release/reborn.exe
     diff=$(find $build/tools -path '*Release*' -name trace-diff.exe | head -1)
     [ -f "$reborn" ] && [ -n "$diff" ] || { echo "no reborn or trace-diff built for Windows" >&2; exit 2; }
     mkdir -p "$out"
-    device shell "rm -f $files/touch.trace"
-    # The script of ctest's app-window-touch.
-    start --game "$files/Game" --mission "$files/Game/MISSION/$mission" --seed 1234 --display-clock 60 --touch on \
-        --frames 420 --trace "$files/touch.trace" --mouse "touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
-    until_ 240 gone || fail "the flight by fingers does not end"
-    device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: \(The touch controls: .*\)/\1/p'
-    device pull "$files/touch.trace" "$out/touch.trace" > /dev/null 2>&1 || fail "no trace"
-    device shell "rm -f $files/touch.trace"
+    until_ 240 said "Flew " 1 || fail "the flight by $by does not end"
+    sleep 2 # the trace's end, and what the log says after the flight
+    device shell am force-stop "$name"
+    device logcat -d -s SDL/APP | tr -d '\r' | sed -n 's/.*: \(The \(touch controls\|gamepad\)[: ].*\)/\1/p' \
+        | tee "$out/$by.txt"
+    device pull "$flown_files/$by.trace" "$out/$by.trace" > /dev/null 2>&1 || fail "no trace"
+    device shell "rm -f $flown_files/$by.trace"
     "$reborn" --game "$(cygpath -m "$game")" --mission "$(cygpath -m "$game")/MISSION/$mission" --seed 1234 --headless \
-        --controls-from "$out/touch.trace" --trace "$out/touch-headless.trace" > "$out/touch-headless.log" 2>&1 \
-        || { tail -5 "$out/touch-headless.log" >&2; fail "no headless replay"; }
-    "$diff" "$out/touch.trace" "$out/touch-headless.trace" || fail "the flight by fingers is another one headless"
+        --controls-from "$out/$by.trace" --trace "$out/$by-headless.trace" > "$out/$by-headless.log" 2>&1 \
+        || { tail -5 "$out/$by-headless.log" >&2; fail "no headless replay"; }
+    "$diff" "$out/$by.trace" "$out/$by-headless.trace" || fail "the flight by $by is another one headless"
+}
+
+# The script of ctest's app-window-touch.
+check_touch() {
+    local game=${1:?the game\'s folder} out=${2:-$work/check}
+    flown_start touch T_FTOFF.MIS --display-clock 60 --frames 420 --touch on --mouse "touch@2=throttle/0/-450+6,touch@10=menu,touch@13=time,touch@16=time,touch@19=menu,touch@110=stick/0/60+60,touch@180=gear,touch@200=head/150/0+4,touch@210=view,touch@225=view,touch@240=menu,touch@244=picture,touch@250=picture,touch@256=picture,touch@330=stick/40/20+40,touch@340=fire+3,touch@350=rudder/60/0+10"
+    flown_same touch T_FTOFF.MIS "$game" "$out"
+}
+
+# The script of ctest's app-window-gamepad, the touch controls on as they are on a device; then T_FREEF.MIS by the two
+# pads pad.py makes in the system: every part of the pad, taken away and back.
+check_gamepad() {
+    local game=${1:?the game\'s folder} out=${2:-$work/check} pad keys
+    flown_start gamepad T_FTOFF.MIS --display-clock 60 --frames 420 --touch on --press ctrl@4+8,a@6,a@8 --gamepad-script "rt@2=100+60,stick@110=0/70+60,b@180,look@190=80/-80+8,rs@202,back@205,look@210=100/30+20,back@235,start@240,start@245,up@250,right@254,left@256,x@258,y@260,a@262+4,ls@270,down@275,stick@280=80/60+40,rb@330+20,away@360+8,lt@375=60+20"
+    flown_same gamepad T_FTOFF.MIS "$game" "$out"
+    for pad in xbox dualsense; do
+        flown_start $pad T_FREEF.MIS --touch on
+        until_ 60 said "The sound: " 1 || fail "no flight"
+        python -I tools/android/pad.py $pad 2 rt=100 2 rt=0 lx=-70 0.7 lx=70 0.7 lx=0 ly=60 1 ly=0 lb+ 0.5 lb- rb+ 0.5 rb- x y b ls \
+            up right left down rx=80 1 rx=0 rs back 1 back start 1 start lt=60 1 lt=0 a 0.5 \
+            | device shell uinput - || fail "the system makes no pad"
+        until_ 10 said "The gamepad was taken away" 1 || fail "the pad's end is not seen"
+        python -I tools/android/pad.py $pad 2 lx=60 1 lx=0 0.5 | device shell uinput - || fail "the system makes no pad"
+        until_ 10 said "The gamepad was taken away" 2 || fail "the pad did not come back"
+        device shell input keycombination CTRL_LEFT Q
+        flown_same $pad T_FREEF.MIS "$game" "$out"
+        keys=$(sed -n 's/^The gamepad: \([0-9]*\) keys given.*/\1/p' "$out/$pad.txt")
+        [ -n "$keys" ] && [ "$keys" -gt 10 ] || fail "the pad gave ${keys:-no} keys"
+        echo "$pad: $keys keys"
+    done
 }
 
 # The texts on the screen, a line each: the middle of its place and the text.
@@ -324,10 +367,11 @@ check) shift; check "$@" ;;
 check-copy) shift; check_copy "$@" ;;
 check-menu) shift; check_menu "$@" ;;
 check-touch) shift; check_touch "$@" ;;
+check-gamepad) shift; check_gamepad "$@" ;;
 build) shift; build "$@" ;;
 install) device install -r "$package" ;;
 start) shift; start "$@" ;;
 stop) device shell am force-stop "$name" ;;
 log) device logcat -d -v time SDL:V SDL/APP:V AndroidRuntime:E DEBUG:E libc:E ActivityManager:W libEGL:W '*:S' | tr -d '\r' ;;
-*) echo "build, install, start, log, stop, check, check-copy, check-menu or check-touch" >&2; exit 2 ;;
+*) echo "build, install, start, log, stop, check, check-copy, check-menu, check-touch or check-gamepad" >&2; exit 2 ;;
 esac

@@ -186,7 +186,8 @@ sticks (-32768..32767, right and down positive), the triggers (0..32767) and the
 lower face button `kSouth`, whatever the pad calls it); opened when it comes, closed when it goes, as the joystick. A
 device that says it is a flight stick, a throttle or a wheel is a joystick even when SDL has a mapping for it. SDL keeps
 back the buttons pressed while the program is behind another. **Verified** with SDL's virtual devices on Windows
-(`tests/gl/GamepadTests.cpp`), with no real pad yet. The program's use: `gamepad.md`.
+(`tests/gl/GamepadTests.cpp`) and with an Xbox One's pad and a DualSense made in Android's emulator by its `uinput`
+(`tools/android/pad.py`), with no real pad yet. The program's use: `gamepad.md`.
 
 ## Typed text
 

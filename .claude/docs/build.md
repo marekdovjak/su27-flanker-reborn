@@ -588,6 +588,10 @@ and SDL's source, which it takes from the desktop's build folder.
 - **The fingers' check**: `app.sh check-touch <the game folder>` takes off by scripted fingers on the device's own
   layout and replays the trace headless on Windows: the same (`touch.md` "The tests"). After `check`, which puts the
   game there. About two minutes with the processor drawing.
+- **The gamepad's check**: `app.sh check-gamepad <the game folder>` takes off by a script's pad, then flies by two pads
+  the system itself has, an Xbox One's and a DualSense, made by `tools/android/pad.py` through Android's `uinput`; each
+  taken away and back, each trace the same headless on Windows (`gamepad.md` "The tests"). A flight begun by a command
+  line without `--frames` ends in the menu, not with the program. About four minutes with the processor drawing.
 - **Other displays**: `adb shell wm size 2048x1536` and `wm density 320` give the running emulator another display
   (`reset` gives its own back), `cmd overlay enable com.android.internal.display.cutout.emulation.hole` a camera's
   hole at the device's natural top.
