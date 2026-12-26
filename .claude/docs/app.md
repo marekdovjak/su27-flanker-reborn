@@ -49,7 +49,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `src/app/WindowFlight.h`, `src/app/WindowFlight.cpp` — the flight in the window.
 - `src/app/FlightNotice.h`, `src/app/FlightNotice.cpp` — a line of words over its picture; `src/scene/LateFlight.h`,
   `src/scene/LateFlight.cpp` — those of a flight that comes later (below), `tests/unit/scene/LateFlightTests.cpp` and
-  `app-window-late` their tests.
+  `app-window-late`, `app-window-late-there` their tests.
 - `src/app/NumpadByAlt.h`, `src/app/NumpadByAlt.cpp` — the numpad's keys on a keyboard without one ("The numpad by
   Alt"); `tests/unit/app/NumpadByAltTests.cpp` its tests.
 - `src/app/Seconds.h`, `src/app/Seconds.cpp` — the seconds of the command line and `--press`, read;
@@ -740,11 +740,21 @@ Ctrl+Q (the player may no longer command: Escape does nothing) or closing the wi
 ### A flight that comes later
 
 A mission can have the player's flight come after it begins, or by chance (one in eight does not come at all). Until
-then the view has nothing to follow and the world stays black, as in the original, and the player may not command:
-Escape does nothing. In a flight in the window a line over the picture says so, in every renderer: "Your flight comes at
+then the views follow nobody by themselves and classic's picture is black, also with others flying; the player may not
+command: Escape does nothing. With nothing at all in the world the clock jumps from event to event (`sim.md` "The time
+loop"): the 88 minutes of Marek's mission were 62 s. With anything in it they are all there.
+
+**The modern picture is not left black** (Marek, 2026-12-26). As soon as another aircraft is in the world F2 is given
+in the player's place, once (the outside view, F2 again the next one; recorded as a key pressed; not in a flight by a
+script, nor where the mission leaves the view keys out). Until there is one, or without it, the place where the flight
+begins is shown: from 700 m behind its first point and 150 m above it or the ground, towards the next point
+(`LateFlight::findPlace`, `showPlace`: a copy of the snapshot with that camera, `FlightNotice::shown`). Nothing of it
+reaches the simulation. The aircraft there, the cockpit comes by itself.
+
+In a flight in the window a line over the picture says so, in every renderer: "Your flight comes at
 13:28:00. Ctrl+A: faster, Ctrl+Q: end" (with the touch controls without the keys), or "Your flight does not come"; the
 log has it too. It is gone once the aircraft is there. `scene::LateFlight` reads the player's group among the world's
-events and changes nothing; a track played and a network game have no such line. It lies and is drawn as the host's
+events; a track played and a network game have no such line. It lies and is drawn as the host's
 (`network.md` "Who is there"); `--capture` then takes the window's whole picture.
 
 ### The flight's video

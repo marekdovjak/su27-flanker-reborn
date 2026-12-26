@@ -1022,6 +1022,12 @@ if(REBORN_BUILD_APP)
       --capture ${CMAKE_CURRENT_BINARY_DIR}/late.bmp)
     set_tests_properties(app-window-late PROPERTIES
       PASS_REGULAR_EXPRESSION "Your flight comes at [0-9:]+.*the window's picture of step [0-9]+ with the notice")
+    # Flown on until he is there: the notice gone, his own view.
+    add_test(NAME app-window-late-there COMMAND reborn --game ${REBORN_GAME_DIR} --mission PILOT_4.MIS --steps 1000
+      --hidden-window --display-clock 60 --sound off --user ${CMAKE_CURRENT_BINARY_DIR}/late-there
+      --capture ${CMAKE_CURRENT_BINARY_DIR}/late-there.bmp)
+    set_tests_properties(app-window-late-there PROPERTIES
+      PASS_REGULAR_EXPRESSION "Your flight comes at [0-9:]+.*the modern picture of step [0-9]+, ")
     # The start by a person, the dialogs answered from a file.
     add_test(NAME app-window-start COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/start -DMISSION=T_FREEF.MIS

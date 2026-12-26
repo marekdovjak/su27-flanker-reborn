@@ -500,5 +500,7 @@ CockpitLookOut applyCockpitPan(CockpitViewState& cockpit, ViewRect& rect, const 
 // The cockpit view's corners for its view rectangle (the original's enter): +-10,000 across, the height's by the
 // rectangle's aspect times the screen's, at 0x43A8.
 ViewCorners cockpitCorners(const ViewRect& rect, int16_t aspectNumerator, int16_t aspectDenominator);
+// The camera's rectangle and corners as the cockpit view sets them when it is entered; the other views keep them.
+void setWholeScreen(ViewCamera& camera, const data::ViewTables& tables);
 
 } // namespace reborn::scene

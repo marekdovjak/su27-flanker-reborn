@@ -932,6 +932,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
     // The loop's clock at the moment the latest frame stands for: when it was due (the pacing's), so the simulation's
     // time of the frame and the loop's clock since that moment give the picture's moment (the smooth motion's).
     uint64_t latestDueUs = startUs;
+    const scene::FrameSnapshot* shown = nullptr; // what the modern picture is drawn from (from the first frame)
     uint64_t lastSwapUs = 0;
     // The loop's clock: the wall clock's, or with --display-clock a refresh of that rate per picture; with
     // --irregular-refreshes each refresh after a chance interval of a quarter to three of the clock's refreshes.
@@ -1370,6 +1371,13 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
 
         int64_t frameUs = -1;
+        if (frameDue && mode == Mode::Modern && frames > 0 && !scripted &&
+            notice.takesOutsideView(world, pictures.snapshot()))
+        {
+            // Nobody's cockpit yet, but somebody to look at: F2 as if the player had pressed it.
+            keys.push_back(sim::kKeyF2);
+            keys.push_back(sim::kKeyF2 | sim::kKeyReleased);
+        }
         if (frameDue)
         {
             // --mouse: the gestures given before this frame, as the window gives them.
@@ -1455,7 +1463,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             look.limitTo(pictures.outsideLook());
             if (modernMade)
             {
-                modern.takeFrame(pictures.snapshot()); // whatever is shown: the smooth motion keeps the latest steps
+                shown = &notice.shown(world, pictures.snapshot(), pictures.mapFiles());
+                modern.takeFrame(*shown); // whatever is shown: the smooth motion keeps the latest steps
             }
             clock.present(displayClock != 0 ? now : static_cast<uint32_t>(platform::milliseconds()));
             if (options.alignFrames)
@@ -1516,8 +1525,8 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
                 if (mode == Mode::Modern)
                 {
                     modern.setBackground(pictures.background(), pictures.backgroundVersion());
-                    drawn = modern.capture(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width,
-                                           height, videoPicture);
+                    drawn = modern.capture(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height,
+                                           videoPicture);
                 }
                 else if (mode == Mode::Classic)
                 {
@@ -1566,7 +1575,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             if (reportNow)
             {
                 const uint64_t start = platform::microseconds();
-                modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+                modern.draw(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height);
                 report.modern = readWindowPicture(display.gl, width, height);
                 reportUs += platform::microseconds() - start;
             }
@@ -1583,7 +1592,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             if (reportNow)
             {
                 const uint64_t start = platform::microseconds();
-                modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+                modern.draw(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height);
                 report.modern = readWindowPicture(display.gl, width, height);
                 reportUs += platform::microseconds() - start;
             }
@@ -1603,7 +1612,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
         }
         else
         {
-            modern.draw(pictures.snapshot(), static_cast<int64_t>(refreshUs - latestDueUs), width, height);
+            modern.draw(*shown, static_cast<int64_t>(refreshUs - latestDueUs), width, height);
             if (reportNow)
             {
                 const uint64_t start = platform::microseconds();
@@ -1753,7 +1762,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             display.window.pixelSize(width, height);
             if (mode == Mode::Modern)
             {
-                modern.draw(pictures.snapshot(), static_cast<int64_t>(loopUs() - latestDueUs), width, height);
+                modern.draw(*shown, static_cast<int64_t>(loopUs() - latestDueUs), width, height);
             }
             else if (mode == Mode::Classic || smoothOnFrame)
             {
@@ -1848,7 +1857,7 @@ int runWindowFlight(const Options& options, Display* shared, FlightNews* news)
             std::vector<uint8_t> rgba(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
             const uint64_t nowUs = loopUs();
             if (width <= 0 || height <= 0 ||
-                !modern.capture(pictures.snapshot(), static_cast<int64_t>(nowUs - latestDueUs), width, height, rgba))
+                !modern.capture(*shown, static_cast<int64_t>(nowUs - latestDueUs), width, height, rgba))
             {
                 platform::log("The capture cannot be drawn: the driver draws no picture off the window");
                 failed = true;

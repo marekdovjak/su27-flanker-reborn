@@ -62,6 +62,35 @@ void FlightNotice::refresh(const platform::Window& window, const sim::World& wor
     }
 }
 
+const scene::FrameSnapshot& FlightNotice::shown(const sim::World& world, const scene::FrameSnapshot& latest,
+                                                sim::MapFiles* map)
+{
+    if (!late_.standsIn(latest))
+    {
+        standIn_.reset();
+        return latest;
+    }
+    if (!late_.placed())
+    {
+        if (map == nullptr)
+        {
+            return latest;
+        }
+        const auto ground = std::make_unique<sim::Ground>(*map);
+        if (!late_.findPlace(world, *ground))
+        {
+            return latest;
+        }
+    }
+    if (standIn_ == nullptr)
+    {
+        standIn_ = std::make_unique<scene::FrameSnapshot>();
+    }
+    *standIn_ = latest;
+    late_.showPlace(*standIn_);
+    return *standIn_;
+}
+
 void FlightNotice::draw(int32_t width, int32_t height, const scene::TouchLayout* controls)
 {
     const std::string_view words = session_ != nullptr ? news_.words() : lateWords_;

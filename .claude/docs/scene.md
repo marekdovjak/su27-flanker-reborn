@@ -189,7 +189,9 @@ The flight's first picture places the view before the first step's picture; the 
 
 **The cockpit view** (F1). Entered: the view's rectangle `FSIM.LBB`'s (`0, 0, 640, 480`), its corners ±10,000 across,
 the height `10000 × height / width` scaled by the screen's aspect (`100 / 100`), at the distance `0x43A8`; then its
-command 0. Left: the rectangle's bottom `0x1CD` (the status line's top). Its commands (`cockpitLookKey`): 4/6 the pan
+command 0. Left: the rectangle's bottom `0x1CD` (the status line's top). Another view entered before any cockpit was
+(the player's flight still to come, `app.md` "A flight that comes later") gets the same rectangle and corners here;
+what the original's camera holds then was not read (until 2026-12-26 such a view drew no world). Its commands (`cockpitLookKey`): 4/6 the pan
 across by `0x140`, 8/2 up and down by `0xA0` (with a padlock on: the padlock let go and the pan `0, ±0xA0`), 7 9 1 3
 both, 5 ahead, 0 `(0, -0x190)`, . `(0, -0xF0)`, / the padlock let go, * the padlock ("The padlock"), 0 and 1 (the
 let go) the pan set again; any other key nothing. The pan set (`applyCockpitPan`):

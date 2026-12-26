@@ -215,6 +215,12 @@ void Views::switchToWanted(sim::World& world)
 
 void Views::enter(sim::World& world, ViewKind view)
 {
+    if (camera.corners.distance == 0)
+    {
+        // A view chosen before the player's flight came: no cockpit has set the camera's rectangle and corners yet.
+        setWholeScreen(camera, world.game.views);
+        camera.rect.bottom = kStatusLineTop;
+    }
     switch (view)
     {
     case ViewKind::Cockpit:
@@ -550,12 +556,17 @@ bool Views::frame(sim::World& world)
 
 // ---- The cockpit view (F1) ----
 
+void setWholeScreen(ViewCamera& camera, const data::ViewTables& tables)
+{
+    const std::array<int16_t, 4>& rect = tables.cockpitViewRect;
+    camera.rect.set(rect[0], rect[1], rect[2], rect[3]);
+    camera.corners = cockpitCorners(camera.rect, tables.screenAspect[0], tables.screenAspect[1]);
+}
+
 void Views::cockpitEnter(sim::World& world)
 {
     cockpit.state = static_cast<uint8_t>(cockpit.state | kCockpitChooseItems);
-    const std::array<int16_t, 4>& rect = world.game.views.cockpitViewRect;
-    camera.rect.set(rect[0], rect[1], rect[2], rect[3]);
-    camera.corners = cockpitCorners(camera.rect, world.game.views.screenAspect[0], world.game.views.screenAspect[1]);
+    setWholeScreen(camera, world.game.views);
     cockpitCommand(world, kCommandEnter);
 }
 
