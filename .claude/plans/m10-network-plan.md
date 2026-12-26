@@ -9,8 +9,11 @@ _Last updated: 2026-12-26_
 
 - The protocol **read** whole and written down (`network.md`).
 - **Steps 1 and 2 done** (2026-12-25): the transport and the socket (Windows; POSIX not compiled yet).
-- **Steps 3 to 5 built** (2026-12-26): the states, the simulation's side, the session; `--host` and `--join` of step 7. The
-  states not compared with the original's routines yet.
+- **Steps 3 to 5 done** (2026-12-26): the states, the simulation's side, the session; two flights in one test, a lossy
+  network too. The other classes' states than an aircraft's not compared with the original's routines yet.
+- **Step 7 built** (2026-12-26): `--host`, `--join`, the start's screen; two hidden programs fly together. By a person not
+  tried yet.
+- **Step 8 begun** (2026-12-26): the original hosts and joins, each sees the other; hits with it to do.
 
 ## Decided
 

@@ -215,6 +215,13 @@ void Session::leave()
     on_ = false;
     running_ = false;
     stage_ = Stage::Closed;
+    // The world goes on alone (its flight's end is still written), whether this session lives on or not.
+    if (world_ != nullptr && world_->network == this)
+    {
+        world_->network = nullptr;
+        world_->objects.setNetwork(nullptr);
+        world_->messages.setNetwork(nullptr);
+    }
 }
 
 size_t Session::others() const

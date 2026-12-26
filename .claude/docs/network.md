@@ -9,9 +9,10 @@ There is no server. One of the players is the **host**: it holds the mission and
 the ground units; every other player joins it by its address. Each computer simulates its own objects and sends their
 states; what the others simulate it shows from the states it receives, run on by the time they were on their way.
 
-State: the transport, the socket, the session and the simulation's side are built, tested by two flights in one program
-over a network the test makes; what is still to do and to check (the original as a player, a recorded network game, a
-window for the start) is in `.claude/plans/m10-network-plan.md`.
+State: the transport, the socket, the session, the simulation's side and the start are built, tested by two flights in
+one program over a network the test makes and by two programs on one computer; with the original as the host and as the
+one who joins **verified** 2026-12-26 ("With the original"). What is still to do and to check (a recorded network game,
+hits with the original, two devices at home) is in `.claude/plans/m10-network-plan.md`.
 
 ## Scope
 
@@ -235,6 +236,17 @@ The version `F=12`, the number of the player who recorded (32 bits), then an `FM
 has its own group only and begins with the packets that fed it, read before the first step up to `0x0D`. Played, the
 packets come from the file, nothing is sent and the ids are the recorded player's.
 
+## With the original
+
+**Verified** 2026-12-26 on one computer (the original at one of `127.0.0.1` and `127.0.0.2`, this program at the other,
+`NO_A2A1.MIS`), the original's objects read from its memory:
+
+- **The original hosts, this one joins** (with its own file of the mission): 16 s; it lists player 1 and one more
+  aircraft, id `0x1001`, flying down from where this one's player begins; the lag it measures 190 to 260 ms, below the
+  300 ms from which the clocks are set again. Its Ctrl+Q ends the flight here with "The other player has quit".
+- **This one hosts, the original joins**: 16 s; it lists the host's player and both computer's aircraft and flies its
+  own `0x1001`; the lag 8 to 14 ms. Its process ends without a fault.
+
 ## Tests
 
 - `tests/unit/net/TransportTests.cpp` (every platform): the bytes of a packet, a join, a table and an acknowledgement;
@@ -245,5 +257,10 @@ packets come from the file, nothing is sent and the ids are the recorded player'
   program over the made network: each player where the other sees it, the clocks together; the same with a tenth of the
   datagrams lost and up to 100 ms late; a shell that hits counted at both, each way, until the aircraft falls; a player
   who leaves and comes again; the host leaving; a mission without a place for a second player.
+- `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
+  who joins at 127.0.0.2, both hidden: the one leaves and the host flies on; the host leaves and the other is told and
+  ends.
+- `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): an aircraft's state written, read and
+  flown on by the original's routines and by this code, the same bytes and numbers.
 - `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over
   them; nothing leaves the computer.

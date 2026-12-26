@@ -40,6 +40,13 @@ int16_t low16(int32_t value)
     return static_cast<int16_t>(value);
 }
 
+// The low half `low` into `value`, the high one moved as the original moves it: by a carry the wrong way when the low
+// one crosses its sign (the aircraft's step uses the low halves only).
+int32_t withLow(int32_t value, int16_t low)
+{
+    return x86::add(value, int32_t{low} - int32_t{low16(value)});
+}
+
 // ---- The parts of a state's bytes ----
 
 struct Angles
@@ -640,11 +647,8 @@ ObjectStates::Read readAircraft(const World& world, sim::RemoteAircraft& aircraf
     }
     if (placedShort)
     {
-        // The low halves: the way made since the last state is short.
         Vector3i& at = aircraft.state.position;
-        at = {x86::add(at.x, int32_t{low16(place.x - low16(at.x))}),
-              x86::add(at.y, int32_t{low16(place.y - low16(at.y))}),
-              x86::add(at.z, int32_t{low16(place.z - low16(at.z))})};
+        at = {withLow(at.x, place.x), withLow(at.y, place.y), withLow(at.z, place.z)};
         aircraft.state.velocity = velocity;
         aircraft.speed = low16(static_cast<int32_t>(fixed::length(velocity)));
         aircraft.alpha = alpha;
