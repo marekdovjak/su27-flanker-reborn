@@ -36,6 +36,9 @@
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h">
       <Filter>src\platform\sdl</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\platform\sdl\TypedText.h">
+      <Filter>src\platform\sdl</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\platform\sdl\TouchBar.h">
       <Filter>src\platform\sdl</Filter>
     </ClInclude>

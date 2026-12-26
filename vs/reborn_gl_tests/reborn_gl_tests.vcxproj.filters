@@ -4,6 +4,12 @@
     <Filter Include="cmake">
       <UniqueIdentifier>{3EDF53CC-09A9-562C-BE17-2B9C1C4432A6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{9AAAC35A-B1AA-5F1D-AA8B-304B82B182E0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\app">
+      <UniqueIdentifier>{0A77020D-BD75-5293-93E3-3D45837EF05D}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests">
       <UniqueIdentifier>{E03DF444-6ADE-52E5-AE7C-9980212D5A31}</UniqueIdentifier>
     </Filter>
@@ -39,8 +45,29 @@
     <ClCompile Include="..\..\tests\gl\TouchPainterTests.cpp">
       <Filter>tests\gl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\gl\UiPainterTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\gl\GamepadTests.cpp">
       <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\gl\SettingsTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\Settings.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\Files.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\Callsign.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\gl\MissionFoldersTests.cpp">
+      <Filter>tests\gl</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\app\MissionFolders.cpp">
+      <Filter>src\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\cmake\DebugReports.cpp">
       <Filter>cmake</Filter>

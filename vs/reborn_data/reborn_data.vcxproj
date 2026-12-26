@@ -168,6 +168,10 @@
     <ClCompile Include="..\..\src\data\FrameManifest.cpp" />
     <ClInclude Include="..\..\src\data\Mission.h" />
     <ClCompile Include="..\..\src\data\Mission.cpp" />
+    <ClInclude Include="..\..\src\data\GameText.h" />
+    <ClCompile Include="..\..\src\data\GameText.cpp" />
+    <ClInclude Include="..\..\src\data\MissionSummary.h" />
+    <ClCompile Include="..\..\src\data\MissionSummary.cpp" />
     <ClInclude Include="..\..\src\data\Debriefing.h" />
     <ClCompile Include="..\..\src\data\Debriefing.cpp" />
     <ClInclude Include="..\..\src\data\TrackSteps.h" />

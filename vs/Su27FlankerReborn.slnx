@@ -12,6 +12,7 @@
     <Project Path="reborn_audio/reborn_audio.vcxproj" Id="2b96f296-4ff6-5741-9287-cb9f78294af6" />
     <Project Path="reborn_core/reborn_core.vcxproj" Id="c1a282dc-6f2d-5114-9ef1-ad69ac36ff3c" />
     <Project Path="reborn_data/reborn_data.vcxproj" Id="3bc272bf-6fcf-5fad-9fc0-ee8af8b1b614" />
+    <Project Path="reborn_menu/reborn_menu.vcxproj" Id="d0aa7e2b-9bf6-5e5b-957f-b9515d9a6741" />
     <Project Path="reborn_platform/reborn_platform.vcxproj" Id="0bb5f24e-33e2-5563-befc-67a8e06f566b">
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />
@@ -26,8 +27,13 @@
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />
     </Project>
+    <Project Path="reborn_render_ui/reborn_render_ui.vcxproj" Id="a6d14f38-d325-50d6-a3e5-d271c3b255cb">
+      <Platform Project="x64" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="reborn_scene/reborn_scene.vcxproj" Id="34ab2970-aa5f-5329-99f3-df75e18eeb37" />
     <Project Path="reborn_sim/reborn_sim.vcxproj" Id="58e0a414-bc08-5c83-aca7-57c1eab8ed68" />
+    <Project Path="reborn_ui/reborn_ui.vcxproj" Id="5e502113-2457-52b9-a93d-c646337ca97c" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="reborn_capture_check/reborn_capture_check.vcxproj" Id="53ae4354-8306-5bd0-b124-37d413d0a399">

@@ -114,6 +114,18 @@
     <ClCompile Include="..\..\src\data\Mission.cpp">
       <Filter>src\data</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\data\GameText.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\GameText.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\data\MissionSummary.h">
+      <Filter>src\data</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\data\MissionSummary.cpp">
+      <Filter>src\data</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\data\Debriefing.h">
       <Filter>src\data</Filter>
     </ClInclude>

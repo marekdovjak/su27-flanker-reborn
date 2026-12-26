@@ -31,6 +31,9 @@
     <Filter Include="tests\unit\fsimcode">
       <UniqueIdentifier>{83276ED6-49FD-54E3-A26A-19FB31D48989}</UniqueIdentifier>
     </Filter>
+    <Filter Include="tests\unit\menu">
+      <UniqueIdentifier>{D517FE2E-3BC5-5AE0-B438-9DD4C3EDF24E}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests\unit\render">
       <UniqueIdentifier>{423C8E2F-7078-5AAA-9441-D8764140F23A}</UniqueIdentifier>
     </Filter>
@@ -39,6 +42,9 @@
     </Filter>
     <Filter Include="tests\unit\sim">
       <UniqueIdentifier>{E893A284-0812-50EF-9451-0E52F8B752A1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit\ui">
+      <UniqueIdentifier>{B152D8E8-0C38-5250-8F15-A843AD288072}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -96,8 +102,26 @@
     <ClCompile Include="..\..\tests\unit\data\TrackWriterTests.cpp">
       <Filter>tests\unit\data</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\data\MissionSummaryTests.cpp">
+      <Filter>tests\unit\data</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MissionGameTests.cpp">
       <Filter>tests\unit\data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\MissionListTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\MenuTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\menu\SettingsPagesTests.cpp">
+      <Filter>tests\unit\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\ui\FontTests.cpp">
+      <Filter>tests\unit\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\ui\UiTests.cpp">
+      <Filter>tests\unit\ui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\data\MapTests.cpp">
       <Filter>tests\unit\data</Filter>
