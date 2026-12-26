@@ -3,15 +3,15 @@
 ## Overview
 
 What `SU27.EXE`, the original's shell and mission editor, does with a mission: what it reads, checks, fills in and
-saves, and where its tables lie in the player's own file. It is what the mission editor of this program (**planned**,
-`.claude/plans/m9-editor-plan.md` steps 13 to 17) has to agree with. State: read from the program (2026-12-26) and
+saves, and where its tables lie in the player's own file. It is what the mission editor of this program
+(`mission-editor.md`) has to agree with. State: read from the program (2026-12-26) and
 compared with the 221 missions of the game folder; the editor itself was not run. **Read** unless marked; "compared"
 means that every mission of the folder agrees.
 
 ## Scope
 
 Owns: the original editor's behaviour and its tables. Does not own: the file's format (`mission.md`), what the
-simulation does with a record (`sim.md`), the menu (`menu.md`), how the new editor will look (the plan).
+simulation does with a record (`sim.md`), the menu (`menu.md`), this program's own editor (`mission-editor.md`).
 
 ## Key Files
 

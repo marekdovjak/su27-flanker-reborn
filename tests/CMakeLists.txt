@@ -42,6 +42,7 @@ add_executable(reborn_unit_tests
   unit/menu/MissionListTests.cpp
   unit/menu/MenuTests.cpp
   unit/menu/SettingsPagesTests.cpp
+  unit/editor/MissionDocumentTests.cpp
   unit/ui/FontTests.cpp
   unit/ui/UiTests.cpp
   unit/data/MapTests.cpp
@@ -162,6 +163,7 @@ endif()
 if(REBORN_GAME_DIR)
   set_source_files_properties(unit/data/LibraryGameTests.cpp unit/data/PictureGameTests.cpp unit/data/FontGameTests.cpp
     unit/data/MissionGameTests.cpp unit/data/MapGameTests.cpp unit/sim/GroundGameTests.cpp unit/sim/WorldGameTests.cpp
+    unit/editor/MissionDocumentTests.cpp
     unit/sim/HitsGameTests.cpp unit/sim/JoystickGameTests.cpp
     unit/data/PictureDataGameTests.cpp unit/data/GroundUnitTypesGameTests.cpp unit/data/WeaponTablesGameTests.cpp
     unit/scene/ReferenceFramesGameTests.cpp
@@ -177,7 +179,7 @@ if(REBORN_TRACES_DIR)
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::menu reborn::ui reborn::render_classic reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::menu reborn::ui reborn::editor reborn::render_classic reborn::doctest)
 # The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
 # meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
 # reference frames), on every platform.

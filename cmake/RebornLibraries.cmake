@@ -4,8 +4,8 @@
 
 # Each library: its folder under src/ and the libraries it may use directly (architecture.md "The libraries": a
 # library depends only on those below it; platform knows nothing of the game).
-set(REBORN_LIBRARIES core data sim scene audio menu ui render_gl render_classic render_modern render_touch render_ui
-    platform)
+set(REBORN_LIBRARIES core data sim scene audio menu ui editor render_gl render_classic render_modern render_touch
+    render_ui platform)
 
 set(REBORN_FOLDER_core core)
 set(REBORN_FOLDER_data data)
@@ -14,6 +14,7 @@ set(REBORN_FOLDER_scene scene)
 set(REBORN_FOLDER_audio audio)
 set(REBORN_FOLDER_menu menu)
 set(REBORN_FOLDER_ui ui)
+set(REBORN_FOLDER_editor editor)
 set(REBORN_FOLDER_render_gl render/gl)
 set(REBORN_FOLDER_render_classic render/classic)
 set(REBORN_FOLDER_render_modern render/modern)
@@ -28,6 +29,7 @@ set(REBORN_ALLOWED_scene core data sim)
 set(REBORN_ALLOWED_audio core data sim)
 set(REBORN_ALLOWED_menu core data ui)
 set(REBORN_ALLOWED_ui core)
+set(REBORN_ALLOWED_editor core data)
 set(REBORN_ALLOWED_render_gl core platform)
 set(REBORN_ALLOWED_render_classic core data sim scene render_gl)
 set(REBORN_ALLOWED_render_modern core data sim scene render_gl)

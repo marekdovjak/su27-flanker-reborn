@@ -1,0 +1,50 @@
+// What an editor does with a mission's things, each one command in the document's history (MissionDocument.h). A
+// command that would break one of the file's limits does nothing and says so (false, 0). No command but setWeapons
+// touches a group's weapons: they are the file's bytes until the player chooses others.
+#pragma once
+
+#include "editor/MissionDocument.h"
+
+namespace reborn::editor
+{
+
+// The selected things and points moved, all by the same way, cut where the first of them reaches the numbers' end.
+// `joins`: a drag's number, its moves one command.
+bool moveSelected(MissionDocument& document, int32_t dx, int32_t dz, uint32_t joins = 0);
+// The selected things and points deleted; a group whose last point goes goes too.
+bool deleteSelected(MissionDocument& document);
+
+// The new item, selected. After the last of its kind, so that the records stay in their order.
+ItemId addGroup(MissionDocument& document, const Group& group);
+ItemId addUnit(MissionDocument& document, const data::UnitRecord& unit);
+ItemId addTargetMark(MissionDocument& document, const data::TargetMarkRecord& mark);
+ItemId addFailure(MissionDocument& document, const data::FailureRecord& failure);
+
+// Things copied: of one document, pasted into any. A group of which only points are selected is not copied.
+using Clipboard = std::vector<Item>;
+Clipboard copySelected(const MissionDocument& document);
+// Pasted beside where they were copied, selected. A mission has one player: a group of the player's pasted where there
+// is one already gets a computer's pilot of the highest skill.
+bool paste(MissionDocument& document, const Clipboard& things, int32_t dx, int32_t dz);
+
+// A group's own numbers: all of the record but the counts of its weapons and its route.
+bool setGroup(MissionDocument& document, ItemId id, const data::FlightGroupRecord& record);
+// The only one that changes a group's weapons: at most 12 values.
+bool setWeapons(MissionDocument& document, ItemId id, std::span<const uint32_t> load);
+// The route. A point put in or taken out before the starting waypoint moves that with it.
+bool addPoint(MissionDocument& document, ItemId id, size_t before, const data::WaypointRecord& point);
+bool setPoint(MissionDocument& document, ItemId id, size_t index, const data::WaypointRecord& point);
+bool setStart(MissionDocument& document, ItemId id, uint16_t start);
+
+bool setUnit(MissionDocument& document, ItemId id, const data::UnitRecord& unit);
+bool setTargetMark(MissionDocument& document, ItemId id, const data::TargetMarkRecord& mark);
+bool setFailure(MissionDocument& document, ItemId id, const data::FailureRecord& failure);
+// The mission's one weather; nothing: none.
+bool setWeather(MissionDocument& document, const std::optional<data::WeatherRecord>& weather);
+
+bool setHead(MissionDocument& document, const data::MissionHeadRecord& head);
+// In the game's letters (data::gameTextFromUtf8), cut to what the original reads.
+bool setTitle(MissionDocument& document, std::string_view title);
+bool setBriefing(MissionDocument& document, std::string_view briefing);
+
+} // namespace reborn::editor

@@ -29,6 +29,11 @@ _Last updated: 2026-12-26_
 - **12, the reading part, done** (2026-12-26): `editor.md`, and the head and the weather in `mission.md`. Left: a
   mission saved by the original before and after one change (it needs the original run), what is "Not known yet" there.
 - The sketches are with the developer, not in the repository; approved by Marek 2026-12-26 (`decisions.md`).
+- **13 done** (2026-12-26): `data::MissionWriter`; 217 missions the same byte for byte, the copies fly the same
+  (`mission.md` "Writing a mission").
+- **14 done** (2026-12-26): the library `editor`, without a window (`mission-editor.md`). A group has at most 4 aircraft
+  there, not 8: the bytes after the fourth pilot are the fuel. Left for the map's steps: the airfield a take-off
+  belongs to, the ground's height under a moved unit.
 
 ## What it is
 

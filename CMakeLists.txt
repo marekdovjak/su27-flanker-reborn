@@ -50,6 +50,7 @@ add_subdirectory(src/scene)
 add_subdirectory(src/audio)
 add_subdirectory(src/ui)
 add_subdirectory(src/menu)
+add_subdirectory(src/editor)
 if(REBORN_BUILD_APP)
   # The renderers need the platform for their GL context; for Symbian it comes with its backend (M8).
   add_subdirectory(src/platform)
