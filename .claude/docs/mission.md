@@ -8,7 +8,7 @@ weather, target marks, map hits, craters, the recorder's callsign). A track is a
 records: what the player pressed and moved at each 1/16 s step. State (M3 step 1): `data` reads both, every version
 and record kind with the original's limits, as the original reads them for a track played or a mission flown; a
 damaged file is refused with its reason. Since M6g step 10 it also writes a track of a mission flown as the
-original's recorder does ("Writing a track"). Every mission and track of the game folder reads (**verified** 2026-12-19).
+original's recorder does ("Writing a track"), and a mission from its structures ("Writing a mission"). Every mission and track of the game folder reads (**verified** 2026-12-19).
 A mission is loaded into the simulation by `sim` (`sim.md` "A mission loaded"); playing a track's records is
 **planned** (M3 step 5).
 
@@ -30,6 +30,8 @@ effects and a track played step by step (`sim.md` "A track played", "The keys"),
   where the track ends.
 - `src/data/TrackWriter.h`, `src/data/TrackWriter.cpp` — a track written as the original records one: the head of a
   mission flown, the step records ("Writing a track").
+- `src/data/MissionWriter.h`, `src/data/MissionWriter.cpp` — a mission written ("Writing a mission").
+- `tests/unit/data/MissionWriterTests.cpp` — every record written and read back, the limits, the texts; every platform.
 - `tests/unit/data/TrackWriterTests.cpp` — the writer's head and every kind of step record read back; every platform.
 - `tests/unit/data/MissionSummaryTests.cpp` — a file's line and the texts, on files written by the test; every
   platform.
@@ -227,6 +229,24 @@ part in `sim.md` "A flight in a window". The original records a track only when 
   pitch step: `sim.md` "A track played"), a look turned up or down alone (replayed sideways), the pause and the time's
   speed. The original's replay is the same.
 
+## Writing a mission
+
+`MissionWriter` writes a mission from its structures: the version, the head with its length `0x27`, the title and the
+briefing (to the first 0 byte, at most 128 and 16,000 letters), the records in the order given, the length of 0. A type
+the reader walks past is given as bytes. A record the reader would refuse is refused with the reader's own error and
+nothing is written from there on, so what is written opens.
+
+- **Written in its own version, a mission gives its file's bytes** up to the records' end: all 217 sound missions of the
+  game folder (**verified** by the game test). What lies behind the records (`Mission::afterRecords`: three of them have
+  a track's tail) is the caller's to keep. An extra head is not written, and a head of another length becomes `0x27`; no
+  file of the game has either.
+- **An older mission written as FM15** gets starting waypoints. Opened to be played its groups have 1, as the original's
+  editor writes them; opened to be flown they have what the flight reads after them ("Played or flown"). Either copy
+  flew its first 1,500 steps the same as its file at every step (2026-12-26, `reborn-headless` with one seed: `T_FREEF`,
+  `T_FTOFF`, `T_CAS_2`, `S_LEAD_8`, `battle1`, `TIMED1`).
+- **Texts** come from UTF-8 by `gameTextFromUtf8`: the code page's letter or a `?` (how many is told), a briefing's
+  lines ended by CR LF as nearly all the game's are.
+
 ## A mission's line in a list
 
 `summariseMission` makes it of a file's bytes, which need not stay; the menu's list shows it (`menu.md`).
@@ -272,8 +292,11 @@ part in `sim.md` "A flight in a window". The original records a track only when 
   lengths other than a record's size; the file cut at every length and every byte changed (refused or read, never past
   its end); a track's records with every part, steps of 255 and more, a record that ends the track, no records, a last
   record cut at every length, every byte changed.
+- `tests/unit/data/MissionWriterTests.cpp` (every platform): every record in every version written, read and written
+  the same; the texts cut; each limit refused with nothing written; a full sink; the code page there and back.
 - `tests/unit/data/MissionGameTests.cpp` (the desktop, with `REBORN_GAME_DIR`; the references with
   `REBORN_TRACES_DIR`; without them the cases pass with a message): every `*.MIS` of the game folder and its subfolders
   read played and flown, every `*.TRK` read to its last record; `AIR1.TRK` and `SWEEP1.TRK` against their references:
   the seed, the first clock, the records up to the reference's last step and its end (the file's end or the track's
-  Escape); `T_FREEF.MIS` and `T_FTOFF.MIS` flown.
+  Escape); `T_FREEF.MIS` and `T_FTOFF.MIS` flown; every sound mission written the
+  same byte for byte, and its FM15 copy read by the flight as the file is.

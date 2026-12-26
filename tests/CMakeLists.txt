@@ -35,6 +35,7 @@ add_executable(reborn_unit_tests
   unit/data/TraceTests.cpp
   unit/data/TraceCompareTests.cpp
   unit/data/MissionTests.cpp
+  unit/data/MissionWriterTests.cpp
   unit/data/TrackWriterTests.cpp
   unit/data/MissionSummaryTests.cpp
   unit/data/MissionGameTests.cpp

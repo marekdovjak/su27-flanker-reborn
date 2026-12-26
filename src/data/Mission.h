@@ -322,7 +322,7 @@ struct MissionRecord
     size_t offset = 0;   // of its length word in the file
     uint16_t length = 0; // the type and the body (the length word not counted)
     int16_t type = 0;
-    std::span<const uint8_t> body; // the bytes after the type; a flight group of an older size read as FM15 2 more
+    std::span<const uint8_t> body;  // the bytes after the type; a flight group of an older size read as FM15 2 more
     std::span<const uint8_t> whole; // the type and the body as they lie in the file: `length` bytes (a track copies it)
     MissionVersion readAs = MissionVersion::FM10; // as the mission was opened
 
@@ -417,6 +417,13 @@ public:
         return recordsEnd_;
     }
 
+    // What lies in the file behind the length of 0 that ends the records: nothing, a track's mark and steps, or what a
+    // longer file it was saved over left there. Empty when the records end otherwise.
+    std::span<const uint8_t> afterRecords() const
+    {
+        return afterRecords_;
+    }
+
     // A track: the mark followed the records' 0 length; its step records start at stepsOffset().
     bool isTrack() const
     {
@@ -446,6 +453,7 @@ private:
     size_t recordsOffset_ = 0;
     uint32_t recordCount_ = 0;
     MissionRecordsEnd recordsEnd_ = MissionRecordsEnd::Zero;
+    std::span<const uint8_t> afterRecords_;
     bool isTrack_ = false;
     size_t stepsOffset_ = 0;
     size_t badOffset_ = 0;

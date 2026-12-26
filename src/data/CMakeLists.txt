@@ -6,6 +6,7 @@ reborn_add_library(data
     Trace.h Trace.cpp TraceCompare.h TraceCompare.cpp TraceKeys.h TraceKeys.cpp
     Frame.h Frame.cpp FrameCompare.h FrameCompare.cpp FrameManifest.h FrameManifest.cpp
     Mission.h Mission.cpp GameText.h GameText.cpp MissionSummary.h MissionSummary.cpp
+    MissionWriter.h MissionWriter.cpp
     Debriefing.h Debriefing.cpp TrackSteps.h TrackSteps.cpp TrackWriter.h TrackWriter.cpp
     Map.h Map.cpp
     SimTables.h SimTables.cpp ObjectKinds.h ObjectKinds.cpp GroundUnitTypes.h GroundUnitTypes.cpp
