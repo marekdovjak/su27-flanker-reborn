@@ -813,6 +813,7 @@ private:
         switch (key)
         {
         case platform::Key::Escape:
+        case platform::Key::Back: // Android's
             input.kind = repeat ? Kind::None : Kind::Back;
             break;
         case platform::Key::Left:

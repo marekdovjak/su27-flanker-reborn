@@ -174,7 +174,7 @@ the frames' loop (`sim::PictureListener`, `scene.md` "A picture"; built M4 step 
 | Windows 11 x64 (ARM64) | SDL3 | GL 3.3 core | first; MSVC |
 | macOS, universal | SDL3 | GL 4.1 core, then ANGLE/Metal | built remotely on a Mac over SSH; signing and notarisation to give it to others |
 | iPadOS, iOS | SDL3 | ANGLE/Metal | touch and gamepad; the data through the Files app; built on the Mac |
-| Android (planned) | SDL3 | GLES 3 | the data through the Storage Access Framework |
+| Android 7 and later | SDL3 | GLES 2.0, the driver's 3 where it has one | touch and gamepad; flies in the emulator, a device not yet; the data through the Storage Access Framework (planned) |
 | Symbian Anna/Belle | native: a CONE window, EGL, key events, the audio output stream | GLES 2.0 | 640x360 (16:9); ARM11 at 680 MHz..1.3 GHz; 256..512 MB; the E7 first (keyboard), then the touch phones |
 
 ### Building for the Mac and the Apple devices

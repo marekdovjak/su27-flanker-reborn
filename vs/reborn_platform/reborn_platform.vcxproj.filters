@@ -39,6 +39,9 @@
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp">
       <Filter>src\platform\sdl</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\platform\sdl\AndroidFolder.cpp">
+      <Filter>src\platform\sdl</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h">
       <Filter>src\platform\sdl</Filter>
     </ClInclude>

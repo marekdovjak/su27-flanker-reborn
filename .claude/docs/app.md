@@ -36,6 +36,7 @@ the 8-bit picture drawn through its palette (`render-classic.md`), the build (`b
 - `tests/tools/StartFlights.cmake` — the whole start with its dialogs answered from a file (`app-window-start`).
 - `src/app/GameCheck.h`, `src/app/GameCheck.cpp` — reads the expected files of the game folder and compares their
   SHA-256s.
+- `src/app/GameCopy.h`, `src/app/GameCopy.cpp` — the game's folder asked for and copied (Android, "The start").
 - `src/app/Files.h`, `src/app/Files.cpp` — a name in a folder, absolute paths, whole files read and written through
   the platform, the user's folder, a track's free name in its `tracks`.
 - `src/app/ViewerPages.h`, `src/app/ViewerPages.cpp` — the data viewer's pages from the game folder.
@@ -345,6 +346,14 @@ decided by `planStart` (`StartPlan`), without files or dialogs.
    a script's (`StartFacts::script`: `--steps`, `--frames`, `--headless`, `--hidden-window`, `--pictures`, `--keys`,
    `--controls-from`, `--press`, the video's): that flight ends and the process with it.
 
+   **On Android** the start is the iPad's, but the game's folder is asked for and copied (`copyGame`, `GameCopy.cpp`):
+   the person chooses it once in the system's window (`platform.md` "The dialogs"), it is copied into `Game` in the
+   app's own folder and checked as everywhere. A folder without the game, another version, no room and a copy given up
+   are told and the question comes again; "Quit" ends the program. A wrong version's copy stays until the next one
+   replaces it. A copy put there by a computer over the cable, in any folder of the app's own, is found without asking.
+   Then the menu comes, as everywhere.
+   A command line, in a package for tests alone, is `build.md` "The application on Android".
+
 A dialog cancelled, "Quit", or the menu's window closed ends the program with 0. A flight's window closed ends that
 flight and the menu (or the dialog) comes again; the program's own end asked for during a flight (the Mac's Command+Q; `platform::quitAsked`) ends the program
 after it. The process flies any number of flights: each makes and
@@ -451,7 +460,8 @@ at the start, the display's refresh rate, the display clock (and its irregular r
 window's pixels had. The loop parts the simulation's
 frames (paced as the original, at most 32 a second) from the display's refreshes; at every refresh:
 
-1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it (not a network
+1. The events: the window closed ends the flight; the window left (it lost the keyboard) pauses it, after
+   its first picture (not a network
    game: the players share the time), back it goes on
    (`FrameClock::pause`, `resumeAfterPause`: no frame runs meanwhile, then the lateness, at most a second, catches up;
    not with `--frames`); F12 pressed (not its repeats) is counted for this refresh and is never the game's, so is the

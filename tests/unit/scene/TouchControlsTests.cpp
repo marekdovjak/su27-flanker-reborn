@@ -521,6 +521,22 @@ TEST_CASE("touch lists: the views, the menu, the ejection held")
     CHECK(f.only(Kind::CtrlTap, sim::kKeyQ));
 }
 
+TEST_CASE("touch lists: the system's back opens the menu and closes any list")
+{
+    Fixture f;
+    CHECK_FALSE(f.controls.shown(TouchControl::EndFlight));
+    f.controls.back();
+    CHECK(f.controls.shown(TouchControl::EndFlight));
+    f.controls.back();
+    CHECK_FALSE(f.controls.shown(TouchControl::EndFlight));
+    CHECK(f.press(TouchControl::View));
+    f.controls.advance(500000.0);
+    CHECK(f.controls.shown(TouchControl::ViewMap));
+    f.controls.back();
+    CHECK_FALSE(f.controls.shown(TouchControl::ViewMap));
+    CHECK_FALSE(f.controls.shown(TouchControl::EndFlight));
+}
+
 TEST_CASE("touch head: a drag in the upper half turns it, two taps bring it forward")
 {
     Fixture f;

@@ -147,8 +147,8 @@ public:
     {
         return modes_[mode];
     }
-    // Where a finger takes the stick (its ring and a little beside it, for a thumb put there blind); the HUD's glass with
-    // the pilot looking ahead.
+    // Where a finger takes the stick (its ring and a little beside it, for a thumb put there blind); the HUD's glass
+    // with the pilot looking ahead.
     static constexpr double kStickReach = 12.0;
     bool onStick(double x, double y) const;
     bool onHud(double x, double y) const;
@@ -271,6 +271,8 @@ public:
     // Another device flies (a keyboard's first key, a joystick moved): only the menu's button stays, until the next
     // finger that is not on it.
     void hide();
+    // The system's "back": an open list closes, else the menu opens.
+    void back();
     bool hidden() const
     {
         return hidden_;

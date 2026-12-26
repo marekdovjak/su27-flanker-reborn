@@ -74,8 +74,9 @@ INI
         [ "$waited" -lt 240 ] || { echo "the emulator did not start in $waited s" >&2; stop; exit 1; }
         sleep 2
     done
-    # Awake and unlocked for as long as it runs; no animations of the system's.
-    device shell 'svc power stayon true; wm dismiss-keyguard; settings put global window_animation_scale 0' > /dev/null
+    # Awake and unlocked for as long as it runs; no animations of the system's, no window of its own that says how to leave
+    # the full screen.
+    device shell 'svc power stayon true; wm dismiss-keyguard; settings put global window_animation_scale 0; settings put secure immersive_mode_confirmations confirmed' > /dev/null
     echo "$serial ($name, $(device shell getprop ro.build.version.release | tr -d '\r'), $gpu) started in $waited s"
 }
 

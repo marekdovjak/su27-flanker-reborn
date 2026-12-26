@@ -56,7 +56,10 @@ constexpr const char* kFragmentShader =
     "    if (vEdge.x < -2.5)\n"
     "    {\n"
     "        float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));\n"
-    "        fragmentColour = inside + vec4(vec3((noise - 0.5) / 255.0), 0.0);\n"
+    "        float other = fract(52.9829189 * fract(dot(gl_FragCoord.yx + 17.0, vec2(0.06711056, 0.00583715))));\n"
+    "        float through = clamp(16.0 * vFill.a * (1.0 - vFill.a), 0.0, 1.0);\n"
+    // Some GPUs round what is under it, times what the alpha leaves of it, before they add: the alpha's own noise.
+    "        fragmentColour = inside + vec4(vec3(noise - 0.5), 3.0 * (other - 0.5) * through) / 255.0;\n"
     "    }\n"
     "    else if (vEdge.x < -1.5)\n"
     "    {\n"

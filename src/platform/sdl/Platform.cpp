@@ -58,7 +58,8 @@ std::mutex lastLineLock;
 std::string lastLine;
 
 // SDL calls it for the program's lines and its own, one at a time.
-void SDLCALL writeLogLine(void* /*userdata*/, int /*category*/, SDL_LogPriority priority, const char* message)
+void SDLCALL writeLogLine(void* /*userdata*/, [[maybe_unused]] int category, SDL_LogPriority priority,
+                          const char* message)
 {
     const std::string line = std::string(priority >= SDL_LOG_PRIORITY_ERROR  ? "ERROR: "
                                          : priority == SDL_LOG_PRIORITY_WARN ? "WARNING: "
@@ -73,6 +74,9 @@ void SDLCALL writeLogLine(void* /*userdata*/, int /*category*/, SDL_LogPriority 
     {
         writePosixLog(line);
     }
+#endif
+#if defined(SDL_PLATFORM_ANDROID)
+    SDL_GetDefaultLogOutputFunction()(nullptr, category, priority, message); // the system's log (adb logcat) too
 #endif
     if (hasConsole())
     {
@@ -146,10 +150,12 @@ const char* lastError()
 
 namespace
 {
-// The program is behind another (iOS), where a call of OpenGL ends it: nothing goes on until it is back.
+// The program is behind another (iOS, where a call of OpenGL ends it; Android, where the window is taken from it):
+// nothing goes on until it is back.
 std::atomic<bool> inBackground{false};
+bool newContext = false; // Window::contextRenewed
 
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
 // The system tells it within the event pump and waits for the answer: what was drawn is finished first.
 bool SDLCALL watchBackground(void* /*userdata*/, SDL_Event* event)
 {
@@ -163,9 +169,9 @@ bool SDLCALL watchBackground(void* /*userdata*/, SDL_Event* event)
         }
         inBackground = event->type == SDL_EVENT_DID_ENTER_BACKGROUND;
     }
-    else if (event->type == SDL_EVENT_WILL_ENTER_FOREGROUND)
+    else if (event->type == SDL_EVENT_WILL_ENTER_FOREGROUND || event->type == SDL_EVENT_TERMINATING)
     {
-        inBackground = false;
+        inBackground = false; // back, or ended there by the system: its quit is to be read
     }
     return true;
 }
@@ -183,9 +189,15 @@ void waitInBackground()
 
 bool startVideo()
 {
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
     SDL_RemoveEventWatch(watchBackground, nullptr); // once, whatever the number of starts
     SDL_AddEventWatch(watchBackground, nullptr);
+#endif
+#if defined(SDL_PLATFORM_ANDROID)
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1"); // a key of the program (Key::Back), not the program's end
+#endif
+#if defined(SDL_PLATFORM_IOS)
     // The system's own gestures from the edges wait for a second swipe (SDL asks for it by itself only for a
     // fullscreen window): a finger at an edge flies the aircraft.
     SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
@@ -243,6 +255,8 @@ void copyName(const char* name, char (&to)[64])
 
 bool startJoysticks(bool gamepads)
 {
+    // A keyboard with a cross of arrows, a television's remote control: no gamepad, which has a stick.
+    SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");
     if (joysticksStarted == 0)
     {
         const SDL_InitFlags wanted = gamepads ? SDL_INIT_GAMEPAD : SDL_INIT_JOYSTICK;
@@ -500,7 +514,7 @@ void setAttributes(const WindowSettings& settings, int32_t stencilBits, int32_t 
 
 GlContext nativeContext()
 {
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
     return GlContext::Es2;
 #else
     return GlContext::Core33;
@@ -531,8 +545,8 @@ bool Window::open(const WindowSettings& settings)
     }
     else if (settings.fullscreen || nativeContext() == GlContext::Es2)
     {
-        // SDL's fullscreen without a display mode: borderless over the desktop; the iPad's and the iPhone's window is
-        // the whole screen anyway, and so without the system's line of the time and the battery.
+        // SDL's fullscreen without a display mode: borderless over the desktop; the iPad's, the iPhone's and Android's
+        // window is the whole screen anyway, and so without the system's line of the time and the battery.
         flags |= SDL_WINDOW_FULLSCREEN;
     }
     // The samples asked, else half as many, down to none: a driver without them refuses the pixel format; then the
@@ -772,9 +786,21 @@ bool copyText(const char* text)
     return SDL_SetClipboardText(text);
 }
 
+bool Window::contextRenewed()
+{
+    const bool renewed = newContext;
+    newContext = false;
+    if (renewed && context_ != nullptr)
+    {
+        context_ = SDL_GL_GetCurrentContext();
+    }
+    return renewed;
+}
+
 void Window::close()
 {
     typedRest.clear();
+    contextRenewed(); // the one to destroy
     if (context_ != nullptr)
     {
         SDL_GL_DestroyContext(static_cast<SDL_GLContext>(context_));
@@ -841,6 +867,8 @@ Key keyOf(SDL_Scancode scancode)
 {
     switch (scancode)
     {
+    case SDL_SCANCODE_AC_BACK:
+        return Key::Back;
     case SDL_SCANCODE_ESCAPE:
         return Key::Escape;
     case SDL_SCANCODE_LEFT:
@@ -1138,7 +1166,9 @@ bool pollEvent(Event& event)
         takeTyped(event);
         return true;
     }
+#if !defined(SDL_PLATFORM_ANDROID)
     waitInBackground();
+#endif // on Android what came before (the window left: the flight's pause) is given first, the wait is at the end
     SDL_Event sdlEvent;
     while (SDL_PollEvent(&sdlEvent))
     {
@@ -1227,6 +1257,10 @@ bool pollEvent(Event& event)
             takeTyped(event);
             return true;
         }
+        case SDL_EVENT_RENDER_DEVICE_RESET:
+            newContext = true; // SDL made it itself: the system had taken the one before
+            log("The system took the window's OpenGL context: a new one");
+            break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             event = {sdlEvent.type == SDL_EVENT_WINDOW_FOCUS_LOST ? EventType::FocusLost : EventType::FocusGained,
@@ -1345,15 +1379,18 @@ void keepOnlyTheReason()
 const char* userFolder(const char* organisation, const char* application)
 {
     static std::string folder;
-#if defined(SDL_PLATFORM_IOS)
-    // Where the person finds them: the settings, the log, the tracks.
-    (void)organisation;
-    if (folder.empty())
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
+    // Where the person finds them: the settings, the log, the tracks. Without that folder where the system keeps them.
+    if (folder.empty() && *sharedFolder() != '\0')
     {
         folder = std::string(sharedFolder()) + application + "/";
+        if (!SDL_CreateDirectory(folder.c_str()))
+        {
+            folder.clear();
+            return nullptr;
+        }
     }
-    return SDL_CreateDirectory(folder.c_str()) ? folder.c_str() : nullptr;
-#else
+#endif
     if (folder.empty())
     {
         char* path = SDL_GetPrefPath(organisation, application);
@@ -1365,7 +1402,6 @@ const char* userFolder(const char* organisation, const char* application)
         SDL_free(path);
     }
     return folder.c_str();
-#endif
 }
 
 const char* programFolder()
@@ -1395,6 +1431,15 @@ const char* sharedFolder()
 #if defined(SDL_PLATFORM_IOS)
     const char* folder = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
     return folder != nullptr ? folder : "";
+#elif defined(SDL_PLATFORM_ANDROID)
+    // The app's own folder in the storage a computer sees over the cable: Android/data/<the app>/files.
+    static std::string folder;
+    if (folder.empty())
+    {
+        const char* path = SDL_GetAndroidExternalStoragePath();
+        folder = path != nullptr ? std::string(path) + "/" : "";
+    }
+    return folder.c_str();
 #else
     return "";
 #endif

@@ -26,7 +26,7 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 
 - `CMakeLists.txt` — the project: options, the language, the run-time library, the order of the libraries.
 - `CMakePresets.json` — the presets (`windows-msvc-x64`, `windows-msvc-x86`, `macos`, `android-x64`, `android-arm64`,
-  their Debug and Release builds and tests).
+  their Debug and Release builds and tests; `android-app-x64`, `android-app-arm64`, the application's library alone).
 - `cmake/RebornLibraries.cmake` — the libraries, their folders, the libraries each may use, the portable libraries'
   standard headers; `reborn_add_library` and `reborn_compile_options`.
 - `cmake/CheckIncludes.cmake` — the check of every library's includes (the test `includes`).
@@ -34,9 +34,11 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
   manifest ("The program's resources on Windows").
 - `src/app/macos/Info.plist.in` — what the Mac knows of `reborn.app` ("The application on the Mac").
 - `src/app/ios/Info.plist.in` — the same for the iPad and the iPhone ("The application on the iPad and the iPhone").
+- `src/app/android/` — the application on Android: `AndroidManifest.xml`, its window (`FlankerActivity.java`), the icon's
+  files (`res/`) ("The application on Android").
 - `tools/icon/` — the program's icon: its model and drawing (`aircraft.js`) and what makes the systems' files of it
   (`generate.py`) ("The icon"); the files: `src/app/windows/reborn.ico`, `src/app/macos/reborn.icns`,
-  `src/app/ios/Assets.xcassets/`.
+  `src/app/ios/Assets.xcassets/`, `src/app/android/res/`.
 - `cmake/DebugReports.cpp` — added to every program on Windows: a Debug build's runtime asserts to stderr, no dialog.
 - `third_party/` — SDL3 and doctest, pinned by version and SHA-256; their licences.
 - `src/core/CMakeLists.txt`, `src/data/CMakeLists.txt`, `src/sim/CMakeLists.txt`, `src/scene/CMakeLists.txt`,
@@ -89,7 +91,8 @@ layers are so (`architecture.md` "The layers", "The libraries"), the Symbian too
 - `tools/check-mac.sh` — everything, the app too, on a Mac over SSH with Apple Clang; `tools/mac-common.sh` — what it
   shares with `tools/package-mac.sh` (the way to the Mac, the tree and SDL3's archive sent there).
 - `tools/android/` — Android ("Building for Android"): `check.sh` (the libraries and their tests built and run in the
-  emulator), `emulator.sh` (this project's own virtual devices), `package.py` (a package put together without Gradle),
+  emulator), `app.sh` (the application built, packed, installed and started), `emulator.sh` (this project's own virtual
+  devices), `package.py` (a package put together without Gradle),
   `sdl-test.sh` with `sdl-test/` (one of SDL's own tests as a package), `device-run/` (what lets this PC's `ctest` run
   the device's programs), `common.sh` (where the SDK, the NDK and Java are).
 - `tools/compare-pictures.sh` — two builds' pictures compared byte for byte by their manifests and digests (the
@@ -300,7 +303,7 @@ with M8.
 
 The portable libraries, the tools and the tests are built by the NDK's Clang with the presets `android-x64` (the
 emulator's processor) and `android-arm64` (the devices'), warnings as errors, the least Android 7.0 (API 24), libc++
-linked in; the app is not built for Android yet (`.claude/plans/android-plan.md`). What the machine needs: `setup.md`
+linked in; the application has presets of its own ("The application on Android"). What the machine needs: `setup.md`
 "Android". From Git Bash on Windows, in the repository:
 
 ```
@@ -492,14 +495,17 @@ the single PNGs). The files are committed, a build only takes them:
 | Windows | `src/app/windows/reborn.ico`, rounded corners | the resource compiler (`reborn.rc`) |
 | macOS | `src/app/macos/reborn.icns`, on Apple's grid with its shadow | copied into the bundle's `Resources`, `CFBundleIconFile` |
 | iPadOS, iOS | `src/app/ios/Assets.xcassets`, a full square without transparency, a second one for the dark look | Xcode's `actool` after the link, `CFBundleIcons` |
-
+| Android | `src/app/android/res`, the sky and the aircraft as two layers, the aircraft's shape for one-coloured icons, whole pictures for Android 7 | `aapt2` (`package.py --res`), `android:icon` |
 | Symbian | `tools/symbian/player/icon.svg`, rounded corners | `symbian package` puts it into a MIF beside the program (`symbian.toml` `icon`); compiler B's package only |
 
 Symbian takes a vector drawing, so the generator traces the model's picture: 22 shades, each region a path of one
 colour with a thin line of its own round it, over the whole outline, the sky in 32 bands; no gradients and no pictures,
 which not every SVG Tiny player draws.
 
-The system cuts the corners of the iPad's: the aircraft keeps so far from them that its nose stays whole.
+The system cuts the corners of the iPad's: the aircraft keeps so far from them that its nose stays whole. Android's
+launcher cuts its two layers by a mask of its own, a circle on many devices: the smallest circle around the aircraft is
+the one of 66 dp that no mask cuts, so it is as large there as on the iPad. The sky's colours are set so that what is
+seen of the layer goes from the same blue to the same blue.
 
 ## The application on the Mac
 
@@ -543,6 +549,35 @@ Without arguments it starts as for a person: the game's folder is copied into `D
 (`xcrun simctl get_app_container <device> <identifier> data`). The simulator draws by the processor alone (Apple's software renderer): a picture at an iPad's full resolution takes a
 second or more, so nothing about speed can be learned there, and the modern ground, built a little at each picture,
 is whole only after about a minute.
+
+## The application on Android
+
+`bash tools/android/app.sh build` makes `build/android/app/flanker-reborn.apk` for the emulator and for devices
+(`build x86_64` or `build arm64-v8a` for one); `install` puts it into the emulator or on a device, `start` starts it
+with a command line, `log` shows its lines in the system's log, `stop` ends it. It needs what `setup.md` "Android" names,
+and SDL's source, which it takes from the desktop's build folder.
+
+- **The library**: with `ANDROID` the target `reborn` is a shared library, `libmain.so`, SDL linked into it. Java alone
+  calls its entry point (`SDL_main`), so the linker is told to keep it. The presets `android-app-x64` and
+  `android-app-arm64` build it without the tests and the tools; those have `android-x64` and `android-arm64`.
+- **The window**: `FlankerActivity` over SDL's `SDLActivity`, whose Java source is compiled from SDL's own (the same
+  version as the library, which SDL checks at the start). The manifest: the long side alone, OpenGL ES 2.0, the
+  network for a network game, every change of the device taken by the running program, no backup of the app's folder
+  (the player's copy of the game would go into it), and at its removal the system asks whether that folder stays.
+- **A package for tests and one for a player**: without `REBORN_ANDROID_KEY` it is signed by a key made in the build
+  folder and is open to a debugger (`--debuggable`); only such a one takes a command line, as any application may start
+  this one: `am start ... --esa arguments "--mission,<file>"`, which `app.sh start --mission <file>` writes. The version is
+  the project's.
+- **The check**: `app.sh check <the game folder>` puts the game's files beside the application, flies a mission, sends
+  "back" (the flight goes on), puts the program aside and calls it back ten times (paused each time, the same process
+  after, the picture moving at the end) and lets a run end by itself (no process stays). The pictures come into
+  `build/android/app/check`; about half a minute.
+- **The copy's check**: `app.sh check-copy <the game folder>` puts folders of its own into the emulator's Download and
+  chooses them by taps in the system's window, found by their texts (English): one without the game, another version, the
+  whole game with the device nearly full, a copy given up, then the whole copy, its files compared by their MD5. It
+  removes the game from the application's folder first, so it is for the emulator. About two minutes.
+- **An update needs the same key**: a package signed by another machine's test key is refused until the old one is
+  removed, with its folder.
 
 ## The third-party code
 

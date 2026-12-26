@@ -451,7 +451,8 @@ bool stillWaits()
     {
         if (event.type == platform::EventType::Quit || event.type == platform::EventType::MouseDown ||
             event.type == platform::EventType::FingerDown ||
-            (event.type == platform::EventType::KeyDown && event.key == platform::Key::Escape))
+            (event.type == platform::EventType::KeyDown &&
+             (event.key == platform::Key::Escape || event.key == platform::Key::Back)))
         {
             return false;
         }
@@ -890,6 +891,7 @@ int runWindowFlight(const Options& options, Display* shared)
     bool running = options.frames != 0;
     bool first = true;
     bool failed = false;
+    bool windowLeft = false;
     std::array<uint8_t, 2> codes{};
     const uint64_t startUs = displayClock != 0 ? kDisplayClockStartUs : platform::microseconds();
     uint64_t latestFrameUs = startUs; // the loop's clock when the latest frame ran
@@ -1143,14 +1145,10 @@ int runWindowFlight(const Options& options, Display* shared)
                 cameraKeys.clear();
                 numpad.clear();
                 ctrlHeld = {};
-                if (pauseWhenLeft && !clock.paused)
-                {
-                    clock.pause();
-                    sound.pause();
-                    platform::log("The window was left: the flight paused");
-                }
+                windowLeft = true;
                 break;
             case platform::EventType::FocusGained:
+                windowLeft = false;
                 if (clock.paused)
                 {
                     clock.resumeAfterPause();
@@ -1164,7 +1162,15 @@ int runWindowFlight(const Options& options, Display* shared)
                 {
                     shiftHeld[event.scanCode == kScanRightShift ? 1 : 0] = event.type == platform::EventType::KeyDown;
                 }
-                if (event.key == platform::Key::F12 || event.scanCode == kScanF12 || event.scanCode == kScanPrintScreen)
+                if (event.key == platform::Key::Back)
+                {
+                    if (event.type == platform::EventType::KeyDown && !event.repeat)
+                    {
+                        touch.back();
+                    }
+                }
+                else if (event.key == platform::Key::F12 || event.scanCode == kScanF12 ||
+                         event.scanCode == kScanPrintScreen)
                 {
                     // F12 is the program's: the picture's mode at this refresh, never the game's; PrtScn and
                     // Shift+F12 the report key.
@@ -1190,6 +1196,13 @@ int runWindowFlight(const Options& options, Display* shared)
         if (!running)
         {
             break;
+        }
+        // Left before its first picture, the flight pauses once that is shown: else the window stays black.
+        if (windowLeft && pauseWhenLeft && !clock.paused && refreshes != 0)
+        {
+            clock.pause();
+            sound.pause();
+            platform::log("The window was left: the flight paused");
         }
 
         if (video.isOpen())

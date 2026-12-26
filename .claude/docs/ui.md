@@ -96,7 +96,7 @@ begins anew.
 `Canvas` keeps three kinds of shapes in the window's pixels, in their order: a box (round corners, a border inside its
 edge, a gradient from top to bottom or from left to right), sloping ground under a line, a letter. Each has its clip, cut on the processor,
 so a page is one kind of vertex and a draw for every few hundred shapes. A gradient has a noise of half a step of colour
-in place of stripes. What lies wholly outside the clip takes no
+in place of stripes, and a little more of its alpha (some GPUs round the product under it before they add). What lies wholly outside the clip takes no
 room.
 
 `UiPainter` draws them into the framebuffer bound, over what it holds, and leaves GL's state as the renderers do

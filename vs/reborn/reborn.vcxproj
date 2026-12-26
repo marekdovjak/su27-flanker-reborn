@@ -96,6 +96,8 @@
     <ClCompile Include="..\..\src\app\CommandLine.cpp" />
     <ClInclude Include="..\..\src\app\GameCheck.h" />
     <ClCompile Include="..\..\src\app\GameCheck.cpp" />
+    <ClInclude Include="..\..\src\app\GameCopy.h" />
+    <ClCompile Include="..\..\src\app\GameCopy.cpp" />
     <ClInclude Include="..\..\src\app\Files.h" />
     <ClCompile Include="..\..\src\app\Files.cpp" />
     <ClInclude Include="..\..\src\app\Capture.h" />

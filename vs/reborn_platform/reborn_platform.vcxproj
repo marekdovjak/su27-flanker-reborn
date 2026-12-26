@@ -84,6 +84,7 @@
     <ClCompile Include="..\..\src\platform\sdl\WindowsConsole.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\PosixConsole.cpp" />
     <ClCompile Include="..\..\src\platform\sdl\Dialogs.cpp" />
+    <ClCompile Include="..\..\src\platform\sdl\AndroidFolder.cpp" />
     <ClInclude Include="..\..\src\platform\sdl\CommandKeys.h" />
     <ClInclude Include="..\..\src\platform\sdl\TypedText.h" />
     <ClInclude Include="..\..\src\platform\sdl\TouchBar.h" />

@@ -27,6 +27,17 @@ public:
     uint32_t lost = 0;
     uint32_t noRoom = 0; // datagrams the test's room did not hold: a test checks it stays 0
 
+    // What a test does to each datagram on its way.
+    class OnTheWay
+    {
+    public:
+        virtual void pass(const net::Address& to, std::array<uint8_t, net::kPacketBytes>& bytes, size_t& size) = 0;
+
+    protected:
+        ~OnTheWay() = default;
+    };
+    OnTheWay* onTheWay = nullptr;
+
     class Computer final : public net::Datagrams
     {
     public:
@@ -106,6 +117,10 @@ public:
             for (size_t b = 0; b < bytes.size(); ++b)
             {
                 datagram->bytes[b] = bytes[b];
+            }
+            if (onTheWay != nullptr)
+            {
+                onTheWay->pass(to, datagram->bytes, datagram->size);
             }
         }
     }

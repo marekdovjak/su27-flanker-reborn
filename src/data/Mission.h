@@ -301,6 +301,9 @@ enum class MissionError : uint8_t
 // The error in words, for a message.
 std::string_view missionErrorText(MissionError error);
 
+// What the game refuses of a flight group: its side, type, waypoints, extra values and aircraft past their limits.
+MissionError checkFlightGroup(const FlightGroupRecord& group);
+
 // A flight group: its record, the extra values, the route and the starting waypoint.
 struct MissionFlightGroup
 {

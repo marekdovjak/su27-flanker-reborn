@@ -88,7 +88,7 @@ than a finger or than 13 points of text:
 - The settings, the network game, the page after a flight and the messages have closer rows; a message longer than the
   screen is scrolled.
 
-Every way back is a button. The iPad has the desktop's pages with larger buttons.
+Every way back is a button; Android's "back" does what Escape does (on the first page nothing). The iPad has the desktop's pages with larger buttons.
 
 ## The network game
 
