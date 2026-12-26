@@ -95,4 +95,4 @@ None.
 
 ## Waiting for Marek
 
-- The project's page: in Google's Search Console, the request for indexing and the sitemap (`website.md` "Publishing").
+- The repository's link in the video's description, once YouTube allows the channel links that can be clicked.

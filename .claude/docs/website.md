@@ -45,4 +45,8 @@ is the same but the video may refuse to play. It is laid out for a phone (375 po
    HTML file in `docs/` (the tag `google-site-verification` in the page's head is its second way); both stay there, since
    Google looks for them again. Then "URL inspection", "Request indexing", and `sitemap.xml` under "Sitemaps".
 
+State (2026-12-26): published, verified and, by the Search Console, in Google's index. It also says that it could
+not read `sitemap.xml`, though the file is served and valid; others report the same of pages at `github.io`. Nothing
+depends on it: the one page was given to Google by its address.
+
 Google promises no time and no place in the results.
