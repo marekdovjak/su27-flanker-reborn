@@ -13,6 +13,11 @@ does; no code and no file of the original is in it. It is free, under the MIT
 License (LICENSE.txt), and not affiliated with the original game's makers or
 rights holders.
 
+It is fully compatible with the original, both ways: the original's missions
+and recorded flights play here, your own old ones too; missions made here open
+in the original's editor and fly in the original game; flights recorded here
+play in it; and a player of the original can join your network game.
+
 It opens in a menu: the game's missions to fly, its recorded flights to watch,
 a mission editor, a flight with others on your home network, and the settings.
 

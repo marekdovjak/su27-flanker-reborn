@@ -1246,6 +1246,13 @@ Escape) and replays it to the same trace (**verified** 2026-12-20, 640 steps). F
 hand". What a replay cannot give back: an ejection read before a frame's first step whose step is also a crash
 (`sim.md` "A flight in a window").
 
+**Missions of our own editor** (**verified** 2026-12-26; `editor.md` "A mission saved by this program" names the three):
+flown by the original under the harness (the seed 1234, the split 0, the normal speed) and by `reborn-headless`, each
+the same at every step, every field but `time.ms` and `pictures`: the new mission 2,400 steps with a take-off by keys
+(`PageUp@16,PageUp@24,Down@280+24,Up@350+20,G@400,H@640`), the one whose player comes later 1,200 steps, the changed copy
+of `T_CAS_1` 1,600 steps (`H@8`; 23.7 million values). The missions and the original's traces: `REBORN_TRACES_DIR`'s
+`m9-editor/`; no test runs them.
+
 **Our own flights as tracks** (M6g step 10, `mission.md` "Writing a track"): a mission flown here is written as the
 original's recorder writes a track (`--record`, the window's setting `record`) and played back by `--play`, in this
 program and in the original. A track played ends in its last record's step, which does not run, so its replay is the

@@ -6,6 +6,15 @@ Commander's Edition* 1.5, 1997), written anew: the simulator, its menu and a mis
 The goal is the original's behaviour: the same flight model, the same missions, the same feel. It is built on what is
 known about how the original works. No code of the original program is in this repository.
 
+**Fully compatible with the original, both ways:**
+
+- Every mission and every recorded flight of the original's game folder plays here, and so do your own old ones.
+- A mission made or changed in this program's editor opens in the original's editor and flies in the original game. Both
+  programs fly it the same, step by step.
+- A flight recorded here plays in the original.
+- A player of the original game can join your network game, or host it.
+- The game's folder is only read, so your original stays as it is.
+
 The same flight in two pictures: the original's own 640 x 480 look, and a modern one at your display's resolution and
 refresh rate. One key (F12) switches between them, at any moment of the flight.
 
@@ -73,7 +82,8 @@ On Windows and on a Mac the picture is the same, here from outside (F2):
 flights on the map, from an airfield or in the air, click out their routes and choose the aircraft, their task, pilots,
 weapons and fuel. Add air defence, ships, radars, vehicles and targets, set the time, the weather and your aircraft's
 failures and write the briefing. What is on the map can be moved, copied and deleted, each step taken back, the mission
-saved as your own and flown straight from the editor. The game's own missions stay as they are.
+saved as your own and flown straight from the editor. The game's own missions stay as they are. The files are the
+original's: what you make here opens and flies there too.
 
 ![The mission editor: a flight's route from its airfield over the Crimea and back, air defence, ships and another flight on the map, the chosen point's action, height and speed at the right](docs/pictures/editor-route.png)
 

@@ -179,9 +179,16 @@ none).
   joystick and the display. None speaks of a faulty mission: it puts such a one right without a word (above) or leaves
   it so. Texts in its resources were not looked through.
 
+## A mission saved by this program
+
+**Verified** 2026-12-26 with the original's editor and simulator, on three missions this program's editor saved: a new
+one (a flight from a runway and back to it, air defence, an object, two ships, another flight, a target mark), a new one
+whose player comes later, and a copy of the game's `T_CAS_1` (`FM10`, so written anew as `FM15`) with a unit deleted and
+its own weather. The original's editor opens each without a message and shows what was put on the map; saved by it at
+once, each file has the same bytes. How the original flies them: `verification.md` "Missions of our own editor".
+
 ## Not known yet
 
 - Whether it limits the number of groups and objects.
-- Whether a mission saved by this program opens in it the same: needs a run of the original (the plan's step 12).
 - What the flags 4 and 8 of a unit mean, set in every one of the folder.
 - The limits its weather's dialog holds the numbers to.

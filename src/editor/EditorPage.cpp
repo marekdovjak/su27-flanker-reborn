@@ -93,7 +93,7 @@ const char* faultText(MissionFault fault)
     case MissionFault::OnePoint:
         return "A flight has a single point and does not wait on the ground.";
     case MissionFault::PlayerLater:
-        return "Your flight comes after the mission begins: until then the screen is black.";
+        return "Your flight comes after the mission begins: until then you only watch.";
     }
     return "";
 }
@@ -2176,9 +2176,9 @@ void EditorPage::overPage(ui::Ui& ui, EditorAction& action)
         head(record.startTime > 0 ? "You come only at " + clockText(comes, true) : "You come by chance only");
         ui.longText("message", text,
                     record.startTime > 0
-                        ? "The mission begins at " + clockText(begins, true) + ". Until you come the screen is black."
-                        : std::string("Your flight can come up to 4 minutes later, or not at all. Until you come the "
-                                      "screen is black."),
+                        ? "The mission begins at " + clockText(begins, true) + ". Until you come you only watch."
+                        : std::string("Your flight can come up to 4 minutes later, or not at all. Until you come you "
+                                      "only watch."),
                     17.0f, 26.0f);
         if (button("start-now", 0, 3, "START WITH ME", ButtonKind::Go))
         {
