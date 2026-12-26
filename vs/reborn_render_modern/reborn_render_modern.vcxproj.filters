@@ -24,6 +24,15 @@
     <ClCompile Include="..\..\src\render\modern\SkyBackdrop.cpp">
       <Filter>src\render\modern</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\Stars.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\render\modern\Stars.cpp">
+      <Filter>src\render\modern</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\src\render\modern\LampGlow.h">
+      <Filter>src\render\modern</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\render\modern\SmoothMotion.h">
       <Filter>src\render\modern</Filter>
     </ClInclude>

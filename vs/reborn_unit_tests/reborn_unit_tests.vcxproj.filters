@@ -423,6 +423,12 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\PicturePace.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\PicturePace.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
@@ -430,6 +436,9 @@
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp">
+      <Filter>tests\unit\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\app\PicturePaceTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
@@ -451,6 +460,9 @@
       <Filter>tests\unit\render</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\render\ModernObjectsGameTests.cpp">
+      <Filter>tests\unit\render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\render\StarsTests.cpp">
       <Filter>tests\unit\render</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\player\PlayerKeysTests.cpp">

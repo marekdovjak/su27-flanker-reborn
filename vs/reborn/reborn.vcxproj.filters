@@ -102,6 +102,12 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\PicturePace.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\PicturePace.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\app\Settings.h">
       <Filter>src\app</Filter>
     </ClInclude>
