@@ -54,6 +54,7 @@ void EjectionSeat::make(World& world, SimObject& from, const Vector3i& offset, u
     health = static_cast<uint16_t>(objectKind.health);
     reportedTo = 0;
     ecm = 0;
+    changed = seatKind == kKindSeat ? uint8_t{kStateAll} : uint8_t{0}; // (the parachute is each computer's own)
     aircraftVelocity = {0, 0, 0};
     created = world.clock;
     age = 0;
@@ -82,6 +83,36 @@ void EjectionSeat::make(World& world, SimObject& from, const Vector3i& offset, u
     drawn = pose;
     poseFine.axes = fixed::toFine(pose.axes);
     poseFine.position = fixed::positionToFine(pose.position);
+}
+
+void EjectionSeat::begin(const World& world)
+{
+    id = 0;
+    side = 0;
+    kind = 0;
+    flags = 0;
+    health = 0;
+    reportedTo = 0;
+    ecm = 0;
+    changed = 0;
+    pose = {fixed::identityAxes(), {0, 0, 0}};
+    poseFine = fixed::identityPoseFine();
+    drawn = pose;
+    velocity = {0, 0, 0};
+    aircraftVelocity = {0, 0, 0};
+    speed = 0;
+    created = world.clock;
+    playersOwn = false;
+    stateRead();
+}
+
+void EjectionSeat::stateRead()
+{
+    age = 0;
+    phase = kRocket;
+    parachuteToCome = true;
+    velocityFine = {x86::shl(int32_t{velocity.x}, 14), x86::shl(int32_t{velocity.y}, 14),
+                    x86::shl(int32_t{velocity.z}, 14)};
 }
 
 StepResult EjectionSeat::step(World& world)

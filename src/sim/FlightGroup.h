@@ -32,6 +32,7 @@ class FlightGroup final : public Event
 {
 public:
     static constexpr uint8_t kPilotPlayer = 4;       // a pilot byte: the player's aircraft
+    static constexpr uint8_t kPilotOtherPlayer = 5;  // the other player's in a network game
     static constexpr int32_t kTaskGai = 4;           // the task whose group takes off with its own route (GAI, a guess)
     static constexpr uint32_t kNextAircraft = 0x1E0; // the steps to the next run while aircraft are left
     static constexpr uint32_t kRunwayBusyAgain = 0x1F0; // the steps to try again when the runway is busy

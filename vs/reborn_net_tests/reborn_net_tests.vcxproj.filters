@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="cmake">
+      <UniqueIdentifier>{6D076E42-55E2-539B-843D-138CF1BC29E4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests">
+      <UniqueIdentifier>{87B77210-F671-572C-B3BA-7502F9D081E7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\net">
+      <UniqueIdentifier>{3D0DB5F3-2EA6-5745-B876-F9D6AF1679FF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="tests\unit">
+      <UniqueIdentifier>{ABD74DC5-25C3-5628-B8CD-D38B13A238F7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\tests\unit\Main.cpp">
+      <Filter>tests\unit</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\net\SocketTests.cpp">
+      <Filter>tests\net</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cmake\DebugReports.cpp">
+      <Filter>cmake</Filter>
+    </ClCompile>
+    <None Include="..\..\tests\CMakeLists.txt">
+      <Filter>tests</Filter>
+    </None>
+  </ItemGroup>
+</Project>

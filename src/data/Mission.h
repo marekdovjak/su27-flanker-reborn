@@ -283,7 +283,7 @@ enum class MissionError : uint8_t
 {
     None,
     NoVersion,         // fewer than 4 bytes
-    NetworkGame,       // F=12: a recorded network game
+    NetworkGame,       // F=12, a recorded network game, opened to be flown as a mission: it is only played
     UnknownVersion,    // not FM10, FM11, FM12 or FM15
     ExtraHeadCutShort, // the extra head (.mit) ends before its name and the version after it
     HeadCutShort,      // the head's length or its 0x27 bytes past the end
@@ -322,7 +322,7 @@ struct MissionRecord
     size_t offset = 0;   // of its length word in the file
     uint16_t length = 0; // the type and the body (the length word not counted)
     int16_t type = 0;
-    std::span<const uint8_t> body; // the bytes after the type; a flight group of an older size read as FM15 2 more
+    std::span<const uint8_t> body;  // the bytes after the type; a flight group of an older size read as FM15 2 more
     std::span<const uint8_t> whole; // the type and the body as they lie in the file: `length` bytes (a track copies it)
     MissionVersion readAs = MissionVersion::FM10; // as the mission was opened
 
@@ -388,6 +388,15 @@ public:
     {
         return readAs_;
     }
+    // A recorded network game (F=12), and the player who recorded it: 0 the host.
+    bool isNetworkGame() const
+    {
+        return isNetworkGame_;
+    }
+    int32_t networkPlayer() const
+    {
+        return networkPlayer_;
+    }
     // The extra head's name (.mit), empty without one.
     std::string_view extraHead() const
     {
@@ -439,6 +448,8 @@ private:
     std::span<const uint8_t> file_;
     MissionVersion version_ = MissionVersion::FM10;
     MissionVersion readAs_ = MissionVersion::FM10;
+    bool isNetworkGame_ = false;
+    int32_t networkPlayer_ = 0;
     std::string_view extraHead_;
     MissionHeadRecord head_{};
     std::string_view title_;

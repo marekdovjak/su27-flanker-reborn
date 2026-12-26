@@ -414,7 +414,7 @@ libraries are needed and that no folder of the Mac is named in it. The files' ti
   included from `src/` (`"core/Types.h"`). A library without sources yet is an interface target with the same
   dependencies; it becomes a static library with its first source. No DLLs.
 - **Which library may use which** is one table in `cmake/RebornLibraries.cmake`, the layers of `architecture.md`:
-  `core` nothing; `data` `core`; `sim` `core`, `data`; `scene` and `audio` those and `sim`; `render_gl` `core` and
+  `core` nothing; `data` `core`; `sim` `core`, `data`; `net`, `scene` and `audio` those and `sim`; `render_gl` `core` and
   `platform`; `render_classic` and `render_modern` the core libraries, `scene` and `render_gl` (`render_classic` is
   built everywhere, Symbian included, and uses `render_gl` only for its frame presenter, built with the app;
   `render_modern` likewise: its parts without GL everywhere, Symbian included, the parts that draw through
@@ -507,7 +507,8 @@ the tests run). Its `Info.plist` is `src/app/macos/Info.plist.in`, the version f
 least system from `CMAKE_OSX_DEPLOYMENT_TARGET` (11.0 in the preset `macos`; to be set before `project()` runs, so by
 the preset or on the command line). In it: the names the Finder and the menu show, the identifier, the full resolution of a Retina
 display, the system's Game Mode in fullscreen, and what the system says when it asks the player whether the program
-may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one.
+may read a folder it guards (the desktop, the documents, the downloads, another disk): the game may lie in one; and what
+it says before a network game (`network.md`) may reach the home network, on the iPad and the iPhone too (not tried yet).
 
 On a Mac: `cmake --preset macos`, `cmake --build --preset macos-release`, `ctest --preset macos-release`.
 

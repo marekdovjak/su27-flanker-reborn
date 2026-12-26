@@ -33,8 +33,8 @@ enum class Asked
 // kept in the settings.
 Asked findGame(Options& options, Dialogs& dialogs);
 
-// The missions and tracks chosen, each flown or played, until the dialog is cancelled; the one the options name first,
-// without asking. The exit code.
+// The start's screen (alone, a game hosted or joined), then the missions and tracks chosen, each flown or played, until
+// the screen's Quit; the flight the options name first, without asking. The exit code.
 int runAskedFlights(const Options& options, Dialogs& dialogs, const std::string& logFile);
 
 // A failure as a box shows it: what failed, the log's last line, where the log is.

@@ -17,6 +17,7 @@ class Effect;
 class Weapon;
 class SmokePlume;
 class EjectionSeat;
+class RemoteAircraft;
 
 // An object's flags (SimObject::flags) as the original keeps them; bits 0..10 come from the object's kind.
 enum ObjectFlag : uint32_t
@@ -32,7 +33,23 @@ enum ObjectFlag : uint32_t
     kObjectPlayer = 0x20000,        // the player's aircraft (set from FM15 on)
     kObjectMarked = 0x40000,        // a mission's target marked for a side (a target mark)
     kObjectRemote = 0x80000,        // another computer's object (the network game)
+    kObjectSent = 0x100000,         // the other computers know it (a network game)
     kObjectNotRemovable = 0x200000, // removing it does nothing
+};
+
+// The parts of an object the other computers of a network game are still to get (SimObject::changed; the first byte of
+// its state there: .claude/docs/network.md "Objects' states"). Nothing of the steps reads them.
+enum StatePart : uint8_t
+{
+    kStateIdentity = 0x1,   // what it is: the class, the kind, the side, the health, the flags
+    kStateEcm = 0x2,        // its jamming and the sides that know it
+    kStatePose = 0x4,       // its place, velocity and axes
+    kStateSwitches = 0x10,  // an aircraft's switches
+    kStateTarget = 0x10,    // a guided body's target
+    kStateStations = 0x20,  // an aircraft's stations
+    kStatePoseShort = 0x40, // an aircraft's place since the last, its velocity and axes
+    kStatePoseWhole = 0x80, // an aircraft's whole place and axes
+    kStateAll = 0xFF,
 };
 
 // An object's jamming (SimObject::ecm): the level is the sum of the jammers on, in the low 6 bits; two bits mark a
@@ -125,6 +142,11 @@ public:
     {
         return nullptr;
     }
+    // Another computer's aircraft (sim/RemoteAircraft.h), else null.
+    virtual const RemoteAircraft* remoteAircraft() const
+    {
+        return nullptr;
+    }
     // A missile (M6c step 5's): its explosion on the ground and its trail are its own.
     virtual bool isMissile() const
     {
@@ -151,6 +173,7 @@ public:
     int32_t health = 0;               // a hit takes the warhead's damage off; at 0 or less it is destroyed
     uint8_t reportedTo = 0;           // the sides whose contacts hold it, a bit each (sim/SideContacts.h)
     uint8_t ecm = 0;                  // its jamming: the level in the low 6 bits (EcmBit); the radars see it less far
+    uint8_t changed = 0;              // what the other computers are still to get of it (StatePart)
     core::fixed::Pose pose{};         // where the simulation has it (1.14 axes, world units)
     core::fixed::PoseFine poseFine{}; // the same << 3
     core::fixed::Vector3s velocity{}; // 1/8 unit per 128 Hz step (the older modes add it once a 1/16 s step)

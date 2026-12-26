@@ -25,6 +25,9 @@ public:
     void make(const World& world, SimObject& launcher, const core::fixed::Vector3s& offset,
               const core::fixed::Vector3s& axis, SimObject& at, uint8_t slot, SimObject* guide);
 
+    // Another computer's, its type and its target read: its motor from its table's first entry.
+    void stateRead(const World& world);
+
     StepResult step(World& world) override;
     // The guide's word that the target is lost (kMessageGuidanceLost), for the kinds that need the guide.
     void receive(World& world, const Message& message) override;
@@ -72,7 +75,7 @@ private:
     Sight look();
     Seen seek(World& world, const Sight& sight);
     void pickAnother(World& world, uint32_t seen, int16_t cone, const Sight& sight);
-    void lose(const World& world);
+    void lose(World& world);
     void aim(World& world, Sight& sight);
     void climb(int32_t guidance, core::fixed::Vector3i& away) const;
     void turnTo(const World& world, Sight& sight);

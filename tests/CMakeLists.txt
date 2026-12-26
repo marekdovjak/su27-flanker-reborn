@@ -108,13 +108,17 @@ add_executable(reborn_unit_tests
   unit/scene/GamepadControlsTests.cpp
   unit/scene/OutsideLookGameTests.cpp
   unit/scene/GroundMeshesGameTests.cpp
+  unit/net/TransportTests.cpp
+  unit/net/SessionGameTests.cpp
   unit/audio/AudioTests.cpp
   unit/audio/SoundGameTests.cpp
   # The program's start and its keys: their decisions alone, without the platform.
   ${PROJECT_SOURCE_DIR}/src/app/StartPlan.h ${PROJECT_SOURCE_DIR}/src/app/StartPlan.cpp
   ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.h ${PROJECT_SOURCE_DIR}/src/app/NumpadByAlt.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Seconds.h ${PROJECT_SOURCE_DIR}/src/app/Seconds.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/NetMenu.h ${PROJECT_SOURCE_DIR}/src/app/NetMenu.cpp
   unit/app/StartPlanTests.cpp unit/app/NumpadByAltTests.cpp unit/app/SecondsTests.cpp
+  unit/app/NetMenuTests.cpp
 )
 target_include_directories(reborn_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 # On Windows x64 with MSVC the x86 layer is also checked against the CPU's own instructions.
@@ -136,7 +140,7 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   set(fsimcode_fire-control FireControl Navigation FlightModel Padlock CockpitView Sensors)
   set(fsimcode_pipeline Pipeline Shading Fonts Hud TimeOfDay Mirror)
   set(fsimcode_math FixedMath RandomPose Ground Trail Smooth Convex)
-  set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound)
+  set(fsimcode_rest Rasteriser Instruments Sun Pictures HudDraw UnitFire Hits Weapons Effect Sound Network)
   target_sources(reborn_unit_tests PRIVATE
     unit/fsimcode/OriginalImage.h unit/fsimcode/OriginalImage.cpp unit/fsimcode/OriginalCall.asm
     unit/fsimcode/AiOriginalAircraft.h unit/fsimcode/AiOriginalSky.h)
@@ -160,6 +164,7 @@ if(REBORN_GAME_DIR)
     unit/scene/ReferenceFramesGameTests.cpp
     unit/scene/OverlayFramesGameTests.cpp unit/render/WorldDrawGameTests.cpp unit/scene/GlyphTraceGameTests.cpp
     unit/scene/GroundMeshesGameTests.cpp unit/scene/OutsideLookGameTests.cpp unit/audio/SoundGameTests.cpp
+    unit/net/SessionGameTests.cpp
     PROPERTIES
     COMPILE_DEFINITIONS "REBORN_GAME_DIR_STRING=\"${REBORN_GAME_DIR}\"")
 endif()
@@ -170,7 +175,7 @@ if(REBORN_TRACES_DIR)
     APPEND PROPERTY
     COMPILE_DEFINITIONS "REBORN_TRACES_DIR_STRING=\"${REBORN_TRACES_DIR}\"")
 endif()
-target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::scene reborn::audio reborn::render_classic reborn::doctest)
+target_link_libraries(reborn_unit_tests PRIVATE reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio reborn::render_classic reborn::doctest)
 # The modern renderer's parts without GL (its camera, the bands' slices, the smooth motion, the overlay's layout, its
 # meshes, its objects' poses; with the game every model built and the levels of detail against classic flat's at the
 # reference frames), on every platform.
@@ -229,6 +234,16 @@ endforeach()
 set_tests_properties(${unit_parts} PROPERTIES COST 1000 TIMEOUT 900)
 add_test(NAME unit-parts COMMAND ${CMAKE_COMMAND} "-DTESTS=$<TARGET_FILE:reborn_unit_tests>"
   "-DPARTS=${unit_filters}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/UnitParts.cmake)
+
+# The platform's UDP socket with the network game's transport over it, on this computer alone.
+if(REBORN_BUILD_APP)
+  add_executable(reborn_net_tests unit/Main.cpp net/SocketTests.cpp)
+  target_include_directories(reborn_net_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
+  target_link_libraries(reborn_net_tests PRIVATE reborn::net reborn::platform reborn::doctest)
+  reborn_compile_options(reborn_net_tests)
+  add_test(NAME net-socket COMMAND reborn_net_tests)
+  set_tests_properties(net-socket PROPERTIES TIMEOUT 60)
+endif()
 
 # tools/trace-diff on traces and noise lists written by reborn_trace_samples (the fixture), each case with its exit code
 # and the line it must print (tools/ExpectExit.cmake; .claude/docs/trace.md "trace-diff").
@@ -979,6 +994,11 @@ if(REBORN_BUILD_APP)
       "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/start -DMISSION=T_FREEF.MIS
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/StartFlights.cmake)
     set_tests_properties(app-window-start PROPERTIES TIMEOUT 600)
+    # A network game of two programs on this computer: the one who joined leaves first, then the host.
+    add_test(NAME app-window-network COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:reborn>
+      "-DGAME=${REBORN_GAME_DIR}" -DOUT=${CMAKE_CURRENT_BINARY_DIR}/network
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/NetworkFlights.cmake)
+    set_tests_properties(app-window-network PROPERTIES TIMEOUT 300)
     add_test(NAME app-view-unknown COMMAND reborn --game ${REBORN_GAME_DIR} --view nosuch.img --frames 0)
     set_tests_properties(app-view-unknown PROPERTIES
       PASS_REGULAR_EXPRESSION "nosuch\\.img: not a page of the viewer")

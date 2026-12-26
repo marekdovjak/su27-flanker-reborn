@@ -72,6 +72,7 @@ void makeUnit(World& world, GroundObject& unit, const data::UnitRecord& record, 
 {
     const data::GroundUnitTypeData& type = world.game.groundUnits.types[record.type];
     unit.unitClass = unitClass;
+    unit.changed = kStateAll;
     unit.type = record.type;
     unit.skill = skill;
     unit.skillDelay = x86::shl(skill, 5);
@@ -478,6 +479,25 @@ void addGroundObject(World& world, GroundObject& object)
     world.objects.add(object);
 }
 
+void addStillObject(World& world, uint16_t kind, const Vector3i& position, int16_t heading, uint8_t side)
+{
+    GroundObject* const object = world.groundStore != nullptr ? world.newGroundObject() : nullptr;
+    if (object == nullptr)
+    {
+        return;
+    }
+    data::UnitRecord record{};
+    record.side = side;
+    record.type = kUnitStaticObject;
+    record.x = position.x;
+    record.y = position.y;
+    record.z = position.z;
+    record.heading = heading;
+    record.kind = kind;
+    place(world, *object, kind, record);
+    addGroundObject(world, *object);
+}
+
 bool readUnitRecord(World& world, const data::UnitRecord& in)
 {
     if (world.groundStore == nullptr)
@@ -635,6 +655,10 @@ uint32_t TargetMark::run(World& world)
                 record.mode == 1 ? world.playerSide : static_cast<uint8_t>((world.playerSide == 1 ? 1 : 0) + 1);
         }
         object->flags |= kObjectMarked;
+        if (world.networkRunning())
+        {
+            world.network->targetMarked(*object);
+        }
     }
     return 0;
 }

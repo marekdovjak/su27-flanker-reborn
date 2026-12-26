@@ -19,6 +19,7 @@
 #include "sim/Input.h"
 #include "sim/Keys.h"
 #include "sim/MapCells.h"
+#include "sim/NetworkGame.h"
 #include "sim/ObjectList.h"
 #include "sim/PlayerAircraft.h"
 #include "sim/RadarScreenContacts.h"
@@ -38,8 +39,12 @@
 namespace reborn::sim
 {
 
-// Why the flight ends (World::flightEnd), the original's codes; 0 while it goes on. Only kFlightQuit and
-// kFlightTrackEnded end it: the others are cleared at the frame's end (World::endFrame) and the flight goes on.
+class RemoteAircraft;
+struct RemoteStore;
+
+// Why the flight ends (World::flightEnd), the original's codes; 0 while it goes on. Only kFlightQuit,
+// kFlightOtherQuit and kFlightTrackEnded end it: the others are cleared at the frame's end (World::endFrame) and the
+// flight goes on.
 enum FlightEndCode : int32_t
 {
     kFlightOn = 0,
@@ -51,6 +56,7 @@ enum FlightEndCode : int32_t
     kFlightQuit = 7,        // Escape, Ctrl+Q: the end dialog
     kFlightMissionDone = 8, // no object left and nothing of the mission to come
     kFlightEnd9 = 9,
+    kFlightOtherQuit = 10,  // a network game's host has left it, or the connection is lost
     kFlightTrackEnded = 11, // a track played reached its end
 };
 
@@ -94,6 +100,20 @@ struct LoadOptions
     // What the flight keeps for its debriefing (begun by the load; the caller's, while the world is used). None:
     // nothing is kept.
     DebriefingLog* debriefing = nullptr;
+    // A network game (sim/NetworkGame.h) and the other computers' aircraft (reset by the load; both the caller's, while
+    // the world is used). None: the flight is alone.
+    NetworkGame* network = nullptr;
+    RemoteStore* remoteStore = nullptr;
+};
+
+// What a player who joins a network game loads (.claude/docs/network.md "Joining"): the host's head, title and weather,
+// and the own flight group (its first pilot byte FlightGroup::kPilotPlayer); the rest comes from the host as states.
+struct JoinedMission
+{
+    data::MissionHeadRecord head{};
+    std::string_view title;
+    const data::WeatherRecord* weather = nullptr; // null: the game's own
+    data::MissionFlightGroup group{};
 };
 
 // The map in the map's slot for a mission read so: MAP0.LBB for an FM10 track played, else MAP.LBB.
@@ -183,6 +203,9 @@ public:
     // records read (the flight groups scheduled, the player's made when its time has come). The mission's bytes must
     // live while the world is used.
     LoadResult load(const data::Mission& mission, const LoadOptions& options);
+    // The same for a player who joins a network game, as of FM15 (the title and the group's bytes only during the
+    // call).
+    LoadResult loadJoined(const JoinedMission& mission, const LoadOptions& options);
 
     // A frame of the original's main loop, once a picture (.claude/docs/sim.md "The time loop"): the part before its
     // steps (beginFrame), the time on by the picture's advance (ms; the clock's input), then while the steps the time
@@ -296,6 +319,24 @@ public:
     // The trail of each of the player's engines on fire, from its failure to its burning out (one cut by the speed is
     // still the engine's: it gets no other).
     std::array<Trail*, 2> engineTrails{};
+    // The network game: the load's LoadOptions::network and remoteStore (none: alone).
+    NetworkGame* network = nullptr;
+    RemoteStore* remoteStore = nullptr;
+    bool networkOn() const
+    {
+        return network != nullptr && network->on();
+    }
+    bool networkRunning() const
+    {
+        return network != nullptr && network->running();
+    }
+    // The time is the players' together: no pause and no acceleration (whoever plays a recorded game may).
+    bool timeShared() const
+    {
+        return networkRunning() && !network->plays();
+    }
+    bool sendStatesNow = false;    // the steps changed what the others must know at once; the network game clears it
+    bool otherPlayerFound = false; // the mission's group of the other player has been read
     MessageQueue messages;
     EventList events;
     // The sides' contacts: a table per side, made as a unit or a flight group of the side is read.
@@ -349,6 +390,7 @@ public:
     uint32_t destructionsNotMade = 0;
     uint32_t plumesNotMade = 0;
     uint32_t seatsNotMade = 0;
+    uint32_t remoteAircraftNotMade = 0; // other computers' aircraft past RemoteStore's limit, or without a store
     uint32_t finishedCount = 0;
     bool fatal = false; // a fault the original ends the program with (a weapon type past the table)
 
@@ -376,6 +418,9 @@ public:
     AircraftDestructionEvent* newAircraftDestruction();
     SmokePlume* newPlume();
     EjectionSeat* newSeat();
+    // Called by the network game: a free slot of the remote store's, begun; null when all are used or there is no
+    // store.
+    RemoteAircraft* newRemoteAircraft();
     void keepMapHit(const MapHit& hit);
     void keepCrater(const Crater& crater);
     // The AI aircraft an object is, null for any other object.
@@ -426,6 +471,11 @@ private:
     template <typename T, size_t kCount>
     T* newWeapon(WeaponSlots<T, kCount> WeaponStore::* kindSlots);
 
+    // The parts the two loads share: the caller's stores taken and reset, the debriefing begun, the first picture.
+    void takeStores(const LoadOptions& options);
+    void beginDebriefing(const LoadOptions& options, const data::MissionHeadRecord& missionHead,
+                         std::string_view title);
+    void startPictures();
     void applyHeader(const data::MissionHeadRecord& missionHead);
     void createCloudLayer(uint32_t seed);
     void flightModelSteps(int16_t& count);

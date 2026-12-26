@@ -47,6 +47,15 @@ uint32_t FrameClock::set(uint32_t stepCount)
     return steps;
 }
 
+void FrameClock::setMs(int64_t ms)
+{
+    timeMs = ms;
+    advance(0);
+    lateness = 0;
+    alignMs = 0;
+    dueFromNow = true;
+}
+
 void FrameClock::advance(int64_t advanceMs)
 {
     timeMs += advanceMs;

@@ -50,14 +50,21 @@ void FlightGroup::read(World& world, const data::MissionFlightGroup& group)
 {
     record = group.group;
     extra = group.extra;
+    // A player who joined a network game makes the own group alone: the host makes the others.
+    if (world.network != nullptr && !world.network->isHost() && record.pilots[0] != kPilotPlayer)
+    {
+        recordFreed = true;
+        return;
+    }
     for (size_t i = 0; i < record.waypoints && i < route.size(); ++i)
     {
         const data::WaypointRecord w = group.waypoint(i);
         route[i] = {{w.x, w.y, w.z}, w.speed, w.kind, w.count};
     }
     waypoint = world.version < data::MissionVersion::FM15 ? int16_t{1} : static_cast<int16_t>(group.startWaypoint);
-    // The side's contacts made (a network client's own: with the network game).
-    world.contacts.forSide(world, record.side);
+    // The side's contacts made (a joined player's: refreshed from what the host tells).
+    const bool joined = world.networkOn() && !world.network->isHost();
+    world.contacts.forSide(world, joined ? static_cast<uint8_t>(record.side | SideContacts::kRefreshed) : record.side);
 
     left = record.countMinus1 + 1;
     if (hasTaskGai() && left >= 2)
@@ -134,6 +141,13 @@ void FlightGroup::read(World& world, const data::MissionFlightGroup& group)
         }
     }
 
+    // The first Su-27 group with the other player's pilot byte is that player's: its computer makes it.
+    if (world.network != nullptr && record.type == 0 && !world.otherPlayerFound && firstPilot == kPilotOtherPlayer)
+    {
+        record.pilots[0] = firstPilot;
+        world.otherPlayerFound = true;
+    }
+
     // The player's group (a Su-27, or a kind past the types' table): its side is the player's.
     if ((record.type == 0 || record.type > 0xD) && firstPilot == kPilotPlayer && !world.playerPlaced)
     {
@@ -162,7 +176,8 @@ uint32_t FlightGroup::run(World& world)
     {
         return 0;
     }
-    if (left == 0 || (record.waypoints <= 1 && !hasTaskGai()))
+    if (left == 0 || (record.waypoints <= 1 && !hasTaskGai()) ||
+        (world.network != nullptr && record.pilots[0] == kPilotOtherPlayer))
     {
         recordFreed = true;
         return 0;
@@ -301,7 +316,10 @@ uint32_t FlightGroup::run(World& world)
     Aircraft* made = nullptr;
     for (int32_t inRun = 0;; ++inRun)
     {
-        record.number = world.groupNumber;
+        // A running number, apart for each player of a network game.
+        record.number = world.networkOn()
+                            ? static_cast<uint8_t>((world.groupNumber + world.network->ownPlayer() * 3) & 0xF)
+                            : world.groupNumber;
         world.groupNumber = static_cast<uint8_t>((world.groupNumber + 1) & 0xF);
         if (pilotByte(index) == kPilotPlayer)
         {

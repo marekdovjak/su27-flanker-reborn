@@ -1,6 +1,7 @@
 #include "sim/World.h"
 
 #include "core/X86.h"
+#include "sim/RemoteAircraft.h"
 
 #include <utility>
 
@@ -291,6 +292,25 @@ EjectionSeat* World::newSeat()
     return nullptr;
 }
 
+RemoteAircraft* World::newRemoteAircraft()
+{
+    if (remoteStore != nullptr)
+    {
+        for (size_t i = 0; i < remoteStore->aircraft.size(); ++i)
+        {
+            RemoteAircraft& aircraft = remoteStore->aircraft[i];
+            if (!remoteStore->made[i] || isFree(aircraft))
+            {
+                remoteStore->made[i] = true;
+                aircraft.begin();
+                return &aircraft;
+            }
+        }
+    }
+    ++remoteAircraftNotMade;
+    return nullptr;
+}
+
 void World::keepMapHit(const MapHit& hit)
 {
     if (hitStore == nullptr || hitStore->mapHitCount == hitStore->mapHits.size())
@@ -387,38 +407,19 @@ void World::createCloudLayer(uint32_t seed)
     }
 }
 
-LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
+void World::takeStores(const LoadOptions& options)
 {
-    LoadResult result;
-    playing = options.start == data::MissionStart::Play;
-    version = mission.readAs();
-    data::MissionHeadRecord missionHead = mission.head();
-    // The files below FM15 have no split: the part is 0 there (the pictures predict between the steps).
-    forcedSplit = version == data::MissionVersion::FM15 ? options.split : int8_t{0};
-    split = forcedSplit > 0 ? static_cast<uint8_t>(forcedSplit % rates.flightModelSubSteps) : uint8_t{0};
-    if (!playing)
+    if (options.network != nullptr && options.network->on())
     {
-        missionHead.stamp = options.seed;
-    }
-    else
-    {
-        if (version == data::MissionVersion::FM10)
+        // The others see the player's aircraft by the callsign.
+        std::array<char, data::kCallsignSize> name{};
+        size_t length = 0;
+        while (length + 1 < name.size() && game.callsign[length] != 0)
         {
-            // An FM10 track: its map library MAP0.LBB replaces the first one.
-            if (!game.demoMapLibrary.isOpen())
-            {
-                result.error = LoadError::NoDemoMap;
-                return result;
-            }
-            demoMap = true;
+            name[length] = static_cast<char>(game.callsign[length]);
+            ++length;
         }
-        if (version < data::MissionVersion::FM15)
-        {
-            airfields.useOlderAirfield(game.tables);
-            predictOn = true;
-            forcedSplit = 0;
-            split = 0;
-        }
+        player.setName({name.data(), length});
     }
     frameClock.predict = predictOn;
     if (options.ground != nullptr)
@@ -458,13 +459,58 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     }
     playerSmoke = {};
     engineTrails = {};
-    applyHeader(missionHead);
-    debriefing = options.debriefing;
-    if (debriefing != nullptr)
+    network = options.network;
+    remoteStore = options.remoteStore;
+    if (remoteStore != nullptr)
     {
-        debriefing->begin(*this, missionHead, mission.title());
+        remoteStore->reset();
     }
-    objects.setDebriefing(debriefing);
+    objects.setNetwork(network);
+    messages.setNetwork(network);
+    if (network != nullptr)
+    {
+        objects.setOwnIds(static_cast<uint16_t>(network->ownPlayer() << 12));
+    }
+    sendStatesNow = false;
+    otherPlayerFound = false;
+}
+
+LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
+{
+    LoadResult result;
+    playing = options.start == data::MissionStart::Play;
+    version = mission.readAs();
+    data::MissionHeadRecord missionHead = mission.head();
+    // The files below FM15 have no split: the part is 0 there (the pictures predict between the steps).
+    forcedSplit = version == data::MissionVersion::FM15 ? options.split : int8_t{0};
+    split = forcedSplit > 0 ? static_cast<uint8_t>(forcedSplit % rates.flightModelSubSteps) : uint8_t{0};
+    if (!playing)
+    {
+        missionHead.stamp = options.seed;
+    }
+    else
+    {
+        if (version == data::MissionVersion::FM10)
+        {
+            // An FM10 track: its map library MAP0.LBB replaces the first one.
+            if (!game.demoMapLibrary.isOpen())
+            {
+                result.error = LoadError::NoDemoMap;
+                return result;
+            }
+            demoMap = true;
+        }
+        if (version < data::MissionVersion::FM15)
+        {
+            airfields.useOlderAirfield(game.tables);
+            predictOn = true;
+            forcedSplit = 0;
+            split = 0;
+        }
+    }
+    takeStores(options);
+    applyHeader(missionHead);
+    beginDebriefing(options, missionHead, mission.title());
 
     data::MissionRecordCursor cursor = mission.records();
     data::MissionRecord record;
@@ -572,7 +618,11 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
             break;
         }
         case data::MissionRecordType::Callsign:
-            // The callsign (the network game's).
+            // Whoever recorded the track; in a network game's the others called the player so.
+            if (network != nullptr && network->plays())
+            {
+                player.setName(record.callsign());
+            }
             ++result.otherRecords;
             break;
         default:
@@ -583,17 +633,64 @@ LoadResult World::load(const data::Mission& mission, const LoadOptions& options)
     {
         track.begin(*options.track, clock);
     }
+    startPictures();
+    return result;
+}
+
+LoadResult World::loadJoined(const JoinedMission& mission, const LoadOptions& options)
+{
+    LoadResult result;
+    playing = false;
+    version = data::MissionVersion::FM15;
+    forcedSplit = options.split;
+    split = forcedSplit > 0 ? static_cast<uint8_t>(forcedSplit % rates.flightModelSubSteps) : uint8_t{0};
+    takeStores(options);
+    applyHeader(mission.head);
+    beginDebriefing(options, mission.head, mission.title);
+    if (mission.weather != nullptr)
+    {
+        atmosphere = *mission.weather;
+        missionAtmosphere = atmosphere;
+        hasAtmosphere = true;
+        createCloudLayer(head.stamp);
+        result.cloudLayers = cloudLayer ? 1u : 0u;
+    }
+    FlightGroup* const group = newFlightGroup();
+    group->read(*this, mission.group);
+    result.flightGroups = 1;
+    if (fatal)
+    {
+        result.error = LoadError::WeaponType;
+        return result;
+    }
+    startPictures();
+    return result;
+}
+
+void World::beginDebriefing(const LoadOptions& options, const data::MissionHeadRecord& missionHead,
+                            std::string_view title)
+{
+    debriefing = options.debriefing;
+    if (debriefing != nullptr)
+    {
+        debriefing->begin(*this, missionHead, title);
+    }
+    objects.setDebriefing(debriefing);
+}
+
+void World::startPictures()
+{
     // The flight's start runs at the normal speed (its pace and the drawn poses' prediction look at it), and its first
     // picture places the sun before it is drawn: the time of day's first refresh.
     frameClock.resume();
     timeOfDay.start();
     endPicture();
-    return result;
 }
 
 void World::beginFrame()
 {
-    if (objects.first() != nullptr)
+    // (The players of a network game share the time: no jump there.)
+    if (objects.first() != nullptr || networkRunning())
     {
         return;
     }
@@ -617,7 +714,7 @@ void World::handleKey(uint8_t key)
 
 bool World::endFrame()
 {
-    if (flightEnd == kFlightQuit || flightEnd == kFlightTrackEnded)
+    if (flightEnd == kFlightQuit || flightEnd == kFlightOtherQuit || flightEnd == kFlightTrackEnded)
     {
         return true;
     }
@@ -701,6 +798,10 @@ FrameEnd World::runSteps(int64_t advanceMs, FrameListener* listener)
         }
     }
     predictDrawnPoses();
+    if (networkRunning())
+    {
+        network->frameEnds();
+    }
     return endFrame() ? FrameEnd::FlightEnded : FrameEnd::Going;
 }
 
@@ -778,6 +879,10 @@ bool World::step()
         recorder->controls({static_cast<int16_t>(input.keys), static_cast<int16_t>(input.buttons), input.pitch,
                             input.roll, input.rudder, input.throttle},
                            input.lookAzimuth, input.lookElevation);
+    }
+    if (networkRunning())
+    {
+        network->stepBegins();
     }
     events.runDue(*this);
     if (version > data::MissionVersion::FM12)

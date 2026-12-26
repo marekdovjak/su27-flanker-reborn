@@ -49,6 +49,11 @@ public:
     // `ofPlayer`: kFollowed set.
     void make(World& world, SimObject& from, const core::fixed::Vector3i& offset, uint32_t seatKind, bool ofPlayer);
 
+    // An empty one, to read another computer's state into (a network game); its state read: it starts as a seat on its
+    // rocket, whatever its kind (the original's; its parachute it makes here).
+    void begin(const World& world);
+    void stateRead();
+
     // The step (1/16 s): the age, the end, the phase's forces on the fine velocity, the velocity and the speed from it.
     StepResult step(World& world) override;
     // As every moving object: its velocity on its position once a step (below FM15), or on its fine position each 128

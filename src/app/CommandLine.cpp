@@ -2,6 +2,7 @@
 
 #include "app/Seconds.h"
 #include "data/ProgramSettings.h"
+#include "data/Settings.h"
 #include "sim/HeadlessFlight.h"
 
 #include <array>
@@ -403,6 +404,28 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
                                                                          : options.controlsFrom;
             target = text;
         }
+        else if (argument == "--host")
+        {
+            options.hosts = true;
+        }
+        else if (argument == "--join" || argument == "--callsign" || argument == "--net-address")
+        {
+            std::string_view text;
+            if (!value(text))
+            {
+                return false;
+            }
+            const size_t longest = argument == "--callsign" ? data::kCallsignSize - 1 : size_t{255};
+            if (text.empty() || text.size() > longest)
+            {
+                error = std::string(argument) +
+                        (argument == "--callsign" ? " needs a name of at most 10 characters" : " needs an address");
+                return false;
+            }
+            (argument == "--join"       ? options.join
+             : argument == "--callsign" ? options.callsign
+                                        : options.netAddress) = text;
+        }
         else if (argument == "--video-from" || argument == "--video-to")
         {
             std::string_view text;
@@ -523,7 +546,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         return true;
     }
     // A flight named, or one a person will choose: always in the window (app.md "The start").
-    const bool named = !options.play.empty() || !options.mission.empty();
+    const bool named = !options.play.empty() || !options.mission.empty() || !options.join.empty();
     const bool flight = named || (options.attended && !options.view && !options.headless);
     if (!options.capture.empty() && !options.view && (!flight || options.headless))
     {
@@ -619,9 +642,27 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
             "--headless, --trace, --debriefing, --steps and --press need a flight: --play <track> or --mission <file>";
         return false;
     }
-    if (!options.record.empty() && options.mission.empty())
+    if (options.hosts && (options.mission.empty() || !options.join.empty()))
     {
-        error = "--record needs a mission flown: --mission <file> (headless or in the window)";
+        error = "--host needs the mission: --mission <file>, and not --join";
+        return false;
+    }
+    if ((options.hosts || !options.join.empty()) &&
+        (options.headless || options.glPictures || !options.video.empty() || !options.play.empty() ||
+         !options.controlsFrom.empty() || options.displayClock != 0))
+    {
+        error = "--host and --join fly in the window by its clock: no --headless, --play, --pictures, --video, "
+                "--controls-from or --display-clock";
+        return false;
+    }
+    if ((!options.callsign.empty() || !options.netAddress.empty()) && !options.hosts && options.join.empty())
+    {
+        error = "--callsign and --net-address need a network game: --host or --join <address>";
+        return false;
+    }
+    if (!options.record.empty() && options.mission.empty() && options.join.empty())
+    {
+        error = "--record needs a mission flown: --mission <file> (headless or in the window) or --join";
         return false;
     }
     if (flight && !options.headless && !options.glPictures &&
@@ -682,7 +723,7 @@ bool parseCommandLine(int argc, char** argv, Options& options, std::string& erro
         error = "--irregular-refreshes needs --display-clock: it makes that clock's refreshes irregular";
         return false;
     }
-    if (options.mission.empty() &&
+    if (options.mission.empty() && options.join.empty() &&
         (options.seed != 0 || options.split >= 0 || !options.controlsFrom.empty() || !options.keys.empty()))
     {
         error = "--seed, --split, --controls-from and --keys need --mission: a track carries its own";
@@ -749,6 +790,10 @@ const char* usage()
            "              [--touch auto|on|off] [--mouse <script>] [--gamepad on|joystick]\n"
            "              [--gamepad-script <script>] [--outside-<setting> <value>]\n"
            "                                                                        (a flight in the window)\n"
+           "       reborn --game <folder> (--mission <file> --host | --join <address>[:<port>] [--mission <own "
+           "file>])\n"
+           "              [--callsign <name>] [--net-address <own address>] [the window's options above]\n"
+           "                                                                        (a network game)\n"
            "       reborn --game <folder> --play <track> --headless [--trace <file>] [--steps <n>]\n"
            "              [--clock-from <trace>] [--debriefing <file>]\n"
            "       reborn --game <folder> --mission <file> --headless --steps <n> [--seed <n>] [--split <n>]\n"

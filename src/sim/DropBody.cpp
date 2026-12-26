@@ -82,12 +82,22 @@ int32_t DropBody::decelerationTo(const World& world, const SimObject& target)
     return divShift14WideShortDivisor(braking, share).value;
 }
 
+void DropBody::stateRead(const World& world)
+{
+    const uint32_t bodyKind = type(world).kind;
+    const bool slowed = bodyKind == kBombParachute || bodyKind == kBombRocket;
+    fastestFall = slowed ? kFastestParachute : kFastest;
+    noseTurn = slowed ? kNoseTurnParachute : kNoseTurn;
+    levelSpeed = static_cast<int32_t>(length2(velocity.x, velocity.z));
+}
+
 void DropBody::make(const World& world, const SimObject& shooter, const Vector3s& offset, uint8_t slot,
                     const SimObject* target)
 {
     weaponType = slot;
     const data::WeaponType& body = type(world);
     constructMoving(world, static_cast<uint32_t>(body.shotKindWhole()));
+    changed = kStateAll;
     collision.init(kCollideTerrain | kCollideCellObjects, kFirstCheck);
     side = shooter.side;
     shooterId = shooter.id;

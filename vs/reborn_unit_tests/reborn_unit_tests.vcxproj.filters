@@ -31,6 +31,9 @@
     <Filter Include="tests\unit\fsimcode">
       <UniqueIdentifier>{83276ED6-49FD-54E3-A26A-19FB31D48989}</UniqueIdentifier>
     </Filter>
+    <Filter Include="tests\unit\net">
+      <UniqueIdentifier>{94C0EE22-3CD6-5E85-AB88-7F868A832EA1}</UniqueIdentifier>
+    </Filter>
     <Filter Include="tests\unit\player">
       <UniqueIdentifier>{6BD394EF-AEA8-53D7-BBAF-107CAB12BD88}</UniqueIdentifier>
     </Filter>
@@ -330,6 +333,12 @@
     <ClCompile Include="..\..\tests\unit\scene\GroundMeshesGameTests.cpp">
       <Filter>tests\unit\scene</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\tests\unit\net\TransportTests.cpp">
+      <Filter>tests\unit\net</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\net\SessionGameTests.cpp">
+      <Filter>tests\unit\net</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\audio\AudioTests.cpp">
       <Filter>tests\unit\audio</Filter>
     </ClCompile>
@@ -354,6 +363,12 @@
     <ClCompile Include="..\..\src\app\Seconds.cpp">
       <Filter>src\app</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\app\NetMenu.h">
+      <Filter>src\app</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\app\NetMenu.cpp">
+      <Filter>src\app</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\StartPlanTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
@@ -361,6 +376,9 @@
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\app\SecondsTests.cpp">
+      <Filter>tests\unit\app</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\app\NetMenuTests.cpp">
       <Filter>tests\unit\app</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\core\X86CpuTests.cpp">
@@ -529,6 +547,9 @@
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\tests\unit\fsimcode\SoundOriginalTests.cpp">
+      <Filter>tests\unit\fsimcode</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\tests\unit\fsimcode\NetworkOriginalTests.cpp">
       <Filter>tests\unit\fsimcode</Filter>
     </ClCompile>
     <None Include="..\..\tests\CMakeLists.txt">

@@ -19,6 +19,7 @@ void MovingObject::constructMoving(const World& world, uint32_t objectKind)
     health = static_cast<uint16_t>(table.health);
     reportedTo = 0;
     ecm = 0;
+    changed = 0;
     pose = {fixed::identityAxes(), {0, 0, 0}};
     drawn = pose;
     poseFine = fixed::identityPoseFine();

@@ -12,6 +12,7 @@
     <Project Path="reborn_audio/reborn_audio.vcxproj" Id="2b96f296-4ff6-5741-9287-cb9f78294af6" />
     <Project Path="reborn_core/reborn_core.vcxproj" Id="c1a282dc-6f2d-5114-9ef1-ad69ac36ff3c" />
     <Project Path="reborn_data/reborn_data.vcxproj" Id="3bc272bf-6fcf-5fad-9fc0-ee8af8b1b614" />
+    <Project Path="reborn_net/reborn_net.vcxproj" Id="9fabd042-e16a-5478-a811-895286effdf5" />
     <Project Path="reborn_platform/reborn_platform.vcxproj" Id="0bb5f24e-33e2-5563-befc-67a8e06f566b">
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />
@@ -41,6 +42,10 @@
       <Build Solution="*|x86" Project="false" />
     </Project>
     <Project Path="reborn_gl_tests/reborn_gl_tests.vcxproj" Id="a51160a1-8f81-5fae-b1b7-16fbd47f74fe">
+      <Platform Project="x64" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
+    <Project Path="reborn_net_tests/reborn_net_tests.vcxproj" Id="e7dc2c25-7c2a-5171-9505-25b0f99a75ff">
       <Platform Project="x64" />
       <Build Solution="*|x86" Project="false" />
     </Project>

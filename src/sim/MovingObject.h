@@ -17,6 +17,12 @@ public:
     void oldStep(World& world) override;
     void flightModelStep(World& world) override;
 
+    // An empty one of kind 0, to read another computer's state into (a network game).
+    void begin(const World& world)
+    {
+        constructMoving(world, 0);
+    }
+
     uint32_t created = 0; // the clock it was made at
 
 protected:

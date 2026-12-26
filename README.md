@@ -32,9 +32,11 @@ units and ships, the sound, a joystick or a gamepad. It flies on an iPad and an 
 - A program for Windows 11 (64 bits) and for the Mac, with a joystick or a gamepad; no emulator, no patched game.
 - An iPad and an iPhone flown by touch.
 - The original's own picture one key away (F12), and the same flight in both.
+- One mission flown by several players on a home network, together or against each other; one of them may even fly the
+  original game.
 - Open source (MIT).
 
-Not there yet: the menu, the mission editor and the network game. A window asks for the mission.
+Not there yet: the menu and the mission editor. A window asks for the mission.
 
 ## Fly it
 
@@ -60,6 +62,11 @@ Then choose the folder of your game (the one with `FSIM.LBB` and `SU27.EXE`), an
 | ![Over a town](docs/pictures/over-the-town.png) | ![Over a base](docs/pictures/over-the-base.png) |
 |---|---|
 | ![On the runway in the evening](docs/pictures/on-the-runway.png) | ![A group at dawn](docs/pictures/at-dawn.png) |
+
+**With others on your home network**: one player chooses "Host a game" and a mission made for two or more (`NC_...`
+together, `NO_...` against each other), the others "Join" and the address the host's window shows. Each needs a game
+folder of its own. The first time Windows asks whether the program may use the network: allow it for the kind of network yours is
+(Settings, Network & internet: Windows often calls a home Wi-Fi "public").
 
 The keys are the original's. The ones to try first:
 

@@ -102,6 +102,15 @@
     <ClCompile Include="..\..\src\sim\Aircraft.cpp">
       <Filter>src\sim</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\sim\NetworkGame.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\sim\RemoteAircraft.h">
+      <Filter>src\sim</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\sim\RemoteAircraft.cpp">
+      <Filter>src\sim</Filter>
+    </ClCompile>
     <ClInclude Include="..\..\src\sim\Collision.h">
       <Filter>src\sim</Filter>
     </ClInclude>

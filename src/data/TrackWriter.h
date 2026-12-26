@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string_view>
 
 namespace reborn::data
 {
@@ -22,13 +23,23 @@ namespace reborn::data
 bool writeTrackHead(TraceSink& sink, const Mission& mission, const MissionHeadRecord& head,
                     std::span<const uint8_t, sizeof(CallsignRecord)> callsign);
 
+// A network game recorded (`player`: who records it, 0 the host): written before the head.
+bool writeNetworkGameMark(TraceSink& sink, int32_t player);
+
+// The head of a network game's track of a player who joined, whose mission came from the host: its head and title, the
+// weather (null: none) and the own flight group.
+bool writeJoinedTrackHead(TraceSink& sink, const MissionHeadRecord& head, std::string_view title,
+                          std::span<const uint8_t, sizeof(CallsignRecord)> callsign, const WeatherRecord* weather,
+                          const MissionFlightGroup& group);
+
 // The step records: the original's record being written (a byte of steps since the record before, a byte of flags,
 // the keys, the controls' mask and the controls), with the controls and look angles it last wrote.
 class TrackStepWriter
 {
 public:
-    // The steps byte, the flags byte, 15 keys, the mask and the six controls with both look angles.
-    static constexpr size_t kMaxRecord = 2 + kTrackMaxKeys + 1 + 2 * (kTrackControlCount + 2);
+    // The steps byte, the flags byte, 15 keys, the mask and the six controls with both look angles, a packet's head
+    // (its bytes go behind the record).
+    static constexpr size_t kMaxRecord = 2 + kTrackMaxKeys + 1 + 2 * (kTrackControlCount + 2) + 10;
 
     // The steps from the flight's first into the sink: the first record's steps from 0, the controls and the look
     // angles last written 0 (the original's start).
@@ -44,6 +55,9 @@ public:
     // were last written, into the record. The look elevation takes the mask's next free bit (the original's slip:
     // kTrackLookAzimuth when the azimuth did not change).
     void controls(const std::array<int16_t, kTrackControlCount>& six, int16_t lookAzimuth, int16_t lookElevation);
+    // A network packet taken in at `timeMs` of the flight: into the record, which is written at once, the next with 0
+    // steps.
+    void packet(int32_t sender, uint32_t timeMs, std::span<const uint8_t> bytes);
     // A step's end: a record with anything in it written (the next one's steps then 1), else one step more in it
     // (a bare 0xFF byte written when its steps reach 255).
     void stepEnd();

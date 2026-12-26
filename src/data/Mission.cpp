@@ -150,7 +150,7 @@ std::string_view missionErrorText(MissionError error)
     case MissionError::NoVersion:
         return "shorter than a mission's version";
     case MissionError::NetworkGame:
-        return "a recorded network game (F=12), which this program does not play";
+        return "a recorded network game (F=12): it is played as a track, not flown as a mission";
     case MissionError::UnknownVersion:
         return "not a mission or track of a known version (FM10, FM11, FM12, FM15)";
     case MissionError::ExtraHeadCutShort:
@@ -251,10 +251,24 @@ MissionError Mission::open(std::span<const uint8_t> file, MissionStart start)
         extraHeadSize = extraHead_.size() + 6;
         at = end;
     }
-    const std::span<const uint8_t> magic = file.subspan(at, 4);
+    std::span<const uint8_t> magic = file.subspan(at, 4);
     if (isMagic(magic, kNetworkGameMagic))
     {
-        return fail(MissionError::NetworkGame, at);
+        if (start == MissionStart::Fly)
+        {
+            return fail(MissionError::NetworkGame, at);
+        }
+        // The number of the player who recorded it, then the mission as in any track.
+        constexpr size_t kNetworkHead = kNetworkGameMagic.size() + sizeof(int32_t);
+        if (file.size() - at < kNetworkHead + 4)
+        {
+            return fail(MissionError::NoVersion, at);
+        }
+        isNetworkGame_ = true;
+        networkPlayer_ = static_cast<int32_t>(read32(file, at + 4));
+        at += kNetworkHead;
+        extraHeadSize += kNetworkHead;
+        magic = file.subspan(at, 4);
     }
     bool known = false;
     for (size_t i = 0; i < kVersionMagic.size(); ++i)

@@ -18,6 +18,7 @@ namespace reborn::sim
 {
 class World;
 class AiAircraft;
+class RemoteAircraft;
 class SimObject;
 class GroundObject;
 struct Antenna;
@@ -137,6 +138,8 @@ uint8_t playerStateWords(const sim::World& world, std::array<int16_t, kModelStat
 // then its lamps, rates, flaps, afterburner, angle of attack and Mach; its model's turn by the sideslip and the angle
 // of attack into `object`.
 void aiStateWords(const sim::World& world, const sim::AiAircraft& aircraft, DrawnObject& object);
+// Another computer's aircraft in a network game: as the computer's, its controls by the turn rates its states give.
+void remoteStateWords(const sim::World& world, const sim::RemoteAircraft& aircraft, DrawnObject& object);
 // The state words of a ground unit (its class's drawState): its mounts', sensor's and fire channels' antennae turned
 // to where they look (a mount at its target's aim, a channel at its targets') and left so in the world, as the
 // original's drawing leaves them (the steps never read the turn: sim.md "What the simulation reads from the picture"),

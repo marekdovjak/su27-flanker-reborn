@@ -3,6 +3,7 @@
 #include "app/Files.h"
 #include "app/FlightPictures.h"
 #include "app/ModernPictures.h"
+#include "app/NetGame.h"
 #include "app/Settings.h"
 #include "app/SmoothPictures.h"
 #include "platform/Platform.h"
@@ -57,7 +58,7 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
     const std::array<std::string, 3> candidates{name, pathIn(options.gameFolder, name),
                                                 pathIn(pathIn(options.gameFolder, "MISSION"), name)};
     bool found = false;
-    for (size_t i = 0; i < candidates.size() && !found; ++i)
+    for (size_t i = 0; i < candidates.size() && !found && !name.empty(); ++i)
     {
         if (i > 0 && isAbsolutePath(name))
         {
@@ -69,7 +70,18 @@ bool readFlightFiles(const Options& options, FlightFiles& files, sim::FlightSetu
             found = true;
         }
     }
-    if (!found)
+    if (!options.join.empty())
+    {
+        // The flight comes from the host; the file is this player's own of its mission.
+        files.path = "the host's mission";
+        if (!found && !name.empty())
+        {
+            platform::log(
+                (name + ": cannot be read in the current folder, the game folder or its MISSION folder").c_str());
+            return false;
+        }
+    }
+    else if (!found)
     {
         platform::log((name + ": cannot be read in the current folder, the game folder or its MISSION folder").c_str());
         return false;
@@ -193,6 +205,17 @@ bool TrackFile::close(std::string& error)
     return true;
 }
 
+bool isNetworkTrack(const FlightFiles& files, int32_t& player)
+{
+    data::Mission mission;
+    if (mission.open(files.bytes, data::MissionStart::Play) != data::MissionError::None || !mission.isNetworkGame())
+    {
+        return false;
+    }
+    player = mission.networkPlayer();
+    return true;
+}
+
 bool openFlightTrack(const std::string& path, FlightFiles& files, sim::FlightSetup& setup)
 {
     std::string error;
@@ -229,6 +252,13 @@ int runHeadlessFlight(const Options& options)
         (!options.record.empty() && !openFlightTrack(options.record, files, setup)))
     {
         return kExitFailed;
+    }
+
+    NetGame netGame;
+    if (int32_t player = 0; !options.play.empty() && isNetworkTrack(files, player))
+    {
+        netGame.play(player);
+        setup.network = &netGame.session();
     }
 
     // --pictures: the world's pictures at the manifest's steps, drawn as the reference frames are recorded (the drawn

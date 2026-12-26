@@ -1,0 +1,311 @@
+# The network game
+
+## Overview
+
+A mission flown by several players, each on its own computer: with each other, against each other, and with the
+original *Su-27 Flanker SCE 1.5* as any of them. The protocol is the original's over UDP; IPX is left out.
+
+There is no server. One of the players is the **host**: it holds the mission and simulates the computer's aircraft and
+the ground units; every other player joins it by its address. Each computer simulates its own objects and sends their
+states; what the others simulate it shows from the states it receives, run on by the time they were on their way.
+
+State: the transport, the socket, the session, the simulation's side and the start are built, tested by two flights in
+one program over a network the test makes and by two programs on one computer; with the original as the host and as the
+one who joins **verified** 2026-12-26 ("With the original"). A network game is recorded and played. What is still to do
+and to check (two devices at home) is in `.claude/plans/m10-network-plan.md`.
+
+## Scope
+
+Owns: the network game: its packets and their delivery, the session (joining, the mission from the host, the objects'
+states, messages, hits, time, leaving), what of the simulation belongs to which computer, the other player's aircraft
+in the simulation, the recorded network game's own part. Does not own: the simulation itself (`sim.md`), the mission's
+and the track's files (`mission.md`), a hit and its damage (`weapons.md`), the socket's place in the platform
+(`platform.md`), the command line and the windows (`app.md`), the settings of `su27.ini` (`data.md` "The settings").
+
+## Key Files
+
+- `src/net/Datagrams.h` — what the transport needs of a network, given by the program or by a test.
+- `src/net/Packet.h`, `src/net/Packet.cpp`, `src/net/Bytes.h` — a packet, its head and sum; numbers into bytes and back.
+- `src/net/Transport.h`, `src/net/Transport.cpp` — the players' table, joining and leaving, the delivery.
+- `src/net/Session.h`, `src/net/Session.cpp` — the session: a joiner fed by the host, the items of the packets read and
+  written, the clock, who leaves.
+- `src/net/ObjectStates.h`, `src/net/ObjectStates.cpp` — an object's state into bytes and back, a new object from one.
+- `src/sim/NetworkGame.h` — what the world tells and asks (the session is it); `src/sim/RemoteAircraft.h`,
+  `src/sim/RemoteAircraft.cpp` — another computer's aircraft.
+- `src/app/NetGame.h`, `src/app/NetGame.cpp` — the program's: the socket opened, the host looked for, the waiting.
+- `src/platform/UdpSocket.h` and its backend — the system's socket (`platform.md` "The network").
+- `tests/unit/net/` — the tests, with the made network (`MadeNetwork.h`); `tests/net/` — the socket's.
+
+## The parts
+
+Three layers, each tried without the one below it:
+
+- **The transport** (`net`): packets with their head, the sum, acknowledged and repeated delivery, the table of the
+  players. It sends and takes datagrams through an interface, so a test gives it a network of its own (late, lost,
+  doubled and swapped packets) and the app the platform's UDP socket.
+- **The session** (`net`): the control messages, the objects' states, the clock. It is the world's `NetworkGame`.
+- **The simulation's side** (`sim`): an interface the world tells of what another computer must know (an object that
+  comes or goes, a message to another's object, a hit), and the object that stands for another player's aircraft.
+  Without a network game the interface is not there, and a flight is what it was, step by step.
+
+## Packets
+
+The rest of this doc is the original's protocol, **read** unless marked. Numbers are little-endian, a packet at most
+`0x200` bytes, the port 10325 (`0x2855`) on every computer; two on one computer therefore need two addresses
+(`127.0.0.1` and `127.0.0.2`).
+
+| Offset | Size | Head |
+|---|---|---|
+| 0 | 1 | `0xAB` |
+| 1 | 1 | 1: reliable (it is acknowledged and repeated), 0: sent once |
+| 2 | 1 | the kind: 0 data, 1 an acknowledgement, 2 join, 3 the table of the players, 4 left |
+| 3 | 2 | the number: `1..0x3FF`, then 1 again; one count for all receivers |
+| 5 | 1 | the players it waits for so far; read by nothing |
+| 6 | 2 | the CRC-16 of the bytes after the head (the libraries' sum, `lbb.md`), 0 when there are none |
+| 8 | 2 | the packet's size with the head |
+| 10 | 2 | the size's complement |
+
+- **Taken**: a packet whose magic, size (the datagram's), complement and, when longer than the head, sum agree, from a
+  player of the table; from an unknown address only a join, only by the host. A packet from the own address is dropped.
+- **Reliable**: acknowledged at once by a packet of the kind 1 with the same number, then given on only when that
+  number was not received yet (a bit per number and player; receiving a number clears the bits of the 32 numbers half
+  the count away, so a number is new again when the count comes round).
+- **Waiting**: a reliable packet is kept for each receiver and repeated when more than 1,000 ms passed since it was
+  sent, until acknowledged. The repeats go out with the next sending, also an empty one.
+- **Lost players**: a player is dropped after 20 s of silence, at 200 packets waiting for it or at more than 50
+  sendings of one packet. One just joined has 200 s for its first word. The host sends the others the new table; a
+  joined player tells the host (kind 4), and when the host is the one lost its flight ends.
+- **Slips of the original**: an acknowledgement is matched only with the newest packet waiting (the others are repeated
+  until each is the newest); half of the received bits are not cleared when a player comes into the table. A
+  receiver cannot tell a computer without them, so this program does not copy them.
+- **This program besides**: a computer that joins again after it has already spoken and was silent since (more than
+  1.5 s) has started again: the player it was is gone and it comes in anew, with nothing of its earlier numbers kept.
+
+### Joining
+
+- **Join** (kind 2, not reliable, `0x1C` bytes): after the head the host's address as the joiner uses it, as a
+  `sockaddr_in` (the family 2, the port and the IPv4 address in network order, 8 zero bytes). The host takes it when
+  the address is one of its own, gives the joiner the first free number and sends the table to everybody. A player
+  known already changes nothing and gets the table again.
+- **The table** (kind 3, reliable, `0x14C` bytes): 16 entries, each a 32-bit "there" and the `sockaddr_in`; the entry 0
+  is the host, an entry's number is the player's. The joiner waits 2 s for it and asks again; it finds itself among
+  the entries by its own addresses. Tables that come later add and take out players; one without the reader or the
+  host ends its game. This program's host gives each player the address by which that player reached it, so that
+  players of two networks of the host can both be in; the port belongs to an address, so a joiner may have another
+  than 10325 (the original's host takes it too, **read**), two programs on one computer among them. Only the host has to
+  have 10325; one who joins a host on its own computer leaves that port to it, whichever starts first.
+- **Left** (kind 4): the number of the player who leaves (32 bits), three times, not reliable; the host's own ends
+  everybody's game.
+
+## The data
+
+A data packet begins with the sender's flight time in ms (32 bits), then items one after another. An item is the mark
+`04 00 D1 D3 32 37`, an id (16 bits) and what it says. A reader looks for the next mark byte by byte, so an item of a
+kind it does not know is walked past.
+
+- **An object's id** has its owner's number in the top 4 bits, the object's own number in the other 12 (`sim.md` "The
+  object list": the host's are what a flight alone has).
+- **The id of a sender's object**: its state ("Objects' states").
+- **The id of the receiver's object**: a message to it (`sim.md`, the messages between objects): from, kind, argument
+  (16 bits each).
+- **An id without an object's number** (written `0xF000`): a control message, its kind in the next byte.
+
+A sender fills one reliable and one other packet and sends each when fewer than 100 bytes are left, and at the end of
+what it does.
+
+### Control messages
+
+| Kind | Holds | What |
+|---|---|---|
+| `0x00` | `0x413` (16 bits) | the sender leaves the flight: the host's ends the others' too; another's objects stop being anybody's |
+| `0x01` | text | read by nothing |
+| `0x02` | a string (16-bit length): `SU27_12` | a joined player is ready for the mission |
+| `0x03` | - | the head, the title and the weather are sent: the joiner reads its own group |
+| `0x04` | the mission's head (`0x27`), the title (a string) | the joiner keeps its own side |
+| `0x05` | the weather's record (52 bytes) | |
+| `0x06`, `0x07` | a flight group's parts | sent by nothing; the original's reader writes through no object |
+| `0x08` | - | asks the host for its clock |
+| `0x09` | ms (32 bits) | the clock: taken by a joiner that does not fly yet |
+| `0x0A` | 2 bytes | read by nothing |
+| `0x0D` | - | fly: the joiner sends all of its objects whole |
+| `0x0F` | an id | the receiver's object is asked for whole |
+| `0x10` | id, damage, from (16 bits each) | a hit on one object |
+| `0x11` | x, y, z (32 bits), damage, radius, warhead's kind, from (16 bits) | a hit around a point |
+| `0x12` | an id | the sender's object went off |
+| `0x13` | an airfield's index (8 bits), the clock (32) | its runway is taken until then |
+| `0x14` | - | the end of a step's states |
+| `0x15` | kind (16), x, y, z (32), heading (16), side (8) | an object of the mission without a type |
+| `0x16` | x, y, z (32 bits), side (8) | a target mark was run |
+| `0x17` | id (16), sides (8, a bit each) | those sides know of the object |
+| `0x18`, `0x19` | ms (32 bits) | the clock asked by a flying player, and the host's answer |
+
+- **`0x16`** reaches the original's reader without its data, so an original marks nothing: a slip.
+- **`0x06` and `0x07` are never sent to an original** (it would fail).
+- **This program's own**, which the original walks past: `0x52` (a byte 1) before a joiner's hello: it takes its flight
+  group from the host; `0x53` the group (its record of 20 bytes, twelve 32-bit values of its stores, the waypoint it
+  starts at in 16 bits) and `0x54` a waypoint of its route (its index, its record of 18 bytes), sent only to a joiner
+  that said `0x52`. So a joiner of this program needs no mission file, only the host's address.
+
+## A game's course
+
+1. The joiner asks for its number (the transport's join), opens the mission's file, which **every player has**, and
+   sends its hello (`0x02`) about every 5 s until the host speaks.
+2. The host flies already. It feeds each joiner in steps, each after everything before it is acknowledged: the head
+   (with the clock as it is), the title and the weather; `0x03`; the objects without a type, the hits around points
+   so far and every aircraft and ground unit whole; its clock (`0x09`) and `0x0D`. After 32 and 160 steps it sends what
+   each side knows (`0x17`).
+3. The joiner takes the head (the options, the strengths, the seed), makes the clouds and reads **only the flight
+   group of its own player** from the mission's file; everything else comes from the host as objects.
+4. In flight, each frame ends with the sending of the states that changed, each step begins with the receiving.
+
+**Who flies which group**: in a mission's file the pilot byte 4 is the player who hosts ("Master"), 5 the player who
+joins ("Slave"). The original's simulator knows only 4 as its own player and never makes a group of a 5; that its
+editor changes the two in the file it hands to a joiner is a **guess**. This program's joiner takes the group of the 5
+itself: from the host when it sends one (`0x53`), else from its own file of the mission. With more than two players
+every joiner takes the first group with a 5.
+
+In the code: the host's `Session::host`, `begin`, `World::load`, `loaded`; a joiner's `join`, `poll` until
+`MissionReady`, `begin`, `World::loadJoined`, `loaded`, `poll` until `Flying`. The packet that says `0x03` can hold more:
+the rest of it is kept until the world is loaded, and nothing is received meanwhile.
+
+## The clock
+
+Each computer has its own. A packet's lag is the receiver's flight time minus the packet's, in steps `lag * 16 / 1000`.
+A joined player whose lag is past 300 ms asks the host (`0x18`) at most every 1,200 ms of the flight; from an answer
+that took at most 1,000 ms it moves its clock by half the way there and back and the difference, at most 500 ms at
+once. The host's clock is never moved.
+
+There is no pause and no accelerated time in a network game, also not with the map or the clock on the screen. A
+window that is not in front flies on (**verified** 2026-12-26 on Windows 11: a window under another for 14 s, then
+minimised for 6 s, its steps never more than 0.1 s apart).
+
+## Objects' states
+
+An object sends itself when its byte of changes is not 0, each frame's end after every second step, or at once and
+reliable when asked; then the changes are cleared. A state is that byte and the parts it names:
+
+| Bit | Part |
+|---|---|
+| `0x01` | the identity: the class, the kind, the side, the health, the flags; for some classes more |
+| `0x02` | the jammer and the sides that know of it |
+| `0x04` | the place, the velocity and the attitude in angles |
+| `0x10` | an aircraft's switches; a guided weapon's target |
+| `0x20` | the stations |
+| `0x40` | an aircraft's short place: the low 16 bits, the velocity, the angle of attack |
+| `0x80` | an aircraft's whole place |
+
+- **An aircraft** sends the short place each time and the whole one every seventh (one count for all of a computer's
+  aircraft).
+- **A state for an id nobody has**: with the identity it makes the object, runs it on by the packet's lag (up to 6
+  steps either way) and lists it by that id; without it the owner is asked (`0x0F`).
+- **An object gone** is told as its id and a 0 byte.
+- **What another computer owns** is marked (`sim.md`, the object's flags): it takes no step of its own thinking, its
+  warhead only shows, its damage comes from its owner.
+
+The fields of each class: the code's (`net`), each read back in a test.
+
+## The other player's aircraft
+
+An aircraft of a class of its own, made from another computer's player's or AI aircraft alike. It flies by dead
+reckoning: at each step the place the last state gives, carried on by its velocity, pulls the velocity it moves by
+(an eighth of the way, at most 24 units a step), its attitude turns towards the way it is pulled, and it is taken out
+160 steps (10 s) after its last state.
+
+## Hits
+
+The computer whose weapon goes off counts the hit: the damage to an object is told to all (`0x10`), a hit around a
+point (`0x11`) every computer counts on its own ground objects, and the weapon's end is told (`0x12`) so that everybody
+sees it. The host keeps the hits around points for those who join later. An aircraft whose health another computer
+takes away begins its destruction on every computer.
+
+When a player leaves, its aircraft goes; what else was its (its weapons in the air, its units) loses its marks and goes on
+as this computer's own object without being sent.
+
+## The start
+
+`reborn --mission <file> --host` hosts, `reborn --join <address>` joins; `--callsign <name>` in place of `su27.ini`'s,
+`--net-address <address>` the computer's address the game uses (two games on one computer: `127.0.0.1` and `127.0.0.2`),
+`--mission <file>` with `--join` this player's own file of the mission, which only an original as the host needs
+(`app.md` "The command line"). The host logs the addresses the others can join it at. A joiner waits up to 30 s for the
+host's next word before its window opens. A flight left with Ctrl+Q tells the others; the host's leaving ends their
+flights ("The other player has quit the mission.").
+
+## A recorded network game
+
+The version `F=12`, the number of the player who recorded (32 bits), then an `FM15` mission and its step records
+(`mission.md`), the received packets among them (the record's flag `0x10`). The host's is a whole mission; a joiner's
+has its own group only and begins with the packets that fed it, read before the first step up to `0x0D`. Played, the
+packets come from the file, nothing is sent and the ids are the recorded player's.
+
+**Written here** (`--record`, the settings' `record`; `data/TrackWriter.h`): the mark and the number, the host's head as
+any track's, a joiner's from what the host sent (`writeJoinedTrackHead`: head, title, callsign, the weather, the own
+flight group); then each packet taken in once the mission is there, with this player's own time then. Two things the
+original's recorder leaves out are written too, as packets of the player they concern: what stood behind the word that
+the mission starts in the same packet, and the leaving of a player who only went silent.
+
+**Played here** (`--play`, also headless): `Session::play`. The session is on and running as in the flight, so every
+step does what it did then; only `send` drops what it is given and the packets come by `packetPlayed` with their
+recorded time (`TrackPlayer`: a joiner's before the first step by `readJoining`, then each at its step). The clock is not
+set by the recorded answers; the one who watches may pause and accelerate (`World::timeShared`). The original plays
+such a track with its network off (**read**): a hit told before the flight ran then burns anew, the aircraft's running
+numbers and the refreshing of the contacts differ. No track of the game is one; two that the original recorded were played ("With the original").
+
+As any `FM15` track it does not hold the part of the step the frames ran at (`mission.md`): played in a window the own
+aircraft's path is the recorded one only nearly; with the frames at the same times it is the same.
+
+## Two computers at home
+
+**Verified** 2026-12-26 over the home Wi-Fi, nobody at the controls:
+
+- **A Mac hosts, Windows 11 joins** (`NO_A2A6.MIS`, 35 s) and **Windows hosts, the Mac joins** (`NC_A2A1.MIS`, 25 s), no
+  visible window: the same events in both debriefings, at most 5 steps apart; the others' aircraft 0.2 to 2 m (the
+  middle of the steps) from where their own computer has them at the same clock, up to 220 m in the first seconds,
+  before the clocks are set again. Tracks of both sides of the first, played: the flights' debriefings.
+- **The iPad's simulator joins Windows** and flies until the host leaves.
+- By hands, and a real iPad or iPhone: not yet.
+
+What the systems do:
+
+- **The Windows firewall** asks once for each program file, when it first opens the port. Without a yes for the
+  network's kind (a home Wi-Fi is often "public" for Windows) nobody should be able to join a host there (**guess**).
+- **A Mac whose screen is off** flies no window, so a host there stops and the others lose it: macOS lets no picture
+  through then (**verified**, a flight alone too). While the program runs, SDL's default keeps the screen on.
+
+## With the original
+
+**Verified** 2026-12-26 on one computer (the original at one of `127.0.0.1` and `127.0.0.2`, this program at the other,
+`NO_A2A1.MIS`), the original's objects read from its memory:
+
+- **The original hosts, this one joins** (with its own file of the mission): 16 s; it lists player 1 and one more
+  aircraft, id `0x1001`, flying down from where this one's player begins; the lag it measures 190 to 260 ms, below the
+  300 ms from which the clocks are set again. Its Ctrl+Q ends the flight here with "The other player has quit".
+- **This one hosts, the original joins**: 16 s; it lists the host's player and both computer's aircraft and flies its
+  own `0x1001`; the lag 8 to 14 ms. Its process ends without a fault.
+- **Hits** (`NO_A2A6.MIS`, whose opponents fire after 16 s; 38 to 52 s): the debriefings of the two programs name the
+  same launches, explosions and damage, the same ids, at the same steps or one apart. Opponents simulated here hit
+  the original's player, and its health falls (320, 291, 238, 209); opponents the original simulates hit and destroy a
+  wingman simulated here. An explosion told after the weapon has already ended here by itself is written with the kind
+  of its smoke (73) in place of the weapon's; the original's own debriefing has the same (**verified** 2026-12-26).
+- **Tracks the original recorded** (`NO_A2A6.MIS`, 30 s, one as the host with this program joined, one joined to this
+  program): each read to its last record and played here, its debriefing the same as the original's of that flight,
+  event by event: the launches, explosions and damage at the same steps.
+
+## Tests
+
+- `tests/unit/net/TransportTests.cpp` (every platform): the bytes of a packet, a join, a table and an acknowledgement;
+  damaged packets, a stranger's, noise; four and sixteen players, a seventeenth; 1,500 reliable packets each way over a
+  network that loses a fifth, doubles a tenth and swaps the rest, each come once; a player silent, leaving, starting
+  again; the host leaving.
+- `tests/unit/net/SessionGameTests.cpp` (the desktop, with the game): two flights of the game's own missions in one
+  program over the made network: each player where the other sees it, the clocks together; the same with a tenth of the
+  datagrams lost and up to 100 ms late; a shell that hits counted at both, each way, until the aircraft falls; a player
+  who leaves and comes again; the host leaving; a mission without a place for a second player.
+- `tests/unit/net/SessionGameTests.cpp` also records both players' flights over a late network (`NO_A2A6.MIS`, 25 s, with
+  launches and hits, the guest leaves) and plays each at the same frame times: every object the same after every step.
+- `tests/tools/NetworkFlights.cmake` (`app-window-network`, with the game): two programs, the host at 127.0.0.1 and one
+  who joins at 127.0.0.2 (on a Mac, which has 127.0.0.1 alone, at the same address), both hidden: the one leaves and the host flies on; the host leaves and the other is told and
+  ends; both flights recorded, each track played without a window to its end.
+- `tests/unit/fsimcode/NetworkOriginalTests.cpp` (Windows x86, with the game): an aircraft's state written, read and
+  flown on by the original's routines and by this code, the same bytes and numbers.
+- `tests/net/SocketTests.cpp` (`net-socket`, with the app): the platform's sockets at 127.0.0.1 and the transport over
+  them; nothing leaves the computer.

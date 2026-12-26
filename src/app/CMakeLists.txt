@@ -23,12 +23,15 @@ add_executable(reborn
   FlightGamepad.h FlightGamepad.cpp
   VirtualJoystick.h VirtualJoystick.cpp
   FlightVideo.h FlightVideo.cpp
+  NetGame.h NetGame.cpp
+  NetMenu.h NetMenu.cpp
+  NetScreen.h NetScreen.cpp
   StartPlan.h StartPlan.cpp
   Dialogs.h Dialogs.cpp
   Start.h Start.cpp
 )
 target_link_libraries(reborn PRIVATE
-  reborn::core reborn::data reborn::sim reborn::scene reborn::audio
+  reborn::core reborn::data reborn::sim reborn::net reborn::scene reborn::audio
   reborn::render_gl reborn::render_classic reborn::render_modern reborn::render_touch
   reborn::platform
 )
