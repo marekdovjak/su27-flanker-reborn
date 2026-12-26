@@ -204,6 +204,15 @@
     <ClCompile Include="..\..\src\scene\TouchLettering.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\scene\TouchShapes.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\scene\Notice.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\scene\Notice.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
     <None Include="..\..\src\scene\CMakeLists.txt">
       <Filter>src\scene</Filter>
     </None>

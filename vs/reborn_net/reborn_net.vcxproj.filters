@@ -39,6 +39,12 @@
     <ClCompile Include="..\..\src\net\Session.cpp">
       <Filter>src\net</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\src\net\PlayersNews.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
+    <ClCompile Include="..\..\src\net\PlayersNews.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
     <None Include="..\..\src\net\CMakeLists.txt">
       <Filter>src\net</Filter>
     </None>

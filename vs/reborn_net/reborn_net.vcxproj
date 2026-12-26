@@ -143,6 +143,8 @@
     <ClCompile Include="..\..\src\net\ObjectStates.cpp" />
     <ClInclude Include="..\..\src\net\Session.h" />
     <ClCompile Include="..\..\src\net\Session.cpp" />
+    <ClInclude Include="..\..\src\net\PlayersNews.h" />
+    <ClCompile Include="..\..\src\net\PlayersNews.cpp" />
     <None Include="..\..\src\net\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>

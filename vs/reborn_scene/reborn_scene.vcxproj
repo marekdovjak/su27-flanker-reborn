@@ -198,6 +198,9 @@
     <ClCompile Include="..\..\src\scene\TouchPicture.cpp" />
     <ClInclude Include="..\..\src\scene\TouchLettering.h" />
     <ClCompile Include="..\..\src\scene\TouchLettering.cpp" />
+    <ClInclude Include="..\..\src\scene\TouchShapes.h" />
+    <ClInclude Include="..\..\src\scene\Notice.h" />
+    <ClCompile Include="..\..\src\scene\Notice.cpp" />
     <None Include="..\..\src\scene\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
